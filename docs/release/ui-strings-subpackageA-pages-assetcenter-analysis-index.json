@@ -49,7 +49,7 @@
     {
       "key": "wallet.analysis.loading",
       "en": "Loading…",
-      "zh-Hans": "正在加载…",
+      "zh-Hans": "加载中…",
       "table": "WalletIncomeAnalysis"
     },
     {
@@ -126,7 +126,7 @@
     },
     {
       "key": "wallet.analysis.source.returned",
-      "en": "Returned withdrawal request",
+      "en": "Returned cash-out request",
       "zh-Hans": "提现驳回退回",
       "table": "WalletIncomeAnalysis"
     },
@@ -168,7 +168,7 @@
     },
     {
       "key": "wallet.analysis.withdrawal",
-      "en": "Withdrawals",
+      "en": "Cash out",
       "zh-Hans": "提现",
       "table": "WalletIncomeAnalysis"
     },

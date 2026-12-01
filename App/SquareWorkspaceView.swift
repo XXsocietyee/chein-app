@@ -48,9 +48,18 @@ import UniformTypeIdentifiers
                     }.disabled(draft.postID != nil).accessibilityIdentifier("squareWorkspace.lane")
                     TextEditor(text: $draft.body).frame(minHeight: 130)
                         .accessibilityLabel(Text("squareWorkspace.body")).accessibilityIdentifier("squareWorkspace.body")
-                    if let id = draft.postID {
-                        if let version = draft.expectedVersion, let lifecycle = draft.sourceLifecycle { Text("#\(id) · v\(version) · \(lifecycle)") }
-                        else { Text("#\(id)"); Text("squareWorkspace.legacy") }
+                    if draft.postID != nil {
+                        // The post id, version and raw lifecycle code are wire facts; the author reads the status in words.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("squareWorkspace.editingSaved")
+                            if draft.expectedVersion != nil, let key = SquareWorkspaceCloudDraftSummary.statusKey(draft.sourceLifecycle) {
+                                Text(key).font(.caption).foregroundStyle(.secondary)
+                            } else if draft.expectedVersion == nil {
+                                Text("squareWorkspace.legacy").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("squareWorkspace.editingSaved")
                     }
                 }
                 Section("squareWorkspace.media") {
@@ -83,10 +92,16 @@ import UniformTypeIdentifiers
                     }
                     ForEach(draft.media) { item in
                         VStack(alignment: .leading) {
-                            Text(item.objectKey).lineLimit(2)
+                            // The storage key is shown for review but not read aloud (same as the club composer).
+                            Text(item.objectKey).lineLimit(2).accessibilityHidden(true)
                             Text(item.existingMediaID != nil ? "squareWorkspace.existingMedia" : item.hasProof ? "squareWorkspace.proofReady" : "squareWorkspace.legacyMedia").font(.caption)
-                            Button("squareWorkspace.remove", role: .destructive) { draft.media.removeAll { $0.id == item.id } }
-                                .accessibilityHint(Text(verbatim: item.objectKey))
+                            Button(role: .destructive) { draft.media.removeAll { $0.id == item.id } } label: {
+                                Text("squareWorkspace.remove")
+                                    .frame(minHeight: 44, alignment: .leading)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(Text("a11y.label.removeImage \(mediaPosition(item))"))
                         }.accessibilityIdentifier("squareWorkspace.media.\(item.id)")
                     }
                     if draft.postID != nil && lane == .legacy { Text("squareWorkspace.editMediaRetained").font(.caption) }
@@ -144,16 +159,20 @@ import UniformTypeIdentifiers
                                 else { Text(verbatim: entry.draft.body) }
                             }.lineLimit(2).accessibilityIdentifier("squareWorkspace.local.\(entry.id)")
                             if entry.pending { Text("squareWorkspace.pending").font(.caption) }
-                            Button("squareWorkspace.resume") { run { let resumed = try await coordinator.resume(entry); draft = resumed; lane = entry.lane; coordinator.cancelReview() } }
-                                .buttonStyle(.borderless).frame(minHeight: 44)
+                            Button { run { let resumed = try await coordinator.resume(entry); draft = resumed; lane = entry.lane; coordinator.cancelReview() } } label: {
+                                Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                            }
+                                .buttonStyle(.borderless)
                                 .accessibilityIdentifier("squareWorkspace.resume.\(entry.id)")
-                            Button("squareWorkspace.discard", role: .destructive) {
+                            Button(role: .destructive) {
                                 run {
                                     try coordinator.discard(entry)
                                     toastMessage = "square.workspace.draftDeleted.toast"
                                 }
+                            } label: {
+                                Text("squareWorkspace.discard").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                                .buttonStyle(.borderless).frame(minHeight: 44).disabled(entry.pending)
+                                .buttonStyle(.borderless).disabled(entry.pending)
                                 .accessibilityIdentifier("squareWorkspace.discard.\(entry.id)")
                         }
                     }
@@ -162,19 +181,28 @@ import UniformTypeIdentifiers
                     Button("squareWorkspace.refreshServer") { run { try await coordinator.loadServer() } }.disabled(!coordinator.grants.live)
                     ForEach(coordinator.server) { post in
                         VStack(alignment: .leading) {
-                            if let version = post.version, let lifecycle = post.lifecycle { Text("#\(post.id) · v\(version) · \(lifecycle)") }
-                            Button("squareWorkspace.resume") { run { draft = try post.editableDraft(); lane = .communityV1 } }
-                            Button("squareWorkspace.revisions") { readHistory(postID: post.id) }
+                            SquareWorkspaceCloudDraftSummary(post: post)
+                            // Borderless: a Form row with several default buttons fires all of them on one tap.
+                            Button { run { draft = try post.editableDraft(); lane = .communityV1 } } label: {
+                                Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
+                            Button { readHistory(postID: post.id) } label: {
+                                Text("squareWorkspace.revisions").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
                                 .accessibilityIdentifier("squareWorkspace.revisions.\(post.id)")
-                            Button("squareWorkspace.withdrawLocation", role: .destructive) { locationReview = post }
+                            Button(role: .destructive) { locationReview = post } label: {
+                                Text("squareWorkspace.withdrawLocation").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
                         }
                     }
-                    if coordinator.hasMore { Button("squareWorkspace.more") { run { try await coordinator.loadServer(more: true) } } }
-                    if coordinator.revisionsLoading { ProgressView().frame(maxWidth: .infinity) }
-                    if let postID = coordinator.revisionPostID, let data = coordinator.revisionData,
-                       let text = String(data: data, encoding: .utf8) {
-                        Text("#\(postID)").font(.caption)
-                        Text(verbatim: text).textSelection(.enabled).accessibilityIdentifier("squareWorkspace.revisions")
+                    if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }
+                    if coordinator.revisionsLoading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
+                    if coordinator.revisionPostID != nil, let data = coordinator.revisionData {
+                        SquareWorkspaceRevisionList(rows: SquareWorkspaceRevisionRow.rows(from: data))
+                            .accessibilityIdentifier("squareWorkspace.revisions")
                     }
                 }
             }.disabled(coordinator.busy || (initialPostID != nil && !editReady))
@@ -266,6 +294,9 @@ import UniformTypeIdentifiers
             } else { Text("squareWorkspace.staleReview") }
         }.cySheet() }
     }
+    private func mediaPosition(_ item: SquareWorkspaceMedia) -> Int {
+        (draft.media.firstIndex { $0.id == item.id } ?? 0) + 1
+    }
     private func localMediaScope() throws -> SquarePostLocalMediaScope {
         try .init(session: coordinator.session, draftID: draft.workflowID, lane: lane)
     }
@@ -293,7 +324,109 @@ import UniformTypeIdentifiers
                 }))
             }
             Button("squareWorkspace.chooseMentions") { referenceType = "MEMBER"; run { options = try await coordinator.referenceOptions(type: "MEMBER") } }
-            ForEach(draft.mentionedMemberIDs, id: \.self) { id in Button("#\(id) −") { draft.mentionedMemberIDs.removeAll { $0 == id } } }
+            ForEach(draft.mentionedMemberIDs, id: \.self) { id in
+                Button { draft.mentionedMemberIDs.removeAll { $0 == id } } label: { Text(verbatim: "#\(id) −") }
+                    .accessibilityLabel(Text("a11y.label.removeMention \(id)"))
+            }
+        }
+    }
+}
+
+/// One cloud-draft row: the draft's own text (or 未命名草稿) and its status in words.
+/// The raw post id, version and lifecycle code are engineering facts, so a player never reads them.
+struct SquareWorkspaceCloudDraftSummary: View {
+    let post: SquareWorkspacePost
+
+    private var draftText: String {
+        let draft = try? post.editableDraft(lane: post.lane)
+        return draft?.body.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private var statusKey: LocalizedStringKey? { Self.statusKey(post.lifecycle) }
+
+    /// Lifecycle code → the post-card status words; an unknown code is left out instead of printed raw.
+    static func statusKey(_ raw: String?) -> LocalizedStringKey? {
+        guard let raw else { return nil }
+        if raw == "PUBLISHED" { return "square.xcx.lifecycle.PUBLISHED" }
+        guard let known = SquarePostCardFacts.Lifecycle(rawValue: raw) else { return nil }
+        return LocalizedStringKey("square.xcx.lifecycle." + known.rawValue)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Group {
+                if draftText.isEmpty { Text("squareWorkspace.untitled") }
+                else { Text(verbatim: draftText) }
+            }
+            .lineLimit(2)
+            if let statusKey {
+                Text(statusKey).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("squareWorkspace.cloud.\(post.id)")
+    }
+}
+
+/// One entry of `GET /api/v1/community/posts/{id}/revisions`: the text the author wrote and, when the server sends them,
+/// the version number and the time. The raw JSON is never shown.
+struct SquareWorkspaceRevisionRow: Identifiable {
+    let id: Int
+    let version: Int?
+    let date: Date?
+    let body: String
+
+    static func rows(from data: Data) -> [SquareWorkspaceRevisionRow] {
+        guard let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        var result: [SquareWorkspaceRevisionRow] = []
+        for (index, row) in array.enumerated() {
+            let text = (row["body"] ?? row["contents"] ?? row["content"]) as? String ?? ""
+            let version = (row["version"] ?? row["revision"]) as? Int
+            let stamp = (row["createdAt"] ?? row["createTime"] ?? row["updatedAt"]) as? String
+            result.append(.init(id: index, version: version, date: stamp.flatMap(parseDate),
+                                body: text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        return result
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        let full = ISO8601DateFormatter()
+        full.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = full.date(from: value) { return date }
+        let plain = ISO8601DateFormatter()
+        if let date = plain.date(from: value) { return date }
+        let local = ISO8601DateFormatter()
+        local.formatOptions = [.withFullDate, .withTime, .withDashSeparatorInDate, .withColonSeparatorInTime]
+        local.timeZone = TimeZone.current
+        return local.date(from: value.replacingOccurrences(of: " ", with: "T"))
+    }
+}
+
+/// 修改历史: each revision as its own row (version · time, then the text), newest order as the server sends it.
+struct SquareWorkspaceRevisionList: View {
+    let rows: [SquareWorkspaceRevisionRow]
+
+    var body: some View {
+        if rows.isEmpty {
+            Text("squareWorkspace.revisions.empty").font(.footnote).foregroundStyle(.secondary)
+        } else {
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        if let version = row.version { Text("squareWorkspace.revisions.version \(version)") }
+                        if let date = row.date { Text(date, format: .dateTime.month().day().hour().minute()) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Group {
+                        if row.body.isEmpty { Text("squareWorkspace.untitled") }
+                        else { Text(verbatim: row.body) }
+                    }
+                    .lineLimit(4)
+                    .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 }

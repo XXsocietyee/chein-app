@@ -4,11 +4,13 @@ import SwiftUI
 @MainActor private final class WalletFixtureState: ObservableObject {
     @Published var scope: WalletCommerceScope? = .init(namespace: "offline-fixture", accountID: 9001, epoch: UUID())
     private let failed: Bool
-    init(failed: Bool) { self.failed = failed }
+    /// mp-mine r3 (Next round 3): state design fixtures add the ledger state flags here instead of on the launch line.
+    private let extraArguments: [String]
+    init(failed: Bool, extraArguments: [String] = []) { self.failed = failed; self.extraArguments = extraArguments }
     lazy var reader: WalletCommerceReader = {
         let configuration = try! APIConfiguration(baseURL: URL(string: "https://example.com")!)
         let service = WalletCommerceService(configuration: configuration,
-            transport: WalletAssetFixtureTransport(failed: failed, arguments: ProcessInfo.processInfo.arguments))
+            transport: WalletAssetFixtureTransport(failed: failed, arguments: ProcessInfo.processInfo.arguments + extraArguments))
         return WalletCommerceReader(service: service) { [weak self] in
             guard let scope = self?.scope else { return nil }
             return (scope, "synthetic-token")
@@ -21,18 +23,21 @@ private actor WalletAssetFixtureTransport: HTTPTransport {
     let arguments: [String]
     private var reads = 0
     private var ledgerReads = 0
+    private var pagedLedgerReads = 0
     private var withdrawalReads = 0
     init(failed: Bool, arguments: [String]) {
         fallback = WalletCommerceSyntheticTransport(fail: failed); self.arguments = arguments
     }
     /// DEBUG-labelled design data: invented amounts across three months so the balance hero and month groups can be judged.
     static func designLedger(path: String) -> String? {
+        // Reasons follow the launch language (19:50 sweep: fixture data follows the UI language).
+        let t = iaFixtureText
         switch path {
         case "/api/balance/list", "/api/user/balance/list":
-            let rows = #"[{"id":6,"changeBalance":"58.00","afterBalance":"128.50","changeType":1,"eventType":2,"currency":"CNY","changeReason":"Weekend city walk share","createTime":"2026-11-06 18:20:00"},{"id":5,"changeBalance":"30.00","afterBalance":"70.50","changeType":2,"eventType":3,"currency":"CNY","changeReason":"Withdrawal request","createTime":"2026-11-02 09:41:00"},{"id":4,"changeBalance":"24.50","afterBalance":"100.50","changeType":1,"eventType":1,"currency":"CNY","changeReason":"Old Town route share","createTime":"2026-10-28 20:05:00"},{"id":3,"changeBalance":"12.00","afterBalance":"76.00","changeType":1,"eventType":5,"currency":"CNY","changeReason":"Cafe referral reward","createTime":"2026-10-15 13:12:00"},{"id":2,"changeBalance":"40.00","afterBalance":"64.00","changeType":1,"eventType":2,"currency":"CNY","changeReason":"Riverside night ride share","createTime":"2026-09-30 21:30:00"},{"id":1,"changeBalance":"18.00","afterBalance":"24.00","changeType":2,"eventType":3,"currency":"CNY","changeReason":"Withdrawal request","createTime":"2026-09-12 10:00:00"}]"#
+            let rows = #"[{"id":6,"changeBalance":"58.00","afterBalance":"128.50","changeType":1,"eventType":2,"currency":"CNY","changeReason":"\#(t("Weekend city walk share", "周末城市漫步分成"))","createTime":"2026-11-06 18:20:00"},{"id":5,"changeBalance":"30.00","afterBalance":"70.50","changeType":2,"eventType":3,"currency":"CNY","changeReason":"\#(t("Withdrawal request", "提现申请"))","createTime":"2026-11-02 09:41:00"},{"id":4,"changeBalance":"24.50","afterBalance":"100.50","changeType":1,"eventType":1,"currency":"CNY","changeReason":"\#(t("Old Town route share", "老城路线分成"))","createTime":"2026-10-28 20:05:00"},{"id":3,"changeBalance":"12.00","afterBalance":"76.00","changeType":1,"eventType":5,"currency":"CNY","changeReason":"\#(t("Cafe referral reward", "咖啡馆推荐奖励"))","createTime":"2026-10-15 13:12:00"},{"id":2,"changeBalance":"40.00","afterBalance":"64.00","changeType":1,"eventType":2,"currency":"CNY","changeReason":"\#(t("Riverside night ride share", "江边夜骑分成"))","createTime":"2026-09-30 21:30:00"},{"id":1,"changeBalance":"18.00","afterBalance":"24.00","changeType":2,"eventType":3,"currency":"CNY","changeReason":"\#(t("Withdrawal request", "提现申请"))","createTime":"2026-09-12 10:00:00"}]"#
             return path == "/api/balance/list" ? rows : "{\"rows\":" + rows + ",\"total\":6}"
         case "/api/points/list", "/api/user/points/list":
-            let rows = #"[{"id":11,"changePoints":20,"afterPoints":340,"changeType":1,"changeReason":"Check-in stamp: Old Town","createTime":"2026-11-07 10:12:00"},{"id":12,"changePoints":-50,"afterPoints":320,"changeType":2,"changeReason":"Redeemed postcard","createTime":"2026-11-03 16:40:00"},{"id":13,"changePoints":15,"afterPoints":370,"changeType":1,"changeReason":"Finished route: River loop","createTime":"2026-10-24 19:02:00"},{"id":14,"changePoints":10,"afterPoints":355,"changeType":1,"changeReason":"Daily sign-in","createTime":"2026-10-20 08:00:00"}]"#
+            let rows = #"[{"id":11,"changePoints":20,"afterPoints":340,"changeType":1,"changeReason":"\#(t("Check-in stamp: Old Town", "打卡印章：老城"))","createTime":"2026-11-07 10:12:00"},{"id":12,"changePoints":-50,"afterPoints":320,"changeType":2,"changeReason":"\#(t("Redeemed postcard", "兑换明信片"))","createTime":"2026-11-03 16:40:00"},{"id":13,"changePoints":15,"afterPoints":370,"changeType":1,"changeReason":"\#(t("Finished route: River loop", "完成路线：江边环线"))","createTime":"2026-10-24 19:02:00"},{"id":14,"changePoints":10,"afterPoints":355,"changeType":1,"changeReason":"\#(t("Daily sign-in", "每日签到"))","createTime":"2026-10-20 08:00:00"}]"#
             return path == "/api/points/list" ? rows : "{\"rows\":" + rows + ",\"total\":4}"
         default: return nil
         }
@@ -57,6 +62,15 @@ private actor WalletAssetFixtureTransport: HTTPTransport {
             if arguments.contains("--wallet-ledger-recover"), ledgerReads == 1 { throw APIError.httpStatus(503) }
             if arguments.contains("--wallet-ledger-empty") {
                 return (Data(#"{"code":200,"data":[]}"#.utf8), 200)
+            }
+        }
+        // mp-mine r3 (Next round 3): the paged 积分明细 / 收益明细 reads take their own state flags, so the design
+        // sweep can show the MP empty and error states without changing the unpaged ledger flags above.
+        if ["/api/user/points/list", "/api/user/balance/list"].contains(request.url?.path ?? "") {
+            pagedLedgerReads += 1
+            if arguments.contains("--wallet-paged-ledger-recover"), pagedLedgerReads == 1 { throw APIError.httpStatus(503) }
+            if arguments.contains("--wallet-paged-ledger-empty") {
+                return (Data(#"{"code":200,"data":{"rows":[],"total":0}}"#.utf8), 200)
             }
         }
         if request.url?.path == "/api/user/info" {
@@ -105,7 +119,7 @@ private actor WalletAssetFixtureTransport: HTTPTransport {
     /// e4 design shots: mount one real wallet page (income, points, assets, analysis, bank, withdrawals, tasks, cart, products).
     var designPage: String? = nil
     @State private var showParity = false
-    init(designHome: Bool = false, designPage: String? = nil) { self.designHome = designHome; self.designPage = designPage; _state = StateObject(wrappedValue: WalletFixtureState(failed: ProcessInfo.processInfo.arguments.contains("--wallet-failure"))) }
+    init(designHome: Bool = false, designPage: String? = nil, stateArguments: [String] = []) { self.designHome = designHome; self.designPage = designPage; _state = StateObject(wrappedValue: WalletFixtureState(failed: ProcessInfo.processInfo.arguments.contains("--wallet-failure"), extraArguments: stateArguments)) }
     var body: some View {
         if let page = designPage {
             NavigationStack {

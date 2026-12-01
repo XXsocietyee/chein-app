@@ -11,6 +11,7 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pendingProof: PlayStoreDayPreparedProof?
     @State private var showingProof = false
     @State private var confirmRevoke = false
@@ -55,26 +56,25 @@ import SwiftUI
                     .themeDomain(.player)
             }
         }
-        .cyModalConfirm(
-            isPresented: showingProof,
-            title: String(localized: LocalizedStringResource("playStoreDay.proofConfirm.title", table: "PlayStoreDay", locale: locale)),
-            message: String(localized: LocalizedStringResource("playStoreDay.proofConfirm.notice", table: "PlayStoreDay", locale: locale)),
-            cancelTitle: String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)),
-            confirmTitle: pendingProofIsPhoto
-                ? String(localized: LocalizedStringResource("playStoreDay.proofConfirm.photo", table: "PlayStoreDay", locale: locale))
-                : String(localized: LocalizedStringResource("playStoreDay.proofConfirm.scan", table: "PlayStoreDay", locale: locale)),
-            onCancel: {
+        // N-MERCHANT (r10): the MP wx.showModal confirmations (pages/play/merchant.js) as system alerts.
+        .alert(Text(verbatim: String(localized: LocalizedStringResource("playStoreDay.proofConfirm.title", table: "PlayStoreDay", locale: locale))),
+               isPresented: $showingProof) {
+            Button(String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)), role: .cancel) {
                 showingProof = false
                 pendingProof = nil
                 model.cancelPreparedProof()
-            },
-            onConfirm: {
+            }
+            Button(pendingProofIsPhoto
+                   ? String(localized: LocalizedStringResource("playStoreDay.proofConfirm.photo", table: "PlayStoreDay", locale: locale))
+                   : String(localized: LocalizedStringResource("playStoreDay.proofConfirm.scan", table: "PlayStoreDay", locale: locale))) {
                 showingProof = false
                 guard let proof = pendingProof else { return }
                 pendingProof = nil
                 Task { await model.submitProof(proof) }
             }
-        )
+        } message: {
+            Text(verbatim: String(localized: LocalizedStringResource("playStoreDay.proofConfirm.notice", table: "PlayStoreDay", locale: locale)))
+        }
         .onChange(of: model.preparedProof) { _, proof in
             guard let proof else { return }
             pendingProof = proof
@@ -82,31 +82,35 @@ import SwiftUI
             Task { try? await Task.sleep(nanoseconds: 450_000_000); if pendingProof == proof, model.preparedProof == proof { showingProof = true } }
         }
         .onChange(of: showingProof) { _, visible in if !visible, pendingProof != nil { pendingProof = nil; model.cancelPreparedProof() } }
-        .cyModalConfirm(
-            isPresented: model.consentPromptVisible,
-            title: String(localized: LocalizedStringResource("playStoreDay.modal.title", table: "PlayStoreDay", locale: locale)),
-            message: String(format: String(localized: LocalizedStringResource("playStoreDay.modal.body", table: "PlayStoreDay", locale: locale)), storeName),
-            cancelTitle: String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)),
-            confirmTitle: String(localized: LocalizedStringResource("playStoreDay.modal.confirm", table: "PlayStoreDay", locale: locale)),
-            confirmIdentifier: "storeDayPage.modal.confirm",
-            onCancel: { model.declineConsent() },
-            onConfirm: { Task { await model.agreeConsent() } }
-        )
-        .cyModalConfirm(
-            isPresented: confirmRevoke,
-            title: String(localized: LocalizedStringResource("playStoreDay.revokeConfirm.title", table: "PlayStoreDay", locale: locale)),
-            cancelTitle: String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)),
-            confirmTitle: String(localized: LocalizedStringResource("playStoreDay.consent.revoke", table: "PlayStoreDay", locale: locale)),
-            isDestructive: true,
-            onCancel: { confirmRevoke = false },
-            onConfirm: {
+        .alert(Text(verbatim: String(localized: LocalizedStringResource("playStoreDay.modal.title", table: "PlayStoreDay", locale: locale))),
+               isPresented: consentPromptBinding) {
+            Button(String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)), role: .cancel) {
+                model.declineConsent()
+            }
+            Button(String(localized: LocalizedStringResource("playStoreDay.modal.confirm", table: "PlayStoreDay", locale: locale))) {
+                Task { await model.agreeConsent() }
+            }
+            .accessibilityIdentifier("storeDayPage.modal.confirm")
+        } message: {
+            Text(verbatim: String(format: String(localized: LocalizedStringResource("playStoreDay.modal.body", table: "PlayStoreDay", locale: locale)), storeName))
+        }
+        .alert(Text(verbatim: String(localized: LocalizedStringResource("playStoreDay.revokeConfirm.title", table: "PlayStoreDay", locale: locale))),
+               isPresented: $confirmRevoke) {
+            Button(String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)), role: .cancel) {
+                confirmRevoke = false
+            }
+            Button(String(localized: LocalizedStringResource("playStoreDay.consent.revoke", table: "PlayStoreDay", locale: locale)), role: .destructive) {
                 confirmRevoke = false
                 Task { await model.revokeConsent() }
             }
-        )
+        }
         .onChange(of: model.dismissRequested) { _, requested in if requested { dismiss() } }
     }
 
+    /// The consent prompt is model state; the alert buttons call decline / agree, so a write from the alert is ignored.
+    private var consentPromptBinding: Binding<Bool> {
+        Binding(get: { model.consentPromptVisible }, set: { _ in })
+    }
     private var pendingProofIsPhoto: Bool { if case .photo = pendingProof { return true }; return false }
     private var storeName: String { model.node?.name ?? L("playStoreDay.consent.defaultStore") }
     private func L(_ key: String.LocalizationValue) -> String { String(localized: key, table: "PlayStoreDay") }
@@ -139,6 +143,8 @@ import SwiftUI
                 hero(node)
                 VStack(alignment: .leading, spacing: CYSpacing.xxl) {
                     header(node)
+                    // MP FIXA (2026-11-25): a perk-only store leads with 本店权益 and the 核销码 card.
+                    if node.perkOnly { perkOnlySection(node) }
                     proofSection(node)
                     referenceSection(node)
                     if let notice = model.notice {
@@ -149,9 +155,11 @@ import SwiftUI
                             .accessibilityIdentifier("storeDayPage.feedback")
                     }
                     if model.consent == .agree { consentSection }
-                    if let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
+                    if !node.perkOnly, let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
                     if let address = node.address { infoSection(node, address: address) }
-                    PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID)
+                    // BL-89: 评价安全感受 only after 已核销, and only when the row carries a merchant id.
+                    // The address-button row is unchanged (lane-layout).
+                    if node.done { PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID) }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.top, CYSpacing.lg).padding(.bottom, CYSpacing.xxl)
             }
@@ -165,13 +173,12 @@ import SwiftUI
         ZStack {
             CYColor.bgElevated
             if let url {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { heroPlaceholder }
+                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { heroPlaceholder }
             } else { heroPlaceholder }
-            // Vignette keeps the navigation bar and tag legible over artwork (mini-program .mp-hero__vig).
-            LinearGradient(colors: [Color.black.opacity(0.34), Color.black.opacity(0), Color.black.opacity(0.30)], startPoint: .top, endPoint: .bottom)
         }
+        // N-MERCHANT (r10): plain image row. The MP vignette (pages/play/merchant.wxml .mp-hero__vig) only kept a
+        // transparent bar legible over art; the system bar sits above this hero, so no scrim or rounded cut is drawn.
         .frame(maxWidth: .infinity).frame(height: 260).clipped()
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: CYRadius.sheet, bottomTrailingRadius: CYRadius.sheet, style: .continuous))
         .accessibilityHidden(true)
     }
     /// MP `.mp-hero__im` renders only when the store has an image; no default art, just the hero ground.
@@ -180,12 +187,12 @@ import SwiftUI
     }
     private func header(_ node: PlayStoreDayNode) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(L(tagKey(PlayStoreDayHeaderTag(node)))).cyText(.micro).foregroundStyle(CYColor.textTertiary)
-                .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
-                .background(CYColor.bgRaised, in: Capsule()).accessibilityIdentifier("storeDayPage.tag")
+            // N-MERCHANT (r10): MP .mp-tag as plain secondary caption text, no drawn capsule.
+            Text(L(tagKey(PlayStoreDayHeaderTag(node)))).font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("storeDayPage.tag")
             Group {
                 if let name = node.name { Text(verbatim: name) } else { Text("playStoreDay.name.untitled", tableName: "PlayStoreDay") }
-            }.cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("storeDayPage.name")
+            }.cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader).accessibilityIdentifier("storeDayPage.name")
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 if let open = openText {
                     metaRow(label: Text("playStoreDay.meta.open", tableName: "PlayStoreDay"), value: Text(verbatim: open)).accessibilityIdentifier("storeDayPage.meta.open")
@@ -217,9 +224,12 @@ import SwiftUI
                 .accessibilityAddTraits(.isHeader)
             // MP .mp-proof: three titles; only step 2 has a sub line, the store's photoDesc once arrived.
             step(1, done: node.arrived, title: L("playStoreDay.step.scan.title"), detail: nil, id: "scan")
-            step(2, done: node.selfReported, title: L("playStoreDay.step.photo.title"),
-                 detail: node.arrived ? node.photoDescription : nil, id: "photo")
-            step(3, done: node.done, title: L("playStoreDay.step.verify.title"), detail: nil, id: "verify")
+            // MP `wx:if="{{!perkOnly}}"`: a perk-only store has no photo step, so 商家核销 is step 2.
+            if !node.perkOnly {
+                step(2, done: node.selfReported, title: L("playStoreDay.step.photo.title"),
+                     detail: node.arrived ? node.photoDescription : nil, id: "photo")
+            }
+            step(node.perkOnly ? 2 : 3, done: node.done, title: L("playStoreDay.step.verify.title"), detail: nil, id: "verify")
             if node.arrived, let rule = node.rule {
                 Text(verbatim: rule).cyText(.meta).foregroundStyle(CYColor.textTertiary).accessibilityIdentifier("storeDayPage.rule")
             }
@@ -281,6 +291,53 @@ import SwiftUI
             .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
         }
     }
+    /// MP FIXA perk-only `mp-sec`: 本店权益 (perk name + rule when sent), then the 核销码 card. Before arrival the card
+    /// runs 我已到店 (the code opens once the arrival lands); after it, it shows the code (MP `perkCodeTap`).
+    private func perkOnlySection(_ node: PlayStoreDayNode) -> some View {
+        let off = node.done || node.supplyAdjusting || node.redeemBlockedNotice != nil
+        let spoken = node.done ? L("playStoreDay.cta.redeemed")
+            : node.arrived ? L("playStoreDay.cta.verify") : G1TJ.string("g1tj.merchant.arriveOpenCode")
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            Text("playMerchant.perk.title").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let perk = node.perk, let name = perk.name {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
+                    MPAsset.FeatureIcon.gift.resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                        Text(verbatim: name).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary).cyWrapText()
+                        if let rule = perk.redeemRule { Text(verbatim: rule).cyText(.meta).foregroundStyle(CYColor.textSecondary).cyWrapText() }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("storeDayPage.perk")
+            }
+            Button {
+                guard !node.done, model.receipt != .unknown else { return }
+                if !node.arrived && !node.supplyAdjusting { arriveHere() } else { model.openVerifyCode() }
+            } label: {
+                HStack(spacing: CYSpacing.md) {
+                    Image(systemName: "qrcode").font(.title3).foregroundStyle(off ? CYColor.textTertiary : CYColor.textPrimary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                        G1TJ.text("g1tj.merchant.code").cyText(.bodyCompact).foregroundStyle(off ? CYColor.textTertiary : CYColor.textPrimary)
+                        if node.done { Text(verbatim: L("playStoreDay.cta.redeemed")).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    }
+                    Spacer(minLength: 0)
+                    if !off { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary).accessibilityHidden(true) }
+                }
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+                .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+            }
+            .buttonStyle(.plain)
+            .disabled(off || model.busy || model.consentBusy || model.receipt == .unknown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("storeDayPage.perkOnly.code")
+        }
+    }
     /// PLAYM-2: MP 本店权益 (`node.perk.name` + `redeemRule`), with the MP gift artwork.
     private func perkSection(name: String, rule: String?) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -318,13 +375,15 @@ import SwiftUI
         }
     }
     /// Coordinates come only from the server row; the existing external-map host is reused.
-    @ViewBuilder private func mapControl(_ node: PlayStoreDayNode, label: String, id: String) -> some View {
+    @ViewBuilder private func mapControl(_ node: PlayStoreDayNode, label: String, id: String, spoken: String? = nil) -> some View {
         if node.hasCoordinates, makeExternalMaps != nil {
             PlatformExternalMapHost(destination: .init(name: node.name ?? "", address: node.address, latitude: node.latitude, longitude: node.longitude),
-                                    scope: mediaScope, makeModel: makeExternalMaps).accessibilityIdentifier(id)
+                                    scope: mediaScope, makeModel: makeExternalMaps)
+                .accessibilityLabel(Text(verbatim: spoken ?? label)).accessibilityIdentifier(id)
         } else {
             Button { model.mapUnavailable() } label: { Label(label, systemImage: "mappin") }
-                .buttonStyle(.cySecondary(fullWidth: false)).accessibilityIdentifier(id)
+                .buttonStyle(.cySecondary(fullWidth: false))
+                .accessibilityLabel(Text(verbatim: spoken ?? label)).accessibilityIdentifier(id)
         }
     }
 
@@ -341,47 +400,57 @@ import SwiftUI
                     }.frame(minHeight: CYSpacing.minTouchTarget)
                 }.buttonStyle(.plain).disabled(model.receipt != .unknown).accessibilityIdentifier("storeDayPage.degraded")
             }
-            HStack(spacing: CYSpacing.md) {
-                mapControl(node, label: L("playStoreDay.cta.address"), id: "storeDayPage.cta.address").fixedSize()
+            // AX sizes: the address control, the primary action and 更多 stack, so the primary title is never squeezed.
+            bottomBarLayout {
+                // fix-1128b #21 (J-11a): MP mp-cta__ghost shows 地址 and reads 导航去这里.
+                mapControl(node, label: L("playStoreDay.cta.address"), id: "storeDayPage.cta.address",
+                           spoken: L("playStoreDay.cta.navigateHere")).fixedSize()
                 primaryButton(node).frame(maxWidth: .infinity)
                 // MP 更多: 扫描门店码 / 拍摄到店凭证 fall back here once 我已到店 is the first step.
-                if !node.done {
+                if node.offersMore, model.receipt != .unknown {
                     Button { showingMore = true } label: { Image(systemName: "ellipsis").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget) }
                         .buttonStyle(.cySecondary(fullWidth: false)).disabled(model.busy)
-                        .accessibilityLabel(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"))
+                        .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
                         .accessibilityIdentifier("storeDayPage.cta.more")
                 }
             }
             .confirmationDialog(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"), isPresented: $showingMore, titleVisibility: .hidden) {
-                Button(L("playStoreDay.more.scan")) { model.prepareScan() }
-                Button(L("playStoreDay.more.photo")) { model.preparePhoto() }
+                // MP more sheet: 扫描门店码 before arrival; 拍摄到店凭证 after arrival, never for a perk-only store.
+                if !node.arrived { Button(L("playStoreDay.more.scan")) { Task { await model.captureAndPrepareScan() } } }
+                if !node.perkOnly, node.arrived, !node.selfReported {
+                    Button(L("playStoreDay.more.photo")) { Task { await model.captureAndPreparePhoto() } }
+                }
                 Button(L("playStoreDay.cancel"), role: .cancel) {}
             }
-            .cyModalConfirm(
-                isPresented: showingArrivePurpose,
-                title: L("playStoreDay.arrive.purpose"),
-                cancelTitle: L("playStoreDay.cancel"),
-                confirmTitle: L("playStoreDay.arrive.confirm"),
-                onCancel: { showingArrivePurpose = false },
-                onConfirm: { showingArrivePurpose = false; arrivePurposeShown = true; Task { await locateAndArrive() } }
-            )
+            .alert(Text(verbatim: L("playStoreDay.arrive.purpose")), isPresented: $showingArrivePurpose) {
+                Button(L("playStoreDay.cancel"), role: .cancel) { showingArrivePurpose = false }
+                Button(L("playStoreDay.arrive.confirm")) { showingArrivePurpose = false; arrivePurposeShown = true; Task { await locateAndArrive() } }
+            }
         }
         .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md).background(.bar)
+    }
+    private var bottomBarLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.md))
     }
     @ViewBuilder private func primaryButton(_ node: PlayStoreDayNode) -> some View {
         let action = PlayStoreDayPrimaryAction.resolve(node, receipt: model.receipt, arriveRetry: model.arriveRetry)
         // pages/play/merchant: after 我已到店, redeemBlockedText is aria-role=status
         // (.mp-cta__main.is-dead). It replaces 出示核销码 and is not a control.
-        if let notice = node.redeemBlockedNotice, action == .photo || action == .scan || action == .verify {
+        if action != .confirmPending, node.supplyAdjusting, !node.done {
+            // P1-9: supply left / being replaced → a dead status, no arrive or verify control (MP 门店调整中).
+            perkBlockedStatus(L("playStoreDay.cta.supplyAdjusting"))
+        } else if let notice = node.redeemBlockedNotice, action == .photo || action == .scan || action == .verify {
             perkBlockedStatus(notice)
         } else {
             switch action {
             case .confirmPending: primary(L("playStoreDay.cta.confirmPending"), disabled: false) { Task { await model.retryProofReadback() } }
             case .arrive: primary(L(model.busy ? "playStoreDay.cta.arriveBusy" : "playStoreDay.cta.arrive"), disabled: model.busy) { arriveHere() }
             case .relocate: primary(L(model.busy ? "playStoreDay.cta.arriveBusy" : "playStoreDay.cta.relocate"), disabled: model.busy) { arriveHere() }
-            case .scanUnlock: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scanUnlock"), disabled: model.busy) { model.prepareScan() }
-            case .scan: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scan"), disabled: model.busy) { model.prepareScan() }
-            case .photo: primary(L(model.busy ? "playStoreDay.cta.photoBusy" : "playStoreDay.cta.photo"), disabled: model.busy) { model.preparePhoto() }
+            case .scanUnlock: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scanUnlock"), disabled: model.busy) { Task { await model.captureAndPrepareScan() } }
+            case .scan: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scan"), disabled: model.busy) { Task { await model.captureAndPrepareScan() } }
+            case .photo: primary(L(model.busy ? "playStoreDay.cta.photoBusy" : "playStoreDay.cta.photo"), disabled: model.busy) { Task { await model.captureAndPreparePhoto() } }
             case .verify: primary(L(model.consentBusy ? "playStoreDay.cta.verifyBusy" : "playStoreDay.cta.verify"), disabled: model.consentBusy) { model.openVerifyCode() }
             case .redeemed: primary(L("playStoreDay.cta.redeemed"), disabled: true) {}
             }
@@ -487,7 +556,7 @@ import SwiftUI
                     if let rule = model.node?.rule { Text(verbatim: rule).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 } header: { Text("playStoreDay.task.title", tableName: "PlayStoreDay") }
                 Section {
-                    Button { model.taskGoPhoto() } label: { Text(L(model.busy ? "playStoreDay.task.busy" : "playStoreDay.task.photo")).frame(maxWidth: .infinity) }
+                    Button { Task { await model.taskGoPhotoCapturing() } } label: { Text(L(model.busy ? "playStoreDay.task.busy" : "playStoreDay.task.photo")).frame(maxWidth: .infinity) }
                         .buttonStyle(.cyPrimary(fullWidth: true)).listRowBackground(Color.clear)
                         .disabled(model.busy).accessibilityIdentifier("storeDayPage.task.photo")
                     Button { model.closeTaskCard() } label: { Text("playStoreDay.task.later", tableName: "PlayStoreDay").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget) }
@@ -558,6 +627,8 @@ import SwiftUI
         case .consentWriteFailed: return L("playStoreDay.notice.consentWriteFailed")
         case .consentUnconfirmed: return L("playStoreDay.notice.consentUnconfirmed")
         case .consentWritesUnavailable: return L("playStoreDay.notice.consentWritesUnavailable")
+        case .scanFailed: return G1TJ.string("g1tj.merchant.scanFailed")
+        case .supplyAdjusting: return G1TJ.string("g1tj.merchant.supplyAdjusting")
         }
     }
 }

@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This page declares only the original three switches. Template weather and indoor configuration editing are not connected. It provides neither live observations nor location authorization. The original project still needs to be saved and published."
+            "value": "This page declares only the original three switches. Template weather and indoor configuration editing aren't connected. It provides neither live observations nor location authorization. The original project still needs to be saved and published."
           }
         },
         "zh-Hans": {

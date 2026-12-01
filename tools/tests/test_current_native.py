@@ -96,7 +96,7 @@ class CoreSerialEvidenceControls(unittest.TestCase):
         argv=native.core_serial_command(g);pattern=argv[argv.index('--filter')+1]
         self.assertEqual(argv.count('--skip-build'),1);self.assertIn('--no-parallel',argv);self.assertIn('--disable-swift-testing',argv)
         self.assertNotIn('--parallel',argv);self.assertNotIn('--num-workers',argv);self.assertNotIn('--xunit-output',argv)
-        self.assertEqual(native.BUDGET['core-test'],180)
+        self.assertEqual(native.BUDGET['core-test'],600)  # raised 2026-12-01: the parity lanes added ~4,400 tests and the serial core suite hit the 180 s window (exit 124)
         for m in g['methods']:self.assertRegex(m.replace('/','.',1),pattern)
         self.assertIsNone(re.fullmatch(pattern,'QuestifyCoreTests.A/testOneExtra'))
 
@@ -204,7 +204,7 @@ class CoreSerialEvidenceControls(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError,'returncode=124'):native.execute_current(root,plan,'core',out,start)
                 self.assertEqual(sum(argv[:2]==['swift','build'] for argv,_ in calls),1)
                 self.assertEqual(sum(argv[:2]==['swift','test'] for argv,_ in calls),1)
-                self.assertEqual(next(seconds for argv,seconds in calls if argv[:2]==['swift','test']),180)
+                self.assertEqual(next(seconds for argv,seconds in calls if argv[:2]==['swift','test']),600)
                 receipt=native.read_json(out/'receipt.json');self.assertEqual(receipt['status'],'PASS' if code==0 else 'FAIL')
                 self.assertFalse((out/'core.xml').exists());self.assertTrue((out/'core-test.stdout').exists())
                 if code==0:self.assertEqual(native.reparse_actual_result(out,plan)['actual'],receipt['actual'])

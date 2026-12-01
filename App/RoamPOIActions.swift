@@ -263,6 +263,7 @@ struct RoamPOIActionRows: View {
     @Environment(\.challengePOIPhotoUploader) private var makePhotoUploader
     @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.dismiss) private var dismiss
     @State private var answerPrompt = false
     @State private var answerText = ""
@@ -288,7 +289,8 @@ struct RoamPOIActionRows: View {
         .disabled(model.favoritePhase == .working)
         .accessibilityIdentifier("roam.poi.favorite")
         if case .failed(let failure) = model.favoritePhase {
-            failureRow(failure, retry: { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) })
+            // mp-states r3: MP scene-roam-poi-detail.wxml:46 cy-error 收藏状态没有更新 · sub · 重试.
+            failureRow(failure, title: "roam.poi.favorite.failed", retry: { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) })
         }
         // RPOI-3: while an attempt is pending (or storage is broken) the MP only offers 查询 / 重新现场核验.
         if (model.pending != nil || model.storageFailed) && !completed { pendingRows }
@@ -305,14 +307,14 @@ struct RoamPOIActionRows: View {
         }
         if let redeem = model.pendingRecovered {
             Label(LocalizedStringKey(redeem ? "roam.poi.pending.recoveredRedeem" : "roam.poi.pending.recoveredDone"), systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green).accessibilityIdentifier("roam.poi.pending.recovered")
+                .foregroundStyle(CYColor.successText).accessibilityIdentifier("roam.poi.pending.recovered")
         }
         if case .failed(let failure) = model.checkInPhase {
             failureRow(failure, retry: { model.checkIn(poiID: node.poiId, evidence: model.lastEvidence, actions: actions) })
         }
         if let receipt = model.checkInSuccess {
             Label(LocalizedStringKey(receipt.needRedeem ? "roam.poi.checkIn.needRedeem" : (receipt.alreadyClaimed ? "roam.poi.checkIn.already" : "roam.poi.checkIn.success")),
-                  systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                  systemImage: "checkmark.seal.fill").foregroundStyle(CYColor.successText)
                 .accessibilityIdentifier("roam.poi.checkin.success")
         }
         }
@@ -321,13 +323,15 @@ struct RoamPOIActionRows: View {
             Button("action.cancel", role: .cancel) { model.disarmReverify() }
             Button("roam.poi.answer.submit") { submit(.init(answer: answerText, photoURL: challengePhoto)) }
         }
-        .cySheet(isPresented: $choiceSheet) {
-            CYOptionSheet(title: node.questionName ?? appLocalized("roam.poi.answer.title", locale: locale),
-                          items: node.quizOptions.map { CYOptionSheetItem(id: $0.id, title: $0.id + ". " + $0.text) },
-                          selectedID: nil,
-                          onSelect: { id in choiceSheet = false; submit(.init(answer: id, photoURL: challengePhoto)) },
-                          onClose: { choiceSheet = false; model.disarmReverify() })
-                .cyDomainSheet(detents: [.half])
+        // N-RPOI (r10): the quiz choice is a system confirmation dialog (MP subpackageRoam/poi-detail action sheet).
+        .confirmationDialog(Text(verbatim: node.questionName ?? appLocalized("roam.poi.answer.title", locale: locale)),
+                            isPresented: $choiceSheet, titleVisibility: .visible) {
+            ForEach(node.quizOptions, id: \.id) { option in
+                Button { submit(.init(answer: option.id, photoURL: challengePhoto)) } label: {
+                    Text(verbatim: option.id + ". " + option.text)
+                }
+            }
+            Button("action.cancel", role: .cancel) { model.disarmReverify() }
         }
         .cySheet(isPresented: $photoSheet) { Group {
             NavigationStack {
@@ -356,6 +360,15 @@ struct RoamPOIActionRows: View {
 
     /// RPOI-1: route the check-in by `validationMethod`, as scene-roam-poi-detail `startInteraction` does:
     /// photoRequired shoots first; 1 answer / 暗号, 3 A–D choice (sends the letter), 2 photo, 4 QR code, else plain.
+    private func signInFromSheet() {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn?()
+        }
+    }
+
     private func startCheckIn() {
         guard model.checkInPhase != .working else { return }
         if node.photoRequired && challengePhoto.isEmpty { photoSheet = true; return }
@@ -394,7 +407,7 @@ struct RoamPOIActionRows: View {
         }
     }
 
-    @ViewBuilder private func failureRow(_ failure: RoamPOIActionModel.Failure, retry: @escaping () -> Void) -> some View {
+    @ViewBuilder private func failureRow(_ failure: RoamPOIActionModel.Failure, title: LocalizedStringKey? = nil, retry: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             switch failure {
             case .locationDenied:
@@ -407,18 +420,30 @@ struct RoamPOIActionRows: View {
                 Label("roam.poi.location.unavailable", systemImage: "location.slash").cyText(.body)
                 Button("action.retry", action: retry).frame(minHeight: 44)
             case .rejected(let message):
-                Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }.cyText(.bodyCompact)
+                if let title {
+                    Label { Text(title) } icon: { Image(systemName: "exclamationmark.triangle") }.cyText(.bodyMedium)
+                    Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(.secondary)
+                } else {
+                    Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }.cyText(.bodyCompact)
+                }
                 Button("action.retry", action: retry).frame(minHeight: 44)
             case .signIn:
                 Label("roam.poi.signIn", systemImage: "person.crop.circle.badge.exclamationmark").cyText(.body)
-                // poi-detail #20: 登录 closes the place sheet, then opens 我的 (only where the root tab switch exists).
-                if rootTabSwitch.isAvailable {
-                    Button("auth.signIn") { dismiss(); rootTabSwitch(.mine) }
+                // mp-states r3 (MP require-login · 登录): closes the place sheet, then opens the root sign-in sheet
+                // over the map so the player returns to this place; 我的 tab only when no root sign-in exists.
+                if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                    Button("mp.common.signIn") { signInFromSheet() }
+                        .buttonStyle(.borderedProminent)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("roam.poi.signIn.action")
                 }
             case .network:
-                Label("roam.poi.action.failed", systemImage: "wifi.exclamationmark").cyText(.body)
+                if let title {
+                    Label { Text(title) } icon: { Image(systemName: "wifi.exclamationmark") }.cyText(.bodyMedium)
+                    Text("roam.poi.action.failed").cyText(.bodyCompact).foregroundStyle(.secondary)
+                } else {
+                    Label("roam.poi.action.failed", systemImage: "wifi.exclamationmark").cyText(.body)
+                }
                 Button("action.retry", action: retry).frame(minHeight: 44)
             }
         }

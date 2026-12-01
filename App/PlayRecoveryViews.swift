@@ -20,7 +20,7 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
                     Text(LocalizedStringKey("arrival.reason." + (failure.reason?.rawValue ?? "OTHER")), tableName: table)
                         .cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "location.slash").foregroundStyle(CYColor.warningText) }
-                Text(LocalizedStringKey("arrival.next." + (failure.reason?.rawValue ?? "OTHER")), tableName: table)
+                Text(LocalizedStringKey(Self.nextKey(failure)), tableName: table)
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -75,6 +75,17 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
             }
         } header: { Text("arrival.title", tableName: table) }
     }
+
+    /// MP arrival-guard-view.js:16-19: a missing / invalid accuracy and the two guard refusals use the MP next-step
+    /// sentences (appealable or not); other codes keep their own line.
+    static func nextKey(_ failure: PlayArrivalFailure) -> String {
+        switch failure.reason {
+        case .accuracyMissing?, .accuracyInvalid?: return "arrival.next.guard.accuracy"
+        case .guardSpeed?, .guardWindow?:
+            return failure.actions.contains(.appealGuard) ? "arrival.next.guard.appealable" : "arrival.next.guard.noAppeal"
+        default: return "arrival.next." + (failure.reason?.rawValue ?? "OTHER")
+        }
+    }
 }
 
 /// U05-03. The last submission of this run, as the original receipt says. Pending is never shown
@@ -86,10 +97,7 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             switch state {
             case .checking:
-                HStack(spacing: CYSpacing.sm) {
-                    ProgressView()
-                    Text("submit.checking", tableName: table).cyText(.body)
-                }
+                ProgressView { Text("submit.checking", tableName: table) }
             case .pending:
                 CYStatusChip(verbatim: recoveryText("submit.pending.chip"), tone: .warning, systemImage: "clock")
                 Text("submit.pending.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
@@ -224,6 +232,11 @@ enum PlayOfflinePackEnvironment {
 @MainActor struct PlayOfflinePackView: View {
     @Bindable var model: PlayOfflinePackModel
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Size + verification facts and the failed chip + Retry sit side by side, stacked at accessibility sizes.
+    private var factLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
     var body: some View {
         List {
             switch model.phase {
@@ -252,7 +265,7 @@ enum PlayOfflinePackEnvironment {
                 LabeledContent { Text(verbatim: "#" + String(revision)) } label: { Text("pack.revision", tableName: table) }
             }
             if let synced = model.lastSyncedAt {
-                LabeledContent { Text(synced.formatted(date: .abbreviated, time: .shortened)) } label: { Text("pack.synced", tableName: table) }
+                LabeledContent { Text(verbatim: LocaleDisplay.dayTime(synced, locale: locale)) } label: { Text("pack.synced", tableName: table) }
                     .accessibilityIdentifier("playRecovery.pack.synced")
             }
             if model.previousCompleteIdentity != nil {
@@ -310,8 +323,9 @@ enum PlayOfflinePackEnvironment {
 
     @ViewBuilder private func assetRow(_ asset: PlayContentManifest.Asset) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: asset.textAlternative ?? asset.mime ?? asset.assetKey).cyText(.body).lineLimit(2)
-            HStack(spacing: CYSpacing.sm) {
+            Text(verbatim: asset.textAlternative ?? asset.mime ?? asset.assetKey).cyText(.body)
+                .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
+            factLayout {
                 if let bytes = asset.bytes { Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)) }
                 else { Text("pack.asset.sizeUnknown", tableName: table) }
                 Text(asset.verified ? "pack.asset.serverHash" : "pack.asset.notVerified", tableName: table)
@@ -330,7 +344,7 @@ enum PlayOfflinePackEnvironment {
                 CYStatusChip(verbatim: recoveryText(row.serverVerified ? "pack.asset.storedVerified" : "pack.asset.stored"),
                              tone: row.serverVerified ? .success : .neutral, systemImage: "arrow.down.circle.fill")
             case .failed:
-                HStack {
+                factLayout {
                     CYStatusChip(verbatim: recoveryText("pack.asset.failed"), tone: .danger, systemImage: "exclamationmark.circle")
                     Button { Task { await model.download(asset) } } label: { Text("pack.asset.retry", tableName: table) }
                         .accessibilityIdentifier("playRecovery.pack.retry.\(asset.assetKey)")
@@ -350,9 +364,14 @@ enum PlayOfflinePackEnvironment {
         Group {
             if let model { PlayOfflinePackView(model: model) }
             else if attempted {
-                Text("pack.unavailable", tableName: table).cyText(.body).foregroundStyle(CYColor.textSecondary)
-                    .padding().accessibilityIdentifier("playRecovery.pack.unavailable")
-            } else { ProgressView() }
+                ContentUnavailableView {
+                    Label { Text("pack.unavailable", tableName: table) } icon: { Image(systemName: "arrow.down.circle") }
+                }
+                .accessibilityIdentifier("playRecovery.pack.unavailable")
+            } else {
+                // k60-states 313: first open reads the pack; skeleton instead of a bare page spinner (P42).
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+            }
         }
         .task { if model == nil { model = make(); attempted = true } }
     }

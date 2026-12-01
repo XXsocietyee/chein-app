@@ -36,13 +36,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Working"
+          "value": "Working…"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在处理"
+          "value": "正在处理…"
         }
       }
     }
@@ -164,13 +164,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Review iPhone steps"
+          "value": "Sync steps"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "查看 iPhone 步数"
+          "value": "同步步数"
         }
       }
     }
@@ -468,7 +468,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Allow an alert and sound on this device for the exact service time shown. No push token is sent. Delivery depends on iPhone settings. If the service changes while this app is closed, the reminder may be outdated; reopening the app checks the time again."
+          "value": "Your iPhone will show an alert with sound at the service time shown. The reminder stays on this device. Delivery depends on your iPhone settings. If the time changes while the app is closed, the reminder may be out of date; opening the app checks the time again."
         }
       },
       "zh-Hans": {
@@ -660,7 +660,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not complete this request"
+          "value": "Couldn't complete this request"
         }
       },
       "zh-Hans": {
@@ -916,7 +916,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The service window changed. The old reminder was cancelled; review the new time."
+          "value": "The service window changed. The old reminder was canceled; review the new time."
         }
       },
       "zh-Hans": {
@@ -932,7 +932,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not refresh the service. Try again."
+          "value": "Couldn't refresh the service. Try again."
         }
       },
       "zh-Hans": {

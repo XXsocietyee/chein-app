@@ -33,6 +33,8 @@ import UIKit
         monitor.start(queue: DispatchQueue(label: "personal-location-share-path"))
     }
     deinit { monitor.cancel() }
+    /// P1-24: entries show only once a reviewed read approval is installed (the MP has no personal sharing page).
+    var isOffered: Bool { readApproval() != nil && baseURL() != nil }
     func coordinator() -> PersonalLocationShareCoordinator? {
         guard let scope = currentScope(), authorizationBlockedScope != scope, let url = baseURL() else { return nil }
         if let retained, retained.scope == scope { return retained }
@@ -291,6 +293,21 @@ extension EnvironmentValues {
         set { self[PersonalLocationShareHostKey.self] = newValue }
     }
 }
+/// Settings / public-profile row: hidden while personal sharing is off, so no entry opens onto a refused request.
+@MainActor struct PersonalLocationShareOfferedLink: View {
+    @Environment(\.personalLocationShareHost) private var host
+    let recipientId: Int64?
+    let titleKey: String
+    let identifier: String
+    var body: some View {
+        if let host, host.isOffered {
+            NavigationLink { PersonalLocationShareEntry(recipientId: recipientId) } label: {
+                Label { Text(LocalizedStringKey(titleKey), tableName: "PersonalLocationShare") } icon: { Image(systemName: "location") }
+            }
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
 @MainActor struct PersonalLocationShareEntry: View {
     @Environment(\.personalLocationShareHost) private var host
     let recipientId: Int64?
@@ -313,18 +330,20 @@ extension EnvironmentValues {
 }
 
 /// A normal unavailable destination, not an activation switch or a permission prompt.
+/// k60-states #667 (F11): the shared `CYStateLayout` with 返回 / Back on the pushed page (Settings → 位置共享,
+/// profile → 共享位置), so the unavailable state is not a dead end; title and reason keep the page's own words.
 @MainActor private struct PersonalLocationShareUnavailableView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     var body: some View {
-        ScrollView {
-            ContentUnavailableView {
-                Label {
-                    Text("personalLocationShare.unavailable.title", tableName: "PersonalLocationShare")
-                } icon: { Image(systemName: "location.slash") }
-            } description: {
-                Text("personalLocationShare.unavailable.description", tableName: "PersonalLocationShare")
-            }
-        }
-        .navigationTitle(Text("personalLocationShare.title.management", tableName: "PersonalLocationShare")).navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("personalLocationShare.unavailable")
+        CYStateLayout(kind: .generic,
+                      title: Text("personalLocationShare.unavailable.title", tableName: "PersonalLocationShare"),
+                      detail: Text("personalLocationShare.unavailable.description", tableName: "PersonalLocationShare"),
+                      primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
+                      primaryIdentifier: "personalLocationShare.unavailable.back")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+            .navigationTitle(Text("personalLocationShare.title.management", tableName: "PersonalLocationShare")).navigationBarTitleDisplayMode(.inline)
+            .accessibilityIdentifier("personalLocationShare.unavailable")
     }
 }

@@ -102,6 +102,7 @@ private struct CreatorContentIssueView: View {
     @Environment(\.locale) private var locale
     @Environment(\.myProjectTemplateShelf) private var templateShelf
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     private var key: CreatorContentLoadKey { .init(reader, query: query, entryScope: entryScope) }
     private var loadedAccess: MyProjectMerchantScopeAccess {
         MyProjectMerchantScopeExclusiveAdapter.access(entryScope: entryScope, canManageProjects: canManageProjects)
@@ -114,7 +115,7 @@ private struct CreatorContentIssueView: View {
                 shelf.make(AnyView(typeTabs.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)))
             } else {
                 List {
-                    if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(.orange) }
+                    if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
                     if !reader.isAuthenticated { issue(.login) }
                     else if !reader.isConfigured { issue(.notConfigured) }
                     else {
@@ -137,11 +138,10 @@ private struct CreatorContentIssueView: View {
                                 card(project).allowsHitTesting(false)
                             }
                         }
-                        else if model.state.isLoading || model.state.loadedScope != key.scope { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("creatorContent.loading")) }
+                        else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading").listRowBackground(Color.clear) } // MP 项目加载中 (P42 skeleton)
                         else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
                         else if let page = model.state.visibleValue(scope: key.scope) {
                             if page.rows.isEmpty { MyProjectEmptyView(type: query.type) }
-                            if page.isTruncated { Text("creatorContent.truncated").accessibilityIdentifier("creatorContent.truncated") }
                             let rowScope = key.scope
                             // PC-D-1-5: no 发布单场活动 row above a non-empty list (MP owner ruling m693; the empty state keeps it).
                             ForEach(MyProjectListPresentation.sorted(page.rows)) { project in
@@ -160,6 +160,11 @@ private struct CreatorContentIssueView: View {
                                 } else {
                                     card(project)
                                 }
+                            }
+                            // MP myproject mp-more: 仅显示最近 200 条 closes the list (below the rows).
+                            if page.isTruncated {
+                                Text("creatorContent.truncated").font(.footnote).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity).accessibilityIdentifier("creatorContent.truncated")
                             }
                         }
                     }
@@ -193,12 +198,12 @@ private struct CreatorContentIssueView: View {
                     .tag(value)
             }
         } label: { Text("creatorContent.type") }
-        .pickerStyle(.segmented)
+        .cyAdaptiveSegmented()
         .sensoryFeedback(.selection, trigger: query.type)
     }
     private func issue(_ value: CreatorContentIssue) -> some View {
         CreatorContentIssueView(issue: value, loginTitleKey: "myProject.signInRequired",
-                                onLogin: rootTabSwitch.isAvailable ? { rootTabSwitch(.mine) } : nil,
+                                onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch),
                                 deniedTitleKey: "myProject.accessDenied", failureTitleKey: "myProject.loadFailed") { Task { await refresh() } }
     }
     /// Mini-program myproject row: cover tile, title (state top-right), hairline, then the stats footer.
@@ -257,13 +262,15 @@ private struct CreatorContentIssueView: View {
     var creatorStudio: CreatorStudioService? = nil
     @StateObject private var model = CreatorContentScreenModel<CreatorContentCenter>()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     private var key: CreatorContentLoadKey { .init(reader) }
     var body: some View {
         List {
-            if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(.orange) }
+            if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
             if !reader.isAuthenticated { issue(.login) }
             else if !reader.isConfigured { issue(.notConfigured) }
-            else if model.state.isLoading || model.state.loadedScope != key.scope { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("creatorContent.loading")) }
+            else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading").listRowBackground(Color.clear) } // MP 项目加载中 (P42 skeleton)
             else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
             else if let center = model.state.visibleValue(scope: key.scope) {
                 Section {
@@ -290,10 +297,11 @@ private struct CreatorContentIssueView: View {
                         if center.recentIncome.isEmpty { Text("creatorContent.noIncome") }
                         ForEach(Array(center.recentIncome.enumerated()), id: \.offset) { _, row in
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                Text(verbatim: row.amount ?? "—").monospacedDigit()
+                                Text(verbatim: row.amount ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.amount)).monospacedDigit()
                                 if let source = row.source { Text(verbatim: source).font(.subheadline).foregroundStyle(.secondary) }
                                 if let date = row.date { Text(verbatim: date).font(.subheadline).foregroundStyle(.secondary) }
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
@@ -306,8 +314,11 @@ private struct CreatorContentIssueView: View {
         .appNavigationTitle("creatorContent.center").navigationBarTitleDisplayMode(.inline)
         .modifier(CreatorContentReadLifecycle(key: key, refresh: refresh, cancel: model.cancel))
     }
-    private func metric(_ title: LocalizedStringKey, _ count: Int?) -> some View { LabeledContent { Text(verbatim: count.map(String.init) ?? "—").monospacedDigit() } label: { Text(title) } }
-    private func issue(_ value: CreatorContentIssue) -> some View { CreatorContentIssueView(issue: value) { Task { await refresh() } } }
+    private func metric(_ title: LocalizedStringKey, _ count: Int?) -> some View { LabeledContent { Text(verbatim: count.map(String.init) ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: count.map(String.init))).monospacedDigit() } label: { Text(title) } }
+    /// k60 #758: the signed-out state carries the root 登录 action (was the reason text with no button).
+    private func issue(_ value: CreatorContentIssue) -> some View {
+        CreatorContentIssueView(issue: value, onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch)) { Task { await refresh() } }
+    }
     private func refresh() async {
         guard reader.isAuthenticated, reader.isConfigured else { model.clear(); return }
         await model.load(reader: reader) { try await reader.center() }

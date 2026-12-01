@@ -1,6 +1,15 @@
 import XCTest
 @testable import QuestifyCore
 
+/// Owns the ledger the way `SessionBackgroundLocationTracker` does. A strong driver inside the ledger
+/// would keep this object alive after the test drops it.
+@MainActor private final class LedgerOwningDriver: SessionLocationDriving {
+    private(set) lazy var ledger = SessionLocationHoldLedger(driver: self)
+    var starts: [Bool] = []
+    func startUpdates(background: Bool) { starts.append(background) }
+    func stopUpdates() {}
+}
+
 /// A fake `CLLocationManager` driver: records every start/stop and the background flag it was given.
 @MainActor private final class FakeLocationDriver: SessionLocationDriving {
     var starts: [Bool] = []
@@ -92,6 +101,58 @@ import XCTest
         ledger.acquire("roam", foregroundOnly: false)
         XCTAssertEqual(ledger.activePurposes, [.roam, .play])
         XCTAssertEqual(SessionLocationHoldLedger.Purpose.of(key: "unknown"), nil)
+    }
+
+    /// OWN-D-07.a / OWN-D-07.e (G4-wp11): a city orienteering run is a third purpose in the same owner table.
+    /// It turns background-capable only while its run is on, and the privacy page lists it and can stop it.
+    func testOwnD07aOrienteeringRunSharesTheOneTableAndTogglesBackground() {
+        let driver = FakeLocationDriver(), ledger = SessionLocationHoldLedger(driver: driver)
+        XCTAssertEqual(SessionLocationHoldLedger.Purpose.of(key: "orient:abc"), .orient)
+        XCTAssertTrue(ledger.acquire("orient:abc", foregroundOnly: true))
+        XCTAssertEqual(driver.starts, [false]); XCTAssertFalse(ledger.holdsInBackground(.orient))
+        ledger.setForegroundOnly("orient:abc", false) // run started
+        XCTAssertEqual(driver.starts, [false, true]); XCTAssertTrue(ledger.holdsInBackground(.orient))
+        XCTAssertFalse(ledger.holdsInBackground(.roam))
+        ledger.setForegroundOnly("orient:abc", false) // no change, no restart
+        XCTAssertEqual(driver.starts, [false, true])
+        ledger.setForegroundOnly("orient:missing", false) // never creates a hold
+        XCTAssertEqual(ledger.count, 1)
+        ledger.setForegroundOnly("orient:abc", true) // run ended, screen still open
+        XCTAssertEqual(driver.starts, [false, true, false]); XCTAssertFalse(driver.background)
+        ledger.acquire("roam", foregroundOnly: false)
+        XCTAssertEqual(ledger.activePurposes, [.roam, .orient])
+        XCTAssertTrue(ledger.holdsInBackground(.roam)); XCTAssertFalse(ledger.holdsInBackground(.orient))
+        var revoked = false
+        let cancel = ledger.observeRevocation("orient:abc") { revoked = true }
+        ledger.revoke(.orient)
+        XCTAssertTrue(revoked); XCTAssertEqual(ledger.activePurposes, [.roam]); XCTAssertTrue(driver.running)
+        cancel()
+    }
+
+    /// OWN-D-07.d (G4-wp11): an account change releases every hold at once (`AppSession.account` willSet calls
+    /// `releaseAll()`), not only at the next location callback.
+    func testOwnD07dAccountChangeReleaseAllStopsAtOnce() {
+        let driver = FakeLocationDriver(), ledger = SessionLocationHoldLedger(driver: driver)
+        ledger.acquire("roam", foregroundOnly: false)
+        ledger.acquire("orient:abc", foregroundOnly: false)
+        ledger.acquire("play:t1", foregroundOnly: true)
+        ledger.releaseAll()
+        XCTAssertEqual(ledger.count, 0); XCTAssertFalse(driver.running); XCTAssertEqual(driver.stops, 1)
+        XCTAssertFalse(ledger.isBackground)
+    }
+
+    func testSessionLocationDriverThatOwnsItsLedgerDeallocates() {
+        weak var released: LedgerOwningDriver?
+        do {
+            let driver = LedgerOwningDriver()
+            released = driver
+            XCTAssertTrue(driver.ledger.acquire("roam", foregroundOnly: false))
+            XCTAssertTrue(driver.ledger.isRunning)
+            XCTAssertEqual(driver.starts, [true])
+            driver.ledger.release("roam")
+            XCTAssertFalse(driver.ledger.isRunning)
+        }
+        XCTAssertNil(released)
     }
 
     // MARK: OWN-10.3 — content contract v1 (C2)

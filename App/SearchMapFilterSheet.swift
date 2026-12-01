@@ -33,29 +33,25 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             Form {
-                if applyCityOptions != nil {
-                    Section("searchMap.cityOptions") {
-                        TextField("searchMap.tag", text: $tag).accessibilityIdentifier("searchMap.tag")
-                        TextField("searchMap.cityRole", text: $cityRole).accessibilityIdentifier("searchMap.cityRole")
-                        Picker("searchMap.sort", selection: $sortType) {
-                            Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
-                        }
-                    }
-                }
-                Section("searchMap.categories") {
+                // MP pages/searchmap filter order: 商家发现 (category, 探索标签, 城市角色) → 日期 → 价格 → 排序.
+                Section(LocalizedStringKey(applyCityOptions == nil ? "searchMap.categories" : "searchMap.merchantDiscovery")) {
                     Picker("searchMap.category", selection: $draft.categoryID) {
                         Text("searchMap.all").tag(Int?.none)
                         ForEach(categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
                         // Keep an explicit tag for a selection missing from the new directory.
                         // Only the user's selection/reset/Apply may change this manual draft.
                         if let selectedID = draft.categoryID, !categories.contains(where: { $0.id == selectedID }) {
-                            (Text("searchMap.category") + Text(verbatim: " #\(selectedID)"))
-                                .tag(Optional(selectedID))
+                            Text("searchMap.category.selected").tag(Optional(selectedID))
                         }
                     }
                     .accessibilityIdentifier("searchMap.filter.category")
                     if categoryLoading {
-                        ProgressView("searchMap.loading").accessibilityIdentifier("searchMap.category.loading")
+                        // k60-states → home (P42): a redacted option row while the directory loads, not a spinner.
+                        Label { Text(verbatim: "Placeholder category") } icon: { Image(systemName: "tag") }
+                            .redacted(reason: .placeholder)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("searchMap.loading"))
+                            .accessibilityIdentifier("searchMap.category.loading")
                     } else if categoryFailed {
                         Text("searchMap.categoryFailed").font(.caption)
                             .accessibilityIdentifier("searchMap.category.failed")
@@ -67,12 +63,22 @@ import SwiftUI
                         Text("searchMap.empty").font(.caption)
                             .accessibilityIdentifier("searchMap.category.empty")
                     }
+                    if applyCityOptions != nil {
+                        TextField("searchMap.tag", text: $tag).accessibilityIdentifier("searchMap.tag")
+                        TextField("searchMap.cityRole", text: $cityRole).accessibilityIdentifier("searchMap.cityRole")
+                    }
                 }
                 Section("searchMap.dates") {
                     Button("mapDatePreset.today") { selectDatePreset(.today) }
-                        .frame(minHeight: 44).accessibilityIdentifier("mapDatePreset.today")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .overlay(alignment: .trailing) { presetCheck(.today) }
+                        .accessibilityAddTraits(isPresetSelected(.today) ? .isSelected : [])
+                        .accessibilityIdentifier("mapDatePreset.today")
                     Button("mapDatePreset.tomorrow") { selectDatePreset(.tomorrow) }
-                        .frame(minHeight: 44).accessibilityIdentifier("mapDatePreset.tomorrow")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .overlay(alignment: .trailing) { presetCheck(.tomorrow) }
+                        .accessibilityAddTraits(isPresetSelected(.tomorrow) ? .isSelected : [])
+                        .accessibilityIdentifier("mapDatePreset.tomorrow")
                     if applyCityOptions != nil {
                         Text("mapDatePreset.disclosure").font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -99,15 +105,21 @@ import SwiftUI
                     TextField("searchMap.minimum", text: $minimum).keyboardType(.decimalPad)
                         .accessibilityIdentifier("searchMap.filter.min")
                         .accessibilityLabel(Text("searchMap.minimum"))
-                        .accessibilityValue(Text(verbatim: minimum.isEmpty ? "—" : minimum))
+                        .accessibilityValue(Text(verbatim: minimum))
                         .accessibilityHint(Text("searchMap.price"))
                     TextField("searchMap.maximum", text: $maximum).keyboardType(.decimalPad)
                         .accessibilityIdentifier("searchMap.filter.max")
                         .accessibilityLabel(Text("searchMap.maximum"))
-                        .accessibilityValue(Text(verbatim: maximum.isEmpty ? "—" : maximum))
+                        .accessibilityValue(Text(verbatim: maximum))
                         .accessibilityHint(Text("searchMap.price"))
                 }
-                if applyCityOptions == nil {
+                if applyCityOptions != nil {
+                    Section("searchMap.sort") {
+                        Picker("searchMap.sort", selection: $sortType) {
+                            Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
+                        }
+                    }
+                } else {
                     Section("searchMap.sort") {
                         Picker("searchMap.sort", selection: .constant(SearchListSort.recent)) {
                             Text("search.sort.recent").tag(SearchListSort.recent)
@@ -161,6 +173,19 @@ import SwiftUI
     private func dateValue(_ field: WritableKeyPath<SearchMapDateFilterDraft, String>) -> Binding<Date> {
         Binding(get: { Self.civilDate(dateDraft[keyPath: field]) ?? Date() },
                 set: { dateDraft[keyPath: field] = Self.civilString($0); invalid = false })
+    }
+    /// MP 今天 / 明天 rows carry a check when that day is the chosen range.
+    private func isPresetSelected(_ preset: SearchMapDatePreset) -> Bool {
+        guard !dateDraft.startDate.isEmpty else { return false }
+        var probe = dateDraft
+        do { try probe.select(preset) } catch { return false }
+        return probe == dateDraft
+    }
+    @ViewBuilder private func presetCheck(_ preset: SearchMapDatePreset) -> some View {
+        if isPresetSelected(preset) {
+            Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                .accessibilityHidden(true)
+        }
     }
     private func selectDatePreset(_ preset: SearchMapDatePreset) {
         do { try dateDraft.select(preset); invalid = false } catch { invalid = true }

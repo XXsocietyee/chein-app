@@ -625,7 +625,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先登录"
+            "value": "请登录后继续"
           }
         }
       }
@@ -919,19 +919,19 @@
         }
       }
     },
-    "club.gov.eventID %lld": {
+    "club.gov.eventID %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session %lld"
+            "value": "Session %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "场次 %lld"
+            "value": "场次 %@"
           }
         }
       }
@@ -1010,7 +1010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reported hours and evidence are reviewed by 城瘾. Confirmation and reconciliation aren't available here yet."
+            "value": "Reported hours and evidence are reviewed by Chein. Confirmation and reconciliation aren't available here yet."
           }
         },
         "zh-Hans": {
@@ -1928,13 +1928,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End topic and review refunds"
+            "value": "End topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束主题并审核退款"
+            "value": "结束主题"
           }
         }
       }

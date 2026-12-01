@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have read and agree to the User Service Agreement and the Privacy Protection Guide"
+            "value": "I have read and agree to the Terms of Service and the Privacy Policy"
           }
         },
         "zh-Hans": {
@@ -466,7 +466,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save gameplay"
+            "value": "Save play"
           }
         },
         "zh-Hans": {
@@ -770,9 +770,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld medals"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld medal"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld medals"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -787,9 +799,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "* %lld items still empty"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "* %lld item still empty"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "* %lld items still empty"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {

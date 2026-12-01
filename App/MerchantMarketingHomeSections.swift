@@ -87,7 +87,8 @@ extension EnvironmentValues {
             } else {
                 HStack(alignment: .top, spacing: CYSpacing.sm) {
                     mineTile("merchantMarketing.topics", home.content.topicCount + home.content.freeExploreCount, create: { onRoute(.content) })
-                    mineTile("merchantMarketing.activities", home.content.activityCount, create: links == nil ? nil : { onPush(.activity) })
+                    // MP marketing/index.js:22-25 (CU-M-45): zero activities → 合作中心, not the activity publisher.
+                    mineTile("merchantMarketing.activities", home.content.activityCount, create: { if links?.coopCenter != nil { onPush(.coopCenter) } else { onRoute(.topicCooperation) } })
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -179,9 +180,10 @@ extension EnvironmentValues {
         .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
         .accessibilityElement(children: .combine)
     }
-    /// Hero number: when the analytics block (or its SIGNUP stage) is missing the value is UNKNOWN, shown as an em dash, never 0.
+    /// Hero number. MP marketing/index.js:54,556 (2026-09-19 owner ruling): number slots on this page never show a dash —
+    /// an unread value is 0; the analytics-unavailable sub line still says the data did not load.
     private var heroDisplay: String {
-        home.analytics?.stage("SIGNUP") == nil ? "\u{2014}" : home.heroValue
+        home.analytics?.stage("SIGNUP") == nil ? "0" : home.heroValue
     }
     /// Source `.hero`: left-aligned label, one large tabular number, quiet sub line.
     @ViewBuilder private var hero: some View {

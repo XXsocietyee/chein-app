@@ -220,7 +220,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read returned no records."
+            "value": "No appeals yet"
           }
         }
       }
@@ -252,7 +252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal reads are unavailable or have expired. Go back and reopen this page."
+            "value": "This page has expired. Go back and open it again."
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The source denied this read. The status cannot be confirmed."
+            "value": "We couldn't check this right now, so the status isn't confirmed."
           }
         }
       }
@@ -284,7 +284,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The source response could not be verified and was not used."
+            "value": "We couldn't verify the latest information, so nothing was updated."
           }
         }
       }
@@ -300,7 +300,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read failed. Any existing list is not a current confirmation. Try again."
+            "value": "Couldn't load the latest status. What you see may be out of date. Try again."
           }
         }
       }
@@ -316,7 +316,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The read identity changed. Go back and reopen this page."
+            "value": "Your account changed. Go back and open this page again."
           }
         }
       }
@@ -348,7 +348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original session or topic information is unavailable."
+            "value": "Round or topic details aren't available."
           }
         }
       }
@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original ledger (hundredths of a point)"
+            "value": "Score"
           }
         }
       }
@@ -380,7 +380,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh the original session result"
+            "value": "Refresh the round result"
           }
         }
       }
@@ -396,7 +396,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This page only reads the original session result. It does not start a session, resend a request or change a score. An unresolved submission still requires its original-request recovery."
+            "value": "This page only shows the round result. It doesn't start a round, resend anything or change your score."
           }
         }
       }
@@ -669,6 +669,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Current"
+          }
+        }
+      }
+    },
+    "score.kind.appeal.node %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计分申诉 · 第 %lld 个节点"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scoring appeal · checkpoint %lld"
           }
         }
       }

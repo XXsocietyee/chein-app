@@ -94,20 +94,17 @@ enum MyProjectAddressLink {
         if let tab = MyProjectTab(rawValue: type) {
             let canPublishActivity = entry?.canPublishActivity == true && !merchantScopeAccess.isBrowseOnly
             let keys = MyProjectListPresentation.emptyKeys(for: tab, canPublishActivity: canPublishActivity)
-            VStack(spacing: CYSpacing.md) {
-                // Round 4 image parity: MP `cy-empty kind="empty"` (myproject/index.wxml:59) = empty_state_bg + figure.
-                CYStateArt(kind: .generic)
-                Text(LocalizedStringKey(keys.title)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                // Round 4 copy: MP TYPE_EMPTY (myproject/index.js:50-54) has `sub: ''` on every tab, so no detail line.
+            // R10-PC-D-N3: MP `cy-empty kind="empty"` (subpackageA/pages/myproject/index.wxml:59) as a system ContentUnavailableView.
+            // MP TYPE_EMPTY (myproject/index.js:50-54) has `sub: ''` on every tab, so no description.
+            ContentUnavailableView {
+                Label { Text(LocalizedStringKey(keys.title)) } icon: { CYStateArt(kind: .generic) }
+            } actions: { CYStateActions {
                 if !merchantScopeAccess.isBrowseOnly, let entry, let cta = MyProjectListPresentation.emptyCTAKey(for: tab, canPublishActivity: canPublishActivity) {
                     NavigationLink { entry.make() } label: { Text(LocalizedStringKey(cta)) }
-                        .buttonStyle(.cyPrimary(fullWidth: false))
-                        .padding(.top, CYSpacing.sm)
+                        .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("myProject.emptyCTA." + type)
                 }
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, CYSpacing.xxl).padding(.horizontal, CYSpacing.xxl)
+            } }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("myProject.empty." + type)
         } else {
@@ -197,7 +194,9 @@ extension EnvironmentValues {
     @Environment(\.myProjectMutation) private var mutation
     @Environment(\.myProjectTopicCancel) private var topicCancel
     @Environment(\.myProjectReceivedApplies) private var receivedApplies
+    @Environment(\.myProjectActivityEdit) private var activityEdit
     private var hasItems: Bool {
+        if activityEdit != nil, MyProjectActivityEditRule.applies(project, merchantScopeAccess: merchantScopeAccess) { return true }
         if receivedApplies != nil, MyProjectReceivedAppliesRule.applies(project) { return true }
         let card = MyProjectListPresentation.card(project, merchantScopeAccess: merchantScopeAccess)
         if topicCancel != nil, MyProjectBiz(rawValue: project.bizType) == .topic, card.operations.contains(.cancel) { return true }
@@ -212,7 +211,7 @@ extension EnvironmentValues {
                     .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("myProject.more"))
+            .accessibilityLabel(Text("a11y.label.moreFor \(project.title)"))
             .accessibilityIdentifier("myProject.more.\(project.id)")
         }
     }
@@ -228,6 +227,8 @@ extension EnvironmentValues {
     @Environment(\.myProjectTopicCancel) private var topicCancel
     @Environment(\.myProjectReceivedApplies) private var receivedApplies
     var body: some View {
+        // fix-1128b-social #27: MP ops sheet 编辑 first (activity rows with live edit grants).
+        MyProjectActivityEditButton(project: project)
         // R7-PC-D1-5: 收到的申请 sits after 编辑 in the MP ops sheet.
         if let receivedApplies, MyProjectReceivedAppliesRule.applies(project) {
             Button { receivedApplies() } label: { Label("myProject.op.viewApplies", systemImage: "list.bullet") }
@@ -282,7 +283,8 @@ extension AppSession {
             memberDetail: { AnyView(SessionOwnedMemberTemplateDetailView(id: $0)) },
             ownerConfiguration: { AnyView(SessionOwnedTemplateConfigurationView(id: $0)) },
             creatorConsent: { AnyView(SessionWorkshopCreatorConsentView(selection: $0)) },
-            embeddedHeader: header)
+            embeddedHeader: header,
+            createTemplate: { sessionTemplateAuthoringEntry(self, scope: $0) })
             .id(templateShelfViewIdentity))
     }
 }

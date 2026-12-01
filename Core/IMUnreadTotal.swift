@@ -8,6 +8,8 @@ import FoundationNetworking
 /// ImServiceImpl.unreadTotal). Failure is silent in the source: no badge.
 public struct IMUnreadTotalService {
     public static let path = "api/im/unread-total"
+    /// Call sites build a new service per badge read. The value is dropped when the flight finishes.
+    private static let reads = InFlightReadCoalescer<InFlightHTTPBody>()
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
     private let enabled: Bool
@@ -21,19 +23,37 @@ public struct IMUnreadTotalService {
         var request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent(Self.path), fields: [:], token: token)
         request.httpShouldHandleCookies = false
         try Task.checkCancellation()
-        let (data, status) = try await transport.send(request)
+        let response = try await Self.reads.join(InFlightReadKey.request(request)) {
+            let (data, status) = try await self.transport.send(request)
+            return InFlightHTTPBody(data: data, status: status)
+        }
         try Task.checkCancellation()
+        let (data, status) = (response.data, response.status)
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
         return try Self.decode(data)
     }
+    /// MP wave2 6bb7318d (talent/list `unreadTotal()`): only an explicit non-negative integer counts: a number,
+    /// a digit-only string, or `{total}` (else `{unread}`) of those forms. null, missing, bool or anything else is a
+    /// failed read, so the caller keeps the badge it already shows instead of dropping to 0.
     public static func decode(_ data: Data) throws -> Int {
-        struct Envelope: Decodable { let code: Int; let data: Int? }
+        struct Envelope: Decodable { let code: Int; let data: PlayWireValue? }
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { throw APIError.malformedResponse }
         guard envelope.code == 200 else { throw MessagingReadFailure(code: envelope.code) }
-        // Source falls back `res.data || 0`; a negative total is not a count.
-        let total = envelope.data ?? 0
-        guard total >= 0 else { throw APIError.malformedResponse }
-        return total
+        func count(_ value: PlayWireValue?) -> Int? {
+            switch value {
+            case .integer(let n)?: return n >= 0 && n <= Int64(Int.max) ? Int(n) : nil
+            case .number(let n)?:
+                guard n.isFinite, n >= 0, n == n.rounded(), n <= Double(Int.max) else { return nil }
+                return Int(n)
+            case .string(let text)?:
+                guard text.range(of: #"^(0|[1-9][0-9]*)$"#, options: .regularExpression) != nil else { return nil }
+                return Int(text)
+            default: return nil
+            }
+        }
+        if let total = count(envelope.data) { return total }
+        if case .object(let fields)? = envelope.data, let total = count(fields["total"]) ?? count(fields["unread"]) { return total }
+        throw APIError.malformedResponse
     }
 }
 

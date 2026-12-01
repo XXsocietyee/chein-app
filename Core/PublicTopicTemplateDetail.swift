@@ -22,6 +22,8 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
     /// Trimmed server `finishMedalName`. Nil means the 通关勋章 block stays hidden.
     /// The topic title and `finishMedalImg` are not a name.
     public let finishMedalName: String?
+    /// K50 topic-detail (MP index.wxml `td-medal-img`): trimmed `finishMedalImg`, drawn beside the medal name only.
+    public let finishMedalImg: String?
     public let viewerIsMerchant: Bool
     public let viewerIsPublisher: Bool
     public let chapters: [PublicTemplateChapter]
@@ -30,10 +32,13 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
     public let contentDelivery: TopicTemplateContentDelivery?
     /// `Number(info.isOfficial) === 1`: JSON `1`, `"1"`, or `true`.
     public let isOfficial: Bool
+    /// MP topic-preview `buildChecks` (index.js:99-114): 1 = city orienteering; anything else is the multi-game checklist.
+    public let productType: Int?
     enum CodingKeys: String, CodingKey {
         case id, name, subtitle, description, imgUrl, totalTime, totalMileage, locationCount, templateCount
-        case templateStatus, version, mode, addressName, playerPromise, author, finishMedalName
+        case templateStatus, version, mode, addressName, playerPromise, author, finishMedalName, finishMedalImg
         case viewerIsMerchant, viewerIsPublisher, chapters, games, contentDelivery, isOfficial
+        case productType
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,6 +59,10 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
         playerPromise = try c.decodeIfPresent(String.self, forKey: .playerPromise)
         author = try c.decodeIfPresent(String.self, forKey: .author)
         finishMedalName = Self.completionMedalName(c)
+        let medalImage = ((try? c.decodeIfPresent(String.self, forKey: .finishMedalImg)) ?? nil)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // Drawn beside the medal name only: no valid name, no image.
+        finishMedalImg = (finishMedalName == nil || (medalImage?.isEmpty ?? true)) ? nil : medalImage
         let merchantViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsMerchant) ?? false
         let publisherViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsPublisher) ?? false
         viewerIsMerchant = merchantViewer
@@ -65,6 +74,9 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
         games = try c.decodeIfPresent([PublicTemplateGame].self, forKey: .games) ?? []
         contentDelivery = (try? c.decodeIfPresent(TopicTemplateContentDelivery.self, forKey: .contentDelivery)) ?? nil
         isOfficial = Self.officialFlag(c)
+        if let number = try? c.decode(Int.self, forKey: .productType) { productType = number }
+        else if let text = try? c.decode(String.self, forKey: .productType) { productType = Int(text.trimmingCharacters(in: .whitespaces)) }
+        else { productType = nil }
         guard Set(chapters.map(\.id)).count == chapters.count,
               Set(games.map(\.id)).count == games.count,
               [totalTime, templateCount].compactMap({ $0 }).allSatisfy({ $0 >= 0 })
@@ -96,7 +108,11 @@ public struct PublicTemplateChapter: Decodable, Equatable, Identifiable {
     public let nodes: [PublicTemplateNode]
     public let routeShape: [PublicTemplateShapePoint]
     public private(set) var recruitStatus: PublicTemplateRecruitment?
-    enum CodingKeys: String, CodingKey { case id, name, description, nodeCount, nodes, routeShape, recruitStatus }
+    /// MP topic-preview intro.js `guide`: the chapter's text blocks, in order, as the guide fallback when the description
+    /// is empty. Only `type == "text"` blocks with content; anything malformed is skipped.
+    public let textBlocks: [String]
+    enum CodingKeys: String, CodingKey { case id, name, description, nodeCount, nodes, routeShape, recruitStatus, blocks }
+    private struct Block: Decodable { let type: String?; let content: String? }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
@@ -106,7 +122,13 @@ public struct PublicTemplateChapter: Decodable, Equatable, Identifiable {
         nodes = try c.decodeIfPresent([PublicTemplateNode].self, forKey: .nodes) ?? []
         routeShape = try c.decodeIfPresent([PublicTemplateShapePoint].self, forKey: .routeShape) ?? []
         recruitStatus = try c.decodeIfPresent(PublicTemplateRecruitment.self, forKey: .recruitStatus)
+        let blocks = ((try? c.decodeIfPresent([FailableBlock].self, forKey: .blocks)) ?? nil) ?? []
+        textBlocks = blocks.compactMap { $0.block }.filter { $0.type == "text" }.compactMap { $0.content }
         guard id > 0, nodeCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
+    }
+    private struct FailableBlock: Decodable {
+        let block: Block?
+        init(from decoder: Decoder) throws { block = try? Block(from: decoder) }
     }
     fileprivate func withRecruitment(_ allowed: Bool) -> Self {
         var copy = self
@@ -259,23 +281,54 @@ public struct PublicTemplateViewerContext: Equatable {
 }
 
 /// Scope is independent of template ID. No disk cache or cross-account reuse.
+/// Idle coordinators past `maximumCoordinators` are dropped, oldest first. A coordinator that is
+/// still loading stays, so an on-screen load is not restarted to make room.
 @MainActor public final class PublicTemplateDetailOwner {
+    public static let maximumCoordinators = 32
     public private(set) var epoch = UUID()
     private var context: PublicTemplateViewerContext?
     private var entries: [Int: PublicTopicTemplateCoordinator] = [:]
+    /// Oldest first. A repeat visit moves that id to the end.
+    private var recent: [Int] = []
     public init() {}
     public func synchronize(_ next: PublicTemplateViewerContext) {
         guard context != next else { return }
         invalidate(); context = next
     }
     public func invalidate() {
-        epoch = UUID(); entries.values.forEach { $0.invalidate() }; entries.removeAll(); context = nil
+        epoch = UUID(); entries.values.forEach { $0.invalidate() }; entries.removeAll(); recent.removeAll(); context = nil
     }
     public func coordinator(id: Int, onUnauthorized: @escaping @MainActor () -> Void = {},
                             read: @escaping @MainActor (Int) async throws -> PublicTopicTemplateDetail) -> PublicTopicTemplateCoordinator {
-        if let existing = entries[id] { return existing }
+        if let existing = entries[id] {
+            note(id)
+            evictIdle(protecting: id)
+            return existing
+        }
         let next = PublicTopicTemplateCoordinator(id: id, onUnauthorized: onUnauthorized, read: read)
         entries[id] = next
+        note(id)
+        evictIdle(protecting: id)
         return next
+    }
+    private func note(_ id: Int) {
+        recent.removeAll { $0 == id }
+        recent.append(id)
+    }
+    /// Drops the oldest idle coordinator until the map fits. Loading owners and `protected` stay.
+    private func evictIdle(protecting protected: Int) {
+        var deferred: [Int] = []
+        while entries.count > Self.maximumCoordinators, let oldest = recent.first {
+            if oldest == protected { break }
+            recent.removeFirst()
+            guard let coordinator = entries[oldest] else { continue }
+            if coordinator.isLoading {
+                deferred.append(oldest)
+                continue
+            }
+            entries[oldest] = nil
+            coordinator.invalidate()
+        }
+        if !deferred.isEmpty { recent.insert(contentsOf: deferred, at: 0) }
     }
 }

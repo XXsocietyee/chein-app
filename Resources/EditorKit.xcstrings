@@ -385,18 +385,18 @@
         }
       }
     },
-    "editorKit.gameplay.all": {
+    "editorKit.gameplay.pickOne": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All"
+            "value": "Pick a game type"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全部"
+            "value": "选一个玩法"
           }
         }
       }
@@ -413,22 +413,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "试看"
-          }
-        }
-      }
-    },
-    "editorKit.gameplay.unavailable %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not available in this topic · %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个主题里用不了 · %lld 种"
           }
         }
       }
@@ -758,7 +742,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In review"
+            "value": "Under review"
           }
         },
         "zh-Hans": {
@@ -892,7 +876,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已存"
+            "value": "已保存"
           }
         }
       }
@@ -924,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未存"
+            "value": "未保存"
           }
         }
       }
@@ -1014,13 +998,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Loading…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载"
+            "value": "加载中…"
           }
         }
       }

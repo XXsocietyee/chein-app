@@ -57,7 +57,7 @@
   {
     "key": "square.loading",
     "en": "Loading posts…",
-    "zh-Hans": "正在读取动态…"
+    "zh-Hans": "正在加载动态…"
   },
   {
     "key": "square.empty",
@@ -122,7 +122,7 @@
   {
     "key": "square.commentsLoading",
     "en": "Loading comments…",
-    "zh-Hans": "正在读取评论…"
+    "zh-Hans": "正在加载评论…"
   },
   {
     "key": "square.noComments",
@@ -237,7 +237,7 @@
   {
     "key": "square.imageLoading",
     "en": "Loading image…",
-    "zh-Hans": "正在读取图片…"
+    "zh-Hans": "正在加载图片…"
   },
   {
     "key": "square.postImage",
@@ -286,7 +286,7 @@
   },
   {
     "key": "square.xcx.defaultName",
-    "en": "城瘾 player",
+    "en": "Chein player",
     "zh-Hans": "城瘾玩家"
   },
   {
@@ -326,7 +326,7 @@
   },
   {
     "key": "square.xcx.lifecycle.CHECKING",
-    "en": "In review",
+    "en": "Under review",
     "zh-Hans": "审核中"
   },
   {
@@ -431,7 +431,7 @@
   },
   {
     "key": "square.xcx.emptyTitle",
-    "en": "The square is quiet",
+    "en": "Square is quiet",
     "zh-Hans": "广场还很安静"
   },
   {
@@ -536,7 +536,7 @@
   },
   {
     "key": "square.xcx.delete.unavailable",
-    "en": "Deleting is not available in this version yet.",
+    "en": "Deleting isn't available in this version yet.",
     "zh-Hans": "当前版本暂未开放删除"
   },
   {

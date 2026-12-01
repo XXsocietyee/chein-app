@@ -43,6 +43,14 @@ final class PlayStoreDayPresentationTests: XCTestCase {
         XCTAssertEqual(merged.options?.map(\.key), ["A", "B"])
         XCTAssertTrue(node.proofLanded(after: merged)); XCTAssertFalse(merged.proofLanded(after: merged))
     }
+    /// K50 pages/play/merchant P1-9: `supplyState` is truthy in the MP (any non-empty value).
+    func testSupplyStateIsReadLikeTheSource() throws {
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(listRow))).supplyAdjusting)
+        XCTAssertTrue(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":"WITHDRAWN"}"#))).supplyAdjusting)
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":""}"#))).supplyAdjusting)
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":null}"#))).supplyAdjusting)
+        XCTAssertTrue(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":1}"#))).supplyAdjusting)
+    }
     func testAdvancedConfigAndMissingIdentity() {
         XCTAssertNil(PlayStoreDayNode(row: wire(#"{"name":"no id"}"#)))
         let advanced = PlayStoreDayNode(row: wire(#"{"nodeId":7,"advancedConfigJson":"{\"schemaVersion\":1,\"random\":{\"enabled\":true}}"}"#))
@@ -149,6 +157,9 @@ final class PlayStoreDayPresentationTests: XCTestCase {
         transport.replies["/fixture/api/play/photo"] = [.failure]
         let network = await api.photo(scope: .topic(71), nodeID: 701, pictureURL: "https://fixture.example/p.jpg")
         XCTAssertEqual(network, .unknown)
+        transport.replies["/fixture/api/play/photo"] = [.json(#"{"msg":"照片没写上"}"#, 503)]
+        let noted = await api.photo(scope: .topic(71), nodeID: 701, pictureURL: "https://fixture.example/p.jpg")
+        XCTAssertEqual(noted, .notedUnknown("照片没写上"))
         transport.replies["/fixture/api/play/answer"] = [.json(#"{"code":500,"msg":"答案不正确","data":{"answerWrong":true}}"#, 200)]
         let wrong = await api.answer(scope: .topic(71), nodeID: 701, answer: "A")
         XCTAssertEqual(wrong, .rejected("答案不正确"))

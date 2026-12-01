@@ -30,13 +30,12 @@ import XCTest
     private func assertMode(_ mode: String, in app: XCUIApplication) {
         let value = app.staticTexts["projectRemote.mode"]
         XCTAssertTrue(value.waitForExistence(timeout: 5)); XCTAssertEqual(value.label, mode)
-        let version = app.staticTexts["projectRemote.version.value"]
-        XCTAssertTrue(version.exists, app.debugDescription)
-        XCTAssertEqual(Array(version.label.utf8), Array("fixture-r2".utf8))
+        // MP fabu/index.js keeps baseRevision as hidden save state only; the editor shows no version row.
+        XCTAssertFalse(app.staticTexts["projectRemote.version.value"].exists)
     }
     // UNMEASURED complete method estimate: 480 seconds.
     func testCityOwnedDetailReadsStoryAndPreparedNodeWithoutInferringPublication() throws {
-        let app = launch(["--project-owned-city"]); openEditor(app); assertMode("City orientation", in: app)
+        let app = launch(["--project-owned-city"]); openEditor(app); assertMode("City orienteering", in: app)
         tap("projectEdit.chapter.chapter-11", in: app)
         XCTAssertTrue(app.textFields["projectEdit.chapterName"].waitForExistence(timeout: 5))
         back(app); tap("projectEdit.review", in: app, fixed: true)
@@ -54,7 +53,7 @@ import XCTest
         XCTAssertTrue(revealFixtureElement(name, in: app, maximumSwipes: 40)); let old = try XCTUnwrap(name.value as? String)
         name.tap(); name.typeText(" local"); let edited = try XCTUnwrap(name.value as? String)
         XCTAssertNotEqual(edited, old); XCTAssertTrue(edited.contains(" local"))
-        tap("projectEdit.saveLocal", in: app, fixed: true); back(app)
+        tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app); back(app)
         tap("projectRemote.edit", in: app, fixed: true)
         tap("projectEdit.restore", in: app)
         XCTAssertTrue(revealFixtureElement(app.textFields["projectEdit.name"], in: app, maximumSwipes: 40))

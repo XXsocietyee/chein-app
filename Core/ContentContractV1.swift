@@ -448,27 +448,7 @@ private extension ContentContractV1 {
         return BoardPieces(display: display.joined(), points: points, blanks: blanks)
     }
 
-    static func validateQA(_ fields: [String: PlayWireValue]) throws {
-        guard isEnabled(.object(fields)) else { return }
-        guard ["TYPE", "PICK", "SHOT"].contains(text(fields["mode"] ?? .null) ?? "") else { try reject("问答模式不合法") }
-        _ = try requireText(fields["title"], minimum: 1, maximum: 120, "问答标题不合法")
-        if text(fields["mode"] ?? .null) == "TYPE" {
-            _ = try requireText(fields["answerText"], minimum: 1, maximum: 500, "打字答案不合法")
-        }
-        guard text(fields["mode"] ?? .null) == "PICK" else { return }
-        let options = fields["options"]?.array ?? []
-        guard (2...4).contains(options.count) else { try reject("选项数量不合法") }
-        var ids: Set<String> = []
-        var corrects = 0
-        for option in options {
-            guard let fields = option.object, let id = text(fields["id"] ?? .null), !javaTrim(id).isEmpty, ids.insert(id).inserted else {
-                try reject("选项不合法")
-            }
-            _ = try requireText(fields["label"], minimum: 1, maximum: 200, "选项文案不合法")
-            if fields["correct"]?.bool == true { corrects += 1 }
-        }
-        if fields["judge"]?.bool != false, corrects != 1 { try reject("选择题须有唯一正确答案") }
-    }
+
 
     static func validateAccusation(_ fields: [String: PlayWireValue]) throws {
         guard let accusation = fields["accusation"]?.object else { try reject("指认配置不合法") }
@@ -616,5 +596,78 @@ private extension ContentContractV1 {
     static func validateClueTransform(_ value: PlayWireValue) throws {
         guard let fields = value.object, Set(fields.keys).subtracting(["mode"]).isEmpty else { try reject("谜面变换只接受 mode") }
         if !["STANDARD", "MIRROR", "REVERSE"].contains(text(fields["mode"] ?? .null) ?? "STANDARD") { try reject("谜面变换模式不支持") }
+    }
+}
+
+// Internal so contract tests can call them (they were fileprivate inside the private extension).
+extension ContentContractV1 {
+    static func validateQA(_ fields: [String: PlayWireValue]) throws {
+        guard isEnabled(.object(fields)) else { return }
+        guard ["TYPE", "PICK", "SHOT"].contains(text(fields["mode"] ?? .null) ?? "") else { try reject("问答模式不合法") }
+        _ = try requireText(fields["title"], minimum: 1, maximum: 120, "问答标题不合法")
+        if text(fields["mode"] ?? .null) == "TYPE" {
+            _ = try requireText(fields["answerText"], minimum: 1, maximum: 500, "打字答案不合法")
+        }
+        // G5: server QaEvidenceTableSupport.validate — rules only with a table, a table only on a single-select PICK.
+        let hasTable = (fields["table"] ?? .null) != .null
+        let hasRules = (fields["rules"]?.array?.isEmpty == false)
+        if !hasTable, hasRules { try reject("规则只能和证据表一起使用") }
+        if hasTable { try validateQATable(fields) }
+        guard text(fields["mode"] ?? .null) == "PICK" else { return }
+        let options = fields["options"]?.array ?? []
+        guard (hasTable ? 2...12 : 2...4).contains(options.count) else { try reject("选项数量不合法") }
+        var ids: Set<String> = []
+        var corrects = 0
+        for option in options {
+            guard let fields = option.object, let id = text(fields["id"] ?? .null), !javaTrim(id).isEmpty, ids.insert(id).inserted else {
+                try reject("选项不合法")
+            }
+            _ = try requireText(fields["label"], minimum: 1, maximum: 200, "选项文案不合法")
+            if fields["correct"]?.bool == true { corrects += 1 }
+        }
+        if fields["judge"]?.bool != false, corrects != 1 { try reject("选择题须有唯一正确答案") }
+    }
+
+    /// Server `QaEvidenceTableSupport.validate` (columns 2–5 ≤ 12 chars, rows 2–12 with unique ids and one ≤ 24-char
+    /// text cell per column, rules ≤ 6 {k ≤ 3, t ≤ 30}, options 1:1 with the rows by id in order).
+    static func validateQATable(_ qa: [String: PlayWireValue]) throws {
+        guard text(qa["mode"] ?? .null) == "PICK" else { try reject("证据表只能用于选项问答") }
+        guard let table = qa["table"]?.object else { try reject("证据表格式不正确") }
+        if qa["multi"]?.bool == true { try reject("带证据表的问答只能单选") }
+        let columns = table["columns"]?.array ?? []
+        guard (2...5).contains(columns.count) else { try reject("证据表须为 2 至 5 列") }
+        for column in columns {
+            guard let name = text(column), !javaTrim(name).isEmpty else { try reject("证据表列名不能为空") }
+            if javaTrim(name).unicodeScalars.count > 12 { try reject("证据表列名不能超过 12 字") }
+        }
+        let rows = table["rows"]?.array ?? []
+        guard (2...12).contains(rows.count) else { try reject("证据表须为 2 至 12 行") }
+        var rowIDs: [String] = []
+        for row in rows {
+            guard row.object != nil else { try reject("证据表行格式不正确") }
+            guard let id = text(row["id"]), !javaTrim(id).isEmpty else { try reject("证据表行 id 不能为空") }
+            if rowIDs.contains(javaTrim(id)) { try reject("证据表行 id 不能重复") }
+            rowIDs.append(javaTrim(id))
+            let cells = row["cells"].array ?? []
+            guard cells.count == columns.count else { try reject("证据表每行的格数必须与列数相同") }
+            for cell in cells {
+                guard case .string(let value) = cell else { try reject("证据表格子只能是文字") }
+                if value.unicodeScalars.count > 24 { try reject("证据表格子不能超过 24 字") }
+            }
+        }
+        let rules = qa["rules"]?.array ?? []
+        if rules.count > 6 { try reject("规则最多 6 条") }
+        for rule in rules {
+            guard rule.object != nil else { try reject("规则格式不正确") }
+            guard let key = text(rule["k"]), !javaTrim(key).isEmpty else { try reject("规则编号不能为空") }
+            if javaTrim(key).unicodeScalars.count > 3 { try reject("规则编号不能超过 3 字") }
+            guard let body = text(rule["t"]), !javaTrim(body).isEmpty else { try reject("规则内容不能为空") }
+            if javaTrim(body).unicodeScalars.count > 30 { try reject("规则内容不能超过 30 字") }
+        }
+        let options = qa["options"]?.array ?? []
+        guard options.count == rows.count else { try reject("带证据表的问答必须每行一个选项") }
+        for (index, option) in options.enumerated() where javaTrim(text(option["id"]) ?? "") != rowIDs[index] {
+            try reject("证据表选项 id 必须与表行 id 一致且顺序相同")
+        }
     }
 }

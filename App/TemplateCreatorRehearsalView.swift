@@ -54,7 +54,9 @@ import SwiftUI
                                 Text(verbatim: item.object?["text"]?.string ?? "")
                             }
                         }
-                    }.accessibilityIdentifier("creator.compare.item." + id)
+                    }
+                    .accessibilityAddTraits(selected.contains(id) ? .isSelected : [])
+                    .accessibilityIdentifier("creator.compare.item." + id)
                 }
             }
             evaluateButton
@@ -100,10 +102,10 @@ import SwiftUI
             Text(verbatim: text("prompt")); TextField("creator.input", text: $input, axis: .vertical)
             let key = family == .note ? "presets" : "suggestions"
             ForEach(Array((fields[key]?.array ?? []).enumerated()), id: \.offset) { _, value in Button(value.string ?? "") { input = value.string ?? "" } }
-            Text(verbatim: "\(input.utf16.count) / \(fields["maxLength"]?.integer ?? 40)").font(.footnote).foregroundStyle(.secondary)
+            Text(verbatim: "\(input.utf16.count) / \(fields["maxLength"]?.integer ?? 40)").accessibilityLabel(Text("a11y.value.characters \(Int(input.utf16.count)) \(Int(fields["maxLength"]?.integer ?? 40))")).font(.footnote).foregroundStyle(.secondary)
         case .check:
             Text(verbatim: text("skill"))
-            Picker("creator.selectSample", selection: $sampleIndex) { Text("creator.success").tag(0); Text("creator.failure").tag(1) }.pickerStyle(.segmented)
+            Picker("creator.selectSample", selection: $sampleIndex) { Text("creator.success").tag(0); Text("creator.failure").tag(1) }.cyAdaptiveSegmented()
             Text(verbatim: text(sampleIndex == 0 ? "successText" : "failText"))
         case .slowTask:
             Picker("creator.selectSample", selection: $sampleIndex) { Text("creator.start").tag(0); Text("creator.wait").tag(1); Text("creator.unlock").tag(2) }
@@ -114,7 +116,7 @@ import SwiftUI
         case .hiddenObject:
             hiddenObjectCanvas
             Text(verbatim: text("hint")); Text("creator.hotspotReview").font(.subheadline).foregroundStyle(.secondary)
-            Text(verbatim: "\(rehearsal.foundTargets.count) / \(rows("hotspots").count)")
+            Text(verbatim: "\(rehearsal.foundTargets.count) / \(rows("hotspots").count)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(rehearsal.foundTargets.count)) \(Int(rows("hotspots").count))"))
         case .predict:
             Text(verbatim: text("question")); Text(verbatim: text("hint")); options(rows("options"), identity: "key", label: "label", multiple: false)
         case .scan:
@@ -130,7 +132,7 @@ import SwiftUI
     }
     @ViewBuilder private var hiddenObjectCanvas: some View {
         if let url = URL(string: text("imageUrl")), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit().overlay {
                         GeometryReader { geometry in
@@ -174,7 +176,7 @@ import SwiftUI
     }
     @ViewBuilder private func mediaPreview(_ raw: String) -> some View {
         if let url = URL(string: raw), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Label("creator.linkedMedia", systemImage: "photo") }
             }.frame(maxHeight: 240)

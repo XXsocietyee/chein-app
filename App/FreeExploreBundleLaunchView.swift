@@ -19,12 +19,17 @@ import SwiftUI
     private let table = "FreeExploreBundleLaunch"
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
     private func chapterName(_ id: FreeExploreLaunchID) -> String? { model.catalog?.items.first(where: { $0.chapterId == id })?.name }
-    /// MKT-7-7: the review sheet names the chapter and the store; ids stay off screen ("—" when unknown).
-    private func unitName(_ id: FreeExploreLaunchID) -> String {
-        model.order?.bundle?.units.first(where: { $0.id == id }).flatMap { chapterName($0.chapterId) } ?? "—"
+    /// MKT-7-7: the review sheet names the chapter and the store; ids stay off screen and an unknown row is hidden
+    /// (no "—" shown as data).
+    private func unitName(_ id: FreeExploreLaunchID) -> String? {
+        model.order?.bundle?.units.first(where: { $0.id == id }).flatMap { chapterName($0.chapterId) }.flatMap(Self.shown)
     }
-    private func storeName(_ id: FreeExploreLaunchID) -> String {
-        model.catalog?.items.lazy.flatMap(\.stores).first(where: { $0.offerId == id })?.merchantName ?? "—"
+    private func storeName(_ id: FreeExploreLaunchID) -> String? {
+        model.catalog?.items.lazy.flatMap(\.stores).first(where: { $0.offerId == id })?.merchantName.flatMap(Self.shown)
+    }
+    static func shown(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
     /// MP `featureOff`: the read failed with `businessCode == "BUNDLE_LEDGER_OFF"` (free-explore/index.js:97).
     private var ledgerOff: Bool {
@@ -55,29 +60,26 @@ import SwiftUI
     var body: some View {
         let screen = self.screen
         return List {
-            if let units = model.order?.bundle?.units.filter({ $0.status == "AVAILABLE" }).count, units > 0 {
-                Section {
-                    Label { Text(verbatim: ChannelCopy.text("\(units) 个章节可预约", "\(units) chapters ready to book", locale: locale)) } icon: { Image(systemName: "ticket.fill") }
-                }
-            }
             switch screen {
             case .error(.stale):
                 CYEmptyState(systemImage: "clock.arrow.circlepath", LocalizedStringKey("stale"), tableName: table)
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("freeBundle.loading")
+                CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
             case .empty:
                 CYEmptyState(systemImage: "tray", LocalizedStringKey("empty"), tableName: table)
                     .accessibilityIdentifier("freeBundle.empty")
             case .error(.load):
                 Section {
-                    Label { errorText } icon: { Image(systemName: "exclamationmark.triangle") }.accessibilityIdentifier("freeBundle.error")
                     // R7-MEM-7-2 (MP R11 F-7): with the bundle ledger switched off a refresh cannot change anything, so 刷新 is hidden.
-                    if !ledgerOff {
-                        Button { Task { await model.load() } } label: { text("retry") }
-                            .disabled(model.busy).accessibilityIdentifier("freeBundle.reload")
+                    CYSectionFailure {
+                        errorText
+                    } actions: {
+                        if !ledgerOff {
+                            Button { Task { await model.load() } } label: { text("retry") }
+                                .disabled(model.busy).accessibilityIdentifier("freeBundle.reload")
+                        }
                     }
+                    .accessibilityIdentifier("freeBundle.error")
                 }
             case .unknown:
                 if model.state == .outcomeUnknown {
@@ -89,7 +91,7 @@ import SwiftUI
                     }
                 } else {
                     // Nothing has arrived yet: not an empty shelf and not a price of 0.
-                    ProgressView().frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
                 }
             case .ready(let facts):
                 readyContent(facts)
@@ -101,7 +103,8 @@ import SwiftUI
         .privacySensitive()
         .task { await model.load() }
         .refreshable { await model.load() }
-        .onChange(of: unitID) { _, _ in offerID = nil; model.cancelReview() }
+        .onChange(of: unitID) { _, _ in offerID = onlyStore(unitID); model.cancelReview() }
+        .onChange(of: model.state) { _, _ in closeFormIfLanded() }
         .onChange(of: offerID) { _, _ in model.cancelReview() }
         .onChange(of: date) { _, _ in model.cancelReview() }
         .cySheet(item: Binding(get: { model.review }, set: { if $0 == nil { model.cancelReview() } })) { review in
@@ -109,9 +112,15 @@ import SwiftUI
                 Form {
                     Section {
                         text("notice")
-                        LabeledContent { Text(verbatim: model.order?.registrationNo ?? "—").monospacedDigit() } label: { text("order") }
-                        LabeledContent { Text(verbatim: unitName(review.command.unitId)) } label: { text("unit") }
-                        LabeledContent { Text(verbatim: storeName(review.command.offerId)) } label: { text("offer") }
+                        if let number = model.order?.registrationNo.flatMap(Self.shown) {
+                            LabeledContent { Text(verbatim: number).monospacedDigit() } label: { text("order") }
+                        }
+                        if let unit = unitName(review.command.unitId) {
+                            LabeledContent { Text(verbatim: unit) } label: { text("unit") }
+                        }
+                        if let store = storeName(review.command.offerId) {
+                            LabeledContent { Text(verbatim: store) } label: { text("offer") }
+                        }
                         LabeledContent {
                             Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .date)
                             Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .time)
@@ -139,7 +148,7 @@ import SwiftUI
                 NavigationStack {
                     FreeExploreBundleActionSheet(action: action, host: host, model: model)
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
+                            ToolbarItem(placement: .confirmationAction) {
                                 Button("action.done") { bundleAction = nil }
                                     .accessibilityIdentifier("freeBundle.action.done")
                             }
@@ -156,16 +165,34 @@ import SwiftUI
         // A reopened destination must receive a fresh model from its authorized host.
         .onDisappear { model.cancelReview() }
     }
-    /// NAT-9: the MP step indicator (选章节 → 选商家 → 定时间) as the booking section header.
-    private var stepHeader: Text {
-        let titles = [ChannelCopy.text("选章节", "Chapter", locale: locale), ChannelCopy.text("选商家", "Store", locale: locale),
-                      ChannelCopy.text("定时间", "Time", locale: locale)]
-        let current = unitID == nil ? 0 : offerID == nil ? 1 : 2
-        return Text(verbatim: "\(current + 1)/\(titles.count) · \(titles[current])")
+    /// MP `openReserve`: a chapter with one store starts with that store picked (free-explore/index.js:305).
+    private func onlyStore(_ id: FreeExploreLaunchID?) -> FreeExploreLaunchID? {
+        guard let id, let stores = reserveStores(id), stores.count == 1 else { return nil }
+        return stores[0].offerId
+    }
+    /// The stores of the unit's chapter (MP `chapter.stores`), nil when the unit or chapter is unknown.
+    private func reserveStores(_ id: FreeExploreLaunchID) -> [FreeExploreLaunchCatalog.Item.Store]? {
+        guard let unit = model.order?.bundle?.units.first(where: { $0.id == id }),
+              let item = model.catalog?.items.first(where: { $0.chapterId == unit.chapterId }) else { return nil }
+        return item.stores
+    }
+    /// MP `canReserve`: AVAILABLE and the chapter has at least one store (free-explore-bundle.js:67).
+    private func unitCanReserve(_ unit: FreeExploreLaunchOrder.Bundle.Unit) -> Bool {
+        unit.status == "AVAILABLE" && !(reserveStores(unit.id) ?? []).isEmpty
+    }
+    /// MP `预约 {reserveForm.chapterName}`; the unit fallback 权益 N when the chapter has no name.
+    private func reserveTitle(_ unit: FreeExploreLaunchOrder.Bundle.Unit, in bundle: FreeExploreLaunchOrder.Bundle) -> Text {
+        let number = (bundle.units.firstIndex(where: { $0.id == unit.id }) ?? 0) + 1
+        let name: String = chapterName(unit.chapterId) ?? appLocalized("freeBundle.unit.fallback \(number)", locale: locale)
+        return Text("reserve.title \(name)", tableName: table)
+    }
+    /// MP `confirmReserve` clears the form once the reservation is sent; here once it is confirmed.
+    private func closeFormIfLanded() {
+        if model.state == .confirmed { unitID = nil }
     }
     @ViewBuilder private func readyContent(_ facts: FreeExploreBundlePageReady.Facts) -> some View {
         Section {
-            if facts.refreshing { ProgressView().frame(maxWidth: .infinity) }
+            if facts.refreshing { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
             if facts.refreshFailed {
                 // A failed refresh keeps the last record on screen instead of zeroing it.
                 Label { errorText } icon: { Image(systemName: "exclamationmark.triangle") }.accessibilityIdentifier("freeBundle.error")
@@ -175,39 +202,83 @@ import SwiftUI
                     .accessibilityIdentifier("freeBundle.saleUnknown")
             }
             if model.state == .confirmed {
-                Label { text("confirmed") } icon: { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green) }
+                Label { text("confirmed") } icon: { Image(systemName: "checkmark.seal.fill").foregroundStyle(CYColor.successText) }
+            }
+        }
+        // MP order: the catalog (topic name, 暂未开售, chapter cards with stores) comes before the order.
+        if let catalog = model.catalog {
+            Section {
+                // R7-MEM-7-1: MP `暂未开售` note under the topic when the catalog is not on sale.
+                if !catalog.saleEnabled {
+                    Text("freeBundle.catalog.notOnSale").font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("freeBundle.catalog.notOnSale")
+                }
+                if catalog.items.isEmpty { CYEmptyState(systemImage: "tray", LocalizedStringKey("empty"), tableName: table) }
+                ForEach(catalog.items, id: \.chapterId) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let name = item.name { Text(verbatim: name).font(.headline) }
+                        // R7-MEM-7-1: MP `{name} · 每人N次`, 次数待确认 when the server count is not positive.
+                        Group {
+                            if item.unitsPerHolder > 0 { Text("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)") }
+                            else { Text("freeBundle.catalog.unitsUnknown") }
+                        }
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        if let terms = item.termsMode { Text(verbatim: terms).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    .accessibilityElement(children: .combine)
+                    ForEach(item.stores, id: \.offerId) { store in
+                        // mp-journey r3: MP `{merchantName} · 可用 / 暂不可用` (free-explore/index.wxml:22); the valid-until date
+                        // stays as the second line (the store's own fact, shown once the server sends it).
+                        LabeledContent {
+                            Text(store.available ? "freeBundle.catalog.storeAvailable" : "freeBundle.catalog.storeUnavailable")
+                                .foregroundStyle(store.available ? Color.green : Color.secondary)
+                        } label: {
+                            Label {
+                                Text(verbatim: store.merchantName ?? store.offerId.text)
+                                if let end = store.validEnd { Text(verbatim: LocaleDisplay.civil(end, locale: locale)).monospacedDigit() }
+                            } icon: { Image(systemName: "storefront") }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("freeBundle.catalog.store.\(store.offerId.text)")
+                    }
+                }
+            } header: {
+                if let name = catalog.topicName { Text(verbatim: name) } else { text("catalog") }
             }
         }
         if let order = model.order, let bundle = order.bundle {
-            // Booking: chapter and store pickers, the date, then 预约 (the review sheet confirms).
+            // MP order: 订单号 · 支付 / 报名 line · refund hold. mp-journey r3 (sweep 21:20): the section is only drawn when it
+            // has a row, so a bare 报名记录 header never stands over nothing.
+            if Self.orderSectionHasRows(order, paidAmountKnown: facts.paidAmountText != "—") {
             Section {
-                Picker(selection: $unitID) {
-                    Text(verbatim: "—").tag(FreeExploreLaunchID?.none)
-                    ForEach(bundle.units.filter { $0.status == "AVAILABLE" }, id: \.id) { unit in
-                        Text(verbatim: chapterName(unit.chapterId) ?? unit.id.text).tag(FreeExploreLaunchID?.some(unit.id))
+                if let number = order.registrationNo {
+                    // mp-journey r3: MP `订单号 {registrationNo}` — the number carries its label instead of standing alone.
+                    LabeledContent {
+                        Text(verbatim: number).monospacedDigit().textSelection(.enabled)
+                    } label: {
+                        Text("mp.passOrder.number")
                     }
-                } label: { text("unit") }
-                if let unit = bundle.units.first(where: { $0.id == unitID }),
-                   let item = model.catalog?.items.first(where: { $0.chapterId == unit.chapterId }) {
-                    Picker(selection: $offerID) {
-                        Text(verbatim: "—").tag(FreeExploreLaunchID?.none)
-                        ForEach(item.stores, id: \.offerId) { store in
-                            Text(verbatim: store.merchantName ?? store.offerId.text).tag(FreeExploreLaunchID?.some(store.offerId))
-                        }
-                    } label: { text("offer") }
+                    .accessibilityIdentifier("freeBundle.order.number")
                 }
-                DatePicker(selection: $date, in: Date()...) { text("date") }
-                Button {
-                    guard let unitID, let offerID else { return }
-                    let millis = date.timeIntervalSince1970 * 1_000
-                    guard millis.isFinite, millis > 0, millis < Double(Int64.max) else { return }
-                    model.prepare(unitID: unitID, offerID: offerID, startAt: Int64(millis))
-                } label: { text("review") }
-                .disabled(!model.canReserve || unitID == nil || offerID == nil)
+                // mp-journey r3 (sweep 19:15): the MP page has no 实付金额 line; show it only once the amount is known.
+                if facts.paidAmountText != "—" {
+                    LabeledContent { Text(verbatim: LocaleDisplay.yuanAmounts(in: facts.paidAmountText, locale: locale)).monospacedDigit() } label: { text("paidAmount") }
+                        .accessibilityIdentifier("freeBundle.paidAmount")
+                }
+                // MKT-7-3: MP `支付：{paymentText} · 报名：{registrationText}` under the order number; mp-journey r3 (sweep 19:15):
+                // hidden while neither status has arrived, so "confirming · confirming" never reads as data.
+                if order.paymentStatus != nil || order.registrationStatus != nil {
+                    Text("freeBundle.order.statusLine \(Self.paymentText(order.paymentStatus, locale: locale)) \(Self.registrationText(order.registrationStatus, locale: locale))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("freeBundle.order.statusLine")
+                }
+                // MKT-7-3: refund hold is a status row under the order line (MP order). It does not start a refund.
+                if let hold = bundle.refundHold, let title = Self.refundHoldTitle(hold.state) {
+                    title.accessibilityIdentifier("freeBundle.refundHold")
+                }
             } header: {
-                if model.order?.bundle != nil { stepHeader }
-            } footer: {
-                if !model.canReserve { text("disabled") }
+                text("order")
+            }
             }
             // MKT-7-3: every unit with its MP status (`{chapter} · {statusText}`), chapter content, and 有效期至.
             if !bundle.units.isEmpty {
@@ -216,8 +287,8 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 4) {
                                 Text(verbatim: chapterName(unit.chapterId) ?? appLocalized("freeBundle.unit.fallback \(index + 1)", locale: locale))
-                                Text(verbatim: "·")
-                                Self.statusText(unit.status)
+                                Text(verbatim: "·").accessibilityHidden(true)
+                                Self.statusText(unit.status, locale: locale)
                             }
                             .accessibilityElement(children: .combine)
                             let content = bundle.chapterContent(chapterID: unit.chapterId).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -233,6 +304,12 @@ import SwiftUI
                             }
                         }
                         .accessibilityIdentifier("freeBundle.unit.\(unit.id.text)")
+                        // MP free-explore/index.wxml:43 预约 on a reservable unit: opens the 预约 {chapter} form below.
+                        if unitCanReserve(unit) {
+                            Button { unitID = unit.id } label: { text("reserve") }
+                                .disabled(model.busy || unitID == unit.id)
+                                .accessibilityIdentifier("freeBundle.unit.reserve.\(unit.id.text)")
+                        }
                         // MP free-explore/index.wxml:44 更换商家 on RESERVED / AVAILABLE units.
                         if unit.status == "RESERVED" || unit.status == "AVAILABLE", offers(.exitSwap) {
                             Button("freeBundle.action.exitSwap") { bundleAction = .exitSwap }
@@ -244,18 +321,8 @@ import SwiftUI
                     Text("freeBundle.units.title")
                 }
             }
-            // MKT-7-3: refund hold is a status row. It does not start a refund.
-            if let hold = bundle.refundHold, let title = Self.refundHoldTitle(hold.state) {
-                Section {
-                    title.accessibilityIdentifier("freeBundle.refundHold")
-                }
-            }
-            // MKT-7-6: the order section always shows (order number, 实付金额); an empty list reads 暂无预约记录.
+            // MP 预约记录: title, 暂无预约记录 when empty, one card per reservation.
             Section {
-                // MKT-7-3: MP `支付：{paymentText} · 报名：{registrationText}` under the order number.
-                Text("freeBundle.order.statusLine \(Self.paymentText(order.paymentStatus)) \(Self.registrationText(order.registrationStatus))")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("freeBundle.order.statusLine")
                 if bundle.reservations.isEmpty {
                     text("reservationsEmpty").foregroundStyle(.secondary)
                         .accessibilityIdentifier("freeBundle.reservations.empty")
@@ -264,7 +331,7 @@ import SwiftUI
                     // MP `{shopName || chapterName || 预约} · {statusText}` over the start time.
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: "\(reservationHeading(reservation, bundle: bundle)) · \(Self.statusString(reservation.status))")
+                            Text(verbatim: "\(reservationHeading(reservation, bundle: bundle)) · \(Self.statusString(reservation.status, locale: locale))")
                             Text(verbatim: Self.startAtText(reservation.startAt, locale: locale))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -295,13 +362,38 @@ import SwiftUI
                             .accessibilityIdentifier("freeBundle.reservation.review.\(reservation.id.text)")
                     }
                 }
-                if let number = order.registrationNo {
-                    Text(verbatim: number).font(.footnote).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
-                }
-                LabeledContent { Text(verbatim: facts.paidAmountText).monospacedDigit() } label: { text("paidAmount") }
-                    .accessibilityIdentifier("freeBundle.paidAmount")
             } header: {
-                text("order")
+                Text("reservations.title", tableName: table)
+            }
+            // MP reserve form (after 预约记录), only after 预约 on a unit: 预约 {chapter} · store · 日期 · 时间 · 确认预约.
+            // mp-journey r3 (ADA 1128 t5-free-explore): no standing chapter picker or step counter (not on the MP page),
+            // and date and time are two compact pickers so neither chip is clipped at 375 pt.
+            if let unitID, let unit = bundle.units.first(where: { $0.id == unitID }), let stores = reserveStores(unitID) {
+                Section {
+                    Picker(selection: $offerID) {
+                        text("choose").tag(FreeExploreLaunchID?.none)
+                        ForEach(stores, id: \.offerId) { store in
+                            Text(verbatim: store.merchantName ?? store.offerId.text).tag(FreeExploreLaunchID?.some(store.offerId))
+                        }
+                    } label: { text("offer") }
+                    DatePicker(selection: $date, in: Date()..., displayedComponents: .date) { text("reserve.day") }
+                        .datePickerStyle(.compact)
+                    DatePicker(selection: $date, in: Date()..., displayedComponents: .hourAndMinute) { text("reserve.time") }
+                        .datePickerStyle(.compact)
+                    Button {
+                        guard let offerID else { return }
+                        let millis = date.timeIntervalSince1970 * 1_000
+                        guard millis.isFinite, millis > 0, millis < Double(Int64.max) else { return }
+                        model.prepare(unitID: unitID, offerID: offerID, startAt: Int64(millis))
+                    } label: { text("review") }
+                    .disabled(!model.canReserve || offerID == nil)
+                    .accessibilityIdentifier("freeBundle.reserve.confirm")
+                } header: {
+                    reserveTitle(unit, in: bundle)
+                } footer: {
+                    if !model.canReserve { text("disabled") }
+                }
+                .accessibilityIdentifier("freeBundle.reserve.form")
             }
             if bundle.exitCases.contains(where: { Self.exitCaseTitle($0.decision) != nil }) {
                 Section {
@@ -317,37 +409,6 @@ import SwiftUI
             }
         } else if model.order != nil {
             Section { text("legacy").foregroundStyle(.secondary) }
-        }
-        if let catalog = model.catalog {
-            Section {
-                // R7-MEM-7-1: MP `暂未开售` note under the topic when the catalog is not on sale.
-                if !catalog.saleEnabled {
-                    Text("freeBundle.catalog.notOnSale").font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("freeBundle.catalog.notOnSale")
-                }
-                if catalog.items.isEmpty { CYEmptyState(systemImage: "tray", LocalizedStringKey("empty"), tableName: table) }
-                ForEach(catalog.items, id: \.chapterId) { item in
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let name = item.name { Text(verbatim: name).font(.headline) }
-                        // R7-MEM-7-1: MP `{name} · 每人N次`, 次数待确认 when the server count is not positive.
-                        Group {
-                            if item.unitsPerHolder > 0 { Text("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)") }
-                            else { Text("freeBundle.catalog.unitsUnknown") }
-                        }
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        if let terms = item.termsMode { Text(verbatim: terms).font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                    ForEach(item.stores, id: \.offerId) { store in
-                        LabeledContent {
-                            if let end = store.validEnd { Text(verbatim: end).monospacedDigit() }
-                        } label: {
-                            Label { Text(verbatim: store.merchantName ?? store.offerId.text) } icon: { Image(systemName: "storefront") }
-                        }
-                    }
-                }
-            } header: {
-                if let name = catalog.topicName { Text(verbatim: name) } else { text("catalog") }
-            }
         }
     }
 
@@ -402,18 +463,25 @@ import SwiftUI
         if let zone = TimeZone(identifier: "Asia/Shanghai") { style.timeZone = zone }
         return Date(timeIntervalSince1970: Double(millis) / 1_000).formatted(style)
     }
-    static func statusString(_ raw: String) -> String {
-        knownStatuses.contains(raw) ? String(localized: String.LocalizationValue("freeBundle.status." + raw)) : "—"
+    /// `locale` is the in-app language (Settings › Language), so a status never falls back to the system language.
+    static func statusString(_ raw: String, locale: Locale = .current) -> String {
+        knownStatuses.contains(raw) ? appLocalized(String.LocalizationValue("freeBundle.status." + raw), locale: locale) : "—"
     }
-    static func statusText(_ raw: String) -> Text { Text(verbatim: statusString(raw)) }
+    static func statusText(_ raw: String, locale: Locale = .current) -> Text { Text(verbatim: statusString(raw, locale: locale)) }
     /// MP `paymentText`: 0 待支付 · 1 支付中 · 2 已支付 · 3 支付失败 · 4 已退款, else 支付状态确认中.
-    static func paymentText(_ status: Int?) -> String {
-        guard let status, (0...4).contains(status) else { return appLocalized("freeBundle.payment.unknown", locale: Locale.current) }
-        return String(localized: String.LocalizationValue("freeBundle.payment." + String(status)))
+    static func orderSectionHasRows(_ order: FreeExploreLaunchOrder, paidAmountKnown: Bool) -> Bool {
+        if order.registrationNo != nil || paidAmountKnown { return true }
+        if order.paymentStatus != nil || order.registrationStatus != nil { return true }
+        if let hold = order.bundle?.refundHold, refundHoldTitle(hold.state) != nil { return true }
+        return false
+    }
+    static func paymentText(_ status: Int?, locale: Locale = .current) -> String {
+        guard let status, (0...4).contains(status) else { return appLocalized("freeBundle.payment.unknown", locale: locale) }
+        return appLocalized(String.LocalizationValue("freeBundle.payment." + String(status)), locale: locale)
     }
     /// MP `registrationText`: 1 待支付 · 2 报名成功 · 3 已取消 · 4 已过期, else 报名状态确认中.
-    static func registrationText(_ status: Int?) -> String {
-        guard let status, (1...4).contains(status) else { return appLocalized("freeBundle.registration.unknown", locale: Locale.current) }
-        return String(localized: String.LocalizationValue("freeBundle.registration." + String(status)))
+    static func registrationText(_ status: Int?, locale: Locale = .current) -> String {
+        guard let status, (1...4).contains(status) else { return appLocalized("freeBundle.registration.unknown", locale: locale) }
+        return appLocalized(String.LocalizationValue("freeBundle.registration." + String(status)), locale: locale)
     }
 }

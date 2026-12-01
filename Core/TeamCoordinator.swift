@@ -29,6 +29,19 @@ public struct TeamPendingRecord: Codable, Equatable {
         guard let result = try? JSONDecoder().decode(TeamPendingRecord.self, from: data), result.ownerKey == ownerKey, result.targetKey == targetKey else { throw TeamFailure.persistence }
         return result
     }
+    /// MP `roam-team-recovery.js` mount: scans the stored keys of this account for unknown-outcome team commands
+    /// (`team-<id>` targets only). A key whose record does not decode throws, so the list page shows the MP
+    /// storage error instead of an incomplete list.
+    public func pendingTeamIDs(ownerKey: String) throws -> [Int] {
+        let prefix = key(ownerKey, "team-")
+        var ids: [Int] = []
+        for name in defaults.dictionaryRepresentation().keys where name.hasPrefix(prefix) {
+            guard let id = Int(name.dropFirst(prefix.count)), id > 0 else { continue }
+            guard try pending(ownerKey: ownerKey, targetKey: "team-\(id)") != nil else { continue }
+            ids.append(id)
+        }
+        return ids.sorted()
+    }
     public func write(_ record: TeamPendingRecord) throws {
         let data = try JSONEncoder().encode(record); let name = key(record.ownerKey, record.targetKey)
         defaults.set(data, forKey: name)
@@ -97,8 +110,12 @@ public enum TeamReadFailureKind: Equatable, Sendable {
     public private(set) var messageKey: String?
     /// The last write's source `errorCode`, if any (U06-01/U06-03). Cleared by every new read or review.
     public private(set) var rejectionCode: String?
+    /// Gap #7: the server's REJECTED message for the last command, shown verbatim instead of the generic copy.
+    public private(set) var rejectionMessage: String?
     /// Why the last read failed, for source copy only (网络没连上 vs 403 vs data). Never an authorization.
     public private(set) var readFailure: TeamReadFailureKind?
+    /// MP team/join `TEAM_INFO_REFUSED`: the server answered and refused the read (not 401/403). Copy only.
+    public private(set) var readRefused = false
     public private(set) var loading = false
     public private(set) var writeState: WriteState = .idle
     public private(set) var completedTeamID: Int?
@@ -130,7 +147,7 @@ public enum TeamReadFailureKind: Equatable, Sendable {
         generation &+= 1; scope = UUID(); capturedSession = currentSession()
         completedTeamsRead = false
         teams = []; detail = nil; creation = nil; review = nil; pending = nil; activeLookup = nil; messageKey = nil; completedTeamID = nil; completedJoinID = nil; readFailure = nil
-        rejectionCode = nil
+        rejectionCode = nil; rejectionMessage = nil
         loading = false; writeState = .idle; retiredMembershipTeamID = nil; confirmedJoinMode = nil
     }
     private func active(_ session: TeamSession, _ stamp: UInt64) -> Bool {
@@ -138,6 +155,7 @@ public enum TeamReadFailureKind: Equatable, Sendable {
     }
     private func readError(_ error: Error, session: TeamSession) {
         readFailure = TeamReadFailureKind(error)
+        if case .rejected(let code)? = error as? TeamFailure { readRefused = code != 401 && code != 403 } else { readRefused = false }
         if error as? TeamFailure == .unauthorized {
             completedTeamsRead = false
             teams = []; detail = nil; creation = nil; review = nil; messageKey = "team.signIn"; onUnauthorized(session)
@@ -169,10 +187,10 @@ public enum TeamReadFailureKind: Equatable, Sendable {
         synchronizeSession(); guard !Task.isCancelled, !busy else { return }
         guard let lookup = lookup.normalized else { detail = nil; messageKey = "team.invalidLink"; return }
         guard let session = capturedSession else { messageKey = "team.signIn"; return }
-        generation &+= 1; let stamp = generation; loading = true; review = nil; messageKey = nil; readFailure = nil
+        generation &+= 1; let stamp = generation; loading = true; review = nil; messageKey = nil; readFailure = nil; readRefused = false
         // Keep the write's reason beside the refreshed page; a different target drops it below.
         // The host uses a separate coordinator for each detail route. Never retain another target.
-        if activeLookup != lookup { detail = nil; pending = nil; writeState = .idle; completedJoinID = nil; retiredMembershipTeamID = nil; confirmedJoinMode = nil; rejectionCode = nil }; activeLookup = lookup
+        if activeLookup != lookup { detail = nil; pending = nil; writeState = .idle; completedJoinID = nil; retiredMembershipTeamID = nil; confirmedJoinMode = nil; rejectionCode = nil; rejectionMessage = nil }; activeLookup = lookup
         defer { if generation == stamp { loading = false } }
         if case .id(let id) = lookup, membershipRetired(teamID: id, session: session) {
             detail = nil; retiredMembershipTeamID = id; messageKey = "team.changed"; return
@@ -238,7 +256,7 @@ public enum TeamReadFailureKind: Equatable, Sendable {
         do { try restorePending(targetKey: action.targetKey, session: session) }
         catch { return }
         guard pending == nil else { return }
-        rejectionCode = nil
+        rejectionCode = nil; rejectionMessage = nil
         guard action.isAllowed(detail: detail) else { messageKey = "team.changed"; return }
         if case .join = action, action.lookup != activeLookup { messageKey = "team.changed"; return }
         if case .create(let context, _, _) = action, context != creation { messageKey = "team.changed"; return }
@@ -316,6 +334,7 @@ public enum TeamReadFailureKind: Equatable, Sendable {
             guard let persisted, persisted.operationID == record.operationID else { throw TeamFailure.persistence }
             pending = persisted
             apply(result, record: persisted, expectedTeamID: value.action.teamID)
+            if writeState == .acknowledged, let key = value.action.confirmedKey { messageKey = key }
             if case .join(let teamID, _) = value.action,
                pending == nil, completedTeamID == teamID,
                writeState == .acknowledged || writeState == .simulated {
@@ -375,7 +394,33 @@ public enum TeamReadFailureKind: Equatable, Sendable {
                 writeState = .rejected; rejectionCode = code; messageKey = TeamSeatPresentation.rejectionKey(code)
             }
             catch { writeState = .unknown; messageKey = "team.unknown" }
+        case .rejectedMessage(let code, let message):
+            // Gap #7: REJECTED is terminal (the server rolled back). The row and the team stay; the server text shows.
+            do {
+                try journal.clear(record); pending = nil; retirementOperations[record.operationID] = nil
+                writeState = .rejected; rejectionCode = TeamSeatPresentation.isMachineCode(code) ? code : nil
+                rejectionMessage = message; messageKey = TeamSeatPresentation.rejectionKey(rejectionCode)
+            }
+            catch { writeState = .unknown; messageKey = "team.unknown" }
         }
+    }
+    /// P0-8 (MP team/detail: every confirmed command reloads `/api/team/info`): after the server acknowledged a kick or a
+    /// join-mode change on this team page, read the detail again so the roster and mode on screen are the server's.
+    /// Only a successful read releases the post-write lock; a failed read keeps it with the refresh message.
+    /// Leave/disband retire the team instead, and an invitation join keeps its 查看队伍 continuation.
+    /// Returns true when the fresh read was applied.
+    @discardableResult public func readBackConfirmedWrite() async -> Bool {
+        synchronizeSession()
+        guard !readOnlyDetail, !busy, pending == nil, writeState == .acknowledged || writeState == .simulated,
+              case .id(let teamID)? = activeLookup, completedTeamID == teamID, retiredMembershipTeamID == nil,
+              let session = capturedSession, !membershipRetired(teamID: teamID, session: session) else { return false }
+        let confirmedKey = messageKey
+        await loadDetail(.id(teamID))
+        guard currentSession() == session, capturedSession == session, readFailure == nil, pending == nil,
+              detail?.team.id == teamID else { return false }
+        writeState = .idle; confirmedJoinMode = nil; completedTeamID = nil
+        messageKey = confirmedKey
+        return true
     }
     /// Synthetic correlated receipts only. A list refresh is not proof of an earlier outcome.
     public func checkOutcome() async {

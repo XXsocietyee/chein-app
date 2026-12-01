@@ -13,9 +13,10 @@ final class ReviewedAreaSwitchTests: XCTestCase {
         XCTAssertTrue(ReviewedAreaSwitch.merchantWrites(apiHost: testHost, testOrDebug: true))
         XCTAssertTrue(ReviewedAreaSwitch.passwordLogin(apiHost: testHost, testOrDebug: true))
         XCTAssertTrue(ReviewedAreaSwitch.payout(apiHost: testHost, testOrDebug: false))
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(apiHost: production, testOrDebug: true))
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(apiHost: production, testOrDebug: false))
-        XCTAssertTrue(ReviewedAreaSwitch.payout(apiHost: "WWW.CHENGYINHUB.COM", testOrDebug: false))
+        // Owner 2026-12-01 (v1 without IAP): production keeps payment and payout closed.
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: production, testOrDebug: true))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: production, testOrDebug: false))
+        XCTAssertFalse(ReviewedAreaSwitch.payout(apiHost: "WWW.CHENGYINHUB.COM", testOrDebug: false))
         XCTAssertFalse(ReviewedAreaSwitch.merchantWrites(apiHost: "WWW.CHENGYINHUB.COM", testOrDebug: true))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: production, testOrDebug: true))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: nil, testOrDebug: true))
@@ -30,8 +31,8 @@ final class ReviewedAreaSwitchTests: XCTestCase {
         XCTAssertFalse(ReviewedAreaSwitch.externalGames(apiHost: ""))
     }
 
-    /// Owner 2026-11-25: a test host and www.chengyinhub.com open payment, refund, payout, and withdrawal.
-    /// Virtual goods stay off. A missing host, and a cleared derivation, stay off.
+    /// Owner 2026-11-25: a test host opens payment, refund, payout, and withdrawal. Owner 2026-12-01 (v1 without IAP):
+    /// www.chengyinhub.com opens refund only. Virtual goods stay off. A missing host, and a cleared derivation, stay off.
     func testDebugMoneyWriteSwitchFollowsTheHostAndRestoresClosed() {
         defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: "8120.example.test")
@@ -43,11 +44,13 @@ final class ReviewedAreaSwitchTests: XCTestCase {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.blocks("/api/pay/create"))
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: ReviewedAreaSwitch.productionAPIHost)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.paymentEnabled)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.paymentEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertTrue(ReleaseMoneyWriteSwitch.refundEnabled)
+        XCTAssertTrue(ReleaseMoneyWriteSwitch.hostCancelRefundEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
-        XCTAssertFalse(ReleaseMoneyWriteSwitch.blocks("/api/pay/create"))
+        XCTAssertTrue(ReleaseMoneyWriteSwitch.blocks("/api/pay/create"))
         XCTAssertTrue(ReleaseMoneyWriteSwitch.blocks("/api/cart/add"))
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: nil)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
@@ -76,8 +79,8 @@ final class ReviewedAreaSwitchTests: XCTestCase {
         let payout = ReviewedAreaSwitch.payout(apiHost: host, testOrDebug: true)
         let writes = ReviewedAreaSwitch.merchantWrites(apiHost: host, testOrDebug: true)
         let password = ReviewedAreaSwitch.passwordLogin(apiHost: host, testOrDebug: true)
-        XCTAssertTrue(money)
-        XCTAssertTrue(payout)
+        XCTAssertFalse(money)
+        XCTAssertFalse(payout)
         XCTAssertFalse(writes)
         XCTAssertFalse(password)
         XCTAssertFalse(BackendErrorCatalog.paymentSucceeded(

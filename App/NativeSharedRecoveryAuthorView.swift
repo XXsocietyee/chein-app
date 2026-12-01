@@ -71,17 +71,17 @@ import SwiftUI
                let saved = try? NativeSharedRecoveryAuthorDraft(draft:snapshot.draft) {
                 DisclosureGroup("本次原项目读取基线：\(saved.recoveries.count)种恢复") {
                     ForEach(Array(saved.recoveries.enumerated()),id:\.offset) { index,_ in
-                        Text(saved.text(index,"recoveryKey") + " · " + saved.text(index,"kind") + " · " + saved.text(index,"limit") + "次")
-                        if saved.text(index,"kind") == "REST" { Text("生命增加量：" + saved.text(index,"hpDelta")) }
-                        else { Text("生命下限：" + saved.text(index,"hpFloor")) }
-                        Text(saved.actKeys(index).isEmpty ? "原规则：不限定幕" : "原限用幕：" + saved.actKeys(index).joined(separator:", "))
+                        Text("sharedRecovery.r3.row \(saved.text(index,"recoveryKey")) \(saved.text(index,"kind")) \(saved.text(index,"limit"))")
+                        if saved.text(index,"kind") == "REST" { Text("sharedRecovery.r3.hpDelta \(saved.text(index,"hpDelta"))") }
+                        else { Text("sharedRecovery.r3.hpFloor \(saved.text(index,"hpFloor"))") }
+                        if saved.actKeys(index).isEmpty { Text("原规则：不限定幕") } else { Text("sharedRecovery.r3.acts \(saved.actKeys(index).joined(separator: appLocalized("i18nR3.listSeparator", locale: .current)))") }
                     }
                     Text(saved.noEffectPolicy == "true" ? "原规则：无效果仍消耗次数。" : "原规则：无效果不消耗次数。")
                     Text("这是编辑器本次读取的原基线，不是下方尚未保存的编辑副本，也不代表旧局已更新。").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if editor == nil {
-                Button { open() } label: { Text(verbatim: "编辑当前共享玩法的恢复定义") }.disabled(!available)
+                Button { open() } label: { Text("编辑当前共享玩法的恢复定义") }.disabled(!available)
             } else if let draft = editor, let editorID = capture?.id {
                 let editRevision = bufferRevision
                 Group {
@@ -94,18 +94,18 @@ import SwiftUI
                     }
                     if draft.recoveries.isEmpty { Text("当前没有恢复方式；不会自动添加默认休息。") }
                     ForEach(Array(draft.recoveries.enumerated()),id:\.offset) { index,_ in recoveryRow(index,draft:draft) }
-                    Button { mutate(editorID, revision: editRevision) { $0.appendBlank() } } label: { Label { Text(verbatim: "添加空白恢复方式") } icon: { Image(systemName: "plus.circle") } }.disabled(draft.recoveries.count >= 20)
+                    Button { mutate(editorID, revision: editRevision) { $0.appendBlank() } } label: { Label { Text("添加空白恢复方式") } icon: { Image(systemName: "plus.circle") } }.disabled(draft.recoveries.count >= 20)
                     ForEach(Array(draft.issues.enumerated()),id:\.offset) { _,issue in NativeAuthorNotice(text: Text(issue), tone: .attention) }
-                    Button { preview(editorID, revision: editRevision) } label: { Text(verbatim: "预览原恢复定义修改") }.disabled(!draft.issues.isEmpty)
+                    Button { preview(editorID, revision: editRevision) } label: { Text("预览原恢复定义修改") }.disabled(!draft.issues.isEmpty)
                     if let review {
                         Text(review.value.text ?? "").font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         Button { apply(review) } label: { Text(verbatim: saveUnconfirmed ? "重试保存原完整项目草稿" : "确认保存原完整项目草稿") }
                     }
                     Text("随后使用原项目保存、同请求结果恢复及发布。保存后的原项目重载显示读取基线；新共享局按发布快照提供恢复方式，旧局和已保存动作不被追改。").nativeAuthorSupportingCopy()
                 }.disabled(!current)
-                Button(role: .cancel) { close(editorID) } label: { Text(verbatim: "关闭恢复定义编辑副本") }
+                Button(role: .cancel) { close(editorID) } label: { Text("关闭恢复定义编辑副本") }
             }
-            if let message { NativeAuthorNotice(text: Text(message)) }
+            if let message { NativeAuthorNotice(text: Text(LocalizedStringKey(message))) }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { retire() } }
         .onChange(of: current) { _, valid in if !valid { retire() } }
@@ -125,8 +125,10 @@ import SwiftUI
             if draft.text(index,"kind") == "RESCUE" { TextField("明确生命下限 1–999",text:binding(index,"hpFloor")).keyboardType(.numberPad) }
             Text(draft.actKeys(index).isEmpty ? "当前不限定幕；可从原幕目录选择限用范围。" : "仅限以下已勾选原幕。")
             ForEach(Array(Set(draft.acts + draft.actKeys(index))).sorted(),id:\.self) { key in
-                Toggle(draft.acts.contains(key) ? key : key + "（已不在原幕目录，须移除）",isOn:Binding(
-                    get:{editor?.actKeys(index).contains(key) == true},set:{value in mutate(editorID, revision: editRevision) {$0.selectAct(index,key:key,selected:value)}}))
+                Toggle(isOn:Binding(
+                    get:{editor?.actKeys(index).contains(key) == true},set:{value in mutate(editorID, revision: editRevision) {$0.selectAct(index,key:key,selected:value)}})) {
+                    if draft.acts.contains(key) { Text(verbatim: key) } else { Text("sharedRecovery.r3.actRemoved \(key)") }
+                }
             }
             Button("从本地副本移除此方式",role:.destructive) { mutate(editorID, revision: editRevision) { $0.remove(index) } }
         }

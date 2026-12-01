@@ -17,9 +17,20 @@ import SwiftUI
     var body: some View {
         if let profile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
             Section {
+                // One row pattern in Settings (OWNER RULE 2, 18:15 sweep): icon + title + chevron in the primary colour,
+                // as the 成为商家 link below and the search-result button rows in SettingsView, not tinted button text.
                 Button {
                     openClubHost(isClubLeader: profile.isClubLeader)
-                } label: { Label { Text("settings.becomeClubHost") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconFlagBlue) } }
+                } label: {
+                    HStack {
+                        Label { Text("settings.becomeClubHost") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconFlagBlue) }
+                        Spacer(minLength: 0)
+                        if loadingClubs { ProgressView() }
+                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                    .foregroundStyle(.primary)
                     .disabled(loadingClubs)
                     .accessibilityIdentifier("settings.becomeClubHost")
                 if PlayerLaunch.merchantCenterEnabled { // Lane G: 成为商家 (merchant onboarding) is hidden in Release
@@ -76,8 +87,7 @@ import SwiftUI
             ClubOperationsWorkspaceView(target: .create, identity: session.clubIdentity, access: operations.access,
                                         coordinator: operations.coordinator, hostApplication: session.clubManagementContext.governance)
         } else {
-            ContentUnavailableView("mp.route.unavailable", systemImage: "tray")
-                .accessibilityIdentifier("mp.route.unavailable")
+            RouteUnavailableState()
         }
     }
 }
@@ -98,14 +108,15 @@ import SwiftUI
                     confirmation = session.signOutConfirmation(accountID: accountID)
                     confirms = confirmation != nil
                 } label: {
+                    // mp-settings r3: MP shezhi.wxml:39-47 — 退出账号 is reversible, so it is a neutral action (accent, not red);
+                    // red stays for 账号注销 only.
                     Label { Text("settings.signOut") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLogout) }
-                        .foregroundStyle(.red)
                 }
                     .disabled(working)
                     .accessibilityIdentifier("settings.signOut")
                 // B-SZ-02: the server did not confirm; the account stays signed in and the row retries.
                 if failed {
-                    Text("settings.signOut.failed").font(.footnote).foregroundStyle(.red)
+                    Text("settings.signOut.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("settings.signOut.failed")
                 }
             }

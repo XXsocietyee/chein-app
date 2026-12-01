@@ -601,6 +601,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                         .font(.title2)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(.secondary)
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("action.close"))
@@ -697,13 +698,14 @@ struct MemberCoopInviteSheet: View {
 
                 if loading {
                     Section {
-                        ProgressView().frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
                     }
                 } else if topics.isEmpty {
                     ContentUnavailableView(
                         appLocalized("memberPopup.coopInviteSheet.1", locale: locale),
                         systemImage: "doc.text"
-                    )
+                    ).listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(topics, id: \.id) { topic in
@@ -862,6 +864,7 @@ struct MemberConfirmSheet: View {
     private let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
 
     init(title: String, message: String, confirmTitle: String,
          cancelTitle: String? = nil,
@@ -898,6 +901,7 @@ struct MemberConfirmSheet: View {
                         Text(verbatim: message)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(message, locale: locale))
                     }
                 }
                 .padding(.vertical, 4)
@@ -1041,7 +1045,7 @@ struct MemberOptionSheet<ID: Hashable>: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .foregroundStyle(item.isDanger ? Color.red : Color.primary)
+                        .foregroundStyle(item.isDanger ? CYColor.dangerText : Color.primary)
                         .accessibilityAddTraits(item.id == selectedID ? .isSelected : [])
                         .memberOptionalIdentifier(item.identifier)
                     }

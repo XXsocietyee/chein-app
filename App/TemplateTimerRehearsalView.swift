@@ -140,13 +140,13 @@ typealias TemplateTimerCancellation = @MainActor () -> Void
                 Section {
                     if state.kind == .countdown {
                         TemplateTimerRehearsalReading(value: countdown(state.remainingSeconds), identifier: "templateTimer.countdown")
-                        ProgressView(value: state.progress)
+                        ProgressView(value: state.progress).accessibilityHidden(true)
                         if state.phase == .finished {
                             Text(verbatim: state.doneText).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("templateTimer.doneText")
                         }
                     } else if state.isMasked {
-                        Text("templateTimer.hidden").font(.title.bold())
+                        Text("templateTimer.hidden").cyText(.pageTitle)
                             .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("templateTimer.masked")
                     } else {
                         TemplateTimerRehearsalReading(value: seconds(state.elapsedMs / 1000), identifier: "templateTimer.stopwatch")
@@ -211,7 +211,7 @@ private struct TemplateTimerRehearsalReading: View {
     let value: String
     let identifier: String
     private var reading: some View {
-        Text(verbatim: value).font(.largeTitle.bold()).monospacedDigit()
+        Text(verbatim: value).cyText(.dataXL)
             .accessibilityIdentifier(identifier)
     }
     var body: some View {

@@ -5,9 +5,12 @@ import SwiftUI
 
 @MainActor struct OfficialRouteListView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     private var officialRouteIsChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     let reader: OfficialRouteReader
     @State private var state: LoadState = .loading
+    /// MP `this._seq`: only the newest list read may write state.
+    @State private var loadSequence = 0
     private enum LoadState { case loading, ready([OfficialRoute]), empty, failed, offline }
     private var stateKey: Int {
         switch state { case .loading: return 0; case .ready: return 1; case .empty: return 2; case .failed: return 3; case .offline: return 4 }
@@ -16,26 +19,36 @@ import SwiftUI
         Group {
             switch state {
             case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text("officialRoute.loading"))
+                // MP cy-skeleton feed-card (P42); the loading words stay the VoiceOver label.
+                ScrollView {
+                    CYSkeleton(variant: .feedCard, label: "officialRoute.list.loading")
+                        .padding(.horizontal)
+                }
+                .scrollDisabled(true)
             case .failed:
                 // MP cy-error: 线路加载失败 + 重试 (no second line).
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                } }
             case .offline:
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "wifi.slash")
                 } description: {
                     Text("cy.kit.offline.body")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                } }
             case .empty:
-                // MP cy-empty kind="empty".
-                ContentUnavailableView("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                // MP cy-empty kind="empty". The next step is the same return the map-home list already offers.
+                ContentUnavailableView {
+                    Label("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                } actions: { CYStateActions {
+                    Button("roamSub.w208.poi.backToMap") { dismiss() }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("officialRoute.list.empty.backToMap")
+                } }
             case .ready(let routes):
                 ScrollView {
                     // OfficialRouteCard draws its own surface; the links stay plain.
@@ -55,20 +68,24 @@ import SwiftUI
         .navigationTitle(Text("officialRoute.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.player)
-        .task { await load() }
+        // MP loads in onLoad only: popping back from a route keeps the list and scroll position.
+        // A read cancelled before it finished leaves `.loading`, so that case still loads on return.
+        .task { if stateKey == 0 { await load() } }
         .refreshable { await load(refreshing: true) }
         .accessibilityIdentifier("officialRoute.list")
     }
     private func row(_ route: OfficialRoute) -> some View { OfficialRouteCard(route: route, chinese: officialRouteIsChinese) }
     private func load(refreshing: Bool = false) async {
+        loadSequence += 1; let sequence = loadSequence
         if !refreshing { state = .loading }
         do {
             let routes = try await reader.list()
+            guard sequence == loadSequence else { return }
             state = routes.isEmpty ? .empty : .ready(routes)
         } catch is CancellationError { return }
         catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
-            state = .offline
-        } catch { state = .failed }
+            if sequence == loadSequence { state = .offline }
+        } catch { if sequence == loadSequence { state = .failed } }
     }
 }
 
@@ -84,14 +101,17 @@ import SwiftUI
         Group {
             switch state {
             case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text("officialRoute.loading"))
+                ScrollView {
+                    CYSkeleton(variant: .feedCard, label: "officialRoute.detail.loading")
+                        .padding(.horizontal)
+                }
+                .scrollDisabled(true)
             case .failed:
                 ContentUnavailableView {
                     Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                } }
             case .notFound:
                 ContentUnavailableView("officialRoute.detail.notFound", systemImage: "questionmark.circle")
             case .ready(let detail):
@@ -110,7 +130,7 @@ import SwiftUI
             }
         }
         .cySheet(isPresented: $showShare) { Group {
-            if case .ready(let detail) = state { CatalogShareCardView(content: shareContent(detail), tint: .ember) }
+            if case .ready(let detail) = state { CatalogShareCardView(content: shareContent(detail), tint: .ember, link: PublicContentShareLink.officialRoute(id: routeID)) }
         }.cySheet() }
         .task { await load() }
         .accessibilityIdentifier("officialRoute.detail")
@@ -120,7 +140,8 @@ import SwiftUI
     private func shareContent(_ detail: OfficialRouteDetail) -> CYShareCardContent {
         let route = detail.route
         let duration = OfficialRouteFormat.duration(route.totalMinutes, chinese: officialRouteIsChinese)
-        let distance = OfficialRouteFormat.distance(route.distanceKm)
+        let metric = OfficialRouteFormat.distance(route.distanceKm)
+        let distance = (!metric.isEmpty && LocaleDisplay.usesMiles(locale)) ? (LocaleDisplay.distance(kilometers: route.distanceKm, locale: locale) ?? metric) : metric
         let located = detail.nodes.filter { $0.latitude != nil && $0.longitude != nil }
         return CYShareCardContent(
             kind: .route,
@@ -139,7 +160,7 @@ import SwiftUI
             brand: appLocalized("share.card.brand", locale: locale),
             mpRouteArt: true) // MP share card: no cover → the route illustration
     }
-    /// RROUTE-2: the route's own name is the inline title once loaded; 路线详情 only while loading / on errors.
+    /// RROUTE-2: the route's own name is the inline title once loaded; 线路详情 only while loading / on errors.
     private var navTitle: Text {
         if case .ready(let detail) = state, !detail.route.name.isEmpty { return Text(verbatim: detail.route.name) }
         return Text("officialRoute.detail.title")

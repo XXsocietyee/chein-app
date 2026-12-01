@@ -69,11 +69,12 @@ import SwiftUI
                         .disabled(coordinator.busy).accessibilityIdentifier("webhook.deliveryLogs.refresh")
                 }
             } else {
-                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle", description: Text(nativeWebhookLocalized("d7.webhook.goBack")))
+                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle", description: Text(nativeWebhookLocalized("d7.webhook.goBack"))).listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()
         .navigationTitle(nativeWebhookLocalized("d7.webhook.deliveries.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .task { await read() }
         .onChange(of: filter) { _, _ in Task { await read() } }
         .onChange(of: includePayload) { _, _ in Task { await read() } }

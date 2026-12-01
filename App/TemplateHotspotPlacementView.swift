@@ -133,7 +133,7 @@ import Combine
                 ForEach(Array(editor.targets.enumerated()), id: \.element.id) { index, target in
                     VStack(alignment: .leading, spacing: 8) {
                         Text("templateHotspots.targetNumber \(index + 1)").font(.headline).monospacedDigit()
-                        TextField("creator.field.label", text: editor.label(target.id), axis: .vertical)
+                        TextField("creator.field.label", text: editor.label(target.id), prompt: Text("creator.mp.hiddenObject.label.prompt"), axis: .vertical)
                             .accessibilityIdentifier("creator.hotspots.label." + target.id)
                         HStack {
                             Button(action: editor.armAction(target.id)) {
@@ -154,7 +154,7 @@ import Combine
             }
             if !editor.issues.isEmpty {
                 Section("templateAuthor.validationTitle") {
-                    ForEach(editor.issues) { issue in VStack(alignment: .leading) { Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle").foregroundStyle(.red) } }
+                    ForEach(editor.issues) { issue in VStack(alignment: .leading) { Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) } }
                 }
             }
         }.formStyle(.grouped).navigationTitle(Text("templateHotspots.title")).navigationBarTitleDisplayMode(.inline).disabled(!editor.canEdit)
@@ -163,7 +163,7 @@ import Combine
             .onChange(of: scenePhase) { _, phase in if phase == .active { editor.reload() } else { editor.retire() } }
     }
     private func canvas(_ request: TemplateHotspotPlacementController.SceneRequest) -> some View {
-        AsyncImage(url: request.url) { phase in
+        CYAsyncImage(url: request.url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit().overlay {
                     GeometryReader { geometry in
@@ -176,7 +176,7 @@ import Combine
                             ForEach(Array(editor.targets.enumerated()), id: \.element.id) { index, target in
                                 if let point = target.point {
                                     Text(verbatim: String(index + 1)).font(.caption.bold()).monospacedDigit().padding(6)
-                                        .background(editor.armedID == target.id ? Color.orange : Color.accentColor, in: Circle())
+                                        .background(editor.armedID == target.id ? Color.orange : CYColor.brand, in: Circle())
                                         .foregroundStyle(.white).position(x: geometry.size.width * CGFloat(point.x), y: geometry.size.height * CGFloat(point.y))
                                         .allowsHitTesting(false).accessibilityHidden(true)
                                 }
@@ -187,7 +187,7 @@ import Combine
                     .accessibilityLabel("templateHotspots.canvas").accessibilityIdentifier("creator.hotspots.canvas")
             } else if phase.error != nil {
                 Text("templateHotspots.loadFailed").onAppear { editor.imageFailed(request) }
-            } else { ProgressView().frame(maxWidth: .infinity, minHeight: 200).accessibilityLabel(Text("templateHotspots.loading")) }
+            } else { CYSkeleton(variant: .card, label: "templateHotspots.loading").frame(maxWidth: .infinity, minHeight: 200).accessibilityIdentifier("creator.hotspots.loading") }
         }
     }
 }

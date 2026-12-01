@@ -7,7 +7,7 @@
   {
     "key": "roam.loading",
     "en": "Loading map results…",
-    "zh-Hans": "正在读取地图信息…"
+    "zh-Hans": "正在加载地图信息…"
   },
   {
     "key": "roam.empty",
@@ -186,7 +186,7 @@
   },
   {
     "key": "roam.failed",
-    "en": "Could not load these results",
+    "en": "Couldn't load these results",
     "zh-Hans": "暂时无法读取结果"
   },
   {
@@ -261,7 +261,7 @@
   },
   {
     "key": "roam.merchant",
-    "en": "Public merchant information",
+    "en": "Public merchant info",
     "zh-Hans": "商家公开信息"
   },
   {

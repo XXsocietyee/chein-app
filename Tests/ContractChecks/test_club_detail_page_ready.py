@@ -67,8 +67,13 @@ class ClubDetailPageReadyContract(unittest.TestCase):
         self.assertIn('"/api/club/channels": .liveInProduction', switches)
         welcome = (ROOT / "App/WelcomeView.swift").read_text()
         self.assertIn("static let showsMerchantChoice = false", welcome)
-        self.assertIn("待补充", model)
-        self.assertIn("待定", model)
+        # CLB-detail-42 + G8-pages club (MP detail wxml:229-240 `{{club.leaderName || '—'}}`): a missing 主理人 / 类型 / 城市 reads —
+        # (App/ClubDetailView.swift ClubOverviewFacts on 概览, mp-club r3) through a catalog key; the old model grid stays gone.
+        self.assertIn('pendingKey = "club.detail.factPending"', model)
+        catalog = json.loads((ROOT / "Resources/Localizable.xcstrings").read_text())["strings"]
+        self.assertEqual(catalog["club.detail.factPending"]["localizations"]["zh-Hans"]["stringUnit"]["value"], "—")
+        self.assertIn("ClubDetailHeaderFact.pendingKey", (ROOT / "App/ClubDetailView.swift").read_text())
+        self.assertNotIn("ClubDetailOverviewFactsGrid", model)
 
     def test_swift_tests_were_added_without_removing_existing_ones(self):
         tests = TESTS.read_text()

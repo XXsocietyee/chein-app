@@ -11,6 +11,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var phase
     @Environment(\.themeDomain) private var domain
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     var locateOriginal: ((NativeChannelMessageID) -> Void)?
     private var groups: [(String, [NativeChannelMessageSnapshot])] {
         var keys: [String] = []; var grouped: [String: [NativeChannelMessageSnapshot]] = [:]
@@ -39,7 +40,7 @@ import SwiftUI
                         Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                     }
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
                     .accessibilityElement(children: .combine)
                 }
                 Button { search() } label: { Text("search.run", tableName: "NativeChannelMessage") }
@@ -85,16 +86,24 @@ import SwiftUI
                             .disabled(locateOriginal == nil)
                             .accessibilityIdentifier("ncm47.search.\(row.id.rawValue)")
                             .accessibilityLabel(Text(verbatim: shown(row.content)))
+                            .accessibilityHint(locateOriginal == nil ? Text(verbatim: "") : Text("a11y.locateHint", tableName: "NativeChannelMessage"))
                         }
                     } header: {
-                        Text(verbatim: group.0)
+                        Text(verbatim: LocaleDisplay.civil(group.0, locale: locale))
                             .accessibilityAddTraits(.isHeader)
                     }
                 }
                 if model.rows.isEmpty && model.query != nil && !model.loading && !model.failed {
                     ContentUnavailableView {
                         Label { Text("search.empty", tableName: "NativeChannelMessage") } icon: { Image(systemName: "magnifyingglass") }
-                    }
+                    } description: {
+                        Text(emptyDescription)
+                    } actions: { CYStateActions {
+                        Button { clearSearch() } label: { Text("search.clear", tableName: "NativeChannelMessage") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("ncm47.search.clear")
+                    } }
+                    .listRowBackground(Color.clear)
                 }
                 if model.hasMore {
                     Button { more() } label: { Text("search.more", tableName: "NativeChannelMessage") }
@@ -104,17 +113,17 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label { Text("access.closed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "lock") }
-                }
+                }.listRowBackground(Color.clear)
             }
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             if model.failed {
                 Section {
                     ContentUnavailableView {
                         Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("messaging.retry") { search() }
                             .buttonStyle(.bordered)
-                    }
+                    } }
                     .disabled(!model.isCurrent || model.loading || phase != .active)
                 }
             }
@@ -131,7 +140,8 @@ import SwiftUI
         .onChange(of: phase) { _, value in if value != .active { retireRead() } }
         .onChange(of: model.isCurrent) { _, value in if !value { retireRead() } }
         .navigationTitle(Text("search.title", tableName: "NativeChannelMessage"))
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.done") { dismiss() } } }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
         .onDisappear { retireRead() }
         .privacySensitive()
     }
@@ -162,6 +172,17 @@ import SwiftUI
         catch { invalidFilter = true; model.retire(); return }
         invalidFilter = false
         readTask = Task { await model.replace(query) }
+    }
+    private var emptyDescription: String {
+        let word = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tip = String(localized: LocalizedStringResource("search.empty.tip", table: "NativeChannelMessage", locale: locale))
+        guard !word.isEmpty else { return tip }
+        let quoted = String(format: String(localized: LocalizedStringResource("search.empty.query", table: "NativeChannelMessage", locale: locale)), appQuoted(word, locale: locale))
+        return quoted + "\n" + tip
+    }
+    private func clearSearch() {
+        keyword = ""; author = ""; from = ""; to = ""; invalidFilter = false
+        retireRead()
     }
     private func more() {
         guard phase == .active, model.isCurrent else { retireRead(); return }

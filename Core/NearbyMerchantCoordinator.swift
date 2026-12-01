@@ -62,6 +62,8 @@ public struct NearbyMerchantRow: Identifiable, Equatable {
     }
     public enum Phase: Equatable { case idle, unavailable, consentRequired, locating, loading, ready, locationFailed, locationDenied, permissionDenied, failed }
     public private(set) var phase: Phase = .idle
+    /// The GCJ-02 point of the last successful search; the topic candidate read sends it (MP nearby/index.js:343).
+    public private(set) var searchCoordinates: ChapterReplacementInvitationCoordinates?
     private var storedRows: [NearbyMerchantRow] = []
     private var owner: CoopFlowSession?
     private var generation: UInt64 = 0
@@ -99,7 +101,7 @@ public struct NearbyMerchantRow: Identifiable, Equatable {
             if stamp == generation {
                 location.stop()
                 if Task.isCancelled || !approved() || reader.session != session {
-                    storedRows = []; owner = nil; phase = .idle
+                    storedRows = []; owner = nil; phase = .idle; searchCoordinates = nil
                 }
             }
         }
@@ -108,6 +110,7 @@ public struct NearbyMerchantRow: Identifiable, Equatable {
             guard !Task.isCancelled, stamp == generation, approved(), reader.session == session else { return }
             let converted = try RuntimeLocationProjection.gcj02(fix, now: now())
             phase = .loading
+            searchCoordinates = try? ChapterReplacementInvitationCoordinates(latitude: converted.coordinate.latitude, longitude: converted.coordinate.longitude)
             let result = try await reader.read(.nearby(longitude: converted.coordinate.longitude, latitude: converted.coordinate.latitude))
             guard !Task.isCancelled, stamp == generation, approved(), reader.session == session else { return }
             guard let values = result.rows else { throw CoopFlowFailure.malformed }

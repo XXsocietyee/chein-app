@@ -21,7 +21,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
     /// Raw kit segment, for the reference picture. The projection is still the source of the board.
     var segment: PlayWireValue = .null
     var nodeID: Int? = nil
+    /// G5: the `playKit` root, for the `mistakeCooldownSec` fallback (MP `cooldownOf(seg, view)`).
+    var playKit: PlayWireValue = .null
     @State private var text = ""
+    @State private var cooldown = PlayKitCooldownTicker()
     @State private var pool: LetterPoolState?
     @State private var typed: [Int: String] = [:]
     @State private var popped: Int?
@@ -36,6 +39,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.playGameStage) private var stage
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(spacing: CYSpacing.xxl) {
@@ -45,6 +49,17 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text(verbatim: shownTitle).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("playkit.hangman.title")
+            }
+            // MP order: 怎么填 (server howto, else the MP default line) and 看不清？查看资料图 sit under the title,
+            // above the board, in every input mode while unsolved.
+            if !projection.solved {
+                VStack(spacing: CYSpacing.sm) {
+                    PlayKitHowToButton(text: projection.howTo ?? appLocalized("playkit.hangman.howToDefault", locale: locale))
+                    if let source = PlayKitReferenceImage.source(in: segment) {
+                        PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman",
+                                               title: "playkit.reference.openUnclear")
+                    }
+                }
             }
             if projection.inputMode != .pool { board }
             if projection.inputMode == .pool, projection.poolMalformed {
@@ -70,7 +85,6 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .accessibilityLabel(Text("playkit.hangman.wholeField"))
                     .accessibilityIdentifier("playkit.hangman.wholeField")
                 wrongLine
-                modeSwitch
             } else if !projection.solved {
                 TextField("playkit.hangman.placeholder", text: Binding(get: { text }, set: { input($0) }))
                     .focused($focused)
@@ -80,13 +94,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .cyText(.body)
                     .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                     .background(Capsule().fill(CYColor.bgElevated))
-                    .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : CYColor.borderSubtle))
+                    .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : CYColor.borderSubtle))
                     .frame(maxWidth: 280)
                     .disabled(!enabled)
                     .accessibilityLabel(Text("playkit.hangman.field"))
                     .accessibilityIdentifier("playkit.hangman.field")
                 wrongLine
-                modeSwitch
             } else {
                 Text(verbatim: projection.display.isEmpty ? "—" : projection.display)
                     .cyText(.cardTitle).foregroundStyle(CYNight.verify)
@@ -102,11 +115,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .multilineTextAlignment(.center).accessibilityIdentifier("playkit.hangman.unavailable")
             }
-            if projection.inputMode != .pool, let howTo = projection.howTo, !projection.solved {
-                PlayKitHowToButton(text: howTo)
-            }
-            if let source = PlayKitReferenceImage.source(in: segment) {
-                PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman")
+            if !projection.solved, cooldown.active {
+                // MP `pk-cd`: 线索核对冷却中，{N} 秒后可再次提交 + the emptying bar.
+                PlayKitCooldownNotice(clock: cooldown.clock).frame(maxWidth: 320)
             }
             if projection.inputMode != .pool || projection.solved { cta }
         }
@@ -120,31 +131,58 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 if let fresh = LetterPoolState(hangman: next) {
                     pool = pool.map { fresh.rebased(keeping: $0) } ?? fresh
                 }
+                if next.solved { cooldown.clear() }
                 guard sent else { return }
                 sent = false
-                if !next.solved { wrong = true }
+                if !next.solved { wrong = true; startCooldown(next) }
                 return
             }
+            if next.solved { cooldown.clear() }
             // Server came back unsolved after this screen sent: the whole guess was wrong, start over.
             guard sent else { return }
             sent = false
             UIKitHapticsDriver.ensureInstalled()
             if !next.solved {
-                wrong = true; text = ""; typed = [:]; word = ""
+                // MP F02: a wrong answer keeps the filled cells; only the red line shows.
+                wrong = true
+                startCooldown(next)
                 HapticsService.shared.play(.wrongAnswer)
             } else {
                 HapticsService.shared.play(.rewardOrMedal)
             }
         }
+        .onDisappear { cooldown.clear() }
         .cyDomainScreen(.game)
+    }
+
+    /// MP: a judged wrong answer starts the cooldown (seg → playKit seconds); a solve clears it.
+    private func startCooldown(_ next: PlayKitHangmanProjection) {
+        guard !next.solved else { cooldown.clear(); return }
+        cooldown.start(PlayKitMistakeCooldownSource.seconds(segment: segment, playKit: playKit))
+    }
+
+    /// MP `overLimit`: more characters typed than there are cells (cell mode only; the whole-word field is separate).
+    private var overLimit: Bool {
+        projection.inputMode != .pool && !wholeWord && !projection.solved && projection.overLimit(text)
     }
 
     private var shownTitle: String { projection.stationTitle(question: stationQuestion, placeName: stationName) }
     private var shownFeedback: String { projection.stationFeedback(passText: stationPassText) }
 
+    /// MP `wrongFeedback`: the server's `lastFeedback` for an unsolved board, else the default line.
+    private var wrongReply: String? {
+        guard !projection.solved, let reply = segment["lastFeedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !reply.isEmpty else { return nil }
+        let shown = PlayKitHandMark.strip(reply)
+        return shown.isEmpty ? nil : shown
+    }
+
     private var wrongLine: some View {
         Group {
-            if wrong { Text("playkit.hangman.wrong").accessibilityIdentifier("playkit.hangman.wrong") }
+            if overLimit {
+                Text("playkit.hangman.overLimit \(projection.blankCount)").accessibilityIdentifier("playkit.hangman.overLimit")
+            } else if wrong, let reply = wrongReply { Text(verbatim: reply).accessibilityIdentifier("playkit.hangman.wrong") }
+            else if wrong { Text("playkit.hangman.wrong").accessibilityIdentifier("playkit.hangman.wrong") }
             else { Text(verbatim: " ").accessibilityHidden(true) }
         }
         .cyText(.meta).foregroundStyle(CYColor.dangerText)
@@ -172,7 +210,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(projection.solved ? Text("playkit.hangman.answer \(projection.display)") : Text("playkit.hangman.placeholder"))
+        // G8: MP `hm__board` aria 答案：X once solved, else 答案格.
+        .accessibilityLabel(projection.solved ? Text("playkit.hangman.answer \(projection.display)") : Text("playkit.hangman.boardLabel"))
         .accessibilityIdentifier("playkit.hangman.board")
     }
 
@@ -183,6 +222,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
             Text(verbatim: cell.character)
                 .font(.system(.title, design: .serif).weight(.bold))
                 .foregroundStyle(CYColor.textPrimary)
+                // a11y-dt r3: the letter box is a fixed 34 x 44 tile (a word must stay on one line), so the letter stops
+                // growing at Large instead of truncating to an ellipsis; VoiceOver and the Large Content Viewer keep the letter.
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(width: 34, height: 44)
                 .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
                     .fill(given ? CYColor.bgRaised : CYColor.bgElevated))
@@ -192,10 +234,14 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 .scaleEffect(popped == cell.slot.index && !reduceMotion ? 1.12 : 1)
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer {
+            Text(verbatim: cell.character)
+        }
         .disabled(given || projection.solved)
         .accessibilityLabel(cell.character.isEmpty
             ? Text("playkit.hangman.cellEmpty \(cell.slot.index + 1)")
             : Text("playkit.hangman.cell \(cell.slot.index + 1) \(cell.character)"))
+        .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("playkit.hangman.cell.\(cell.slot.index)")
     }
 
@@ -205,29 +251,31 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 CYPillButton("playkit.hangman.continue", action: close).accessibilityIdentifier("playkit.hangman.continue")
             }
         } else {
-            CYPillButton("playkit.hangman.submit", action: send)
-                .disabled(!enabled || currentPayload == nil)
-                .accessibilityIdentifier("playkit.submit.hangman")
+            if cooldown.active {
+                // MP: `{N}s 后可重试`, aria `{N} 秒后可提交`.
+                CYPillButton("playkit.cooldown.retryShort \(cooldown.left)", action: {})
+                    .disabled(true)
+                    .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
+                    .accessibilityIdentifier("playkit.submit.hangman")
+            } else {
+                // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
+                // on a failure, so the label never sticks).
+                CYPillButton(LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit"), action: send)
+                    .disabled(!enabled || currentPayload == nil || overLimit)
+                    .accessibilityIdentifier("playkit.submit.hangman")
+            }
         }
     }
 
     @ViewBuilder private var poolSection: some View {
-        if projection.poolRemoved > 0 {
-            Text("playkit.letterPool.removed \(projection.poolRemoved)").font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.hangman.poolRemoved")
-        }
         if let binding = Binding($pool) {
             PlayKitLetterPoolInput(state: binding, enabled: enabled && !projection.solved, identifierPrefix: "playkit.hangman",
                                    onEdit: { wrong = false; unavailable = false })
         }
-        if let reply = PlayKitWrongReply.text(segment: segment) {
-            Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.qa.wrongReply")
-        }
-        if wrong { Text("playkit.hangman.notYet").font(.footnote).accessibilityIdentifier("playkit.hangman.notYet") }
-        if let howTo = projection.howTo { PlayKitHowToButton(text: howTo) }
+        // MP `hm__err`: one line, wrongFeedback || 还不对，再看看题面, only after a wrong submit (怎么填 is already above).
+        wrongLine
         PlayKitLetterPoolActions(enabled: enabled, canClear: pool?.hasPlacedCandidates == true,
-            canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true,
+            canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true && !cooldown.active,
             identifierPrefix: "playkit.hangman", submitIdentifier: "playkit.submit.hangman",
             clear: { pool?.clearAll(); wrong = false },
             submit: send)
@@ -242,7 +290,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func input(_ value: String) {
-        let limited = String(PlayKitHangmanProjection.codePoints(value).prefix(max(1, projection.blankCount)).joined())
+        // G5: MP has no maxlength — extra characters stay in the field and 最多填 {N} 个字 shows (generous safety cap only).
+        let limited = String(PlayKitHangmanProjection.codePoints(value).prefix(max(1, projection.blankCount) + 64).joined())
         let next = projection.distribute(limited)
         // Only a newly filled cell pops; deleting does not.
         let changed = next.keys.filter { next[$0] != typed[$0] }.max()
@@ -266,7 +315,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func send() {
-        guard enabled, !projection.solved, let payload = currentPayload else { return }
+        guard enabled, !projection.solved, !overLimit, !cooldown.active, let payload = currentPayload else { return }
         guard let submit else { unavailable = true; return }
         sent = true
         submit(payload)
@@ -283,7 +332,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @ScaledMetric(relativeTo: .title2) private var cell: CGFloat = 44
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("playkit.letterPool.instructions").font(.subheadline)
+            // G8: MP letter pool (style/letter-pool.wxss) is slots then candidates, no instruction line; the
+            // how-to stays spoken as the slots' hint.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(state.slots) { slot in
                     let value = state.text(of: slot)
@@ -293,8 +343,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         } label: { PlayKitLetterSlotFace(text: value, fixed: false, cell: cell) }
                         .buttonStyle(.plain)
                         .disabled(!enabled || slot.poolIndex == nil)
-                        .accessibilityLabel(value.map { Text(verbatim: $0) } ?? Text("playkit.letterPool.emptySlot"))
-                        .accessibilityHint(slot.poolIndex == nil ? Text(verbatim: "") : Text("playkit.letterPool.returnHint"))
+                        // MP aria 第 N 格：X / 第 N 格：空 (+ 点一下退回 as the hint).
+                        .accessibilityLabel(value.map { Text("playkit.hangman.cell \(slot.id + 1) \($0)") } ?? Text("playkit.hangman.cellEmpty \(slot.id + 1)"))
+                        .accessibilityHint(slot.poolIndex == nil ? Text("playkit.letterPool.instructions") : Text("playkit.letterPool.returnHint"))
                         .accessibilityIdentifier(identifierPrefix + ".slot." + String(slot.id))
                     } else {
                         PlayKitLetterSlotFace(text: value, fixed: true, cell: cell)
@@ -305,8 +356,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("playkit.letterPool.answerRow"))
-            Text("playkit.letterPool.candidates").font(.footnote).foregroundStyle(.secondary)
+            .accessibilityLabel(Text("playkit.letterPool.answerRowReturn"))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(Array(state.pool.enumerated()), id: \.offset) { index, character in
                     let used = state.isUsed(index)
@@ -315,9 +365,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     } label: {
                         Text(verbatim: character).font(.title2.weight(.semibold))
                             .frame(minWidth: cell, minHeight: cell)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .buttonStyle(.plain)
+                    // N-KIT-QUESTO (r10): system bordered keys (MP playkit-qa letter pool).
+                    .buttonStyle(.bordered).controlSize(.small)
                     .opacity(used ? 0.35 : 1)
                     .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
@@ -362,6 +412,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let text: String?
     let fixed: Bool
     let cell: CGFloat
+    @Environment(\.nativeGameSkin) private var skin
     var body: some View {
         Text(verbatim: text ?? " ")
             .font(.title2.weight(fixed ? .regular : .semibold))
@@ -369,7 +420,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
             .frame(minWidth: cell, minHeight: cell)
             .background {
                 if !fixed {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(text == nil ? Color.secondary : Color.accentColor, lineWidth: text == nil ? 1 : 2)
+                    // G8: MP `lp__slot` — a soft fill with a hairline; the stage accent marks a placed character (was brand).
+                    RoundedRectangle(cornerRadius: CYRadius.card).fill(skin?.soft.swiftUIColor ?? Color.clear)
+                    RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(text == nil ? Color.secondary : (skin?.accent.swiftUIColor ?? CYColor.brand), lineWidth: text == nil ? 1 : 2)
                 }
             }
     }
@@ -387,11 +440,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private var letterPool: PlayQuestionLetterPool? { try? PlayQuestionLetterPool(question: segment) }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let letterPool, let binding = Binding($pool) {
-                if letterPool.removed > 0 {
-                    Text("playkit.letterPool.removed \(letterPool.removed)").font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("playkit.letterPool.removed")
-                }
+            if letterPool != nil, let binding = Binding($pool) {
+                // G8: MP shows no 已去掉 N 个干扰字 line; the smaller pool speaks for itself.
                 PlayKitLetterPoolInput(state: binding, enabled: enabled, identifierPrefix: "playkit.letterPool", onEdit: onDirty)
                 PlayKitLetterPoolActions(enabled: enabled, canClear: binding.wrappedValue.hasPlacedCandidates,
                     canSubmit: binding.wrappedValue.isComplete,
@@ -430,9 +480,16 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @State private var flipping = false
     @State private var confirmOpen = false
     @State private var openClue: Int?
+    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 52 pt circle.
+    @ScaledMetric(relativeTo: .title3) private var suspectInitial: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var confirmInitial: CGFloat = 72
     @State private var unavailable = false
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
+
+    private var clueShown: Binding<Bool> {
+        Binding(get: { openClue != nil }, set: { shown in if !shown { openClue = nil } })
+    }
 
     /// The three board notes of the mini-program prototype, cycled: tilt in degrees.
     private static let pinTilt: [Double] = [-4, 3, -2, 4, -3, 2]
@@ -463,8 +520,13 @@ typealias PlayKitAccusationWrite = (String) -> Void
             }
         }
         .frame(maxWidth: .infinity)
-        .overlay { if confirmOpen, let suspect = suspect { confirmPanel(suspect) } }
-        .overlay { if let openClue, projection.clues.indices.contains(openClue) { cluePanel(projection.clues[openClue]) } }
+        // Owner rule 2: the MP confirm / clue popups are native sheets with detents, not a dimmed overlay.
+        .sheet(isPresented: $confirmOpen) {
+            if let suspect = suspect { confirmPanel(suspect) }
+        }
+        .sheet(isPresented: clueShown) {
+            if let openClue, projection.clues.indices.contains(openClue) { cluePanel(projection.clues[openClue]) }
+        }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
         .cyHapticEvent(.wrongAnswer, trigger: projection.wrongAttempt) { old, next in !old && next }
         .cyHapticEvent(.rewardOrMedal, trigger: projection.showsEnding) { old, next in !old && next }
@@ -511,11 +573,11 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if let suspect {
                 card(suspect)
                     .id(suspect.id)
-                    .rotation3DEffect(.degrees(flipping && !reduceMotion ? -90 : 0), axis: (x: 0, y: 1, z: 0))
-                    .opacity(flipping && reduceMotion ? 0 : 1)
+                    // N-KIT-QUESTO (r10): no 3D turn; the next suspect cross-fades (MP playkit-qa accusation deck).
+                    .opacity(flipping ? 0 : 1)
                     .onTapGesture(perform: flipNext)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(verbatim: suspect.identity.isEmpty ? suspect.name : suspect.name + "，" + suspect.identity))
+                    .accessibilityLabel(Text(verbatim: suspect.identity.isEmpty ? suspect.name : appJoinedPair(suspect.name, suspect.identity, locale: locale)))
                     .accessibilityValue(Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)"))
                     .accessibilityAddTraits(projection.suspects.count > 1 ? .isButton : [])
             }
@@ -554,7 +616,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 Text(verbatim: suspect.initial).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
-                    .frame(width: 52, height: 52).background(Circle().fill(CYColor.bgRaised))
+                    .frame(width: suspectInitial, height: suspectInitial).background(Circle().fill(CYColor.bgRaised))
                     .overlay(Circle().strokeBorder(CYColor.bgElevated, lineWidth: 3))
                     .padding(.top, -36).accessibilityHidden(true)
                 Text(verbatim: suspect.name).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
@@ -562,7 +624,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     Text(verbatim: suspect.identity).cyText(.meta).foregroundStyle(CYColor.textTertiary)
                 }
                 ForEach(Array(suspect.testimony.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: "「" + line + "」").cyText(.body).foregroundStyle(CYColor.textSecondary)
+                    Text(verbatim: appQuoted(line, locale: locale)).cyText(.body).foregroundStyle(CYColor.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(CYSpacing.md)
                         .background(CYColor.bgRaised)
@@ -574,13 +636,19 @@ typealias PlayKitAccusationWrite = (String) -> Void
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
     }
 
+    /// The accuse button never reads 指认 —: a missing or unnamed suspect uses the confirm panel's 所选人物 / the chosen person.
+    private var accuseName: String {
+        let name = suspect?.name ?? ""
+        return name.isEmpty ? appLocalized("playkit.accusation.someone", locale: locale) : name
+    }
+
     private var bar: some View {
         HStack(spacing: CYSpacing.md) {
             if projection.suspects.count > 1 {
                 CYPillButton("playkit.accusation.thinkAgain", style: .secondary, action: flipNext)
                     .accessibilityIdentifier("playkit.accusation.thinkAgain")
             }
-            CYPillButton(verbatim: appLocalized("playkit.accusation.accuse \(suspect?.name ?? "—")", locale: locale)) {
+            CYPillButton(verbatim: appLocalized("playkit.accusation.accuse \(accuseName)", locale: locale)) {
                 guard enabled, suspect != nil, !flipping else { return }
                 openClue = nil; unavailable = false; confirmOpen = true
             }
@@ -592,7 +660,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private func confirmPanel(_ suspect: PlayKitAccusationProjection.Suspect) -> some View {
         PlayKitCenteredPanel(dismiss: { confirmOpen = false }) {
             Text(verbatim: suspect.initial).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
-                .frame(width: 72, height: 72).background(Circle().fill(CYColor.bgRaised)).accessibilityHidden(true)
+                .frame(width: confirmInitial, height: confirmInitial).background(Circle().fill(CYColor.bgRaised)).accessibilityHidden(true)
             let name = suspect.name.isEmpty ? appLocalized("playkit.accusation.someone", locale: locale) : suspect.name
             Text(verbatim: appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale))
                 .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.center)
@@ -700,21 +768,22 @@ typealias PlayKitAccusationWrite = (String) -> Void
 
 // MARK: - Shared pieces
 
-/// Centred dialog over a dimmed screen; tapping outside dismisses. Not a sheet, so it never stacks on one.
+/// Body of an MP popup shown as a native sheet (owner rule 2): centred content, medium / large detents, the system
+/// grabber and swipe-down dismiss. `dismiss` is kept for call sites; the sheet binding owns presentation.
 @MainActor struct PlayKitCenteredPanel<Content: View>: View {
     let dismiss: () -> Void
     @ViewBuilder let content: () -> Content
     var body: some View {
-        ZStack {
-            CYColor.bgOverlay.ignoresSafeArea().onTapGesture(perform: dismiss).accessibilityHidden(true)
+        ScrollView {
             VStack(spacing: CYSpacing.md, content: content)
-                .padding(CYSpacing.xl)
-                .frame(maxWidth: 340)
-                .background(RoundedRectangle(cornerRadius: CYRadius.sheet, style: .continuous).fill(CYColor.bgElevated))
-                .padding(CYSpacing.lg)
-                .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(.isModal)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+                .padding(.vertical, CYSpacing.xl)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .accessibilityElement(children: .contain)
     }
 }
 

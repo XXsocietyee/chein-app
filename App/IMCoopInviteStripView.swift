@@ -21,7 +21,8 @@ import SwiftUI
     }
 
     private var chinese: Bool { ChannelCopy.isChinese(locale) }
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+    /// k60-states row 191: every strip string comes from the catalog (`im.coopStrip.*`), one localization path.
+    private func copy(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
 
     var body: some View {
         if reader.isAuthenticated && reader.isConfigured {
@@ -37,20 +38,27 @@ import SwiftUI
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(verbatim: copy("合作邀请", "Cooperation invites"))
+        // AX sizes: title, the fixed-size reminder switch and the direction picker do not fit one row; stack them.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(verbatim: copy("im.coopStrip.title"))
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if direction == .received { IMInviteReminderToggle() }
-            Spacer(minLength: 8)
+            if !stacked {
+                Spacer(minLength: 8)
+            }
             if fixedDirection == nil {
-                Picker(copy("邀请方向", "Invite direction"), selection: $pickedDirection) {
-                    Text(verbatim: copy("收到", "Received")).tag(CooperationDirection.received)
-                    Text(verbatim: copy("发出", "Sent")).tag(CooperationDirection.sent)
+                Picker(copy("im.coopStrip.direction"), selection: $pickedDirection) {
+                    Text(verbatim: copy("im.coopStrip.direction.received")).tag(CooperationDirection.received)
+                    Text(verbatim: copy("im.coopStrip.direction.sent")).tag(CooperationDirection.sent)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .frame(maxWidth: 220)
                 .accessibilityIdentifier("im.coopStrip.direction")
             }
@@ -60,16 +68,14 @@ import SwiftUI
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: copy("正在加载合作邀请", "Loading invites")))
+            // P42: the strip's first load is redacted invite rows, not a spinner; VoiceOver keeps the loading words.
+            CYSkeleton(variant: .row, label: "im.coopStrip.loading")
                 .accessibilityIdentifier("im.coopStrip.loading")
-                .frame(maxWidth: .infinity, alignment: .leading)
         case .failed(let issue):
             failureRow(issue)
         case .ready(let cards) where cards.isEmpty:
-            Label(direction == .received ? copy("还没有收到合作邀请", "No invites received yet")
-                                         : copy("还没有发出的邀请", "No invites sent yet"), // MP im/list/index.wxml:106
+            Label(direction == .received ? copy("im.coopStrip.empty.received")
+                                         : copy("im.coopStrip.empty.sent"), // MP im/list/index.wxml:106
                   systemImage: "tray")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -97,7 +103,7 @@ import SwiftUI
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if issue.canRetry {
-                Button { Task { await load() } } label: { Text(verbatim: copy("重试", "Retry")) }
+                Button { Task { await load() } } label: { Text(verbatim: copy("action.retry")) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("im.coopStrip.retry")
             }
@@ -117,13 +123,13 @@ import SwiftUI
                                 span: typeSize.isAccessibilitySize ? 1 : 3, spacing: 12, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: inviteLabel(card)))
-        .accessibilityHint(Text(verbatim: copy("打开邀请详情", "Opens invite details")))
+        .accessibilityHint(Text(verbatim: copy("im.coopStrip.openHint")))
     }
 
     private func cardCopy(_ card: IMCoopInviteCard) -> some View {
-        let topic = card.topicName ?? copy("未命名主题", "Untitled project")
-        let partner = (card.key.direction == .received ? copy("来自 ", "From ") : copy("发给 ", "To "))
-            + (card.partnerName ?? copy("合作方", "Partner"))
+        let topic = card.topicName ?? copy("im.coopStrip.untitled")
+        let name = card.partnerName ?? copy("im.coopStrip.partner")
+        let partner = card.key.direction == .received ? copy("im.coopStrip.from \(name)") : copy("im.coopStrip.to \(name)")
         return VStack(alignment: .leading, spacing: 6) {
             Label {
                 Text(verbatim: card.statusText(chinese: chinese))
@@ -143,14 +149,14 @@ import SwiftUI
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if let line = card.message ?? card.termsLine(chinese: chinese) {
-                Text(verbatim: line)
+                Text(verbatim: LocaleDisplay.yuanAmounts(in: line, locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if card.awaitsMyAnswer {
-                Label(copy("点开处理", "Open to respond"), systemImage: "arrow.right.circle")
+                Label(copy("im.coopStrip.respond"), systemImage: "arrow.right.circle")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tint)
                     .labelStyle(.titleAndIcon)
@@ -162,7 +168,8 @@ import SwiftUI
 
     private func inviteLabel(_ card: IMCoopInviteCard) -> String {
         let who = card.partnerName ?? card.topicName ?? "—"
-        return copy("合作邀请：", "Cooperation invite: ") + who + "，" + card.statusText(chinese: chinese)
+        let status = card.statusText(chinese: chinese)
+        return copy("im.coopStrip.a11y \(who) \(status)")
     }
 
     private func chipColor(_ tone: IMCoopInviteCard.Tone) -> Color {
@@ -185,10 +192,10 @@ import SwiftUI
 
     private func failureText(_ issue: CooperationIssue) -> String {
         switch issue {
-        case .forbidden: return copy("暂无权限查看合作邀请", "You can't view cooperation invites")
-        case .login: return copy("登录后查看合作邀请", "Sign in to see cooperation invites")
-        case .unavailable, .unconfigured: return copy("合作邀请暂不可用", "Cooperation invites are unavailable")
-        default: return copy("合作邀请加载失败", "Couldn't load cooperation invites")
+        case .forbidden: return copy("im.coopStrip.error.forbidden")
+        case .login: return copy("im.coopStrip.error.login")
+        case .unavailable, .unconfigured: return copy("im.coopStrip.error.unavailable")
+        default: return copy("im.coopStrip.error.failed")
         }
     }
 

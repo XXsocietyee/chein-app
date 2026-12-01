@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load join applications"
+            "value": "Couldn’t load join requests"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join applications not updated yet"
+            "value": "Join requests not updated yet"
           }
         },
         "zh-Hans": {
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You don’t have permission to send notifications"
+            "value": "Your role can’t send notices"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你没有发通知的权限"
+            "value": "当前身份不能发通知"
           }
         }
       }
@@ -198,13 +198,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld pending · Approve or reject directly"
+            "value": "%lld pending"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 条待审 · 可直接通过或拒绝"
+            "value": "%lld 条待审"
           }
         }
       }
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "城瘾 player"
+            "value": "Chein player"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld people"
+            "value": "%lld"
           }
         },
         "zh-Hans": {
@@ -550,13 +550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No members in this group can be notified right now. Try another group."
+            "value": "No members in this group"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个分群暂时没有可发送的成员，换一个分群看看。"
+            "value": "该分群暂无成员"
           }
         }
       }
@@ -582,13 +582,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Still delivering in the background"
+            "value": "Delivering"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "后台还在投递"
+            "value": "投递中"
           }
         }
       }

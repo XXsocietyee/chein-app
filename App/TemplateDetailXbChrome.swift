@@ -34,7 +34,7 @@ struct TemplateXbHead<Cover: View>: View {
                 title.font(.title2.bold())
                     .lineLimit(2).accessibilityAddTraits(.isHeader)
                 if let publisher {
-                    publisher.font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    publisher.font(.body).foregroundStyle(.secondary).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                         .accessibilityIdentifier("template.xb.publisher")
                 }
                 if official {
@@ -43,7 +43,7 @@ struct TemplateXbHead<Cover: View>: View {
                         .foregroundStyle(.tint)
                 }
                 if let subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(verbatim: subtitle).font(.footnote).foregroundStyle(.tertiary)
+                    Text(verbatim: subtitle).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
@@ -105,7 +105,7 @@ struct TemplateXbTabs: View {
         } label: {
             Text("u10.template.tab.details")
         }
-        .pickerStyle(.segmented)
+        .cyAdaptiveSegmented()
         .labelsHidden()
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityIdentifier("template.xb.tabs")
@@ -131,11 +131,10 @@ struct TemplateCapabilityRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if rows.isEmpty {
-                // V-11 & #838: the 能力 tab always exists; with no rows it shows an empty state instead of a blank page.
-                ContentUnavailableView {
-                    Label("template.cap.emptyState", systemImage: "map")
-                }
-                .accessibilityIdentifier("template.cap.empty")
+                // V-11 (MP templatedetail.wxml:253-255): the 能力 tab always exists; with no rows it shows one 「—」 row.
+                Text(verbatim: "—").font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.vertical, CYSpacing.sm)
+                    .accessibilityIdentifier("template.cap.empty")
             }
             ForEach(Array(rows.enumerated()), id: \.element.key) { index, row in
                 if index > 0 { Divider() }
@@ -155,7 +154,9 @@ struct TemplateCapabilityRows: View {
             Spacer(minLength: 0)
             if row.collapsible {
                 Button { if open { expanded.remove(row.key) } else { expanded.insert(row.key) } } label: {
-                    if open { Text("u10.template.cap.collapse") } else { Text("u10.template.cap.expand") }
+                    Text(open ? LocalizedStringKey("u10.template.cap.collapse") : LocalizedStringKey("u10.template.cap.expand"))
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .font(.footnote)
@@ -204,7 +205,7 @@ struct TemplateChipFlow: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.chipSize(view, width: width)
             if x > 0, x + size.width > width { y += line + spacing; x = 0; line = 0 }
             x += size.width + spacing; line = max(line, size.height); widest = max(widest, x - spacing)
         }
@@ -213,11 +214,17 @@ struct TemplateChipFlow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.chipSize(view, width: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX { y += line + spacing; x = bounds.minX; line = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing; line = max(line, size.height)
         }
+    }
+    /// One-line ideal size; a chip wider than the row (long English names) wraps inside the row width instead.
+    private static func chipSize(_ view: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard width.isFinite, width > 0, ideal.width > width else { return ideal }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
     }
 }
 

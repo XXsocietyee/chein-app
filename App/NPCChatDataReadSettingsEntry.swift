@@ -23,15 +23,22 @@ struct NPCChatDataReadPresentation: Identifiable {
 
     var body: some View {
         let renderedIdentity = session.npcChatDataReadIdentity
-        Section {
+        SettingsEntrySection {
             // Mini-program settings row 「AI 对话记录」 (OFF-AI-DEL-01): option sheet -> view, export (copy) and delete.
             Button {
                 guard scene == .active, session.npcChatDataReadIdentity == renderedIdentity else { return }
                 pendingIdentity = renderedIdentity
                 showsOptions = true
             } label: {
-                // MP shezhi AI 对话记录 = icon_lc_message-square-text.
-                Label { Text("mpd.aiChat.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcMessageSquareText) }
+                // MP shezhi AI 对话记录 = icon_lc_message-square-text. The row opens the option sheet, so it stays a
+                // button; the chevron matches the other Settings rows (ADA e4-settings).
+                HStack {
+                    Label { Text("mpd.aiChat.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcMessageSquareText) }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
             }
             .foregroundStyle(CYColor.textPrimary)
             .accessibilityIdentifier("npcData.open")
@@ -56,9 +63,10 @@ struct NPCChatDataReadPresentation: Identifiable {
                                 locale: locale))
                         } else {
                             toastTone = .info
+                            // MP ai-chat-records exportRecords: empty export toasts 还没有对话记录.
                             toastMessage = LocalizedStringKey(MemberPopupCopy.text(
-                                "暂无可导出的对话记录",
-                                "No chat records available to export",
+                                "还没有对话记录",
+                                "No chat records yet",
                                 locale: locale))
                         }
                     }
@@ -75,12 +83,10 @@ struct NPCChatDataReadPresentation: Identifiable {
                 confirmsClear = false
                 Task {
                     switch await popupActions.clearNPCChatLogs?() {
-                    case .deleted:
-                        toastTone = .success
-                        toastMessage = LocalizedStringKey(MemberPopupCopy.text(
-                            "已清除对话记录",
-                            "Chat records cleared",
-                            locale: locale))
+                    case .deleted(let count):
+                        // MP ai-chat-records onConfirmClear: 已清除 N 条对话 / 没有需要清除的对话.
+                        toastTone = count > 0 ? .success : .info
+                        toastMessage = LocalizedStringKey(Self.clearedMessage(count: count, locale: locale))
                     case .unknown:
                         toastTone = .warning
                         toastMessage = LocalizedStringKey(MemberPopupCopy.text(
@@ -102,8 +108,20 @@ struct NPCChatDataReadPresentation: Identifiable {
         .cyToast(message: $toastMessage, tone: toastTone)
         .onChange(of: session.npcChatDataReadIdentity) { _, _ in retire() }
         .onDisappear { retire() }
+        // fix/1128c: the Release read lease is issued before the row can be tapped, so a tap never changes identity.
+        .task { session.ensureReleaseNPCChatDataApproval() }
+        .onChange(of: scene) { _, phase in if phase == .active { session.ensureReleaseNPCChatDataApproval() } }
     }
     private func retire() { showsOptions = false; confirmsClear = false; presentation?.coordinator.invalidate(); presentation = nil }
+
+    /// MP `ai-chat-records` clear toast: the server-confirmed count, or 没有需要清除的对话 for a confirmed zero.
+    static func clearedMessage(count: Int, locale: Locale) -> String {
+        guard count > 0 else {
+            return MemberPopupCopy.text("没有需要清除的对话", "No chat records to clear", locale: locale)
+        }
+        let english = count == 1 ? "Cleared 1 chat record" : "Cleared \(count) chat records"
+        return MemberPopupCopy.text("已清除 \(count) 条对话", english, locale: locale)
+    }
 }
 /// The visible sheet independently observes identity; its hidden Settings parent is not the privacy fence.
 @MainActor struct NPCChatDataReadVisit: View {
@@ -117,7 +135,7 @@ struct NPCChatDataReadPresentation: Identifiable {
             } else {
                 NavigationStack {
                     Text("npcData.contentCleared")
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.done") { dismiss() } } }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
                 }
             }
         }

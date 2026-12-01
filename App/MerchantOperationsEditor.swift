@@ -21,6 +21,7 @@ struct MerchantOperationsEditor: View {
     /// Re-reads the accepted request through the author flow. Nil does not send and does not publish.
     var knowledgeReviewReentry: ((MerchantNPCKnowledgeReviewReentry) async throws -> MerchantNPCKnowledgeReviewReentry)? = nil
     @State private var showsUnpublishedDraft = false
+    @State private var showsStoreLocationPicker = false
     @State private var heldKnowledgeReview: MerchantNPCKnowledgeReviewReentry?
     @State private var didRecoverHeldKnowledgeReview = false
     /// MC7-22-2: 承接设置已保存 toast, then back to 品牌中心 (MP coop-setting auto-back).
@@ -43,7 +44,7 @@ struct MerchantOperationsEditor: View {
                 Button("merchant.operations.reviewDraft") { model.prepare() }
                     .buttonStyle(CYPillButtonStyle(style: .primary))
                     .disabled(!coordinator.canReview).accessibilityIdentifier("merchant.operations.review")
-                if coordinator.isBusy { CYSkeleton(variant: .row).accessibilityLabel(Text("merchant.loading")) }
+                if coordinator.isBusy { CYSkeleton(variant: .row, label: "merchant.loading") }
             }
             .listRowBackground(Color.clear)
         }
@@ -117,6 +118,8 @@ struct MerchantOperationsEditor: View {
             MerchantBrandImagesEntry(document: model)
             MerchantStoreHoursEditor(model: model)
             mediaSection("merchant.operations.logo", field: .logo)
+            // G2 pages-ops (MP decor chooseQrcode): 门店二维码 upload, saved with the profile update.
+            mediaSection("merchant.operations.wechatQrcode", field: .wechatQrcode)
         case .decor(let value):
             MerchantOperationsMediaPreview(source: value.coverImage, title: "merchant.operations.cover", isExample: isExample)
             Section("merchant.operations.decor") {
@@ -141,6 +144,28 @@ struct MerchantOperationsEditor: View {
                 MerchantDecorTagEditor(model: model)
             }
             mediaSection("merchant.operations.cover", field: .coverImage)
+            // G2 pages-ops (MP decor index.wxml:376-378, geoLocate): 店铺地址 · 选择门店位置 pins address + coordinates.
+            Section {
+                Button { showsStoreLocationPicker = true } label: {
+                    LabeledContent("merchantDecor.location.title") {
+                        if let address = value.addressReplacement, !address.isEmpty { Text(verbatim: address) }
+                        else if value.locationLat != nil, value.locationLng != nil { Text("merchantDecor.location.pinned") }
+                        else { Text("merchantDecor.location.choose").foregroundStyle(CYColor.textTertiary) }
+                    }
+                }
+                .disabled(coordinator.confirmation != nil || coordinator.isLocked)
+                .accessibilityIdentifier("merchant.operations.storeLocation")
+            }
+            .cySheet(isPresented: $showsStoreLocationPicker) {
+                PublishingPlacePicker(provider: PublishingMapKitAdapter()) { place in
+                    showsStoreLocationPicker = false
+                    guard case .decor(var current) = coordinator.draft else { return }
+                    current.pinLocation(latitude: place.latitude, longitude: place.longitude,
+                                        address: place.address.isEmpty ? place.name : place.address)
+                    model.edit(.decor(current))
+                }
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }
         case .gallery(let value):
             Section("merchant.operations.gallery") {
                 MerchantGalleryGrid(gallery: value.gallery, isExample: isExample) { index in

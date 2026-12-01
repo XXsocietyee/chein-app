@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marketing is optional. Choose one merchant and one channel at a time. This setting does not send messages or claim or issue coupons."
+            "value": "Shop messages are optional. You choose one shop and one channel at a time. This setting doesn’t send messages or give out coupons."
           }
         },
         "zh-Hans": {
@@ -23,7 +23,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request result"
+            "value": "Your earlier change"
           }
         },
         "zh-Hans": {
@@ -39,13 +39,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original event recorded"
+            "value": "Recorded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求事件已记载"
+            "value": "已记录"
           }
         }
       }
@@ -55,7 +55,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request not yet found"
+            "value": "Not found yet"
           }
         },
         "zh-Hans": {
@@ -71,7 +71,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original result awaiting verification"
+            "value": "Not confirmed yet"
           }
         },
         "zh-Hans": {
@@ -87,7 +87,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical choice: opt in"
+            "value": "You turned this on"
           }
         },
         "zh-Hans": {
@@ -103,7 +103,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical choice: opt out"
+            "value": "You turned this off"
           }
         },
         "zh-Hans": {
@@ -119,7 +119,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical choice awaiting verification"
+            "value": "Choice not confirmed yet"
           }
         },
         "zh-Hans": {
@@ -135,7 +135,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In-app marketing messages"
+            "value": "In-app messages"
           }
         },
         "zh-Hans": {
@@ -151,7 +151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupon marketing"
+            "value": "Coupons"
           }
         },
         "zh-Hans": {
@@ -167,7 +167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Channel awaiting verification"
+            "value": "Channel not confirmed yet"
           }
         },
         "zh-Hans": {
@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is still unknown, not a confirmed rejection. Check the original request without submitting it again."
+            "value": "We haven’t confirmed this change yet. It wasn’t turned down. Refresh to check; you don’t need to make the change again."
           }
         },
         "zh-Hans": {
@@ -199,7 +199,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This receipt describes the original request, not your current preferences. It does not prove that a message or coupon was sent."
+            "value": "This shows a change you made earlier, not your current settings. It doesn’t mean a message or coupon was sent."
           }
         },
         "zh-Hans": {
@@ -215,7 +215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current preferences"
+            "value": "Current settings"
           }
         },
         "zh-Hans": {
@@ -231,7 +231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current merchant preferences could not be confirmed. Original receipts are separate; do not use them to change a preference."
+            "value": "We couldn’t load your current settings for this shop. Refresh to try again."
           }
         },
         "zh-Hans": {
@@ -247,7 +247,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reference details"
+            "value": "Details"
           }
         },
         "zh-Hans": {
@@ -263,7 +263,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         },
         "zh-Hans": {
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant reference"
+            "value": "Shop ID"
           }
         },
         "zh-Hans": {
@@ -295,7 +295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original event record ID"
+            "value": "Record ID"
           }
         },
         "zh-Hans": {
@@ -311,7 +311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No eligible merchants are currently available. Refresh to check again."
+            "value": "No shop messages yet"
           }
         },
         "zh-Hans": {
@@ -327,7 +327,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An earlier change is still unconfirmed. Its channel stays locked. Refresh checks the original request and the separate current state without resending the change."
+            "value": "An earlier change isn’t confirmed yet, so that channel is locked for now. Refresh to check; it won’t send the change again."
           }
         },
         "zh-Hans": {
@@ -343,7 +343,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm this marketing choice?"
+            "value": "Confirm this choice?"
           }
         },
         "zh-Hans": {
@@ -359,7 +359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow this channel"
+            "value": "Turn on this channel"
           }
         },
         "zh-Hans": {
@@ -375,7 +375,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opt out of this channel"
+            "value": "Turn off this channel"
           }
         },
         "zh-Hans": {

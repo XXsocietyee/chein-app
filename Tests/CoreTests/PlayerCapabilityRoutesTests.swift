@@ -276,6 +276,26 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
 
     // MARK: Map / search
 
+    /// MP `map-address-search` `_searchNodes` + `cityNodesToPlaces` (V-06): GET api/city/nodes, name or merchantName,
+    /// rows without a point or already listed dropped, `node-<poiId>` ids.
+    func testAddressSearchCityNodeFallbackMatchesMP() async throws {
+        let stub = RouteStub()
+        let service = MapSearchPlayerService(client: client(stub))
+        stub.replies["api/city/nodes"] = (#"{"code":200,"data":[{"poiId":7,"name":"海星市场","merchantAddress":"沿河路 1 号","lat":31.21,"lng":121.46},{"poiId":8,"name":"","merchantName":"海星茶室","lat":31.22,"lng":121.47},{"poiId":9,"name":"本地","lat":31.2,"lng":121.4},{"poiId":10,"name":"无坐标"},{"poiId":11,"name":"海星市场","lat":31.3,"lng":121.5},{"poiId":12,"name":"零点","lat":0,"lng":0}]}"#, 200)
+        let places = try await service.cityNodePlaces(keyword: " 海星 ", latitude: 31.2, longitude: 121.5, localNames: ["本地"])
+        XCTAssertEqual(stub.last.httpMethod, "GET")
+        XCTAssertEqual(path(stub), "api/city/nodes")
+        XCTAssertEqual(stub.query("keyword"), "海星")
+        XCTAssertEqual(stub.query("radius"), "20000")
+        XCTAssertEqual(stub.query("lat"), "31.2")
+        XCTAssertEqual(stub.query("lng"), "121.5")
+        XCTAssertEqual(places.map(\.name), ["海星市场", "海星茶室"])
+        XCTAssertEqual(places.map(\.id), ["node-7", "node-8"])
+        XCTAssertEqual(places.first?.address, "沿河路 1 号")
+        let short = try await service.cityNodePlaces(keyword: "海", latitude: 31.2, longitude: 121.5)
+        XCTAssertTrue(short.isEmpty)
+    }
+
     func testGeocodePlaceSearchWeatherAndUnifiedSearch() async throws {
         let stub = RouteStub()
         let service = MapSearchPlayerService(client: client(stub))
@@ -315,6 +335,12 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
         XCTAssertEqual(stub.last.httpMethod, "GET")
         XCTAssertNil(stub.last.value(forHTTPHeaderField: "Authorization"))
         XCTAssertEqual(guestPage.items.first?.title, "城墙")
+        XCTAssertEqual(guestPage.items.first?.detail, "城市主题")
+        XCTAssertEqual(guestPage.items.first?.fallbackKey, "searchMap.unified.fallback.topic")
+        stub.replies["api/search/unified"] = (#"{"code":200,"data":{"rows":[{"type":"topic","id":"4","name":"外滩","addressName":"黄浦"},{"type":"activity","id":"5","name":"夜跑","topicId":9},{"type":"activity","id":"6","name":"读书会"}],"total":3}}"#, 200)
+        let detailPage = try await service.unifiedSearch(keyword: "城", types: ["topic", "activity"], cityCode: "", page: 1)
+        XCTAssertEqual(detailPage.items.map(\.detail), ["黄浦", "关联主题节点", "活动地点待公布"])
+        XCTAssertEqual(detailPage.items.map(\.fallbackKey), [nil, "searchMap.unified.fallback.topicNode", "searchMap.unified.fallback.place"])
         stub.replies["api/search/unified"] = (#"{"code":200,"data":{"rows":[{"type":"post","id":"3"}],"total":1}}"#, 200)
         do { _ = try await service.unifiedSearch(keyword: "城", types: ["topic"], cityCode: "", page: 1); XCTFail() }
         catch { XCTAssertEqual(error as? PlayerCapabilityFailure, .malformed) }
@@ -324,9 +350,13 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
 
     func testChinaGateAdmitsTheNewRoutesAndKeepsMoneyClosed() {
         for path in ChinaReviewedRouteCapability.socialRoamOwnerGrant {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            // G7-routes: a granted route with no backend controller is refused (public-layers, play/environment).
+            XCTAssertEqual(ChinaReviewedRouteCapability.admitsChinaProductionCall(path),
+                           !ChinaReviewedRouteCapability.isBackendMissing(path), path)
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
         }
+        XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing("/api/map/public-layers"))
+        XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing("/api/play/environment"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/v1/community/posts/12/actions/BOOKMARK"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/template/41/market-submit"))
         for money in ["/api/registration/pay", "/api/pay/create", "/api/withdrawal/create", "/api/wallet/withdraw", "/api/asset/withdraw"] {

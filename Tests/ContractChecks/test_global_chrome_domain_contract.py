@@ -29,26 +29,25 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         self.assertNotIn("0x0F172B", palette)
         self.assertNotIn("0x0F172A", palette)
 
+        # N-PLAY-DARK (r10, MP pages/play/index.wxml is a normal page): the runtime shell, session fallback and
+        # route map follow the system appearance under the player domain; only the focused kit stage stays .game.
+        for rel in ("App/PlayExperienceView.swift", "App/PlaySessionView.swift", "App/PlayRouteMapView.swift"):
+            src = read_swift(rel)
+            self.assertNotRegex(src, r"cyDomainScreen\(\.game\)|cyPushedChrome\(domain: \.game\)|CYColor\.gameAccent", rel)
+            self.assertNotIn(".themeDomain(.player)", src)
+        self.assertIn("private var screenDomain: ThemeDomain { .player }", read_swift("App/PlayExperienceView.swift"))
+        # N-ORIENT (r10, MP subpackageMember/orient-score is a normal member page): the score list is not a stage.
+        orient = read_swift("App/OrientScoreView.swift")
+        self.assertNotRegex(orient, r"cyDomainScreen\(\.game\)|cyPushedChrome\(domain: \.game\)")
+        self.assertIn(".cyDomainScreen(.player)", orient)
         for rel in (
-            "App/PlayExperienceView.swift",
-            "App/PlaySessionView.swift",
-            "App/PlayRouteMapView.swift",
             "App/PlayKitTimedChallengeView.swift",
             "App/PlayKitSensorChallengeView.swift",
             "App/CityOnsiteTaskView.swift",
             "App/CityNeutralTaskView.swift",
-            "App/OrientScoreView.swift",
             "App/PlayKitScreen.swift",
         ):
             src = read_swift(rel)
-            if rel == "App/PlayExperienceView.swift":
-                # P-049 (design P1 L4): legacy play stays on .game; the native r2 city orientation /
-                # free explore screens follow the system appearance under the player domain.
-                self.assertIn("private var screenDomain: ThemeDomain { usesNativeR2Domain ? .player : .game }", src)
-                self.assertIn(".cyDomainScreen(screenDomain)", src)
-                self.assertIn("if model.gameplayMode == .cityOrientation { return NativeR2Flags.cityOrientation }", src)
-                self.assertNotIn(".themeDomain(.player)", src)
-                continue
             self.assertRegex(
                 src,
                 r"cyDomainScreen\(\.game\)|cyPushedChrome\(domain: \.game\)",
@@ -157,7 +156,12 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         for rel in ("App/ActivityDetailView.swift", "App/TopicDetailView.swift"):
             detail = read_swift(rel)
             self.assertNotIn(".cyHeroPushedChrome(", detail)
-            self.assertIn(".cyPushedChrome(domain: .player)", detail)
+            if rel == "App/ActivityDetailView.swift":
+                # G8-pages: MP activity detail shell is theme-merchant for merchant viewers, theme-dark otherwise.
+                self.assertIn(".cyPushedChrome(domain: viewerDomain)", detail)
+                self.assertIn("isMerchantViewer ? .merchant : .player", detail)
+            else:
+                self.assertIn(".cyPushedChrome(domain: .player)", detail)
         # CLB-detail-32 (owner native-iOS rule 11-24): the club page keeps the system bar and system back.
         club = read_swift("App/ClubDetailView.swift")
         self.assertNotIn(".cyHeroChrome(", club)
@@ -173,13 +177,16 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
     def test_pinned_footer_bars_use_cy_footer_bar(self):
         for rel in (
             "App/ActivityDetailView.swift",
-            "App/TopicXcxSections.swift",
             "App/RegistrationSheetView.swift",
             "App/MerchantCityNodeCreateView.swift",
             "App/SquareDetailView.swift",
             "App/QuestifyMotionComponents.swift",
         ):
             self.assertIn("CYFooterBar", read_swift(rel), f"{rel} must use CYFooterBar for its pinned footer action bar.")
+        # R10-PC-B-N6: the topic bottom bar is the system `.bar` material inside the host's bottom safe-area inset.
+        topic_bar = read_swift("App/TopicXcxSections.swift")
+        self.assertNotIn("CYFooterBar {", topic_bar)
+        self.assertIn(".background(.bar)", topic_bar)
         # native r2 (8bd25cb04 / 28976a8a0 / da7f2c201): one pinned primary CTA is a system bottom bar —
         # a bottom safe-area inset on the .bar material holding a .borderedProminent button (same id, same gate).
         for rel, ident in (
@@ -208,8 +215,12 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         # native r2: the project editor's pinned action bar is now the system bottom toolbar (same actions/ids).
         editor = read_swift("App/ProjectEditView.swift")
         bar = editor[editor.index("ToolbarItemGroup(placement: .bottomBar)"):]
-        for ident in ("projectEdit.saveLocal", "projectEdit.saveCloudDraft", "projectEdit.submitServerDraft", "projectEdit.review"):
+        for ident in ("projectEdit.saveCloudDraft", "projectEdit.submitServerDraft", "projectEdit.review"):
             self.assertIn(f'.accessibilityIdentifier("{ident}")', bar)
+        # r10 C-F4: MP fabu/index.js (saveDraft=1) bar is 保存草稿 + 下一步; 存到本机 moved into the ⋯ menu.
+        self.assertNotIn('.accessibilityIdentifier("projectEdit.saveLocal")', bar)
+        menu = editor[editor.index('.accessibilityIdentifier("projectEdit.saveLocal")'):]
+        self.assertIn('.accessibilityIdentifier("projectEdit.more")', menu[:menu.index("ToolbarItemGroup(placement: .bottomBar)")])
 
     def test_sheets_use_player_sheet_glass_and_no_cynight_chrome(self):
         # Native restyle (native-ios-r1 §3.4): sheets use the system corners and background in the role
@@ -242,7 +253,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             "App/QuestifyApp.swift",
             "App/TopicDetailView.swift",
             "App/CatalogShareCardView.swift",
-            "App/ContextualReviewComposer.swift",
+            # ContextualReviewComposer dropped: mp-home r3 continue 89 removed its nested preview sheet (MP posts from the form).
             "App/JourneyLandingViews.swift",
             "App/PlayStoreDayMerchantView.swift",
         ):

@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server checks this city node and any pending voucher entitlement. Showing a code does not mean a voucher was granted."
+            "value": "We check this city spot and any voucher waiting to be redeemed. Showing a code doesn't mean you've got a voucher."
           }
         },
         "zh-Hans": {
@@ -237,6 +237,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "报名单有效。已有核销记录的票仍可能有待使用章节。"
+          }
+        }
+      }
+    },
+    "verificationCode.order.used": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This ticket is used. The entry code has been cleared."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张票已核销，入场码已清除。"
           }
         }
       }
@@ -446,6 +462,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录"
+          }
+        }
+      }
+    },
+    "verificationCode.ticket.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t create your entry code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入场码没生成出来"
+          }
+        }
+      }
+    },
+    "verificationCode.phase.chooseSeat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the seat to show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择本次出示的席位"
           }
         }
       }

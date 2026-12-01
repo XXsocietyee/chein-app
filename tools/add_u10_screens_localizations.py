@@ -9,7 +9,7 @@ S = {
     # B03 pages/roam/index intro-permission
     'u10.roam.permission.title': ('Location is needed to start roaming', '需要定位才能开始漫游'),
     'u10.roam.permission.sub': ("Location is off, so roaming can't see where you are", '定位没打开，漫游看不到你在哪'),
-    'u10.roam.permission.settings': ('Go to Settings', '去设置'),
+    'u10.roam.permission.settings': ('Open Settings', '打开设置'),
     # B04 pages/roam/index settle (finish report)
     'u10.roamFinish.zoneFallback': ('This area', '这片街区'),
     'u10.roamFinish.title %@': ('%@ · Free roam', '%@ · 自由漫游'),
@@ -30,7 +30,7 @@ S = {
     'u10.template.tab.details': ('Details', '详情'),
     'u10.template.tab.capabilities': ('Capabilities', '能力'),
     'u10.template.share': ('Share play', '分享玩法'),
-    'u10.template.shareTopic': ('Share topic template', '分享主题模板'),
+    'u10.template.shareTopic': ('Share route template', '分享主题模板'),
     'u10.template.cap.way': ('Method', '方式'),
     'u10.template.cap.scene': ('Scene', '场景'),
     'u10.template.cap.from': ('Source', '来源'),
@@ -81,8 +81,21 @@ OVERRIDES = {
 }
 
 
+# en-layout r3: English count strings vary by plural; the S value is the `other` form.
+EN_ONE = {
+    'u10.template.summary.games %lld': '%lld play',
+    'u10.template.summary.stops %lld': '%lld stop',
+}
+
+
 def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
+
+
+def english(key, en):
+    if key in EN_ONE:
+        return {'variations': {'plural': {'one': unit(EN_ONE[key]), 'other': unit(en)}}}
+    return unit(en)
 
 
 def main():
@@ -90,7 +103,7 @@ def main():
     catalog = json.loads(path.read_text(encoding='utf-8'))
     strings = catalog['strings']
     for key, (en, zh) in S.items():
-        strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
+        strings[key] = {'extractionState': 'manual', 'localizations': {'en': english(key, en), 'zh-Hans': unit(zh)}}
     for key, (en, zh) in OVERRIDES.items():
         entry = strings[key]
         entry['localizations']['en'] = unit(en)

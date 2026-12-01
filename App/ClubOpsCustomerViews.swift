@@ -27,9 +27,9 @@ struct ClubOpsFailureSection: View {
                     reason
                         .accessibilityIdentifier("club.gov.error")
                 }
-            } actions: {
-                if let back = copy.backTitle {
-                    Button { dismiss() } label: { Text(verbatim: locale.pick(back, "Back")) }
+            } actions: { CYStateActions {
+                if copy.backTitle != nil {
+                    Button { dismiss() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOps.failure.back")
                 } else if let key = copy.retryKey {
@@ -39,7 +39,7 @@ struct ClubOpsFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.failure.retry")
                 }
-            }
+            } }
         }
     }
 }
@@ -54,9 +54,26 @@ struct ClubOpsFailureSection: View {
     private var base: ClubOpsCustomerListPresentation?
     private var page = 1
     private var epoch = 0
-    func adopt(_ first: ClubOpsCustomerListPresentation) {
+    private var filterKey: String?
+    /// Rows to load back to after a same-filter re-read (MP wave2 9bbbb769 `restoreTail`); nil = nothing to restore.
+    private(set) var restoreTarget: Int?
+    func adopt(_ first: ClubOpsCustomerListPresentation, filterKey key: String? = nil) {
         guard first != base else { return }
+        let previous = list?.rows.count ?? 0
+        let sameFilter = key != nil && key == filterKey && base != nil
         epoch &+= 1; base = first; list = first; page = 1; hasMore = first.hasMoreAfterFirstPage; loadingMore = false; failed = false
+        filterKey = key
+        restoreTarget = sameFilter && previous > first.rows.count ? previous : nil
+    }
+    /// MP wave2 9bbbb769: after a save brings the owner back, a re-read of the same filter loads pages again until the
+    /// list is as deep as before (or there is no more, or a page fails). The rows on screen stay while it does.
+    func restoreDepth(_ read: @escaping (Int) async throws -> ClubGovernanceValue) async {
+        guard let target = restoreTarget else { return }
+        restoreTarget = nil
+        let ticket = epoch
+        while ticket == epoch, hasMore, !failed, (list?.rows.count ?? 0) < target, !Task.isCancelled {
+            await loadMore(read)
+        }
     }
     func loadMore(_ read: @escaping (Int) async throws -> ClubGovernanceValue) async {
         guard hasMore, !loadingMore, let current = list else { return }
@@ -78,14 +95,22 @@ struct ClubOpsFailureSection: View {
 @MainActor struct ClubOpsCustomerListContent: View {
     let first: ClubOpsCustomerListPresentation
     let filtered: Bool
+    /// The filter + keyword this first page was read with; a re-read of the same key restores the loaded depth.
+    var filterKey: String? = nil
     @ObservedObject var pager: ClubOpsCustomerPager
     let readPage: (Int) async throws -> ClubGovernanceValue
     let destination: (Int) -> AnyView
     private var list: ClubOpsCustomerListPresentation { pager.list ?? first }
     var body: some View {
         content
-            .onAppear { pager.adopt(first) }
-            .onChange(of: first) { _, value in pager.adopt(value) }
+            .onAppear {
+                pager.adopt(first, filterKey: filterKey)
+                Task { await pager.restoreDepth(readPage) }
+            }
+            .onChange(of: first) { _, value in
+                pager.adopt(value, filterKey: filterKey)
+                Task { await pager.restoreDepth(readPage) }
+            }
     }
     @ViewBuilder private var content: some View {
         // The count is data (it follows the filter), so it heads the list rather than sitting alone.
@@ -116,7 +141,7 @@ struct ClubOpsFailureSection: View {
                     }
             }
             if pager.loadingMore {
-                ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("clubOps.customers.loadingMore")
+                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("clubOps.customers.loadingMore")
             } else if pager.failed {
                 Button { Task { await pager.loadMore(readPage) } } label: {
                     Text("clubOps.customers.loadMoreFailed", tableName: "ClubOpsCustomer").frame(maxWidth: .infinity)
@@ -208,7 +233,9 @@ struct ClubOpsCustomerRowView: View {
     var page: ClubCustomerDetailPage? = nil
     /// Non-nil only when the existing history-topic route accepts this exact returned record.
     let topicAction: (ClubOpsCustomerRecord) -> (id: Int, open: () -> Void)?
-    let editButton: AnyView?
+    /// CLB-customer-detail-04 (MP wxml:82-118): owns the 标签与备注 section when the viewer can edit, so the editor can
+    /// replace the card in place and the heading can read 编辑标签与备注 with 取消 beside it. Receives the read-only rows.
+    let editSection: ((AnyView) -> AnyView)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 56
     @ViewBuilder private var avatarView: some View {
@@ -256,8 +283,7 @@ struct ClubOpsCustomerRowView: View {
                 if let text = paidText {
                     // CLB-customer-detail-08: MP 累计实付 is data-xl.
                     Text(verbatim: text)
-                        .font(.title3.weight(.semibold))
-                        .monospacedDigit()
+                        .cyText(.numericTitle)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -305,20 +331,26 @@ struct ClubOpsCustomerRowView: View {
                 } else { ClubOpsCustomerRecordRow(record: record, linked: false) }
             }
         } header: { ClubOpsCustomerHeading("clubOps.customer.records") }
-        Section {
-            if !detail.tags.isEmpty {
-                ClubOpsTagFlow(tags: detail.tags)
-            }
-            if let remark = detail.remark {
-                Text("clubOps.customer.remark \(remark)", tableName: "ClubOpsCustomer")
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("clubOps.customer.noRemark", tableName: "ClubOpsCustomer")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if detail.canEdit, let editButton { editButton }
-        } header: { ClubOpsCustomerHeading("clubOps.customer.tagsAndRemark") }
+        if detail.canEdit, let editSection {
+            editSection(AnyView(tagsAndRemarkRows))
+        } else {
+            Section {
+                tagsAndRemarkRows
+            } header: { ClubOpsCustomerHeading("clubOps.customer.tagsAndRemark") }
+        }
+    }
+    @ViewBuilder private var tagsAndRemarkRows: some View {
+        if !detail.tags.isEmpty {
+            ClubOpsTagFlow(tags: detail.tags)
+        }
+        if let remark = detail.remark {
+            Text("clubOps.customer.remark \(remark)", tableName: "ClubOpsCustomer")
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("clubOps.customer.noRemark", tableName: "ClubOpsCustomer")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
     /// Withheld stays the permission sentence. Unknown is the page model's em dash, never 0.
     private var paidText: String? {
@@ -334,7 +366,7 @@ struct ClubOpsCustomerRowView: View {
     }
 }
 
-private struct ClubOpsCustomerHeading: View {
+struct ClubOpsCustomerHeading: View {
     let key: String
     init(_ key: String) { self.key = key }
     var body: some View {
@@ -369,8 +401,7 @@ struct ClubOpsCustomerRecordRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let day {
                     Text(day, format: .number)
-                        .font(.title3.weight(.semibold))
-                        .monospacedDigit()
+                        .cyText(.numericTitle)
                 } else {
                     Text(verbatim: "—")
                         .font(.title3.weight(.semibold))
@@ -395,7 +426,7 @@ struct ClubOpsCustomerRecordRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Label {
-                    Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: record.status.localizationKey), table: "ClubOpsCustomer")))
+                    Text(LocalizedStringKey(record.status.localizationKey), tableName: "ClubOpsCustomer")
                 } icon: {
                     Image(systemName: symbol).foregroundStyle(tint)
                 }
@@ -417,6 +448,8 @@ struct ClubOpsCustomerRecordRow: View {
             }
         }
         .foregroundStyle(Color.primary)
+        // G6-a11y: one stop per record (day, month, title, status) also when the row is not a link.
+        .accessibilityElement(children: .combine)
     }
     private var day: Int? { record.day }
     private var tint: Color {
@@ -475,10 +508,16 @@ struct ClubOpsCustomerTagRemarkEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let draft = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)
-        if !draft.tags.isEmpty {
-            ClubOpsTagFlow(tags: draft.tags) { index in
-                var next = draft; next.remove(at: index); tagsText = next.tagsText; issue = nil
-            }
+        // CLB-customer-detail-04 (MP customer-detail/index.wxml:83-118): each tag is a plain row; swipe to delete
+        // (the MP chip's ×). The add field submits on Return; the remark is a multi-line field; 保存 sits on the form.
+        ForEach(Array(draft.tags.enumerated()), id: \.offset) { index, tag in
+            Label { Text(verbatim: tag.isEmpty ? "—" : tag) } icon: { Image(systemName: "tag").accessibilityHidden(true) }
+                .accessibilityIdentifier("clubOps.customer.tag.\(index)")
+        }
+        .onDelete { offsets in
+            var next = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)
+            for index in offsets.sorted(by: >) { next.remove(at: index) }
+            tagsText = next.tagsText; issue = nil
         }
         let composer = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -503,7 +542,7 @@ struct ClubOpsCustomerTagRemarkEditor: View {
         if let current = issue ?? ClubOpsCustomerTagRemarkDraft.issue(tagsText: tagsText, remark: remark) {
             Text(LocalizedStringKey(current.localizationKey), tableName: "ClubOpsCustomer")
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .foregroundStyle(CYColor.dangerText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("clubOps.customer.draftIssue")
         }

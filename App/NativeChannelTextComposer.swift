@@ -45,7 +45,7 @@ import SwiftUI
                             }.buttonStyle(.borderless)
                         }
                         if coordinator.quotedMessageID != nil && !coordinator.quoteDraftIsCurrent {
-                            Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                            Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     // `+` on the left, then a rounded field with the send control inside it.
@@ -79,8 +79,8 @@ import SwiftUI
                         }
                         .frame(minHeight: 44)
                         // Messages-style field: system background with a hairline separator outline.
-                        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color(uiColor: .separator)))
+                        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous).strokeBorder(Color(uiColor: .separator)))
                     }
                 } else {
                     if let pending = coordinator.pendingText {

@@ -20,6 +20,8 @@ extension EnvironmentValues {
 
 @MainActor struct TopicTeamsCard: View {
     @Environment(\.locale) private var locale
+    /// a11y-dt r3: team name and meeting place wrap to 2 lines at AX sizes instead of truncating.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let topic: TopicDetail
     @Environment(\.topicTeamsSource) private var source
     @State private var teams: [NearbyTeam] = []
@@ -57,9 +59,9 @@ extension EnvironmentValues {
                 HStack(spacing: CYSpacing.sm) {
                     NearbyTeamFaces(count: max(1, min(3, team.memberAvatars.count)))
                     VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                        Text(verbatim: title(team)).foregroundStyle(.primary).lineLimit(1)
-                        if !team.addressName.isEmpty {
-                            Text(verbatim: team.addressName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: title(team)).foregroundStyle(.primary).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                        if !subLine(team).isEmpty {
+                            Text(verbatim: subLine(team)).font(.subheadline).foregroundStyle(.secondary).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                         }
                     }
                     Spacer(minLength: CYSpacing.sm)
@@ -82,7 +84,7 @@ extension EnvironmentValues {
     @ViewBuilder private var lobbyDestination: some View {
         if let source {
             let row = rows.first { ($0.activityID ?? 0) > 0 }
-            if let activity = row?.activityID { source.lobby(2, activity, topic.name) } else { source.lobby(1, topic.id, topic.name) }
+            if let activity = row?.activityID { source.lobby(2, activity, scope(row)) } else { source.lobby(1, topic.id, topic.name) }
         }
     }
 
@@ -90,6 +92,24 @@ extension EnvironmentValues {
         if !team.title.isEmpty { return team.title }
         if !team.activityName.isEmpty { return team.activityName }
         return String(localized: LocalizedStringResource("topic.teams.untitled", locale: locale))
+    }
+
+    /// MP `buildTeams` sub: start time (China time, as the server writes it) · meeting place; either may be missing.
+    private func subLine(_ team: NearbyTeam) -> String {
+        [startText(team), team.addressName].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func startText(_ team: NearbyTeam) -> String {
+        let china = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let date = team.startDate?.date(timeZone: china) else { return "" }
+        let style = Date.FormatStyle(locale: locale, timeZone: china).month(.defaultDigits).day().hour().minute()
+        return date.formatted(style)
+    }
+
+    /// MP `openTeamLobby` scope: 主题名 · 那一场的开始时间 场 (topic name only when the team has no start time).
+    private func scope(_ row: NearbyTeam?) -> String {
+        guard let row, !startText(row).isEmpty else { return topic.name }
+        return String(localized: LocalizedStringResource("topic.teams.scope \(topic.name) \(startText(row))", locale: locale))
     }
 
     private func missing(_ team: NearbyTeam) -> Int { team.maxMembers > team.joinedCount ? team.maxMembers - team.joinedCount : 0 }

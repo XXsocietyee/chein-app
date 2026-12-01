@@ -6,34 +6,103 @@ struct ClubTabTagLine: View {
     let section: ClubTabPresentation.Section
     /// Core page model topic count for this row; nil when no page model, em dash when the server omitted it.
     var topicCount: ClubTabPageModel.Count? = nil
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     var body: some View {
         let tags = ClubTabPresentation.tags(club, in: section)
-        let level = ClubTabPresentation.levelKey(club.level)
-        if !tags.labels.isEmpty || tags.freeToJoin || topicCount != nil || level.key != nil || level.fallback != nil {
+        // G8-pages club (MP components/cy/club-card/index.js:24-28): the player card's tags are the club types and
+        // keywords, 免费加入, then 成员优先报名. The card shows no organiser level, so `levelKey` is not drawn here.
+        let level: (key: String?, fallback: String?) = (nil, nil)
+        if !tags.labels.isEmpty || tags.freeToJoin || club.prioritySignupEnabled == true || topicCount != nil {
             chipLayout(tags: tags, level: level)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("clubTab.tags.\(club.id)")
         }
     }
+    // Sweep 8dccab524 d4-directory: an HStack never wraps, so in the narrow 查找俱乐部 column every tag was squeezed to
+    // one character per line. Sweeps f2154c521 / 6778563ac: a custom flow Layout of Labels inside the List row still
+    // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
+    // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
-        return layout {
-            if let key = level.key { Label(LocalizedStringKey(key), systemImage: "star") }
-            else if let fallback = level.fallback { Label(fallback, systemImage: "star") }
-            ForEach(tags.labels.prefix(3), id: \.self) { label in
-                Text(verbatim: label)
+        let all = Self.pieces(tags: tags, level: level, priority: club.prioritySignupEnabled == true, topicCount: topicCount, locale: locale)
+        let first = all.filter { $0.symbol == nil || $0.symbol == "star" }
+        let second = all.filter { $0.symbol != nil && $0.symbol != "star" }
+        // Sweep 8b103a0d8 en-d4-directory: one wrapping Text broke after a separator ("L2 Steady · Fixture type ·" /
+        // "Free to join"). The line now picks whole lines: everything on one line, else level + tags over
+        // free-to-join + topics, else one tag per line, so a " · " never ends a line.
+        return ViewThatFits(in: .horizontal) {
+            Self.tagText(pieces: all)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Self.tagText(pieces: first)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Self.tagText(pieces: second)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            if tags.freeToJoin { Label("club.tab.freeToJoin", systemImage: "person.badge.plus") }
-            if let topicCount {
-                let label: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"
-                Label(label, systemImage: "text.bubble")
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(all.indices), id: \.self) { index in
+                    Self.tagText(pieces: [all[index]])
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+        .multilineTextAlignment(.leading)
+    }
+
+    private struct Piece {
+        let symbol: String?
+        let text: Text
+    }
+
+    private static func pieces(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?),
+                               priority: Bool = false, topicCount: ClubTabPageModel.Count?, locale: Locale) -> [Piece] {
+        var result: [Piece] = []
+        if let key = level.key {
+            let value = String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale))
+            result.append(Piece(symbol: "star", text: Text(verbatim: unbroken(value))))
+        } else if let fallback = level.fallback {
+            result.append(Piece(symbol: "star", text: Text(verbatim: unbroken(fallback))))
+        }
+        for label in tags.labels {
+            result.append(Piece(symbol: nil, text: Text(verbatim: unbroken(label))))
+        }
+        if tags.freeToJoin {
+            let value = String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale))
+            result.append(Piece(symbol: "person.badge.plus", text: Text(verbatim: unbroken(value))))
+        }
+        if priority {
+            let value = String(localized: LocalizedStringResource("club.tab.prioritySignup", locale: locale))
+            result.append(Piece(symbol: "clock.badge.checkmark", text: Text(verbatim: unbroken(value))))
+        }
+        if let topicCount {
+            let key: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"
+            result.append(Piece(symbol: "text.bubble", text: Text(key)))
+        }
+        return result
+    }
+
+    /// Sweep b787844f1 en-d4-directory: "Free / to join" split inside one tag. Each tag keeps its own words together
+    /// (no-break spaces), so the line only wraps at the " · " separators, like the MP tag chips.
+    private static func unbroken(_ value: String) -> String {
+        value.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    private static func tagText(pieces: [Piece]) -> Text {
+        var text = Text(verbatim: "")
+        for (index, piece) in pieces.enumerated() {
+            if index > 0 {
+                text = text + Text(verbatim: " · ")
+            }
+            if let symbol = piece.symbol {
+                text = text + Text(Image(systemName: symbol)) + Text(verbatim: "\u{00A0}")
+            }
+            text = text + piece.text
+        }
+        return text
     }
 }
 
@@ -47,7 +116,7 @@ struct ClubLeaderQuotaLine: View {
             VStack(alignment: .leading, spacing: 4) {
                 Label(clubR1("quota.overTag", locale), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(CYColor.warningText)
                 line(String(format: clubR1("quota.over", locale), owned, limit))
             }
         case .full(let owned):
@@ -115,9 +184,20 @@ struct ClubEditFactsSection: View {
             Section {
                 switch page?.state {
                 case nil, .loading?:
-                    ProgressView().accessibilityIdentifier("club.ops.facts.loading")
+                    // mp-states-b r3 (MP scene-club-edit wxml:3): the facts read says 正在读取俱乐部资料 in words.
+                    CYSkeleton(variant: .formSection, label: "club.ops.edit.loading")
+                        .accessibilityIdentifier("club.ops.facts.loading")
                 case .error?:
-                    Text("club.loadFailed").accessibilityIdentifier("club.ops.facts.error")
+                    // mp-states-b r3 (MP scene-club-edit wxml:6): 编辑资料没能打开 with 重新加载, never a bare line.
+                    Label {
+                        Text("club.ops.edit.loadFailed")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)
+                    }
+                    .accessibilityIdentifier("club.ops.facts.error")
+                    Button("club.ops.edit.reload") { Task { await load(readBody) } }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("club.ops.facts.reload")
                 case .empty?, .unknown?, .ready?:
                     if let page {
                         LabeledContent("club.ops.facts.members") { Text(verbatim: page.memberCountText) }

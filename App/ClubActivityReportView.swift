@@ -151,28 +151,26 @@ import SwiftUI
     private var choiceScreen: some View {
         List {
             if flow.loading && flow.choices.isEmpty && flow.failure == nil {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("club.loading"))
+                CYSkeleton(variant: .row, label: "club.loading").listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
                 Section {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }
+                    } }
                 }
             }
             if !flow.loading && flow.failure == nil && flow.choices.isEmpty {
                 Section {
                     ContentUnavailableView {
                         Label("club.activityReport.empty", systemImage: "flag")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }
+                    } }
                 }
             }
             if !flow.choices.isEmpty {

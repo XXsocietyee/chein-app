@@ -293,39 +293,32 @@ private struct ModUpgradeUnavailable: View {
 /// These are contract facts only: no grant, physical venue consent, publication or run authority.
 @MainActor private struct ModUpgradeFrozenComparisonView: View {
     let candidate: ModUpgradeCandidate
+    /// i18n r3: every label is a `modUpgrade.r3.*` key (en + zh-Hans) in plain words; lists join with the locale's separator.
+    @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            fact("比较 hash", candidate.comparisonHash)
-            Text("hash 仅关联原冻结版本，不是客户端核准签名或当前使用许可。")
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            fact("modUpgrade.r3.comparisonHash", candidate.comparisonHash)
+            note("modUpgrade.r3.hashNote")
             upgradeText("changedFields")
                 .cyText(.cardTitle)
                 .foregroundStyle(CYColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if candidate.changedFields.isEmpty { upgradeText("noChangedFields").cyText(.body).foregroundStyle(CYColor.textSecondary) }
             ForEach(candidate.changedFields, id: \.self) { field in
-                Text(verbatim: changeLabel(field))
+                changeLabel(field)
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let comparison = candidate.termsComparison {
-                fact("原权利作者 ID", String(comparison.creatorId))
-                DisclosureGroup("原已购冻结条款") { terms(comparison.source) }
-                DisclosureGroup(candidate.authorization == .authorized ? "目标已购冻结条款" : "目标销售条款（尚未取得）") {
+                fact("modUpgrade.r3.creatorId", String(comparison.creatorId))
+                DisclosureGroup("modUpgrade.r3.sourceTerms") { terms(comparison.source) }
+                DisclosureGroup(LocalizedStringKey(candidate.authorization == .authorized ? "modUpgrade.r3.targetTermsOwned" : "modUpgrade.r3.targetTermsForSale")) {
                     terms(comparison.target)
                 }
-                Text("请逐项比较前后授权。未列入的主体、地点、翻译或改编权不能推定拥有；版本选择不会扩大原许可，旧稿和旧场次不会自动迁移。")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                note("modUpgrade.r3.compareNote")
             } else {
-                Text("完整冻结条款比较 UNKNOWN。旧响应或旧 journal 没有这些详情，不代表权益相同或全权；不能据此确认新的升级。已存在的原请求仍可只读恢复。")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                note("modUpgrade.r3.comparisonUnknown")
             }
         }
         .cyText(.body)
@@ -334,69 +327,72 @@ private struct ModUpgradeUnavailable: View {
     }
     @ViewBuilder private func terms(_ terms: WorkshopCommerceTerms) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            fact("条款版本", terms.version)
-            fact("条款 hash", terms.hash)
-            fact("内容 hash", terms.contentHash)
-            fact("商业使用", permission(terms.commercialUse))
-            fact("允许地区", terms.allowedRegions.joined(separator: "、"))
-            fact("冻结安装限额（非当前剩余额度）", String(terms.installationLimit))
-            fact("使用期间", terms.useDuration)
-            fact("版本更新权", terms.updatePolicy)
-            fact("原始素材再分发", terms.redistribution)
-            fact("退款政策引用", terms.refundPolicyReference)
+            fact("modUpgrade.r3.termsVersion", terms.version)
+            fact("modUpgrade.r3.termsHash", terms.hash)
+            fact("modUpgrade.r3.contentHash", terms.contentHash)
+            fact("modUpgrade.r3.commercialUse", permission(terms.commercialUse))
+            fact("modUpgrade.r3.allowedRegions", list(terms.allowedRegions))
+            fact("modUpgrade.r3.installationLimit", String(terms.installationLimit))
+            fact("modUpgrade.r3.useDuration", terms.useDuration)
+            fact("modUpgrade.r3.updatePolicy", terms.updatePolicy)
+            fact("modUpgrade.r3.redistribution", terms.redistribution)
+            fact("modUpgrade.r3.refundPolicy", terms.refundPolicyReference)
             if let rights = terms.compositionRights {
-                fact("组合授权 profile", rights.profile)
-                fact("组合授权 hash", rights.grantHash)
-                fact("作者 / 审核人 ID", "\(rights.author) / \(rights.reviewer)")
-                fact("原申请 / 决定", rights.applicationRequestId + " / " + rights.decisionId)
-                fact("来源 / 原审核", "\(rights.sourceKind):\(rights.sourceId) / \(rights.auditTaskId)")
-                fact("来源 hash", rights.sourceHash)
-                fact("原稿 hash", rights.draftHash)
-                fact("授权包 / 版本", rights.packageId + " / " + rights.packageVersion)
-                fact("授权 release", rights.releaseId)
-                fact("授权内容 hash", rights.contentHash)
-                fact("批准时间", rights.approvedAt)
-                fact("可用作者 ID", ids(rights.scope.authors))
-                fact("可安装主体 ID", ids(rights.scope.installationSubjects))
-                fact("许可商户 ID（非地点同意）", ids(rights.scope.venues))
-                fact("组合许可地区", rights.scope.regions.joined(separator: "、"))
-                fact("组合商业使用", permission(rights.scope.commercialUse))
-                fact("翻译", permission(rights.scope.translation))
-                fact("改编", permission(rights.scope.adaptation))
-                fact("remix", permission(rights.scope.remix))
-                fact("嵌入式再分发（非原素材转售）", permission(rights.scope.embeddedRedistribution))
+                fact("modUpgrade.r3.rightsProfile", rights.profile)
+                fact("modUpgrade.r3.rightsHash", rights.grantHash)
+                fact("modUpgrade.r3.authorReviewer", "\(rights.author) / \(rights.reviewer)")
+                fact("modUpgrade.r3.applicationDecision", rights.applicationRequestId + " / " + rights.decisionId)
+                fact("modUpgrade.r3.sourceReview", "\(rights.sourceKind):\(rights.sourceId) / \(rights.auditTaskId)")
+                fact("modUpgrade.r3.sourceHash", rights.sourceHash)
+                fact("modUpgrade.r3.draftHash", rights.draftHash)
+                fact("modUpgrade.r3.packageVersion", rights.packageId + " / " + rights.packageVersion)
+                fact("modUpgrade.r3.release", rights.releaseId)
+                fact("modUpgrade.r3.rightsContentHash", rights.contentHash)
+                fact("modUpgrade.r3.approvedAt", rights.approvedAt)
+                fact("modUpgrade.r3.scopeAuthors", ids(rights.scope.authors))
+                fact("modUpgrade.r3.scopeSubjects", ids(rights.scope.installationSubjects))
+                fact("modUpgrade.r3.scopeVenues", ids(rights.scope.venues))
+                fact("modUpgrade.r3.scopeRegions", list(rights.scope.regions))
+                fact("modUpgrade.r3.scopeCommercialUse", permission(rights.scope.commercialUse))
+                fact("modUpgrade.r3.translation", permission(rights.scope.translation))
+                fact("modUpgrade.r3.adaptation", permission(rights.scope.adaptation))
+                fact("modUpgrade.r3.remix", permission(rights.scope.remix))
+                fact("modUpgrade.r3.embeddedRedistribution", permission(rights.scope.embeddedRedistribution))
                 if rights.hasExplicitPhysicalVenues, let pois = rights.scope.venuePoiIds {
-                    fact("地点范围版本", rights.scope.venueScopeVersion ?? "UNKNOWN")
-                    fact("许可原 POI ID", ids(pois))
+                    fact("modUpgrade.r3.venueScopeVersion", rights.scope.venueScopeVersion ?? "UNKNOWN")
+                    fact("modUpgrade.r3.venuePois", ids(pois))
                 } else {
-                    Text("原 POI 授权范围 UNKNOWN；不代表任意场地可用，也不代替场地方同意或到场证明。")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    note("modUpgrade.r3.venuePoisUnknown")
                 }
-                fact("权利依据引用", rights.scope.evidenceReferences.joined(separator: "、"))
+                fact("modUpgrade.r3.evidence", list(rights.scope.evidenceReferences))
             } else {
-                Text("该份冻结条款未包含组合授权；不默认授予主体/地点、翻译、改编、remix 或嵌入式再分发权。")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                note("modUpgrade.r3.noCompositionRights")
             }
         }.padding(.vertical, CYSpacing.xs)
     }
-    private func fact(_ title: String, _ value: String) -> some View {
-        CYFactRow(label: Text(verbatim: title), value: cyShownValue(value))
+    private func fact(_ title: LocalizedStringKey, _ value: String) -> some View {
+        CYFactRow(label: Text(title), value: cyShownValue(value))
     }
-    private func permission(_ allowed: Bool) -> String { allowed ? "仅冻结范围内允许" : "未授予" }
-    private func ids(_ values: [Int64]) -> String { values.map { String($0) }.joined(separator: "、") }
-    private func changeLabel(_ field: String) -> String {
-        let labels = ["authors": "可用作者", "installationSubjects": "可安装主体", "venues": "许可商户",
-                      "regions": "许可地区", "commercialUse": "商业使用", "translation": "翻译", "adaptation": "改编",
-                      "remix": "remix", "embeddedRedistribution": "嵌入式再分发", "evidenceReferences": "权利依据",
-                      "venueScopeVersion": "地点范围版本", "venuePoiIds": "许可原 POI"]
+    private func note(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .cyText(.meta)
+            .foregroundStyle(CYColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    private func permission(_ allowed: Bool) -> String {
+        appLocalized(allowed ? "modUpgrade.r3.permission.allowed" : "modUpgrade.r3.permission.notGranted", locale: locale)
+    }
+    private func list(_ values: [String]) -> String { values.joined(separator: appLocalized("i18nR3.listSeparator", locale: locale)) }
+    private func ids(_ values: [Int64]) -> String { list(values.map { String($0) }) }
+    /// MP-style change line per composition-rights scope field; unknown fields show the raw field path.
+    private func changeLabel(_ field: String) -> Text {
+        let fields = ["authors", "installationSubjects", "venues", "regions", "commercialUse", "translation", "adaptation",
+                      "remix", "embeddedRedistribution", "evidenceReferences", "venueScopeVersion", "venuePoiIds"]
         let prefix = "terms.compositionRights.scope."
-        if field.hasPrefix(prefix), let label = labels[String(field.dropFirst(prefix.count))] { return "组合授权变化：" + label }
-        if field == "terms.compositionRights" { return "组合授权或其原审核凭证变化（详见前后冻结条款）" }
-        return field
+        let name = field.hasPrefix(prefix) ? String(field.dropFirst(prefix.count)) : ""
+        if fields.contains(name) { return Text(LocalizedStringKey("modUpgrade.r3.change." + name)) }
+        if field == "terms.compositionRights" { return Text("modUpgrade.r3.change.compositionRights") }
+        return Text(verbatim: field)
     }
 }
 private struct UpgradeFact: View {
@@ -453,7 +449,7 @@ private struct ModUpgradeThumb: View {
         NavigationLink {
             ModUpgradeOriginalRecoveryEntry(reference: reference, makeController: { session.makeModUpgradeController(reference: $0) })
         } label: {
-            Label("读取原升级结果 / 重启恢复", systemImage: "arrow.counterclockwise")
+            Label { recoveryText("link") } icon: { Image(systemName: "arrow.counterclockwise") }
         }
         .accessibilityIdentifier("modUpgrade.originalRecovery." + reference.licenseId)
     }
@@ -470,11 +466,11 @@ private struct ModUpgradeThumb: View {
                 ModUpgradeOriginalRecoveryView(controller: controller).id(ObjectIdentifier(controller))
             } else {
                 VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                    CYHeroHeader(verbatim: "原升级结果恢复") {
+                    CYHeroHeader(LocalizedStringKey("modUpgrade.recovery.title"), tableName: "ModUpgrade") {
                         ModUpgradeCover(seed: reference.licenseId, symbol: "arrow.counterclockwise")
                     }
-                    CYEmptyState(systemImage: "lock.slash", LocalizedStringKey("原升级结果读取许可或当前会话不可用；未重发请求。"))
-                    CYPillButton(verbatim: "重新打开原读取范围") { reopen() }
+                    CYEmptyState(systemImage: "lock.slash", LocalizedStringKey("modUpgrade.recovery.unavailable"), tableName: "ModUpgrade")
+                    CYPillButton(LocalizedStringKey("modUpgrade.recovery.reopen"), tableName: "ModUpgrade") { reopen() }
                 }
                 .padding(CYSpacing.pageHorizontal)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -497,24 +493,24 @@ private struct ModUpgradeThumb: View {
     var body: some View {
         List {
             Section {
-                CYHeroHeader(verbatim: "原升级结果恢复") {
+                CYHeroHeader(LocalizedStringKey("modUpgrade.recovery.title"), tableName: "ModUpgrade") {
                     ModUpgradeCover(seed: controller.source.licenseId, symbol: "arrow.counterclockwise")
                 }
             }.e1HeroRow()
             Section {
                 UpgradeFact("oldLicense", controller.source.licenseId)
                 UpgradeFact("oldVersion", controller.source.releaseId)
-                Text("只读原 source→target 选择与同一升级请求结果。不查询可升级目录、不重新 stage、不安装、不取消、不删除 journal。旧许可、旧稿与旧 run 不会被覆盖。")
+                recoveryText("sourceNote")
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            } header: { recoveryHeader("原升级来源") }
+            } header: { recoveryHeader("sourceHeader") }
             if let intent = controller.originalRecoveryIntent {
                 Section {
                     UpgradeFact("targetVersion", intent.candidate.targetReleaseId)
                     if let target = intent.target { UpgradeFact("newLicense", target.licenseId) }
                     if let original = intent.installation { UpgradeFact("originalRequest", original.requestId) }
-                    else { Text("原选择尚无本机绑定的安装请求；不据此重建 UUID 或自动提交。").cyText(.body).fixedSize(horizontal: false, vertical: true) }
+                    else { recoveryText("noRequest").cyText(.body).fixedSize(horizontal: false, vertical: true) }
                     if let reason = intent.rejectionReason {
                         Text(verbatim: cyShownValue(reason))
                             .cyText(.bodyCompact)
@@ -522,48 +518,49 @@ private struct ModUpgradeThumb: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ModUpgradeFrozenComparisonView(candidate: intent.candidate)
-                    Text("原本机比较仅说明当时确认的冻结条款；不把它当成当前有效权益或服务端成功结果。")
+                    recoveryText("choiceNote")
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                } header: { recoveryHeader("原本机选择 · 不代表已安装") }
+                } header: { recoveryHeader("choiceHeader") }
             } else if controller.originalRecoveryRead {
-                Section { Text("本机无可读取的原升级选择；不是服务端从未升级的证明。可在目标许可的原安装历史查本人已装结果。").cyText(.body).fixedSize(horizontal: false, vertical: true) }
+                Section { recoveryText("noChoice").cyText(.body).fixedSize(horizontal: false, vertical: true) }
             }
             if let receipt = controller.originalRecoveryReceipt {
                 Section {
                     ModInstallationOriginalReceiptSummary(receipt: receipt)
-                    Text("原安装回执不授予新的版本、发布或运行权利；撤权后仍保留原发生事实。")
+                    recoveryText("receiptNote")
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if receipt.state == .cancelled || receipt.state == .failed {
-                        Text("这是原请求未完成安装的结果，不是卸载旧稿、回退旧 release/run、退款或客户端退还额度的证明。")
+                        recoveryText("failedNote")
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if receipt.state == .installed {
-                        Text("生成的是目标版本的新私有稿；不据此替换旧稿、旧 release 或旧 run，也不执行版本降级。")
+                        recoveryText("installedNote")
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if receipt.state == .prepared || receipt.state == .installed {
-                        CYPillButton(verbatim: "只读原请求的预览 / 当前草稿", style: .secondary, systemImage: "doc.text") { Task { await controller.readOriginalContent() } }
+                        CYPillButton(LocalizedStringKey("modUpgrade.recovery.viewContent"), style: .secondary, systemImage: "doc.text", tableName: "ModUpgrade") { Task { await controller.readOriginalContent() } }
                             .disabled(controller.busy || !controller.isCurrent)
                             .e1ActionRow()
                     }
-                } header: { recoveryHeader("本次同一原升级请求结果") }
+                } header: { recoveryHeader("resultHeader") }
             }
             if let preview = controller.originalRecoveryPreview {
                 Section {
-                    Text("这是原 PREPARED 请求的绑定计划，不是已经安装、发布、运行或可以回滚的证明。")
+                    recoveryText("previewNote")
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let raw = preview.fields["qmodTopicGraphJson"], let graph = try? ModInstallationTopicGraph(json: raw) {
                         InstallationTopicGraphContent(graph: graph)
                     }
+                    #if DEBUG
                     ForEach(preview.fields.keys.filter { $0 != "qmodTopicGraphJson" && $0 != "compositionReceiptJson" }.sorted(), id: \.self) { key in
                         DisclosureGroup(key) {
                             Text(verbatim: cyShownValue(preview.fields[key] ?? ""))
@@ -572,7 +569,8 @@ private struct ModUpgradeThumb: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                } header: { recoveryHeader("同一原请求 · 安装前冻结预览") }
+                    #endif
+                } header: { recoveryHeader("previewHeader") }
             }
             if let facts = controller.originalRecoveryFacts {
                 Section {
@@ -580,32 +578,42 @@ private struct ModUpgradeThumb: View {
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                    #if DEBUG
                     Text(verbatim: "draftId: \(facts.draftId) · draftContentHash: " + facts.draftContentHash)
                         .cyText(.meta).monospaced()
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("这是原草稿读取服务返回的当前配置，可能已被作者编辑；不是原冻结内容、当前许可、审核发布或运行结果的替代证明。")
+                    #endif
+                    recoveryText("draftNote")
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    DisclosureGroup("当前规则") { Text(verbatim: facts.rules).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                    DisclosureGroup {
+                        Text(verbatim: facts.rules).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    } label: {
+                        recoveryText("rules")
+                    }
+                    #if DEBUG
                     if let raw = facts.advancedConfigJson {
-                        DisclosureGroup("当前结构 / graph 配置（只读原字节）") {
+                        DisclosureGroup {
                             Text(verbatim: raw).cyText(.meta).monospaced().textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        } label: {
+                            Text(verbatim: "advancedConfigJson")
                         }
                     }
-                } header: { recoveryHeader("同一原请求 · 当前安装稿读回") }
+                    #endif
+                } header: { recoveryHeader("draftHeader") }
             }
             if controller.originalRecoveryContentUnknown {
-                Text("预览 / 当前稿读取 UNKNOWN 或当前读取权限已撤；仍保留上次已验证的同一原安装回执，不改读别的版本、不重装。")
+                recoveryText("contentUnavailable")
                     .cyText(.body)
                     .foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if controller.originalRecoveryUnknown { Text("本次原升级结果 UNKNOWN；404、超时或异常均不清理原选择、不换键重发。").cyText(.body).fixedSize(horizontal: false, vertical: true) }
-            if controller.originalRecoveryStorageUnavailable { Text("原本机 journal 不可读；未删除或替换。").cyText(.body).fixedSize(horizontal: false, vertical: true) }
+            if controller.originalRecoveryUnknown { recoveryText("unknown").cyText(.body).fixedSize(horizontal: false, vertical: true) }
+            if controller.originalRecoveryStorageUnavailable { recoveryText("storageUnavailable").cyText(.body).fixedSize(horizontal: false, vertical: true) }
             Section {
-                CYPillButton(verbatim: "刷新同一原升级请求", systemImage: "arrow.clockwise") { Task { await controller.recoverOriginalReceipt() } }
+                CYPillButton(LocalizedStringKey("modUpgrade.recovery.refresh"), systemImage: "arrow.clockwise", tableName: "ModUpgrade") { Task { await controller.recoverOriginalReceipt() } }
                     .disabled(controller.busy || !controller.isCurrent)
                     .e1ActionRow()
             }
@@ -620,8 +628,10 @@ private struct ModUpgradeThumb: View {
     }
 }
 
-private func recoveryHeader(_ title: String) -> some View {
-    Text(verbatim: title)
+private func recoveryText(_ key: String) -> Text { upgradeText("recovery." + key) }
+
+private func recoveryHeader(_ key: String) -> some View {
+    recoveryText(key)
         .cyText(.sectionTitle)
         .foregroundStyle(CYColor.textPrimary)
         .textCase(nil)

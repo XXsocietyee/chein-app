@@ -104,6 +104,7 @@ Left out, because the code does not use them:
 | 类别 | 原因码 | 原因 |
 |---|---|---|
 | User Defaults | `CA92.1` | 应用范围内的 `UserDefaults` 与 `@AppStorage`。`App/` 下的 `UserDefaults(suiteName:)` 是夹具套件，不是 App Group。 |
+| User Defaults | `1C8F.1` | 组件 r1（C2）：应用与小组件扩展共用 App Group `group.com.chengyinhub.chengyinApp`（`QuestWidgetStore`），只存小组件显示值（标题、计数、开始时间、日期）。 |
 | 文件时间戳 | `C617.1` | 应用在容器或临时目录中自有文件的时间戳。例如 `App/IMVoiceDevice.swift`、`App/MerchantNPCVoiceDevice.swift`（`contentModificationDateKey`）、`Core/ParticipantFileJournal.swift`、`Core/ContentDraftSystemStorage.swift`。 |
 | 文件时间戳 | `3B52.1` | 用户所选文件的时间戳。在安全范围读取之后，`App/TemplateAudioDocumentPickerAdapter.swift`、`App/ProjectStoryAudioSelectedDocumentReader.swift` 和 `Core/QmodArchiveInspection.swift` 使用 `fstat` / `st_mtimespec`。 |
 | 系统启动时间 | `35F9.1` | `ProcessInfo.processInfo.systemUptime` 测量应用内经过的时间（`Core/WalkingNavigationContracts.swift`、`Core/OrderPaymentVerifier.swift`、`Core/PersonalLocationShareCoordinator.swift`）。 |
@@ -114,7 +115,7 @@ Left out, because the code does not use them:
 |---|---|
 | 磁盘空间 | `85F4.1`、`E174.1`、`7D9E.1`、`B728.1`。`App/` 与 `Core/` 中没有 `volumeAvailableCapacity`、`systemFreeSize`、`NSFileSystemFreeSize`、`statfs` 或 `statvfs`。 |
 | 活跃键盘 | `3EC4.1`、`54BD.1`。`App/` 与 `Core/` 中没有 `activeInputModes` 或 `UITextInputMode`。 |
-| User Defaults 的其他原因 | `1C8F.1`、`C56D.1`、`AC6B.1`。没有 App Group 授权。 |
+| User Defaults 的其他原因 | `C56D.1`、`AC6B.1`。 |
 | 文件时间戳的其他原因 | `DDA9.1`、`0A2A.1`。 |
 | 系统启动时间的其他原因 | `8FFB.1`、`3D61.1`。没有 `mach_absolute_time`，错误报告中也不含启动时间。 |
 
@@ -131,4 +132,12 @@ Left out, because the code does not use them:
 | Customer Support / 客户支持 | Play feedback `/api/play/feedback/submit` (`Core/JourneyLoopSource.swift`) and profile complaints. |
 | Other Data Types / 其他数据类型 | Resident ID number (`idCard`) for China real-name publisher registration (`Core/PublisherIdentityRegistration.swift`). |
 
-Required-reason APIs are unchanged and re-verified against source: User Defaults `CA92.1`; File Timestamp `C617.1` (own container: `App/IMVoiceDevice.swift`, `App/MerchantNPCVoiceDevice.swift`, the `Core/*Journal.swift` `attributesOfItem` checks) and `3B52.1` (user-picked documents); System Boot Time `35F9.1` (`ProcessInfo.processInfo.systemUptime` for in-app elapsed time). No disk-space or active-keyboard API. The Live Activity extension uses none of these APIs.
+Required-reason APIs are unchanged and re-verified against source: User Defaults `CA92.1` and `1C8F.1` (the app-group widget store; the English "left out" row above is stale); File Timestamp `C617.1` (own container: `App/IMVoiceDevice.swift`, `App/MerchantNPCVoiceDevice.swift`, the `Core/*Journal.swift` `attributesOfItem` checks) and `3B52.1` (user-picked documents); System Boot Time `35F9.1` (`ProcessInfo.processInfo.systemUptime` for in-app elapsed time). No disk-space or active-keyboard API. The Live Activity extension uses none of these APIs.
+
+## K50-R2 (2026-11-28)
+
+`Resources/PrivacyInfo.xcprivacy` declares one more collected type, linked, not tracking, App Functionality only. Evidence is pinned in `Tests/ContractChecks/test_privacy_manifest_contract.py`.
+
+| Apple type | Evidence |
+|---|---|
+| Product Interaction / 产品交互 | Allow-listed events posted to `api/analytics/events/batch` (`Core/AnalyticsEventClient.swift`). `actorScope` is `member:<account id>`. `anonymousId` is empty. Not used for tracking. |

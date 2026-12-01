@@ -8,6 +8,62 @@ struct ClubName: View {
     }
 }
 
+/// Design fixtures and App Store screenshots run offline, so they hand club rows bundled MP art by club id
+/// (design review 11-29: club logos were all the app mark). Production never sets it; rows keep the logo URL.
+private struct ClubRowFixtureArtKey: EnvironmentKey {
+    static let defaultValue: [Int: Image] = [:]
+}
+extension EnvironmentValues {
+    var clubRowFixtureArt: [Int: Image] {
+        get { self[ClubRowFixtureArtKey.self] }
+        set { self[ClubRowFixtureArtKey.self] = newValue }
+    }
+}
+
+/// Shared club list thumbnail (club home rows and the club directory): logo or cover over the system fill,
+/// the MP default club logo (`talent/list/index.js:28` `/images/d_logo.png`, the same fallback as the club detail header)
+/// while the image loads or when there is none. One size and radius for every club list.
+struct ClubRowThumbnail: View {
+    let url: URL?
+    /// Club name for the monogram fallback (Contacts pattern); without it the brand mark stays.
+    var name: String? = nil
+    var clubID: Int? = nil
+    @Environment(\.clubRowFixtureArt) private var fixtureArt
+
+    private var monogram: String? {
+        guard let first = name?.trimmingCharacters(in: .whitespacesAndNewlines).first else { return nil }
+        return String(first).uppercased()
+    }
+    /// Stable per-club tint from the name, so one club keeps its colour across screens.
+    private var tint: Color {
+        let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .mint, .cyan, .brown]
+        let sum = (name ?? "").unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+        return palette[sum % palette.count]
+    }
+
+    var body: some View {
+        ZStack {
+            if let monogram {
+                tint.opacity(0.18)
+                // The tile is a fixed 48 pt object (decorative, hidden from VoiceOver): cap the letter so AX sizes do not clip it.
+                Text(verbatim: monogram).font(.title2.weight(.semibold)).foregroundStyle(tint)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            } else {
+                MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            }
+            if let clubID, let art = fixtureArt[clubID] {
+                art.resizable().scaledToFill()
+            } else if let url {
+                PlayerFeedRemoteImage(url: url, maxPixel: 168, placeholder: { Color.clear }, failure: { Color.clear })
+            }
+        }
+        .frame(width: 48, height: 48)
+        .background(.fill.tertiary)
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 /// Member-count grammar follows the selected UI locale, without changing source counts.
 /// Both supported languages share the exactly-one selection; their words remain in the catalog.
 enum ClubMemberCountLocalization {
@@ -61,7 +117,7 @@ struct ClubRow: View {
     @ViewBuilder private var logo: some View {
         Group {
             if let url = QuestifyCardArtwork.safeURL(club.logo) ?? QuestifyCardArtwork.safeURL(club.cover) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { Image(systemName: "person.3.fill").foregroundStyle(.secondary) }
                 }
@@ -71,14 +127,16 @@ struct ClubRow: View {
         }
         .frame(width: logoSide, height: logoSide)
         .background(.fill.tertiary)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
         .accessibilityHidden(true)
     }
     @ViewBuilder private var statusPill: some View {
         let key: LocalizedStringKey = club.isOwner ? "club.role.creator" : club.isJoined ? "club.membership.joined"
             : club.joinPending ? "club.membership.pending" : "club.action.join"
         let primary = !(club.isOwner || club.isJoined || club.joinPending)
-        Text(key).font(.subheadline).lineLimit(1)
+        // i18n r1: "Waiting for the host to approve" is far longer than 等待主理人审核; wrap to two lines.
+        Text(key).font(.subheadline).lineLimit(2).multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(primary ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
     }
 }
@@ -112,16 +170,6 @@ struct ClubEmptyState: View {
 // Presentation only: every view takes plain values / closures; no reads, writes or authority live here.
 // Motion is spring-based and gated on Reduce Motion; haptics use sensoryFeedback.
 
-/// Press feedback: a small spring scale, disabled under Reduce Motion.
-struct E3PressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
 struct E3Avatar: View {
     let seed: String
     var systemImage = "person.fill"
@@ -129,7 +177,7 @@ struct E3Avatar: View {
     var body: some View {
         CYIMCoverArt(seed: seed, systemImage: systemImage, symbolSize: size * 0.42)
             .frame(width: size, height: size).clipShape(Circle())
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .overlay(Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1))
     }
 }
 
@@ -162,28 +210,34 @@ struct E3AvatarStack: View {
 
 enum E3FollowState { case follow, following, requested, mutual }
 
-/// Pill follow button: filled for the action, outlined when already following. 44pt hit area.
+/// Follow button (native-a r3): the system capsule button, `.borderedProminent` for the action (关注 / Follow) and
+/// `.bordered` once following / requested / mutual. The system draws fill, press, disabled and Dynamic Type.
 struct E3FollowButton: View {
     let state: E3FollowState
     let title: String
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if state == .following || state == .mutual { Image(systemName: state == .mutual ? "arrow.left.arrow.right" : "checkmark").font(.caption.weight(.bold)) }
-                if state == .requested { Image(systemName: "clock").font(.caption.weight(.bold)) }
-                Text(verbatim: title).cyText(.bodyMedium).lineLimit(1).minimumScaleFactor(0.8)
+        Group {
+            if state == .follow {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.bordered)
             }
-            .foregroundStyle(state == .follow ? CYColor.textInverse : CYColor.textPrimary)
-            .padding(.horizontal, CYSpacing.lg).frame(minHeight: 36)
-            .background(state == .follow ? AnyShapeStyle(CYColor.textPrimary) : AnyShapeStyle(Color.clear), in: Capsule())
-            .overlay(Capsule().strokeBorder(state == .follow ? Color.clear : CYColor.borderStrong, lineWidth: 1))
-            .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(E3PressStyle())
+        .buttonBorderShape(.capsule)
         .sensoryFeedback(.success, trigger: state)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: state)
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if state == .following || state == .mutual { Image(systemName: state == .mutual ? "arrow.left.arrow.right" : "checkmark").accessibilityHidden(true) }
+                if state == .requested { Image(systemName: "clock").accessibilityHidden(true) }
+                Text(verbatim: title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            }
+        }
     }
 }
 
@@ -336,14 +390,17 @@ struct E3VideoCard: View {
     var body: some View {
         ZStack {
             CYIMCoverArt(seed: seed, systemImage: "film.fill", symbolSize: 44)
-            Image(systemName: "play.fill").accessibilityLabel(Text(verbatim: "Play")).font(.title3).foregroundStyle(.white)
-                .frame(width: 52, height: 52).background(.black.opacity(0.45), in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1))
+            // native-a r3: media controls on a dark system material (as Photos / TV), not a hand-tinted black disc.
+            // a11y-dt r3: thick (not ultra-thin) glass keeps the white glyph at 3:1 over bright generated covers.
+            Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(.white)
+                .frame(width: 52, height: 52).background(.thickMaterial, in: Circle())
+                .environment(\.colorScheme, .dark)
         }
         .frame(width: 240, height: 150)
         .overlay(alignment: .bottomTrailing) {
             Text(verbatim: duration).cyText(.meta, weight: .semibold).monospacedDigit().foregroundStyle(.white)
-                .padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.55), in: Capsule()).padding(CYSpacing.sm)
+                .padding(.horizontal, 8).padding(.vertical, 3).background(.thickMaterial, in: Capsule())
+                .environment(\.colorScheme, .dark).padding(CYSpacing.sm)
         }
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -387,6 +444,9 @@ struct E3MonthGrid: View {
                 }
             }
         }
+        // a11y-dt r3: seven fixed day circles cannot grow to AX sizes without clipping the numbers (as in Calendar's
+        // month grid); the grid stops at xxxLarge and each day still speaks its full label to VoiceOver.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sensoryFeedback(.selection, trigger: selected)
     }
 }
@@ -409,7 +469,7 @@ struct E3PostCard: View {
                 E3Avatar(seed: author, size: 36)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: author).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                    Text(verbatim: club + " · " + time).cyText(.caption).foregroundStyle(CYColor.textTertiary).lineLimit(1)
+                    Text(verbatim: club + " · " + time).cyText(.caption).foregroundStyle(CYColor.textTertiary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }.padding(CYSpacing.md)
@@ -421,7 +481,7 @@ struct E3PostCard: View {
                 Button { liked.toggle() } label: {
                     Label { Text(verbatim: count(likes)).monospacedDigit() } icon: { Image(systemName: liked ? "heart.fill" : "heart").symbolEffect(.bounce, value: liked) }
                         .foregroundStyle(liked ? Color.red : CYColor.textSecondary)
-                }.buttonStyle(E3PressStyle()).sensoryFeedback(.impact(weight: .light), trigger: liked)
+                }.buttonStyle(.borderless).sensoryFeedback(.impact(weight: .light), trigger: liked)
                 Label { Text(verbatim: count(comments)).monospacedDigit() } icon: { Image(systemName: "bubble.left") }.foregroundStyle(CYColor.textSecondary)
                 Spacer(minLength: 0)
             }

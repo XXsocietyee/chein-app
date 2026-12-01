@@ -14,7 +14,7 @@ struct ProfileBadgesView: View {
                             Label {
                                 Text("profile.badges.partial")
                             } icon: {
-                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
                             }
                             .accessibilityIdentifier("profile.badges.partial")
                             if let message = wall.medalFailureMessage, !message.isEmpty { Text(verbatim: message) }
@@ -102,7 +102,9 @@ struct ProfileBadgeDetailView: View {
             Section {
                 VStack(spacing: 12) {
                     ProfileBadgeMedal(badge: badge, size: 96)
-                    ProfileBadgeTitle(badge: badge).font(.title2.weight(.semibold))
+                        .motionR2HoloSheen(active: !badge.isLocked, cornerRadius: 48) // motion r2 R2 (unlocked only)
+                        .motionR2Tilt() // motion r2 R13: turns with the phone
+                    ProfileBadgeTitle(badge: badge).font(.title2.bold())
                     ProfileBadgeStatus(badge: badge)
                 }.frame(maxWidth: .infinity).padding(.vertical, 8)
             }
@@ -142,31 +144,20 @@ private struct ProfileBadgeStatus: View {
             Text(badge.isLocked ? "profile.badges.locked" : "profile.badges.unlocked")
         } icon: {
             Image(systemName: badge.isLocked ? "lock.fill" : "checkmark.seal.fill")
-                .foregroundStyle(badge.isLocked ? Color.secondary : Color.green)
+                .foregroundStyle(badge.isLocked ? Color.secondary : CYColor.successText)
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
     }
 }
 
-/// SF Symbol medal (Fitness Awards style): no crafted foil art. Identity badges, city medals and achievements
-/// each keep their own symbol; locked badges are drawn in the secondary colour.
+/// ds-consistency run 58 (ADA "one collection object"): the badge / medal's own server art through the one tile
+/// (`ObjectBadgeTileArtwork`, MP default art, `cyLockedArt` when locked), never a tinted SF Symbol stand-in.
 private struct ProfileBadgeMedal: View {
     let badge: ProfileBadgeSelection
     let size: CGFloat
-    private var symbol: String {
-        switch badge {
-        case .identity: return "person.crop.circle.badge.checkmark"
-        case .medal(let value): return value.isAchievement ? "trophy.fill" : "medal.fill"
-        }
-    }
     var body: some View {
-        Image(systemName: symbol)
-            .resizable()
-            .scaledToFit()
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(badge.isLocked ? Color.secondary : Color.accentColor)
+        ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)
             .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }

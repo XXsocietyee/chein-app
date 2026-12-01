@@ -18,6 +18,8 @@ import SwiftUI
 /// Add only at the existing merchant published-coupon entry. The host owns feature visibility.
 @MainActor struct CouponManagementView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: CouponManagementScreenModel
     let sessionKey: CouponManagementSession?
     let isSourceVisible: Bool
@@ -29,7 +31,7 @@ import SwiftUI
     let loadSummary: (@MainActor () async -> MerchantCouponSummary?)?
     @State private var creating = false
     @State private var summary: MerchantCouponSummary?
-    @State private var applyingMerchant = false
+    @State private var openingWallet = false
     @State private var detailItem: CouponManagementDetailItem?
     @Environment(\.dismiss) private var dismiss
     init(coordinator: CouponManagementCoordinator, sessionKey: CouponManagementSession?, isSourceVisible: Bool = false,
@@ -44,9 +46,20 @@ import SwiftUI
     var body: some View {
         Group {
             if !isSourceVisible { ContentUnavailableView("couponManagement.unavailable", systemImage: "ticket") }
-            else if sessionKey == nil { ContentUnavailableView("couponManagement.signIn", systemImage: "person.crop.circle") }
+            // mp-states r3: MP coupon.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
+            else if sessionKey == nil {
+                ContentUnavailableView {
+                    Label("couponManagement.signIn", systemImage: "person.crop.circle")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("couponManagement.signIn")
+                    }
+                } }
+            }
             // MKT-10-5: a refused read is the MP no-permission state with one way out (coupon.wxml:10): 返回 for a
-            // merchant member, 申请入驻 (`/pages/merchant/apply/index`) for anyone else.
+            // merchant member; MP wave2 e0b7900d: 查看我的优惠券 (member coupon wallet) for anyone else.
             else if model.core.issue == .forbidden, model.core.rows.isEmpty, !model.core.loading, !model.working {
                 ContentUnavailableView {
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
@@ -74,10 +87,17 @@ import SwiftUI
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("couponManagement.summary")
                     }
-                    if model.working || model.core.loading { ProgressView().frame(maxWidth: .infinity) }
+                    // k60 #131 (P42): first read is the coupon-card skeleton; a re-read over kept rows stays the inline busy row (P10).
+                    if (model.working || model.core.loading) && model.core.rows.isEmpty {
+                        CYSkeleton(variant: .card, label: "couponManagement.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("couponManagement.loading")
+                    } else if model.working || model.core.loading {
+                        ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
                     // A failed read is an error notice above, not an empty list.
                     else if model.core.rows.isEmpty, model.core.issue == nil {
-                        ContentUnavailableView("couponManagement.empty", systemImage: "tray")
+                        ContentUnavailableView("couponManagement.empty", systemImage: "tray").listRowBackground(Color.clear)
                     }
                     ForEach(model.core.rows) { row in
                         // MKT-10-3: MP coupon/coupon.wxml:46 opens 优惠券详情 in a `cy-sheet`, not a page.
@@ -148,14 +168,14 @@ import SwiftUI
                 await refreshSummary()
             }
         }
-        .navigationDestination(isPresented: $applyingMerchant) {
-            MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
+        .navigationDestination(isPresented: $openingWallet) {
+            MPReviewedPageScreen(page: "subpackageMember/coupon-wallet/index", query: [:])
         }
         .cySheet(item: $detailItem) { item in
             NavigationStack {
                 CouponManagementDetailView(model: model, id: item.id, scope: scope)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        ToolbarItem(placement: .confirmationAction) {
                             Button("action.done") { detailItem = nil }
                                 .accessibilityIdentifier("couponManagement.detail.done")
                         }
@@ -176,9 +196,10 @@ import SwiftUI
 }
 extension CouponManagementView {
     fileprivate var denyAction: (title: LocalizedStringKey, action: () -> Void) {
-        // Lane G: 申请成为商家 is hidden in Release, so a player gets 返回 here too.
-        if isMerchantMember || !PlayerLaunch.merchantCenterEnabled { return (title: LocalizedStringKey("couponManagement.back"), action: { dismiss() }) }
-        return (title: LocalizedStringKey("couponManagement.forbidden.applyMerchant"), action: { applyingMerchant = true })
+        // MP wave2 e0b7900d (coupon.wxml:10, coupon.js:202-213): a merchant member gets 返回; anyone else gets
+        // 查看我的优惠券, which opens the member coupon wallet (replaces 申请入驻 and the Release 返回 fallback).
+        if isMerchantMember { return (title: LocalizedStringKey("couponManagement.back"), action: { dismiss() }) }
+        return (title: LocalizedStringKey("couponManagement.forbidden.myCoupons"), action: { openingWallet = true })
     }
     /// MP `loadSummary`: silent, merchant scope only, never blocks the list. A stale reply is dropped.
     fileprivate func refreshSummary() async {
@@ -224,7 +245,7 @@ private struct CouponManagementDetailItem: Identifiable {
             if let row = model.core.rows.first(where: { $0.id == id }) {
                 Section {
                     Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale)).font(.title3.weight(.semibold))
-                    Text(row.description?.isEmpty == false ? row.description! : appLocalized("couponManagement.noDescription", locale: locale))
+                    Text(row.description.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("couponManagement.noDescription", locale: locale))
                     LabeledContent("couponManagement.status") { Text(LocalizedStringKey(row.state.key)) }
                     LabeledContent("couponManagement.type") { Text(LocalizedStringKey(row.typeKey)) }
                     LabeledContent("couponManagement.start", value: CouponValidityTime.display(row.startTime) ?? "—")
@@ -255,7 +276,11 @@ private struct CouponManagementDetailItem: Identifiable {
                     }
                 }
                 if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
-            } else if model.working { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("couponManagement.loading")) }
+            } else if model.working {
+                CYSkeleton(variant: .detail, label: "couponManagement.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("couponManagement.detail.loading")
+            }
             else { Text("couponManagement.unavailable") }
         }
         .merchantM02Page()
@@ -432,7 +457,7 @@ private struct CouponManagementDetailItem: Identifiable {
                 Label {
                     Text("couponManagement.range.completed")
                 } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -459,7 +484,7 @@ private struct CouponManagementDetailItem: Identifiable {
             Section {
                 Label(LocalizedStringKey(blocker), systemImage: "exclamationmark.circle")
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
             }
         }
         if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
@@ -472,9 +497,8 @@ private struct CouponInfoSettingsStateSection: View {
         if let key = page.stateKey {
             Section {
                 if case .loading = page.phase {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text(LocalizedStringKey(key)))
+                    CYSkeleton(variant: .formSection, label: LocalizedStringKey(key))
+                        .listRowBackground(Color.clear)
                 } else {
                     Text(LocalizedStringKey(key))
                         .font(.footnote)

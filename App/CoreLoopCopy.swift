@@ -26,12 +26,14 @@ struct CoreLoopCopy {
         if zh.hasSuffix(" 天内过期") {
             return "Expires in \(Self.count(zh.dropLast(" 天内过期".count), "day", "days"))"
         }
-        if zh.hasPrefix("将给 "), zh.hasSuffix(" 位已付款玩家全额退款,不可撤销。活动同时下架。") {
-            let count = zh.dropFirst("将给 ".count).dropLast(" 位已付款玩家全额退款,不可撤销。活动同时下架。".count)
+        // Core keeps the MP half-width comma; native host-cancel copy uses the full-width one. Both read in en.
+        for tail in [" 位已付款玩家全额退款,不可撤销。活动同时下架。", " 位已付款玩家全额退款，不可撤销。活动同时下架。"]
+        where zh.hasPrefix("将给 ") && zh.hasSuffix(tail) {
+            let count = zh.dropFirst("将给 ".count).dropLast(tail.count)
             return "\(Self.count(count, "paid attendee", "paid attendees")) will receive a full refund. This cannot be undone and the event will be unlisted."
         }
         if zh.hasPrefix("全队已完成 "), zh.hasSuffix(" 个节点") {
-            return "Team completed \(Self.count(zh.dropFirst("全队已完成 ".count).dropLast(" 个节点".count), "node", "nodes"))"
+            return "Team completed \(Self.count(zh.dropFirst("全队已完成 ".count).dropLast(" 个节点".count), "stop", "stops"))"
         }
         return zh
     }
@@ -43,8 +45,8 @@ struct CoreLoopCopy {
         "已核销订单需人工核实,请联系客服": "Verified order needs manual review. Please contact support",
         "已核销报名不可退款": "Verified registrations are not refundable",
         "集合时间缺失，需人工核实，请联系客服": "Meeting time is missing; manual review is needed. Please contact support",
-        "可取消报名并释放名额": "Registration can be cancelled and the spot released",
-        "场次已开始，不可取消报名": "The session has started; registration can no longer be cancelled",
+        "可取消报名并释放名额": "Registration can be canceled and the spot released",
+        "场次已开始，不可取消报名": "The session has started; registration can no longer be canceled",
         "退款截止时间缺失,需人工核实,请联系客服": "Refund deadline is missing; manual review is needed. Please contact support",
         "已过退款截止时间": "The refund deadline has passed",
         "可全额退款,原路退回": "Full refund to the original payment method",
@@ -52,8 +54,7 @@ struct CoreLoopCopy {
         "深圳": "Shenzhen", "广州": "Guangzhou", "成都": "Chengdu",
         "搜索主题、活动、俱乐部、商家": "Search topics, events, clubs, merchants",
         "本单不可退": "Non-refundable order",
-        "该场次已开始，支付后不可退款。确认继续下单？":
-            "This session has started. You can't get a refund after you pay. Continue with the order?",
+        "该场次已开始，支付后不可退款。确认继续下单？": "This session has started. You can't get a refund after you pay. Continue with the order?",
         "继续下单": "Continue", "再想想": "Not now",
         "该场次已过集合前 24 小时退款截止时间，本单不可退": "This session is past the 24-hour refund deadline, so this order is non-refundable",
         "订单已过期,请重新报名": "The order expired. Please register again",
@@ -64,8 +65,7 @@ struct CoreLoopCopy {
         "自由探索只开放内容所属俱乐部的场次，不能跨俱乐部售票": "Free exploration only sells sessions of the content's own club",
         "该主题尚未完成招商与锁价,暂未开售": "This topic hasn't finished merchant onboarding and price lock, so it is not on sale yet",
         "该主题尚未生成销售快照，无法售票": "This topic has no sales snapshot yet, so tickets can't be sold",
-        "该产品暂不支持在线支付(平台正在办理支付资质,预计 2 个月内开放);如需报名请联系主办方":
-            "Online payment isn't available for this product yet (the platform is obtaining payment qualification, expected within 2 months). Contact the host to register",
+        "该产品暂不支持在线支付(平台正在办理支付资质,预计 2 个月内开放);如需报名请联系主办方": "Online payment isn't available for this product yet (the platform is obtaining payment qualification, expected within 2 months). Contact the host to register",
         "请先加入俱乐部再报名": "Join the club before registering",
         "剩余名额已为俱乐部会员保留": "Remaining spots are reserved for club members",
         "名额已满": "Sold out", "暂无可用积分": "No points available", "该票不支持积分抵扣": "This ticket doesn't support points",
@@ -85,7 +85,7 @@ struct CoreLoopCopy {
         "微信已受理原路退款，到账以微信退款通知为准": "Refund accepted by payment provider; arrival depends on provider notification",
         "退款已批准，正在提交原路退款": "Refund approved; submitting to original payment method",
         "已售出，时间和地点不可改": "Tickets have been sold; time and location cannot be changed",
-        "合作者可编辑内容，不参与结算": "Collaborators can edit content and do not participate in settlement",
+        "合作者可编辑内容，不参与结算": "Collaborators can edit the content but don’t share in earnings",
         "商家活动暂时只支持免费票": "Merchant events currently support free tickets only",
         "商家主办活动还没开通收款，票价只能是 0": "Merchant-hosted events do not have payments enabled yet; ticket price must be 0",
         "取消活动并退款": "Cancel event & refund",
@@ -96,7 +96,7 @@ struct CoreLoopCopy {
         "当前无法取消": "Cannot cancel right now",
         "重新检查": "Check again",
         "确认取消并退款": "Confirm cancel & refund",
-        "活动已取消": "Event cancelled",
+        "活动已取消": "Event canceled",
         "已提交全额退款，到账时间以微信通知为准": "Full refund submitted; arrival depends on payment provider notification",
         "取消失败": "Cancellation failed",
         "发布": "Publish", "选择发布方式": "Choose how to publish",

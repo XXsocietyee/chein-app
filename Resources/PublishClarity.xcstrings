@@ -772,7 +772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result could not be confirmed. Read the current status; the original request is not sent again."
+            "value": "We couldn't confirm the result. Check the current status; your request won't be sent again."
           }
         },
         "zh-Hans": {
@@ -874,7 +874,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passed"
+            "value": "Approved"
           }
         },
         "zh-Hans": {
@@ -891,7 +891,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for review"
+            "value": "Pending review"
           }
         },
         "zh-Hans": {
@@ -908,7 +908,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not passed"
+            "value": "Not approved"
           }
         },
         "zh-Hans": {

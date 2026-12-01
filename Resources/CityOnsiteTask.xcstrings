@@ -1,12 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "cityOnsite.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading on-site tasks…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载现场任务…"
+          }
+        }
+      }
+    },
     "cityOnsite.entry": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On-site zero-effect tasks"
+            "value": "On-site tasks"
           }
         },
         "zh-Hans": {
@@ -22,7 +39,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On-site tasks and original results"
+            "value": "On-site tasks"
           }
         },
         "zh-Hans": {
@@ -38,7 +55,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only explicitly approved on-site objective tasks. Your valid human arrival evidence and answer are verified separately. No automatic points, action use, operating rights or rewards."
+            "value": "Tasks you complete at a spot. Your check-in and your answer are checked separately. Finishing doesn’t automatically earn points, use actions, give control of a spot or unlock rewards."
           }
         },
         "zh-Hans": {
@@ -78,7 +95,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return to CITY team participation on this board, create or join a team, and complete every member’s confirmation."
+            "value": "Join or create a city team on this board, and make sure every member has confirmed, to take on tasks."
           }
         }
       }
@@ -95,7 +112,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original team is not ready, or a member has exited or is no longer eligible. Return to team participation first."
+            "value": "Your team isn’t ready: a member left or can no longer take part. Check your team first."
           }
         }
       }
@@ -112,7 +129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen rules release"
+            "value": "Rules version"
           }
         }
       }
@@ -129,7 +146,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original round"
+            "value": "Round"
           }
         }
       }
@@ -146,7 +163,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original team"
+            "value": "Team"
           }
         }
       }
@@ -163,7 +180,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original session"
+            "value": "Session"
           }
         }
       }
@@ -180,7 +197,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen eligibility and configuration"
+            "value": "Rules for this round"
           }
         }
       }
@@ -190,7 +207,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your original qualification and attempts for this point, team and round only. This does not establish arrival or success for teammates."
+            "value": "These attempts are yours for this spot, team and round. Your result doesn’t count for your teammates."
           }
         },
         "zh-Hans": {
@@ -206,7 +223,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This frozen release has no supported on-site executor. Titles and steps alone are not executable tasks. Remote-on-site tasks are not promoted to on-site tasks."
+            "value": "No on-site tasks in this round yet."
           }
         },
         "zh-Hans": {
@@ -246,7 +263,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used / total attempts"
+            "value": "Attempts used"
           }
         }
       }
@@ -256,7 +273,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accept and bind my evidence"
+            "value": "Start with my check-in"
           }
         },
         "zh-Hans": {
@@ -296,7 +313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answer for this attempt"
+            "value": "Your answer"
           }
         }
       }
@@ -329,7 +346,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unique result ID"
+            "value": "Result ID"
           }
         }
       }
@@ -346,7 +363,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         }
       }
@@ -373,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is your task judgment only, not team-wide arrival or success. No automatic points, operating rights or rewards."
+            "value": "This is your own result, not your team’s. It doesn’t automatically earn points, control of a spot or rewards."
           }
         },
         "zh-Hans": {
@@ -390,7 +407,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recovery is not complete. Keep this original request and read it again; never resend or create a replacement attempt."
+            "value": "We haven’t confirmed this request yet. Check its status instead of sending it again, so no extra attempt is used."
           }
         },
         "zh-Hans": {
@@ -413,7 +430,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original receipt"
+            "value": "Check status"
           }
         }
       }
@@ -430,7 +447,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was recorded. Check the task result for the quiz verdict."
+            "value": "Answer received. Open the result to see if it was right."
           }
         }
       }
@@ -447,7 +464,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was rejected. This change was not executed."
+            "value": "This request was declined. Nothing changed."
           }
         }
       }
@@ -457,7 +474,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind only your displayed original evidence and task. Acceptance and every answer require unexpired evidence, a currently available store and permit, and the original verifier’s permission. One evidence record binds one instance; failure or reentry does not reset attempts. No fee, points, action cost or operating rights."
+            "value": "This uses your check-in shown here for this task. To start and to answer, your check-in must still be valid and the store must be open and allowed to verify. One check-in covers one task, and a wrong answer or coming back doesn’t reset it."
           }
         },
         "zh-Hans": {
@@ -474,13 +491,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认这一次请求"
+            "value": "确认"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm this request"
+            "value": "Confirm"
           }
         }
       }
@@ -508,13 +525,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认无费用任务操作"
+            "value": "确认"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm free task operation"
+            "value": "Confirm"
           }
         }
       }
@@ -531,7 +548,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not accepted"
+            "value": "Not started"
           }
         }
       }
@@ -548,7 +565,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting answer"
+            "value": "Waiting for your answer"
           }
         }
       }
@@ -565,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quiz passed"
+            "value": "Passed"
           }
         }
       }
@@ -582,7 +599,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team attempts exhausted"
+            "value": "No attempts left"
           }
         }
       }
@@ -593,13 +610,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未读取任务。"
+            "value": "正在加载任务…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasks have not been read."
+            "value": "Loading tasks…"
           }
         }
       }
@@ -616,7 +633,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account or approval context changed. Previous content was cleared."
+            "value": "Your account changed, so this page was cleared."
           }
         }
       }
@@ -633,7 +650,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This entry has no independent deployment approval and is unavailable."
+            "value": "On-site tasks aren’t available right now."
           }
         }
       }
@@ -650,7 +667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen tasks and actual team state were read."
+            "value": "Tasks and your team are up to date."
           }
         }
       }
@@ -667,7 +684,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. Keep the original request and read its receipt only."
+            "value": "We couldn’t confirm your last request. Check its status before trying again."
           }
         }
       }
@@ -684,7 +701,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resolve the pending original request first."
+            "value": "Check the status of your last request first."
           }
         }
       }
@@ -701,7 +718,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was recorded and task state was read again."
+            "value": "Done. Tasks refreshed."
           }
         }
       }
@@ -718,7 +735,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was rejected and state was read again."
+            "value": "Your request was declined. Tasks refreshed."
           }
         }
       }
@@ -752,7 +769,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read access was withdrawn. Previous content was cleared."
+            "value": "You no longer have access, so this page was cleared."
           }
         }
       }
@@ -769,7 +786,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actual task state is unavailable. Success has not been assumed."
+            "value": "Couldn’t load tasks. Try again."
           }
         }
       }
@@ -779,7 +796,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If your evidence is missing, use this board’s store challenge flow, then return and refresh tasks. Teammate evidence cannot be used."
+            "value": "No check-in yet? Check in at a store on this board, then come back and refresh. A teammate’s check-in can’t be used."
           }
         },
         "zh-Hans": {
@@ -795,7 +812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original point"
+            "value": "Spot"
           }
         },
         "zh-Hans": {
@@ -811,7 +828,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Platform rationale for human evidence"
+            "value": "Why an in-person check-in is needed"
           }
         },
         "zh-Hans": {
@@ -827,7 +844,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Currently eligible to accept or answer with this evidence; submission rechecks it."
+            "value": "You can start or answer with this check-in. It’s checked again when you submit."
           }
         },
         "zh-Hans": {
@@ -843,7 +860,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cannot start or continue now. Check your evidence, expiry, store/permit/verifier permission, team readiness and terminal task state. Original requests and results are not reset."
+            "value": "You can’t start or continue right now. Check that your check-in is still valid, the store can verify, your team is ready and the task isn’t finished. Earlier requests and results stay as they are."
           }
         },
         "zh-Hans": {
@@ -859,7 +876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original human evidence"
+            "value": "Your check-in"
           }
         },
         "zh-Hans": {
@@ -875,7 +892,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence expires"
+            "value": "Check-in expires"
           }
         },
         "zh-Hans": {
@@ -891,7 +908,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "MERCHANT_ATTESTED is an approved human-attestation source, not sensor-proven presence. This task is not for fees or high-value redemption."
+            "value": "Store staff confirmed your check-in in person; it isn’t a GPS check. This task doesn’t involve fees or high-value rewards."
           }
         },
         "zh-Hans": {
@@ -907,7 +924,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read unique original result"
+            "value": "View result"
           }
         },
         "zh-Hans": {
@@ -923,7 +940,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original acceptance request"
+            "value": "Start request"
           }
         },
         "zh-Hans": {
@@ -939,7 +956,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subject account ID"
+            "value": "Account ID"
           }
         },
         "zh-Hans": {
@@ -955,7 +972,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original merchant ID"
+            "value": "Store ID"
           }
         },
         "zh-Hans": {
@@ -971,7 +988,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original store place ID"
+            "value": "Store location ID"
           }
         },
         "zh-Hans": {
@@ -987,7 +1004,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence checked at judgment"
+            "value": "Check-in verified at"
           }
         },
         "zh-Hans": {
@@ -1003,7 +1020,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unique historical task result: the human evidence checked at that time and the actual answer judgment. It does not claim current presence if evidence or permission has expired. No automatic payment, points or operating-right effects."
+            "value": "Your past result: the check-in verified then and whether your answer was right. It doesn’t mean you’re there now. No payment, points or control of a spot come from it automatically."
           }
         },
         "zh-Hans": {
@@ -1019,7 +1036,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unique original task result"
+            "value": "Task result"
           }
         },
         "zh-Hans": {
@@ -1053,7 +1070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The latest original request is retained. Reopen reads its receipt and result only; it does not repeat the action."
+            "value": "Your last request is saved. Opening it shows its status and result without repeating it."
           }
         },
         "zh-Hans": {
@@ -1070,7 +1087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original rejection reason"
+            "value": "Reason declined"
           }
         },
         "zh-Hans": {
@@ -1087,7 +1104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original result verified. It is not current task eligibility."
+            "value": "Result confirmed. This doesn’t mean you can take the task again now."
           }
         },
         "zh-Hans": {
@@ -1104,7 +1121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original receipt is verified, but current eligibility could not be read. No new action is available."
+            "value": "Your request is confirmed, but we couldn’t check whether you can continue. Try again later."
           }
         },
         "zh-Hans": {
@@ -1121,7 +1138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original receipt is verified. Its result could not be re-read; keep the original request and retry the read."
+            "value": "Your request is confirmed, but its result didn’t load. Try again."
           }
         },
         "zh-Hans": {
@@ -1138,7 +1155,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original receipt is verified, but its recovery record could not be saved. New actions are blocked; retry the read."
+            "value": "Your request is confirmed, but we couldn’t save it on this device. Try again before starting anything new."
           }
         },
         "zh-Hans": {

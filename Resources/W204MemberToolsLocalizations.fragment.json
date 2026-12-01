@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation history did not load"
+            "value": "Couldn't load invitation history"
           }
         },
         "zh-Hans": {
@@ -310,13 +310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nickname to be confirmed"
+            "value": "—"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "昵称待确认"
+            "value": "—"
           }
         }
       }

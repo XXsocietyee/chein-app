@@ -14,6 +14,8 @@ import SwiftUI
     @State private var didAutoStart = false
     @Environment(\.ticketWalletPlayProvider) private var playProvider
     @Environment(\.mpParity) private var mpParity
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = TicketWalletScreenModel<TicketWalletTicket>()
@@ -31,10 +33,11 @@ import SwiftUI
         let offeredPresentation = model.presentation
         List {
             if reader.isOfflineExample { Text("ticketWallet.offlineExample").font(.footnote).foregroundStyle(.secondary) }
-            if !reader.isAuthenticated { TicketWalletIssueView(issue: .login) }
+            if !reader.isAuthenticated { TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch)) }
             else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
             else if model.isLoading || model.loadedOwner != key {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("ticketWallet.loading"))
+                CYSkeleton(variant: .detail, label: "ticketWallet.loading") // k60 #20, P42
+                    .accessibilityIdentifier("ticketWallet.detail.loading").listRowBackground(Color.clear)
             }
             else if let issue = model.issue(owner: key) {
                 TicketWalletIssueView(issue: issue, retry: { schedule(offeredPresentation) })
@@ -65,6 +68,11 @@ import SwiftUI
                                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
                     }
+                }
+                if allowsOwnerActions(ticket) { // R-steps
+                    TicketCheckInStepChecklist(ticket: ticket,
+                                               canPresent: ticket.status == .ready && ticket.clearedFlag != true && !ticket.isWalletLocked,
+                                               onPresent: { presenting = true })
                 }
                 if allowsOwnerActions(ticket), let makeTeamCoordinator {
                     TicketWalletTeamEntrySection(ticket: ticket, requestedID: id, reader: reader, makeCoordinator: makeTeamCoordinator)
@@ -423,5 +431,7 @@ private struct TicketWalletEntitlementRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }.padding(.vertical, 6)
+        // a11y-dt: chapter, status, redeemed time and reason read as one row in VoiceOver (no controls inside).
+        .accessibilityElement(children: .combine)
     }
 }

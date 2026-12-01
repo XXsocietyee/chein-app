@@ -226,7 +226,7 @@
     },
     {
       "key": "official.w206.audience.merchant",
-      "en": "Merchants",
+      "en": "Shops",
       "zh-Hans": "商家",
       "accessibilityIdentifier": "official.broadcast."
     },
@@ -238,7 +238,7 @@
     },
     {
       "key": "official.failed",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载",
       "accessibilityIdentifier": "official.published.error"
     },
@@ -256,7 +256,7 @@
     },
     {
       "key": "official.noPublisherPermission",
-      "en": "Your account does not have official publishing permission",
+      "en": "Your account doesn't have official publishing permission",
       "zh-Hans": "你的账号没有官方发布权限",
       "accessibilityIdentifier": "official.published.error"
     },
@@ -331,7 +331,7 @@
     },
     {
       "id": "official.published.error",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载"
     },
     {

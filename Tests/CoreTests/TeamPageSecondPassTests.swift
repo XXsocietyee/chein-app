@@ -47,7 +47,8 @@ import XCTest
         await failed.loadDetail(.id(4101))
         XCTAssertNil(failed.detail)
         XCTAssertEqual(TeamPagePresentation.detailPhase(loading: failed.loading, detail: failed.detail, readFailed: failed.readFailure != nil), .error)
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: nil), "—")
+        // MP pages/team/utils/member-count.wxs:14: neither count known → no 当前成员 cell (3a03059c5).
+        XCTAssertNil(TeamPagePresentation.memberCountText(joined: nil, maximum: nil))
     }
 
     func testSuccessfulReadClearsFailureKind() async throws {
@@ -78,7 +79,8 @@ import XCTest
         let unknown = try TeamJoinIndexFixtureData.detail(TeamJoinIndexFixtureData.unknownCountJSON)
         XCTAssertNil(unknown.team.joinedCount)
         XCTAssertNil(unknown.team.maxMembers)
-        XCTAssertEqual(TeamPagePresentation.memberCountText(unknown.team), "—")
+        // MP pages/team/utils/member-count.wxs:14: neither count known → no 当前成员 cell (3a03059c5).
+        XCTAssertNil(TeamPagePresentation.memberCountText(unknown.team))
         XCTAssertNotEqual(TeamPagePresentation.memberCountText(unknown.team), "0")
         let zero = try TeamJoinIndexFixtureData.detail(TeamJoinIndexFixtureData.emptyRosterJSON)
         XCTAssertEqual(zero.team.joinedCount, 0)

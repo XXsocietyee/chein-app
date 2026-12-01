@@ -41,31 +41,30 @@ struct SearchMapAllResultsSheet: View {
     let offline: Bool
     let retry: () -> Void
     let open: (ActivitySummary) -> Void
+    /// MP `smap-more` 加载更多 inside the sheet, and the 更多活动加载失败 / 重试这一页 inline error above the list.
+    var hasMore: Bool = false
+    var loadingMore: Bool = false
+    var pageFailed: Bool = false
+    var loadMore: () -> Void = {}
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
+                    // MP order (pages/searchmap 全部结果 sheet): 正在更新商家节点… first, then error / empty / loading,
+                    // then 正在更新地图结果…, the refresh or page inline error, the list and 加载更多.
                     if refreshing {
-                        ProgressView("searchMap.w208.sheet.refreshingActivities")
                         Text("searchMap.w208.sheet.refreshingNodes").font(.subheadline).foregroundStyle(.secondary)
                     }
-                    if refreshFailed {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("searchMap.w208.sheet.refreshFailed", systemImage: "exclamationmark.circle").font(.headline)
-                            Text("searchMap.w208.sheet.refreshFailed.detail").font(.subheadline).foregroundStyle(.secondary)
-                            Button("mapRefresh.retry", action: retry).buttonStyle(.bordered)
-                        }.accessibilityIdentifier("searchMap.w208.sheet.refreshFailed")
-                    }
                     if loading {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical)
+                        SearchMapResultsSkeleton()
                     } else if failed && rows.isEmpty {
                         ContentUnavailableView {
                             Label("searchMap.w208.sheet.failed", systemImage: "exclamationmark.triangle")
                         } description: {
                             Text("searchMap.w208.sheet.failed.detail")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("searchMap.retry", action: retry).buttonStyle(.bordered)
-                        }
+                        } }
                         .accessibilityIdentifier("searchMap.w208.sheet.failed")
                     } else if rows.isEmpty {
                         ContentUnavailableView {
@@ -74,6 +73,22 @@ struct SearchMapAllResultsSheet: View {
                             Text("searchMap.w208.sheet.emptyHint")
                         }
                         .accessibilityIdentifier("searchMap.w208.sheet.empty")
+                    }
+                    if refreshing && !rows.isEmpty {
+                        ProgressView("searchMap.w208.sheet.refreshingActivities")
+                    }
+                    if refreshFailed {
+                        CYSectionFailure(detail: Text("searchMap.w208.sheet.refreshFailed.detail")) {
+                            Text("searchMap.w208.sheet.refreshFailed")
+                        } actions: {
+                            Button("mapRefresh.retry", action: retry)
+                        }.accessibilityIdentifier("searchMap.w208.sheet.refreshFailed")
+                    } else if pageFailed && !rows.isEmpty {
+                        CYSectionFailure {
+                            Text("mapPagination.failed")
+                        } actions: {
+                            Button("mapPagination.retry", action: loadMore)
+                        }.accessibilityIdentifier("searchMap.w208.sheet.pageFailed")
                     }
                     let listOnly = rows.filter { !$0.hasValidCoordinates }.count
                     if listOnly > 0 {
@@ -95,6 +110,21 @@ struct SearchMapAllResultsSheet: View {
                             .accessibilityIdentifier("searchMap.w208.sheet.openInMaps.\(row.id)")
                         }
                     }
+                    if hasMore && !rows.isEmpty && (!pageFailed || refreshFailed) {
+                        Button {
+                            loadMore()
+                        } label: {
+                            if loadingMore {
+                                ProgressView("mapPagination.loading")
+                            } else {
+                                Text("mapPagination.more")
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(loadingMore)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("searchMap.w208.sheet.more")
+                    }
                 }.padding()
             }
             .navigationTitle(rows.isEmpty ? Text("searchMap.w208.sheet.title") : Text("searchMap.w208.sheet.titleCount \(rows.count)"))
@@ -105,6 +135,35 @@ struct SearchMapAllResultsSheet: View {
                 }
             }
         }
+    }
+}
+
+/// P42: the 全部结果 sheet's first load draws the result cards' own shape (cover, name, kind, place, time),
+/// redacted, no shimmer (Reduce Motion safe), not hittable. VoiceOver reads the P10 loading words once.
+struct SearchMapResultsSkeleton: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 260 : 180)
+                    Text(verbatim: "Placeholder activity name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder kind and place")
+                        .font(.subheadline)
+                    Text(verbatim: "Placeholder start time")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.map"))
+        .accessibilityIdentifier("searchMap.w208.sheet.loading")
     }
 }
 

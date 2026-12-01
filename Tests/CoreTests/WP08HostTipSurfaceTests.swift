@@ -33,16 +33,34 @@ final class WP08HostTipSurfaceTests: XCTestCase {
             "/api/registration/pay/app",
             "/api/withdrawal/create",
             "/api/wallet/withdraw",
-            "/api/coupon/usability",
             "/api/host-tip/pay",
             "/api/video-bounty/payout"
         ] {
             XCTAssertFalse(grant.contains(closed), closed)
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(closed), closed)
         }
+        // 4a3fbac20 WP-07: coupon usability is a read admitted by the WP-07 grant, never by the host-tip grant.
+        XCTAssertFalse(grant.contains("/api/coupon/usability"))
         XCTAssertTrue(ReleaseMoneyWriteSwitch.blocks("/api/registration/pay"))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/host-tip/prepare"))
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
+    }
+
+    /// P2-1: a payable prepare used to say "payment closed" on both branches of the switch.
+    /// The switch is not flipped here. Open payments stay pending (not paid). Closed payments say closed.
+    func testPayablePrepareIsPendingOnlyWhilePaymentsAreOpen() throws {
+        let body = Data(#"{"code":200,"data":{"id":9,"payable":true,"status":"AWAITING_PAYMENT","amount":12}}"#.utf8)
+        let fact = try XCTUnwrap(HostTipSource.prepareFact(HostTipSource.envelope(data: body, status: 200)))
+        XCTAssertTrue(fact.payable)
+        XCTAssertFalse(fact.paymentSucceeded)
+        XCTAssertEqual(HostTipPreparePresentation.banner(fact: fact, paymentsOpen: true), .pending)
+        XCTAssertEqual(HostTipPreparePresentation.banner(fact: fact, paymentsOpen: false), .paymentClosed)
+        let off = Data(#"{"code":501,"reasonCode":"CHANNEL_NOT_ENABLED","data":{"id":9,"payable":true,"status":"CHANNEL_UNSUPPORTED","amount":12}}"#.utf8)
+        let closed = try XCTUnwrap(HostTipSource.prepareFact(HostTipSource.envelope(data: off, status: 501)))
+        XCTAssertEqual(HostTipPreparePresentation.banner(fact: closed, paymentsOpen: true), .unavailable)
+        let flagged = HostTipPrepareFact(unavailable: false, payable: true, paymentSucceeded: true,
+                                         intentID: "9", status: "PAID", amountText: "12.00", reasonCode: nil)
+        XCTAssertEqual(HostTipPreparePresentation.banner(fact: flagged, paymentsOpen: true), .paymentClosed)
     }
 
     func testPrepare501IsUnavailableAndNotAPayment() throws {
@@ -147,6 +165,35 @@ final class WP08HostTipSurfaceTests: XCTestCase {
             "/prod-api/api/host-tip/config/mine",
             "/prod-api/api/host-tip/intent/mine"
         ])
+    }
+
+    /// mp-mine r3 K50 market/gift?mode=code: MP `loadCodeStatus` runs before login, so a guest reads the
+    /// status without Authorization; a signed-in read sends the token; a malformed token is refused.
+    func testRedeemStatusGuestReadOmitsAuthorization() async throws {
+        let wire = StatusWire()
+        let source = try ChannelRedeemSource(configuration: APIConfiguration(baseURL: URL(string: "https://api.example.test/")!),
+                                             transport: wire)
+        let guest = try await source.status(token: nil)
+        XCTAssertTrue(guest)
+        XCTAssertNil(wire.requests.first?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(wire.requests.first?.httpMethod, "GET")
+        XCTAssertEqual(wire.requests.first?.url?.path, "/api/channel/redeem/status")
+        _ = try await source.status(token: "session-token")
+        XCTAssertEqual(wire.requests.last?.value(forHTTPHeaderField: "Authorization"), "session-token")
+        do {
+            _ = try await source.status(token: "")
+            XCTFail("an empty token is not a guest read")
+        } catch {
+            XCTAssertEqual(wire.requests.count, 2)
+        }
+    }
+
+    private final class StatusWire: HTTPTransport, @unchecked Sendable {
+        var requests: [URLRequest] = []
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            requests.append(request)
+            return (Data(#"{"code":200,"data":{"platformCodeEnabled":true}}"#.utf8), 200)
+        }
     }
 
     private func fact(_ json: String) throws -> VideoBountyAttributionFact {

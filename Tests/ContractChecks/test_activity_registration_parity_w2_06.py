@@ -47,11 +47,16 @@ class ActivityDetailParityTests(unittest.TestCase):
         fold = source.split("private func detailContent", 1)[1].split("private func moreInfoSections", 1)[0]
         ordered(self, fold, (
             "E1ActivityHero(summary:detail.summary)",
-            "E1ActivityInfoCard(detail:detail)",
+            # mp-home r3: MP shows the cancelled notice right under the hero; r3 continue: the native info card and
+            # static map (no MP counterpart) are gone, so the facts and 主题路线 follow directly.
             'accessibilityIdentifier("activity.detail.cancelled")',
-            "ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail))",
-            "detail.summary.hasValidCoordinates",
+            # continue 36: the 集合点 fact carries the shared static map snippet (level B), still inside the facts.
+            "ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail), onOpenLocation: directionsAction(detail),",
+            # continue 91: MP 主题路线 is the last activity-meta row, so the link is passed into the fact section.
+            "topicRoute: topicRouteDestination(detail))",
             'Section("activity.about")',
+            "ActivityPeopleSection(people:",
+            "ActivityAssociatedPlaysSection(plays:",
             'E1IconHeader(systemImage: "ticket"',
             'accessibilityIdentifier("activity.more.toggle")',
             "if showsMoreInfo { moreInfoSections(detail) }",
@@ -65,17 +70,25 @@ class ActivityDetailParityTests(unittest.TestCase):
         self.assertNotIn('Section("activity.about")', more)
         self.assertNotIn("ActivityDetailMetaSection(", more)
         meta = source.split("private struct ActivityDetailMetaSection")[1].split("enum ActivityLocationAccessibility", 1)[0]
-        for token in ('"activityParity.header.category"', 'facts.categoryText ?? "—"',
+        # mp-home r3 continue 116 (OWNER GOAL P0, no placeholder as data): no category hides 分类; no place reads 位置待确认.
+        for token in ('"activityParity.header.category"', 'if let categoryText = facts.categoryText {',
                       '"activityParity.header.meetingPoint"', 'case .mapOnly', 'case .unconfirmed',
-                      'case .unconfirmed: Text(verbatim: "—")',
+                      'case .unconfirmed: Text("activityParity.header.meetingPointUnconfirmed")',
+                      # mp-home r3 continue 98: MP UI-04 `countText` shows an unread 已报名 count as 0 人, not a dash.
+                      'let count = facts.registrationCount ?? 0',
                       'Text("activityParity.header.registeredCount \\(count)")',
-                      'else { Text(verbatim: "—") }',
                       'accessibilityIdentifier("activity.detail.category")',
                       'accessibilityIdentifier("activity.detail.meetingPoint")',
                       'accessibilityIdentifier("activity.detail.registeredCount")',
                       ".font(.body)"):
             self.assertIn(token, meta)
-        for forbidden in ("Button", "Task", "URLSession", "?? 0", "lineLimit", "payment", "StoreKit", "WXApi",
+        # mp-home r3 continue: MP 集合点 row is tappable (`openLocation`), so the one Button opens Maps.
+        self.assertEqual(meta.count("Button("), 1)
+        self.assertIn("Button(action: onOpenLocation)", meta)
+        self.assertIn('accessibilityHint(Text("activity.meetingPoint.openMaps"))', meta)
+        self.assertEqual(meta.count("?? 0"), 1)  # only the MP UI-04 已报名 count; no other fact is defaulted to 0
+        self.assertNotIn('"—"', meta)  # mp-home r3 continue 116: no fact row prints a bare dash
+        for forbidden in ("Task", "URLSession", "lineLimit", "payment", "StoreKit", "WXApi",
                           ".system(size:", ".caption2", "Theme.Font"):
             self.assertNotIn(forbidden, meta)
 
@@ -96,8 +109,12 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
     def test_fresh_form_section_order_matches_source(self):
         body = self.view.split("var body: some View {")[1].split("private var recoveredOrderSection")[0]
         fresh = body.split("} else {\n                        // Source order")[1].split(".scrollDismissesKeyboard")[0]
-        ordered(self, fresh, ("participantSection", "activitySection", "ticketSection",
+        ordered(self, fresh, ("participantSection", "activitySection",
                               "quoteSection", "waitlistSection", "confirmationSection"))
+        # MP baoming.wxml:142-209: one 费用明细 card led by the ticket row and 儿童年龄 (sweep 01:30: no stranded header).
+        quote = self.view.split("private var quoteSection: some View {")[1]
+        ordered(self, quote, ("Section {", "ticketSection", "childAgeRow", 'key: "registrationParity.orderAmount"'))
+        self.assertNotIn('t("票种", "Ticket")', self.view)
         self.assertLess(body.index("alreadyRegisteredSection"), body.index("if flow.hasRetainedIntent"))
         # Retained and pending outcomes still show the activity before their status sections.
         retained = body.split("if flow.hasRetainedIntent {")[1].split("} else if case .pending")[0]
@@ -122,7 +139,8 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
         activity = self.view.split("private var activitySection: some View {")[1].split("private var participantSection")[0]
         for token in ('return Section {', "if let meetingPoint = checkout.meetingPoint",
                       'Text("registrationParity.meetingPointValue \\(meetingPoint)")',
-                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text(verbatim: "—") }',
+                      # mp-activity 11-30 (P0 no placeholder as data; a11y-dt: VoiceOver read "dash"): no venue reads 位置待确认, as the activity detail.
+                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }',
                       'accessibilityIdentifier("registration.activity.meetingPoint")',
                       'accessibilityIdentifier("registration.activity.venue")'):
             self.assertIn(token, activity)
@@ -174,7 +192,9 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
         contracts = read("Core/RegistrationContracts.swift")
         self.assertIn("prioritySignupEnabled = ((try? c.decodeIfPresent(Bool.self, forKey: .prioritySignupEnabled)) ?? nil) == true", contracts)
         detail = read("Core/ActivityDetail.swift")
-        self.assertIn("signupDeadline,meetingPoint }", detail)
+        # R7-PC-C1-5 (MP scene-play-activity-detail/index.wxml:89-96): the ticket also decodes its cmsRegistrationList lineup.
+        # R7-PC-C2-1 (MP baoming.wxml:155-161): child fields follow for the 儿童年龄 picker.
+        self.assertIn("signupDeadline,meetingPoint,cmsRegistrationList,childCount,childAgeMin,childAgeMax }", detail)
         self.assertIn("(try? c.decodeIfPresent(String.self,forKey:.meetingPoint))", detail)
 
 
@@ -201,7 +221,10 @@ class ParityLocalizationTests(unittest.TestCase):
             self.assertTrue(key.isascii(), key)
             if key in catalog:
                 localizations = catalog[key]["localizations"]
-                values = {lang: localizations[lang]["stringUnit"]["value"] for lang in ("en", "zh-Hans")}
+                # A plural entry (en "1 person" / "N people") keeps its text under variations.plural.other.
+                values = {lang: (localizations[lang].get("stringUnit")
+                                 or localizations[lang]["variations"]["plural"]["other"]["stringUnit"])["value"]
+                          for lang in ("en", "zh-Hans")}
             else:
                 self.assertIn(key, pending, key)
                 values = pending[key]

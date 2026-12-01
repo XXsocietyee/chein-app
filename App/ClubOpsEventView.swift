@@ -4,6 +4,7 @@ import SwiftUI
 /// read re-checks access/me and owns its own writes, review/confirm and return reads.
 @MainActor struct ClubOpsEventView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     let scope: ClubGovernanceScope
     let identity: ClubReadIdentity?
     let access: any ClubGovernanceAccess
@@ -27,6 +28,17 @@ import SwiftUI
     @State private var rosterTab: ClubRosterBucket = .registered
     /// CLB-G15 (MP event-ops wxml:119-120): no topic to open a session for and no series yet.
     @State private var publishEmpty = false
+    /// CLB-G15 (MP event-ops js:499-503 `goPublishTopic` → pages/publish/fabu/index?clubId): the extras section's 发布主题.
+    @State private var publishTopicOpen = false
+    /// CLB-r9-event-ops-01 (MP event-ops topic dropdown): the hub's eventTopics read feeds an inline topic menu;
+    /// 添加日期 opens the picked topic first (ClubOpsEventAccess.focusFirst on the pushed list).
+    @State private var topicFacts: [ClubOpsEventTopicFact] = []
+    /// MP `topicsLoaded`: the eventTopics read answered (an empty answer shows 暂无可开场的主题, a failed one keeps the row).
+    @State private var topicsLoaded = false
+    /// mp-club r3 (MP event-ops wxml:121-170): the 日期清单 card lists each series inline (nil = not read yet).
+    @State private var seriesRows: [ClubOpsEventSeriesRow]?
+    @State private var seriesFailed = false
+    @State private var pickedTopicID: Int?
     private var key: Key { .init(identity: identity, authorization: access.authorizationGeneration, reader: ObjectIdentifier(access), scope: scope) }
     private var accessScope: ClubGovernanceScope { .init(clubID: scope.clubID, activityID: scope.activityID) }
     private var eventScope: ClubGovernanceScope { .init(clubID: scope.clubID, topicID: scope.topicID, activityID: scope.activityID) }
@@ -34,14 +46,17 @@ import SwiftUI
     var body: some View {
         List {
             // CLB-event-ops-04 (parity r2): a utility page; inline bar title, no hero or decorative art.
-            if !loading, !isDenied, failure == nil, (scope.clubID ?? 0) > 0, loadedKey == key, let model {
+            if loading {
+                // mp-club r3 pass 72 (k60-states row 57, P42): the page's own skeleton in the list, not a centred spinner.
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("clubOpsEvent.loading").listRowBackground(Color.clear)
+            } else if !isDenied, failure == nil, (scope.clubID ?? 0) > 0, loadedKey == key, let model {
                 ForEach(model.sections, id: \.self) { section in self.section(section, model: model) }
             }
         }
         .overlay {
             if loading {
-                ProgressView()
-                    .accessibilityIdentifier("clubOpsEvent.loading")
+                EmptyView()
             } else if isDenied {
                 denied
             } else if (scope.clubID ?? 0) <= 0 {
@@ -56,11 +71,11 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOpsEvent.retry")
-                }
+                } }
             }
         }
         .navigationTitle(Text("clubOpsEvent.title", tableName: "ClubOpsEvent"))
@@ -68,6 +83,13 @@ import SwiftUI
         .accessibilityIdentifier("clubOpsEvent.root")
         .task(id: key) { await load() }
         .refreshable { await load() }
+        .navigationDestination(isPresented: $publishTopicOpen) { publishTopicPage }
+    }
+    /// CLB-G15 (MP event-ops js:499-503): `wx.navigateTo('/pages/publish/fabu/index?clubId=' + clubId)`.
+    @ViewBuilder private var publishTopicPage: some View {
+        if let clubID = scope.clubID {
+            MPReviewedPageScreen(page: "pages/publish/fabu/index", query: ["clubId": String(clubID)])
+        }
     }
     private var denied: some View {
         ContentUnavailableView {
@@ -78,7 +100,12 @@ import SwiftUI
             }
         } description: {
             Text("clubOpsEvent.denied.body", tableName: "ClubOpsEvent")
-        }
+        } actions: { CYStateActions {
+            // MP event-ops wxml:15-16: 当前身份不能运营活动 + 返回.
+            Button("action.back") { dismiss() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("clubOpsEvent.denied.back")
+        } }
         .accessibilityIdentifier("clubOpsEvent.denied")
     }
     @ViewBuilder private func section(_ section: ClubOpsEventSection, model: ClubOpsEventAccess) -> some View {
@@ -103,10 +130,12 @@ import SwiftUI
                     // CLB-event-ops-07: the consequence lives in the confirm only (MP 1121), not on the row.
                     Label("club.gov.action.cancelOccurrence", systemImage: "calendar.badge.minus")
                 }
-            } header: { ClubOpsTableHeading("clubOpsEvent.section.occurrence") }
+            } header: { Text("clubOpsEvent.section.occurrence", tableName: "ClubOpsEvent") }
             // CLB-G15 (MP event-ops wxml:39-43): 主持小费 · 暂不可开通 under 本场管理 (collection channel not enabled, so no
             // switch or ratio). paymentNotice sits in the series form and windowWarning on its receipt (r9, as in the MP).
-            ClubGapEventOpsExtrasSection(onTapPublishTopic: {})
+            // The extras CTA stays off here (`showsEmptyPublishCTA: false`) because the MP shows it in the 日期清单 slot;
+            // its tap is still wired to the same fabu push so the hook is never a no-op.
+            ClubGapEventOpsExtrasSection(showsEmptyPublishCTA: false, onTapPublishTopic: { publishTopicOpen = true })
             // The empty 发布主题 state sits in the 日期清单 slot (`case .series where publishEmpty`).
         case .roster:
             Section {
@@ -131,7 +160,7 @@ import SwiftUI
             Section {
                 ContentUnavailableView {
                     Label("club.eventOps.noTopics", systemImage: "calendar.badge.plus")
-                } actions: {
+                } actions: { CYStateActions {
                     if let clubID = scope.clubID {
                         NavigationLink {
                             MPReviewedPageScreen(page: "pages/publish/fabu/index", query: ["clubId": String(clubID)])
@@ -141,39 +170,129 @@ import SwiftUI
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("clubOpsEvent.publishTopic")
                     }
-                }
+                } }
             }
         case .series:
-            // Mini-program 日期清单 card: title row + its one-line rule 「仅可修改无报名的未来场次」.
+            // mp-club r3 (MP event-ops wxml:121-170): the 日期清单 card lists the series inline —
+            // error 系列列表加载失败 + 重试, empty 还没有系列场次, else one row per series (「主题 · 重复方式」, 候补开启/关闭)
+            // that opens 编辑未来场次, then the full date list (含已过去与已取消的场次). Rule line as the footer.
             Section {
-                push(.series, .init(clubID: scope.clubID)) {
-                    Label {
-                        Text("clubOpsEvent.section.series", tableName: "ClubOpsEvent")
-                    } icon: {
-                        Image(systemName: "calendar")
+                ClubOpsEventSeriesInlineRows(rows: seriesRows, failed: seriesFailed, retry: { Task { await load() } }) { row in
+                    ClubGovernanceReadView(operation: .seriesDetail,
+                                           scope: .init(clubID: scope.clubID, topicID: row.topicID, seriesID: row.id),
+                                           identity: identity, access: access, coordinator: coordinator)
+                }
+                if seriesRows?.isEmpty == false {
+                    push(.series, .init(clubID: scope.clubID)) {
+                        Label {
+                            Text("clubOpsEvent.series.allDates", tableName: "ClubOpsEvent")
+                        } icon: {
+                            Image(systemName: "calendar")
+                        }
                     }
                 }
-            } footer: { ClubOpsTableNote("clubOpsEvent.series.note") }
+            } header: { Text("clubOpsEvent.section.series", tableName: "ClubOpsEvent") } footer: { Text("clubOpsEvent.series.note", tableName: "ClubOpsEvent") }
+        case .recurrence where publishEmpty:
+            // mp-club r3 (MP event-ops wxml:178): with no topic and no series, 重复方式 is not shown — only 发布主题 above.
+            EmptyView()
         case .recurrence:
             Section {
-                push(.eventTopics, .init(clubID: scope.clubID, topicID: scope.topicID)) {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text("clubOpsEvent.recurrence.add", tableName: "ClubOpsEvent")
-                            Text("clubOpsEvent.recurrence.addHint", tableName: "ClubOpsEvent")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "plus.circle")
-                    }
+                if topicsLoaded && topicFacts.isEmpty {
+                    // MP event-ops wxml:186 `cy-empty title="暂无可开场的主题"`: nothing to open a date for.
+                    Text("clubOpsEvent.recurrence.noTopic", tableName: "ClubOpsEvent")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("clubOpsEvent.recurrence.noTopic")
+                } else {
+                    recurrenceRows
                 }
-            } header: { ClubOpsTableHeading("clubOpsEvent.section.recurrence") } footer: { ClubOpsTableNote("clubOpsEvent.recurrence.note") }
+            } header: { Text("clubOpsEvent.section.recurrence", tableName: "ClubOpsEvent") } footer: { Text("clubOpsEvent.recurrence.note", tableName: "ClubOpsEvent") }
         case .capacity:
-            // Capacity and waitlist are set inside the series form (ClubOpsEventSeriesFields);
+            // Capacity and waitlist are set inside the series form (ClubOpsEventCapacitySection);
             // the hub section held only explanations with no control, so it is not shown.
             EmptyView()
         }
+    }
+    @ViewBuilder private var recurrenceRows: some View {
+        if !topicFacts.isEmpty { topicPicker }
+        if let fact = topicFacts.first(where: { $0.id == pickedTopicID }) { topicFactRows(fact) }
+        recurrenceAddLink {
+            Label {
+                VStack(alignment: .leading) {
+                    Text("clubOpsEvent.recurrence.add", tableName: "ClubOpsEvent")
+                    Text("clubOpsEvent.recurrence.addHint", tableName: "ClubOpsEvent")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "plus.circle")
+            }
+        }
+    }
+    /// mp-club r3 (MP event-ops wxml:178-238): with a topic picked in 主题 above, 添加日期 opens the 重复方式 form
+    /// for that topic straight away (the topics read still proves it, then presents the form once). Without a
+    /// topic list it keeps the plain topics push.
+    @ViewBuilder private func recurrenceAddLink<RowLabel: View>(@ViewBuilder label: () -> RowLabel) -> some View {
+        if let topicID = pickedTopicID, topicFacts.contains(where: { $0.id == topicID }) {
+            NavigationLink {
+                ClubGovernanceReadView(operation: .eventTopics, scope: .init(clubID: scope.clubID, topicID: topicID),
+                                       identity: identity, access: access, coordinator: coordinator,
+                                       opensSeriesCreationOnLoad: true)
+            } label: { label() }
+                .accessibilityIdentifier("clubOpsEvent.open.eventTopics")
+        } else {
+            push(.eventTopics, .init(clubID: scope.clubID, topicID: scope.topicID), label: label)
+        }
+    }
+    private var topicPicker: some View {
+        Picker(selection: $pickedTopicID) {
+            ForEach(topicFacts) { fact in
+                topicLabel(fact).tag(Optional(fact.id))
+            }
+        } label: {
+            Text("clubOpsEvent.recurrence.topic", tableName: "ClubOpsEvent")
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("clubOpsEvent.recurrence.topicPicker")
+    }
+    /// MP event-ops wxml:197-198 under the 主题 dropdown: C-17 「票价 ¥X · 集合点 …」 (read-only, what the player
+    /// sees at checkout) and C-02 the no-online-payment warning for a priced topic.
+    @ViewBuilder private func topicFactRows(_ fact: ClubOpsEventTopicFact) -> some View {
+        if fact.hasSessionFacts {
+            topicFactsText(fact)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("clubOpsEvent.recurrence.topicFacts")
+        }
+        if !fact.paymentNotice.isEmpty {
+            Label("club.eventOps.paymentNotice", systemImage: "exclamationmark.triangle")
+                .font(.subheadline)
+                .foregroundStyle(CYColor.warningText)
+                .accessibilityIdentifier("clubOpsEvent.recurrence.paymentNotice")
+        }
+    }
+    private func topicFactsText(_ fact: ClubOpsEventTopicFact) -> Text {
+        var parts: [Text] = []
+        switch fact.priceFact {
+        case .paid(let amount): parts.append(Text("clubOpsEvent.topic.price \(amount)", tableName: "ClubOpsEvent"))
+        case .free: parts.append(Text("clubOpsEvent.topic.free", tableName: "ClubOpsEvent"))
+        case nil: break
+        }
+        if let point = fact.meetingPoint {
+            parts.append(Text("clubOpsEvent.topic.meetingPoint \(point)", tableName: "ClubOpsEvent"))
+        }
+        var result = Text(verbatim: "")
+        for (index, part) in parts.enumerated() {
+            result = index == 0 ? part : result + Text(verbatim: " · ") + part
+        }
+        return result
+    }
+    /// CU-C-34 (MP event-ops js:62-74 topicDropdownLabel): 「名称 · 起止日期 · 自有/合作」, 日期未定 without dates.
+    private func topicLabel(_ fact: ClubOpsEventTopicFact) -> Text {
+        let name = fact.name.map { Text(verbatim: $0) } ?? Text("clubOpsEvent.topic.unnamed", tableName: "ClubOpsEvent")
+        let range = fact.rangeText(locale: locale).map { Text(verbatim: $0) } ?? Text("clubOpsEvent.topic.dateUnknown", tableName: "ClubOpsEvent")
+        let source = fact.ownClub ? Text("clubOpsEvent.topic.own", tableName: "ClubOpsEvent") : Text("clubOpsEvent.topic.partner", tableName: "ClubOpsEvent")
+        let dot = Text(verbatim: " · ")
+        return name + dot + range + dot + source
     }
     /// CLB-event-ops-02: the hub's roster read as the shared presentation; nil when it is missing or malformed.
     private var inlineRoster: ClubRosterPresentation? {
@@ -205,15 +324,30 @@ import SwiftUI
                 throw ClubGovernanceFailure.malformed
             }
             model = ClubOpsEventAccess(permissions: permissions, scope: eventScope); loadedKey = expected
-            occurrenceStatus = nil; rosterTotal = nil; rosterSnapshot = nil; publishEmpty = false
-            if let model, model.sections.contains(.series) {
-                // MP `topicsLoaded && topics.length === 0 && seriesState === 'empty'`: both reads must answer.
+            occurrenceStatus = nil; rosterTotal = nil; rosterSnapshot = nil; publishEmpty = false; topicFacts = []; topicsLoaded = false
+            seriesRows = nil; seriesFailed = false
+            if let model, model.sections.contains(.series) || model.sections.contains(.recurrence) {
                 let clubScope = ClubGovernanceScope(clubID: scope.clubID)
-                if let topics = try? await access.read(.eventTopics, scope: clubScope, options: [:], check: check),
-                   let series = try? await access.read(.series, scope: clubScope, options: [:], check: check) {
+                let topics = try? await access.read(.eventTopics, scope: clubScope, options: [:], check: check)
+                guard revision == generation, expected == key else { return }
+                topicFacts = ClubOpsEventTopicNames.facts(topics, clubID: scope.clubID)
+                topicsLoaded = topics != nil
+                if !topicFacts.contains(where: { $0.id == pickedTopicID }) {
+                    pickedTopicID = topicFacts.first(where: { $0.id == scope.topicID })?.id ?? topicFacts.first?.id
+                }
+                // MP `topicsLoaded && topics.length === 0 && seriesState === 'empty'`: both reads must answer.
+                if model.sections.contains(.series) {
+                    let series = try? await access.read(.series, scope: clubScope, options: [:], check: check)
                     guard revision == generation, expected == key else { return }
-                    let seriesRows = series.value.array ?? series.value["rows"].array ?? series.value["items"].array
-                    publishEmpty = topics.value.array?.isEmpty == true && seriesRows?.isEmpty == true
+                    if let series {
+                        let list = series.value.array ?? series.value["rows"].array ?? series.value["items"].array
+                        var names: [Int: String] = [:]
+                        for fact in topicFacts { if let name = fact.name { names[fact.id] = name } }
+                        seriesRows = ClubOpsEventSeriesList(value: .array(list ?? []), topicNames: names).rows
+                        if let topics { publishEmpty = topics.value.array?.isEmpty == true && list?.isEmpty == true }
+                    } else {
+                        seriesFailed = true
+                    }
                 }
             }
             if (scope.activityID ?? 0) > 0, let model {
@@ -260,22 +394,78 @@ import SwiftUI
         } icon: {
             Image(systemName: "calendar")
         }
+        // G6-a11y: topic · recurrence and the waitlist line are one stop where the row stands alone (series list).
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("clubOpsEvent.series.row.\(row.id)")
     }
     private var title: Text {
-        var text = row.topicName.map { Text(verbatim: $0) } ?? Text("clubOpsEvent.series.topicID \(row.topicID)", tableName: "ClubOpsEvent")
+        var text = row.topicName.map { Text(verbatim: $0) } ?? Text("clubOpsEvent.series.topicID \(row.topicID.description)", tableName: "ClubOpsEvent")
         text = text + Text(verbatim: " · ") + Text(LocalizedStringKey("club.gov.choice." + row.recurrence))
         guard !row.suffix.isEmpty else { return text }
-        text = text + Text(verbatim: "（")
+        text = text + Text("i18nR3.parenOpen")
         for (index, part) in row.suffix.enumerated() {
             if index > 0 { text = text + Text(verbatim: " · ") }
             switch part {
             case .firstDate(let month, let day): text = text + Text("clubOpsEvent.series.firstDate \(month) \(day)", tableName: "ClubOpsEvent")
-            case .topic(let id): text = text + Text("clubOpsEvent.series.topicID \(id)", tableName: "ClubOpsEvent")
-            case .series(let id): text = text + Text("clubOpsEvent.series.seriesID \(id)", tableName: "ClubOpsEvent")
+            case .topic(let id): text = text + Text("clubOpsEvent.series.topicID \(id.description)", tableName: "ClubOpsEvent")
+            case .series(let id): text = text + Text("clubOpsEvent.series.seriesID \(id.description)", tableName: "ClubOpsEvent")
             }
         }
-        return text + Text(verbatim: "）")
+        return text + Text("i18nR3.parenClose")
+    }
+}
+
+/// mp-club r3 (MP event-ops wxml:124-160): the hub's inline 日期清单 rows. Each row is the MP
+/// 「主题 · 重复方式」 + 候补 line with the trailing 编辑未来场次, and opens the series detail (where the edit lives).
+@MainActor struct ClubOpsEventSeriesInlineRows<Destination: View>: View {
+    let rows: [ClubOpsEventSeriesRow]?
+    let failed: Bool
+    let retry: () -> Void
+    @ViewBuilder let destination: (ClubOpsEventSeriesRow) -> Destination
+    var body: some View {
+        if failed {
+            CYSectionFailure {
+                Text("clubOpsEvent.series.loadFailed", tableName: "ClubOpsEvent")
+            } actions: {
+                Button("action.retry", action: retry)
+                    .accessibilityIdentifier("clubOpsEvent.series.retry")
+            }
+            .accessibilityIdentifier("clubOpsEvent.series.failed")
+        } else if let rows {
+            if rows.isEmpty {
+                Label {
+                    Text("clubOpsEvent.series.empty", tableName: "ClubOpsEvent")
+                } icon: {
+                    Image(systemName: "calendar")
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("clubOpsEvent.series.empty")
+            } else {
+                ForEach(rows) { row in
+                    NavigationLink {
+                        destination(row)
+                    } label: {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline) {
+                                ClubOpsEventSeriesRowView(row: row)
+                                Spacer(minLength: 8)
+                                editLabel
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                ClubOpsEventSeriesRowView(row: row)
+                                editLabel
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("clubOpsEvent.series.edit.\(row.id)")
+                }
+            }
+        }
+    }
+    private var editLabel: some View {
+        Text("clubOpsEvent.series.editFuture", tableName: "ClubOpsEvent")
+            .font(.subheadline)
+            .foregroundStyle(.tint)
     }
 }
 
@@ -285,7 +475,7 @@ import SwiftUI
     var loadNames: (@MainActor (ClubGovernanceReadContext) async -> Void)? = nil
     var body: some View {
         Section {
-            ClubOpsTableNote("clubOpsEvent.series.note")
+            Text("clubOpsEvent.series.note", tableName: "ClubOpsEvent")
                 .task(id: namesKey) { if let namesKey, let loadNames { await loadNames(namesKey) } }
             if empty {
                 ContentUnavailableView {
@@ -308,13 +498,13 @@ struct ClubOpsEventOccurrenceBadgeText: View {
     var body: some View {
         switch badge {
         case .cancelled:
-            ClubOpsEventStatusLine(key: "clubOpsEvent.occurrences.cancelled", symbol: "xmark.circle", tone: .red)
+            ClubOpsEventStatusLine(key: "clubOpsEvent.occurrences.cancelled", symbol: "xmark.circle", tone: CYColor.dangerText)
         case .editable:
             Label { Text("clubOpsEvent.occurrences.editable", tableName: "ClubOpsEvent") } icon: { Image(systemName: "pencil.circle") }
                 .font(.subheadline)
-                .foregroundStyle(.green)
+                .foregroundStyle(CYColor.successText)
         case .lockReason(let reason):
-            ClubOpsEventStatusLine(verbatim: reason, symbol: "lock", tone: .orange)
+            ClubOpsEventStatusLine(verbatim: reason, symbol: "lock", tone: CYColor.warningText)
         case .locked:
             Label { Text("clubOpsEvent.occurrences.locked", tableName: "ClubOpsEvent") } icon: { Image(systemName: "lock") }
                 .font(.subheadline)
@@ -353,7 +543,7 @@ struct ClubOpsEventOccurrenceMetaText: View {
         switch ClubOpsEventCancellation.state(value, activityID: activityID) {
         case .cancelled(let reason)?:
             VStack(alignment: .leading, spacing: 4) {
-                ClubOpsEventStatusLine(key: "clubOpsEvent.occurrences.cancelled", symbol: "xmark.circle", tone: .red)
+                ClubOpsEventStatusLine(key: "clubOpsEvent.occurrences.cancelled", symbol: "xmark.circle", tone: CYColor.dangerText)
                 if let reason {
                     Text("clubOpsEvent.cancel.reason \(reason)", tableName: "ClubOpsEvent")
                         .font(.subheadline)
@@ -441,32 +631,14 @@ struct ClubOpsEventSeriesConflictNotice: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
             }
-            .foregroundStyle(.orange)
+            .foregroundStyle(CYColor.warningText)
             .accessibilityIdentifier("clubOpsEvent.series.conflict")
         }
     }
 }
 
-private struct ClubOpsTableHeading: View {
-    let key: String
-    init(_ key: String) { self.key = key }
-    var body: some View {
-        Text(LocalizedStringKey(key), tableName: "ClubOpsEvent")
-            .textCase(nil)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct ClubOpsTableNote: View {
-    let key: String
-    init(_ key: String) { self.key = key }
-    var body: some View {
-        Text(LocalizedStringKey(key), tableName: "ClubOpsEvent")
-            .textCase(nil)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
+// CLB-r10-nat-event-ops-03: Section headers and footers are plain `Text` (system styling); the
+// ClubOpsTableHeading / ClubOpsTableNote wrappers are gone.
 
 /// Icon plus wrapping status copy. A blank server reason is an em dash, never a zero.
 private struct ClubOpsEventStatusLine: View {

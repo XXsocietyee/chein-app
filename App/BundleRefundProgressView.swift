@@ -7,6 +7,7 @@ import QuestifyCore
 /// Processing, an unknown outcome, and a manual payout stay in progress.
 struct BundleRefundProgressView: View {
     let presentation: BundleRefundProgressPresentation
+    @Environment(\.locale) private var locale
 
     private func phrase(_ zh: String, _ en: String) -> String { W8Text.t(zh, en) }
 
@@ -18,23 +19,23 @@ struct BundleRefundProgressView: View {
         ) {
             Section {
                 LabeledContent {
-                    Text(verbatim: Cloud03Copy.shown(presentation.serverState))
+                    Text(verbatim: phrase(presentation.titleZh, presentation.titleEn))
                 } label: {
-                    Label(phrase("服务器状态", "Server state"), systemImage: "server.rack")
+                    Label(appLocalized("bundleRefund.progress.status", locale: locale), systemImage: "info.circle")
                 }
                 .accessibilityIdentifier("bundleRefund.progress.state")
                 if let refundNo = presentation.refundNo {
                     LabeledContent {
                         Text(verbatim: Cloud03Copy.shown(refundNo))
                     } label: {
-                        Label(phrase("退款单号", "Refund number"), systemImage: "number")
+                        Label(appLocalized("bundleRefund.progress.refundNumber", locale: locale), systemImage: "number")
                     }
                     .accessibilityIdentifier("bundleRefund.progress.number")
                 }
             } footer: {
                 if !presentation.showsRefunded {
                     Cloud03Note(
-                        text: Text(verbatim: phrase("尚未退款。处理中、结果未知或人工打款都不是已退款。", "Not refunded yet. Processing, an unknown outcome, or a manual payout is not a refund.")),
+                        text: Text(verbatim: appLocalized("bundleRefund.progress.notRefunded", locale: locale)),
                         symbol: "clock",
                         tone: .info
                     )

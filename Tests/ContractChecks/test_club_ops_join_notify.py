@@ -64,7 +64,7 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
         self.assertEqual(self.zh(s, 'clubOpsJoin.retry'), '重新加载')
         self.assertEqual(self.zh(s, 'clubOpsJoin.stale'), '入会申请暂未更新')
         self.assertEqual(self.zh(s, 'clubOpsJoin.retryStale'), '重试更新')
-        self.assertEqual(self.zh(s, 'clubOpsNotify.denied.title'), '你没有发通知的权限')
+        self.assertEqual(self.zh(s, 'clubOpsNotify.denied.title'), '当前身份不能发通知')
         self.assertEqual(self.zh(s, 'clubOpsNotify.denied.body'), '发俱乐部通知需要「通知成员」权限,可以请主理人给你委派。')
         self.assertEqual(self.zh(s, 'clubOpsNotify.failed'), '通知工具暂时不可用')
         self.assertEqual(self.zh(self.event, 'clubOpsEvent.series.conflict'), '系列已被更新，正在刷新')
@@ -123,7 +123,8 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
 
     def test_appeal_mode_and_roles_title(self):
         self.assertIn('public var appealMode: Bool { !canReport || canAppeal }', text('Core/ClubOpsGovernancePresentation.swift'))
-        self.assertIn('if list.appealMode {', self.gov_ui)
+        # mp-club r3 (OWNER RULE 2): the appeal-mode title 封禁申诉 moved from an in-content headline to the inline bar title.
+        self.assertIn('cases.appealMode {\n            return "club.gov.casesAppeal"', text('App/ClubGovernanceViews.swift'))
         self.assertIn('if route.operation == .assignRole { return Text("clubOpsGov.roles.assign.title", tableName: "ClubOpsGovernance") }',
                       text('App/ClubOpsEventFormFields.swift'))
 

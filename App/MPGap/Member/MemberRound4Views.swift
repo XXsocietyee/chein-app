@@ -39,7 +39,13 @@ public struct FreeExploreCatalogBundleView: View {
     public var body: some View {
         List {
             if items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "bag")
+                // k60 #180: the empty state carries its one action (P41).
+                ContentUnavailableView {
+                    Label("bundle.catalog.empty", systemImage: "bag")
+                } actions: {
+                    CYStateActionButton(style: .primary, action: onOpenTopic) { Text("bundle.catalog.openTopic") }
+                }
+                .listRowBackground(Color.clear)
             } else {
                 Section("bundle.catalog.merchants") {
                     ForEach(items) { item in
@@ -54,15 +60,19 @@ public struct FreeExploreCatalogBundleView: View {
                                     .foregroundStyle(.tint)
                             }
                         }
+                        // a11y-dt r3: one VoiceOver element per store (store, chapter · uses, availability).
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
-            Section {
-                Button(action: onOpenTopic) {
-                    Text("bundle.catalog.openTopic").frame(maxWidth: .infinity)
+            if !items.isEmpty {
+                Section {
+                    Button(action: onOpenTopic) {
+                        Text("bundle.catalog.openTopic").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
             }
         }
         .listStyle(.insetGrouped)
@@ -135,7 +145,8 @@ public struct CouponForbiddenPlayerActionView: View {
         ContentUnavailableView {
             Label("couponManagement.forbidden.title", systemImage: "lock")
         } actions: {
-            if isMerchant {
+            // K12: 申请入驻 is a merchant-onboarding entry. Release shows 返回, the same as a merchant member.
+            if isMerchant || !PlayerLaunch.merchantCenterEnabled {
                 Button("common.back", action: onBack)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)

@@ -25,6 +25,24 @@ private actor SavedPostSuspendedTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, Int) { try await latch.read() }
 }
 
+/// G2-wp-commerce W4-07: the legacy list answers 410 GONE; the v1 bookmark pages answer by cursor.
+private actor RetiredLegacyBookmarkTransport: HTTPTransport {
+    private(set) var requests: [URLRequest] = []
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        requests.append(request)
+        let path = request.url?.path ?? ""
+        if path.hasSuffix("/api/creativesquare/list") {
+            return (Data(#"{"code":410,"msg":"旧版广场接口已停用，请更新客户端后使用社区帖文"}"#.utf8), 410)
+        }
+        guard path.hasSuffix("/api/v1/community/me/bookmarks") else { return (Data(#"{"code":404}"#.utf8), 404) }
+        let cursor = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "cursor" }?.value
+        if cursor == nil {
+            return (Data(#"{"code":200,"data":{"items":[{"id":41,"body":"夜路留神"},{"id":40,"body":"桥下"}],"hasMore":true,"nextCursor":40}}"#.utf8), 200)
+        }
+        return (Data(#"{"code":200,"data":{"items":[{"id":39,"body":"灯塔"}],"hasMore":false}}"#.utf8), 200)
+    }
+}
+
 final class AccountCollectionPostTests: XCTestCase {
     private func service(_ transport: any HTTPTransport) throws -> AccountCollectionService {
         try AccountCollectionService(configuration: APIConfiguration(baseURL: URL(string: "https://example.com/test/")!), transport: transport)
@@ -167,6 +185,15 @@ final class AccountCollectionPostTests: XCTestCase {
         await model.loadMore(scope: scope, currentScope: { scope }) { _ in throw APIError.unauthorized }
         XCTAssertTrue(model.visibleRows(scope: scope).isEmpty); XCTAssertEqual(model.issue, .login)
     }
+    /// MP wave2 6bb7318d: a failed refresh with saved posts on screen keeps them and reports inline.
+    @MainActor func testRefreshFailureKeepsShownSavedPosts() async throws {
+        let model = AccountCollectionPostsModel(), scope = UUID()
+        await model.refresh(scope: scope, currentScope: { scope }) { try self.page([11, 12]) }
+        await model.refresh(scope: scope, currentScope: { scope }) { throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [11, 12]); XCTAssertNil(model.issue); XCTAssertEqual(model.refreshIssue, .network)
+        await model.refresh(scope: scope, currentScope: { scope }) { try self.page([13]) }
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [13]); XCTAssertNil(model.refreshIssue)
+    }
     @MainActor func testNewRefreshWinsAndOldFailureCannotReplaceIt() async throws {
         for fails in [false, true] {
             let model = AccountCollectionPostsModel(), scope = UUID(), latch = SavedPostLatch<AccountCollectionPostPage>()
@@ -201,5 +228,35 @@ final class AccountCollectionPostTests: XCTestCase {
             XCTAssertTrue(model.visibleRows(scope: current).isEmpty); XCTAssertNil(model.loadedScope)
             XCTAssertFalse(model.isLoading); XCTAssertNil(model.issue)
         }
+    }
+
+    /// G2-wp-commerce W4-07 (MP `pages/mylike/mylike.js:187-197` → `community-post-api.js:229-249`).
+    func testRetiredLegacyListFallsBackToV1BookmarkCursorPages() async throws {
+        let transport = RetiredLegacyBookmarkTransport()
+        let api = try service(transport)
+        let first = try await api.favoritePosts(pageNumber: 1, pageSize: 2, token: "synthetic-token")
+        XCTAssertEqual(first.rows.map(\.id), [41, 40])
+        XCTAssertTrue(first.rows.allSatisfy { $0.generation == .communityV1 })
+        XCTAssertTrue(first.hasMore)
+        XCTAssertNil(first.rawPayload)
+        let second = try await api.favoritePosts(pageNumber: 2, pageSize: 2, token: "synthetic-token")
+        XCTAssertEqual(second.rows.map(\.id), [39])
+        XCTAssertFalse(second.hasMore)
+        let requests = await transport.requests
+        // The legacy list is asked once; after its 410 every page is v1.
+        XCTAssertEqual(requests.filter { $0.url?.path.hasSuffix("/api/creativesquare/list") == true }.count, 1)
+        let v1 = requests.filter { $0.url?.path.hasSuffix("/api/v1/community/me/bookmarks") == true }
+        XCTAssertEqual(v1.count, 2)
+        XCTAssertEqual(v1.map(\.httpMethod), ["GET", "GET"])
+        XCTAssertEqual(v1.last.flatMap { URLComponents(url: $0.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "cursor" }?.value }, "40")
+        // A page whose cursor was never read (or belongs to another token) is refused, not guessed.
+        do { _ = try await api.favoritePosts(pageNumber: 3, pageSize: 2, token: "synthetic-token"); XCTFail() } catch {}
+        do { _ = try await api.favoritePosts(pageNumber: 2, pageSize: 2, token: "other-synthetic-token"); XCTFail() } catch {}
+
+        var pagination = AccountCollectionPostPagination()
+        try pagination.accept(first)
+        try pagination.accept(second)
+        XCTAssertEqual(pagination.rows.map(\.id), [41, 40, 39])
+        XCTAssertFalse(pagination.hasMore)
     }
 }

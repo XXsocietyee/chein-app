@@ -13,6 +13,9 @@ import SwiftUI
     @Published private(set) var selected: Set<String> = []
     @Published private(set) var topicsFailed = false
     @Published private(set) var targetsFailed = false
+    /// MP `topicsState/targetsState === 'permission'`: the failure was a refusal (当前身份不能…), not a load error.
+    @Published private(set) var topicsRefused = false
+    @Published private(set) var targetsRefused = false
     @Published private(set) var topicsBusy = false
     @Published private(set) var targetsBusy = false
     @Published private(set) var hasMore = true
@@ -58,7 +61,7 @@ import SwiftUI
     private func invalidateRuns() { generation = UUID(); topicRun = nil; targetRun = nil; topicsBusy = false; targetsBusy = false }
     private func reset() {
         invalidateRuns(); session = reader.session; topics = []; candidates = []; memberCounts = [:]; topicID = nil; selected = []
-        topicsReady = false; targetsReady = false; topicsFailed = false; targetsFailed = false; page = 1; failedPage = nil; hasMore = true
+        topicsReady = false; targetsReady = false; topicsFailed = false; targetsFailed = false; topicsRefused = false; targetsRefused = false; page = 1; failedPage = nil; hasMore = true
     }
     func changeKind(_ value: CoopFlowTargetKind, permit old: Permit) -> Permit? {
         guard accepts(old), !busy, value != kind else { return nil }
@@ -121,7 +124,7 @@ import SwiftUI
             topicsReady = true; failedPage = nil; hasMore = rows.count == 20; page = requested + 1
         } catch {
             guard accepts(value), topicRun == run else { return }
-            topicsFailed = true; failedPage = requested
+            topicsFailed = true; failedPage = requested; topicsRefused = refuses(error)
             if refuses(error) { topics = []; topicID = nil; topicsReady = false; hasMore = true; page = 1; failedPage = 1 }
         }
     }
@@ -145,18 +148,15 @@ import SwiftUI
             if let preset = presetTargetID, let target = parsed.first(where: { $0.recipient.id == preset }) { selected = [target.id] }
         } catch {
             guard accepts(value), targetRun == run else { return }
-            targetsFailed = true
+            targetsFailed = true; targetsRefused = refuses(error)
             if refuses(error) { candidates = []; memberCounts = [:]; selected = []; targetsReady = false }
         }
     }
 }
 
-/// Original send receipts and confirmed supply stations for `pages/coop/invite`.
+/// Original send receipts for `pages/coop/invite`. The 核销据点 card is `CoopInviteSupplyStationSection` (after ③).
 @MainActor struct CoopInviteReceiptSections: View {
     let reader: any CoopFlowReading
-    let kind: CoopFlowTargetKind
-    let topicID: Int?
-    let merchantMemberIDs: [Int]
     /// MC7-31-2: MP `unknownTargets` — the 原请求 block shows only after a send whose outcome is unknown.
     var showsRequests = false
     @Environment(\.locale) private var locale
@@ -168,32 +168,21 @@ import SwiftUI
     @State private var loadingMoreRequests = false
     /// MC8-31-6: 查看已发出邀请 → 协作列表 · 我发出的 when the list pushed this page (MP `checkUnknownInvites`).
     @Environment(\.coopInviteSent) private var showSentInvites
-    @State private var stations = Load.idle
-    @State private var stationRows: [CoopFlowJSON] = []
     private enum Load: Equatable { case idle, loading, empty, failed, ready }
     private struct RequestKey: Hashable { let session: Bool; let shows: Bool }
-    private var stationKey: String { "\(kind.rawValue):\(topicID ?? 0):\(merchantMemberIDs.sorted().map(String.init).joined(separator: ","))" }
     var body: some View {
         Group {
             if showsRequests {
                 Section {
-                    sectionTitle(locale.pick("原请求", "Original requests"))
-                    Text(verbatim: locale.pick("以下邀请结果待确认，请勿重复发送。记录未出现也不能证明未发送；无法确认时请联系平台处理。",
-                                               "These invitations are not confirmed yet. Do not send them again. A missing record does not prove nothing was sent; contact the platform if you cannot confirm."))
+                    sectionTitle(appLocalized("coop.inviteRequests.title", locale: locale))
+                    Text("coop.inviteRequests.warning")
                         .cyText(.meta).foregroundStyle(CYColor.warningText).fixedSize(horizontal: false, vertical: true)
                     requestBody
                 }
                 .accessibilityIdentifier("cooperation.invite.unknownOutcome")
             }
-            if kind == .merchant, let topicID, topicID > 0, !merchantMemberIDs.isEmpty {
-                Section {
-                    sectionTitle(locale.pick("已确定据点", "Confirmed stations"))
-                    stationBody
-                }
-            }
         }
         .task(id: RequestKey(session: reader.session != nil, shows: showsRequests)) { if showsRequests { await loadRequests() } }
-        .task(id: stationKey) { await loadStations() }
     }
     private func sectionTitle(_ title: String) -> some View {
         Text(verbatim: title)
@@ -207,14 +196,22 @@ import SwiftUI
         if reader.session == nil { Text("cooperation.login").cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
         else {
             switch requests {
-            case .idle, .loading: CYSkeleton().accessibilityLabel(Text(verbatim: locale.pick("读取中", "Loading")))
+            case .idle, .loading: CYSkeleton(variant: .row, label: "coop.inviteRequests.loading")
             case .empty:
-                Text(verbatim: locale.pick("未查到本次发送记录；仍可能已经发出，请勿重复发送", "No original send was found. It may still have been sent. Do not send again."))
+                Text("coop.inviteRequests.empty")
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             case .failed:
-                Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
-                    .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-                CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
+                // MP wxml:24 cy-empty kind=error: title 邀请结果仍待确认 over the reason.
+                VStack(alignment: .leading, spacing: rowGap) {
+                    Label("mpr3.coop.invite.receiptPending", systemImage: "exclamationmark.triangle")
+                        .cyText(.bodyMedium).foregroundStyle(CYColor.warningText)
+                    Text("coop.inviteRequests.failed")
+                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cooperation.invite.receiptPending")
+                CYPillButton(verbatim: appLocalized("action.retry", locale: locale), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
             case .ready:
                 // MP coop/invite/index.wxml:24: human copy per row; raw state / requestId stay hidden.
                 ForEach(Array(requestRows.enumerated()), id: \.offset) { _, row in
@@ -237,30 +234,12 @@ import SwiftUI
             }
         }
     }
-    @ViewBuilder private var stationBody: some View {
-        if reader.session == nil { Text("cooperation.login").cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
-        else {
-            switch stations {
-            case .idle, .loading: CYSkeleton().accessibilityLabel(Text(verbatim: locale.pick("读取中", "Loading")))
-            case .empty:
-                Text(verbatim: locale.pick("暂无已确定据点", "No confirmed station")).cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-            case .failed:
-                Text(verbatim: locale.pick("据点读取失败，请重试", "Stations did not load. Try again.")).cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-                CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadStations() } }
-            case .ready:
-                if stationRows.isEmpty { valueLine(nil, style: .body, color: CYColor.textSecondary) }
-                ForEach(Array(stationRows.enumerated()), id: \.offset) { _, row in
-                    valueLine(row["stationName"].text, style: .body, color: CYColor.textPrimary)
-                }
-            }
-        }
-    }
     private func stateLine(_ state: String?) -> String {
-        state == "CREATED" ? locale.pick("邀请已创建", "Invitation created")
-                           : locale.pick("结果仍待确认，请勿重复发送", "Still unconfirmed. Do not send again.")
+        state == "CREATED" ? appLocalized("coop.inviteRequests.created", locale: locale)
+                           : appLocalized("coop.inviteRequests.unconfirmed", locale: locale)
     }
     private func valueLine(_ text: String?, style: CYTextStyle, color: Color) -> some View {
-        Text(verbatim: text ?? "—")
+        Text(verbatim: text ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: text))
             .cyText(style)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
@@ -295,21 +274,6 @@ import SwiftUI
             acceptCursor(page, before: before)
         } catch { requestsHaveMore = false; requests = .failed }
     }
-    private func loadStations() async {
-        guard kind == .merchant, let topicID, topicID > 0, !merchantMemberIDs.isEmpty, reader.session != nil else {
-            stations = .idle; stationRows = []; return
-        }
-        stations = .loading
-        do {
-            var found: [CoopFlowJSON] = []
-            for memberID in merchantMemberIDs where memberID > 0 {
-                let page = try await reader.read(.supplyStations(topicID: topicID, merchantMemberID: memberID))
-                found.append(contentsOf: page["stations"].rows ?? [])
-            }
-            stationRows = found
-            stations = found.isEmpty ? .empty : .ready
-        } catch { stations = .failed }
-    }
 }
 
 @MainActor struct CoopFlowNewInvitationView: View {
@@ -340,6 +304,7 @@ import SwiftUI
     }
 }
 @MainActor private struct CoopInvitationReadContent: View {
+    @Environment(\.dismiss) private var dismiss
     let reader: any CoopFlowReading
     let operationScope: String?
     @StateObject private var model: CoopInvitationReadModel
@@ -349,10 +314,32 @@ import SwiftUI
     @State private var sendOutcomeUnknown = false
     @Environment(\.coopInviteSent) private var inviteSent
     @Environment(\.cooperationNearbyDestination) private var nearbyDestination
+    @Environment(\.cooperationTopicNearbyDestination) private var topicNearbyDestination
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.coopTopicPublishDestination) private var topicPublishDestination
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var publishingTopic = false
+    /// MP coop/invite wxml:51-66 ② 合作条款 lives on the page between ① and ③ (shareMode 0 / 2 + fee).
+    @State private var fixedTerms = false
+    @State private var fee = ""
+    @FocusState private var feeFocused: Bool
+    /// MP wxml:114-131 核销据点: per merchant memberId, the confirmed stations and the chosen one.
+    @State private var stationsRequired = false
+    @State private var stationLists: [Int: [CoopInviteStationOption]] = [:]
+    @State private var stationPicks: [Int: CoopInviteStationOption] = [:]
+    private var stationMerchants: [CoopInviteStationMerchant] {
+        guard model.isCurrent, model.kind == .merchant else { return [] }
+        return model.candidates.filter { model.selected.contains($0.id) && $0.kind == .merchant }
+            .map { CoopInviteStationMerchant(id: $0.recipient.id, name: $0.name) }
+    }
+    private var stationsReady: Bool {
+        CoopInviteSupplyStations.ready(required: stationsRequired, merchantIDs: stationMerchants.map(\.id),
+                                       stations: stationLists, picks: stationPicks)
+    }
+    private var termsReady: Bool {
+        !fixedTerms || Double(fee.trimmingCharacters(in: .whitespacesAndNewlines)).map { $0 > 0 } == true
+    }
     private let lockedTargetPreset: CoopInviteLockedTarget?
     private let initialTopicID: Int?
     init(reader: any CoopFlowReading, operationScope: String?, initialType: Int? = nil,
@@ -378,13 +365,18 @@ import SwiftUI
     var body: some View {
         let permit = model.permit
         Form {
-            Section {
-                CYHeroHeader("context.coop.new", subtitle: "context.coop.topic")
-                    .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal))
-                    .listRowBackground(Color.clear)
-            }
-            Section("context.coop.topic") {
-                if model.topicsFailed { Button("action.retry") { Task { await model.retryTopics(permit) } }.disabled(model.topicsBusy) }
+            // MP coop/invite wxml:13-27: send receipts and the unknown-result lookup sit above ① 关联主题.
+            CoopInviteReceiptSections(reader: reader, showsRequests: sendOutcomeUnknown)
+            Section("mpr3.coop.invite.topicTitle") {
+                // MP wxml:31-34, 43: 正在刷新主题… while a loaded list re-reads; 主题加载失败 + 重试 on failure.
+                if model.topicsBusy, !model.topics.isEmpty { Text("mpr3.coop.invite.topicsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+                if model.topicsFailed {
+                    // fix/1130-ui-b B14 (coop/invite wxml:41): no permission / not found offers 返回, not 重试.
+                    CYInlineError(model.topicsRefused ? "mpr3.coop.invite.topicsForbidden" : "mpr3.coop.invite.topicsFailed", retryTitle: model.topicsRefused ? "action.back" : "action.retry") {
+                        if model.topicsRefused { dismiss() } else { Task { await model.retryTopics(permit) } }
+                    }
+                        .disabled(model.topicsBusy)
+                }
                 if let locked = model.lockedTopic {
                     CoopInviteLockedRow(title: locked.name, detail: "merchantCoop.invite.lockedTopicScope", identifier: "cooperation.invite.lockedTopic")
                 } else if model.topicsLoadedEmpty {
@@ -395,47 +387,86 @@ import SwiftUI
                                  action: { publishingTopic = true })
                 } else {
                 Picker("context.coop.topic", selection: Binding(get: { model.isCurrent ? model.topicID : nil }, set: { model.chooseTopic($0, permit: permit) })) {
-                    Text("context.coop.chooseTopic").tag(Optional<Int>.none)
+                    Text("mpr3.coop.invite.chooseTopic").tag(Optional<Int>.none)
                     ForEach(model.isCurrent ? model.topics : []) { row in
                         Text(verbatim: [row.name, row.startDate, row.address].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).tag(Optional(row.id))
                     }
                 }.disabled(model.topicsBusy)
                 }
                 // Mini `.card-hint--warn`: topic not in its recruiting window.
-                if model.topic != nil, model.topic?.inviteWindowOpen != true { Text("context.coop.closed").cyText(.meta).foregroundStyle(CYColor.warningText) }
+                if model.topic != nil, model.topic?.inviteWindowOpen != true { Text("mpr3.coop.invite.closed").cyText(.meta).foregroundStyle(CYColor.warningText) }
                 if model.lockedTopic == nil, model.hasMore, !model.topics.isEmpty { Button("context.picker.more") { Task { await model.more(permit) } }.disabled(model.topicsBusy || model.topicsFailed) }
             }
-            // Source order: ① 关联主题, ③ 邀请对象 (club / merchant switch inside it); terms follow in the editor.
-            Section("context.coop.targets") {
+            // MP wxml:51-66: ② 合作条款 — 引流合作（不产生现金结算） or the per-kind fee, with ¥ amount + unit.
+            Section("mpr3.coop.invite.termsTitle") {
+                Picker("cooperation.invite.terms", selection: $fixedTerms) {
+                    Text("cooperation.invite.terms.traffic").tag(false)
+                    Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant")).tag(true)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("cooperation.invite.terms")
+                if fixedTerms {
+                    LabeledContent {
+                        HStack(spacing: CYSpacing.xxs) {
+                            Text(verbatim: LocaleDisplay.currencySymbol(locale: locale))
+                            TextField(text: $fee, prompt: Text(verbatim: "0.00")) { Text("coopflow.field.fixedFee") }
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .focused($feeFocused)
+                            Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
+                                .cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                        }
+                    } label: {
+                        Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant"))
+                    }
+                    .accessibilityIdentifier("cooperation.invite.fee")
+                }
+            }
+            // MP order: ① 关联主题 → ② 合作条款 → ③ 邀请对象.
+            Section {
               if let lockedTargetTitle {
                 // MC8-31-4: 已选定，发送前不可更换.
                 CoopInviteLockedRow(title: lockedTargetTitle, detail: "merchantCoop.invite.lockedTargetHint", identifier: "cooperation.invite.lockedTarget")
-                if model.busy { CYSkeleton().accessibilityLabel(Text("cooperation.loading")) }
-                if model.targetsFailed { CYPillButton("action.retry", style: .secondary) { Task { await model.retryTargets(permit) } }.disabled(model.targetsBusy) }
+                // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
+                if model.targetsBusy, !model.candidates.isEmpty {
+                    Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
+                if model.targetsFailed {
+                    // MP wxml:79-81: 合作对象加载失败 + 重试.
+                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                        if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
+                    }
+                        .disabled(model.targetsBusy)
+                }
                 if !model.busy, !model.targetsFailed, model.lockedTarget == nil {
                     Text("merchantCoop.invite.lockedTargetMissing").cyText(.meta).foregroundStyle(CYColor.warningText)
                 }
               } else {
                 Picker("context.coop.kind", selection: Binding(get: { model.kind }, set: { value in
                     guard let next = model.changeKind(value, permit: permit) else { return }
-                    editing = []; showEditor = false; search = ""
+                    editing = []; showEditor = false; search = ""; fixedTerms = false; fee = ""
                     Task { await model.loadInitial(next) }
                 })) {
                     Text("coopflow.invite.club").tag(CoopFlowTargetKind.club)
                     Text("context.coop.merchant").tag(CoopFlowTargetKind.merchant)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .disabled(model.busy)
-                if model.kind == .merchant, nearbyDestination != nil {
-                    // Source: "附近商家 · 含未入驻商家可电话联系" opens pages/coop/nearby for the chosen topic.
-                    NavigationLink { CoopFlowNearbyGate(reader: reader) } label: { Text("cooperation.invite.nearby") }
-                        .accessibilityIdentifier("cooperation.invite.nearby")
+                CYFormSearchRow(prompt: Text("context.coop.search"), text: $search, identifier: "context.coop.search")
+                // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
+                if model.targetsBusy, !model.candidates.isEmpty {
+                    Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
+                if model.targetsFailed {
+                    // MP wxml:79-81: 合作对象加载失败 + 重试.
+                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                        if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
+                    }
+                        .disabled(model.targetsBusy)
                 }
-                TextField("context.coop.search", text: $search).accessibilityIdentifier("context.coop.search")
-                if model.busy { CYSkeleton().accessibilityLabel(Text("cooperation.loading")) }
-                if model.targetsFailed { CYPillButton("action.retry", style: .secondary) { Task { await model.retryTargets(permit) } }.disabled(model.targetsBusy) }
                 if !model.busy, !model.targetsFailed, filtered.isEmpty {
-                    CYEmptyState("context.picker.empty")
+                    CYEmptyState(LocalizedStringKey(model.kind == .club ? "mpr3.coop.invite.noClubs" : "mpr3.coop.invite.noMerchants"))
                     // MC7-31-5: MP coop/invite/index.wxml:100,110 刷新合作对象.
                     Button { Task { await model.retryTargets(permit) } } label: {
                         Label("merchantCoop.invite.refreshTargets", systemImage: "arrow.clockwise").frame(minHeight: CYSpacing.minTouchTarget)
@@ -452,10 +483,14 @@ import SwiftUI
                             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                                 Text(verbatim: candidate.name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                                 CoopInviteTargetMeta(candidate: candidate, memberCount: model.memberCounts[candidate.id]).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                                // AX sizes: the chip goes under the name instead of squeezing it into a narrow column.
+                                if dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
+                                    CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
+                                }
                             }
                             Spacer()
                             // Mini `.target-action`: "已选" chip when chosen; a check keeps it native.
-                            if model.selected.contains(candidate.id) {
+                            if !dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
                                 CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
                             }
                         }
@@ -463,28 +498,53 @@ import SwiftUI
                         .accessibilityAddTraits(model.selected.contains(candidate.id) ? .isSelected : [])
                         .accessibilityIdentifier("context.coop.target.\(candidate.id)")
                 }
+                // MP wxml:132-134: 附近商家 · 含未入驻商家可电话联系 closes the targets card and keeps the chosen topic.
+                if model.kind == .merchant {
+                    if let topic = model.topic, let topicNearbyDestination {
+                        NavigationLink { topicNearbyDestination(CoopNearbyTopicContext(topicID: topic.id, topicName: topic.name, merchantScope: operationScope == "MERCHANT")) } label: { Text("cooperation.invite.nearby") }
+                            .accessibilityIdentifier("cooperation.invite.nearby")
+                    } else if nearbyDestination != nil {
+                        NavigationLink { CoopFlowNearbyGate(reader: reader) } label: { Text("cooperation.invite.nearby") }
+                            .accessibilityIdentifier("cooperation.invite.nearby")
+                    }
+                }
               }
+            } header: {
+                // MP wxml:72: ③ 邀请对象 with 已选 N.
+                HStack {
+                    Text("mpr3.coop.invite.targetsTitle")
+                    Spacer()
+                    if !model.selected.isEmpty { Text("mpr3.coop.invite.selectedCount \(model.selected.count)") }
+                }
             }
-            CoopInviteReceiptSections(reader: reader, kind: model.kind, topicID: model.topic?.id, merchantMemberIDs: model.candidates.filter { model.selected.contains($0.id) && $0.kind == .merchant }.map(\.recipient.id),
-                                      showsRequests: sendOutcomeUnknown)
+            CoopInviteSupplyStationSection(reader: reader, topicID: model.topic?.id, merchants: stationMerchants,
+                                           required: $stationsRequired, lists: $stationLists, picks: $stationPicks)
+            if model.topic == nil {
+                // MP cta-bar hint 请先选择主题 (wxml:138).
+                Text("mpr3.coop.invite.needTopic").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    .listRowBackground(Color.clear)
+            }
             if !model.selected.isEmpty, model.isCurrent {
-                CYListRow("context.coop.selected", trailing: .value(model.selected.isEmpty ? "—" : String(model.selected.count)))
-                // Mini `.cta-bar`: one solid action for the whole screen.
-                CYPillButton("context.coop.continue") {
-                    guard let contexts = model.contexts(permit: permit) else { return }
-                    editing = contexts; showEditor = true
+                // Mini `.cta-bar`: one solid action for the whole screen, 发送邀约(N).
+                CYPillButton("mpr3.coop.invite.send \(model.selected.count)") {
+                    guard stationsReady, let contexts = model.contexts(permit: permit),
+                          let withStations = CoopInviteSupplyStations.attach(contexts, required: stationsRequired, picks: stationPicks) else { return }
+                    editing = withStations; showEditor = true
                 }
                 .listRowBackground(Color.clear)
-                .disabled(model.contexts(permit: permit) == nil)
+                .disabled(model.contexts(permit: permit) == nil || !termsReady || !stationsReady)
             }
             CoopFlowSafetyNotice()
         }.cyMiniListScreen().navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { feeFocused = false } }
+            }
             .onAppear {
                 let value = model.appear(active: scenePhase == .active)
                 Task { await model.loadInitial(value) }
             }
             .onChange(of: reader.session) { _, _ in
-                model.identityChanged(); editing = []; showEditor = false; search = ""
+                model.identityChanged(); editing = []; showEditor = false; search = ""; fixedTerms = false; fee = ""
                 let value = model.permit; Task { await model.loadInitial(value) }
             }
             .onChange(of: scenePhase) { _, phase in
@@ -496,7 +556,7 @@ import SwiftUI
                 if let topicPublishDestination { topicPublishDestination(operationScope) }
             }
             .cySheet(isPresented: $showEditor) {
-                NavigationStack { CoopFlowBatchInviteEditor(reader: reader, contexts: editing) }
+                NavigationStack { CoopFlowBatchInviteEditor(reader: reader, contexts: editing, fixed: fixedTerms, fee: fee, topicName: model.topic?.name) }
                     .environment(\.coopInviteOutcomeUnknown, { sendOutcomeUnknown = true })
                     // flows-g2 108: only a one-target send leaves the page; with several drafts the others stay sendable.
                     // MC8-31-7: a several-target batch ends on one summary, whose 完成 does the same (the editor sends each
@@ -518,7 +578,7 @@ import SwiftUI
     @State private var generation = 0
     var body: some View {
         List {
-            if busy { CYSkeleton(variant: .row).accessibilityLabel(Text("cooperation.loading")) }
+            if busy { CYSkeleton(variant: .row, label: "cooperation.loading") }
             Section("coopflow.credit") {
                 if creditFailed { Text("coopflow.read.failed"); Button("action.retry") { Task { await load() } } }
                 else if let credit {
@@ -570,9 +630,12 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     let reader: any CoopFlowReading
     let contexts: [CoopFlowInvitationContext]
+    /// ② 合作条款 chosen on the invite page (MP wxml:51-66); the sheet shows them read-only (拟议条款).
+    var fixed: Bool = false
+    var fee: String = ""
+    /// MP `.iv-topic`: 关联主题 · {topicName}, or 整主题合作邀请 without a name.
+    var topicName: String? = nil
     @State private var message = ""
-    @State private var fixed = false
-    @State private var fee = ""
     @State private var discard = false
     @FocusState private var typing: Bool
     /// MC8-31-7 (coop/invite index.js:952-959): with several recipients each draft keeps its own reviewed submit,
@@ -584,7 +647,12 @@ import SwiftUI
         CoopFlowBatchInvite.drafts(contexts: contexts, message: message, defaultMessage: defaultMessage,
                                    fixed: fixed, fee: fee, currentSession: reader.session)
     }
-    private var dirty: Bool { !message.isEmpty || fixed || !fee.isEmpty }
+    private var dirty: Bool { !message.isEmpty }
+    private var topicLine: Text {
+        let name = topicName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if name.isEmpty { return Text("mpr3.coop.invite.wholeTopic") }
+        return Text("mpr3.coop.invite.topicLine \(name)")
+    }
     private var isClub: Bool { contexts.first?.kind == .club }
     @Environment(\.locale) private var locale
     private var defaultMessage: String {
@@ -592,34 +660,48 @@ import SwiftUI
     }
     var body: some View {
         Form {
-            Section {
-                CYHeroHeader("coopflow.invite.title", subtitle: "context.coop.targets")
-                    .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal))
-                    .listRowBackground(Color.clear)
-            }
-            Section("context.coop.targets") {
+            // MP sheet `编辑邀约语` order: 邀请对象 · 已锁定 → 拟议条款 → 协作邀请 + 关联主题 → 收到的 hint → 邀请语 → send.
+            Section("mpr3.coop.invite.lockedTargets") {
                 ForEach(contexts) { context in
                     let name = context.recipientName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    Text(verbatim: name.isEmpty ? "—" : name)
+                    LabeledContent {
+                        CYStatusChip("mpr3.coop.invite.locked", tone: .neutral, systemImage: "lock.fill")
+                    } label: {
+                        Text(verbatim: name.isEmpty ? "—" : name)
+                    }
                 }
             }
-            TextField("cooperation.invite.messagePlaceholder", text: $message, axis: .vertical).lineLimit(3...8).focused($typing)
-                .onChange(of: message) { _, value in if value.count > 100 { message = String(value.prefix(100)) } }
-            Text(verbatim: "\(message.count) / 100").cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            Picker("cooperation.invite.terms", selection: $fixed) {
-                Text("cooperation.invite.terms.traffic").tag(false)
-                Text(LocalizedStringKey(isClub ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant")).tag(true)
-            }.pickerStyle(.inline).accessibilityIdentifier("cooperation.invite.terms")
-            if fixed {
+            Section {
+                // MP sheet `.iv-terms`: 拟议条款 · 对方接受并成单后锁定, value = the page's ② 合作条款.
                 LabeledContent {
-                    HStack(spacing: 4) {
-                        Text(verbatim: "¥")
-                        TextField(text: $fee, prompt: Text(verbatim: "0.00")) { Text("coopflow.field.fixedFee") }.keyboardType(.decimalPad).focused($typing)
-                        Text(LocalizedStringKey(isClub ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant")).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    if fixed {
+                        Text(verbatim: "\(LocaleDisplay.currencySymbol(locale: locale))\(fee) ") + Text(LocalizedStringKey(isClub ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
+                    } else {
+                        Text("cooperation.invite.terms.traffic")
                     }
-                } label: { Text("coopflow.field.fixedFee") }
-                Text("coopflow.currency")
+                } label: {
+                    Text("mpr3.coop.invite.proposedTerms")
+                }
+                .accessibilityIdentifier("cooperation.invite.proposedTerms")
+                // MP sheet wxml:151: {商家} · 接受后冻结 / 核销据点：{据点}.
+                ForEach(contexts.filter { $0.supplyStationName != nil }) { context in
+                    CoopInviteFrozenStationRow(merchant: context.recipientName, station: context.supplyStationName ?? "")
+                }
+            }
+            Section {
+                // MP `.iv-hero` + `.iv-copy`.
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    Text("mpr3.coop.invite.heroType").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                    topicLine.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                Text("mpr3.coop.invite.receivedHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+            }
+            Section("mpr3.coop.invite.messageTitle") {
+                TextField("cooperation.invite.messagePlaceholder", text: $message, axis: .vertical).lineLimit(3...8).focused($typing)
+                    .onChange(of: message) { _, value in if value.count > 100 { message = String(value.prefix(100)) } }
+                Text(verbatim: "\(message.count) / 100").cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary).accessibilityLabel(Text("a11y.value.characters \(Int(message.count)) \(Int(100))"))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let drafts {
                 NavigationLink {
@@ -666,13 +748,14 @@ import SwiftUI
                 } label: {
                     Text("coopflow.reviewAction").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(CYPillButtonStyle())
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .listRowBackground(Color.clear)
             } else {
                 CYListRow("coopflow.reviewAction", trailing: .value("—"))
             }
             CoopFlowSafetyNotice()
-        }.cyMiniListScreen().navigationTitle("coopflow.invite.title").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }.cyMiniListScreen().navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { if dirty { discard = true } else { dismiss() } } }
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { typing = false } }
@@ -685,7 +768,7 @@ import SwiftUI
                 }
                 .cyDomainSheet(detents: [.half])
             }
-            .onChange(of: reader.session) { _, _ in message = ""; fee = ""; fixed = false; dismiss() }
+            .onChange(of: reader.session) { _, _ in message = ""; dismiss() }
     }
 }
 

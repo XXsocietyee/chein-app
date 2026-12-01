@@ -9,7 +9,7 @@ S = {
     'mpd.aiChat.title': ('AI chat records', 'AI 对话记录'),
     'mpd.aiChat.export': ('Export my chat records', '导出我的对话记录'),
     'mpd.aiChat.exportHint': ('Copies the loaded records as text.', '把已加载的对话记录复制为文字。'),
-    'mpd.aiChat.exportTitle': ('Chengyin · My AI chat records', '城瘾 · 我的 AI 对话记录'),
+    'mpd.aiChat.exportTitle': ('Chein · My AI chat records', '城瘾 · 我的 AI 对话记录'),
     'mpd.aiChat.exportCount %lld': ('%lld in total', '共 %lld 条'),
     'mpd.aiChat.exportRetention %@': ('Retention: %@', '保留说明：%@'),
     'mpd.aiChat.exportMe %@': ('Me: %@', '我：%@'),
@@ -56,7 +56,7 @@ S = {
     'mpd.review.business': ('Business', '业务'),
     'mpd.review.current': ('Current review record', '当前审核记录'),
     'mpd.review.loading': ('Reading the current review record…', '正在读取当前审核记录…'),
-    'mpd.review.failed': ('The review record did not load', '审核记录没有加载'),
+    'mpd.review.failed': ("Couldn't load the review status", '审核记录没有加载'),
     'mpd.review.status': ('Current review status', '当前审核状态'),
     # Looks
     'mpd.look.style.stardust': ('Stardust', '星尘'),
@@ -70,7 +70,7 @@ S = {
     'mpd.look.palette.white': ('White', '白'),
     # Post dispositions & appeal
     'mpd.postGov.title': ('Post actions & appeals', '帖文处置与申诉'),
-    'mpd.postGov.intro': ('An action taken before review is not a final decision.', '复核前的处置不是最终结论'),
+    'mpd.postGov.intro': ('An action taken before review isn\'t final decision.', '复核前的处置不是最终结论'),
     'mpd.postGov.signedOut': ('Sign in to see action records', '登录后查看处置记录'),
     'mpd.postGov.loadFailed': ('Action records could not be loaded', '处置记录暂未取回'),
     'mpd.postGov.refreshFailed': ('More action records could not be loaded', '更多处置记录暂未取回'),
@@ -118,7 +118,7 @@ S = {
     'mpd.sos.call %@': ('Call %@', '拨打 %@'),
     'mpd.sos.copyLocation': ('Copy my location', '复制我的位置'),
     'mpd.sos.copied': ('Location copied. Paste it to anyone.', '位置已复制，可以粘贴给任何人'),
-    'mpd.sos.noLocation': ('Could not get your location', '没有取到位置'),
+    'mpd.sos.noLocation': ("Couldn't get your location", '没有取到位置'),
     'mpd.sos.footer': ('Calls open the system dialer to confirm. Your location is read once, only when you tap.', '拨号会先打开系统拨号确认。位置只在你点按时读取一次。'),
     'mpd.sos.locationText %@ %@': ('I need help. My location: latitude %1$@, longitude %2$@', '我需要帮助，我的位置：纬度 %1$@，经度 %2$@'),
     # Replay
@@ -126,8 +126,17 @@ S = {
     'mpd.replay.busy': ('Starting a new run', '正在开启新一局'),
     'mpd.replay.unconfirmed': ('Not confirmed yet. Check your records before trying again.', '新一局还未确认，请先查看记录再重试'),
     # Title card
-    'mpd.titleCard.brand': ('Chengyin', '城瘾'),
+    'mpd.titleCard.brand': ('Chein', '城瘾'),
     'mpd.titleCard.start': ('Start game', '开始游戏'),
+}
+
+
+# en-layout r3: English count strings vary by plural; the S value is the `other` form.
+EN_ONE = {
+    'mpd.chapters.allSub %lld': '%lld place',
+    'mpd.chapters.openSub %lld': '%lld place',
+    'mpd.chapters.completedSub %lld': 'Completed · %lld place',
+    'mpd.chapters.lockedSub %lld': 'Locked · %lld place',
 }
 
 
@@ -135,12 +144,18 @@ def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
 
 
+def english(key, en):
+    if key in EN_ONE:
+        return {'variations': {'plural': {'one': unit(EN_ONE[key]), 'other': unit(en)}}}
+    return unit(en)
+
+
 def main():
     path = ROOT / 'Resources/Localizable.xcstrings'
     catalog = json.loads(path.read_text(encoding='utf-8'))
     strings = catalog['strings']
     for key, (en, zh) in S.items():
-        strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
+        strings[key] = {'extractionState': 'manual', 'localizations': {'en': english(key, en), 'zh-Hans': unit(zh)}}
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(S)} mpd strings written')
 

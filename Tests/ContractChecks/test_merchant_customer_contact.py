@@ -11,7 +11,8 @@ INSERTION = '''        if row.kind == .customer, compact {
 '''
 # reviews/index.wxml:150-175 puts rating, content and time on the author line / card, so those are not raw field rows.
 # Locale check uses language.languageCode (the languageCode shorthand is deprecated). Insertion itself is unchanged.
-BASE_VIEW_SHA256 = '677a50f53445739e0bc5d2e8dc1df05cf0d08da723d0b8bdd4bcd97f082a5324'
+# G2 pages-ops: order-detail hero shows only 核销时间 below it (redemptionHeroShown). Insertion itself is unchanged.
+BASE_VIEW_SHA256 = 'def5b5c86557d2ff7c022e8fc24c4da90cc9bd8c31e76edf8e094a42c962092d'
 
 
 class MerchantCustomerContactContracts(unittest.TestCase):

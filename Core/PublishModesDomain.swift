@@ -92,7 +92,7 @@ public struct QuickPublishDraft: Codable, Equatable {
         var result = ProjectEditDraft(product: product); result.name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         result.description = description.trimmingCharacters(in: .whitespacesAndNewlines); result.subtitle = subtitle ?? ""
         if let aiTraceID, !aiTraceID.isEmpty {
-            result.preserved["aiTraceId"] = .string(aiTraceID)
+            if let persisted = OwnerDecisionAILabel.persistedTraceID(aiTraceID) { result.preserved["aiTraceId"] = .string(persisted) }
             result.description = OwnerDecisionAILabel.draftDescription(result.description, traceID: aiTraceID)
         }
         result.preserved["publishMode"] = .string("ai_simple")

@@ -24,7 +24,7 @@
     "zh-Hans": "请检查网络后重试"
   },
   "growth.failed": {
-    "en": "Growth information could not be loaded",
+    "en": "Growth information couldn't be loaded",
     "zh-Hans": "成长信息加载失败"
   },
   "growth.loading": {
@@ -214,5 +214,9 @@
   "growth.board.link": {
     "en": "View leaderboard",
     "zh-Hans": "查看榜单"
+  },
+  "growth.board.loading": {
+    "en": "Loading the leaderboard…",
+    "zh-Hans": "正在加载排行榜…"
   }
 }

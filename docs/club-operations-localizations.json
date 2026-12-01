@@ -65,7 +65,7 @@
   },
   "club.ops.publicVisible": {
     "en": "Publicly visible",
-    "zh-Hans": "公开可见"
+    "zh-Hans": "俱乐部公开可见"
   },
   "club.ops.memberPostAllowed": {
     "en": "Member posts allowed",
@@ -392,7 +392,7 @@
     "zh-Hans": "RPG体验"
   },
   "club.ops.value.城市定向": {
-    "en": "City orientation",
+    "en": "City orienteering",
     "zh-Hans": "城市定向"
   },
   "club.ops.value.解谜路线": {
@@ -436,7 +436,7 @@
     "zh-Hans": "前往申请"
   },
   "club.ops.adminNote": {
-    "en": "You are an administrator · you can only edit display information",
+    "en": "You're an administrator · you can only edit display information",
     "zh-Hans": "你是管理员 · 只能改展示信息"
   },
   "club.ops.locked.title": {

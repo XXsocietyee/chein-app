@@ -50,8 +50,7 @@ import UIKit
             Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
                 .cyText(.cardTitle).accessibilityIdentifier("playkit.sensor.phase")
             if stage.phase == .calibrating {
-                CYSkeleton().accessibilityLabel(Text("playkit.sensor.calibrating"))
-                Text(LocalizedStringKey(kind == .ballShake ? "playkit.ball.calibration" : "playkit.audio.calibration"))
+                NativeSensorCalibrationView(kind: kind, startedAt: stage.calibrationStartedAt ?? Date(), seconds: stage.calibrationSeconds)
             }
             if stage.phase == .measured {
                 CYPillButton("playkit.review") {
@@ -136,7 +135,7 @@ import UIKit
         case .ballShake:
             VStack(spacing: 12) {
                 HStack {
-                    LabeledContent("playkit.ball.hits") { Text(verbatim: "\(stage.ball.hits) / \(stage.ball.goal)").monospacedDigit() }
+                    LabeledContent("playkit.ball.hits") { Text(verbatim: "\(stage.ball.hits) / \(stage.ball.goal)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(stage.ball.hits) \(stage.ball.goal)")) }
                     if stage.ball.limitSeconds > 0 {
                         LabeledContent("playkit.sensor.secondsLeft") { Text(verbatim: decimal(max(0, stage.ball.limitSeconds - stage.ball.elapsedSeconds))).monospacedDigit() }
                     }
@@ -144,11 +143,11 @@ import UIKit
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) {
                         Color(.secondarySystemBackground)
-                        Circle().fill(Color.accentColor)
-                            .frame(width: geometry.size.width * 26 / 300, height: geometry.size.width * 26 / 300)
-                            .position(x: geometry.size.width * stage.ball.x / 300, y: geometry.size.height * stage.ball.y / 420)
+                        Circle().fill(CYColor.brand)
+                            .frame(width: geometry.size.width * PlayKitBallRun.radius * 2 / PlayKitBallRun.width, height: geometry.size.width * PlayKitBallRun.radius * 2 / PlayKitBallRun.width)
+                            .position(x: geometry.size.width * stage.ball.x / PlayKitBallRun.width, y: geometry.size.height * stage.ball.y / PlayKitBallRun.height)
                     }.clipped()
-                }.aspectRatio(300.0 / 420.0, contentMode: .fit)
+                }.aspectRatio(PlayKitBallRun.width / PlayKitBallRun.height, contentMode: .fit)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Text("playkit.ball.board"))
                 Text("playkit.ball.instruction").cyText(.bodyCompact)
             }
@@ -181,7 +180,7 @@ import UIKit
                             .offset(y: -105).rotationEffect(.degrees(Double(mark) * 30))
                     }
                     Image(systemName: "location.north.fill").resizable().scaledToFit().frame(width: 60, height: 72)
-                        .foregroundStyle(stage.compass.aligned ? Color.green : Color.accentColor)
+                        .foregroundStyle(stage.compass.aligned ? Color.green : CYColor.brand)
                         .rotationEffect(.degrees(stage.compass.needleDegrees))
                         .opacity(stage.compass.heading == nil ? 0.25 : 1)
                         .animation(reduceMotion ? nil : .linear(duration: CYMotion.Duration.quick), value: stage.compass.needleDegrees)
@@ -223,6 +222,8 @@ import UIKit
     let kind: PlayKitScreenKind
     let provider: any PlayKitSensorProviding
     var phase = Phase.idle
+    /// MP `cy-play-calibrate`: when the calibration window opened, so the bar can fill over its length.
+    var calibrationStartedAt: Date?
     var issue: PlayKitSensorError?
     var isActive = true
     var attempt = UUID()
@@ -251,6 +252,8 @@ import UIKit
         let goal = segment["goal"].integer ?? 0
         return .init(goal: goal > 0 ? goal : 30, limitSeconds: segment["timed"].bool == true ? (segment["seconds"].double ?? 0) : 0)
     }
+    /// MP `calibrate-ms`: ballshake 1200, quiethold / shout 2000 (the Core runs wait the same windows).
+    var calibrationSeconds: TimeInterval { kind == .ballShake ? 1.2 : 2 }
     var sensorKind: PlayKitSensorKind { kind == .ballShake ? .acceleration : kind == .compass ? .heading : .soundPeak }
     var supported: Bool { provider.supported.contains(sensorKind) }
     var submitAction: String {
@@ -283,6 +286,13 @@ import UIKit
         self.revisionIdentity = revisionIdentity
         openStream(afterAcknowledgement: true); return true
     }
+    /// MP 提交本次撞击: a team ballshake run can be handed in before its goal or time is up.
+    func finishBallRun() {
+        guard kind == .ballShake, phase == .running else { return }
+        ball.finishNow(); phase = .measured
+    }
+    /// The compass START_CHALLENGE acknowledgement belongs to the open run: take its revision without restarting.
+    func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
         guard revisionIdentity != next else { return }
         interrupt(.interrupted); revisionIdentity = next
@@ -315,6 +325,7 @@ import UIKit
                     case .shout: self.shout.calibrate()
                     default: break
                     }
+                    self.calibrationStartedAt = Date()
                     self.phase = .calibrating
                 }
                 self.continuity = .init(kind: self.sensorKind, now: ProcessInfo.processInfo.systemUptime)
@@ -338,7 +349,8 @@ import UIKit
     }
     private func ingest(_ sample: PlayKitSensorSample) {
         switch sample {
-        case let .acceleration(x, y, _, timestamp) where kind == .ballShake:
+        case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
+            ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
             ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); phase = Phase(rawValue: ball.phase.rawValue) ?? .interrupted
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
             quiet.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: quiet.phase.rawValue) ?? .interrupted

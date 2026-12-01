@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Available Coop Activities"
+            "value": "Available co-op activities"
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity Director"
+            "value": "Activity director"
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Sessions Available"
+            "value": "No sessions available"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Missing Route or Session Info"
+            "value": "Route or session info is missing"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Club Management"
+            "value": "Open club management"
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select Replacement Action"
+            "value": "Choose a replacement action"
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Prologue"
+            "value": "Add prologue"
           }
         },
         "zh-Hans": {
@@ -758,7 +758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relax on Low HP"
+            "value": "Go easier at low health"
           }
         },
         "zh-Hans": {
@@ -774,7 +774,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Triggerable Outcomes"
+            "value": "Possible outcomes"
           }
         },
         "zh-Hans": {
@@ -790,7 +790,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Post-Scan Reply"
+            "value": "Reply after scanning"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready-to-Play Template"
+            "value": "Ready-to-play template"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join Code"
+            "value": "Enter join code"
           }
         },
         "zh-Hans": {
@@ -886,7 +886,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buy Ticket for This Session"
+            "value": "Buy a ticket for this session"
           }
         },
         "zh-Hans": {
@@ -902,7 +902,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save Image"
+            "value": "Save invite image"
           }
         },
         "zh-Hans": {

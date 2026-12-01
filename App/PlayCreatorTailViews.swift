@@ -139,7 +139,7 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
                     CYStatusChip(verbatim: tailText("guard.appealed"), tone: .info, systemImage: "checkmark.seal")
                         .accessibilityIdentifier("play.guard.appealed")
                 }
-                if let state = entry.result?.appealState { Text(verbatim: appealStateText(state)).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
+                if let state = entry.result?.appealState { tailSpokenText(appealStateText(state)).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
                 if let decision = entry.result?.decisionReason, !decision.isEmpty { Text(verbatim: decision).cyText(.caption) }
             } else {
                 Text("guard.unconfirmed", tableName: tailTable).accessibilityIdentifier("play.guard.unconfirmed")
@@ -196,6 +196,11 @@ func appealStateText(_ state: String) -> String {
     CreatorAuditTimeline.appealStates.contains(state) ? tailText("appeal.state." + state) : "—"
 }
 
+/// a11y-dt r3 run 58: a bare "—" is shown as is but spoken "Unknown" / "未知", never "dash".
+func tailSpokenText(_ value: String) -> Text {
+    value == "—" ? Text(verbatim: value).accessibilityLabel(Text("growth.unknownValue")) : Text(verbatim: value)
+}
+
 // MARK: - author audit record + appeal (subpackageA/pages/myproject)
 
 /// Row under a rejected or offline project card. Opens the audit record sheet.
@@ -228,7 +233,7 @@ func appealStateText(_ state: String) -> String {
             List {
                 if let flow { content(flow) }
                 else if service == nil { CYEmptyState(systemImage: "lock", "audit.unavailable", tableName: tailTable) }
-                else { CYLoadingStateView(rows: 2) }
+                else { CYLoadingStateView(rows: 2).listRowBackground(Color.clear) }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(Text("audit.title", tableName: tailTable))
@@ -269,7 +274,7 @@ func appealStateText(_ state: String) -> String {
         }
         Section {
             if let state = flow.appealState {
-                LabeledContent(tailText("audit.appeal")) { Text(verbatim: appealStateText(state)) }
+                LabeledContent(tailText("audit.appeal")) { tailSpokenText(appealStateText(state)) }
                     .accessibilityIdentifier("myProject.audit.appealState")
             }
             if let note = flow.note { Text(verbatim: noteText(note)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
@@ -295,7 +300,7 @@ func appealStateText(_ state: String) -> String {
                 .accessibilityIdentifier("myProject.audit.uploading")
         }
         if let problem = flow.imageProblem {
-            Text(verbatim: imageProblemText(problem)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            tailSpokenText(imageProblemText(problem)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("myProject.audit.imageError")
             Button(action: { flow.dismissImageProblem() }) {
                 Text("audit.attach.dismiss", tableName: tailTable)

@@ -153,15 +153,15 @@ struct CityLiveMapControls: View {
             HStack(spacing: CYSpacing.sm) {
                 if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
                 else { ProgressView().tint(palette.actionPrimaryFg) }
-                Text(verbatim: title).lineLimit(1)
+                Text(verbatim: title).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .cyText(.button)
-            .foregroundStyle(palette.actionPrimaryFg)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(palette.actionPrimaryBg, in: Capsule())
-            .contentShape(Capsule())
+            .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(palette.actionPrimaryBg)
         .accessibilityIdentifier(id)
     }
 
@@ -176,7 +176,7 @@ struct CityLiveMapControls: View {
             divider
             reading(RoamLiveCoveragePresentation(controller: owner).percentage.map { "\($0)%" } ?? "—", label: copy("地盘", "Turf"))
             divider
-            reading(distance, label: copy("公里", "km"))
+            reading(distance, label: usesMiles ? copy("英里", "mi") : copy("公里", "km"))
         }
         .padding(.vertical, CYSpacing.sm)
         .background {
@@ -201,9 +201,11 @@ struct CityLiveMapControls: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// i18n r1: miles where the locale is not metric (US English); Chinese and metric locales keep km.
+    private var usesMiles: Bool { !copy.chinese && locale.measurementSystem != .metric }
     private var distance: String {
         guard let meters = owner.record?.distanceMeters, meters.isFinite, meters >= 0 else { return "—" }
-        return (meters / 1000).formatted(.number.precision(.fractionLength(1)))
+        return (meters / (usesMiles ? 1609.344 : 1000)).formatted(.number.precision(.fractionLength(1)).locale(locale))
     }
 
     /// The live page's cadence: one pulse every 3 s while active, in the foreground or holding background location.

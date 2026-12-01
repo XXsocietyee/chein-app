@@ -3,10 +3,15 @@ import SwiftUI
 /// Shared by the normal Account creator section and synthetic entry-wiring recorder.
 struct OwnerDraftAccountLink: View {
     let browser: OwnerDraftBrowser?
+    /// Function audit P2-6 (MP-first): the MP has no content-draft page, and without a read approval this row only
+    /// ever opened 未配置. The row shows only when a browser is composed; `OwnerDraftDestination` keeps its
+    /// not-configured state for deep links.
     var body: some View {
-        NavigationLink { OwnerDraftDestination(browser: browser) } label: {
-            Label("ownerDraft.title", systemImage: "doc.on.doc")
-        }.accessibilityIdentifier("account.ownerDrafts")
+        if let browser {
+            NavigationLink { OwnerDraftDestination(browser: browser) } label: {
+                Label("ownerDraft.title", systemImage: "doc.on.doc")
+            }.accessibilityIdentifier("account.ownerDrafts")
+        }
     }
 }
 
@@ -53,16 +58,22 @@ struct OwnerDraftBrowserView: View {
             case .empty:
                 CYEmptyState(systemImage: "tray", "ownerDraft.empty", messageIdentifier: "ownerDraft.empty")
             case .failed, .invalidated:
-                OwnerDraftFailureView(issue: browser.issue)
+                // mp-states r3: the failure and its retry are one ContentUnavailableView.
                 if browser.phase != .invalidated {
-                    CYPillButton("action.retry", style: .secondary) { Task { await browser.load() } }.accessibilityIdentifier("ownerDraft.retry")
+                    OwnerDraftFailureView(issue: browser.issue, retry: { Task { await browser.load() } })
+                } else {
+                    OwnerDraftFailureView(issue: browser.issue)
                 }
             case .ready:
                 ForEach(browser.rows) { row in
                     Button { route = Route(id: row.id) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).cyText(.cardTitle)
-                            Text(verbatim: "#\(row.id)").font(.subheadline)
+                            if let name = row.displayName {
+                                Text(verbatim: name).cyText(.cardTitle).lineLimit(2)
+                                Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).font(.subheadline).foregroundStyle(.secondary)
+                            } else {
+                                Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).cyText(.cardTitle)
+                            }
                             OwnerDraftMetadata(summary: row)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.accessibilityIdentifier("ownerDraft.row.\(row.id)")
@@ -119,9 +130,10 @@ private struct OwnerDraftDetailView: View {
                 }.accessibilityIdentifier("ownerDraft.unsupported")
                 if let receipts = detail.installedReceipts { OwnerDraftReceiptSummaryView(summary: receipts) }
             } else if let issue = browser.detailIssue {
-                OwnerDraftFailureView(issue: issue)
                 if issue != .staleSession {
-                    Button("action.retry") { Task { await browser.restore(id: id) } }.accessibilityIdentifier("ownerDraft.detailRetry")
+                    OwnerDraftFailureView(issue: issue, retry: { Task { await browser.restore(id: id) } }, retryIdentifier: "ownerDraft.detailRetry")
+                } else {
+                    OwnerDraftFailureView(issue: issue)
                 }
             }
         }
@@ -134,9 +146,12 @@ private struct OwnerDraftDetailView: View {
 
 private struct OwnerDraftFailureView: View {
     let issue: ContentDraftIssue?
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var key: String {
         switch issue {
-        case .staleSession, .unauthorized: return "ownerDraft.stale"
+        case .unauthorized: return "ownerDraft.signIn.detail"
+        case .staleSession: return "ownerDraft.stale"
         case .disabled: return "ownerDraft.notConfigured.detail"
         case .forbidden: return "ownerDraft.forbidden"
         case .notFound: return "ownerDraft.notFound"
@@ -144,9 +159,26 @@ private struct OwnerDraftFailureView: View {
         default: return "ownerDraft.error"
         }
     }
+    var retry: (() -> Void)? = nil
+    var retryIdentifier = "ownerDraft.retry"
     var body: some View {
-        Text(LocalizedStringKey(key)).fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("ownerDraft.error")
+        ContentUnavailableView {
+            Label { Text(LocalizedStringKey(key)).accessibilityIdentifier("ownerDraft.error") } icon: { Image(systemName: "exclamationmark.triangle") }
+        } actions: { CYStateActions {
+            // k60-states #759 (F30 pattern): a 401 offers 登录 (sheet over the page, else the 我的 tab), never a
+            // 重试 that reloads into the same 401; no button when neither host exists.
+            if issue == .unauthorized {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("ownerDraft.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("ownerDraft.signIn")
+                }
+            } else if let retry {
+                Button("action.retry", action: retry)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier(retryIdentifier)
+            }
+        } }
     }
 }
 

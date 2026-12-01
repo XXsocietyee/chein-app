@@ -38,14 +38,14 @@ import UIKit
                     Label("media.stamp.cameraDenied.title", systemImage: "camera")
                 } description: {
                     Text("media.stamp.cameraDenied.message")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("roam.poi.location.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
-                }
+                } }
                 .accessibilityIdentifier("media.stamp.cameraDenied")
             } else {
                 form
@@ -55,12 +55,12 @@ import UIKit
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) { captureButton }
-        .sensoryFeedback(.success, trigger: createdStampID) { _, new in new != nil }
+        .sensoryFeedback(.success, trigger: createdStampID, condition: CYHapticTransition.isSet)
         .navigationDestination(item: $createdStampTarget) { target in
             if let album, target.isCurrent(reader: album.reader) {
                 RoamCreatedStampView(target: target, album: album)
             } else {
-                ContentUnavailableView("roam.createdStamp.changed", systemImage: "person.crop.circle.badge.exclamationmark")
+                RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed"))
             }
         }
         .cyFullScreenCover(isPresented: $showingCamera) {
@@ -79,6 +79,7 @@ import UIKit
         }
         // P-072: a created stamp is the seal's bounce in the form plus one arrival island (was a particle burst).
         .onChange(of: createdStampID) { _, id in if let id { announceCreatedStamp(id) } }
+        .onChange(of: createdStampID) { _, id in if id != nil { MotionR2Checklist.shared.mark(.stamp) } } // motion r2 R10
         .onAppear {
             coordinator?.changed = { revision += 1 }
             // SCAM-2: the MP page opens the viewfinder on arrival.
@@ -128,8 +129,12 @@ import UIKit
                     }
                     if case .created = coordinator.phase {
                         Label("scan.stamp.created", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(CYColor.successText)
                             .nativeR2BounceOnAppear()
+                        if NativeR2Flags.motion2 {
+                            // Motion r2 R1: the stamp presses onto the album page, the outline draws under it.
+                            MotionR2StampPress(imageData: coordinator.selection?.jpeg)
+                        }
                     }
                 } footer: {
                     if !pageContract.showsCreate {
@@ -150,7 +155,8 @@ import UIKit
                 Section {
                     CYScreenOfflineWriteBanner(routes: ["/api/roam/stamp/create"], session: offlineWriteSession.session)
                 }
-                if case .created(let stampID) = coordinator.phase, let exchange, pageContract.showsExchange {
+                // MP subpackageP3 stamp-camera: 存入集邮册 → 已入册 → album, no exchange; 投一张换一张 is the citystamp route only.
+                if showsCaption, case .created(let stampID) = coordinator.phase, let exchange, pageContract.showsExchange {
                     exchangeSection(stampID: stampID, exchange: exchange)
                 }
                 if case .created = coordinator.phase, let album {
@@ -190,8 +196,10 @@ import UIKit
                 Spacer(minLength: 8)
                 // Measured UTF-16 length from StampCameraPageReady; an over-limit caption shows its real count.
                 let units = StampCameraPageReady.captionUnits(captionText)
-                Text(verbatim: "\(units.phase == .ready ? units.text : String(captionText.utf16.count))/30")
+                let used: String = units.phase == .ready ? units.text : String(captionText.utf16.count)
+                Text(verbatim: used + "/30")
                     .monospacedDigit()
+                    .accessibilityLabel(Text("a11y.value.ofTotalText \(used) \("30")"))
                     .accessibilityIdentifier("media.stamp.caption.remaining")
             }
         }
@@ -204,11 +212,23 @@ import UIKit
         switch exchangePhase {
         case .done(let receipt):
             let slip = RoamStampSlip(receipt)
+            if slip.got, NativeR2Flags.motion2 {
+                // Motion r2 R6: a stamp received in exchange arrives as a gift box with stickers.
+                Section { MotionR2GiftBox(label: "motion2.gift.stamp") }
+            }
             if slip.got {
                 if let picture = slip.pictureURL, let url = NativeStampAlbumTile.safeURL(picture) {
                     Section {
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFit() } else { ProgressView() }
+                        CYAsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFit()
+                            } else if phase.error != nil {
+                                Image(systemName: "seal")
+                                    .font(.largeTitle)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ProgressView { Text("cy.state.loading") }
+                            }
                         }
                         .frame(maxWidth: .infinity, minHeight: 120)
                         .accessibilityLabel(Text("roam.experience.stampImage"))
@@ -218,7 +238,13 @@ import UIKit
                     LabeledContent("roamSub.w208.stamp.departure") { Text("roamSub.w208.stamp.defaultPlace") }
                     LabeledContent("roamSub.w208.stamp.serialLabel") { Text(verbatim: slip.serial).monospacedDigit() }
                     LabeledContent("roamSub.w208.stamp.leftBy") { Text("roamSub.w208.stamp.someone") }
-                    LabeledContent("roamSub.w208.stamp.leftAt") { Text(verbatim: slip.leftAt ?? "—").monospacedDigit() }
+                    LabeledContent("roamSub.w208.stamp.leftAt") {
+                        if let leftAt = slip.leftAt {
+                            Text(verbatim: LocaleDisplay.civil(leftAt, locale: locale)).monospacedDigit()
+                        } else {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        }
+                    }
                 }
                 Section("roamSub.w208.stamp.forYou") {
                     if let caption = slip.caption { Text(verbatim: caption) } else { Text("roamSub.w208.stamp.noCaption") }
@@ -407,9 +433,10 @@ import UIKit
         case .created: suffix = "created"
         case .unavailable: suffix = "unavailable"
         case .failed:
+            // G1-collect: the P3 stamp-camera route (no caption) uses its own MP copy (stamp-camera index.js:375, 407).
             switch coordinator?.failedStep {
-            case .upload?: suffix = "failed.upload"
-            case .create?: suffix = "failed.create"
+            case .upload?: suffix = showsCaption ? "failed.upload" : "p3.failed.upload"
+            case .create?: suffix = showsCaption ? "failed.create" : "p3.failed.create"
             case nil: suffix = "failed"
             }
         }

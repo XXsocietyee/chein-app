@@ -184,7 +184,8 @@ struct RoamAlbumReadOwner: Hashable {
                     switch StampAlbumErrorPresentation.resolve(error: error, hasStamps: !pager.stamps.isEmpty) {
                     case .denied: StampAlbumDeniedNotice()
                     case .retryContinuation: EmptyView() // rendered after the stamps, below
-                    case .signIn, .retryWholePage: RoamExperienceIssue(error: error, retry: read)
+                    // mp-states r3 (MP stamp-album wxml:29): 集邮册无法打开 · 重新载入.
+                    case .signIn, .retryWholePage: RoamExperienceIssue(error: error, retry: read, failureTitle: "stampAlbum.openFailed", retryTitle: "stampAlbum.reload")
                     }
                 }
                 if page.phase == .unknown && pager.stamps.isEmpty && pager.error == nil {
@@ -193,13 +194,17 @@ struct RoamAlbumReadOwner: Hashable {
                         .accessibilityIdentifier("roam.experience.album.unknown")
                 } else if pager.loaded && pager.stamps.isEmpty {
                     // B63: mini-program cy-empty 还没有邮票 + 打开集邮相机, no extra line.
-                    CYEmptyState(systemImage: "rectangle.stack", "roam.experience.albumEmpty")
-                        .accessibilityIdentifier("roam.experience.album.empty")
-                    if allowsCapture {
-                        NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                            .buttonStyle(.cyDomainPrimary(fullWidth: false)).frame(maxWidth: .infinity).frame(minHeight: 44)
-                            .accessibilityIdentifier("roam.experience.album.openCamera")
+                    // mp-states r3: the CTA sits inside the one empty state (system ContentUnavailableView), as the MP cy-empty cta.
+                    ContentUnavailableView {
+                        Label("roam.experience.albumEmpty", systemImage: "rectangle.stack")
+                    } actions: {
+                        if allowsCapture {
+                            NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .accessibilityIdentifier("roam.experience.album.openCamera")
+                        }
                     }
+                    .accessibilityIdentifier("roam.experience.album.empty")
                 }
                 LazyVGrid(columns: collage ? Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 4)
                                            : CYCollectionGrid.columns(accessibility: dynamicTypeSize.isAccessibilitySize),
@@ -214,14 +219,14 @@ struct RoamAlbumReadOwner: Hashable {
                                     // SALBUM-3 (MP stamp-album wxml:18-23): image-only stamps, 4 across, tilted up to ±12°.
                                     // The push keeps the hero zoom, the native form of the MP fly-to-centre.
                                     RoamStampCollageTile(stamp: stamp, offline: reader.isOfflineExample, allowsRemoteImages: allowsRemoteImages)
-                                        .modifier(RoamStampPerforatedTile(seed: stamp.id, enabled: true, maxTilt: 12))
+                                        // N-ALBUM (r10): plain grid tiles, no tilt.
+                                        .modifier(RoamStampPerforatedTile(seed: stamp.id, enabled: true, maxTilt: 0))
                                         .accessibilityLabel(Text("stampAlbum.openStamp \(index + 1)"))
                                 } else {
                                     RoamStampCard(stamp: stamp, offline: reader.isOfflineExample, allowsRemoteImages: allowsRemoteImages, kit: true)
-                                        .modifier(RoamStampPerforatedTile(seed: stamp.id, enabled: hosted))
+                                        .modifier(RoamStampPerforatedTile(seed: stamp.id, enabled: hosted, maxTilt: 0))
                                 }
                             }
-                                .cyFoilSheen()
                                 .cyNewPulse(CYAlbumRecency.isNew(stamp.createTime), text: Text(verbatim: ChannelCopy.text("新", "New", locale: locale)))
                                 .cyHeroSource(stamp.id, in: hero)
                         }.buttonStyle(QuestifyCardButtonStyle()).accessibilityIdentifier("roam.experience.album.stamp")
@@ -232,37 +237,27 @@ struct RoamAlbumReadOwner: Hashable {
                     StampAlbumContinuationRetry(retry: read)
                 }
                 if presentation.loading {
-                    CYSkeleton().accessibilityLabel(Text(pager.stamps.isEmpty ? "roam.loading" : "stampAlbum.loadingNext"))
+                    CYSkeleton(label: pager.stamps.isEmpty ? "roam.loading" : "stampAlbum.loadingNext")
                 }
-                if pager.hasMore && !presentation.loading && pager.loaded {
-                    Button("roam.experience.loadMore", action: read)
-                        .buttonStyle(CYPillButtonStyle(style: .secondary))
+                if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
+                    CYLoadMoreRow("roam.experience.loadMore", action: read)
                         .accessibilityIdentifier("roam.experience.album.more")
                 }
                 } else { RoamStampReadOnlyUnavailable() }
             }.padding()
         }.cyDomainPageBackground()
             .cyAlbumChildTitle("roam.experience.album")
-            .overlay(alignment: .bottomTrailing) {
-                // B62 al-fab: the camera is a round + once the album has stamps (the empty state has its own CTA).
-                if hosted, allowsCapture, canShowAlbum, (pager.total ?? pager.stamps.count) > 0 {
-                    NavigationLink { captureDestination } label: {
-                        // SALBUM-7 (MP wxss:31-35): a 52 pt round button with a drop shadow and a press state.
-                        Image(systemName: "plus").cyText(.sectionTitle, weight: .semibold).foregroundStyle(palette.actionPrimaryFg)
-                            .frame(width: 52, height: 52).background(palette.actionPrimaryBg, in: Circle())
-                            .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                    }
-                    .buttonStyle(.cyPressable)
-                    .accessibilityLabel(Text("stampAlbum.openCamera"))
-                    .accessibilityIdentifier("roam.experience.album.fab")
-                    .padding(CYSpacing.xl)
-                }
-            }
             .cyHideTabBar()
             .toolbar {
                 if allowsCapture, !hosted {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink { captureDestination } label: { Label("media.stamp.title", systemImage: "camera") }
+                    }
+                } else if hosted, allowsCapture, canShowAlbum, (pager.total ?? pager.stamps.count) > 0 {
+                    // N-ALBUM (r10): the camera is a toolbar item, not a floating shadowed + (MP stamp-album al-fab).
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
+                            .accessibilityIdentifier("roam.experience.album.fab")
                     }
                 }
             }
@@ -313,7 +308,7 @@ private struct RoamStampCollageTile: View {
             .aspectRatio(0.8, contentMode: .fit)
             .overlay {
                 if !offline, allowsRemoteImages, let url = QuestifyCardArtwork.safeURL(stamp.picUrl) {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { palette.bgRaised }
                     }
                 } else {
@@ -346,14 +341,21 @@ private struct RoamStampAlbumCover: View {
     let loaded: Bool
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var sentence: String {
         if let total, total > 0 { return ChannelCopy.text("已集齐 \(total) 枚城市印章", "\(total) city stamps collected", locale: locale) }
         if loaded { return ChannelCopy.text("还没有印章，去城市里盖第一枚吧", "No stamps yet. Go collect the first one.", locale: locale) }
         return ChannelCopy.text("正在翻开集章册", "Opening the album", locale: locale)
     }
     var body: some View {
-        HStack(alignment: .center, spacing: CYSpacing.lg) {
+        // a11y-dt r3: at accessibility sizes the ring sits above the title so the display title keeps the full width;
+        // the ring is VoiceOver-hidden because the sentence below already says the same thing.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.lg))
+        layout {
             CYAlbumProgressRing(value: total ?? 0, total: total, size: 88, accessibilityLabel: Text(verbatim: sentence))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text("roam.experience.album")
                     .cyText(.display).foregroundStyle(palette.textPrimary)
@@ -401,7 +403,7 @@ private struct RoamStampAlbumPage: View {
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     private var number: String { String(format: "NO. %04d", stamp.id % 10000) }
-    private var day: String? { stamp.createTime.map { String($0.prefix(10)) } }
+    private var day: String? { stamp.createTime.map { LocaleDisplay.civil(String($0.prefix(10)), locale: locale) } }
     var body: some View {
         CYFlipCard(flipped: $flipped, flipActionTitle: Text(verbatim: ChannelCopy.text("翻面", "Flip", locale: locale))) {
             front
@@ -433,7 +435,6 @@ private struct RoamStampAlbumPage: View {
             }
             .padding(CYSpacing.lg)
         }
-        .cyFoilSheen(trigger: flipped ? 0 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: ChannelCopy.text("双击翻面查看详情", "Double-tap to flip for details", locale: locale)))
     }
@@ -460,6 +461,7 @@ private struct RoamStampAlbumPage: View {
 }
 
 struct RoamStampCard: View {
+    @Environment(\.locale) private var locale
     let stamp: RoamAlbumStamp
     let offline: Bool
     var allowsRemoteImages = true
@@ -482,7 +484,7 @@ struct RoamStampCard: View {
                 Text(verbatim: caption).cyText(.bodyMedium).foregroundStyle(palette.textPrimary).lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.leading)
             }
             Text(verbatim: String(format: "NO. %04d", stamp.id % 10000)).cyText(.caption).monospaced().foregroundStyle(palette.textTertiary)
-            if let date = stamp.createTime { Text(verbatim: String(date.prefix(10))).cyText(.meta).foregroundStyle(palette.textSecondary) }
+            if let date = stamp.createTime { Text(verbatim: LocaleDisplay.civil(String(date.prefix(10)), locale: locale)).cyText(.meta).foregroundStyle(palette.textSecondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(CYSpacing.md)
         .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
@@ -503,16 +505,16 @@ struct RoamStampCard: View {
                 }
                 if offline {
                     ZStack {
-                        if kit { CYCoverArt(seed: String(stamp.id), symbol: "building.2.crop.circle.fill", cornerRadius: 12) }
+                        if kit { CYCoverArt(seed: String(stamp.id), symbol: "building.2.crop.circle.fill", cornerRadius: CYRadius.card) }
                         else {
-                            RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.13))
-                            Image(systemName: "building.2.crop.circle").font(.largeTitle).imageScale(.large).foregroundStyle(Color.accentColor)
+                            RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.13))
+                            Image(systemName: "building.2.crop.circle").font(.largeTitle).imageScale(.large).foregroundStyle(CYColor.brand)
                         }
                     }.frame(height: 140).accessibilityLabel(Text("roam.experience.sampleArt"))
                 } else if allowsRemoteImages { RoamStampImage(source: stamp.picUrl) }
                 else { Label("roam.experience.imageUnavailable", systemImage: "photo") }
                 if let caption = stamp.caption, !caption.isEmpty { Text(verbatim: caption).cyText(.sectionTitle).multilineTextAlignment(.leading) }
-                if let date = stamp.createTime { Text(verbatim: date.replacingOccurrences(of: "T", with: " ")).cyText(.meta).foregroundStyle(.secondary) }
+                if let date = stamp.createTime { Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale)).cyText(.meta).foregroundStyle(.secondary) }
             }
         }
     }
@@ -521,10 +523,10 @@ private struct RoamStampImage: View {
     let source: String
     var body: some View {
         if let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else if phase.error != nil { Label("roam.experience.imageUnavailable", systemImage: "photo.badge.exclamationmark") }
-                else { ProgressView("roam.loading") }
+                else { CYColor.skeletonBase }
             }.frame(maxWidth: .infinity, minHeight: 100, maxHeight: 240).accessibilityLabel(Text("roam.experience.stampImage"))
         } else { Label("roam.experience.imageUnavailable", systemImage: "photo") }
     }
@@ -535,15 +537,43 @@ private struct RoamStampImage: View {
     var readOnlyScope: RoamStampAlbumReadOnlyScope? = nil
     var allowsRemoteImages = true
     var canShowStamp: Bool { readOnlyScope?.isCurrent ?? true }
+    @Environment(\.locale) private var locale
+    /// N-ALBUM (r10): the stamp detail as an inset-grouped List: an image row, then LabeledContent
+    /// (MP subpackageP3/stamp-album/index/index.wxml detail: photo, caption, number, date). No flip, foil or gradient.
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if canShowStamp {
-                    RoamExperienceNotice(offline: offline)
-                    RoamStampCard(stamp: stamp, offline: offline, allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true))
-                } else { RoamStampReadOnlyUnavailable() }
-            }.padding()
-        }.cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
+        List {
+            if canShowStamp {
+                RoamExperienceNotice(offline: offline)
+                Section {
+                    if offline {
+                        // Sweep 22:20 (P24): the same bundled MP photo as the album tile.
+                        NativeStampAlbumTile.offlineArt(for: stamp.id, fill: false)
+                            .clipShape(.rect(cornerRadius: CYRadius.card))
+                            .frame(maxWidth: .infinity, minHeight: 140)
+                            .accessibilityLabel(Text("roam.experience.sampleArt"))
+                    } else if allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true) {
+                        RoamStampImage(source: stamp.picUrl)
+                            .motionR2Tilt() // motion r2 R13: the stamp turns with the phone
+                    } else {
+                        Label("roam.experience.imageUnavailable", systemImage: "photo")
+                    }
+                    if let caption = stamp.caption, !caption.isEmpty {
+                        Text(verbatim: caption).font(.headline).multilineTextAlignment(.leading)
+                    }
+                    LabeledContent {
+                        Text(verbatim: String(format: "NO. %04d", stamp.id % 10000)).monospacedDigit()
+                    } label: {
+                        Label("roam.experience.cityStamp", systemImage: "envelope.badge")
+                    }
+                    if let date = stamp.createTime {
+                        // Same locale date as the album card (was the raw server "2026-11-01 10:30:00" string).
+                        Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale)).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            } else { RoamStampReadOnlyUnavailable() }
+        }
+        .listStyle(.insetGrouped)
+        .cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
         .cyDomainScreen(.player)
     }
 }
@@ -565,9 +595,9 @@ struct RoamCityStampDraftView: View {
                             .lineLimit(2...5).textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("roam.experience.stamp.caption")
                         LabeledContent("roam.experience.remaining", value: String(draft.remaining)).cyText(.meta).monospacedDigit()
-                        if !draft.canReview { Label("roam.experience.captionLimit", systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+                        if !draft.canReview { Label("roam.experience.captionLimit", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
                         Button("roam.experience.previewDraft") { withAnimation(reduceMotion ? nil : QuestifyMotion.content) { review = true } }
-                            .buttonStyle(.questifyPrimary).disabled(!draft.canReview)
+                            .buttonStyle(.borderedProminent).disabled(!draft.canReview)
                             .accessibilityIdentifier("roam.experience.stamp.preview")
                         if review {
                             Divider()
@@ -670,7 +700,7 @@ private struct RoamStampReadOnlyUnavailable: View {
                     .background { RoamAlbumMetadataLifetime(scope: scope).id(scope.id) }
             } else if reader.identity == nil {
                 RoamExperienceIssue(error: APIError.unauthorized)
-            } else { ProgressView("roam.loading") }
+            } else { CYSkeleton(variant: .card, label: "roam.stamps.loading") }
         }
         .onAppear { mounted = true; attachIfVisible() }
         .onDisappear { mounted = false }

@@ -18,6 +18,9 @@ struct DiscoveryTemplateBrowserView: View {
     let publishDestination: (() -> AnyView)?
     /// Round 4 (MP template/index.wxml:16 `tpl-bell` → `subpackageB/pages/im/list/index`): the bell opens the IM inbox.
     let inboxDestination: (() -> AnyView)?
+    /// mp-r3-publish: the shelf is the 发布 tab itself (MP `pages/template/index` is a tab page), so it takes the
+    /// large root title instead of the pushed inline 模板 title.
+    let isTabRoot: Bool
     @State private var tab = Shelf.topics
     @State private var topicTag: String?
     @State private var gameTag: String?
@@ -25,15 +28,23 @@ struct DiscoveryTemplateBrowserView: View {
     @StateObject private var topics = PublicTemplateCatalogVisitOwner()
     @State private var topicSelection: PublicTemplateCatalogSelection?
     @StateObject private var shelfGames = DiscoveryLoader<[DiscoveryPlayTemplate]>()
-    @StateObject private var home = DiscoveryLoader<DiscoveryTemplateHome>()
     @State private var toastMessage: String?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private enum Shelf: String, CaseIterable { case topics, games }
 
+    /// MP shelf/index.js `shelfNoun` (1121 N6): players see 主题 / 玩法; the merchant creator view keeps 主题模板 / 玩法模板.
+    private var isPlayerShelf: Bool { templateTabScope == .consumer }
+    private var emptyTopicsKey: LocalizedStringKey { isPlayerShelf ? "discovery.player.emptyTopics" : "discovery.emptyTopics" }
+    private var emptyGamesKey: LocalizedStringKey { isPlayerShelf ? "discovery.player.emptyGames" : "discovery.emptyGames" }
+    private var topicsFailedKey: LocalizedStringKey { isPlayerShelf ? "discovery.player.topicsFailed" : "discovery.topicsFailed" }
+    private var gamesFailedKey: LocalizedStringKey { isPlayerShelf ? "discovery.player.gamesFailed" : "discovery.gamesFailed" }
+
     /// `searchDestination` stays so existing callers still compile. MP `goSearch` has one entrance, so this shelf
     /// does not open that closure as a second screen.
-    init(reader: any DiscoveryReading, authoringFactory: ((DiscoveryPlayTemplate) -> TemplateAuthoringCoordinator)? = nil, authoringRevision: UInt64 = 0, imageReader: (any RetainedPublicImageReading)? = nil, authoringCompletion: TemplateAuthoringCompletionContext? = nil, templateTabScope: TemplateTabScope = .consumer, merchantAccessError: Bool = false, onRetryMerchantAccess: (() -> Void)? = nil, publishDestination: (() -> AnyView)? = nil, startOnGames: Bool = false, searchDestination _: (() -> AnyView)? = nil, inboxDestination: (() -> AnyView)? = nil) {
+    init(reader: any DiscoveryReading, authoringFactory: ((DiscoveryPlayTemplate) -> TemplateAuthoringCoordinator)? = nil, authoringRevision: UInt64 = 0, imageReader: (any RetainedPublicImageReading)? = nil, authoringCompletion: TemplateAuthoringCompletionContext? = nil, templateTabScope: TemplateTabScope = .consumer, merchantAccessError: Bool = false, onRetryMerchantAccess: (() -> Void)? = nil, publishDestination: (() -> AnyView)? = nil, startOnGames: Bool = false, searchDestination _: (() -> AnyView)? = nil, inboxDestination: (() -> AnyView)? = nil, isTabRoot: Bool = false) {
+        self.isTabRoot = isTabRoot
         _tab = State(initialValue: startOnGames ? .games : .topics)
         self.inboxDestination = inboxDestination
         self.publishDestination = publishDestination
@@ -54,11 +65,9 @@ struct DiscoveryTemplateBrowserView: View {
                     Text("auth.notConfigured")
                 }
             } else {
+                // mp-r3-publish: MP template/index.wxml order — merchant access note, then tpl-shelf (主题/玩法 tabs
+                // and search, featured rail, tags, shelves). The shelf has no presets block, so none is shown here.
                 List {
-                    Section {
-                        GameplayPresetSection(canDraft: !templateTabScope.isStaffReadOnly)
-                    }
-                    .pageTemplateReadingOrder(10)
                     if merchantAccessError || (templateTabScope == .merchant(canManageProjects: nil) && onRetryMerchantAccess != nil) {
                         Section {
                             if let onRetryMerchantAccess {
@@ -66,7 +75,7 @@ struct DiscoveryTemplateBrowserView: View {
                                     Label {
                                         Text("discovery.templateTab.accessRetry")
                                     } icon: {
-                                        Image(systemName: "arrow.clockwise").foregroundStyle(.orange)
+                                        Image(systemName: "arrow.clockwise").foregroundStyle(CYColor.warningText)
                                     }
                                 }
                                 .accessibilityIdentifier("discovery.templateTab.retryAccess")
@@ -74,7 +83,7 @@ struct DiscoveryTemplateBrowserView: View {
                                 Label {
                                     Text("discovery.templateTab.accessRetry")
                                 } icon: {
-                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)
                                 }
                                 .accessibilityIdentifier("discovery.templateTab.retryAccess")
                             }
@@ -87,44 +96,52 @@ struct DiscoveryTemplateBrowserView: View {
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("discovery.templateTab.staffReadOnly")
                             } icon: {
-                                Image(systemName: "lock.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                                Image(systemName: "lock.fill").foregroundStyle(CYColor.warningText).accessibilityHidden(true)
                             }
                             .accessibilityAddTraits(.isStaticText)
                         }
                         .pageTemplateReadingOrder(40)
                     }
                     Section {
+                        // MP shelf `sh-top`: the 主题 / 玩法 tabs first, the search pill after them.
+                        Picker("discovery.shelf", selection: $tab) {
+                            Text("discovery.topics").tag(Shelf.topics)
+                            Text("discovery.games").tag(Shelf.games)
+                        }.cyAdaptiveSegmented().accessibilityIdentifier("discovery.shelf")
+                            .pageTemplateReadingOrder(30)
                         // MP pages/template/index.js goSearch → /pages/search2/index. One entrance, both shelves.
-                        NavigationLink { templateShelfSearch } label: {
+                        NavigationLink { templateShelfSearch.cyPushedChrome() } label: {
                             Label {
-                                Text("discovery.searchAll")
+                                if isPlayerShelf { Text("discovery.player.searchAll") } else { Text("discovery.searchAll") }
                             } icon: {
                                 Image(systemName: "magnifyingglass")
                             }
                         }
                         .accessibilityIdentifier("discovery.globalSearch")
                         .pageTemplateReadingOrder(35)
-                        Picker("discovery.shelf", selection: $tab) {
-                            Text("discovery.topics").tag(Shelf.topics)
-                            Text("discovery.games").tag(Shelf.games)
-                        }.pickerStyle(.segmented).accessibilityIdentifier("discovery.shelf")
-                            .pageTemplateReadingOrder(30)
                     }
                     if tab == .topics { topicShelf }
                     else { gameShelf }
                 }
                 .listStyle(.insetGrouped)
                 .refreshable { await reloadCurrent() }
+                // Next-round item 2: the 主题 / 玩法 segment and the shelf tag chips give the selection haptic (CYHaptics map).
+                .cyHaptic(.selection, trigger: tab)
+                .cyHaptic(.selection, trigger: topicTag)
+                .cyHaptic(.selection, trigger: gameTag)
             }
         }
-        .cyPageTitle("discovery.templateTab.title") // PC-A-2-3: pushed / sheet-hosted page, inline title
+        // K40 (P1-26 / H-10): a session shelf, including one hosted in a sheet, pushes the copied draft into the editor.
+        .modifier(SessionShelfTopicEditor(reader: reader))
+        // PC-A-2-3: pushed / sheet-hosted page, inline title; the 发布 tab root takes the large root title.
+        .modifier(DiscoveryTemplateShelfTitle(isTabRoot: isTabRoot))
         .cyToast(verbatimMessage: $toastMessage)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 // R7-PC-A2-8 MP-first: pages/template/index.wxml:39 shows the 发布 + only when
                 // `isMerchant && canManageMerchantProjects`; players never see it.
                 if let publishDestination, templateTabScope == .merchant(canManageProjects: true) {
-                    NavigationLink { publishDestination() } label: {
+                    NavigationLink { publishDestination().cyPushedChrome() } label: {
                         Label("discovery.templateTab.publish", systemImage: "plus")
                     }.pageTemplateControl(label: Text("discovery.templateTab.publish"), traits: .isButton)
                         .accessibilityIdentifier("discovery.templateTab.publish")
@@ -132,17 +149,13 @@ struct DiscoveryTemplateBrowserView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 if let inboxDestination {
-                    NavigationLink { inboxDestination() } label: {
+                    NavigationLink { inboxDestination().cyPushedChrome() } label: {
                         Label("discovery.templateTab.inbox", systemImage: "bell")
                     }
                     .accessibilityLabel(Text("discovery.templateTab.inbox"))
                     .accessibilityIdentifier("discovery.templateTab.inbox")
                 }
             }
-        }
-        .task {
-            guard reader.isConfigured, home.value == nil else { return }
-            await loadHome()
         }
         .task(id: tab) {
             guard reader.isConfigured, tab == .games, shelfGames.value == nil else { return }
@@ -217,39 +230,37 @@ struct DiscoveryTemplateBrowserView: View {
             title
         }
         .pageTemplateControl(label: title, traits: selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityValue(title)
-        .accessibilityHint(title)
     }
 
+    /// MP shelf/index.wxml topic block: skeleton / error / empty replace the whole shelf; otherwise the 精选 rail,
+    /// then the tag row, then what the tag picks (标签只换标签下方内容 — the rail stays when a tag is chosen).
     @ViewBuilder private var topicShelf: some View {
-        Section {
-            shelfChipRow(SearchDiscoveryFilterParity.topicTags(in: topics.value ?? [], selected: topicTag), field: "shelf.topic") { topicTag = $0 }
-        }
-        .pageTemplateReadingOrder(20)
         if let error = topics.error {
-            Section { shelfIssue(error, failedTitle: "discovery.topicsFailed") { Task { await loadTopics() } } }
+            Section { shelfIssue(error, failedTitle: topicsFailedKey) { Task { await loadTopics() } } }
         }
         if topics.isLoading {
             Section { DiscoveryTemplateSyncingRow(hasLoadedRows: topics.value != nil) }
         }
         if let rows = topics.value {
-            if rows.isEmpty {
+            let catalog = SearchDiscoveryFilterParity.visibleTopics(rows)
+            if catalog.isEmpty {
                 Section { emptyTopics }
             } else {
-                let catalog = SearchDiscoveryFilterParity.visibleTopics(rows)
                 let tags = SearchDiscoveryFilterParity.topicTags(in: catalog, selected: topicTag)
                 let shown = SearchDiscoveryFilterParity.topics(catalog, matching: tags.selection)
-                if catalog.isEmpty {
-                    Section { emptyTopics }
-                } else if shown.isEmpty {
+                // R7-PC-A2-3 topic half (MP shelf/index.js:309 `buildTopics`): 精选 rail in FEATURED_TOPICS order.
+                let featured = TemplateShelfArt.featuredTopics(catalog)
+                if !featured.isEmpty { featuredTopicRail(featured) }
+                Section {
+                    shelfChipRow(SearchDiscoveryFilterParity.topicTags(in: rows, selected: topicTag), field: "shelf.topic") { topicTag = $0 }
+                }
+                .pageTemplateReadingOrder(20)
+                if shown.isEmpty {
                     Section { ContentUnavailableView("discovery.noResults", systemImage: "magnifyingglass") }
                 } else if let selection = tags.selection, let tag = tags.row.first(where: { $0.key == selection }) ?? tags.groups.flatMap(\.tags).first(where: { $0.key == selection }) {
                     topicSection("discovery.topics", rows: shown, hero: true, verbatimTitle: locale.pick(tag.zh, tag.en))
                 } else {
-                    // R7-PC-A2-3 topic half (MP shelf/index.js:309 `buildTopics`): 精选 rail in FEATURED_TOPICS order,
-                    // then 全部主题, then the TOPIC_SHELVES rows that have content.
-                    let featured = TemplateShelfArt.featuredTopics(shown)
-                    if !featured.isEmpty { featuredTopicRail(featured) }
+                    // Then 全部主题, then the TOPIC_SHELVES rows that have content.
                     topicSection("discovery.shelf.allTopics", rows: shown)
                     topicSection("discovery.shelf.withinTwoHours", rows: shown.filter { ($0.totalTime ?? 0) > 0 && ($0.totalTime ?? 0) <= 7200 }, shelfKey: "shelf2h")
                     topicSection("discovery.shelf.scifi", rows: SearchDiscoveryFilterParity.topics(shown, matching: "scifi"), shelfKey: "shelfScifi")
@@ -262,7 +273,7 @@ struct DiscoveryTemplateBrowserView: View {
 
     private var emptyTopics: some View {
         ContentUnavailableView {
-            Label("discovery.emptyTopics", systemImage: "map")
+            Label(emptyTopicsKey, systemImage: "map")
         } description: {
             EmptyView()
         } actions: {
@@ -277,64 +288,63 @@ struct DiscoveryTemplateBrowserView: View {
             : SearchDiscoveryFilterParity.gameTags(in: shelfGames.value ?? [], selected: gameTag).groups
     }
 
+    /// MP shelf/index.wxml game block: skeleton / error / empty, else the FEATURED_GAMES rail, the tag row, then
+    /// one shelf per GROUPS entry (or the picked tag's games). All of it comes from the paged `api/template/list`.
     @ViewBuilder private var gameShelf: some View {
-        Section {
-            shelfChipRow(SearchDiscoveryFilterParity.gameTags(in: shelfGames.value ?? [], selected: gameTag), field: "shelf.game") { gameTag = $0 }
-            if gameTag != nil {
-                Button("discovery.clearFilters") {
-                    gameTag = nil
-                }
-                .accessibilityLabel(Text("discovery.clearFilters"))
-                .accessibilityValue(Text(verbatim: clearFilterSpoken))
-                .accessibilityHint(Text("discovery.clearFilters"))
-            }
-        }
-        .pageTemplateReadingOrder(20)
         if let error = shelfGames.error, shelfGames.value == nil {
-            Section { DiscoveryErrorView(error: error) { Task { await loadShelfGames() } } }
-        }
-        if let selection = SearchDiscoveryFilterParity.gameTags(in: shelfGames.value ?? [], selected: gameTag).selection {
-            if shelfGames.isLoading, shelfGames.value == nil { Section { loadingRow } }
-            if let rows = shelfGames.value {
-                let shown = SearchDiscoveryFilterParity.games(rows, matching: selection)
-                if shown.isEmpty { Section { ContentUnavailableView("discovery.noResults", systemImage: "magnifyingglass") } }
-                else if let tag = shelfTag(SearchDiscoveryFilterParity.gameTags(in: rows, selected: selection), key: selection) {
-                    gameSection("discovery.searchResults", rows: shown, verbatimTitle: locale.pick(tag.zh, tag.en))
-                } else { gameSection("discovery.searchResults", rows: shown) }
-            }
-        } else if let rows = shelfGames.value, !SearchDiscoveryFilterParity.shelfGames(rows).isEmpty {
-            // R7-PC-A2-3 / A2-6 (MP shelf/index.js:340 `buildGames`): the default 玩法 view is built from the paged
-            // `api/template/list` rows: the FEATURED_GAMES paging rail, then one shelf per GROUPS entry.
+            Section { shelfIssue(error, failedTitle: gamesFailedKey) { Task { await loadShelfGames() } } }
+        } else if let rows = shelfGames.value {
             let shelf = SearchDiscoveryFilterParity.shelfGames(rows)
-            let featured = TemplateShelfArt.featuredGameTitles.compactMap { title in
-                shelf.first { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) == title }
+            if shelf.isEmpty {
+                Section { emptyGames }
+            } else {
+                // R7-PC-A2-3 / A2-6 (MP shelf/index.js:340 `buildGames`).
+                let featured = TemplateShelfArt.featuredGameTitles.compactMap { title in
+                    shelf.first { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) == title }
+                }
+                if !featured.isEmpty { featuredGameRail(featured) }
+                Section {
+                    shelfChipRow(SearchDiscoveryFilterParity.gameTags(in: rows, selected: gameTag), field: "shelf.game") { gameTag = $0 }
+                    if gameTag != nil {
+                        Button("discovery.clearFilters") {
+                            gameTag = nil
+                        }
+                        .accessibilityLabel(Text("discovery.clearFilters"))
+                        .accessibilityValue(Text(verbatim: clearFilterSpoken))
+                    }
+                }
+                .pageTemplateReadingOrder(20)
+                if let selection = SearchDiscoveryFilterParity.gameTags(in: rows, selected: gameTag).selection {
+                    let shown = SearchDiscoveryFilterParity.games(rows, matching: selection)
+                    if shown.isEmpty { Section { ContentUnavailableView("discovery.noResults", systemImage: "magnifyingglass") } }
+                    else if let tag = shelfTag(SearchDiscoveryFilterParity.gameTags(in: rows, selected: selection), key: selection) {
+                        gameSection("discovery.searchResults", rows: shown, verbatimTitle: locale.pick(tag.zh, tag.en))
+                    } else { gameSection("discovery.searchResults", rows: shown) }
+                } else {
+                    gameSection("discovery.shelf.group.shop", rows: SearchDiscoveryFilterParity.games(rows, matching: "shop"))
+                    gameSection("discovery.shelf.group.team", rows: SearchDiscoveryFilterParity.games(rows, matching: "team"))
+                    gameSection("discovery.shelf.group.city", rows: SearchDiscoveryFilterParity.games(rows, matching: "city"))
+                }
             }
-            if !featured.isEmpty { featuredGameRail(featured) }
-            gameSection("discovery.shelf.group.shop", rows: SearchDiscoveryFilterParity.games(rows, matching: "shop"))
-            gameSection("discovery.shelf.group.team", rows: SearchDiscoveryFilterParity.games(rows, matching: "team"))
-            gameSection("discovery.shelf.group.city", rows: SearchDiscoveryFilterParity.games(rows, matching: "city"))
-        } else if shelfGames.isLoading, shelfGames.value == nil {
-            Section { loadingRow }
         } else {
-            if home.isLoading { Section { loadingRow } }
-            if let error = home.error {
-                Section { shelfIssue(error, failedTitle: "discovery.gamesFailed") { Task { await loadHome() } } }
-            }
-            if let value = home.value {
-                if value.isEmpty { Section { ContentUnavailableView("discovery.emptyGames", systemImage: "sparkles.rectangle.stack") } }
-                gameSection("discovery.featured", rows: value.banner, hero: true)
-                gameSection("discovery.latest", rows: value.latest)
-                gameSection("discovery.recommended", rows: value.recommended)
-                gameSection("discovery.mustPlay", rows: value.mustPlay)
-                gameSection("discovery.hot", rows: value.hot)
-            }
+            Section { loadingRow }
+        }
+    }
+
+    private var emptyGames: some View {
+        ContentUnavailableView {
+            Label(emptyGamesKey, systemImage: "sparkles.rectangle.stack")
+        } description: {
+            EmptyView()
+        } actions: {
+            DiscoveryTemplateEmptyRefresh { Task { await loadShelfGames() } }
         }
     }
 
     private var loadingRow: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityLabel(Text("discovery.loading"))
+        CYSkeleton(variant: .card, label: "discovery.loading")
+            .accessibilityIdentifier("discovery.games.loading")
+            .listRowBackground(Color.clear)
     }
 
     /// R7-PC-A2-4: MP `openTopic` — a preview-only row says 暂未开放 instead of opening.
@@ -355,9 +365,10 @@ struct DiscoveryTemplateBrowserView: View {
             TabView {
                 ForEach(rows, id: \.id) { item in
                     Button { openTopic(item) } label: {
+                        // MP shelf `lc__cap` (shelf/index.wxml:27-31): 城市定向 / 自由探索, the name, then the decorateTopic meta.
                         DiscoveryShelfFeatureTile(art: TemplateShelfArt.topicCover(item.name), imageSource: item.imgUrl,
                                                   title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
-                                                  meta: item.subtitle)
+                                                  meta: topicMeta(item), eyebrow: topicType(item))
                     }
                     .buttonStyle(.plain)
                     .allowsHitTesting(topics.canOpen(reader: reader))
@@ -368,11 +379,10 @@ struct DiscoveryTemplateBrowserView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-            .aspectRatio(16.0 / 13.0, contentMode: .fit)
+            // a11y-dt r3: taller pages at accessibility sizes so the two-line title and meta are not cut off.
+            .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 2.0 / 3.0 : 16.0 / 13.0, contentMode: .fit)
             .accessibilityIdentifier("discovery.featuredTopics")
-        } header: {
-            Text("discovery.featured")
-        }
+        } // MP shelf rails have no section title (shelf/index.wxml:20, 48).
     }
     /// `shelfKey` names a secondary shelf: its rows get `discovery.topic.<shelfKey>.<id>` so the main row id stays unique.
     @ViewBuilder private func topicSection(_ title: LocalizedStringKey, rows: [DiscoveryTopicTemplate], hint: LocalizedStringKey? = nil, hero: Bool = false, verbatimTitle: String? = nil, shelfKey: String? = nil) -> some View {
@@ -399,7 +409,14 @@ struct DiscoveryTemplateBrowserView: View {
                                         Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
-                                    DiscoveryTopicMetadata(item: item)
+                                    // MP shelf `r5__meta` / `tci__type`: the 城市定向 / 自由探索 badge, then the decorateTopic meta;
+                                    // the category page (`tci__desc`) also shows the description.
+                                    DiscoveryShelfTopicMetaLine(type: topicType(item), isCity: TemplateShelfCardCopy.topicIsCity(item.productType),
+                                                                meta: topicMeta(item))
+                                    if hero, !item.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        Text(verbatim: item.description).font(.footnote).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -426,9 +443,9 @@ struct DiscoveryTemplateBrowserView: View {
                     NavigationLink {
                         DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
                     } label: {
-                        DiscoveryShelfFeatureTile(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl,
-                                                  title: item.title.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: item.title),
-                                                  meta: item.description)
+                        // MP shelf `.ap` card (shelf/index.wxml:117-133): group eyebrow, lead + rest blurb, the cover, then
+                        // the prop, title, short line and the 使用 pill.
+                        DiscoveryShelfFeaturedGameTile(item: item)
                     }
                     .buttonStyle(.plain)
                     .padding(.bottom, 28)
@@ -438,11 +455,9 @@ struct DiscoveryTemplateBrowserView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-            .aspectRatio(16.0 / 13.0, contentMode: .fit)
+            .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 2.0 / 3.0 : 16.0 / 13.0, contentMode: .fit)
             .accessibilityIdentifier("discovery.featuredGames")
-        } header: {
-            Text("discovery.featured")
-        }
+        } // MP shelf rails have no section title (shelf/index.wxml:20, 48).
     }
     @ViewBuilder private func gameSection(_ title: LocalizedStringKey, rows: [DiscoveryPlayTemplate], hero: Bool = false, verbatimTitle: String? = nil) -> some View {
         if !rows.isEmpty {
@@ -457,6 +472,9 @@ struct DiscoveryTemplateBrowserView: View {
                                 DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
                                 DiscoveryPlayRow(item: item)
                             }
+                        } else if let short = TemplateShelfCardCopy.short(item.title) {
+                            // MP shelf `r16` row (shelf/index.wxml:155-158): the prop, the title and the one-line short intro.
+                            DiscoveryShelfGameRow(item: item, short: locale.pick(short.zh, short.en))
                         } else if let art = TemplateShelfArt.gameCover(item.title) {
                             HStack(alignment: .top, spacing: 12) {
                                 TemplateShelfArtThumb(art: art)
@@ -502,12 +520,12 @@ struct DiscoveryTemplateBrowserView: View {
             Label(title, systemImage: offline ? "wifi.slash" : "exclamationmark.triangle")
         } description: {
             if let detail { Text(detail) }
-        } actions: {
+        } actions: { CYStateActions {
             if canRetry {
                 Button("action.retry", action: retry)
                     .accessibilityIdentifier("discovery.retry")
             }
-        }
+        } }
     }
 
     private func topicCardLabel(_ item: DiscoveryTopicTemplate) -> Text {
@@ -521,12 +539,23 @@ struct DiscoveryTemplateBrowserView: View {
     private func gameCardLabel(_ item: DiscoveryPlayTemplate) -> Text {
         let name = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = name.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: name)
-        let detail = item.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let short = TemplateShelfCardCopy.short(item.title).map { locale.pick($0.zh, $0.en) }
+        let detail = short ?? item.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if detail.isEmpty { return title }
         return title + Text(verbatim: ", ") + Text(verbatim: detail)
     }
 
-    private func loadHome() async { await home.load { try await reader.discoveryTemplateHome() } }
+    /// MP shelf `decorateTopic` typeName (城市定向 / 自由探索).
+    private func topicType(_ item: DiscoveryTopicTemplate) -> String {
+        let pair = TemplateShelfCardCopy.topicType(item.productType)
+        return locale.pick(pair.zh, pair.en)
+    }
+    /// MP shelf `decorateTopic` meta; 实验模板 only on the merchant (light) shelf.
+    private func topicMeta(_ item: DiscoveryTopicTemplate) -> String {
+        let pair = TemplateShelfCardCopy.topicMeta(item, merchantShelf: !isPlayerShelf)
+        return locale.pick(pair.zh, pair.en)
+    }
+
     private func loadTopics() async {
         await topics.load(reader: reader, visit: topics.visit)
     }
@@ -574,14 +603,30 @@ struct DiscoveryTemplateBrowserView: View {
         await shelfGames.load { try await reader.discoveryPlayTemplates(keyword: "", packType: .single) }
     }
     private func reloadCurrent() async {
-        if tab == .topics {
-            async let a: Void = loadTopics()
-            async let b: Void = loadHome()
-            _ = await (a, b)
+        if tab == .topics { await loadTopics() } else { await loadShelfGames() }
+    }
+}
+
+/// Session shelves adopt a topic template into the professional editor. Fixture readers are not sessions, so they stay as they are.
+@MainActor private struct SessionShelfTopicEditor: ViewModifier {
+    let reader: any DiscoveryReading
+    func body(content: Content) -> some View {
+        if let session = reader as? AppSession {
+            content.environment(\.topicEditorDestination, PublishTabRootView.topicEditorDestination(session: session))
         } else {
-            async let a: Void = loadHome()
-            async let b: Void = loadShelfGames()
-            _ = await (a, b)
+            content
+        }
+    }
+}
+
+/// Inline 模板 title when pushed or sheet-hosted; the large 发布 root title when the shelf is the tab root.
+private struct DiscoveryTemplateShelfTitle: ViewModifier {
+    let isTabRoot: Bool
+    func body(content: Content) -> some View {
+        if isTabRoot {
+            content.cyRootHeader(.publish)
+        } else {
+            content.cyPageTitle("discovery.templateTab.title")
         }
     }
 }
@@ -649,7 +694,6 @@ struct DiscoveryTemplateBrowserView: View {
             }
         }
         .accessibilityLabel(Text(verbatim: title))
-        .accessibilityValue(Text(verbatim: title))
         .accessibilityHint(Text(verbatim: hint))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -662,9 +706,14 @@ private struct DiscoveryShelfFeatureTile: View {
     let imageSource: String?
     let title: Text
     var meta: String?
+    /// MP `lc__type`: the topic type above the name.
+    var eyebrow: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             DiscoveryShelfHeaderImage(art: art, imageSource: imageSource)
+            if let eyebrow {
+                Text(verbatim: eyebrow).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
             title.font(.headline).foregroundStyle(.primary).lineLimit(2)
             if let meta, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -679,7 +728,9 @@ private struct DiscoveryShelfFeatureTile: View {
 private struct DiscoveryShelfHeaderImage: View {
     let art: Image?
     let imageSource: String?
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 180
+    @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 180
+    /// a11y-dt r3: the picture grows a little with Dynamic Type but stops at 240 pt, so the title under it stays on screen.
+    private var height: CGFloat { min(scaledHeight, 240) }
     var body: some View {
         if let art {
             art.resizable().scaledToFill()
@@ -752,5 +803,99 @@ private struct DiscoveryShelfHeaderImage: View {
             self.error = error
             if error as? APIError == .unauthorized { request.onUnauthorized() }
         }
+    }
+}
+
+/// MP shelf `r5__meta` / `tci__type`: the type (城市定向 / 自由探索) in semibold, then the meta line.
+private struct DiscoveryShelfTopicMetaLine: View {
+    let type: String
+    let isCity: Bool
+    let meta: String
+    var body: some View {
+        let trimmed = meta.trimmingCharacters(in: .whitespacesAndNewlines)
+        (Text(verbatim: type).fontWeight(.semibold).foregroundStyle(.primary)
+            + Text(verbatim: trimmed.isEmpty ? "" : " · \(trimmed)").foregroundStyle(.secondary))
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// MP shelf `r16` row: the bundled prop (or the play symbol), the title and the one-line short intro.
+private struct DiscoveryShelfGameRow: View {
+    let item: DiscoveryPlayTemplate
+    let short: String
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let prop = TemplateShelfArt.gameProp(item.title) {
+                    prop.resizable().scaledToFit()
+                } else {
+                    Image(systemName: "gamecontroller").font(.title2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: min(side, 64), height: min(side, 64))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.body).foregroundStyle(.primary)
+                Text(verbatim: short).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// MP shelf `.ap` featured game card: the group eyebrow in its prototype colour, the lead + rest blurb, the cover, and a
+/// bar with the prop, title, short line and 使用 pill.
+private struct DiscoveryShelfFeaturedGameTile: View {
+    let item: DiscoveryPlayTemplate
+    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .body) private var propSide: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var groupColor: Color {
+        switch TemplateShelfCardCopy.group(item.title) {
+        case .shop: return .orange
+        case .team: return .blue
+        case .city, nil: return .green
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let group = TemplateShelfCardCopy.group(item.title) {
+                Text(verbatim: locale.pick(group.name.zh, group.name.en))
+                    .font(.caption.weight(.semibold)).foregroundStyle(groupColor)
+            }
+            if let blurb = TemplateShelfCardCopy.featuredBlurb(item.title) {
+                (Text(verbatim: locale.pick(blurb.lead.zh, blurb.lead.en)).foregroundStyle(.primary)
+                    + Text(verbatim: locale.pick(blurb.rest.zh, blurb.rest.en)).foregroundStyle(.secondary))
+                    .font(.subheadline).lineLimit(2)
+            }
+            DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
+                .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
+            HStack(spacing: 10) {
+                if let prop = TemplateShelfArt.gameProp(item.title) {
+                    prop.resizable().scaledToFit().frame(width: min(propSide, 52), height: min(propSide, 52))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.headline).foregroundStyle(.primary)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    if let short = TemplateShelfCardCopy.short(item.title) {
+                        Text(verbatim: locale.pick(short.zh, short.en)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text("discovery.shelf.use")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
     }
 }

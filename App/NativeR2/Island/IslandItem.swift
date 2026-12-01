@@ -51,10 +51,10 @@ enum IslandKind: Equatable, Sendable {
 
     var tint: Color {
         switch self {
-        case .invitation: return .accentColor
+        case .invitation: return CYColor.brand
         case .message: return .green
         case .hint: return .yellow
-        case .media: return .accentColor
+        case .media: return CYColor.brand
         case .status(let tone): return tone.tint
         case .arrival: return .green
         }

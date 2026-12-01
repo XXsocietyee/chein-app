@@ -3,113 +3,6 @@ import SwiftUI
 import MapKit
 #endif
 
-/// Mount hook for `ClubDetailView` (管理 tab) — `CLB-detail-09` & `CLB-r7-A-04`:
-/// Managed projects list with `活动导演台` (gated by `gameModuleEnabled`), `选择导演场次`, and `场次工具`.
-public struct ClubGapManagedProjectsDirectorSection: View {
-    public let projects: [ClubManagedProjectDirectorItem]
-    public let onOpenDirector: (_ topicID: Int, _ activityID: Int) -> Void
-    public let onSelectSessionTool: (_ topicID: Int, _ activityID: Int, _ tool: ClubSessionToolChoice) -> Void
-
-    @State private var pickingProject: ClubManagedProjectDirectorItem?
-    @State private var toolSessionTarget: (topicID: Int, session: ClubManagedDirectorSession)?
-
-    public init(
-        projects: [ClubManagedProjectDirectorItem],
-        onOpenDirector: @escaping (_ topicID: Int, _ activityID: Int) -> Void,
-        onSelectSessionTool: @escaping (_ topicID: Int, _ activityID: Int, _ tool: ClubSessionToolChoice) -> Void
-    ) {
-        self.projects = projects
-        self.onOpenDirector = onOpenDirector
-        self.onSelectSessionTool = onSelectSessionTool
-    }
-
-    public var body: some View {
-        if !projects.isEmpty {
-            Section {
-                ForEach(projects) { project in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(verbatim: project.title)
-                            .font(.headline)
-                        HStack(spacing: 8) {
-                            if project.gameModuleEnabled {
-                                Button(ClubRound4Copy.directorRowTitle) {
-                                    if project.sessions.count == 1, let only = project.sessions.first {
-                                        onOpenDirector(project.id, only.id)
-                                    } else {
-                                        pickingProject = project
-                                    }
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                            }
-                            if let firstSession = project.sessions.first {
-                                Button(ClubRound4Copy.sessionToolsTitle) {
-                                    toolSessionTarget = (project.id, firstSession)
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                Text(verbatim: "管理中的项目")
-            }
-            .cySheet(item: $pickingProject) { project in
-                NavigationStack {
-                    List {
-                        if project.sessions.isEmpty {
-                            ContentUnavailableView(ClubRound4Copy.noSessionsToast, systemImage: "calendar.badge.exclamationmark")
-                        } else {
-                            ForEach(project.sessions) { session in
-                                Button {
-                                    pickingProject = nil
-                                    onOpenDirector(project.id, session.id)
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(verbatim: session.title).foregroundStyle(.primary)
-                                            if let timeLabel = session.timeLabel, !timeLabel.isEmpty {
-                                                Text(verbatim: timeLabel).font(.subheadline).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                                            .accessibilityHidden(true)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .cyPageTitle(verbatim: ClubTopicDirectorCopy.selectSessionTitle)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("common.close") { pickingProject = nil }
-                        }
-                    }
-                }
-            }
-            .confirmationDialog(
-                ClubRound4Copy.sessionToolsTitle,
-                isPresented: Binding(
-                    get: { toolSessionTarget != nil },
-                    set: { if !$0 { toolSessionTarget = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                if let target = toolSessionTarget {
-                    ForEach(ClubSessionToolChoice.allCases) { choice in
-                        Button(choice.title) {
-                            onSelectSessionTool(target.topicID, target.session.id, choice)
-                            toolSessionTarget = nil
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// Mount hook for `ClubStoryViews` (`CLB-topic-story-04`):
 /// Tappable address row that opens Apple Maps (`MKMapItem`) when coordinates are present.
 public struct ClubGapStoryMapAddressRow: View {
@@ -132,7 +25,7 @@ public struct ClubGapStoryMapAddressRow: View {
                     Text(verbatim: stop.address)
                         .foregroundStyle(.primary)
                     if stop.hasCoordinates {
-                        Text(verbatim: stop.mapActionTitle)
+                        Text("club.story.openInMaps")
                             .font(.subheadline)
                             .foregroundStyle(.tint)
                     }
@@ -174,14 +67,14 @@ public struct ClubGapApplyCertImagesSection: View {
         Section {
             ForEach(Array(draft.uploadedURLs.enumerated()), id: \.offset) { index, urlString in
                 HStack {
-                    Text(verbatim: "凭证图片 \(index + 1)")
+                    Text("凭证图片 \(index + 1)")
                     Spacer()
                     if draft.failedIndices.contains(index) {
                         Button("重试") { onRetryIndex(index) }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                     } else {
-                        Text(verbatim: urlString.isEmpty ? "上传中…" : "已上传")
+                        Text(urlString.isEmpty ? "clubApply.r3.uploading" : "clubApply.r3.uploaded")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -190,16 +83,17 @@ public struct ClubGapApplyCertImagesSection: View {
                         draft.failedIndices.remove(index)
                     } label: {
                         Image(systemName: "trash")
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(verbatim: "删除凭证图片 \(index + 1)"))
+                    .accessibilityLabel(Text("删除凭证图片 \(index + 1)"))
                 }
             }
             if draft.remainingCapacity > 0 {
                 Button("添加资质 / 案例图片（还可传 \(draft.remainingCapacity) 张）", action: onAddImages)
             }
         } header: {
-            Text(verbatim: "\(ClubRound4Copy.certSectionTitle)（\(draft.uploadedURLs.count)/\(ClubApplyCertImagesDraft.maxCount)）")
+            Text("clubApply.r3.certSection \(draft.uploadedURLs.count) \(ClubApplyCertImagesDraft.maxCount)")
         }
     }
 }
@@ -219,20 +113,36 @@ public struct ClubGapFEReferenceRangeBar: View {
 
     public var body: some View {
         Section {
-            TextField(ClubRound4Copy.rangeStartPlaceholder, text: $range.fromDate)
-            TextField(ClubRound4Copy.rangeEndPlaceholder, text: $range.toDate)
+            // CLB-r10-nat-detail-12: system date pickers (MP `picker mode="date"`), not typed date strings.
+            dateRow("gap.club.settlement.rangeStart", text: $range.fromDate)
+            dateRow("gap.club.settlement.rangeEnd", text: $range.toDate)
             HStack(spacing: 8) {
                 if range.isActive {
-                    Button(ClubRound4Copy.rangeClear) { range.clear() }
+                    Button("gap.club.settlement.rangeClear") { range.clear() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
                 Spacer()
-                Button(ClubRound4Copy.rangeExport, action: onExport)
+                Button("gap.club.settlement.rangeExport", action: onExport)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .disabled(isExporting)
             }
+        }
+    }
+}
+
+extension ClubGapFEReferenceRangeBar {
+    /// An unset bound reads 未设置 / "Not set" and a tap sets it to today; a set bound is a compact `DatePicker`.
+    @ViewBuilder fileprivate func dateRow(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
+        if let date = FEReferenceRangeFilter.date(text.wrappedValue) {
+            DatePicker(title, selection: Binding(get: { date }, set: { text.wrappedValue = FEReferenceRangeFilter.text($0) }),
+                       displayedComponents: .date)
+        } else {
+            Button { text.wrappedValue = FEReferenceRangeFilter.text(Date()) } label: {
+                LabeledContent(title) { Text("gap.club.settlement.rangeUnset") }
+            }
+            .foregroundStyle(Color.primary)
         }
     }
 }
@@ -243,15 +153,19 @@ public struct ClubGapGroupCodeSessionPickerView: View {
     public let state: ClubGroupCodeStepState
     public let onSelectSession: (ClubManagedDirectorSession) -> Void
     public let onOpenManage: () -> Void
+    /// CLB-r10-nat-group-code-03: when set, each session is a system `NavigationLink` row to this page.
+    public let sessionDestination: ((ClubManagedDirectorSession) -> AnyView)?
 
     public init(
         state: ClubGroupCodeStepState,
         onSelectSession: @escaping (ClubManagedDirectorSession) -> Void,
-        onOpenManage: @escaping () -> Void
+        onOpenManage: @escaping () -> Void,
+        sessionDestination: ((ClubManagedDirectorSession) -> AnyView)? = nil
     ) {
         self.state = state
         self.onSelectSession = onSelectSession
         self.onOpenManage = onOpenManage
+        self.sessionDestination = sessionDestination
     }
 
     public var body: some View {
@@ -259,35 +173,44 @@ public struct ClubGapGroupCodeSessionPickerView: View {
             switch state {
             case .selecting(let sessions):
                 ForEach(sessions) { session in
-                    Button {
-                        onSelectSession(session)
-                    } label: {
-                        HStack {
-                            Text(verbatim: session.title).foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
+                    if let sessionDestination {
+                        NavigationLink { sessionDestination(session) } label: { Text(verbatim: session.title) }
+                    } else {
+                        Button {
+                            onSelectSession(session)
+                        } label: {
+                            HStack {
+                                Text(verbatim: session.title).foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
                         }
                     }
                 }
             case .empty:
-                ContentUnavailableView(ClubRound4Copy.groupCodeEmptyTitle, systemImage: "calendar")
+                ContentUnavailableView {
+                    Label("gap.club.groupCode.empty", systemImage: "calendar")
+                } actions: { CYStateActions {
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
+                        .buttonStyle(.bordered)
+                } }.listRowBackground(Color.clear)
             case .invalid:
                 ContentUnavailableView {
-                    Label(LocalizedStringKey(ClubRound4Copy.groupCodeInvalidTitle), systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
+                    Label("gap.club.groupCode.invalid", systemImage: "exclamationmark.triangle")
+                } actions: { CYStateActions {
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
                         .buttonStyle(.bordered)
-                }
+                } }.listRowBackground(Color.clear)
             case .noPermission:
                 ContentUnavailableView {
-                    Label(LocalizedStringKey(ClubRound4Copy.groupCodeNoPermission), systemImage: "lock")
-                } actions: {
-                    Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
+                    Label("club.gov.groupCode.noPermission", systemImage: "lock")
+                } actions: { CYStateActions {
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
                         .buttonStyle(.bordered)
-                }
+                } }.listRowBackground(Color.clear)
             }
         }
-        .cyPageTitle(verbatim: ClubRound4Copy.groupCodeSelectTitle)
+        .cyPageTitle("gap.club.groupCode.select")
     }
 }

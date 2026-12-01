@@ -17,6 +17,13 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     @Published private(set) var eventsLoading = true
     @Published private(set) var eventsIssue: Issue?
     @Published private(set) var focusedRouteID: String?
+    /// MP `_routesMore`: marketing-home said more open routes exist, or the last page had `hasMore`.
+    @Published private(set) var routesMore = false
+    @Published private(set) var routesMoreLoading = false
+    /// The session only offers 续读 when `api/merchant/recruit-routes` is a shown route for this deployment.
+    let loadMoreEnabled: Bool
+    private var routesPage = 1
+    private var routesEpoch = UUID()
     let content: MerchantContentService
     let official: any OfficialEventReading
     private let now: () -> Date
@@ -25,8 +32,9 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     private var eventsGeneration = UUID()
     private var officialObservation: OfficialReadInvalidationSubscription?
 
-    init(content: MerchantContentService, official: any OfficialEventReading, focusTopicID: Int?, now: @escaping () -> Date) {
-        self.content = content; self.official = official; self.now = now
+    init(content: MerchantContentService, official: any OfficialEventReading, focusTopicID: Int?, now: @escaping () -> Date,
+         loadMoreEnabled: Bool = false) {
+        self.content = content; self.official = official; self.now = now; self.loadMoreEnabled = loadMoreEnabled
         self.focusTopicID = focusTopicID.flatMap { $0 > 0 ? String($0) : nil }
         officialObservation = official.invalidationSignal?.observe { [weak self] in
             guard let self else { return }
@@ -57,6 +65,8 @@ func mcc(_ key: String, _ locale: Locale) -> String {
             switch result {
             case .success(let plaza):
                 self.routes = plaza.routes; self.routeScope = plaza.scope; self.locateFocus()
+                self.routesPage = 1; self.routesEpoch = UUID(); self.routesMoreLoading = false
+                self.routesMore = plaza.scope != nil
             case .failure(let error):
                 if error as? MerchantCoopCenterFailure == .malformed { self.routeScope = nil }
                 let issue = Self.issue(error)
@@ -66,6 +76,25 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 }
                 self.routesIssue = issue
             }
+        }
+    }
+
+    /// MP `loadMoreRoutes`: next page appended by id; a failure keeps the list and the same page is asked again next time.
+    func loadMoreRoutes() {
+        guard loadMoreEnabled, routesMore, !routesMoreLoading, !routesInFlight else { return }
+        routesMoreLoading = true
+        let epoch = routesEpoch, page = routesPage + 1, scope = content.scope, service = content, clock = now
+        Task { [weak self] in
+            let result: MerchantCoopCenterPlaza.Page?
+            do { result = try MerchantCoopCenterPlaza.page(try await service.loadRecruitRoutes(page: page), now: clock()) }
+            catch { result = nil }
+            guard let self, epoch == self.routesEpoch, service.scope == scope else { return }
+            self.routesMoreLoading = false
+            guard let result else { return }
+            let seen = Set(self.routes.map(\.id))
+            self.routes += result.routes.filter { !seen.contains($0.id) }
+            self.routesPage = page; self.routesMore = result.hasMore
+            self.routeScope = result.hasMore ? .init(openCount: result.total, shownCount: self.routes.count) : nil
         }
     }
 
@@ -126,6 +155,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     /// MC7-27-4: a failed refresh over a shown list keeps the list and says so.
     @State private var refreshToast: LocalizedStringKey?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let officialActions: OfficialActionCoordinator?
     private let inboxDestination: ((@escaping () -> Void) -> AnyView)?
     /// MC7-27-1: MP `goInbox` pushes the in-app 消息 home (subpackageB/pages/im/list). When the host provides it, the bell
@@ -134,8 +164,10 @@ func mcc(_ key: String, _ locale: Locale) -> String {
 
     init(content: MerchantContentService, official: any OfficialEventReading, initialTab: MerchantCoopCenterTab = .plaza,
          focusTopicID: Int? = nil, officialActions: OfficialActionCoordinator? = nil, now: @escaping () -> Date = { Date() },
-         inboxDestination: ((@escaping () -> Void) -> AnyView)? = nil, messagesDestination: (() -> AnyView)? = nil) {
-        _model = StateObject(wrappedValue: MerchantCoopCenterModel(content: content, official: official, focusTopicID: focusTopicID, now: now))
+         inboxDestination: ((@escaping () -> Void) -> AnyView)? = nil, messagesDestination: (() -> AnyView)? = nil,
+         routesLoadMore: Bool = false) {
+        _model = StateObject(wrappedValue: MerchantCoopCenterModel(content: content, official: official, focusTopicID: focusTopicID, now: now,
+                                                                   loadMoreEnabled: routesLoadMore))
         _tab = State(initialValue: initialTab)
         self.officialActions = officialActions; self.inboxDestination = inboxDestination
         self.messagesDestination = messagesDestination
@@ -147,7 +179,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 Text(mcc("merchantCoopCenter.tab.official", locale)).tag(MerchantCoopCenterTab.official)
                 Text(mcc("merchantCoopCenter.tab.plaza", locale)).tag(MerchantCoopCenterTab.plaza)
             } label: { Text(mcc("merchantCoopCenter.title", locale)) }
-            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
+            .cyAdaptiveSegmented().padding(.horizontal, 16).padding(.vertical, 8)
             .accessibilityIdentifier("merchantCoopCenter.tabs")
             ScrollViewReader { proxy in
                 ScrollView {
@@ -161,7 +193,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 .refreshable { model.loadAll() }
                 .onChange(of: model.focusedRouteID) { _, id in
                     guard let id, tab == .plaza else { return }
-                    withAnimation { proxy.scrollTo("route." + id, anchor: .top) }
+                    withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("route." + id, anchor: .top) }
                 }
             }
         }
@@ -212,6 +244,12 @@ func mcc(_ key: String, _ locale: Locale) -> String {
             ForEach(Array(model.routes.enumerated()), id: \.offset) { _, route in
                 MerchantCoopCenterRouteCard(route: route, focused: model.focusedRouteID == route.id, content: model.content)
                     .id("route." + route.id)
+            }
+            if model.loadMoreEnabled, model.routesMore, !model.routes.isEmpty {
+                // MP onReachBottom → loadMoreRoutes; re-asks after each appended page while the row stays visible.
+                ProgressView().frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .task(id: model.routes.count) { model.loadMoreRoutes() }
+                    .accessibilityIdentifier("merchantCoopCenter.plaza.loadingMore")
             }
             if let scope = model.routeScope {
                 Text(String(format: mcc("merchantCoopCenter.plaza.scope", locale), scope.openCount, scope.shownCount))
@@ -330,6 +368,8 @@ struct MerchantCoopCenterRouteCard: View {
             } label: { card }
             .buttonStyle(.plain)
             .accessibilityHint(Text(String(format: mcc("merchantCoopCenter.detail.label", locale), route.title)))
+            // The recommended route is marked only by an accent outline; VoiceOver says it.
+            .accessibilityValue(focused ? Text("discovery.recommended") : Text(verbatim: ""))
         } else {
             card
         }
@@ -352,7 +392,10 @@ struct MerchantCoopCenterRouteCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let date = dateText { Text(date).cyText(.meta).foregroundStyle(.secondary) }
                     Text(route.title).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
-                    if let meta = metaText { Text("◎  " + meta).cyText(.meta).foregroundStyle(.secondary) }
+                    if let meta = metaText {
+                        Text("◎  " + meta).cyText(.meta).foregroundStyle(.secondary)
+                            .accessibilityLabel(Text(verbatim: meta))
+                    }
                 }
             }
             HStack(alignment: .bottom) {
@@ -385,7 +428,7 @@ struct MerchantCoopCenterRouteCard: View {
     @ViewBuilder private var cover: some View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let url = QuestifyCardArtwork.safeURL(route.cover) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { shape.fill(.quaternary) }
             }.frame(width: 72, height: 72).clipShape(shape).accessibilityHidden(true)
         } else { shape.fill(.quaternary).frame(width: 72, height: 72).accessibilityHidden(true) }

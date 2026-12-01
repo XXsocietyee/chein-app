@@ -22,6 +22,7 @@ import SwiftUI
     }
 }
 @MainActor struct ProfileSelfGrowthSection: View {
+    @Environment(\.locale) private var locale
     @State private var scopedReader: ProfileSelfGrowthScopedReader
     private var reads: GrowthNormalReadTask { model.overviewReads }
     @StateObject private var model = GrowthCenterScreenModel<GrowthCenterOverview>()
@@ -36,11 +37,12 @@ import SwiftUI
             if scopedReader.isAuthenticated && scopedReader.isConfigured {
                 Section("profile.selfGrowth.title") {
                     if model.isLoading || model.loadedKey != key {
-                        ProgressView("growth.loading").frame(maxWidth: .infinity, minHeight: 88)
+                        CYSkeleton(variant: .row, label: "growth.loading")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("profile.selfGrowth.loading")
                     }
                     else if let issue = model.issue(key: key) {
-                        GrowthCenterIssueView(issue: issue, retry: reload)
+                        GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "profile.selfGrowth.failed")
                     } else if let overview = model.value(key: key) {
                         let summary = ProfileSelfGrowthSummary(overview)
                         GrowthCenterMetricRow("growth.level") { GrowthCenterInteger(value: summary.level) }
@@ -50,7 +52,7 @@ import SwiftUI
                         if let issue = summary.centerIssue { GrowthCenterIssueView(issue: issue, retry: reload) }
                         GrowthCenterMetricRow("profile.selfGrowth.checkins") { GrowthCenterInteger(value: summary.checkins) }
                         GrowthCenterMetricRow("growth.mileage") {
-                            if let mileage = summary.mileage { HStack(spacing: 2) { Text(mileage, format: .number.precision(.fractionLength(0...1))); Text("roam.history.km") } }
+                            if let mileage = summary.mileage { HStack(spacing: 2) { Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1))); Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km")) } }
                             else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
                         }
                         GrowthCenterMetricRow("profile.selfGrowth.streak") { GrowthCenterInteger(value: summary.streakDays) }

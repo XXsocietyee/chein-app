@@ -22,11 +22,11 @@ import Observation
                     .listRowBackground(Color.clear)
                     .disabled(!presentation.canRead)
                     .accessibilityIdentifier("roam.experience.recovery.check")
-                if reader.identity == nil { Text("roam.signInRequired") }
+                if reader.identity == nil { RoamExperienceIssue(error: APIError.unauthorized) }
                 else if !reader.isConfigured { Text("roam.notConfigured") }
             }
             Section {
-                if presentation.loading { CYSkeleton().accessibilityLabel(Text("roam.loading")) }
+                if presentation.loading { CYSkeleton(label: "roam.loading") }
                 else {
                     switch coordinator.phase {
                     case .idle, .loading: EmptyView()
@@ -60,6 +60,8 @@ import Observation
             .onChange(of: presentation.readScope) { _, _ in presentation.reset() }
             .onChange(of: reader.identity) { _, _ in presentation.reset() }
             .onDisappear { presentation.setVisible(false) }
+            // Same as the hub (73a06a74f): iOS 27 only exposes a screen-level identifier on an accessibility container.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roam.experience.recovery")
         .cyDomainScreen(.player)
     }

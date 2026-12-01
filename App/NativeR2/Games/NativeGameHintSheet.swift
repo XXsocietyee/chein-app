@@ -14,6 +14,8 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
+    @State private var charge: PlayHintCharge?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.locale) private var locale
@@ -21,32 +23,38 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             List {
+                // MP play-help order: 本局剩余免费 N 次 · layer rows · notice · 分数明细 · 跳过，继续剧情 · 这一站有问题.
                 if !model.rows.isEmpty {
                     Section {
                         ForEach(model.rows) { row in layerRow(row) }
                     } header: {
-                        Text("nativeGames.hint.layers")
-                    } footer: {
-                        freeLeftFooter
+                        freeLeftFooter.textCase(nil)
                     }
                 } else {
-                    Section { EmptyView() } footer: { freeLeftFooter }
+                    Section { EmptyView() } header: { freeLeftFooter.textCase(nil) }
+                }
+                // MP wave2 play-help.wxml:27-36: the charge sits right under the layer rows.
+                if charge != nil {
+                    Section { PlayHintChargeSection(charge: $charge) { use($0) } }
                 }
                 if let teamPool, teamPool.isVisible {
                     Section { TeamPoolHintSection(model: teamPool) }
                 }
-                if model.showsSkip { skipSection }
                 if let notice = model.notice {
                     Section {
                         Label { noticeText(notice) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(.red)
+                            .foregroundStyle(CYColor.dangerText)
                             .accessibilityIdentifier("playHelp.notice")
                     }
                 }
                 receiptSection
+                if model.showsSkip { skipSection }
+                if PlayStageAnalyticsGate.enabled {
+                    Section { PlayKitIssueReportMenu(nodeID: analyticsNodeID, kit: analyticsKit) }
+                }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(Text("hint.sheet.title", tableName: "DesignR1"))
+            .navigationTitle(Text("playHelp.title")) // MP play-help.wxml:8
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -65,7 +73,7 @@ import SwiftUI
             } message: {
                 Text(verbatim: confirmMessage)
             }
-            .confirmationDialog(Text("playHelp.skip"), isPresented: $confirmSkip, titleVisibility: .visible) {
+            .confirmationDialog(Text("playHelp.skip.title"), isPresented: $confirmSkip, titleVisibility: .visible) {
                 Button("playHelp.skip.confirm", role: .destructive) {
                     confirmSkip = false
                     PlayStageAnalytics.track(analytics, .stageSkip, nodeID: analyticsNodeID, kit: analyticsKit)
@@ -104,12 +112,9 @@ import SwiftUI
     }
 
     @ViewBuilder private var freeLeftFooter: some View {
-        if let left = model.freeLeft {
-            if left > 0 {
-                Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
-            }
-        } else {
-            Text("hint.freeLeft.unknown", tableName: "DesignR1").accessibilityIdentifier("playHelp.freeLeft")
+        // MP play-help-panel.js:7: no count from the server shows nothing (unknown is not 0).
+        if let left = model.freeLeft, left > 0 {
+            Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
         }
     }
 
@@ -135,7 +140,7 @@ import SwiftUI
                     .accessibilityIdentifier("playHelp.charged.\(row.level)")
                 }
                 if let problem = row.problem {
-                    problemText(problem).font(.footnote).foregroundStyle(.red)
+                    problemText(problem).font(.footnote).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("playHelp.problem.\(row.level)")
                 }
             }
@@ -173,6 +178,7 @@ import SwiftUI
     @ViewBuilder private func problemText(_ problem: PlayHelpRow.Problem) -> some View {
         switch problem {
         case .pending: Text("playHelp.pending")
+        case .pendingNote(let message): Text(verbatim: message)
         case .insufficient: Text("playHelp.insufficient")
         case .refused(let message):
             if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.refused") }
@@ -182,7 +188,9 @@ import SwiftUI
     @ViewBuilder private func noticeText(_ notice: PlayHelpLadderModel.Notice) -> some View {
         switch notice {
         case .storageUnavailable: Text("playHelp.storageUnavailable")
+        case .saveFailed: Text("playHelp.saveFailed")
         case .pending: Text("playHelp.pending")
+        case .pendingNote(let message): Text(verbatim: message)
         case .refused(let message):
             if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
         }
@@ -196,7 +204,7 @@ import SwiftUI
                 LabeledContent {
                     if model.skipPending { Text("playHelp.keepChecking") }
                 } label: {
-                    Text("playHelp.skip").foregroundStyle(.red)
+                    Text("playHelp.skip").foregroundStyle(CYColor.dangerText)
                 }
             }
             .disabled(model.busy)
@@ -213,7 +221,7 @@ import SwiftUI
                 } else if let lines = model.receipt {
                     PlayHelpReceiptLines(lines: lines)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    CYLoadingState()
                 }
             } label: {
                 Text("playHelp.receipt")
@@ -224,6 +232,8 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP wave2 play-help-panel.js:274-281: a free first unlock charges first; a paid one confirms its cost.
+        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
     }
 

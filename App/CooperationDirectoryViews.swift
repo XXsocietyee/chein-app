@@ -2,6 +2,16 @@ import SwiftUI
 
 @MainActor struct CooperationPoolView: View {
     let reader: any CooperationReading
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    private var goToClubs: (() -> Void)? {
+        guard rootTabSwitch.isAvailable else { return nil }
+        let select = rootTabSwitch
+        return { select(.club) }
+    }
+    private var goToClubsTitle: LocalizedStringKey? {
+        guard rootTabSwitch.isAvailable else { return nil }
+        return "cooperation.pool.goToClubs"
+    }
     var body: some View {
         CooperationReadScreen(reader: reader, resource: "pool", operation: { try await reader.pool() }) { pool in
             // One readable title in the list. The bar title stays so CooperationFlowTests can
@@ -18,8 +28,13 @@ import SwiftUI
             }
             if !pool.hasClub {
                 Section {
+                    // k60-states #729: the club-required state gets its way forward (the Club tab finds or creates a club).
+                    // Hosts without the root tab bar have no live switch, so the button stays hidden there.
                     CYEmptyState(systemImage: "person.3", "cooperation.pool.clubRequired", detail: "cooperation.pool.clubHint",
-                                 messageIdentifier: "cooperation.pool.clubRequired")
+                                 messageIdentifier: "cooperation.pool.clubRequired",
+                                 actionTitle: goToClubsTitle,
+                                 actionIdentifier: "cooperation.pool.goToClubs",
+                                 action: goToClubs)
                         .listRowBackground(Color.clear)
                 }
             } else {
@@ -67,6 +82,7 @@ import SwiftUI
             }
         }
         .cyDomainScreen(.merchant)
+        .environment(\.cooperationListIssues, false)
     }
 
     private func poolSeed(_ row: CooperationPoolItem) -> String {
@@ -139,5 +155,6 @@ import SwiftUI
             Section { CooperationReadOnlyNotice() }
         }
         .cyHeroScreen()
+        .environment(\.cooperationListIssues, false)
     }
 }

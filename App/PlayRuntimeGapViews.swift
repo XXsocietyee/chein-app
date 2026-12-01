@@ -85,7 +85,7 @@ import SwiftUI
                         .disabled(!model.canSettle)
                         .accessibilityIdentifier("play.check.settle")
                 }
-                if model.loading { ProgressView() }
+                if model.loading { ProgressView { Text(verbatim: c("Checking the result…", "正在确认结果…")) } }
                 // A failed check still advances: closing never blocks the stop.
                 Button { shown = false } label: { Text(verbatim: c("Close", "关闭")) }
                     .cyText(.label).foregroundStyle(CYColor.textSecondary)
@@ -99,40 +99,25 @@ import SwiftUI
     }
 }
 
-/// `play-hud-overlays.js` `loadPlayContact`: one read when the run screen opens; no phone, no row.
-@MainActor struct PlayContactSection: View {
+/// `play-hud-overlays.js` `loadPlayContact`: one read per current station while the run screen is open; no phone, no
+/// row. mp-journey-b r3: the row itself is the MP 游玩工具 row (`PlayToolsAndLeadSheetView.contact`, dial only, number
+/// hidden), so the read and the finished-run end tombstone (`run-session/clear`) live here, off the page list.
+@MainActor struct PlayContactReader: ViewModifier {
     let currentNodeID: Int?
+    /// False (no current media snapshot) skips both the read and the tombstone.
+    let active: Bool
     /// A completed run also leaves the server end tombstone (`run-session/clear`).
-    var finished = false
+    let finished: Bool
+    @Binding var contact: PlayContact?
     @Environment(\.playRuntimeGap) private var binding
-    @Environment(\.locale) private var locale
-    @State private var contact: PlayContact?
 
-    var body: some View {
-        Group {
-            if let contact {
-                Section {
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(verbatim: contact.merchant ? CYKitCopy(locale: locale)("Contact the merchant", contact.label)
-                             : CYKitCopy(locale: locale)("Contact the organizer", contact.label))
-                            .cyText(.label).foregroundStyle(CYColor.textPrimary)
-                        if !contact.name.isEmpty { Text(verbatim: contact.name).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                        // The number is shown as text; the link beside it is a convenience.
-                        HStack(spacing: CYSpacing.sm) {
-                            Text(verbatim: contact.phone).cyText(.body).monospacedDigit().textSelection(.enabled)
-                            if let url = URL(string: "tel:" + contact.phone.filter { $0.isNumber || $0 == "+" }) {
-                                Link(destination: url) { Image(systemName: "phone.fill").accessibilityLabel(Text(verbatim: contact.label)) }
-                            }
-                        }
-                    }.accessibilityElement(children: .contain).accessibilityIdentifier("play.contact")
-                }
+    func body(content: Content) -> some View {
+        content
+            .task(id: active && finished) { if active && finished { await binding?.clearRunSessionOnFinish() } }
+            .task(id: active ? (currentNodeID ?? 0) : -1) {
+                guard active, let binding, let client = binding.client() else { contact = nil; return }
+                contact = await PlayContact.read(client: client, scope: binding.scope, currentNodeID: currentNodeID)
             }
-        }
-        .task(id: finished) { if finished { await binding?.clearRunSessionOnFinish() } }
-        .task(id: currentNodeID ?? 0) {
-            guard let binding, let client = binding.client() else { contact = nil; return }
-            contact = await PlayContact.read(client: client, scope: binding.scope, currentNodeID: currentNodeID)
-        }
     }
 }
 
@@ -156,13 +141,21 @@ import SwiftUI
     var body: some View {
         Group {
             if makeClient != nil {
-                if loading { Section { Text(verbatim: CYKitCopy(locale: locale)("Loading…", "正在加载…")).foregroundStyle(CYColor.textSecondary) } }
+                if loading {
+                    Section {
+                        CYSkeleton(variant: .row, labelText: Text(verbatim: CYKitCopy(locale: locale)("Loading…", "加载中…")))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("play.prep.loading")
+                    }
+                }
                 else if case .failed = read {
                     Section {
-                        Button { Task { await load() } } label: {
-                            Label { Text(verbatim: CYKitCopy(locale: locale)("Pre-game prep failed to load · tap to retry", "开局前准备加载失败 · 轻点重试")) }
-                                icon: { Image(systemName: "exclamationmark.triangle") }
-                        }.accessibilityIdentifier("play.prep.retry")
+                        CYSectionFailure {
+                            Text(verbatim: CYKitCopy(locale: locale)("Pre-game prep failed to load", "开局前准备加载失败"))
+                        } actions: {
+                            Button { Task { await load() } } label: { Text(verbatim: CYKitCopy(locale: locale)("Retry", "重试")) }
+                                .accessibilityIdentifier("play.prep.retry")
+                        }
                     }
                 } else if case .loaded(let setup) = read {
                     Section {
@@ -292,7 +285,7 @@ import SwiftUI
             return
         }
         guard let command = PlayThemeGameplayExchange.command(view: view, operation: operation, contentID: contentID,
-            actionID: PlayThemeGameplayExchange.newActionID(), selections: selections) else { error = "操作失败"; return }
+            actionID: PlayThemeGameplayExchange.newActionID(), selections: selections) else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
         await send(command, client: client, applied: applied)
     }
 
@@ -340,7 +333,7 @@ import SwiftUI
         selections["previewVersion"] = .string(preview.pack.previewVersion)
         self.preview = nil
         guard let command = PlayThemeGameplayExchange.command(view: view, operation: preview.operation, contentID: preview.contentID,
-            actionID: PlayThemeGameplayExchange.newActionID(), selections: selections) else { error = "操作失败"; return }
+            actionID: PlayThemeGameplayExchange.newActionID(), selections: selections) else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
         await send(command, client: client, applied: applied)
     }
 
@@ -362,8 +355,10 @@ import SwiftUI
             await applied(receipt)
         case .rejected(let message):
             pendingCommand = nil; unknown = false; error = message
+        case .notedUnknown(let message):
+            unknown = true; error = message
         case .unknown:
-            unknown = true; error = "操作结果未确认，点击重试"
+            unknown = true; error = appLocalized("i18nR3.actionUnknownRetry", locale: .current)
         }
     }
 }
@@ -380,6 +375,9 @@ import SwiftUI
             Section {
                 if let preview = flow.preview {
                     let copy = CYKitCopy(locale: locale)
+                    // G8 tools_popups #37 (MP theme-backpack.wxml:80): 奖励预览 + its one-line purpose.
+                    Text("playx.backpack.preview.title").cyText(.cardTitle)
+                    Text("playx.backpack.preview.purpose").cyText(.meta).foregroundStyle(.secondary)
                     ForEach(preview.pack.owners.filter(\.own)) { owner in
                         ForEach(owner.rewards) { reward in
                             LabeledContent(reward.name) { Text(verbatim: "×\(reward.quantity)").monospacedDigit() }
@@ -392,9 +390,12 @@ import SwiftUI
                                     .cyText(.bodyCompact)
                             }
                             .disabled(flow.busy)
+                            .accessibilityLabel(Text(verbatim: copy("Give up \(reward.name)", "放弃 \(reward.name)")))
+                            .accessibilityValue(Text("a11y.value.ofTotal \(reward.discard) \(reward.quantity)"))
                             .accessibilityIdentifier("play.gameplay.discard.\(reward.itemId)")
                         }
-                        LabeledContent(copy("Backpack", "背包")) { Text(verbatim: "\(owner.finalUsed) / \(owner.capacity)").monospacedDigit() }
+                        // MP :83 领取后的装载 N / M 格.
+                        LabeledContent("playx.backpack.preview.load") { Text("playx.backpack.slots \(owner.finalUsed) \(owner.capacity)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(owner.finalUsed) \(owner.capacity)")) }
                     }
                     if preview.pack.overflow {
                         Text(verbatim: copy("Not enough room. Give up part of this reward to continue.", "容量不足，需调整本次奖励"))
@@ -405,12 +406,15 @@ import SwiftUI
                             Text(verbatim: copy("Read again", "重新读取"))
                         }.disabled(flow.busy).accessibilityIdentifier("play.gameplay.reread")
                     }
-                    CYPillButton(verbatim: copy("Confirm", "确认")) {
+                    // MP :85 确认装载, a11y 确认奖励装载并完成动作.
+                    CYPillButton("playx.backpack.preview.confirm") {
                         Task { await flow.confirmPreview(view: view, client: client(), applied: applied) }
-                    }.disabled(preview.pack.overflow || flow.previewStale || flow.busy).accessibilityIdentifier("play.gameplay.confirm")
+                    }.disabled(preview.pack.overflow || flow.previewStale || flow.busy)
+                    .accessibilityLabel(Text("playx.backpack.preview.confirm.a11y"))
+                    .accessibilityIdentifier("play.gameplay.confirm")
                     Button { flow.cancelPreview() } label: { Text(verbatim: CYKitCopy(locale: locale)("Cancel", "取消")) }
                 }
-                if flow.busy { ProgressView() }
+                if flow.busy { ProgressView { Text(verbatim: CYKitCopy(locale: locale)("Checking the result…", "正在确认结果…")) } }
                 if !flow.error.isEmpty {
                     Text(verbatim: flow.error).foregroundStyle(flow.unknown ? CYColor.warningText : CYColor.dangerText)
                         .accessibilityIdentifier("play.gameplay.error")

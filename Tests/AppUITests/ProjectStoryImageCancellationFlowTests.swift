@@ -21,9 +21,9 @@ import XCTest
         let app = XCUIApplication(); self.app = app
         app.launchArguments = ["--uitesting-reset-language", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "--uitesting-max-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "--uitesting-module", "projectEdit", "--project-edit-starter-probe", "--project-story-image"]
         app.launch(); XCTAssertTrue(revealFixtureElement(app.textFields["projectEdit.name"], in: app, maximumSwipes: 10)); XCTAssertTrue(app.textFields["projectEdit.name"].waitForExistence(timeout: 5)); assertFixtureEnvironment(in: app, dynamicTypeSize: "accessibility5")
-        tap("projectEdit.saveLocal", app, fixed: true); let before = try snapshot(app)
+        tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app); let before = try snapshot(app)
         let draft = try XCTUnwrap(before["savedDraft"] as? [String: Any]), chapters = try XCTUnwrap(draft["chapters"] as? [[String: Any]]), chapter = try XCTUnwrap(chapters.first), id = try XCTUnwrap(chapter["id"] as? String)
-        tap("projectEdit.chapter." + id, app); tap("projectStoryImage.add", app)
+        tap("projectEdit.chapter." + id, app); tap("projectStoryImage.add", app); tap("projectEdit.add.galleryLayout.1", app) /* parity/g1-template: 图片 → 单图 */
         XCTAssertTrue(app.navigationBars["故事图片"].waitForExistence(timeout: 5))
         tap("projectStoryImage.choose", app); tap("template.imageCrop.cancel", app)
         XCTAssertFalse(app.buttons["projectStoryImage.upload"].exists); XCTAssertFalse(app.buttons["projectStoryImage.apply"].exists)
@@ -38,7 +38,9 @@ import XCTest
         let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "projectEdit.chapter.")).firstMatch
         XCTAssertTrue(revealFixtureElement(open, in: app, maximumSwipes: 45)); open.tap()
         let add = app.buttons["projectStoryImage.add"]
-        XCTAssertTrue(revealFixtureElement(add, in: app, maximumSwipes: 45, requiresHittable: false)); XCTAssertFalse(add.isEnabled)
+        XCTAssertTrue(revealFixtureElement(add, in: app, maximumSwipes: 45, requiresHittable: false))
+        // parity/g1-template: 图片 opens the MP layout sheet; without single-image upload it still adds an image group.
+        XCTAssertTrue(add.isEnabled)
         XCTAssertTrue(app.staticTexts["projectStoryImage.unavailable"].exists)
     }
 }

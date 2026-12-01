@@ -54,6 +54,23 @@ public struct PostGameRunReport: Equatable, Sendable {
     public let startModeText: String?
     /// Theme/activity backpack item count (`rewardsScope == TOPIC_ACTIVITY`). Never "earned this run".
     public let backpackItems: Int?
+    /// wave2 `journey-view.js` reportView: `medalImg || finishMedalImg` (3D finish medal, signed https; anything else nil).
+    public var finishMedalImg: String? = nil
+    /// `medalName || finishMedalName`, trimmed.
+    public var finishMedalName: String? = nil
+    /// `endingQuote || quote`, trimmed. The server sends it only after a pass.
+    public var endingQuote: String? = nil
+
+    /// MP share-card.js `cardLines`: medal name sliced to 16 characters.
+    public var shareMedalName: String? { finishMedalName.map { String($0.prefix(16)) } }
+    /// MP share-card.js `cardLines`: quote trimmed, whitespace runs collapsed to one space, sliced to 44 characters.
+    public var shareQuote: String? { endingQuote.flatMap(Self.shareQuote) }
+
+    public static func shareQuote(_ raw: String) -> String? {
+        let collapsed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return collapsed.isEmpty ? nil : String(collapsed.prefix(44))
+    }
 
     public var showsAssistedCount: Bool { assistedCount > 0 }
     public var showsStartMode: Bool { startModeText != nil }
@@ -130,7 +147,10 @@ public struct PostGameRunReport: Equatable, Sendable {
             score: scored, penalties: penalties, rank: ranked,
             rankScore: ranked == nil ? nil : PostGameJSON.int(rank["score"]),
             nodes: nodes, assistedCount: nodes.filter { $0.mode != nil }.count,
-            startModeText: Self.label(forStartMode: object["runStartMode"]), backpackItems: items)
+            startModeText: Self.label(forStartMode: object["runStartMode"]), backpackItems: items,
+            finishMedalImg: (PostGameJSON.httpsURL(object["medalImg"]) ?? PostGameJSON.httpsURL(object["finishMedalImg"]))?.absoluteString,
+            finishMedalName: PostGameJSON.string(object["medalName"]) ?? PostGameJSON.string(object["finishMedalName"]),
+            endingQuote: PostGameJSON.string(object["endingQuote"]) ?? PostGameJSON.string(object["quote"]))
     }
 }
 

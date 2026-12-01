@@ -17,32 +17,34 @@ import SwiftUI
     private var flow: NativeBlacklistFlow { model.flow }
     var body: some View {
         List {
-            if flow.busy {
-                ProgressView()
+            if flow.busy && flow.items.isEmpty {
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .accessibilityIdentifier("blacklist.loading").listRowBackground(Color.clear)
+            } else if flow.busy {
+                ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("cy.state.loading"))
-                    .accessibilityIdentifier("blacklist.loading")
+                    .accessibilityIdentifier("blacklist.loading").listRowBackground(Color.clear)
             }
             if flow.phase == .closed {
                 ContentUnavailableView {
                     Label { text("blacklist.closed") } icon: { Image(systemName: "lock") }
                 }
-                .accessibilityIdentifier("blacklist.closed")
+                .accessibilityIdentifier("blacklist.closed").listRowBackground(Color.clear)
             }
             if flow.phase == .failed {
                 ContentUnavailableView {
                     Label { Text(LocalizedStringKey(flow.issue ?? "blacklist.readFailure"), tableName: "NativeBlacklist") } icon: { Image(systemName: "exclamationmark.triangle") }
                         .accessibilityIdentifier("blacklist.issue")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { performPresented { await flow.load() } } label: { text("blacklist.retry") }
                         .buttonStyle(.bordered)
                         .disabled(flow.busy)
                         .accessibilityIdentifier("blacklist.retry")
-                }
+                } }.listRowBackground(Color.clear)
             } else if let issue = flow.issue, !(flow.pendingCommand != nil && issue == "blacklist.unknown") {
                 Section {
                     Label(localized(issue), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("blacklist.issue")
                 }
             }
@@ -51,7 +53,7 @@ import SwiftUI
                     ContentUnavailableView {
                         Label { text("blacklist.empty") } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
                     }
-                    .accessibilityIdentifier("blacklist.empty")
+                    .accessibilityIdentifier("blacklist.empty").listRowBackground(Color.clear)
                 } else if !flow.items.isEmpty {
                     Section {
                         ForEach(flow.items) { item in
@@ -101,7 +103,7 @@ import SwiftUI
                 Section {
                     Label(localized(result.outcome == "APPLIED" ? "blacklist.applied" : "blacklist.rejected"),
                           systemImage: result.outcome == "APPLIED" ? "checkmark.circle" : "xmark.circle")
-                        .foregroundStyle(result.outcome == "APPLIED" ? Color.green : Color.red)
+                        .foregroundStyle(result.outcome == "APPLIED" ? CYColor.successText : CYColor.dangerText)
                         .accessibilityIdentifier("blacklist.outcome")
                     text("blacklist.historical")
                         .foregroundStyle(.secondary)
@@ -112,7 +114,7 @@ import SwiftUI
                     if let current = flow.current {
                         Label(localized(current.blocked ? "blacklist.currentBlocked" : "blacklist.currentUnblocked"),
                               systemImage: current.blocked ? "hand.raised" : "person")
-                            .foregroundStyle(current.blocked ? Color.orange : Color.green)
+                            .foregroundStyle(current.blocked ? CYColor.warningText : CYColor.successText)
                             .accessibilityIdentifier("blacklist.current")
                     } else {
                         text("blacklist.currentFailure")
@@ -130,6 +132,7 @@ import SwiftUI
         }
         .listStyle(.insetGrouped)
         .navigationTitle(text("blacklist.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .accessibilityIdentifier("blacklist.home")
         .onAppear { visible = true; if scenePhase == .active { visit = UUID(); performPresented { await flow.load() } } }

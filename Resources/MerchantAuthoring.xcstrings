@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Service information"
+            "value": "Service info"
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maximum participants"
+            "value": "Maximum people"
           }
         },
         "zh-Hans": {
@@ -1926,7 +1926,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Weather and conditions info isn't available right now."
+            "value": "Weather and rules info isn't available right."
           }
         },
         "zh-Hans": {
@@ -3174,7 +3174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm withdrawal"
+            "value": "Confirm cash-out"
           }
         },
         "zh-Hans": {
@@ -3222,7 +3222,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original withdrawal request"
+            "value": "Original cash-out"
           }
         },
         "zh-Hans": {
@@ -4254,7 +4254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The selected original revision is not available. Its entry is kept for another read."
+            "value": "The selected original revision isn't available. Its entry is kept for another read."
           }
         },
         "zh-Hans": {

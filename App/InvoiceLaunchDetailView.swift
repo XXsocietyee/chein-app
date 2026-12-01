@@ -16,23 +16,30 @@ import SwiftUI
         List {
             InvoiceLaunchStateSection(model: model, retry: { await model.loadDetail(applicationID) },
                                       onSignIn: onSignIn, loadFailedKey: "detailLoadFailed")
+            // MP invoice-detail `cy-skeleton type="form-section" count="2"` while the detail loads
+            // (the shared state section already shows its spinner when the overview is missing too).
+            if model.detail?.id != applicationID, model.issue == nil, !(model.busy && model.overview == nil) {
+                Section { CYSkeleton(variant: .formSection) }
+                    .accessibilityIdentifier("invoice.detail.skeleton")
+            }
             if let row = model.detail, row.id == applicationID {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         if cancelPending {
                             // Source 撤回结果未确认 · 待确认.
-                            Label { Text(verbatim: invoiceString("pendingTag")) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange) }
+                            Label { Text(verbatim: invoiceString("pendingTag")) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(CYColor.warningText) }
                                 .font(.footnote).foregroundStyle(.secondary)
                             invoiceText("write.cancel.unknown").font(.headline)
                         } else {
-                            Label { Text(verbatim: invoiceString(row.status.labelKey)) } icon: { Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint) }
+                            // MP invoice-detail state-notice tag: the issuing group reads 开具中 (list chips keep 处理中).
+                            Label { Text(verbatim: invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey)) } icon: { Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint) }
                                 .font(.footnote).foregroundStyle(.secondary)
                             invoiceText(row.status.noticeKey).font(.headline)
                         }
-                        Text(verbatim: invoiceLaunchDisplayedAmount(row.totalAmount, locale: locale)).font(.largeTitle.weight(.semibold)).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("invoice.detail.notice")
                     if row.status == .rejected, let reason = row.rejectReason, !reason.isEmpty {
                         LabeledContent { Text(verbatim: reason) } label: { invoiceText("rejectReason") }
@@ -40,9 +47,12 @@ import SwiftUI
                 }
                 Section {
                     LabeledContent { Text(verbatim: row.titleName) } label: { invoiceText("titleName") }
-                    LabeledContent { invoiceText(row.titleType) } label: { invoiceText("titleType") }
+                    // MP: 抬头类型 hides when empty; anything but COMPANY reads 个人.
+                    if !row.titleType.isEmpty {
+                        LabeledContent { invoiceText(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL") } label: { invoiceText("titleType") }
+                    }
                     if let tax = row.taxNoMasked, !tax.isEmpty {
-                        LabeledContent { Text(verbatim: tax) } label: { invoiceText("taxNo") }
+                        LabeledContent { Text(verbatim: tax).speechSpellsOutCharacters() } label: { invoiceText("taxNo") }
                     }
                     // Source 开票单位 (FIN-12-3): the issuer the orders were applied under.
                     if let issuer = issuerName(row) {
@@ -50,7 +60,7 @@ import SwiftUI
                     }
                     if row.status == .issued {
                         if let number = row.invoiceNo, !number.isEmpty {
-                            LabeledContent { Text(verbatim: number).textSelection(.enabled) } label: { invoiceText("invoiceNo") }
+                            LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
                         }
                         // Source hides 开具时间 when the server has none (FIN-12-6).
                         if row.issuedAt != nil {

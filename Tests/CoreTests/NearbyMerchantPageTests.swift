@@ -37,10 +37,12 @@ final class NearbyMerchantPageTests: XCTestCase {
         XCTAssertEqual(ready.totalText, "1")
     }
 
-    func testDistanceKeepsMeterSuffixAndALiteralZeroStaysZero() throws {
-        let loaded = try rows(#"[{"id":1,"name":"Zero","distance":0},{"id":2,"name":"Near","distance":349.6},{"id":3,"name":"Unknown"}]"#)
-        let cards = Page.resolve(phase: .ready, rows: loaded).cards
-        XCTAssertEqual(cards.map(\.distanceText), ["0 m", "350 m", nil])
+    func testDistanceUsesMiniProgramMetersAndKilometresAndALiteralZeroStaysZero() throws {
+        let loaded = try rows(#"[{"id":1,"name":"Zero","distance":0},{"id":2,"name":"Near","distance":349.6},{"id":3,"name":"Unknown"},{"id":4,"name":"Far","distance":1234}]"#)
+        // The page renders rows as the coordinator stores them: NearbyMerchantRow.ordered sorts by distance with
+        // unknown last (NearbyMerchantCoordinator.swift:119, MP pages/coop/nearby/index.js:419-424).
+        let cards = Page.resolve(phase: .ready, rows: NearbyMerchantRow.ordered(loaded)).cards
+        XCTAssertEqual(cards.map(\.distanceText), ["0 米", "350 米", "1.2 公里", nil])
         XCTAssertNil(Page.distanceText(nil))
         XCTAssertNil(Page.distanceText(.nan))
         XCTAssertNil(Page.distanceText(-1))

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
 
 /// Icon + one line + one action. Domain-aware sibling of `CYEmptyStateView`/`CYErrorStateView`
 /// (those keep their legacy callers). The action stays secondary unless the caller makes it the screen's one primary.
@@ -94,11 +97,11 @@ private extension View {
     }
 }
 
-/// Loading sibling of `CYEmptyState` / `CYErrorState`. Skeleton only, no spinner, no invented rows.
+/// Loading sibling of `CYEmptyState` / `CYErrorState`: the one loading pattern, a system `ProgressView` with the
+/// MP loading words as its visible label (加载中… / Loading…). No invented rows.
 struct CYLoadingState: View {
     private let message: LocalizedStringKey
     private let messageIdentifier: String?
-    @Environment(\.cyPalette) private var palette
 
     init(_ message: LocalizedStringKey = "accountCollection.loading", messageIdentifier: String? = nil) {
         self.message = message
@@ -106,18 +109,35 @@ struct CYLoadingState: View {
     }
 
     var body: some View {
-        VStack(spacing: CYSpacing.lg) {
-            CYSkeleton()
+        ProgressView {
             Text(message)
-                .cyText(.meta)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.xxl)
         .padding(.horizontal, CYSpacing.lg)
-        .accessibilityElement(children: .combine)
         .cyIdentifier(messageIdentifier)
+    }
+}
+
+/// The one busy-button label: while the action runs, a small system `ProgressView` sits before the action's own title
+/// (the title never disappears, the button keeps its width, VoiceOver keeps hearing the title). P10: never a spinner alone.
+struct CYBusyLabel<Title: View>: View {
+    private let busy: Bool
+    private let title: Title
+
+    init(busy: Bool, @ViewBuilder title: () -> Title) {
+        self.busy = busy
+        self.title = title()
+    }
+
+    var body: some View {
+        HStack(spacing: CYSpacing.sm) {
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            title
+        }
     }
 }
 
@@ -140,8 +160,14 @@ struct CYErrorState: View {
         self.init(message, retryTitle: retryTitle, offline: kind == .network, onRetry: onRetry)
     }
 
+    /// mp-states r3: a load that failed while the device has no path shows the offline art (MP `cy-offline-banner` signal),
+    /// so every screen's own error copy reads as "offline" without each caller threading reachability through its phase.
+    private var showsOffline: Bool { offline || !SharedNetworkReachabilityState.shared.isOnline }
+
     var body: some View {
-        CYEmptyState(systemImage: "exclamationmark.triangle", message, actionTitle: retryTitle, kind: offline ? .offline : .failure, action: onRetry)
+        CYEmptyState(systemImage: showsOffline ? "wifi.slash" : "exclamationmark.triangle", message,
+                     detail: showsOffline ? "cy.error.offlineDetail" : nil, actionTitle: retryTitle,
+                     kind: showsOffline ? .offline : .failure, action: onRetry)
     }
 }
 

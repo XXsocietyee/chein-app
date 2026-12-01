@@ -59,19 +59,23 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
         let moneyOpen = WorkshopPaidInstallAuthority.confirmSends(host: apiHost)
         NavigationStack {
             Form {
-                Section {
-                    Text(verbatim: WorkshopPaidInstallAuthority.notice(chinese: W8Text.isChinese))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("workshopPaidInstall.authority")
+                if !moneyOpen {
+                    Section {
+                        Text(verbatim: WorkshopPaidInstallAuthority.notice(chinese: W8Text.isChinese))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("workshopPaidInstall.authority")
+                    }
                 }
                 Section { installText("scope").fixedSize(horizontal: false, vertical: true) }
                 if controller.phase == .invalidated {
                     installText("sessionChanged")
                 } else if controller.phase == .submitting {
-                    ProgressView().accessibilityLabel(installText("submitting"))
+                    ProgressView { installText("submitting") }
                     installText("unknownNote").fixedSize(horizontal: false, vertical: true)
                 } else if controller.phase == .loading && !controller.loadingPage {
-                    ProgressView().accessibilityLabel(installText("loading"))
+                    CYSkeleton(variant: .row, labelText: installText("loading"))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("workshopPaidInstall.loading")
                 } else if controller.phase == .confirming, let command = controller.confirmation {
                     commandFacts(command)
                     Section {
@@ -85,15 +89,18 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                         Button(role: .cancel) { controller.cancelReview(appearance: displayed) } label: { installText("cancelReview") }
                     }
                 } else {
-                    if controller.loadingPage { ProgressView().accessibilityLabel(installText("loading")) }
+                    if controller.loadingPage { ProgressView { installText("loading") } }
                     if controller.pageIssue != nil {
                         installText("readOrOutcomeUnavailable").fixedSize(horizontal: false, vertical: true)
                     }
                     if let issue = controller.issue {
                         Section {
-                            installText(issue == .storageUnavailable || issue == .pendingConflict ? "storageBlocked" : issue == .disabled ? "notConfigured" : "readOrOutcomeUnavailable")
-                                .fixedSize(horizontal: false, vertical: true)
-                            Button { schedule(controller.offerLoad(displayed)) } label: { installText("refresh") }
+                            CYSectionFailure {
+                                installText(issue == .storageUnavailable || issue == .pendingConflict ? "storageBlocked" : issue == .disabled ? "notConfigured" : "readOrOutcomeUnavailable")
+                            } actions: {
+                                Button { schedule(controller.offerLoad(displayed)) } label: { installText("refresh") }
+                                    .accessibilityIdentifier("workshopPaidInstall.retry")
+                            }
                         }
                     }
                     if let pending = controller.pending {
@@ -182,7 +189,7 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                 })) {
                     installText("chooseTarget").tag(Int64?.none)
                     ForEach(controller.targets) { target in
-                        Text(verbatim: "\(target.businessType) #\(target.id) · v\(target.targetRevision)").tag(Optional(target.id))
+                        Text(verbatim: target.title.isEmpty ? "v\(target.targetRevision)" : "\(target.title) · v\(target.targetRevision)").tag(Optional(target.id))
                     }
                 } label: { installText("target") }
                 if let target = controller.target {

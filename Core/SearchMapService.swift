@@ -33,7 +33,7 @@ public struct SearchMapService {
         guard query.canSearch else { return GlobalSearchResults(rows: []) }
         async let topics = attemptGlobalSearch { try await self.topicRows(query, token: token) }
         async let activities = attemptGlobalSearch { try await self.activityRows(query, area: nil, sortType: nil, pageSize: 12, token: token) }
-        async let clubs = attemptGlobalSearch { try await self.clubRows(query, token: token) }
+        async let clubs = attemptClubSearch { try await self.clubRows(query, token: token) }
         async let merchants = attemptGlobalSearch { try await self.merchantRows(query, token: token) }
         let (topicResult, activityResult, clubResult, merchantResult) = try await (topics, activities, clubs, merchants)
         try Task.checkCancellation()
@@ -54,7 +54,8 @@ public struct SearchMapService {
         var seen = Set<String>()
         return GlobalSearchResults(rows: rows.filter { seen.insert($0.id).inserted },
             failedKinds: failures.compactMap { $0.1 != nil && $0.1 != .unauthorized ? $0.0 : nil },
-            gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil })
+            gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil },
+            deniedKinds: clubResult.denied ? [.club] : [])
     }
     public func citySearch(_ query: CityNodeSearchQuery, token: String? = nil) async throws -> CityNodeSearchResults {
         try query.filter.validate(); try validate(token)
@@ -70,8 +71,7 @@ public struct SearchMapService {
     public func cityNodes(_ query: CityNodeSearchQuery, token: String? = nil) async throws -> [SearchMapCityNode] {
         try query.filter.validate(); try validate(token)
         guard query.sortType == 1 || query.sortType == 2 else { throw APIError.invalidRequest }
-        // This source endpoint is private; guests cannot read city nodes.
-        guard token != nil else { throw APIError.unauthorized }
+        // Guest GET is the city-node projection. Places and nearby stay on their own routes.
         var fields = ["lat":String(query.area.coordinate.latitude), "lng":String(query.area.coordinate.longitude), "radius":"20000"]
         add(query.filter.keyword, key: "keyword", to: &fields)
         if let id = query.filter.categoryID { fields["categoryId"] = String(id) }
@@ -116,7 +116,6 @@ public struct SearchMapService {
     }
     public func cityNode(id: Int, token: String?) async throws -> SearchMapCityNode {
         guard id > 0 else { throw APIError.invalidRequest }
-        guard token != nil else { throw APIError.unauthorized }
         let data = try await get("api/city/nodes/\(id)", fields: [:], token: token)
         let result = try decode(SearchMapValue<SearchMapCityNode>.self, data).data
         guard result.poiID == id else { throw APIError.malformedResponse }
@@ -161,7 +160,7 @@ public struct SearchMapService {
         return try decode(ActivityListResponse.self, await form("api/activity/list", fields: fields, token: token)).rows
     }
     private func clubRows(_ query: GlobalSearchQuery, token: String?) async throws -> [ClubRecord] {
-        guard token != nil else { throw APIError.unauthorized }
+        // MP discover-search sends club/list for guests too; the backend route is @Anonymous (guest projection).
         let data = try await json("api/club/list", fields: nameCategoryFields(query), token: token)
         return try decode(SearchMapValue<[ClubRecord]>.self, data).data
     }
@@ -223,7 +222,7 @@ public struct SearchMapService {
         let response = try await reads.join(key) {
             var request = try self.baseRequest(path, token: token)
             if !fields.isEmpty {
-                guard var parts = URLComponents(url: request.url!, resolvingAgainstBaseURL: false) else { throw APIError.invalidRequest }
+                guard let requestURL = request.url, var parts = URLComponents(url: requestURL, resolvingAgainstBaseURL: false) else { throw APIError.invalidRequest }
                 parts.queryItems = fields.keys.sorted().map { URLQueryItem(name: $0, value: fields[$0]) }
                 // Spring/Servlet query parsing treats raw + as space, unlike URLComponents.
                 parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
@@ -271,6 +270,15 @@ public struct SearchMapService {
                 }
             }
             return ([], .unavailable)
+        }
+    }
+    /// MP `search2/result/index.js:190-192`: a 403 on club/list empties only the 俱乐部 lane (当前身份不能搜索俱乐部).
+    private func attemptClubSearch<T>(_ operation: () async throws -> [T]) async throws -> (rows: [T], failure: SearchMapFailure?, denied: Bool) {
+        do {
+            let lane = try await attemptGlobalSearch(operation)
+            return (lane.rows, lane.failure, false)
+        } catch let error as APIError where error == .httpStatus(403) || error == .businessCode(403) {
+            return ([], nil, true)
         }
     }
     private func attemptActivityPage(_ operation: () async throws -> SearchMapActivityPage) async throws -> (page: SearchMapActivityPage?, failure: SearchMapFailure?) {

@@ -11,7 +11,7 @@ struct RoamHomeTabPicker: View {
         Picker("roam.w208.tab.label", selection: $selection) {
             ForEach(RoamHomeTab.allCases, id: \.self) { tab in Text(tab.titleKey).tag(tab) }
         }
-        .pickerStyle(.segmented)
+        .cyAdaptiveSegmented()
         .accessibilityIdentifier("roam.home.tabs")
     }
 }
@@ -26,7 +26,7 @@ struct RoamHomeTabPicker: View {
     var teamsLive: Int? = nil
     private struct Spec: Identifiable {
         let id: String
-        let title: LocalizedStringKey, sub: LocalizedStringKey
+        let title: LocalizedStringKey, sub: LocalizedStringKey?
         let symbol: String
         /// MP `images/roam/intro-ticket-*.svg`; the official-routes ticket has no MP art and keeps its symbol.
         var art: Image? = nil
@@ -35,56 +35,40 @@ struct RoamHomeTabPicker: View {
         var live: Int? = nil
     }
     private var specs: [Spec] {
-        var list = [Spec(id: "roam.home.intro.start", title: "roam.w208.intro.start", sub: "roam.w208.intro.start.sub",
-                         symbol: "point.topleft.down.to.point.bottomright.curvepath", art: MPAsset.FeatureIcon.introTicketRoute, spine: Color(red: 0.36, green: 0.75, blue: 0.42), destination: start)]
+        var list = [Spec(id: "roam.home.intro.start", title: "roam.w208.intro.start", sub: nil,
+                         symbol: "point.topleft.down.to.point.bottomright.curvepath", art: MPAsset.FeatureIcon.introTicketRoute, spine: .green, destination: start)]
         if let nearby { list.append(Spec(id: "roam.home.intro.map", title: "roam.w208.intro.map", sub: "roam.w208.intro.map.sub",
-                                         symbol: "map", art: MPAsset.FeatureIcon.introTicketMap, spine: Color(red: 0.36, green: 0.55, blue: 0.88), destination: nearby, live: teamsLive)) }
-        if let myTeams { list.append(Spec(id: "roam.home.intro.teams", title: "roam.w208.intro.teams", sub: "roam.w208.intro.teams.sub",
-                                          symbol: "person.3", art: MPAsset.FeatureIcon.introTicketTeam, spine: Color(red: 0.93, green: 0.58, blue: 0.27), destination: myTeams)) }
+                                         symbol: "map", art: MPAsset.FeatureIcon.introTicketMap, spine: .blue, destination: nearby, live: teamsLive)) }
+        if let myTeams { list.append(Spec(id: "roam.home.intro.teams", title: "roam.w208.intro.teams", sub: nil,
+                                          symbol: "person.3", art: MPAsset.FeatureIcon.introTicketTeam, spine: .orange, destination: myTeams)) }
         if let officialRoutes { list.append(Spec(id: "roam.home.intro.officialRoutes", title: "officialRoute.intro", sub: "officialRoute.intro.sub",
-                                                 symbol: "signpost.right.and.left", spine: Color(red: 0.25, green: 0.70, blue: 0.72), destination: officialRoutes)) }
+                                                 symbol: "signpost.right.and.left", spine: .teal, destination: officialRoutes)) }
         return list
     }
-    /// Mini-program ticket cards: coloured spine with symbol and `NO.0n`, white body with title and subtitle.
+    /// N-ROAM-HOME (r10): the MP intro tickets (pages/roam/index.wxml:186-205) as List rows: a NavigationLink
+    /// `Label` with the `MPAsset` thumbnail, title and subtitle. No drawn ticket, white card or shadow.
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(Array(specs.enumerated()), id: \.element.id) { index, spec in card(spec, number: index + 1) }
-            }.padding(.vertical, 4)
-        }
+        ForEach(specs) { spec in row(spec) }
     }
-    private func card(_ spec: Spec, number: Int) -> some View {
+    private func row(_ spec: Spec) -> some View {
         NavigationLink { spec.destination() } label: {
-            HStack(spacing: 0) {
-                VStack(alignment: .leading) {
-                    Group {
-                        if let art = spec.art { art.resizable().scaledToFit().frame(width: 36, height: 36) }
-                        else { Image(systemName: spec.symbol).font(.title3.weight(.semibold)) }
-                    }.accessibilityHidden(true)
-                    Spacer(minLength: 8)
-                    Text(verbatim: "NO.0\(number)").cyText(.caption, weight: .semibold).monospaced()
-                }
-                .foregroundStyle(.black.opacity(0.78))
-                .padding(12).frame(width: 84, alignment: .leading)
-                .frame(maxHeight: .infinity, alignment: .topLeading)
-                .background(spec.spine)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(spec.title).cyText(.cardTitle).foregroundStyle(.black)
-                    Text(spec.sub).cyText(.meta).foregroundStyle(.black.opacity(0.6))
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(spec.title)
+                    if let sub = spec.sub { Text(sub).font(.footnote).foregroundStyle(.secondary) }
                     if let live = spec.live, live > 0 {
-                        Text("roam.w208.intro.live \(live)").cyText(.meta, weight: .semibold, monospacedDigit: true)
-                            .foregroundStyle(spec.spine.opacity(0.95))
+                        Text("roam.w208.intro.live \(live)").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                             .accessibilityIdentifier("roam.home.intro.live")
                     }
                 }
-                .padding(14).frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
+            } icon: {
+                Group {
+                    if let art = spec.art { art.resizable().scaledToFit().frame(width: 36, height: 36) }
+                    else { Image(systemName: spec.symbol).foregroundStyle(spec.spine) }
+                }
+                .accessibilityHidden(true)
             }
-            .frame(minWidth: 260, minHeight: 92)
-            .background(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(spec.id)
     }
@@ -129,6 +113,8 @@ struct RoamHomeTabPicker: View {
     var onCount: ((Int?) -> Void)? = nil
     /// ROAM-13: team count of the last successful team read at this centre (nil = not read / failed).
     var onTeamsLive: ((Int?) -> Void)? = nil
+    /// i18n r3: the catalog city name (MP Chinese) resolves through Localizable.xcstrings.
+    @Environment(\.locale) private var locale
     /// ROAM-13 本城推荐 (MP `entryCityStrip`): nil hides the second tab.
     var cityStrip: RoamCityGuideStrip? = nil
     /// Places of the current map read; a matching seed tag gives a city card its cover.
@@ -143,33 +129,37 @@ struct RoamHomeTabPicker: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 16) {
                 if let cityStrip, onOpenCityPlace != nil {
-                    stripTab(Text("roam.w208.entry.title"), on: !showsCityTab, identifier: "roam.home.peek.tab.near") { showsCityTab = false }
-                    stripTab(cityTabLabel(cityStrip), on: showsCityTab, identifier: "roam.home.peek.tab.city") { showsCityTab = true }
+                    // native-r3-b: the MP near/city strip tabs as a system segmented picker (was two plain text buttons).
+                    Picker(selection: $showsCityTab) {
+                        Text("roam.w208.entry.title").tag(false)
+                        cityTabLabel(cityStrip).tag(true)
+                    } label: { Text("roam.w208.entry.title") }
+                    .cyAdaptiveSegmented()
+                    .accessibilityIdentifier("roam.home.peek.tabs")
                 } else {
                     Text("roam.w208.entry.title").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
-                Button("action.retry", systemImage: "arrow.clockwise", action: refresh)
-
-                .disabled(RoamNearbyEventsEntryScope(reader: reader) == nil)
-                .accessibilityIdentifier("roam.home.peek.refresh")
+                // mp-roam r3: MP entry-peek header has only the 附近活动 / 本城推荐 tabs; the extra refresh
+                // button is gone. Reloads come from the failed-state 重试 rows (MP cy-error) and .task(id:).
             }
             if showsCityTab, let cityStrip, let onOpenCityPlace {
                 RoamCityGuideCards(strip: cityStrip, places: cityPlaces, onOpen: onOpenCityPlace)
             } else if (reader.isSignedIn || reader.allowsPublicEntry), reader.isConfigured, reader.searchArea == nil {
+                // Containers like the sibling peek states (73a06a74f): iOS 27 drops a plain stack's identifier.
                 RoamStatusView(issue: .areaRequired)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("roam.home.peek.areaRequired")
                 if let onChooseArea { Button("roam.area.title", action: onChooseArea) }
             } else { content }
             if !showsCityTab, model.visibleTeamState(reader: reader) == .loading {
-                ProgressView { Text("roam.nearbyEvents.teamsLoading", tableName: "RoamNearbyEvents") }
+                CYSkeleton(variant: .row, label: "roam.nearbyEvents.teamsLoading")
                     .accessibilityIdentifier("roam.home.peek.teamsLoading")
             } else if !showsCityTab, model.visibleTeamState(reader: reader) == .failed {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label { Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .cyText(.meta).foregroundStyle(.secondary)
-                    Button("action.retry", action: refresh).frame(minHeight: 44)
-
+                CYSectionFailure {
+                    Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents")
+                } actions: {
+                    Button("action.retry", action: refresh)
                         .accessibilityIdentifier("roam.home.peek.teamsRetry")
                 }.accessibilityIdentifier("roam.home.peek.teamsFailed")
             }
@@ -182,18 +172,7 @@ struct RoamHomeTabPicker: View {
     }
     /// MP `entryCityLabel`: `<城市> · N 处推荐` when the map faces a catalog city, else 本城推荐.
     private func cityTabLabel(_ strip: RoamCityGuideStrip) -> Text {
-        strip.inCity ? Text("roam.cityGuide.tab.inCity \(strip.city.name) \(strip.items.count)") : Text("roam.cityGuide.tab.default")
-    }
-    private func stripTab(_ title: Text, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            title.cyText(.cardTitle).foregroundStyle(on ? CYColor.textPrimary : CYColor.textSecondary)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
+        strip.inCity ? Text("roam.cityGuide.tab.inCity \(appLocalized(String.LocalizationValue(strip.city.name), locale: locale)) \(strip.items.count)") : Text("roam.cityGuide.tab.default")
     }
     private var loadedCount: Int? {
         if case .loaded(let cards) = model.visibleState(reader: reader) { return cards.count }
@@ -213,12 +192,12 @@ struct RoamHomeTabPicker: View {
         case .denied:
             Label("roam.w208.entry.denied", systemImage: "hand.raised").accessibilityIdentifier("roam.home.peek.denied")
         case .loading:
-            ProgressView("roam.loading").accessibilityIdentifier("roam.home.peek.loading")
+            // MP aria 正在读取附近活动.
+            CYSkeleton(variant: .row, label: "roam.w208.entry.loading").accessibilityIdentifier("roam.home.peek.loading")
         case .failed:
-            VStack(alignment: .leading, spacing: 6) {
-                Label("roam.w208.entry.failed", systemImage: "exclamationmark.triangle")
-                Button("action.retry", action: refresh).frame(minHeight: 44).accessibilityIdentifier("roam.home.peek.retry")
-            }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.home.peek.failed")
+            // MP wxml:164 cy-error load-failure · 重试: one state, retry inside.
+            CYEmptyState(systemImage: "exclamationmark.triangle", "roam.w208.entry.failed", messageIdentifier: "roam.home.peek.failed",
+                         actionTitle: "action.retry", actionIdentifier: "roam.home.peek.retry", kind: .failure, action: refresh)
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
                 Text("roam.w208.entry.empty").cyText(.body)
@@ -262,12 +241,22 @@ struct RoamHomeTabPicker: View {
 }
 
 struct RoamEntryCardView: View {
+    @Environment(\.locale) private var locale
     let card: RoamEntryActivityCard
     var body: some View {
-        CYImageCard(title: title, meta: Text(LocalizedStringKey(card.tagKey)) + Text(verbatim: " · ") + RoamEntryMetaLine(card: card).text,
-            imageURL: card.activity.coverURL.flatMap(URL.init(string:)), style: .shelf)
-            // MP roam `.entry-card__cover`: item.cover || /images/home-route-city-placeholder.jpg
-            .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
+        // N-r11-4: a plain Label row with the MP placeholder art (`.entry-card__cover` fallback) instead of the shelf card.
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                title.font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                (Text(LocalizedStringKey(card.tagKey)) + Text(verbatim: " · ") + RoamEntryMetaLine(card: card, locale: locale).text)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        } icon: {
+            MPAsset.BannerCover.homeRouteCityPlaceholder.resizable().scaledToFill()
+                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private var title: Text {
         card.activity.title.isEmpty ? Text("roam.w208.entry.untitled") : Text(verbatim: card.activity.title)
@@ -277,6 +266,9 @@ struct RoamEntryCardView: View {
 /// `activityView.meta`: 已结束 · 距你 X km · N 支队伍招募, falling back to the address, then 查看活动详情.
 struct RoamEntryMetaLine: View {
     let card: RoamEntryActivityCard
+    /// i18n r2: set when `text` is read outside a view body (the environment is not installed there).
+    var locale: Locale? = nil
+    @Environment(\.locale) private var environmentLocale
     var body: some View { text }
     var text: Text {
         let parts = metaParts
@@ -290,7 +282,9 @@ struct RoamEntryMetaLine: View {
         var parts: [Text] = []
         if card.ended { parts.append(Text("roam.w208.entry.ended")) }
         if let km = card.distanceKilometers {
-            parts.append(Text("roam.w208.entry.distance \(km.formatted(.number.precision(.fractionLength(1))))"))
+            // i18n r2: the unit travels with the number (`距你 1.2 km` zh unchanged, `0.7 mi away` en-US).
+            let zhText = km.formatted(.number.precision(.fractionLength(1))) + " km"
+            parts.append(Text("roam.w208.entry.away \(LocaleDisplay.distanceArgument(meters: km * 1000, zhText: zhText, locale: locale ?? environmentLocale))"))
         }
         if !card.ended && card.recruitingCount > 0 { parts.append(Text("roam.w208.entry.recruiting \(card.recruitingCount)")) }
         return parts
@@ -307,7 +301,7 @@ struct RoamEntryCover: View {
         ZStack {
             Rectangle().fill(.secondary.opacity(0.12))
             if let source, let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { fallback }
                 }
@@ -334,8 +328,7 @@ struct RoamEntryCover: View {
         NavigationStack {
             Group {
                 if !isCurrent() {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roam.home.sheet.stale")
+                    RouteUnavailableState(identifier: "roam.home.sheet.stale", title: Text("roamEvent.changed"))
                 } else {
                     List {
                         Section {
@@ -376,7 +369,7 @@ struct RoamEntryCover: View {
         if let destination = card.destination, let eventDestination {
             NavigationLink {
                 if isCurrent() { eventDestination(destination) }
-                else { CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed") }
+                else { RouteUnavailableState(identifier: "roamEvent.changed", title: Text("roamEvent.changed")) }
             } label: { Text(title).bold() }.disabled(!isCurrent()).accessibilityIdentifier(identifier)
         } else {
             Text(title).foregroundStyle(.secondary).accessibilityIdentifier(identifier)
@@ -388,7 +381,7 @@ struct RoamEntryCover: View {
             Text("roam.w208.entry.teamMembers \(team.joinedCount) \(team.maxMembers)").cyText(.meta).foregroundStyle(.secondary)
             // Source: 申请加入 once the viewer holds this activity's ticket, otherwise 报名后申请.
             Text(LocalizedStringKey(card.registered ? "roam.w208.entry.apply" : "roam.w208.entry.applyAfterRegister"))
-                .cyText(.meta, weight: .bold).foregroundStyle(card.registered ? Color.accentColor : Color.secondary)
+                .cyText(.meta, weight: .bold).foregroundStyle(card.registered ? CYColor.brand : Color.secondary)
         }
         if team.canApply, let teamDestination {
             NavigationLink { teamDestination(team.teamID) } label: { label }.accessibilityIdentifier("roam.home.sheet.team.\(team.teamID.rawValue)")
@@ -419,6 +412,7 @@ struct RoamToolUnavailableView: View {
 /// 漫游护照 tab: four readings (server summary when the owner read exists, else this device's saved records), tiles and two play cards.
 @MainActor struct RoamHomePassportView: View {
     let reader: (any RoamExperienceReading)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var albumMetadataReader: RoamAlbumMetadataReader? = nil
     var stampDestination: (() -> AnyView)? = nil
     var liveDestination: (() -> AnyView)? = nil
@@ -445,6 +439,7 @@ struct RoamToolUnavailableView: View {
     @Environment(\.playerGapService) private var gapService
     @State private var activeOfficial: OfficialRoamActiveCard?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     /// MP `_ppExpand` (pages/roam/index.js): a passport tile grows into the page it opens.
     /// Reduce Motion and iOS 17 keep the plain push (`cyHeroSource` / `cyHeroDestination`).
     @Namespace private var passportTileHero
@@ -462,7 +457,14 @@ struct RoamToolUnavailableView: View {
                 }
             }
             Section {
-                ForEach(RoamPassportHome.Tile.allCases.filter(tileAvailable)) { tile in tileLink(tile) }
+                // MP R-02 (pages/roam/index.wxml:181-186): during the first read the tiles keep their row geometry as
+                // blank, non-interactive plates (aria-hidden); the stats row above shows `—` per reading.
+                ForEach(RoamPassportHome.Tile.allCases.filter(tileAvailable)) { tile in
+                    tileLink(tile)
+                        .redacted(reason: isPassportFirstRead ? .placeholder : [])
+                        .disabled(isPassportFirstRead)
+                        .accessibilityHidden(isPassportFirstRead)
+                }
             }
             Section {
                 ForEach(RoamPassportHome.Play.allCases) { play in
@@ -517,7 +519,7 @@ struct RoamToolUnavailableView: View {
         } else {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.home.passport.unavailable"))
         }
-        for tile in RoamPassportHome.Tile.allCases where tileAvailable(tile) {
+        for tile in RoamPassportHome.Tile.allCases where tileAvailable(tile) && !isPassportFirstRead {
             items.append(
                 RoamHostedAccessibilityItem(
                     identifier: "roam.home.passport.tile.\(tile.rawValue)",
@@ -549,6 +551,7 @@ struct RoamToolUnavailableView: View {
         guard reader.scope == scope else { return }
         serverScope = scope; serverSummary = result
     }
+    private var isPassportFirstRead: Bool { reader != nil && passportPresentation.read == .loading }
     private var passportPresentation: RoamHomeIndexPassportPresentation {
         if let reader = configuredServerReader {
             guard serverScope == reader.scope, let serverSummary else { return RoamHomeIndexPassportPresentation(phase: .unloaded) }
@@ -567,23 +570,26 @@ struct RoamToolUnavailableView: View {
         let presentation = passportPresentation
         if presentation.read == .error, configuredServerReader != nil, case .failure(let error)? = serverSummary {
             // MP wxml:219 漫游护照读取失败 + 重试.
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("roam.w208.passport.failed").cyText(.bodyMedium)
-                RoamExperienceIssue(error: error) { Task { await loadServerSummary() } }
-            }
-            .accessibilityIdentifier("roam.home.passport.failed")
+            RoamExperienceIssue(error: error, retry: { Task { await loadServerSummary() } }, failureTitle: "roam.w208.passport.failed")
+                .accessibilityIdentifier("roam.home.passport.failed")
         } else if presentation.read == .error, case .failure(let error)? = currentHome {
             RoamExperienceIssue(error: error, retry: load)
         } else {
-            HStack(spacing: 8) {
+            let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: 8))
+            statLayout {
                 stat("roam.w208.passport.stat.trips", presentation.tripsText, identifier: "trips")
                 stat("roam.w208.passport.stat.shops", presentation.shopsText, identifier: "shops")
                 stat("roam.w208.passport.stat.days", presentation.daysText, identifier: "days")
-                stat("roam.w208.passport.stat.km", presentation.kilometersText, identifier: "km")
+                stat(LocaleDisplay.usesMiles(locale) ? "roam.w208.passport.stat.mi" : "roam.w208.passport.stat.km", roadDistanceText(presentation.kilometersText), identifier: "km")
             }
             .padding(.vertical, 6)
             .animation(reduceMotion ? nil : .snappy, value: presentation.read)
         }
+    }
+    /// US English reads miles, like Growth and the City map; the summary keeps kilometres (and `—` when unknown).
+    private func roadDistanceText(_ kilometersText: String) -> String {
+        guard LocaleDisplay.usesMiles(locale), let kilometers = Double(kilometersText) else { return kilometersText }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), LocaleDisplay.roadNumber(kilometers: kilometers, locale: locale))
     }
     private func stat(_ key: LocalizedStringKey, _ value: String, identifier: String) -> some View {
         VStack(spacing: 2) {
@@ -604,7 +610,8 @@ struct RoamToolUnavailableView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(LocalizedStringKey(tile.titleKey)).cyText(.cardTitle)
-                        if tile.isNew { Text("roam.private.new").cyText(.caption, weight: .bold).padding(.horizontal, 6).background(.tint.opacity(0.2), in: Capsule()) }
+                        // N-ROAM-HOME (r10): plain tinted caption instead of a drawn capsule badge.
+                        if tile.isNew { Text("roam.private.new").font(.caption.bold()).foregroundStyle(.tint) }
                     }
                     caption(tile).cyText(.meta).foregroundStyle(.secondary)
                 }
@@ -640,8 +647,23 @@ struct RoamToolUnavailableView: View {
     }
     private func caption(_ tile: RoamPassportHome.Tile) -> Text {
         if let key = tile.subtitleKey { return Text(LocalizedStringKey(key)) }
-        guard case .success(let value)? = currentHome, let count = value.count(tile) else { return Text(verbatim: "—") }
+        // MP pages/roam/index.js:780: a failed local read says 本机邮票暂不可读 instead of a bare dash.
+        if tile == .stamp, case .failure? = currentHome { return G8JR.text("g8jr.passport.stampUnreadable") }
+        let local: Int? = { if case .success(let value)? = currentHome { return value.count(tile) }; return nil }()
+        // MP pages/roam/index.js:779: 漫游记录 counts the server summary's trips (the same read as the 漫游 stat).
+        let count = tile == .history ? Self.historyTileCount(serverTrips: serverTrips, localCount: local) : local
+        guard let count else { return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         return tile == .history ? Text("roam.w208.passport.tile.history.count \(count)") : Text("roam.w208.passport.tile.stamp.count \(count)")
+    }
+    /// The server summary's trips, only when that read belongs to the current reader scope.
+    private var serverTrips: Int64? {
+        guard let reader = configuredServerReader, serverScope == reader.scope, case .success(let summary)? = serverSummary else { return nil }
+        return summary.trips
+    }
+    /// G8 R: the 漫游记录 tile caption prefers the server trips (MP `summary.trips + ' 次已完成旅程'`), else the local count.
+    static func historyTileCount(serverTrips: Int64?, localCount: Int?) -> Int? {
+        if let serverTrips { return Int(clamping: serverTrips) }
+        return localCount
     }
     @ViewBuilder private func tileDestination(_ tile: RoamPassportHome.Tile) -> some View {
         switch tile {

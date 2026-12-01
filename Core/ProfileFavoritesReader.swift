@@ -46,6 +46,8 @@ import Observation
     private var acceptedTopics = Set<Int>()
     private var postReceipt = UUID()
     private var acceptedPosts = Set<Int>()
+    /// Generation of the accepted saved posts (legacy rows, or v1 bookmarks after the legacy list answered 410).
+    private var acceptedPostGeneration: SquareContentGeneration?
     public init(service: AccountCollectionService?, current: @escaping () -> RuntimeDependencyContext?,
                 viewerRevision: @escaping () -> UInt64,
                 access: @escaping (RuntimeDependencyContext) -> ProfileFavoritesReadAccess?,
@@ -66,7 +68,7 @@ import Observation
         if !same || viewer != observedViewer || selected?.revision != observedAccess {
             observedContext = context; observedViewer = viewer; observedAccess = selected?.revision; stamp = UUID()
             topicReceipt = UUID(); acceptedTopics.removeAll()
-            postReceipt = UUID(); acceptedPosts.removeAll()
+            postReceipt = UUID(); acceptedPosts.removeAll(); acceptedPostGeneration = nil
         }
         return selected
     }
@@ -83,15 +85,22 @@ import Observation
     public func favoritePosts(pageNumber: Int, pageSize: Int) async throws -> AccountCollectionPostPage {
         guard pageNumber > 0, (1...100).contains(pageSize) else { throw APIError.invalidRequest }
         _ = synchronize()
-        if pageNumber == 1 { postReceipt = UUID(); acceptedPosts.removeAll() }
+        if pageNumber == 1 { postReceipt = UUID(); acceptedPosts.removeAll(); acceptedPostGeneration = nil }
         let receipt = postReceipt, capturedScope = scope
         let page = try await read { try await $0.favoritePosts(pageNumber: pageNumber, pageSize: pageSize, token: $1) }
         guard isConfigured, scope == capturedScope, postReceipt == receipt else { throw CancellationError() }
+        if let generation = page.rows.first?.generation {
+            guard acceptedPostGeneration == nil || acceptedPostGeneration == generation,
+                  page.rows.allSatisfy({ $0.generation == generation }) else { throw APIError.malformedResponse }
+            acceptedPostGeneration = generation
+        }
         acceptedPosts.formUnion(page.rows.map(\.id))
         return page
     }
     public func selectPost(_ route: SquareContentRoute, renderedScope: UUID) -> ProfileFavoritePostSelection? {
-        guard isConfigured, scope == renderedScope, route.valid, route.generation == .legacySquare,
+        guard isConfigured, scope == renderedScope, route.valid,
+              route.generation == .legacySquare || route.generation == .communityV1,
+              route.generation == acceptedPostGeneration,
               acceptedPosts.contains(route.id), let context = current() else { return nil }
         let receipt = postReceipt, viewer = viewerRevision()
         return ProfileFavoritePostSelection(route: route, context: context, viewerRevision: viewer) { [weak self] in

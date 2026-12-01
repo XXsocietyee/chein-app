@@ -30,11 +30,17 @@ final class DiscoveryLoader<Value>: ObservableObject {
 }
 
 struct DiscoveryErrorView: View {
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let error: Error
     /// Round 4 copy: the page's own MP failure title (玩法没能打开 / 主题模板没能打开); nil keeps 加载失败.
     var failureTitle: LocalizedStringKey? = nil
+    /// MP detail pages (`templatedetail.wxml:21`, `topic-preview/index.wxml:9`): a refused template is `cy-empty` with cta 返回.
+    var showsBackOnRefusal = false
     let retry: () -> Void
+    @Environment(\.dismiss) private var dismiss
     private var reason: DiscoveryTemplateUnavailable? { error as? DiscoveryTemplateUnavailable }
+    private var isRefusal: Bool { !isUnauthorized && reason.map { !$0.retryable } == true }
     private var isUnauthorized: Bool { (error as? APIError) == .unauthorized }
     private var title: LocalizedStringKey {
         if isUnauthorized { return "discovery.signInRequired" }
@@ -53,11 +59,22 @@ struct DiscoveryErrorView: View {
             else if reason == .underReview { Text("discovery.templateReviewHint") }
             else if reason == .offline { Text("discovery.templateOfflineHint") }
             else if reason == .notFound || reason == .deleted { Text("discovery.templateMissingHint") }
-        } actions: {
-            if !isUnauthorized && (reason?.retryable ?? true) {
-                Button("action.retry", action: retry).accessibilityIdentifier("discovery.retry")
+        } actions: { CYStateActions {
+            // mp-states r3: an expired session gets the global 登录 (MP cy-empty no-permission), not a dead end.
+            if isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("discovery.signIn")
+            } else if !isUnauthorized && (reason?.retryable ?? true) {
+                Button("action.retry", action: retry)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("discovery.retry")
             }
-        }
+            if showsBackOnRefusal && isRefusal {
+                Button("action.back") { dismiss() }.accessibilityIdentifier("discovery.back")
+            }
+        } }
     }
 }
 
@@ -71,7 +88,7 @@ struct DiscoveryArtwork: View {
         return parts.url
     }
     var body: some View {
-        AsyncImage(url: url) { phase in
+        CYAsyncImage(url: url) { phase in
             if let image = phase.image { image.resizable().scaledToFill() }
             else { DiscoveryArtPlaceholder(systemImage: "sparkles.rectangle.stack") }
         }
@@ -161,8 +178,8 @@ struct DiscoveryTopicMetadata: View {
             TopicTotalStops(count: item.locationCount, identifier: "discovery.totalStops.\(item.id)")
             if let seconds = item.totalTime { LabeledContent("discovery.publicSeconds", value: String(seconds)) }
             // Screens r4 · Figma 243:1964 (SR2-20): monochrome, text-only status in the meta line (no flask glyph).
-            if item.previewOnly { Text("discovery.preview").foregroundStyle(.tertiary) }
-            else if !item.isVerified { Text("discovery.experimental").foregroundStyle(.tertiary) }
+            if item.previewOnly { Text("discovery.preview").foregroundStyle(.secondary) }
+            else if !item.isVerified { Text("discovery.experimental").foregroundStyle(.secondary) }
         }.font(.subheadline).foregroundStyle(.secondary)
     }
 }

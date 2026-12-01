@@ -4,6 +4,7 @@ import SwiftUI
 ///
 /// - 加入队伍: the same `GET /api/orient/team/lobby` read as `OrientLobbyTeamsView`; full teams stay hidden (MP B3)
 ///   and a row opens the same team on the nearby map, where 申请加入 uses the existing apply request.
+///   Teams the player already joined (`/api/team/my`, MP `_joinedIds`) read 已加入 and open the team page (进入队伍).
 /// - 我的队伍: the existing `TeamCoordinator` reads (`/api/team/my`, `/api/team/info`). Writes (移出, 公开招募)
 ///   go through the existing review sheet and command lease. Nothing here sends a new request.
 @MainActor struct CityOrientationTeamLobbyView: View {
@@ -11,9 +12,16 @@ import SwiftUI
     let ownerID: Int
     var scopeTitle: String? = nil
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Signed out 登录: the sign-in sheet over the lobby (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @State private var role: Role = .join
     @State private var phase: Phase = .loading
     @State private var query = ""
+    /// MP my-teams `_joinedIds()`: teams from `/api/team/my`; empty when that read is unavailable (rows stay 申请加入).
+    @State private var joinedTeamIDs: Set<Int> = []
     enum Role: Hashable { case join, mine }
     private enum Phase { case loading, signedOut, failed, loaded([OrientSessionTeam]) }
 
@@ -32,11 +40,12 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
+                // MP my-teams segment order: 我的 first, then 本场招募 · n (lobby entry opens on 本场招募, MP tab=open).
                 Picker("nativeR2.city.lobby.role", selection: $role) {
-                    Text("nativeR2.city.lobby.join").tag(Role.join)
                     Text("nativeR2.city.lobby.mine").tag(Role.mine)
+                    joinSegmentLabel.tag(Role.join)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .accessibilityIdentifier("nativeR2.city.lobby.role")
             }
         }
@@ -56,38 +65,43 @@ import SwiftUI
             switch phase {
             case .loading:
                 Section {
-                    ForEach(0..<3, id: \.self) { _ in
-                        LabeledContent("orientLobby.loading", value: "0/0")
-                    }
+                    CYSkeleton(variant: .row, label: "orientLobby.loading")
+                        .listRowBackground(Color.clear)
                 }
-                .redacted(reason: .placeholder)
-                .accessibilityLabel(Text("orientLobby.loading"))
             case .signedOut:
-                ContentUnavailableView("orientLobby.signIn", systemImage: "person.crop.circle")
+                // mp-states r3: MP pages/team/join guests hit ensureLoginFor (登录 before any team read or write).
+                OrientLobbySignedOutState(signIn: signInAction, actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
                 ContentUnavailableView {
                     Label("orientLobby.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }
-                }
-                .accessibilityIdentifier("orientLobby.failed")
+                } }
+                .accessibilityIdentifier("orientLobby.failed").listRowBackground(Color.clear)
             case .loaded(let teams):
                 let open = filtered(teams)
                 if open.isEmpty {
                     ContentUnavailableView {
                         Label("orientLobby.empty", systemImage: "person.3")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("nativeR2.city.lobby.mine") { role = .mine }
-                    }
-                    .accessibilityIdentifier("orientLobby.empty")
+                    } }
+                    .accessibilityIdentifier("orientLobby.empty").listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(open, id: \.teamID) { team in
-                            NavigationLink {
-                                SessionRoamNearbyTeamsView(focusTeamID: NearbyTeamID(team.teamID))
-                            } label: { row(team) }
-                            .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            if joinedTeamIDs.contains(team.teamID) {
+                                NavigationLink {
+                                    SessionTeamDetailView(lookup: .id(team.teamID))
+                                } label: { row(team, joined: true) }
+                                .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            } else {
+                                NavigationLink {
+                                    SessionRoamNearbyTeamsView(focusTeamID: NearbyTeamID(team.teamID))
+                                } label: { row(team, joined: false) }
+                                .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            }
                         }
                     } footer: {
                         Text("nativeR2.city.lobby.joinFooter")
@@ -100,27 +114,86 @@ import SwiftUI
         .refreshable { await load() }
     }
 
-    private func filtered(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
-        let open = teams.filter { team in
+    /// MP lobby segment label 本场招募 · n: n = teams still recruiting (full ones hidden); no count before the read.
+    private var joinSegmentLabel: Text {
+        if case .loaded(let teams) = phase {
+            let count = openTeams(teams).count
+            if count > 0 { return Text("orientLobby.segment.openCount \(count)") }
+        }
+        return Text("orientLobby.segment.open")
+    }
+
+    /// MP B3: full teams are not listed.
+    private func openTeams(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
+        teams.filter { team in
             guard let max = team.maxMembers, max > 0, let joined = team.joinedCount else { return true }
             return joined < max
         }
+    }
+
+    private func filtered(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
+        let open = openTeams(teams)
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return open }
         return open.filter { ($0.name ?? $0.title ?? "").localizedCaseInsensitiveContains(needle) }
     }
 
-    private func row(_ team: OrientSessionTeam) -> some View {
-        LabeledContent {
-            Text("orientLobby.apply").foregroundStyle(.tint)
-        } label: {
-            if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
-            HStack(spacing: 4) {
-                if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
-                Text(verbatim: "· " + membersText(team)).monospacedDigit()
+    /// MP lobby row: badge 已加入 / 可申请, go 进入队伍 / 申请加入.
+    /// P52: name (2 lines) · one metadata line · compact trailing action that never squeezes the text;
+    /// at accessibility sizes the action moves under the text.
+    private func row(_ team: OrientSessionTeam, joined: Bool) -> some View {
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))) {
+            facePile(team)
+            VStack(alignment: .leading, spacing: 2) {
+                Group {
+                    if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
+                }
+                .font(.body)
+                .lineLimit(2)
+                HStack(spacing: 4) {
+                    Group {
+                        if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
+                    }
+                    .lineLimit(1)
+                    Text(verbatim: "· " + membersText(team))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                        .accessibilityLabel(CYFractionSpeech.label(membersText(team)))
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                if joined {
+                    Label("nearby.status.joined", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.green)
+                        .accessibilityIdentifier("orientLobby.joined.\(team.teamID)")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if joined {
+                    Text("nearby.enter")
+                } else {
+                    Text("orientLobby.apply")
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.tint)
+            .fixedSize()
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// MP `mt-av` face pile (`avatarsOf([t.leaderAvatar], t.joinedCount)`), P46 faces first: the leader's avatar,
+    /// then "+n" for the other joined members (no stock faces). Hidden from VoiceOver: the leader and n/max lines say it.
+    private func facePile(_ team: OrientSessionTeam) -> some View {
+        let leader = CYFacePile.Person(id: "leader.\(team.teamID)", name: team.leaderName ?? "",
+                                       url: team.leaderAvatar.flatMap(URL.init(string:)))
+        return CYFacePile(people: [leader], total: max(team.joinedCount ?? 1, 1), size: .sm)
+            .accessibilityHidden(true)
     }
 
     private func membersText(_ team: OrientSessionTeam) -> String {
@@ -135,10 +208,23 @@ import SwiftUI
         guard let token = session.token else { phase = .signedOut; return }
         if case .loaded = phase {} else { phase = .loading }
         let service = OrientSessionService(configuration: configuration, transport: session.runtimeHTTPTransport, contract: .currentC6)
-        do { phase = .loaded(try await service.lobby(ownerType: ownerType, ownerID: ownerID, token: token)) }
+        do {
+            let teams = try await service.lobby(ownerType: ownerType, ownerID: ownerID, token: token)
+            phase = .loaded(teams)
+            await loadJoinedTeamIDs()
+        }
         catch is CancellationError { return }
         catch APIError.unauthorized { phase = .signedOut }
         catch { phase = .failed }
+    }
+
+    /// MP `loadLobby` marks rows from `_joinedIds()` (`/api/team/my`). Read-only; a failed read keeps 申请加入.
+    private func loadJoinedTeamIDs() async {
+        let coordinator = session.makeTeamCoordinator()
+        await coordinator.loadTeams()
+        guard coordinator.hasCurrentTeamsRead else { return }
+        let live = coordinator.currentTeams.filter { $0.status != .disbanded && $0.status != .ended }
+        joinedTeamIDs = Set(live.map { $0.id })
     }
 }
 
@@ -147,6 +233,10 @@ import SwiftUI
     let ownerType: Int
     let ownerID: Int
     let onBrowse: () -> Void
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// Signed out 登录: the sign-in sheet over the lobby (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @StateObject private var model: TeamScreenModel
     @State private var loadedTeamID: Int?
     @State private var readDone = false
@@ -169,24 +259,24 @@ import SwiftUI
         List {
             TeamNotice(coordinator: model.coordinator)
             if !model.coordinator.authenticated {
-                ContentUnavailableView("orientLobby.signIn", systemImage: "person.crop.circle")
+                OrientLobbySignedOutState(signIn: signInAction, actionID: "nativeR2.city.lobby.signIn")
                     .accessibilityIdentifier("nativeR2.city.lobby.signedOut")
             } else if let detail {
                 content(detail)
             } else if model.running || !readDone {
                 Section {
-                    ForEach(0..<3, id: \.self) { _ in Label("team.loading", systemImage: "person.crop.circle") }
+                    CYSkeleton(variant: .card, label: "team.loading")
+                        .listRowBackground(Color.clear)
                 }
-                .redacted(reason: .placeholder)
             } else {
                 ContentUnavailableView {
                     Label("nativeR2.city.lobby.noTeam", systemImage: "person.3")
                 } description: {
                     Text("nativeR2.city.lobby.noTeamDetail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("nativeR2.city.lobby.join", action: onBrowse)
-                }
-                .accessibilityIdentifier("nativeR2.city.lobby.noTeam")
+                } }
+                .accessibilityIdentifier("nativeR2.city.lobby.noTeam").listRowBackground(Color.clear)
             }
         }
         .task { await load() }
@@ -194,7 +284,9 @@ import SwiftUI
         .toolbar {
             if let detail, let code = inviteCode(detail) {
                 ToolbarItem(placement: .bottomBar) {
-                    ShareLink(item: code) {
+                    // MP pages/team/detail onShareAppMessage path `/pages/team/join/index?code=` (same link as TeamInvitePreview).
+                    ShareLink(item: PublicContentShareLink.teamInvite(code: code)?.absoluteString ?? code,
+                              preview: SharePreview(detail.team.title)) {
                         Label("nativeR2.city.lobby.invite", systemImage: "person.badge.plus")
                     }
                     .buttonStyle(.borderedProminent)
@@ -212,7 +304,7 @@ import SwiftUI
             LabeledContent("nativeR2.city.lobby.status") { Text(LocalizedStringKey(detail.team.status.key)) }
             if let max = detail.team.maxMembers, max > 0 {
                 LabeledContent("nativeR2.city.lobby.members") {
-                    Text(verbatim: "\(detail.members.count)/\(max)").monospacedDigit()
+                    Text(verbatim: "\(detail.members.count)/\(max)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: detail.members.count)) \(String(describing: max))"))
                 }
                 Gauge(value: Double(min(detail.members.count, max)), in: 0...Double(max)) {
                     Text("nativeR2.city.lobby.members")
@@ -282,5 +374,23 @@ import SwiftUI
             loadedTeamID = nil
         }
         readDone = true
+    }
+}
+
+/// Signed-out lobby: MP global 登录 (cy-empty no-permission · cta 登录); no button when sign-in cannot open here.
+struct OrientLobbySignedOutState: View {
+    let signIn: (() -> Void)?
+    let actionID: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("orientLobby.signIn", systemImage: "person.crop.circle")
+        } actions: { CYStateActions {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(actionID)
+            }
+        } }
     }
 }

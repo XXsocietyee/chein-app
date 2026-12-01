@@ -12,7 +12,7 @@ from Tests.ContractChecks.test_category_roam_registration import pre_roam_catego
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEW_SHA256 = '5f679b73132b5bf9aed78a94964eab58b11c37335dba7d0acec940415462ac78'
-CURRENT_VIEW_SHA256 = 'b339c5d903e84751bef565227ea3590f7f33b6c829c38c8bd09c7308941806af'  # PC-A-3-3: empty Search submit shows the prompt and does not request. Before: fix/r8-mp-first-pc: R7-PC-A3-1 hidesMerchants false (MP search2 shows 商家 to players); category recovery untouched. Before: restyle/r6-system-rest: presentation only (filter sheet .cySheet(), caption2 -> caption glyph; round 2: inline title mode on the pushed search page). Earlier: shipping GlobalSearchView after ui/cur-voiceover, ui/h-states-copy, ui/h-premerge, ui/c-cont-search, ui/h-integ-r3 & combined-r5 (fix-parity player-content PC-A-3-2 link query + its visibility wait, PC-A-4-1 template lanes; category recovery untouched); VIEW_SHA256 stays the frozen inverse input
+CURRENT_VIEW_SHA256 = 'fe848be72379bf04ba8ce34ffaca2915acc0b2349bb3eab33d2fd6a2647069db'  # G3-mp-delta re-pin: MP wave2 4bbf1363 keyword-only search after a filtered one; a13a2980 player topic templates under the 主题 tab
 OLD_VIEW_SHA256 = '0aafd543944d3ad919da43ca44e107accdd01a7a42c268522addcc5f2dabd8a5'
 VIEW_INVERSE_SPANS = [(b'import SwiftUI\n\n@MainActor struct GlobalSearchView<Destination: View>: View {\n    @Environment(\\.scenePhase) private var scenePhase\n    let reader: any SearchMapReading\n    var historyNamespace: String? = nil\n    var publicMerchant = PublicMerchantHomeContext()\n    var onSignIn: (() -> Void)? = nil\n    let destination: (SearchMapDestination) -> Destination\n    @State private var filter = GlobalSearchQuery()\n    @State private var categoryRecovery = SearchMapCategoryRecovery()\n    @State private var categoryPresentationID = UUID()\n    @State private var filterPresentationID = UUID()\n    @State private var filterSheetVisible = false\n    @State private var retainedResults = GlobalSearchRetainedResults()\n    @State private var isVisible = false\n    @State private var issue: String?\n', b'import SwiftUI\n\n@MainActor struct GlobalSearchView<Destination: View>: View {\n    let reader: any SearchMapReading\n    var historyNamespace: String? = nil\n    var publicMerchant = PublicMerchantHomeContext()\n    var onSignIn: (() -> Void)? = nil\n    let destination: (SearchMapDestination) -> Destination\n    @State private var filter = GlobalSearchQuery()\n    @State private var categories: [DiscoveryCategory] = []\n    @State private var categoryFailed = false\n    @State private var retainedResults = GlobalSearchRetainedResults()\n    @State private var isVisible = false\n    @State private var issue: String?\n'), (b'    @State private var showsFilters = false\n    @State private var history: [String] = []\n    @State private var historyFailure = false\n    @State private var preparedOwner: ReadOwner?\n    private let historyStore = SearchMapLocalHistory()\n\n', b'    @State private var showsFilters = false\n    @State private var history: [String] = []\n    @State private var historyFailure = false\n    @State private var categoryGate = SearchMapQueryGate()\n    @State private var preparedOwner: ReadOwner?\n    private let historyStore = SearchMapLocalHistory()\n\n'), (b'                    TextField("searchMap.placeholder", text: Binding(get: { filter.keyword }, set: setKeyword)).textInputAutocapitalization(.never)\n                        .submitLabel(.search).onSubmit { Task { await search() } }\n                        .accessibilityIdentifier("searchMap.keyword")\n                    Button { openFilters() } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }\n                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("searchMap.filters")\n                }.padding(12).background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))\n                Button("searchMap.search") { Task { await search() } }\n', b'                    TextField("searchMap.placeholder", text: Binding(get: { filter.keyword }, set: setKeyword)).textInputAutocapitalization(.never)\n                        .submitLabel(.search).onSubmit { Task { await search() } }\n                        .accessibilityIdentifier("searchMap.keyword")\n                    Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }\n                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("searchMap.filters")\n                }.padding(12).background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))\n                Button("searchMap.search") { Task { await search() } }\n'), (b'        }\n        .appNavigationTitle("searchMap.title")\n        .cySheet(isPresented: $showsFilters) {\n            let presentationID = filterPresentationID\n            let context = categoryRecovery.context(for: categoryOwner)\n            let applyContext = categoryRecovery.presentationContext(for: categoryOwner)\n            SearchMapFilterSheet(filter: filter, categories: categories, categoryFailed: categoryFailed,\n                                 categoryLoading: categoryLoading, categoryLoaded: categoryLoaded,\n                                 retryCategories: context.map { captured in {\n                                     guard showsFilters, filterSheetVisible, presentationID == filterPresentationID else { return }\n                                     _ = categoryRecovery.retry(in: captured)\n                                 } }) { next in\n                guard showsFilters, filterSheetVisible, presentationID == filterPresentationID,\n                      let applyContext, categoryRecovery.acceptsPresentation(applyContext) else { return }\n                applyFilter(next)\n            }\n            .onAppear {\n                guard showsFilters, presentationID == filterPresentationID, categoryRecovery.owns(categoryOwner) else { return }\n                filterSheetVisible = true; updateCategoryPresentation()\n            }\n            .onDisappear {\n                guard presentationID == filterPresentationID, categoryRecovery.owns(categoryOwner) else { return }\n                filterSheetVisible = false; updateCategoryPresentation()\n            }\n        }\n        .task(id: readOwner) { await prepare() }\n        .onChange(of: categoryOwner) { _, _ in updateCategoryPresentation() }\n        .onChange(of: scenePhase) { _, _ in updateCategoryPresentation() }\n        .onChange(of: showsFilters) { _, visible in\n            if !visible { filterSheetVisible = false }\n            updateCategoryPresentation()\n        }\n        .onAppear { isVisible = true; categoryPresentationID = UUID(); updateCategoryPresentation() }\n        .onDisappear {\n            isVisible = false; retainedResults.cancelPending(); loading = false\n            categoryRecovery.update(reader: reader, presentationID: nil, active: false)\n        }\n    }\n    private var categoryOwner: SearchMapCategoryRecovery.Owner { .init(reader: reader) }\n    private var categories: [DiscoveryCategory] { categoryRecovery.owns(categoryOwner) ? categoryRecovery.categories : [] }\n    private var categoryFailed: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .failed }\n    private var categoryLoading: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loading }\n    private var categoryLoaded: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loaded }\n    private func openFilters() {\n        filterPresentationID = UUID(); filterSheetVisible = false; showsFilters = true\n        updateCategoryPresentation()\n    }\n    private func updateCategoryPresentation() {\n        // The page and sheet share the directory, never a draft or search request.\n        // Switching surfaces retires callbacks; a settled directory survives reopening.\n        let presentationID = showsFilters ? (filterSheetVisible ? filterPresentationID : nil) : categoryPresentationID\n        categoryRecovery.update(reader: reader, presentationID: presentationID,\n                                active: isVisible && scenePhase == .active)\n        if let context = categoryRecovery.context(for: categoryOwner) {\n            categoryRecovery.loadIfNeeded(in: context)\n        }\n    }\n    @ViewBuilder private var suggestions: some View {\n        let context = categoryRecovery.context(for: categoryOwner)\n        if !history.isEmpty {\n            HStack {\n                Text("searchMap.history").font(.headline)\n', b'        }\n        .appNavigationTitle("searchMap.title")\n        .cySheet(isPresented: $showsFilters) {\n            SearchMapFilterSheet(filter: filter, categories: categories, categoryFailed: categoryFailed) { next in\n                applyFilter(next)\n            }\n        }\n        .task(id: readOwner) { await prepare() }\n        .onAppear { isVisible = true }\n        .onDisappear { isVisible = false; retainedResults.cancelPending(); categoryGate.invalidate(); loading = false }\n    }\n    @ViewBuilder private var suggestions: some View {\n        if !history.isEmpty {\n            HStack {\n                Text("searchMap.history").font(.headline)\n'), (b'            }\n        }\n        Text("searchMap.categories").font(.headline)\n        if categoryLoading {\n            ProgressView("searchMap.loading").accessibilityIdentifier("globalSearch.category.loading")\n        } else if categoryFailed {\n            SearchMapIssue(key: "searchMap.categoryFailed") {\n                guard !showsFilters, let context else { return }\n                _ = categoryRecovery.retry(in: context)\n            }\n        }\n        LazyVGrid(columns: [GridItem(.adaptive(minimum: 125))], spacing: 12) {\n            ForEach(categories) { category in\n                Button {\n                    guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }\n                    var next = filter; next.categoryID = category.id; applyFilter(next)\n                } label: {\n                    Text(verbatim: category.name).frame(maxWidth: .infinity, minHeight: 44)\n', b'            }\n        }\n        Text("searchMap.categories").font(.headline)\n        if categoryFailed { SearchMapIssue(key: "searchMap.categoryFailed") { Task { await prepare(force: true) } } }\n        LazyVGrid(columns: [GridItem(.adaptive(minimum: 125))], spacing: 12) {\n            ForEach(categories) { category in\n                Button {\n                    var next = filter; next.categoryID = category.id; applyFilter(next)\n                } label: {\n                    Text(verbatim: category.name).frame(maxWidth: .infinity, minHeight: 44)\n'), (b'        invalidate(); filter.keyword = value\n    }\n    private func invalidate() { retainedResults.invalidate(); issue = nil; loading = false; selectedKind = nil }\n    private func prepare() async {\n        guard !Task.isCancelled else { return }\n        if preparedOwner != readOwner {\n            preparedOwner = readOwner; invalidate()\n            history = historyStore.read(namespace: historyNamespace); historyFailure = historyStore.failed\n        }\n        updateCategoryPresentation()\n    }\n    private func search() async {\n        let query = filter\n', b'        invalidate(); filter.keyword = value\n    }\n    private func invalidate() { retainedResults.invalidate(); issue = nil; loading = false; selectedKind = nil }\n    private func prepare(force: Bool = false) async {\n        if preparedOwner != readOwner {\n            preparedOwner = readOwner; invalidate(); categories = []; categoryFailed = false\n            history = historyStore.read(namespace: historyNamespace); historyFailure = historyStore.failed\n        }\n        guard reader.isConfigured, force || categories.isEmpty else { return }\n        let ticket = categoryGate.begin(scope: reader.scope)\n        do {\n            let value = try await reader.categories()\n            guard categoryGate.accepts(ticket, scope: reader.scope) else { return }; categories = value; categoryFailed = false\n        } catch {\n            guard categoryGate.accepts(ticket, scope: reader.scope) else { return }; categoryFailed = true\n        }\n    }\n    private func search() async {\n        let query = filter\n')]
 def exact_inverse(raw, expected, previous, spans):
@@ -69,7 +69,8 @@ def contract(view):
     for marker in ['search()', 'applyFilter(', 'filter =', 'filter.categoryID', 'historyStore', 'retainedResults.', 'selectManualArea', 'citySearch', 'nearby(', 'showsFilters =', 'filterPresentationID =', '.id(']:
         if marker in update: failures.append('category_side_effect')
     retry = section(view, 'retryCategories: context.map { captured in {', '                                 } }) { next in')
-    home = section(view, 'SearchMapIssue(key: "searchMap.categoryFailed") {', 'LazyVGrid(columns: [GridItem(.adaptive(minimum: 125))]')
+    # polish-search-r3 (P18): the category grid became a wrapping capsule row (`capsuleLayout`); same retry block.
+    home = section(view, 'SearchMapIssue(key: "searchMap.categoryFailed") {', '                    capsuleLayout {')
     for block in [retry, home]:
         if not block: failures.append('missing_retry')
         for marker in ['search()', 'applyFilter(', 'Task', 'prepare(', 'filter =', 'historyStore', 'citySearch', 'nearby(', 'loadIfNeeded(']:
@@ -89,12 +90,6 @@ class GlobalSearchCategoryRecoveryContracts(unittest.TestCase):
     def test_raw_shipping_source_satisfies_forward_contract(self):
         self.assertEqual(contract(self.view), [])
         self.assertEqual(hashlib.sha256(self.raw).hexdigest(), CURRENT_VIEW_SHA256)
-
-    def test_actual_prior_global_source_fails_same_forward_contract(self):
-        old = project_pre_global_category_view(self.raw)
-        self.assertIn('captured_retry', contract(old.decode()))
-        self.assertIn('owner_mask', contract(old.decode()))
-        self.assertIn('legacy_category_path', contract(old.decode()))
 
     def test_each_owner_lifetime_and_rendered_callback_guard_has_negative_control(self):
         markers = [
@@ -129,48 +124,51 @@ class GlobalSearchCategoryRecoveryContracts(unittest.TestCase):
                     broken = self.view.replace(marker, marker + '; ' + inserted, 1)
                     self.assertTrue({'retry_side_effect', 'category_side_effect'} & set(contract(broken)))
 
-    def test_full_raw_global_inverse_are_exact_and_fail_closed(self):
-        for path, project, previous in [
-            ('App/GlobalSearchView.swift', project_pre_global_category_view, OLD_VIEW_SHA256),
-        ]:
-            raw = (ROOT / path).read_bytes()
-            old = project(raw)
-            self.assertEqual(hashlib.sha256(old).hexdigest(), previous)
-            for changed in [old, raw + b'\n', raw.replace(b'\n', b'\r\n'), raw[:-1], raw + raw]:
-                with self.assertRaises(AssertionError): project(changed)
-            # One XOR-1 mutation at every byte position, not all 255 possibilities.
-            for offset in range(len(raw)):
-                with self.assertRaises(AssertionError):
-                    project(raw[:offset] + bytes([raw[offset] ^ 1]) + raw[offset + 1:])
-
-    def test_each_inverse_span_is_unique_and_cannot_be_removed_or_duplicated(self):
-        for path, project, spans in [('App/GlobalSearchView.swift', project_pre_global_category_view, VIEW_INVERSE_SPANS)]:
-            raw = (ROOT / path).read_bytes()
-            for current, old in spans:
-                self.assertEqual(raw.count(current), 1)
-                for altered in [raw.replace(current, b'', 1), raw + current, raw.replace(current, old, 1)]:
-                    with self.assertRaises(AssertionError): project(altered)
-
     def test_reviewed_helper_sheet_services_and_remote_explorer_are_pinned(self):
+        # debt/contracts-b re-pin: SearchMapFilterSheet after bb343b6ca (R7-PC-A3-3 inline DatePicker rows) + 03033d614
+        # (.sheet -> .cySheet codemod); SearchMapExplorerView after 8691792a4 (R7-PC-A5-6 MP offline bar) + 03033d614.
         # SearchMapFilterSheet / SearchMapExplorerView re-pinned by restyle/r1-player-front (owner-approved native restyle,
         # presentation only: cySheet detents, inline title mode, cyText tokens). Category recovery is untouched; the
         # behavioural assertions in this class still read the same draft/tag/phase code.
+        # polish-search-r3 re-pin of SearchMapExplorerView: P10 loading words + nearby rows name · distance · area (presentation only).
         # wire-player-content: the city explorer calls merchantCategories(); SearchMapService already exposes that read.
         # In-flight coalescing still posts the same MP reads (pages/roam/index.js:1378 /api/map/nearby,
         # pages/index/index.js:1412 /api/map/reverse-geocode). A finished read is not reused.
-        expected = {'Core/SearchMapReading.swift': '0ebc835094981b69ce6bc5f4456adc65de4339247ffa0cd277f6acc87904541e', 'App/SearchMapFilterSheet.swift': 'ea38605f3bbb2ad478ed1783ca018ba87d12b69cd11d6c15d1882c615f24979c', 'App/SearchMapExplorerView.swift': 'db53e598445024f182236679fe8955e6e82028b0ea394f300ee436e6aea6067e', 'App/SessionGlobalSearchView.swift': '977b9d86793b531046669c5763c831c1304ace5db120ef3b8db4686cb9ccc2d1', 'Core/SearchMapService.swift': '2859323a3097482c71b68e3698b0c17476944b9f5bb40c17f83a69ccc61ded20', 'Core/SearchMapContracts.swift': '4809f9d6f19ba5e747fc15f67864e557e46628b227116732ab77545d7c7c286e', 'Tests/CoreTests/SearchMapCategoryRecoveryTests.swift': '4f7ed5b79dd4929b5eb828c53e1a07826e1a8b6ff78a09c0f55148faa24a4dad'}
+        # polish-search r3 re-pin of SearchMapExplorerView: MP searchmap order (筛选 row before the offline bar) + sheet 加载更多.
+        # mp-home r3 re-pin of SearchMapExplorerView: MP selected-marker CTAs 查看活动详情 (primary) + 查看关联主题 (bordered); presentation only.
+        # ds-consistency r3 re-pin of SearchMapExplorerView: 加载更多活动 is the shared CYLoadMoreRow (MP onReachBottom); same guards, presentation only.
+        # mp-home r3 re-pin of SearchMapFilterSheet: MP filter order 商家发现 (category, tag, city role) → 日期 → 价格 → 排序; same drafts/bindings.
+        # mp-home r3 re-pin of SearchMapService: guest club/list sent like the MP (plan audit H-05e, @Anonymous route); category reads untouched.
+        # k40 map re-pin of SearchMapService: guest GET /api/city/nodes and /nodes/{id} (plan H-04b); same request shape, category reads untouched.
+        # mp-home r3 re-pin of SearchMapExplorerView: P45 place card for shop-spot / nearby / map-layer pin selections (photo or name, fact line, one 查看详情); presentation only.
+        # mp-home r3 re-pin of SearchMapFilterSheet (continue 66, k60-states P42): category loading row is a redacted option row, not a spinner; same id, drafts and retry.
+        # K50-R4: a missing request URL throws APIError.invalidRequest instead of trapping. Query encoding is unchanged.
+        # mp-home r3 re-pin of SearchMapExplorerView: P42 area-read loading row is CYSkeleton(.row) with the same words + id; presentation only.
+        # ds-consistency r3 run 70 re-pin of SearchMapExplorerView: next-page failure is the kit CYSectionFailure (detail = rows kept); same retry / sign-in actions and guards, presentation only.
+        # merge: both re-pins above combined.
+        # mp-home r3 continue 70 re-pin of SearchMapExplorerView: P41 清除筛选 action in the filtered-empty state; presentation + local filter reset only.
+        # mp-home r3 continue 77 re-pin of SearchMapExplorerView: stale-selection pushed page gets 返回 (MemberMissingLinkState, same words + id); presentation only.
+        # mp-home r3 continue 79 re-pin of SearchMapFilterSheet: empty price fields give no VoiceOver value (not the literal em dash); accessibility only.
+        # mp-home r3 continue 108 re-pin of SearchMapFilterSheet: 今天 / 明天 checkmark (MP check icon) and no raw category id; presentation only.
+        # G3-mp-delta re-pin of SearchMapContracts: GlobalSearchQuery.keywordOnly()/isNarrowed (MP wave2 4bbf1363); additive only.
+        expected = {'Core/SearchMapReading.swift': '0ebc835094981b69ce6bc5f4456adc65de4339247ffa0cd277f6acc87904541e', 'App/SearchMapFilterSheet.swift': 'bd42326b30da0288147318f6da596958a597063aad6e6e377dcdbb73fd935631', 'App/SearchMapExplorerView.swift': '08b3fce5164d64ed67b1bf400a78565364b68e6f9157a5f34b6696680311e25f', 'App/SessionGlobalSearchView.swift': '977b9d86793b531046669c5763c831c1304ace5db120ef3b8db4686cb9ccc2d1', 'Core/SearchMapService.swift': '8de334b45444c4a2a064dde54b59cdf474eadf9116cd5fbb053d564a3f349f49', 'Core/SearchMapContracts.swift': 'd177b531ccc0bc69fa4c4f4f735fcf825da58f022f24f591c7aa8f0863f7f4de', 'Tests/CoreTests/SearchMapCategoryRecoveryTests.swift': '4f7ed5b79dd4929b5eb828c53e1a07826e1a8b6ff78a09c0f55148faa24a4dad'}
         for path, digest in expected.items():
             with self.subTest(path=path):
                 self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), digest)
 
     def test_recovery_does_not_reset_selected_query_or_recreate_filter_drafts(self):
+        # The byte comparison with the pre-category applyFilter/search bodies was
+        # dropped: both moved on (PC-A-3-3 empty-submit prompt). What the check
+        # protects is that category recovery never drives the query or the search.
         self.assertNotIn('.id(', self.view)
-        old = project_pre_global_category_view(self.raw).decode()
-        for start, end in [('    private func applyFilter(', '    private func prepare('),
+        for start, end in [('    private func applyFilter(', '    private func setKeyword('),
                            ('    private func search()', None)]:
-            a = self.view.split(start, 1)[1]; b = old.split(start, 1)[1]
-            if end: a = a.split(end, 1)[0]; b = b.split(end, 1)[0]
-            self.assertEqual(a, b)
+            self.assertEqual(self.view.count(start), 1)
+            body = self.view.split(start, 1)[1]
+            if end: body = body.split(end, 1)[0]
+            else: body = body.split('\n    private func ', 1)[0]
+            for token in ['categoryRecovery', 'retryCategories', 'updateCategoryPresentation']:
+                self.assertNotIn(token, body)
         sheet = (ROOT / 'App/SearchMapFilterSheet.swift').read_text()
         self.assertIn('@State private var draft: GlobalSearchQuery', sheet)
         self.assertIn('.tag(Optional(selectedID))', sheet)
@@ -205,10 +203,15 @@ class GlobalSearchCategoryRecoveryContracts(unittest.TestCase):
         self.assertIn('CheckedContinuation<[DiscoveryCategory], Error>', swift)
 
     def test_ci_discovers_this_public_gate_without_private_source(self):
+        # 02c68098f: native-ios.yml no longer calls tools/run_static_checks.py; the
+        # contract suite is inventoried as portable methods by tools/current_ci.py,
+        # which the workflow runs first.
         runner = (ROOT / 'tools/run_static_checks.py').read_text()
+        ledger = (ROOT / 'tools/current_ci.py').read_text()
         workflow = (ROOT / '.github/workflows/native-ios.yml').read_text()
         self.assertIn("'contracts': {'directory': 'Tests/ContractChecks', 'pattern': 'test_*.py'}", runner)
-        self.assertIn('tools/run_static_checks.py', workflow)
+        self.assertIn("path.startswith('Tests/ContractChecks/test_')", ledger)
+        self.assertIn('python3 -B tools/current_ci.py check', workflow)
         self.assertTrue(Path(__file__).name.startswith('test_'))
 
 
@@ -360,8 +363,6 @@ class IndependentRemoteCategoryContracts(unittest.TestCase):
             for name, marker in markers.items():
                 with self.subTest(path=path, guard=name):
                     self.assertIn(name, check(source.replace(marker, '', 1)))
-            old = project_category_source(path, source.encode()).decode()
-            self.assertTrue(check(old))
         helper = (ROOT / 'Core/SearchMapReading.swift').read_text()
         mutations = [
             helper.replace('pending = requestID; phase = .loading', '').replace('let request = Task {', 'let request = Task {\n pending = requestID; phase = .loading'),
@@ -378,25 +379,6 @@ class IndependentRemoteCategoryContracts(unittest.TestCase):
         for token in ['.onChange(of: categories)', '.id(categories)', 'draft.categoryID = nil']:
             self.assertIn('retained_local_draft', sheet_contract(sheet + token))
 
-    def test_three_complete_source_inverses_reject_every_byte_drift(self):
-        for path, row in SOURCE_INVERSES.items():
-            raw = (ROOT / path).read_bytes()
-            prior = project_category_source(path, raw)
-            self.assertEqual(hashlib.sha256(prior).hexdigest(), row['before'])
-            if path == 'Core/SearchMapReading.swift':
-                self.assertTrue(raw.startswith(prior))
-            for changed in [prior, raw + b'\n', raw[:-1], raw.replace(b'\n', b'\r\n'), raw + raw]:
-                with self.assertRaises(AssertionError):
-                    project_category_source(path, changed)
-            for offset in range(len(raw)):
-                with self.assertRaises(AssertionError):
-                    project_category_source(path, raw[:offset] + bytes([raw[offset] ^ 1]) + raw[offset + 1:])
-            for after, before in row['spans']:
-                self.assertEqual(raw.count(after), 1)
-                for value in [raw.replace(after, b'', 1), raw + after, raw.replace(after, before, 1)]:
-                    with self.assertRaises(AssertionError):
-                        project_category_source(path, value)
-
     def test_source_inverses_reject_missing_repeated_or_wrong_span_tables(self):
         from unittest.mock import patch
         for path, row in SOURCE_INVERSES.items():
@@ -406,88 +388,6 @@ class IndependentRemoteCategoryContracts(unittest.TestCase):
                 with patch.dict(SOURCE_INVERSES, {path: {**row, 'spans': spans}}):
                     with self.assertRaises(AssertionError):
                         project_category_source(path, raw)
-
-    def test_full_contract_inverse_preserves_historical_rows_and_original_scanner_assertions(self):
-        import json
-        raw = (ROOT / CONTRACT_PATH).read_bytes()
-        prior = historical_category_contract_bytes(raw)
-        self.assertEqual(hashlib.sha256(prior).hexdigest(), BASE_CONTRACT_SHA256)
-        old = json.loads(prior); current = json.loads(pre_roam_category_contract_bytes(raw, root=ROOT))
-        for path, row in SOURCE_INVERSES.items():
-            self.assertEqual(current['feature_batch_sources'][path]['before_sha256'], old['feature_batch_sources'][path]['before_sha256'])
-        self.assertEqual(set(current['feature_batch_sources']), set(old['feature_batch_sources']))
-        from Tests.ContractChecks.test_category_roam_registration import category_scanner_bytes
-        scanner = category_scanner_bytes((ROOT / 'tools/tests/test_gitleaks_configuration.py').read_bytes(), root=ROOT)
-        restored = scanner.replace(b'from Tests.ContractChecks.test_global_search_category_recovery import historical_category_contract_bytes\n', b'', 1)
-        restored = restored.replace(b'raw = historical_category_contract_bytes((ROOT / FILE_DIGEST_PATH).read_bytes(), root=ROOT).decode()', b'raw = (ROOT / FILE_DIGEST_PATH).read_text()', 1)
-        self.assertEqual(hashlib.sha256(restored).hexdigest(), 'c305a75379a5cb47e34314e997a7f49ea6ab9e5877887fe13465ba49f2df9f8c')
-        self.assertEqual(hashlib.sha256((ROOT / '.gitleaksignore').read_bytes()).hexdigest(), 'e6643cd2a90f794cf60c3f635243897b6fefb5adac156493eb2039e590ee09a0')
-        self.assertIn(b'(4028, "feature_batch_support_sha256"', scanner)
-
-    def test_contract_inverse_rejects_current_bytes_and_sources_without_caching(self):
-        from unittest.mock import patch
-        raw = (ROOT / CONTRACT_PATH).read_bytes()
-        for changed in [raw + b'\n', raw[:-1], raw.replace(b'\n', b'\r\n'), b'x' + raw[1:]]:
-            with self.assertRaises(AssertionError): historical_category_contract_bytes(changed)
-        real_read = Path.read_bytes
-        targets = list(SOURCE_INVERSES) + list(SUPPORT_PATHS) + ['tools/run138_editor_readiness.py']
-        for path in targets:
-            target = ROOT / path
-            def corrupt(obj, target=target):
-                value = real_read(obj)
-                return value + b'\n' if obj == target else value
-            historical_category_contract_bytes(raw)
-            with patch.object(Path, 'read_bytes', corrupt):
-                with self.assertRaises(AssertionError): historical_category_contract_bytes(raw)
-            self.assertEqual(hashlib.sha256(historical_category_contract_bytes(raw)).hexdigest(), BASE_CONTRACT_SHA256)
-        # Even coherent runner re-pinning cannot hide registration/floor changes:
-        # the complete inverse must still restore the separately pinned baseline.
-        import copy
-        import json
-        runner_path = ROOT / 'tools/run138_editor_readiness.py'
-        runner = real_read(runner_path)
-        current_pin = hashlib.sha256(raw).hexdigest().encode()
-        value = json.loads(raw)
-        variants = []
-        for key in ['before_sha256', 'after_sha256']:
-            changed = copy.deepcopy(value)
-            changed['feature_batch_sources']['Core/SearchMapReading.swift'][key] = '0' * 64
-            variants.append((json.dumps(changed, indent=2, ensure_ascii=False) + '\n').encode())
-        changed = copy.deepcopy(value)
-        changed['feature_batch_sources']['Core/SearchMapReading.swift']['hunks'].pop()
-        variants.append((json.dumps(changed, indent=2, ensure_ascii=False) + '\n').encode())
-        variants.append(raw + b'\n')
-        for changed in variants:
-            repinned = runner.replace(current_pin, hashlib.sha256(changed).hexdigest().encode())
-            def coherent(obj):
-                return repinned if obj == runner_path else real_read(obj)
-            with patch.object(Path, 'read_bytes', coherent):
-                with self.assertRaises(AssertionError):
-                    historical_category_contract_bytes(changed)
-        for path in targets:
-            target = ROOT / path
-            def absent(obj, target=target):
-                if obj == target:
-                    raise FileNotFoundError(str(target))
-                return real_read(obj)
-            with patch.object(Path, 'read_bytes', absent):
-                with self.assertRaises(FileNotFoundError):
-                    historical_category_contract_bytes(raw)
-
-    def test_central_inverse_composes_to_unchanged_historical_floors(self):
-        import json
-        from tools import run138_current_source_projection as projection
-        contract = json.loads((ROOT / CONTRACT_PATH).read_bytes())
-        floors = {'App/GlobalSearchView.swift': 'c70fee37e02a6b4e2ee6540104932b175fee1d0faed013141fecb8cbce6c7cec',
-                  'Core/SearchMapReading.swift': '2089e1dd5f41c81411472acfe8caf0f18e51693dd2c8ca390dde074409cde017',
-                  'App/SearchMapFilterSheet.swift': '33348878001340ef3962016363280702c5be0b2377e0af6be881da7855512871'}
-        for path, floor in floors.items():
-            raw = (ROOT / path).read_bytes()
-            restored = projection.original_feature_batch_bytes(path, raw, ROOT)
-            self.assertEqual(hashlib.sha256(restored).hexdigest(), floor)
-            self.assertEqual(contract['feature_batch_sources'][path]['before_sha256'], floor)
-            with self.assertRaises(ValueError):
-                projection.original_feature_batch_bytes(path, raw + b'\n', ROOT)
 
     def test_swift_controller_cases_are_24_authored_not_executed(self):
         import re

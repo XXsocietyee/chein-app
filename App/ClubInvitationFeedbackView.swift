@@ -225,15 +225,13 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                     Picker("club.inviteFeedback.direction", selection: $direction) {
                         Text("club.inviteFeedback.received").tag(ClubInvitationFeedbackDirection.received)
                         Text("club.inviteFeedback.sent").tag(ClubInvitationFeedbackDirection.sent)
-                    }.pickerStyle(.segmented).accessibilityIdentifier("club.inviteFeedback.direction")
+                    }.cyAdaptiveSegmented().accessibilityIdentifier("club.inviteFeedback.direction")
                         .cyHaptic(.selection, trigger: direction)
                 } footer: { Text("club.inviteFeedback.readOnly") }
                 Section {
                     if model.phase == .loading {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("club.loading"))
+                        CYSkeleton(variant: .row, label: "club.loading")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("club.inviteFeedback.loading")
                     }
                     if model.phase == .failed {
@@ -334,11 +332,11 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                         else if model.phase == .denied {
                             ContentUnavailableView {
                                 Label { Text("club.inviteFeedback.ownerRequired").accessibilityIdentifier("club.inviteFeedback.detail.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                            }
+                            }.listRowBackground(Color.clear)
                         } else if model.phase == .failed {
                             ContentUnavailableView {
                                 Label { Text("club.inviteFeedback.failed").accessibilityIdentifier("club.inviteFeedback.detail.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            }
+                            }.listRowBackground(Color.clear)
                         } else if let snapshot {
                             if let target = snapshot.target(key: item.key, context: item.context, snapshotID: model.snapshotID) {
                                 ClubInvitationFeedbackRowLabel(row: target.row)
@@ -352,14 +350,11 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                             } else {
                                 ContentUnavailableView {
                                     Label { Text("cooperation.unavailable").accessibilityIdentifier("club.inviteFeedback.detail.unavailable") } icon: { Image(systemName: "envelope") }
-                                }
+                                }.listRowBackground(Color.clear)
                             }
                         } else {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text("club.loading"))
-                                .accessibilityIdentifier("club.inviteFeedback.detail.loading")
+                            CYSkeleton(variant: .detail, label: "club.loading")
+                                .accessibilityIdentifier("club.inviteFeedback.detail.loading").listRowBackground(Color.clear)
                         }
                         if current {
                             Section {
@@ -453,7 +448,7 @@ private struct ClubInvitationFeedbackRowLabel: View {
             Label {
                 Text(LocalizedStringKey(row.statusKey)).foregroundStyle(.secondary)
             } icon: {
-                Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(row.status == 1 ? Color.green : Color.secondary)
+                Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(row.status == 1 ? CYColor.successText : Color.secondary)
             }
             .font(.subheadline)
         }

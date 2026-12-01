@@ -18,7 +18,7 @@ import SwiftUI
                         .font(.title2)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(Text(verbatim: "—"))
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
                 }
                 NativeChannelProgressIssueView(model: model, part: "best")
             } header: { NativeChannelSectionTitle(key: "best") }
@@ -51,6 +51,7 @@ import SwiftUI
         }
         .nativeChannelScreen()
         .navigationTitle(Text("d7.channelProgress.historyTitle", tableName: "NativeChannelProgress"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .onAppear { actions.activate() }
         .onDisappear { actions.retire() }
@@ -63,9 +64,7 @@ import SwiftUI
 
 private struct NativeChannelProgressHistoryLoading: View {
     var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("cy.state.loading"))
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
 }

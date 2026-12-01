@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View your tickets, public messages and historical events only. No ticket changes or attachment access. No requests are sent when this service is not configured."
+            "value": "Here you can view your tickets, replies and history. You can't change tickets or open attachments here."
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original ticket reference, not current business authority or a financial result."
+            "value": "Related item at the time the ticket was opened. It doesn't show current access or payment status."
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This message has attachments. Attachment access is not available here."
+            "value": "This message has attachments. They can't be opened here."
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ticket timezone"
+            "value": "Time zone"
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source creation time"
+            "value": "Opened"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current SLA state"
+            "value": "Response time status"
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source first-response deadline"
+            "value": "First reply due"
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source resolution deadline"
+            "value": "Resolution due"
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public messages"
+            "value": "Replies"
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No public messages were returned."
+            "value": "No replies yet"
           }
         },
         "zh-Hans": {
@@ -214,13 +214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read more public messages"
+            "value": "Load more replies"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取更多公开消息"
+            "value": "加载更多公开消息"
           }
         }
       }
@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original event history"
+            "value": "History"
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event states describe historical records, not current status or a substitute for a request receipt. Not captured or unavailable does not mean an action did not happen."
+            "value": "History shows each step as it was at the time, not the current status. A missing step doesn't mean it didn't happen."
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No visible events in this read range."
+            "value": "No history to show."
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original events"
+            "value": "Show history"
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read earlier events"
+            "value": "Show earlier history"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No tickets were returned."
+            "value": "No tickets yet"
           }
         },
         "zh-Hans": {
@@ -358,13 +358,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read more tickets"
+            "value": "Load more tickets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取更多工单"
+            "value": "加载更多工单"
           }
         }
       }
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reload ticket list"
+            "value": "Refresh tickets"
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read access is unavailable or has changed. Go back and reopen. No new content was sent."
+            "value": "Tickets aren't available right now. Go back and open this page again."
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The session changed. Previous content was cleared."
+            "value": "Your account changed, so the previous tickets were cleared."
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read access was denied. Previous content was cleared."
+            "value": "You don't have access to these tickets."
           }
         },
         "zh-Hans": {
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The response could not be verified. Previous results are not shown as current."
+            "value": "We couldn't load your tickets correctly. Try again."
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read did not complete. You can retry."
+            "value": "Couldn't load tickets. Try again."
           }
         },
         "zh-Hans": {
@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The response exceeds the safe display limit. A partial result is not shown as complete."
+            "value": "This is too long to show here."
           }
         },
         "zh-Hans": {

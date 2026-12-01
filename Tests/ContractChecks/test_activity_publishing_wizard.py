@@ -19,10 +19,12 @@ STEPS = [
 ]
 # native r2: quick/prefix/suffix slices re-pinned after the presentation-only native SwiftUI conversion
 # (List/Form/LabeledContent/toolbar replace CY rows/pills; same actions, identifiers and request logic).
-QUICK_SHA = "65a1870d689dc9c181dbfa35be9dbfd925ff93451b78227c90f148fb4856c703"
+# fix/1128c-ai-showcase (deliberate): Create with AI first section, QuickPublishingView auto-open + undo AI draft.
+QUICK_SHA = "257ea4bfcc31a7a3d9fdd1f079593cdc577c970675e69a7245dce77a029d3bb1"  # design-r2-play: P4 CYStepProgressHeader section + stepsDone (layout-only; was 65a1870d)
 # fix/r8-player-content: re-pinned for R7-PC-D1-1 (pushed menu 我的项目 → makeProjects) only.
-PREFIX_SHA = "ff668a23c35e84e692473af532ab5b4c51fea425386bfc4fc2142cb528611d0f"  # R9-PC-D1-1: passes makeProjects to the activity form
-SUFFIX_SHA = "52c7c5f642c52f20f97ec5443a52d8bd8cfaae574ed11bb378f3cf5ab22da50c"
+# fix/1128c-ai-showcase (deliberate): Create with AI first section, QuickPublishingView auto-open + undo AI draft.
+PREFIX_SHA = "114dca68b0f4483735787d5d36d0e20908479f2f041aada055fe6cf3b45f5d5c"  # mp-r3-publish: menu is the MP sheet's three choices (V3-44 removed quick setup); R9-PC-D1-1 makeProjects kept
+SUFFIX_SHA = "b5a3b54c4af4e51cf2168a3d2a87569a2268f7d32ce4c4a6a6e3523b3baba57a"  # G5-integrator 12-01 (G6-a11y owner fixes): place-picker row combined + `.isSelected` with the checkmark hidden, collaborator name `lineLimit(isAccessibilitySize ? nil : 1)`; accessibility only; was 81fd9549. mp-r3-publish k60-states row 71: simple/协作 page loader is one `CYSkeleton(.row)` with the same words (no ProgressView / CYLoadingState); was 8d0a2038. ds-consistency r3 run 67: only `.listRowBackground(Color.clear)` on the page-level loading rows (no row card); was 5c5ef39f. ds-consistency r3 run 66: only the state actions wrapped in `CYStateActions { … }` (size inside actions); was 9062c9f6. coordinator merge 11-29 01:35: ds-consistency run 63 + mp-r3-publish K50 (picked rows, ActivityCollaboratorRow) combined; ds-consistency r3 run 63: only `.listRowBackground(Color.clear)` on the page-level states (no row card); was fa31d08f. ds-consistency r3 run 61: only `.controlSize(.large)` on the state views (one state-action size); was b94afdb5. ds-consistency r3 run 55: `.accentColor` -> `CYColor.brand` in the suffix (previous pin: fix-1128b-social #26 place picker)
 
 
 def read(path):
@@ -71,10 +73,11 @@ def window(draft):
 
 
 def ticket_ok(ticket, span):
-    start, end = date_time(ticket["start"]), date_time(ticket["end"])
+    # r10 C-A8b: MP pages/publish/activity/index.wxml:158-186 has no per-ticket window; submit sends the activity
+    # span for every ticket (Core/PublishModesDomain.swift ActivityPublishTicket.wire), so ticket start/end are ignored.
     price = decimal_text(ticket["price"])
     return (filled(ticket["name"]) and price is not None and price >= 0 and stock_ok(ticket["stock"])
-            and start is not None and end is not None and end > start and start >= span[0] and end <= span[1])
+            and span[1] > span[0])
 
 
 def collaborators_ok(ids):
@@ -179,10 +182,6 @@ def reason(step, draft):
             return f"ticketPrice{index}"
         if not stock_ok(ticket["stock"]):
             return f"ticketStock{index}"
-        if date_time(ticket["start"]) is None:
-            return f"ticketStart{index}"
-        if date_time(ticket["end"]) is None:
-            return f"ticketEnd{index}"
         if not ticket_ok(ticket, span):
             return f"ticketEnd{index}"
     return None
@@ -332,10 +331,11 @@ class ActivityPublishingWizardContract(unittest.TestCase):
         self.assertEqual(blocking(2, draft), "ticketPrice0")
         draft["tickets"] = [ticket(stock="0")]
         self.assertEqual(blocking(2, draft), "ticketStock0")
-        draft["tickets"] = [ticket(end="2030-01-01 08:00:00")]
-        self.assertEqual(blocking(2, draft), "ticketEnd0")
+        # r10 C-A8b: a ticket's own 开始 / 结束 no longer block (MP activity/index.wxml:158-186 has none).
+        draft["tickets"] = [ticket(start="", end="")]
+        self.assertNotIn(blocking(2, draft), ("ticketStart0", "ticketEnd0"))
         draft["tickets"] = [ticket(end="2030-01-02 18:00:00")]
-        self.assertEqual(blocking(2, draft), "ticketEnd0")
+        self.assertNotIn(blocking(2, draft), ("ticketStart0", "ticketEnd0"))
         draft["collaborators"] = [71, 71]
         draft["tickets"] = [ticket()]
         self.assertEqual(blocking(2, draft), "collaborators")

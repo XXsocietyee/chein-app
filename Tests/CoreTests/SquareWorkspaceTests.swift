@@ -21,6 +21,30 @@ private final class SquareWorkspaceFakeHTTP: HTTPTransport {
     private func text(_ r: URLRequest) -> String { String(data: r.httpBody ?? Data(), encoding: .utf8) ?? "" }
     private func json(_ r: URLRequest) throws -> [String: Any] { try XCTUnwrap(JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Any]) }
     private func session(_ account: Int = 81, namespace: String = "fixture", epoch: UInt64 = 1) throws -> SquareWorkspaceSession { try .init(accountID: account, namespace: namespace, epoch: epoch) }
+    /// G2-api-player: 发到广场 from the walk card goes through the v1 chain (MP community-post-api shim), not the
+    /// retired `api/creativesquare/action` (HTTP 410 on chengyin master).
+    func testRoamShareUsesCommunityV1Chain() async throws {
+        let t = SquareWorkspaceFakeHTTP()
+        t.responses = [
+            #"{"code":200,"url":"roam/share.png","byteSize":12,"mimeType":"image/png","uploadReceipt":"receipt-1"}"#,
+            #"{"code":200,"data":{"id":3}}"#,
+            #"{"code":200}"#,
+            #"{"code":200,"data":{"id":9}}"#,
+            #"{"code":200,"data":{"post":{"id":50,"authorId":81,"version":0,"lifecycle":"DRAFT"}}}"#,
+            #"{"code":200,"data":{"post":{"id":50,"authorId":81,"version":1,"lifecycle":"PUBLISHED"}}}"#
+        ]
+        let poster = RoamSquareSharePoster(service: try api(t), identity: { .init(accountID: 81, token: "synthetic-token") },
+                                           communityWrite: { true })
+        let outcome = await poster.post(png: Data([1, 2, 3]), contents: "走完了外滩", sessionID: 77)
+        XCTAssertEqual(outcome, .published)
+        XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, [
+            "/fixture/api/common/uploadOSS", "/fixture/api/v1/community/guidelines/active", "/fixture/api/v1/community/guidelines/ack",
+            "/fixture/api/v1/community/media/register", "/fixture/api/v1/community/posts", "/fixture/api/v1/community/posts/50/publish"])
+        let create = try json(t.requests[4])
+        XCTAssertEqual(create["postType"] as? String, "ROUTE_DISCOVERY")
+        XCTAssertEqual((create["references"] as? [[String: Any]])?.first?["referenceId"] as? Int, 77)
+        XCTAssertFalse(t.requests.contains { $0.url?.path.contains("creativesquare") == true })
+    }
     func testLegacyCreatePreservesPicturesReferenceAndRequestID() throws {
         var draft = SquareWorkspaceFixtures.draft(); draft.media = [.init(objectKey: "one.jpg"), .init(objectKey: "two.jpg")]
         let r = try api(.init()).legacyRequest(draft: draft, token: token)

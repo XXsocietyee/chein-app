@@ -1,20 +1,25 @@
 import SwiftUI
 
-/// Hero greeting, city badge, and 3 fixed action banners (`成为俱乐部`, `成为商家`, `和朋友报名活动`) for Home (`pages/index/index`).
+/// Home hero (`pages/index/index` `sec-hero`) in MP order under the 首页 large title: the action-banner swiper (page
+/// dots under it), then the greeting row (name, then `玩家 · 城市`; guests keep the city) with the avatar trailing.
 @MainActor
 struct HomeHeroHeaderSectionView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     var nickname: String? = nil
     var selectedCity: String? = nil
     var isNationwide: Bool = false
     var isMerchantViewer: Bool = false
     var avatarSource: String? = nil
     var onSelectCity: ((String?, Bool) -> Void)? = nil
+    var onLocateCity: (() -> Void)? = nil
     var onSelectBanner: ((HomeIndexParityPresentation.ActionBanner) -> Void)? = nil
     @Environment(\.externalGameSession) private var externalGameSession
     @Environment(\.homeMoreMenuContent) private var moreMenuContent
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @State private var currentBannerID: String?
     /// The fixed banners, plus Mini games for a signed-in session where the external-games switch is open.
     private var actionBanners: [HomeIndexParityPresentation.ActionBanner] {
         guard let externalGameSession, ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession.baseURL)
@@ -26,119 +31,265 @@ struct HomeHeroHeaderSectionView: View {
         onSelectCity != nil || isNationwide || !(selectedCity?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 
+    private var hasNickname: Bool {
+        nickname?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 14) {
-                // P-021: search is the system field in the 首页 bar (`.searchable`), not a capsule drawn here.
-                // Mini-program `v3-hero-greet-row`: name on its own line, then `玩家 · 城市`, avatar trailing.
+            VStack(alignment: .leading, spacing: 12) {
+                // OWNER RULE 2: the 首页 large title stays in the bar; MP `sec-hero` order applies under it.
+                // 1. MP `v3-hero-banner`: the action-banner swiper with page dots.
+                heroBanner
+                // 2. MP `v3-hero-greet-row`: name on its own line, then `玩家 · 城市` (P-01); MP `v3-avatar` → 我的.
                 HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        // PL-11 / PL-54: the 首页 large title is the header; the greeting is its one-line subtitle.
-                        CYRootSubtitle(verbatim: HomeIndexParityPresentation.greetingText(nickname: nickname, locale: locale))
-                            .accessibilityIdentifier("homeIndex.hero.greeting")
-                        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))) {
-                            if nickname?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
-                                // MP asset (pages/index/index.wxml:46): the player badge is `index-figma/icon-member.png`.
-                                Label {
-                                    Text(LocalizedStringKey(isMerchantViewer ? "account.role.merchant" : "homeFeed.player"))
-                                } icon: {
-                                    if isMerchantViewer { Image(systemName: "storefront.fill") }
-                                    else { MPAsset.FeatureIcon.iconMember.resizable().scaledToFit().frame(width: 16, height: 16).accessibilityHidden(true) }
-                                }
-                                    .foregroundStyle(.tint)
-                            }
-                            if hasCity {
-                                if let onSelectCity {
-                                    Menu {
-                                        Button {
-                                            onSelectCity(nil, true)
-                                        } label: {
-                                            Text(verbatim: CoreLoopCopy(locale: locale).tr(HomeIndexParityPresentation.citySelectorLabel(selectedCity: nil, isNationwide: true, locale: locale)))
-                                        }
-                                        ForEach(HomeCitySwitchState.defaultSupportedCities, id: \.self) { city in
-                                            Button {
-                                                onSelectCity(city, false)
-                                            } label: {
-                                                Text(verbatim: CoreLoopCopy(locale: locale).tr(city))
-                                            }
-                                        }
-                                    } label: {
-                                        Label {
-                                            Text(verbatim: CoreLoopCopy(locale: locale).tr(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
-                                        } icon: {
-                                            Image(systemName: "location.fill")
-                                        }
-                                        .foregroundStyle(.secondary)
-                                        .frame(minHeight: CYSpacing.minTouchTarget)
-                                    }
-                                    .accessibilityIdentifier("homeIndex.hero.city")
-                                } else {
-                                    Label {
-                                        Text(verbatim: CoreLoopCopy(locale: locale).tr(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
-                                    } icon: {
-                                        Image(systemName: "location.fill")
-                                    }
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("homeIndex.hero.city")
-                                }
-                            }
+                    greetingRow
+                    Spacer(minLength: 0)
+                    avatar
+                }
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+                // verify-r1 2.5 / N-12 (owner Q9): the header's former ⋯ items (templates, project editor) stay in one
+                // quiet menu row under the greeting, so the 首页 bar keeps only 消息 and map.
+                if let moreMenuContent {
+                    Menu {
+                        moreMenuContent
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(LocalizedStringResource("homeFeed.moreWaysToPlay", defaultValue: "More ways to play"))
+                                .cyWrapText()
+                            Image(systemName: "chevron.down").font(.caption.weight(.bold))
                         }
                         .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    Spacer(minLength: 0)
-                    // PC-A-1-4: MP `goUser` — the avatar opens 我的 (a control, not decoration).
-                    if rootTabSwitch.isAvailable {
-                        Button { rootTabSwitch(.mine) } label: { HomeHeroAvatar(source: avatarSource) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text(LocalizedStringKey(RootTab.mine.titleKey)))
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("homeIndex.hero.avatar")
-                    } else {
-                        HomeHeroAvatar(source: avatarSource)
-                    }
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .accessibilityIdentifier("homeIndex.actionBanner.menu")
                 }
-                // The three fixed action banners are demoted into one quiet menu row; every banner stays reachable.
-                Menu {
+            }
+            .padding(.vertical, 4)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    /// mp-home r3: MP `sec-hero` swiper of the fixed action banners (和朋友报名活动 / 成为俱乐部 / 成为商家), each a
+    /// poster with its title. Native (OWNER RULE 2): a paging shelf of inset rounded cards under the large title, page
+    /// dots below; one tap opens the route.
+    private var heroBanner: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                // Top-aligned: at large Dynamic Type a slide whose title wraps is taller, and the others must not float.
+                LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(actionBanners) { banner in
                         Button {
                             onSelectBanner?(banner)
                         } label: {
-                            // MP assets (utils/index/home-action-banner.js:21-35): each action banner's poster.
-                            Label { Text(verbatim: banner.title(locale: locale)) } icon: { HomeActionBannerPoster(id: banner.id) }
+                            HomeActionBannerSlide(id: banner.id, title: banner.title(locale: locale), actionTitle: banner.actionTitle(locale: locale))
                         }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, CYSpacing.pageHorizontal)
+                        .containerRelativeFrame(.horizontal)
+                        .id(banner.id)
+                        .accessibilityLabel(Text(verbatim: banner.title(locale: locale)))
+                        .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("homeIndex.actionBanner.\(banner.id)")
                     }
-                    // verify-r1 2.5 / N-12 (owner Q9): the header's former ⋯ items live here, so the 首页 bar keeps
-                    // only 消息 and search.
-                    if let moreMenuContent {
-                        Divider()
-                        moreMenuContent
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(LocalizedStringResource("homeFeed.moreWaysToPlay", defaultValue: "More ways to play"))
-                            .cyWrapText()
-                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .accessibilityIdentifier("homeIndex.actionBanner.menu")
+                .scrollTargetLayout()
             }
-            .padding(.vertical, 4)
-            .listRowBackground(Color.clear)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $currentBannerID)
+            .accessibilityIdentifier("homeIndex.actionBanner.carousel")
+            if actionBanners.count > 1 { bannerDots }
         }
+        .onAppear { if currentBannerID == nil { currentBannerID = actionBanners.first?.id } }
+        // MP `autoplay="{{!reducedMotion}}" interval="5500"`; also paused while VoiceOver reads the page. Keyed on the
+        // current slide too, so a manual swipe restarts the 5.5 s wait (MP swiper) instead of jumping right after it.
+        .task(id: "\(actionBanners.count)|\(currentBannerID ?? "")") {
+            guard !reduceMotion, !voiceOverEnabled, actionBanners.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5500))
+                if Task.isCancelled { break }
+                withAnimation(.easeInOut(duration: 0.45)) { currentBannerID = nextBannerID() }
+            }
+        }
+    }
+
+    private func nextBannerID() -> String? {
+        let ids = actionBanners.map(\.id)
+        guard !ids.isEmpty else { return nil }
+        let index = ids.firstIndex(of: currentBannerID ?? "") ?? 0
+        return ids[(index + 1) % ids.count]
+    }
+
+    private func isCurrentBanner(_ id: String) -> Bool {
+        (currentBannerID ?? actionBanners.first?.id) == id
+    }
+
+    /// MP `v3-hero-dots`: one dot per banner; the current one is a short bar (system page-indicator colours).
+    private var bannerDots: some View {
+        HStack(spacing: 6) {
+            ForEach(actionBanners) { banner in
+                Capsule()
+                    .fill(isCurrentBanner(banner.id) ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary))
+                    .frame(width: isCurrentBanner(banner.id) ? 16 : 6, height: 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+    }
+
+    /// PC-A-1-4: MP `goUser` — the avatar floats over the banner and opens 我的 (a control, not decoration).
+    @ViewBuilder private var avatar: some View {
+        if rootTabSwitch.isAvailable {
+            Button { rootTabSwitch(.mine) } label: { HomeHeroAvatar(source: avatarSource) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey(RootTab.mine.titleKey)))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("homeIndex.hero.avatar")
+        } else {
+            HomeHeroAvatar(source: avatarSource)
+        }
+    }
+
+    private var greetingRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // MP `v3-hero-hi` (bold): the greeting line, one step under the 首页 large title.
+            Text(verbatim: HomeIndexParityPresentation.greetingText(nickname: nickname, locale: locale))
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.primary)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("homeIndex.hero.greeting")
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))) {
+                if hasNickname {
+                    // MP `v3-hero-mem` (index.wxml:44): member badge + 玩家 (no tick, no checkbox), then · city.
+                    // ADA 11-28 (d2-home): one accent — the role reads as a system `Label` in `.secondary`, like the city beside it.
+                    if isMerchantViewer {
+                        Label("account.role.merchant", systemImage: "storefront.fill")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("homeIndex.hero.role")
+                    } else {
+                        Label("homeFeed.player", systemImage: "person.fill")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("homeIndex.hero.role")
+                    }
+                }
+                // Round5 #8: guests (no nickname) still see and switch the city on this row.
+                if hasCity { cityControl }
+            }
+            .font(.footnote)
+        }
+    }
+
+    @ViewBuilder private var cityControl: some View {
+        if let onSelectCity {
+            // MP `cy-dropdown range="{{manualCityOptions}}"` (utils/index/home-city-location.js CITY_OPTIONS): the 20 cities
+            // in MP order, no 全国 entry (the old 全国 item was a no-op: the host ignores nationwide).
+            Menu {
+                // mp-home r3 (continue 32): MP `onTapHomeCity` relocates from the device; the manual list stays below.
+                if let onLocateCity {
+                    Button(action: onLocateCity) {
+                        Label("homeIndex.hero.useCurrentLocation", systemImage: "location")
+                    }
+                    .accessibilityIdentifier("homeIndex.hero.city.locate")
+                    Divider()
+                }
+                ForEach(HomeHeroCityNames.manualOptions, id: \.self) { city in
+                    Button {
+                        onSelectCity(city, false)
+                    } label: {
+                        // The system menu checkmark marks the city the page shows (either spelling of the read).
+                        if isCurrentCity(city) {
+                            Label(cityText(city), systemImage: "checkmark")
+                        } else {
+                            Text(verbatim: cityText(city))
+                        }
+                    }
+                }
+            } label: {
+                // Same affordance as the 更多玩法 row below: the trailing chevron says the city opens a menu.
+                HStack(spacing: 4) {
+                    Label {
+                        Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
+                    } icon: {
+                        Image(systemName: "location.fill")
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+            }
+            .accessibilityLabel(Text("official.city"))
+            .accessibilityValue(Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale))))
+            .accessibilityIdentifier("homeIndex.hero.city")
+        } else {
+            Label {
+                Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
+            } icon: {
+                Image(systemName: "location.fill")
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("homeIndex.hero.city")
+        }
+    }
+
+    /// True when `city` (a menu option) is the city the row shows; both sides go through `cityText`, so 上海 matches Shanghai.
+    private func isCurrentCity(_ city: String) -> Bool {
+        guard !isNationwide, let selectedCity else { return false }
+        let trimmed = selectedCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return cityText(trimmed) == cityText(city)
+    }
+
+    /// City names in the interface language: the read (or a roam area label) may carry either spelling, so the Chinese UI
+    /// shows 上海 for "Shanghai" and English shows Shanghai for 上海.
+    private func cityText(_ name: String) -> String {
+        let copy = CoreLoopCopy(locale: locale)
+        guard copy.isChinese else {
+            return HomeHeroCityNames.english[name.trimmingCharacters(in: .whitespacesAndNewlines)] ?? copy.tr(name)
+        }
+        return HomeHeroCityNames.chinese[name.trimmingCharacters(in: .whitespacesAndNewlines)] ?? name
     }
 }
 
-/// Round account avatar for the Home hero. Decorative: the greeting already names the viewer.
+/// English → Chinese names for the 首页 city row (the reverse of `CoreLoopCopy`'s city entries).
+enum HomeHeroCityNames {
+    static let chinese: [String: String] = [
+        "Shanghai": "上海", "Beijing": "北京", "Hangzhou": "杭州",
+        "Shenzhen": "深圳", "Guangzhou": "广州", "Chengdu": "成都",
+        "Nationwide": "全国", "Select City": "选择城市", "Select city": "选择城市",
+        "Chongqing": "重庆", "Wuhan": "武汉", "Xi'an": "西安", "Nanjing": "南京", "Suzhou": "苏州",
+        "Tianjin": "天津", "Changsha": "长沙", "Zhengzhou": "郑州", "Qingdao": "青岛", "Xiamen": "厦门",
+        "Kunming": "昆明", "Shenyang": "沈阳", "Jinan": "济南", "Hefei": "合肥",
+    ]
+    /// MP `homeCity.CITY_OPTIONS`, same order, without the 市 suffix (the row reads 上海, as the located city does).
+    static let manualOptions: [String] = [
+        "北京", "上海", "广州", "深圳", "杭州", "成都", "重庆", "武汉", "西安", "南京",
+        "苏州", "天津", "长沙", "郑州", "青岛", "厦门", "昆明", "沈阳", "济南", "合肥",
+    ]
+    /// Chinese → English for the menu and the row in the English UI (also accepts the 市 spelling).
+    static let english: [String: String] = {
+        var map: [String: String] = [:]
+        for (en, zh) in chinese where zh != "全国" && zh != "选择城市" {
+            map[zh] = en
+            map[zh + "市"] = en
+        }
+        return map
+    }()
+}
+
+/// Round account avatar trailing the Home greeting row (MP `v3-avatar`; opens 我的).
 private struct HomeHeroAvatar: View {
     let source: String?
     var body: some View {
         Group {
             if let url = QuestifyCardArtwork.safeURL(source) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { fallback }
                 }
             } else {
@@ -155,15 +306,71 @@ private struct HomeHeroAvatar: View {
     }
 }
 
+/// One MP `v3-hero-action` slide: the poster centred on its dark stage (`aspectFit`) in a rounded card. Sweep 11-28
+/// 15:50 (P34): the card carries its own title (MP `v3-hero-copy` sits inside the slide) and one action, on the
+/// stage's black under the art (no scrim over the poster). The whole card stays one button, as the MP slide is.
+private struct HomeActionBannerSlide: View {
+    let id: String
+    let title: String
+    let actionTitle: String
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.black
+                .aspectRatio(16.0 / 10.0, contentMode: .fit)
+                .overlay {
+                    HomeActionBannerPoster(id: id)
+                        .padding(.top, 16)
+                        .accessibilityHidden(true)
+                }
+            // G8-pages home-search: MP `v3-hero-copy` is the title alone (home-action-banner.js R11 F-12
+            // "横幅标题就是动作,不再配一行说明"), so the slide carries no second action label.
+            titleText
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .contentShape(Rectangle())
+    }
+
+    private var titleText: some View {
+        Text(verbatim: title)
+            .font(.headline)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Looks like the system prominent capsule on a dark surface; it is the slide button's label, not a second control.
+    private var actionCapsule: some View {
+        Label {
+            Text(verbatim: actionTitle)
+        } icon: {
+            Image(systemName: "arrow.right")
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.black)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(minHeight: CYSpacing.minTouchTarget)
+        .background(Color.white, in: Capsule())
+        .accessibilityHidden(true)
+    }
+}
+
 /// Poster for a home action banner (`home-action-banner.js` `poster`). Other banners keep the arrow glyph.
 private struct HomeActionBannerPoster: View {
     let id: String
     var body: some View {
         switch id {
-        case "activity_list": MPAsset.BannerCover.homeBannerFriends.resizable().scaledToFill()
-        case "club_apply": MPAsset.BannerCover.homeBannerClub.resizable().scaledToFill()
-        case "merchant_apply": MPAsset.BannerCover.homeBannerMerchant.resizable().scaledToFill()
-        default: Image(systemName: "arrow.up.right").accessibilityHidden(true)
+        case "activity_list": MPAsset.BannerCover.homeBannerFriends.resizable().scaledToFit()
+        case "club_apply": MPAsset.BannerCover.homeBannerClub.resizable().scaledToFit()
+        case "merchant_apply": MPAsset.BannerCover.homeBannerMerchant.resizable().scaledToFit()
+        default: Image(systemName: "arrow.up.right").font(.largeTitle).foregroundStyle(.white).accessibilityHidden(true)
         }
     }
 }
@@ -180,7 +387,11 @@ struct PlayContinuationBannerView: View {
 
     var body: some View {
         Section {
-            if let messageKey = readAvailability.messageKey, readAvailability != .unauthenticated {
+            if let messageKey = readAvailability.messageKey, readAvailability == .failed, let onRetry {
+                // ds-consistency r3 run 68: a failed read is the kit section error, like the 首页 rails.
+                CYInlineError(text: Text(LocalizedStringKey(messageKey)), retryTitle: "homeFeed.retry", retryIdentifier: "homeIndex.continuation.retry", onRetry: onRetry)
+                    .accessibilityIdentifier("homeIndex.continuation.availability.\(readAvailability.rawValue)")
+            } else if let messageKey = readAvailability.messageKey, readAvailability != .unauthenticated {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: readAvailability == .failed ? "exclamationmark.triangle" : "info.circle")
                         .accessibilityHidden(true).font(.footnote)
@@ -266,7 +477,7 @@ struct HomeIndexShelfHeaderView: View {
                 Button(action: onAction) {
                     HStack(spacing: 4) {
                         Text(verbatim: shelf.actionHint(locale: locale))
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
                     }
                     .font(.subheadline)
                 }
@@ -291,7 +502,7 @@ struct GlobalSearchResultTabsBar: View {
                     .accessibilityIdentifier("globalSearch.tab.\(tab.kind.rawValue)")
             }
         }
-        .pickerStyle(.segmented)
+        .cyAdaptiveSegmented()
     }
 
     private func segmentTitle(_ tab: GlobalSearchParityPresentation.ResultTabDescriptor) -> Text {
@@ -329,12 +540,12 @@ struct HomeIndexEmptyStateView: View {
         switch phase {
         case .loading:
             VStack(spacing: 12) {
-                ProgressView()
-                    .accessibilityHidden(true)
-                Text(verbatim: HomeIndexParityPresentation.loadingCopy(locale: locale))
-                    .accessibilityAddTraits(.updatesFrequently)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("homeIndex.state.loading")
+                ProgressView {
+                    Text(verbatim: HomeIndexParityPresentation.loadingCopy(locale: locale))
+                }
+                .accessibilityAddTraits(.updatesFrequently)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("homeIndex.state.loading")
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
@@ -359,7 +570,7 @@ struct HomeIndexEmptyStateView: View {
                 }
             } description: {
                 EmptyView()
-            } actions: {
+            } actions: { CYStateActions {
                 if let onRetry {
                     Button(action: onRetry) {
                         Text(verbatim: HomeIndexParityPresentation.retryButtonTitle(locale: locale))
@@ -367,7 +578,7 @@ struct HomeIndexEmptyStateView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
-            }
+            } }
         }
     }
 }
@@ -390,7 +601,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
-                .tint(state.mode == .consumer ? Color.accentColor : .secondary)
+                .tint(state.mode == .consumer ? CYColor.brand : .secondary)
                 .accessibilityIdentifier("rootTabBar.mode.consumer")
 
                 if canSwitchToMerchant || state.mode == .merchant {
@@ -401,7 +612,7 @@ struct MerchantRootModeSwitchBannerView: View {
                             .font(.footnote.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
-                    .tint(state.mode == .merchant ? Color.accentColor : .secondary)
+                    .tint(state.mode == .merchant ? CYColor.brand : .secondary)
                     .accessibilityIdentifier("rootTabBar.mode.merchant")
                 }
                 Spacer()
@@ -423,7 +634,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         .padding(.vertical, 6)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .foregroundStyle(isSelected ? CYColor.brand : .secondary)
                     .accessibilityIdentifier("rootTabBar.tab.\(state.mode.rawValue).\(descriptor.index)")
                 }
             }
@@ -1432,7 +1643,7 @@ struct PublishTabFloatingSheetView: View {
                                         if let reason = item.disabledReason, !item.isEnabled {
                                             Text(verbatim: copy.tr(reason))
                                                 .font(.footnote)
-                                                .foregroundStyle(.orange)
+                                                .foregroundStyle(CYColor.warningText)
                                                 .accessibilityIdentifier("publishTab.sheet.disabledReason.\(item.id)")
                                         }
                                     }
@@ -1478,7 +1689,7 @@ struct UnifiedSearchModeBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("", selection: $mode) {
+            Picker("unifiedSearch.a11y.mode", selection: $mode) {
                 ForEach(UnifiedSearchExperience.PresentationMode.allCases, id: \.self) { item in
                     Label {
                         Text(verbatim: item.title(locale: locale))
@@ -1489,19 +1700,19 @@ struct UnifiedSearchModeBar: View {
                     .accessibilityIdentifier("unifiedSearch.mode.\(item.rawValue)")
                 }
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .labelsHidden()
             .accessibilityIdentifier("unifiedSearch.modePicker")
 
             if mode == .map {
-                Picker("", selection: $mapScope) {
+                Picker("unifiedSearch.a11y.mapScope", selection: $mapScope) {
                     ForEach(UnifiedSearchExperience.MapScope.allCases, id: \.self) { scope in
                         Text(verbatim: scope.title(locale: locale))
                             .tag(scope)
                             .accessibilityIdentifier("unifiedSearch.mapScope.\(scope.rawValue)")
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .labelsHidden()
                 .accessibilityIdentifier("unifiedSearch.mapScopePicker")
             }

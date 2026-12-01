@@ -253,11 +253,15 @@ public struct CooperationApplication: Decodable, Equatable {
     public let message: String?
     public let startDate: CooperationSourceTime?
     public let scope: String?
+    /// Backend ec3abaa7 (`ApiCoopPoolController`): pending and the row's club is one of the caller's active clubs.
+    /// Older servers omit it; then pending status alone decides, as before.
+    public let canWithdraw: Bool?
+    public var withdrawAllowed: Bool { status == 0 && clubId.map { $0 > 0 } == true && canWithdraw != false }
     public var statusKey: String {
         guard let status, (0...3).contains(status) else { return "cooperation.status.unknown" }
         return "cooperation.application.status.\(status)"
     }
-    enum CodingKeys: String, CodingKey { case applyId, topicId, status, topicName, clubId, clubName, merchantNick, message, startDate, scope }
+    enum CodingKeys: String, CodingKey { case applyId, topicId, status, topicName, clubId, clubName, merchantNick, message, startDate, scope, canWithdraw }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         applyId = try c.positiveID(.applyId); topicId = try c.positiveID(.topicId)
@@ -269,6 +273,7 @@ public struct CooperationApplication: Decodable, Equatable {
         message = try c.decodeIfPresent(String.self, forKey: .message)
         startDate = try c.decodeIfPresent(CooperationSourceTime.self, forKey: .startDate)
         scope = try c.decodeIfPresent(String.self, forKey: .scope)
+        canWithdraw = try? c.decodeIfPresent(Bool.self, forKey: .canWithdraw)
     }
 }
 public struct CooperationRegistration: Decodable, Equatable {

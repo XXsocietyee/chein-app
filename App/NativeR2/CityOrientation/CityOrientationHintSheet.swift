@@ -30,18 +30,19 @@ import SwiftUI
                 PlayHelpLadderPanel(model: ladder, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                      analyticsNodeID: nodeID, close: { dismiss() })
             } else if loading {
-                ProgressView("playx.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "playx.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 ContentUnavailableView {
                     Label("playHUD.hint", systemImage: "lightbulb")
                 } description: {
                     Text("nativeR2.city.hint.onStop")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("nativeR2.city.hint.openStop")
-                }
+                } }
             }
         }
         .presentationDetents([.medium, .large])

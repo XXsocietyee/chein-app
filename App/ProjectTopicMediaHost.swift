@@ -75,11 +75,11 @@ import SwiftUI
                                 .accessibilityIdentifier("projectTopicMedia.apply")
                         }
                         if controller.state == .localSaveFailed {
-                            Text("projectTopicMedia.applyFailed").foregroundStyle(.red)
+                            Text("projectTopicMedia.applyFailed").foregroundStyle(CYColor.dangerText)
                         }
-                        if controller.state == .failed { Text("projectTopicMedia.failed").foregroundStyle(.red) }
+                        if controller.state == .failed { Text("projectTopicMedia.failed").foregroundStyle(CYColor.dangerText) }
                         if controller.state == .unknown {
-                            Text("projectTopicMedia.unknown").foregroundStyle(.red)
+                            Text("projectTopicMedia.unknown").foregroundStyle(CYColor.dangerText)
                                 .accessibilityIdentifier("projectTopicMedia.unknown")
                         }
                     }
@@ -113,6 +113,7 @@ import SwiftUI
                 Slider(value: $vertical, in: 0...1).accessibilityLabel("image.crop.vertical")
                 Text("image.crop.zoom")
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
+                    .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                 Button("image.crop.confirm") { confirm(rect) }.accessibilityIdentifier("projectTopicMedia.confirmCrop")
             } else { Text("image.retained.failed") }
             Button("image.retained.cancel", role: .cancel, action: cancel)

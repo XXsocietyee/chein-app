@@ -41,23 +41,21 @@ import SwiftUI
         }
     }
 }
-/// Join moment: the club medal lands with a spring and light confetti, success haptic, then the three first
+/// Join moment (`ClubJoinCelebrationMark`): the club symbol lands with a spring, one bounce and a short lantern burst, success haptic, then the three first
 /// steps as one quiet card and a single primary action (events). "Got it" is the quiet secondary.
 @MainActor struct ClubMemberWelcomeSheet: View {
     let value: ClubMemberWelcome
     let close: () -> Void
     let goEvents: () -> Void
-    @State private var arrived = false
+    @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     VStack(spacing: 12) {
-                        Image(systemName: "person.3.fill")
-                            .font(.largeTitle)
-                            .imageScale(.large)
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
+                        // design-r2-social P7 (MP `maybeWelcome`, the first entry after joining) + OWNER RULE 3
+                        // "club joined" celebration: symbol spring + bounce, one lantern burst, one success haptic.
+                        ClubJoinCelebrationMark()
                         // CLB-detail-29 (parity r2): MP 欢迎加入「name」 as one title.
                         Group {
                             if value.club.name.isEmpty { Text("welcome.title", tableName: "ClubMemberWelcome") }
@@ -70,7 +68,6 @@ import SwiftUI
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
-                    .cyHaptic(.success, trigger: arrived)
                 }
                 if let note = value.club.welcomeNote, !note.isEmpty {
                     Section {
@@ -79,23 +76,10 @@ import SwiftUI
                         Text("welcome.note", tableName: "ClubMemberWelcome")
                     }
                 }
-                if let perk = value.memberPricePerk {
-                    Section {
-                        Text(verbatim: perk)
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("club.welcome.memberPrice")
-                    }
-                }
                 Section {
                     step("text.bubble", Text(LocalizedStringKey(value.postingKey), tableName: "ClubMemberWelcome"))
-                    step("calendar", Text(LocalizedStringKey(value.eventsKey), tableName: "ClubMemberWelcome"))
+                    eventsStep
                     step("person.3", Text("welcome.overview", tableName: "ClubMemberWelcome"))
-                    if let memberPriceText {
-                        // cursor/core-club hand-off (CLB-detail-29): the member price perk, shown only when Core
-                        // has one. Owner decision 9: two decimals through the shared `MoneyDisplay`.
-                        step("tag", Text("club.welcome.memberPrice \(memberPriceText)"))
-                            .accessibilityIdentifier("club.welcome.memberPrice")
-                    }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -119,7 +103,6 @@ import SwiftUI
                 .padding(.vertical, 12)
                 .background(.bar)
             }
-            .onAppear { arrived = true }
             .navigationBarTitleDisplayMode(.inline)
             // CLB-detail-29: two exits are enough (去看活动 / 知道了, plus the drag); no toolbar 关闭.
         }
@@ -130,7 +113,42 @@ import SwiftUI
         if let text = value.club.memberDiscountPriceText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             return text
         }
-        return MoneyDisplay.yuan(Decimal(price))
+        return LocaleDisplay.money(Decimal(price), locale: locale)
+    }
+
+    /// MP `buildWelcomeItems` (club/detail js:2604-2611): the member price is the events item's sub-line, never its own
+    /// row, and a merchant viewer gets no perks. The old extra Section printed Core's 「成员价 …」 verbatim, so English
+    /// showed Chinese and the perk appeared twice.
+    /// G8-pages club (MP js:2807-2822): the title is 报名俱乐部的局 (merchant: 看看俱乐部的局); the sub-line is the merchant
+    /// rule 商家身份不能报名, or the real perks joined with 、 — 成员优先报名、成员价 ¥X.
+    private var eventsTitleKey: String {
+        value.eventsKey == "welcome.events.priority" ? "welcome.events.normal" : value.eventsKey
+    }
+    private var eventsSub: Text? {
+        if value.role == "merchant" { return Text("club.welcome.merchantNoSignup") }
+        var parts: [Text] = []
+        if value.club.prioritySignupEnabled == true { parts.append(Text("club.welcome.perk.priority")) }
+        if let memberPriceText { parts.append(Text("club.welcome.memberPrice \(memberPriceText)")) }
+        guard var line = parts.first else { return nil }
+        for part in parts.dropFirst() { line = line + Text("club.welcome.perkSeparator") + part }
+        return line
+    }
+    private var eventsStep: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LocalizedStringKey(eventsTitleKey), tableName: "ClubMemberWelcome")
+                    .fixedSize(horizontal: false, vertical: true)
+                if let eventsSub {
+                    eventsSub
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("club.welcome.memberPrice")
+                }
+            }
+        } icon: {
+            Image(systemName: "calendar").accessibilityHidden(true)
+        }
     }
 
     private func step(_ symbol: String, _ text: Text) -> some View {

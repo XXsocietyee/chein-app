@@ -29,7 +29,7 @@ struct E1CoverArt: View {
     var body: some View {
         ZStack {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { art }
                 }
             } else {
@@ -43,8 +43,12 @@ struct E1CoverArt: View {
         if let fallbackImage {
             if fallbackFills { fallbackImage.resizable().scaledToFill() }
             else {
+                // The MP art is white for the dark player theme; as a template it reads on the light tile too.
                 LinearGradient(colors: [palette.bgStrong, palette.bgRaised], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .overlay { fallbackImage.resizable().scaledToFit().padding(CYSpacing.md) }
+                    .overlay {
+                        fallbackImage.renderingMode(.template).resizable().scaledToFit()
+                            .foregroundStyle(palette.textPlaceholder).padding(CYSpacing.md)
+                    }
             }
         } else { generatedArt }
     }
@@ -102,19 +106,27 @@ struct E1GlassChip: View {
             .lineLimit(1)
             .foregroundStyle(.white)
             .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(.black.opacity(0.42), in: Capsule(style: .continuous))
-            .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+            // a11y-dt r3: dark ultra-thin glass let white caption text fall near 2:1 on bright covers; dark thick glass keeps it at 4.5:1 or more.
+            .background(.thickMaterial, in: Capsule(style: .continuous))
+            .environment(\.colorScheme, .dark)
     }
 }
 
 enum E1Money {
     /// `¥12.5`; nil when the amount is unknown (never rendered as 0).
+    /// i18n r1: Chinese keeps `¥12.5`; other languages go through `LocaleDisplay.money` (narrow `¥12.50`).
     static func yuan(_ value: Decimal?, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
+        guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(value, locale: locale) }
         return "¥" + value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
-    static func yuan(text: String?) -> String? {
+    static func yuan(text: String?) -> String? { yuan(text: text, locale: .current) }
+    static func yuan(text: String?, locale: Locale) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        guard LocaleDisplay.isChinese(locale) else {
+            let body = text.hasPrefix("¥") || text.hasPrefix("\u{FFE5}") ? String(text.dropFirst()) : text
+            return LocaleDisplay.money(text: body, locale: locale) == body ? text : LocaleDisplay.money(text: body, locale: locale)
+        }
         return text.hasPrefix("¥") ? text : "¥" + text
     }
 }
@@ -137,9 +149,9 @@ enum E1ActivityState {
     }
     func chip(_ copy: CoreLoopCopy) -> CYStatusChip {
         switch self {
-        case .upcoming: return CYStatusChip(verbatim: copy.t("即将开始", "Upcoming"), tone: .info, systemImage: "clock")
-        case .live: return CYStatusChip(verbatim: copy.t("进行中", "Happening now"), tone: .success, systemImage: "dot.radiowaves.left.and.right")
-        case .ended: return CYStatusChip(verbatim: copy.t("已结束", "Ended"), tone: .neutral, systemImage: "checkmark")
+        case .upcoming: return CYStatusChip(verbatim: appLocalized("activity.list.state.upcoming", locale: copy.locale), tone: .info, systemImage: "clock")
+        case .live: return CYStatusChip(verbatim: appLocalized("activity.list.state.live", locale: copy.locale), tone: .success, systemImage: "dot.radiowaves.left.and.right")
+        case .ended: return CYStatusChip(verbatim: appLocalized("activity.list.state.ended", locale: copy.locale), tone: .neutral, systemImage: "checkmark")
         }
     }
 }
@@ -148,11 +160,9 @@ enum E1ActivityState {
 struct E1IconHeader: View {
     let systemImage: String
     let title: String
-    @Environment(\.cyPalette) private var palette
     var body: some View {
-        Label { Text(verbatim: title) } icon: { Image(systemName: systemImage).foregroundStyle(palette.textSecondary) }
-            .cyText(.sectionTitle, weight: .semibold)
-            .foregroundStyle(palette.textPrimary)
+        // ds-consistency r3: system section-header look, same as the sibling Text headers in the same List.
+        Label { Text(verbatim: title) } icon: { Image(systemName: systemImage) }
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)
     }

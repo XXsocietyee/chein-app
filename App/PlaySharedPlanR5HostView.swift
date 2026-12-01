@@ -11,7 +11,7 @@ import SwiftUI
     var body: some View {
         Group {
             if let host { PlaySharedPlanR5HostView(host: host) }
-            else { ContentUnavailableView("原题组暂不可用", systemImage: "lock", description: Text("需要真实方案票据、读取批准及安全恢复存储。")) }
+            else { RouteUnavailableState(identifier: "sharedPlan.r5.unavailable", title: Text("原题组暂不可用")) }
         }
         .onAppear { activate() }
         .onChange(of: session.sessionRevision) { _, _ in retire(); activate() }
@@ -38,15 +38,21 @@ import SwiftUI
             if let recovery = host.recovery { PlaySharedPlanR5CheckSection(model: recovery) }
             else {
                 Section {
-                    if host.busy { ProgressView() }
-                    switch host.phase {
-                    case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
-                    case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
-                    case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
-                    case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
-                    default: Text("开始当前方案的原高级题组")
+                    if host.busy, host.phase == "idle" {
+                        CYSkeleton(variant: .row, label: "sharedPlan.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("sharedPlan.r5.loading")
+                    } else {
+                        if host.busy { ProgressView() }
+                        switch host.phase {
+                        case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
+                        case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
+                        case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
+                        case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
+                        default: Text("开始当前方案的原高级题组")
+                        }
+                        Button("开始原题组") { startConfirmation = true }.disabled(!host.canStart)
                     }
-                    Button("开始原题组") { startConfirmation = true }.disabled(!host.canStart)
                 }
             }
             Button("核对原记录") { Task { await host.load() } }.disabled(host.busy)
@@ -55,10 +61,10 @@ import SwiftUI
         .task { await host.load() }
         .cyModalConfirm(
             isPresented: startConfirmation,
-            title: "开始当前原题组？",
-            message: "只使用当前方案的真实节点与场次。启动响应丢失时会保留原记录，不自动重做。",
-            cancelTitle: "取消",
-            confirmTitle: "确认开始",
+            title: appLocalized("开始当前原题组？", locale: .current),
+            message: appLocalized("只使用当前方案的真实节点与场次。启动响应丢失时会保留原记录，不自动重做。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
+            confirmTitle: appLocalized("确认开始", locale: .current),
             onCancel: { startConfirmation = false },
             onConfirm: {
                 startConfirmation = false
@@ -88,13 +94,14 @@ import SwiftUI
             } else { Text("原身份或回执合同尚未确认，不能提交检定。") }
             if let original = model.pending {
                 LabeledContent("原请求", value: original.key).textSelection(.enabled)
-                Text(model.acknowledged ? "已取得本人的原请求回执" : "原请求结果待确认，当前结果不代替原回执")
+                Text(model.acknowledged ? "sharedPlanR5.acknowledged" : "sharedPlanR5.pendingResult")
                 Button("重试同一原请求") { retryConfirmation = true }.disabled(!model.canRetryOriginal)
             }
             if let outcome = model.outcome, let result = outcome.outcome {
-                Text(result == "PASS" ? "原结算：通过" : "原结算：未通过")
+                Text(result == "PASS" ? "sharedPlanR5.result.pass" : "sharedPlanR5.result.fail")
                 if let reply = outcome.reply, !reply.isEmpty { Text(reply) }
-            } else if model.outcome?.status == "BLOCKED_COST" { Text("原结算费用尚未满足") }
+            } else if model.outcome?.status == "BLOCKED_COST" { Text("原结算费用尚未满足") } // MP r5-player-runtime.js:22 费用不足，待判定
+            else if model.outcome != nil { Text("sharedPlanR5.result.undecided") } // MP r5-player-runtime.js:22 待判定
             CYScreenOfflineWriteBanner(
                 routes: ["/api/play/advanced/action"],
                 session: offlineWriteSession.session
@@ -103,10 +110,10 @@ import SwiftUI
         }
         .cyModalConfirm(
             isPresented: actionConfirmation,
-            title: "确认原检定动作",
-            message: "使用当前服务器检定和原版本，不在设备上生成骰点或通过结果。",
-            cancelTitle: "取消",
-            confirmTitle: offered.map { "确认" + title($0.action) } ?? "确认",
+            title: appLocalized("确认原检定动作", locale: .current),
+            message: appLocalized("使用当前服务器检定和原版本，不在设备上生成骰点或通过结果。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
+            confirmTitle: offered.map { appLocalized("sharedPlanR5.confirm \(title($0.action))", locale: .current) } ?? appLocalized("确认", locale: .current),
             onCancel: { actionConfirmation = false; offered = nil },
             onConfirm: {
                 actionConfirmation = false
@@ -125,10 +132,10 @@ import SwiftUI
         )
         .cyModalConfirm(
             isPresented: retryConfirmation,
-            title: "重试同一原请求？",
-            message: "只重放已保存的原请求与原编号，不创建新的检定。",
-            cancelTitle: "取消",
-            confirmTitle: "确认原请求重试",
+            title: appLocalized("重试同一原请求？", locale: .current),
+            message: appLocalized("只重放已保存的原请求与原编号，不创建新的检定。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
+            confirmTitle: appLocalized("确认原请求重试", locale: .current),
             onCancel: { retryConfirmation = false },
             onConfirm: {
                 retryConfirmation = false
@@ -144,6 +151,10 @@ import SwiftUI
         )
     }
     private func title(_ action: String) -> String {
-        switch action { case "ROLL_CHECK": return "投掷"; case "REROLL_CHECK": return "重掷"; default: return "提交检定" }
+        switch action {
+        case "ROLL_CHECK": return appLocalized("sharedPlanR5.action.roll", locale: .current)
+        case "REROLL_CHECK": return appLocalized("sharedPlanR5.action.reroll", locale: .current)
+        default: return appLocalized("sharedPlanR5.action.submit", locale: .current)
+        }
     }
 }

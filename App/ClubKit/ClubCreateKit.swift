@@ -129,7 +129,7 @@ struct ClubR1FieldError: View {
             Image(systemName: "exclamationmark.circle.fill")
         }
         .font(.footnote)
-        .foregroundStyle(.red)
+        .foregroundStyle(CYColor.dangerText)
         .accessibilityElement(children: .combine)
     }
 }
@@ -138,17 +138,41 @@ struct ClubR1FieldError: View {
 enum ClubCreateCityCatalog {
     static let hot = ["上海", "北京", "杭州", "南京", "成都", "广州", "深圳", "武汉", "西安", "重庆"]
 
-    static func filtered(current: String?, query: String) -> (current: String?, others: [String]) {
+    /// Name shown to the player: the localized name for a hot city, otherwise the stored text as typed.
+    /// The stored value stays the Chinese name the backend expects.
+    static func displayName(_ city: String, _ locale: Locale) -> String {
+        switch city {
+        case "上海": return clubR1("create.city.name.shanghai", locale)
+        case "北京": return clubR1("create.city.name.beijing", locale)
+        case "杭州": return clubR1("create.city.name.hangzhou", locale)
+        case "南京": return clubR1("create.city.name.nanjing", locale)
+        case "成都": return clubR1("create.city.name.chengdu", locale)
+        case "广州": return clubR1("create.city.name.guangzhou", locale)
+        case "深圳": return clubR1("create.city.name.shenzhen", locale)
+        case "武汉": return clubR1("create.city.name.wuhan", locale)
+        case "西安": return clubR1("create.city.name.xian", locale)
+        case "重庆": return clubR1("create.city.name.chongqing", locale)
+        default: return city
+        }
+    }
+
+    static func filtered(current: String?, query: String, locale: Locale? = nil) -> (current: String?, others: [String]) {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedCurrent = current?.trimmingCharacters(in: .whitespacesAndNewlines)
         let here = (trimmedCurrent?.isEmpty ?? true) ? nil : trimmedCurrent
-        let others = hot.filter { $0 != here && (needle.isEmpty || $0.contains(needle)) }
-        let shownCurrent: String? = here.flatMap { city in needle.isEmpty || city.contains(needle) ? city : nil }
+        let others = hot.filter { $0 != here && matches($0, needle, locale) }
+        let shownCurrent: String? = here.flatMap { city in matches(city, needle, locale) ? city : nil }
         if shownCurrent == nil, others.isEmpty, !needle.isEmpty {
             // A city outside the hot list can still be picked by its typed name.
             return (nil, [needle])
         }
         return (shownCurrent, others)
+    }
+
+    private static func matches(_ city: String, _ needle: String, _ locale: Locale?) -> Bool {
+        if needle.isEmpty || city.contains(needle) { return true }
+        guard let locale else { return false }
+        return displayName(city, locale).localizedCaseInsensitiveContains(needle)
     }
 }
 
@@ -166,8 +190,8 @@ struct ClubCreateCityRow: View {
                 Text(verbatim: clubR1("create.city.label", locale))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
-                Text(verbatim: city.isEmpty ? clubR1("create.city.placeholder", locale) : city)
-                    .foregroundStyle(city.isEmpty ? (hasError ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tertiary)) : AnyShapeStyle(.secondary))
+                Text(verbatim: city.isEmpty ? clubR1("create.city.placeholder", locale) : ClubCreateCityCatalog.displayName(city, locale))
+                    .foregroundStyle(city.isEmpty ? (hasError ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.tertiary)) : AnyShapeStyle(.secondary))
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
@@ -195,7 +219,7 @@ struct ClubCreateCityPicker: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let lists = ClubCreateCityCatalog.filtered(current: current, query: query)
+        let lists = ClubCreateCityCatalog.filtered(current: current, query: query, locale: locale)
         NavigationStack {
             List {
                 if let here = lists.current {
@@ -231,7 +255,7 @@ struct ClubCreateCityPicker: View {
             dismiss()
         } label: {
             HStack {
-                Text(verbatim: name)
+                Text(verbatim: ClubCreateCityCatalog.displayName(name, locale))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if name == selection {

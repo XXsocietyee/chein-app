@@ -16,7 +16,23 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
         # fix/parity2-play-roam: detail + route preview titles appNavigationTitle -> cyPageTitle (inline title mode only).
         # restyle/r6-system-rest: static CYTypography fonts -> .cyText(.token) (semantic text styles only).
         # fix/r3-play-roam-b round 2: detail stage placeholder art SF medal -> MP `badge-demo.png` (MPAsset.BadgeMedal.badgeDemo).
-        self.assertEqual(hashlib.sha256(value).hexdigest(), 'ff26c06b901f71bfc5fa08210437e16772e85478532239840daa64c811ca8a1d')
+        # fix/r10-roam-b N-B3D (play-roam.md §5; MP subpackageP3/badge-3d): route preview -> 2D List, no turntable.
+        # fix/r11-roam N-r11-5 (play-roam.md §4; MP subpackageP3/pages/badge-3d): detail -> inset-grouped List with the image
+        # row and LabeledContent facts; no CYFlipCard / CYFoilMedal / cyCelebrations; .sensoryFeedback(.success) kept.
+        # i18n/r1-strings: the badge share text's English half says "on Chengyin" instead of "on 城瘾" (copy only).
+        # us/r1-one-app (owner 2026-11-27, English brand Chein): "on Chengyin" -> "on Chein" (copy only).
+        # design/r3-consistency: detail artwork clip radius 16 -> CYRadius.card (one radius scale; look only).
+        # design/r3-consistency run 10: share button hand-drawn capsule -> .borderedProminent capsule on .bar (look only).
+        # design/r3-consistency run 36: badge name .title2 semibold -> .title2.bold() (one hero-name weight; look only).
+        # design/r3-consistency run 56: locked artwork .opacity(0.45) -> .cyLockedArt(badge.isLocked) (one locked look).
+        # parity/g1-collect (MP badge-wall bw-sheet): category pill + statement under the name, 获得时间 / 如何点亮·获得条件
+        # facts, badge-name title; the 我的收藏 card and the share action (not in the MP sheet) are removed.
+        # parity/g1-collect: route preview = MP badge-3d static preview (徽章 title, name unless 徽章, subtitle, 静态预览);
+        # its rarity / style rows (not in the MP page) are removed.
+        # mp-states r3 (11-29): account-changed bare Text / CYEmptyState -> ObjectSessionChangedState with 登录 (state only).
+        # G5-integrator 12-01 (G6-a11y owner fixes): 3D preview spoken label via appJoinedPair (no hard-coded "，"),
+        # 如何点亮/获得条件 label as literal ChannelCopy pairs (same output), badge name `.isHeader`. Accessibility/copy only.
+        self.assertEqual(hashlib.sha256(value).hexdigest(), '5d47b95054b34ccd0024a96301a76c1b946307c68c579c632c431430595369fb')
         self.assertIn('let capturedIdentity = reader.identity', self.wall)
         self.assertIn('ObjectBadgeDetailView(badge: badge, reader: reader, expectedIdentity: capturedIdentity, media: media,', self.wall)
     def test_list_wall_switch_is_not_required(self):
@@ -55,7 +71,11 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
                       'ObjectBadgeTileArtwork(url: badge.image',
                       ]:
             self.assertIn(token, self.wall)
-        self.assertIn('layout: layout, wall: wall).buttonStyle(.plain)', self.wall)
+        # BWALL-3b (r10, MP subpackageP3/badge-wall/index/index.wxml:46-63): one grid, no layout parameter.
+        self.assertIn('albumID: slot.identifier, wall: wall).buttonStyle(.plain)', self.wall)
+        # ds-consistency r3 run 56: the locked look is applied once, inside ObjectBadgeTileArtwork (`cyLockedArt`).
+        self.assertNotIn('.grayscale(badge.isLocked ? 1 : 0)', self.wall)
+        self.assertIn('.cyLockedArt(locked)', (ROOT / 'App/ObjectBadgeTileArtwork.swift').read_text())
         # The album card (a separate view) clamps its hero name to two lines; the tile label itself never truncates.
         self.assertNotIn('.lineLimit(', self.source.split('struct ObjectBadgeWallBadgeLabel', 1)[1])
         self.assertNotIn('SceneKit', self.wall)
@@ -73,14 +93,11 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
             self.assertEqual(set(row['localizations']), {'en', 'zh-Hans'})
             for locale in row['localizations'].values(): self.assertTrue(locale['stringUnit']['value'])
         self.assertEqual(fragment['objects.badgeLayout.wall']['localizations']['en']['stringUnit']['value'], 'Static wall')
-    def test_focused_runtime_methods_are_authored_without_claiming_execution(self):
-        tests = (ROOT / 'Tests/AppUnitTests/ObjectBadgeWallLayoutTests.swift').read_text()
-        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 8)
-        for case in ['testAccountEpochSignOutAndConfigurationLoss', 'testReplacementReaderWithSameAccount',
-                     'testOldRenderedControlCannotChangeCurrentOwnersChoice', 'testRetirementNeedsAnotherExplicitCurrentSelection',
-                     'testBilingualLargeTextLabelsAndControlConstructInBothLayouts']:
-            self.assertIn(case, tests)
-        self.assertIn('.dynamicTypeSize(.accessibility5)', tests)
-        self.assertIn('["en", "zh-Hans"]', tests)
+    def test_layout_switch_and_its_state_are_retired(self):
+        # BWALL-3b (r10, MP badge-wall wxml:46-63, 97): the list/wall Picker, its selection state and its unit test are gone.
+        for symbol in ['ObjectBadgeWallLayout', 'ObjectBadgeWallLayoutControl', 'ObjectBadgeWallLayoutSelection',
+                       'CYFoilMedal(unlocked: !badge.isLocked, size: 76', 'cyNewPulse']:
+            self.assertNotIn(symbol, self.wall)
+        self.assertFalse((ROOT / 'Tests/AppUnitTests/ObjectBadgeWallLayoutTests.swift').exists())
 
 if __name__ == '__main__': unittest.main(verbosity=2)

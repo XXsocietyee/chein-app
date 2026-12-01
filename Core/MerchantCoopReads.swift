@@ -84,7 +84,80 @@ public struct MerchantVerificationRecordPage: Equatable {
     public func request() throws -> MerchantBusinessRequest {
         try MerchantFinanceRedemptionList.request(filter: "all", page: page, pageSize: Self.pageSize)
     }
-    public static func hasMore(pageRowCount: Int, collected: Int, total: Int) -> Bool {
-        pageRowCount == pageSize && collected < total
+    /// MP wave2 27c8c9bf (verify-records view-model.js pageContinues): a short page stops; a missing or
+    /// negative total keeps paging while pages are full; otherwise continue while collected < total.
+    public static func hasMore(pageRowCount: Int, collected: Int, total: Int?) -> Bool {
+        guard pageRowCount == pageSize else { return false }
+        guard let total, total >= 0 else { return true }
+        return collected < total
+    }
+}
+
+/// verify-records 「今天」 (MP pages/merchant/verify-records/view-model.js `todayView` / `shapeTodayRow`):
+/// POST `api/merchant/desk/arrivals/today` with no body (VERIFY_RECORD_READ). Rows group by topic, then session.
+public struct MerchantDeskArrivalsToday: Equatable {
+    public struct Item: Equatable, Identifiable {
+        public let id: String
+        /// `chapterName`, else nil (the view shows 本店站点).
+        public let name: String?
+        /// China-time `HH:mm` of `redeemedAt`, else nil.
+        public let time: String?
+    }
+    public struct Session: Equatable, Identifiable {
+        public let id: String
+        /// `activityName`; nil hides the session header like the MP `wx:if="{{session.title}}"`.
+        public let title: String?
+        public var items: [Item]
+    }
+    public struct Topic: Equatable, Identifiable {
+        public let id: String
+        /// `topicName`, else nil (the view shows 自由探索).
+        public let title: String?
+        public var count: Int
+        public var sessions: [Session]
+    }
+    public static let path = "api/merchant/desk/arrivals/today"
+    public let total: Int
+    public let topics: [Topic]
+
+    /// nil = untrusted payload (the section shows its own load failure).
+    public init?(data: MerchantBusinessValue) {
+        guard let object = data.object, let redeemed = object["redeemed"]?.array else { return nil }
+        var topics: [Topic] = [], total = 0
+        for raw in redeemed {
+            guard let row = raw.object, let id = Self.text(row["redemptionId"]) else { continue }
+            total += 1
+            let topicKey = Self.text(row["topicId"]) ?? "unknown"
+            let sessionKey = Self.text(row["activityId"]) ?? "none"
+            let item = Item(id: id, name: Self.text(row["chapterName"]), time: Self.clock(row["redeemedAt"]))
+            if let t = topics.firstIndex(where: { $0.id == topicKey }) {
+                topics[t].count += 1
+                let sessionID = topicKey + ":" + sessionKey
+                if let s = topics[t].sessions.firstIndex(where: { $0.id == sessionID }) { topics[t].sessions[s].items.append(item) }
+                else { topics[t].sessions.append(Session(id: sessionID, title: Self.text(row["activityName"]), items: [item])) }
+            } else {
+                topics.append(Topic(id: topicKey, title: Self.text(row["topicName"]), count: 1,
+                                    sessions: [Session(id: topicKey + ":" + sessionKey, title: Self.text(row["activityName"]), items: [item])]))
+            }
+        }
+        self.total = total; self.topics = topics
+    }
+    static func text(_ value: MerchantBusinessValue?) -> String? {
+        guard let raw = value?.string ?? value?.numberText else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+    /// MP `chinaParts(row.redeemedAt)` → `HH:mm` on the China calendar, independent of the device zone.
+    static func clock(_ value: MerchantBusinessValue?) -> String? {
+        let instant: Date?
+        switch value {
+        case .string(let raw)?: instant = MerchantCoopCenterTime.instant(.string(raw))
+        case .number(let n)?: instant = MerchantCoopCenterTime.instant(.decimal(n))
+        default: instant = nil
+        }
+        guard let instant else { return nil }
+        let seconds = Int64(instant.timeIntervalSince1970.rounded(.down)) + 8 * 3600
+        let day = ((seconds % 86_400) + 86_400) % 86_400
+        return String(format: "%02d:%02d", Int(day / 3600), Int(day % 3600 / 60))
     }
 }

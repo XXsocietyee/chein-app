@@ -31,6 +31,17 @@ public struct OrderCancellationObservation: Decodable, Equatable {
     public let pointsReturned: Int?
     /// No Boolean success aggregate. Three independent server dimensions stay independent.
 }
+/// MP utils/cancellation-feedback.js: with the server's cancellation facts present, the player reads the server's
+/// own `msg` sentence; otherwise 取消请求已受理，请刷新订单查看结果. Raw status codes are never shown.
+public enum OrderCancellationFeedback {
+    public static let fallbackKey = "orderLifecycle.attempt.refreshHint"
+    /// The server sentence to show, or nil for the fallback copy.
+    public static func serverSentence(_ message: String?, observation: OrderCancellationObservation?) -> String? {
+        guard let observation, observation.cancellationStatus?.isEmpty == false, observation.cashRefundStatus?.isEmpty == false else { return nil }
+        let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+}
 public enum OrderPointsReturnObservation: String, Equatable {
     case notNeeded, returned, partial, unconfirmed
 }
@@ -242,6 +253,12 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
         } catch {
             if stamp == generation { storedIssue = OrderLifecycleCoordinatorIssue(error) }
         }
+    }
+    /// fix/1128-cn-pay P1-4: the order-detail buttons. Payment is not a review-sheet action there: the order's Pay
+    /// runs in its own pay step (`api/registration/pay/app` → WeChat SDK → one `api/registration/info` read), so a
+    /// 审核支付 button would only end in `.dispatchDisabled`. The first entry is the pinned primary action.
+    nonisolated public static func detailActions(detail: OrderLifecycleDetail) -> [OrderLifecycleAction] {
+        OrderLifecycleAction.allCases.filter { $0 != .payment && isReviewable($0, detail: detail) }
     }
     nonisolated public static func isReviewable(_ action: OrderLifecycleAction, detail: OrderLifecycleDetail) -> Bool {
         // Unknown, closed or contradictory status never authorizes cancellation or payment.

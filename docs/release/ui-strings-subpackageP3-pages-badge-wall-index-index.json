@@ -65,7 +65,7 @@
     },
     {
       "key": "badgeWall.state.retry",
-      "en": "Try again",
+      "en": "Retry",
       "zh-Hans": "重试",
       "accessibilityIdentifier": "badgeWall.state.retry"
     },
@@ -108,7 +108,7 @@
     {
       "key": "profile.badges.locked",
       "en": "Locked",
-      "zh-Hans": "未点亮",
+      "zh-Hans": "未解锁",
       "accessibilityIdentifier": "profile.badges.locked"
     },
     {
@@ -149,7 +149,7 @@
     },
     {
       "key": "badgeWall.focus.elsewhere",
-      "en": "This badge is not an identity card; it is recorded in the growth center",
+      "en": "This badge isn't an identity card; it's recorded in the growth center",
       "zh-Hans": "这枚不是身份卡，记在成长中心",
       "accessibilityIdentifier": "objects.badge.focus"
     }

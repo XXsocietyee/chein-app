@@ -226,14 +226,43 @@ public struct JourneyLoopSource {
 
     // MARK: Money stays off
 
+    /// Synchronous legacy entry: never sends. The live issue is `issueReferralToken` (JREF-r11-1).
     public func issueReferral(targetType: Int, targetID: String, token: String) throws -> JourneyEnvelope {
         _ = (targetType, targetID, token)
         throw JourneyRefusal.moneyOff
     }
 
+    /// JREF-r11-1: `POST /api/marketing/referral/token` JSON `{targetType, targetId}` (MP
+    /// subpackageJourney/utils/journey-api.js:48). Sent only when the player taps share (MP settle/index.js:264-279,
+    /// report/index.js:132-147). Referral attribution feeds payouts, so it follows the payout money switch
+    /// (`ReleaseMoneyWriteSwitch.payoutEnabled`, on in Release since owner 2026-11-25); with it off nothing is sent.
+    public func issueReferralToken(targetType: Int, targetID: String, token: String) async throws -> JourneyEnvelope {
+        guard ReleaseMoneyWriteSwitch.payoutEnabled else { throw JourneyRefusal.moneyOff }
+        guard targetType == 1 || targetType == 2, Self.isID(targetID), let target = Int(targetID),
+              AuthRequestBuilder.isValidToken(token) else { throw JourneyRefusal.invalidRequest }
+        let path = try resolve(Self.journey(.issueReferral))
+        let body: [String: Any] = ["targetType": NSNumber(value: targetType), "targetId": NSNumber(value: target)]
+        let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+        let request = try make(method: "POST", path: path, query: [], token: token, body: data, contentType: "application/json")
+        return await perform(request, receiptReread: false)
+    }
+
     public func giftClaim(token credential: String, requestID: String, sessionToken: String) throws -> JourneyEnvelope {
         _ = (credential, requestID, sessionToken)
         throw JourneyRefusal.moneyOff
+    }
+
+    /// JLAND-r11-2: the landing gift claim, `POST /api/marketing/product/gifts/claim` JSON `{token, requestId}` — the same
+    /// route and body as `PlatformPassGiftClaimSource` (not a money write, owner rule 2026-11-25; admitted by
+    /// `ChinaReviewedRouteCapability.memberGiftClaimOwnerGrant`). The caller keeps the request id for 查询领取结果.
+    /// MP subpackageJourney/pages/landing/index.js:201-215 (`_claimGift`).
+    public func giftClaimLive(token credential: String, requestID: String, sessionToken: String) async throws -> JourneyEnvelope {
+        guard Self.acceptableToken(credential), Self.isRequestID(requestID),
+              AuthRequestBuilder.isValidToken(sessionToken) else { throw JourneyRefusal.invalidRequest }
+        let path = try resolve(Self.journey(.giftClaim))
+        let data = try JSONSerialization.data(withJSONObject: ["token": credential, "requestId": requestID], options: [.sortedKeys])
+        let request = try make(method: "POST", path: path, query: [], token: sessionToken, body: data, contentType: "application/json")
+        return await perform(request, receiptReread: false)
     }
 
     // MARK: Seat writes
@@ -252,6 +281,13 @@ public struct JourneyLoopSource {
         } validate: {
             guard Self.acceptableToken(credential) else { throw JourneyRefusal.invalidRequest }
         }
+    }
+
+    /// MP landing/index.js:116-119 `savedRequestId('seat', token)`: a seat claim was sent and its answer not read yet,
+    /// so the landing's primary is 查询领取结果. Read-only.
+    public func hasPendingSeatClaim(token credential: String) -> Bool {
+        guard let saved = store.read(JourneyRequestKey.seatClaim(credential)) else { return false }
+        return Self.isRequestID(saved)
     }
 
     /// `POST /api/play/seat-invitations/transfer-phone` JSON `{registrationId, seatNo, name, phone, requestId}`.
@@ -278,7 +314,7 @@ public struct JourneyLoopSource {
 
     /// `POST /api/play/seat-invitations/claim-phone/{token}` JSON `{}`. Not a money write.
     public func seatClaimPhone(token credential: String, sessionToken: String) async throws -> JourneyEnvelope {
-        guard Self.acceptableToken(credential), !credential.contains("/") else { throw JourneyRefusal.invalidRequest }
+        guard Self.pathToken(credential) else { throw JourneyRefusal.invalidRequest }
         return try await postJSONObject(.seatClaimPhone, tokenSegment: credential, body: [:], token: sessionToken, receiptReread: false)
     }
 
@@ -492,7 +528,7 @@ public struct JourneyLoopSource {
 
     private func resolve(_ binding: Self.JourneyCase, invitationID: String? = nil, tokenSegment: String? = nil) throws -> String {
         if binding.path.contains("{token}") {
-            guard let tokenSegment, Self.acceptableToken(tokenSegment), !tokenSegment.contains("/") else { throw JourneyRefusal.invalidRequest }
+            guard let tokenSegment, Self.pathToken(tokenSegment) else { throw JourneyRefusal.invalidRequest }
             return binding.path.replacingOccurrences(of: "{token}", with: tokenSegment)
         }
         guard binding.path.contains("{invitationId}") else { return binding.path }
@@ -564,6 +600,11 @@ public struct JourneyLoopSource {
 
     static func acceptableToken(_ token: String) -> Bool {
         !token.isEmpty && token.utf16.count <= 512 && token.unicodeScalars.allSatisfy { $0.value >= 32 && $0.value != 127 }
+    }
+
+    /// One URL path segment. `.`, `..`, and `%` are rejected so a claim token cannot leave `claim-phone/`.
+    private static func pathToken(_ value: String) -> Bool {
+        acceptableToken(value) && value != "." && value != ".." && !value.contains("/") && !value.contains("\\") && !value.contains("%")
     }
 
     private static func base36(_ value: Int64) -> String {

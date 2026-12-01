@@ -34,7 +34,9 @@ import SwiftUI
                 field(game.section, "xp")
                 switch game {
                 case .coin:
-                    nested("heads", "label"); nested("heads", "action"); nested("tails", "label"); nested("tails", "action")
+                    // MP temp/index.wxml:422-430: 正面 / 反面, each with 叫什么 · 那就做什么.
+                    sideHeader("templateAuthor.mp.coinFlip.heads"); nested("heads", "label"); nested("heads", "action")
+                    sideHeader("templateAuthor.mp.coinFlip.tails"); nested("tails", "label"); nested("tails", "action")
                     NavigationLink { TemplateCoinFlipRehearsalView(model: model, mode: .currentConfiguration) } label: { Label("templateCoin.rehearse", systemImage: "play.circle") }
                         .accessibilityIdentifier("templateCoin.openConfiguration")
                 case .dice:
@@ -44,8 +46,9 @@ import SwiftUI
                     if model.draft.advanced.diceMode == "d20" { TemplateD20ConfigurationView(model: model) }
                     else {
                     field(game.section, "diceCount")
+                    sideHeader("templateAuthor.mp.diceRoll.faces")
                     ForEach(0..<6, id: \.self) { index in
-                        TextField(LocalizedStringKey("templateAuthor.diceFace." + String(index + 1)), text: .init(get: {
+                        TextField(LocalizedStringKey("templateAuthor.mp.diceRoll.face." + String(index + 1)), text: .init(get: {
                             let faces = model.draft.advanced.value["diceRoll"]?.object?["faces"]?.array ?? []
                             return faces.indices.contains(index) ? faces[index].string ?? "" : ""
                         }, set: { model.draft.advanced.setFace(index, $0) }))
@@ -59,9 +62,9 @@ import SwiftUI
                         .accessibilityIdentifier("templateReaction.openConfiguration")
                 case .shake:
                     field(game.section, "goal")
-                    Toggle("templateAuthor.field.timed", isOn: .init(get: { model.draft.advanced.value[game.section]?.object?["timed"]?.bool ?? false }, set: { model.draft.advanced.set(game.section, "timed", .bool($0)) }))
+                    Toggle(LocalizedStringKey(TemplateAdvancedGameMPCopy.label(section: game.section, key: "timed") ?? "templateAuthor.field.timed"), isOn: .init(get: { model.draft.advanced.value[game.section]?.object?["timed"]?.bool ?? false }, set: { model.draft.advanced.set(game.section, "timed", .bool($0)) }))
                     if model.draft.advanced.value[game.section]?.object?["timed"]?.bool == true { field(game.section, "seconds") }
-                case .quiet: field(game.section, "sub"); field(game.section, "seconds")
+                case .quiet: field(game.section, "seconds"); field(game.section, "sub")
                 case .countdown: field(game.section, "seconds"); field(game.section, "doneText")
                     NavigationLink { TemplateTimerRehearsalView(model: model, kind: .countdown, mode: .currentConfiguration) } label: { Label("templateTimer.kind.countdown", systemImage: "play.circle") }
                         .accessibilityIdentifier("templateTimer.openConfiguration.countdown")
@@ -74,15 +77,22 @@ import SwiftUI
             }
             if !model.draft.advanced.issues.isEmpty {
                 Section("templateAuthor.validationTitle") {
-                    ForEach(Array(Set(model.draft.advanced.issues)).sorted(), id: \.self) { Label(LocalizedStringKey($0), systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+                    ForEach(Array(Set(model.draft.advanced.issues)).sorted(), id: \.self) { Label(LocalizedStringKey($0), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
                 }
             }
-        }.formStyle(.grouped).navigationTitle(LocalizedStringKey(game.labelKey)).disabled(!model.canEdit)
+        }.formStyle(.grouped).navigationTitle(LocalizedStringKey(game.labelKey)).navigationBarTitleDisplayMode(.inline).disabled(!model.canEdit)
     }
     private func field(_ section: String, _ key: String) -> some View {
-        TemplateAuthoringField(key, text: .init(get: { model.draft.advanced.text(section, key) }, set: { model.draft.advanced.set(section, key, .string($0)) }))
+        TemplateAuthoringField(key, text: .init(get: { model.draft.advanced.text(section, key) }, set: { model.draft.advanced.set(section, key, .string($0)) }),
+                               label: TemplateAdvancedGameMPCopy.label(section: section, key: key),
+                               prompt: TemplateAdvancedGameMPCopy.prompt(section: section, key: key, diceMode: model.draft.advanced.diceMode))
     }
     private func nested(_ side: String, _ field: String) -> some View {
-        TemplateAuthoringField(side + "." + field, text: .init(get: { model.draft.advanced.value["coinFlip"]?.object?[side]?.object?[field]?.string ?? "" }, set: { model.draft.advanced.setNested("coinFlip", side, field, $0) }))
+        TemplateAuthoringField(side + "." + field, text: .init(get: { model.draft.advanced.value["coinFlip"]?.object?[side]?.object?[field]?.string ?? "" }, set: { model.draft.advanced.setNested("coinFlip", side, field, $0) }),
+                               prompt: TemplateAdvancedGameMPCopy.prompt(section: "coinFlip", key: side + "." + field))
+    }
+    /// MP `cg-cfg-label` above a group of fields: a secondary subheadline row that VoiceOver reads as a header.
+    private func sideHeader(_ key: String) -> some View {
+        Text(LocalizedStringKey(key)).font(.subheadline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
     }
 }

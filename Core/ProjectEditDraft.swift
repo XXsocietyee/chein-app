@@ -125,6 +125,55 @@ public struct ProjectEditTicket: Identifiable, Codable, Equatable {
     public var saleEndTime = ""
     public var localMetadata: [String: ProjectEditJSON] = [:]
     public init() {}
+    /// MP utils/family-ticket.js (F12 亲子票): one ticket, one code, 1 adult + 1 child; only the child age band is recorded.
+    public static let familyAgeRange = 0...17
+    /// MP `familyTicketDraft()`: the 亲子票（1 大 1 小） template with the common 3–12 age band; the author can change it.
+    public static func family(named name: String) -> ProjectEditTicket {
+        var ticket = ProjectEditTicket()
+        ticket.name = name
+        ticket.localMetadata["adultCount"] = .number(1)
+        ticket.localMetadata["childCount"] = .number(1)
+        ticket.localMetadata["childAgeMin"] = .number(3)
+        ticket.localMetadata["childAgeMax"] = .number(12)
+        return ticket
+    }
+    public var isFamily: Bool { localMetadata["childCount"]?.integer == 1 }
+    public var childAgeMin: String {
+        get { Self.ageText(localMetadata["childAgeMin"]) }
+        set { localMetadata["childAgeMin"] = Self.ageValue(newValue) }
+    }
+    public var childAgeMax: String {
+        get { Self.ageText(localMetadata["childAgeMax"]) }
+        set { localMetadata["childAgeMax"] = Self.ageValue(newValue) }
+    }
+    /// MP `familyBlockReason`: both ages are whole numbers in 0–17 and the start is not above the end.
+    public var familyAgesValid: Bool {
+        guard isFamily else { return true }
+        guard let low = Int(childAgeMin), let high = Int(childAgeMax) else { return false }
+        return Self.familyAgeRange.contains(low) && Self.familyAgeRange.contains(high) && low <= high
+    }
+    /// MP `familyFields`: a family ticket sends 1 + 1 with its band; a ticket that came back with a
+    /// composition sends the plain 1 + 0 shape; other tickets send nothing new.
+    public func familyPayload() throws -> [String: ProjectEditJSON] {
+        if isFamily {
+            guard familyAgesValid, let low = Int(childAgeMin), let high = Int(childAgeMax) else { throw ProjectEditError.invalidDraft }
+            return ["adultCount": .number(1), "childCount": .number(1),
+                    "childAgeMin": .number(Decimal(low)), "childAgeMax": .number(Decimal(high))]
+        }
+        guard localMetadata["childCount"] != nil else { return [:] }
+        return ["adultCount": .number(1), "childCount": .number(0), "childAgeMin": .null, "childAgeMax": .null]
+    }
+    private static func ageText(_ raw: ProjectEditJSON?) -> String {
+        guard let raw else { return "" }
+        if let value = raw.integer { return String(value) }
+        return raw.text ?? ""
+    }
+    private static func ageValue(_ text: String) -> ProjectEditJSON {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return .null }
+        if let value = Int(trimmed) { return .number(Decimal(value)) }
+        return .string(trimmed)
+    }
     /// Mini's syncWithTheme is stored/read back by the backend, but date
     /// resolution is client-side. Never infer this preference from equal dates.
     public var syncsWithThemeDates: Bool { localMetadata["syncWithTheme"] == .bool(true) }
@@ -226,6 +275,26 @@ public struct ProjectEditIssue: Identifiable, Equatable {
 }
 
 public enum ProjectEditValidation {
+    /// MP utils/price-input.js (used by wave2 3a2ab5e6 publish/fabu ticket prices) `MAX_PRICE`.
+    public static let maxTicketPrice = Decimal(string: "99999.99")!
+    /// MP `typingPrice`: keep digits and the first dot, at most 2 decimals; the value stays a string while typing.
+    public static func typingPrice(_ raw: String) -> String {
+        var s = raw.filter { $0.isASCII && ($0.isNumber || $0 == ".") }
+        if let dot = s.firstIndex(of: ".") {
+            let tail = s[s.index(after: dot)...].filter { $0 != "." }.prefix(2)
+            s = String(s[...dot]) + tail
+        }
+        return s
+    }
+    /// MP `priceIssue`: nil when fine; otherwise the validation key suffix.
+    /// priceNegative 价格不能为负数 · priceFormat 票价须为数字，最多两位小数 · priceMax 票价不能超过 99999.99
+    public static func ticketPriceIssue(_ value: String) -> String? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("-"), decimal(text) != nil { return "priceNegative" }
+        guard text.range(of: #"^[0-9]+(\.[0-9]{1,2})?$"#, options: .regularExpression) != nil,
+              let price = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return "priceFormat" }
+        return price > maxTicketPrice ? "priceMax" : nil
+    }
     public static func decimal(_ value: String) -> Decimal? {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.range(of: #"^-?[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil else { return nil }
@@ -267,6 +336,10 @@ public enum ProjectEditValidation {
         if let start, let end { need(end >= start, "dateOrder", "dateOrder") }
         if draft.product == .freeExplore { need(dateTime(draft.recruitDeadline, endOfDay: true) != nil, "deadline", "deadline") }
         need(!draft.chapters.isEmpty, "chapters", "chapters")
+        // MP story-cast.js memberIssues: a cast clue must unlock in a chapter the topic still has.
+        need(!ProjectEditCastClues.hasStaleClue(draft), "castClueChapter", "castClueChapter")
+        // MP theme-runtime-structure.js validate (endings part): 运行结局 rows and terminal 表决方案 endings.
+        if let key = ProjectEditRuntimeEndings.issueKey(in: draft) { issues.append(.init(ProjectEditRuntimeEndings.issueID, key)) }
         for (ci, chapter) in draft.chapters.enumerated() {
             let standaloneStory = chapter.preserved["opening"] == .bool(true) || chapter.preserved["ending"]?.object != nil
             if draft.product == .city && !standaloneStory { need(chapter.hasRealStory, "story\(ci)", "story") }
@@ -281,7 +354,13 @@ public enum ProjectEditValidation {
             }
             for node in chapter.nodes {
                 let storyGame = chapter.blocks?.contains { $0.kind == .node && $0.nodeID == node.id && $0.sourceFields?["locationRequired"] == .bool(false) } == true
-                need(storyGame ? node.longitude.isEmpty && node.latitude.isEmpty && (node.templateID ?? 0) > 0 : node.hasUsableCoordinates, "coordinate\(node.id)", "coordinates")
+                // MP pro-editor-policy.js:71-76 `storyGameIssue`: a story game without a template reads 请先选择或创建玩法模板;
+                // the issue keeps the node's coordinate id so it still lands on the gameplay field.
+                if storyGame && (node.templateID ?? 0) <= 0 {
+                    need(false, "coordinate\(node.id)", "storyGameTemplate")
+                } else {
+                    need(storyGame ? node.longitude.isEmpty && node.latitude.isEmpty : node.hasUsableCoordinates, "coordinate\(node.id)", "coordinates")
+                }
                 need(!node.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "nodeName\(node.id)", "nodeName")
                 need(node.nodeTime >= 0, "nodeTime\(node.id)", "number")
             }
@@ -302,8 +381,10 @@ public enum ProjectEditValidation {
             }
             need((try? ticket.saleTimePayloads()) != nil, "ticketSaleDates\(ticket.id)", "dates")
             need(!ticket.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "ticketName\(ticket.id)", "ticketName")
-            need(decimal(ticket.price).map { $0 >= 0 } ?? false, "price\(ticket.id)", "price")
+            if ticket.price.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { need(false, "price\(ticket.id)", "price") }
+            else if let issue = ticketPriceIssue(ticket.price) { need(false, "price\(ticket.id)", issue) }
             need(Int(ticket.totalStock).map { $0 >= 0 } ?? false, "stock\(ticket.id)", "number")
+            need(ticket.familyAgesValid, "ticketChildAge\(ticket.id)", "childAge")
             // An absent server team size reads back as "" (unknown, never an invented 0) and stays valid; it is omitted from the payload.
             need(ticket.teamSize.isEmpty || Int(ticket.teamSize).map { $0 >= 0 } == true, "team\(ticket.id)", "number")
             let schedule = ticket.schedule(in: draft)
@@ -330,6 +411,29 @@ public struct ProjectEditTicketGap: Equatable, Sendable {
             ? [realName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, idCard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !consented].filter { $0 }.count
             : 0
         return .init(dates: dates, tickets: tickets, identity: identity)
+    }
+}
+
+/// MP `utils/publisher-identity.js` `topicRequiresIdentity`: a topic needs 发布者实名 unless it has tickets and every
+/// ticket is free, and self-play (when on) is free too.
+public enum ProjectEditIdentityRule {
+    static func isZero(_ value: String) -> Bool {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let number = Double(text), number.isFinite else { return false }
+        return number == 0
+    }
+    static func isZero(_ value: ProjectEditJSON?) -> Bool {
+        switch value {
+        case .number(let number): return number == 0
+        case .string(let text): return isZero(text)
+        default: return false
+        }
+    }
+    public static func requiresIdentity(_ draft: ProjectEditDraft) -> Bool {
+        if draft.tickets.isEmpty || draft.tickets.contains(where: { !isZero($0.price) }) { return true }
+        let selfPlay = draft.preserved["selfPlay"]
+        let selfPlayOn = selfPlay == .bool(true) || selfPlay == .number(1)
+        return selfPlayOn && !isZero(draft.preserved["selfPlayPrice"])
     }
 }
 

@@ -23,10 +23,10 @@ public struct CYActivityFeedCard: View {
         title: String,
         subtitle: String,
         imageURL: URL? = nil,
-        capabilityTag: String? = "可直接开局的模板",
+        capabilityTag: String? = CYBusinessCopy.capabilityTag,
         rareTrophyCount: Int? = nil,
-        primaryTitle: String = "开始游玩",
-        secondaryTitle: String = "查看详情",
+        primaryTitle: String = CYBusinessCopy.play,
+        secondaryTitle: String = CYBusinessCopy.details,
         onPrimary: @escaping () -> Void,
         onSecondary: @escaping () -> Void
     ) {
@@ -49,7 +49,6 @@ public struct CYActivityFeedCard: View {
         let photoCardGlass: Color
         let photoCardAction: Color
         let rare: Color
-        let cardShadowColor: Color
         let cornerRadius: CGFloat
         let minHeight: CGFloat
     }
@@ -63,7 +62,6 @@ public struct CYActivityFeedCard: View {
             photoCardGlass: palette.photoCardGlass,
             photoCardAction: palette.photoCardAction,
             rare: palette.rare,
-            cardShadowColor: palette.cardShadowColor,
             cornerRadius: CYRadius.xxl,
             minHeight: 248
         )
@@ -89,14 +87,13 @@ public struct CYActivityFeedCard: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: tokens.minHeight)
         .clipShape(shape)
-        .shadow(color: tokens.cardShadowColor, radius: 10, x: 0, y: 4)
         .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
     private var coverLayer: some View {
         if let imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {
@@ -112,7 +109,7 @@ public struct CYActivityFeedCard: View {
         ZStack {
             palette.coverFallback
             Image(systemName: "map.fill")
-                .font(.system(size: 56, weight: .regular))
+                .font(.largeTitle).imageScale(.large)
                 .foregroundStyle(palette.onCoverFgDim.opacity(0.28))
                 .accessibilityHidden(true)
         }
@@ -212,9 +209,9 @@ public enum CYRouteArrivalRequirement: Sendable, Hashable {
 
     var label: String {
         switch self {
-        case .gps: return "GPS 到达"
-        case .qr: return "扫码打卡"
-        case .photo: return "拍照核验"
+        case .gps: return CYBusinessCopy.text("cyBiz.arrival.gps")
+        case .qr: return CYBusinessCopy.text("cyBiz.arrival.qr")
+        case .photo: return CYBusinessCopy.text("cyBiz.arrival.photo")
         case .neutral(let text): return text
         }
     }
@@ -250,6 +247,8 @@ public struct CYRouteNodeRow: View {
     private let onPerkTap: (() -> Void)?
 
     @Environment(\.cyPalette) private var palette
+    /// Node circle scales with its `.caption` number / glyph (a fixed 28 pt clipped at AX sizes; a11y-dt r3), capped at 56.
+    @ScaledMetric(relativeTo: .caption) private var nodeSide: CGFloat = 28
 
     public init(
         index: Int,
@@ -260,7 +259,7 @@ public struct CYRouteNodeRow: View {
         isFirst: Bool = false,
         isLast: Bool = false,
         perkTitle: String? = nil,
-        perkActionTitle: String? = "领取",
+        perkActionTitle: String? = CYBusinessCopy.claim,
         onPerkTap: (() -> Void)? = nil
     ) {
         self.index = index
@@ -378,15 +377,15 @@ public struct CYRouteNodeRow: View {
             ZStack {
                 Circle()
                     .fill(tokens.nodeFill)
-                    .frame(width: 28, height: 28)
+                    .frame(width: min(nodeSide, 56), height: min(nodeSide, 56))
                 switch completion {
                 case .completed:
                     Image(systemName: "checkmark")
-                        .accessibilityHidden(true).font(.system(size: 12, weight: .bold))
+                        .accessibilityHidden(true).font(.caption.weight(.bold))
                         .foregroundStyle(tokens.nodeGlyphColor)
                 case .locked:
                     Image(systemName: "lock.fill")
-                        .accessibilityHidden(true).font(.system(size: 11, weight: .semibold))
+                        .accessibilityHidden(true).font(.caption.weight(.semibold))
                         .foregroundStyle(tokens.nodeGlyphColor)
                 case .current, .upcoming:
                     Text(verbatim: "\(index)")
@@ -399,15 +398,30 @@ public struct CYRouteNodeRow: View {
                 .frame(width: 2)
                 .frame(maxHeight: .infinity)
         }
-        .frame(width: 28)
+        .frame(width: min(nodeSide, 56))
     }
 }
 
 // MARK: - 3. Task Status (all 6 required states with text, icon, action, and recovery)
 
+/// i18n r3: default titles and status words of the business components, in the system language.
+public enum CYBusinessCopy {
+    public static var capabilityTag: String { text("cyBiz.capabilityTag") }
+    public static var play: String { text("cyBiz.play") }
+    public static var details: String { text("cyBiz.details") }
+    public static var claim: String { text("cyBiz.claim") }
+    public static var confirmSignUp: String { text("cyBiz.reg.confirm") }
+    static func text(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: Locale.current) }
+}
+
+/// i18n r1: default CTA follows the system language (PlayExperienceView passes its own localized title).
+public enum CYTaskStatusCopy {
+    public static var defaultCTATitle: String { appLocalized("cyTask.cta.checkIn", locale: Locale.current) }
+}
+
 public enum CYTaskStatusState {
     case locked(requirement: String, prereqTitle: String? = nil, onOpenPrereq: (() -> Void)? = nil)
-    case available(methodLabel: String, ctaTitle: String = "开始打卡", onStart: () -> Void)
+    case available(methodLabel: String, ctaTitle: String = CYTaskStatusCopy.defaultCTATitle, onStart: () -> Void)
     case submitting(requestId: String)
     case completed(receiptNo: String, completedAt: String, onViewReceipt: (() -> Void)? = nil)
     case retryableFailure(
@@ -430,6 +444,7 @@ public struct CYTaskStatusCard: View {
     private let state: CYTaskStatusState
 
     @Environment(\.cyPalette) private var palette
+    @Environment(\.locale) private var locale
 
     public init(title: String, state: CYTaskStatusState) {
         self.title = title
@@ -462,7 +477,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "lock.fill",
                 iconColor: palette.textDisabled,
                 detailForeground: palette.textTertiary,
-                badgeTitle: "未解锁",
+                badgeTitle: "cyTask.badge.locked",
                 badgeTone: .neutral,
                 badgeIcon: "lock"
             )
@@ -471,7 +486,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "location.circle.fill",
                 iconColor: palette.textPrimary,
                 detailForeground: palette.textSecondary,
-                badgeTitle: "可打卡",
+                badgeTitle: "cyTask.badge.available",
                 badgeTone: .info,
                 badgeIcon: "sparkles"
             )
@@ -480,7 +495,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "arrow.triangle.2.circlepath.circle.fill",
                 iconColor: palette.info,
                 detailForeground: palette.textSecondary,
-                badgeTitle: "提交中",
+                badgeTitle: "cyTask.badge.submitting",
                 badgeTone: .info,
                 badgeIcon: "clock"
             )
@@ -489,7 +504,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "checkmark.seal.fill",
                 iconColor: palette.success,
                 detailForeground: palette.textSecondary,
-                badgeTitle: "已完成",
+                badgeTitle: "cyTask.badge.completed",
                 badgeTone: .success,
                 badgeIcon: "checkmark"
             )
@@ -498,7 +513,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "exclamationmark.triangle.fill",
                 iconColor: palette.danger,
                 detailForeground: palette.danger,
-                badgeTitle: "失败可重试",
+                badgeTitle: "cyTask.badge.retryable",
                 badgeTone: .danger,
                 badgeIcon: "arrow.clockwise"
             )
@@ -507,7 +522,7 @@ public struct CYTaskStatusCard: View {
                 iconName: "icloud.and.arrow.up.fill",
                 iconColor: palette.warning,
                 detailForeground: palette.warning,
-                badgeTitle: "待同步",
+                badgeTitle: "cyTask.badge.offline",
                 badgeTone: .warning,
                 badgeIcon: "wifi.slash"
             )
@@ -527,7 +542,7 @@ public struct CYTaskStatusCard: View {
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            CYStatusChip(verbatim: tokens.badgeTitle, tone: tokens.badgeTone, systemImage: tokens.badgeIcon)
+            CYStatusChip(verbatim: appLocalized(String.LocalizationValue(tokens.badgeTitle), locale: locale), tone: tokens.badgeTone, systemImage: tokens.badgeIcon)
         }
     }
 
@@ -540,22 +555,22 @@ public struct CYTaskStatusCard: View {
                 .cyText(.meta)
                 .foregroundStyle(tokens.detailForeground)
         case .available(let methodLabel, _, _):
-            Text(verbatim: "核验方式：\(methodLabel)")
+            Text("cyTask.method \(methodLabel)")
                 .cyText(.meta)
                 .foregroundStyle(tokens.detailForeground)
         case .submitting(let requestId):
             HStack(spacing: CYSpacing.sm) {
                 CYButtonSpinner(tint: palette.info)
-                Text(verbatim: "正在上传凭证并防重锁定 · 请求号 \(requestId)")
+                Text("cyTask.submitting \(requestId)")
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(tokens.detailForeground)
             }
         case .completed(let receiptNo, let completedAt, _):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: "核验通过 · \(completedAt)")
+                Text("cyTask.completed \(completedAt)")
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(tokens.detailForeground)
-                Text(verbatim: "回执编号 \(receiptNo)")
+                Text("cyTask.receiptNo \(receiptNo)")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(palette.textTertiary)
             }
@@ -564,16 +579,16 @@ public struct CYTaskStatusCard: View {
                 Text(verbatim: detail)
                     .cyText(.meta)
                     .foregroundStyle(tokens.detailForeground)
-                Text(verbatim: "保留幂等号 \(requestId)，请先查询原回执或安全重试。")
+                Text("cyTask.retryHint \(requestId)")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(palette.textTertiary)
             }
         case .offlineAwaitingSync(let draftId, let savedAt, _, _):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: "网络离线，答案未丢失（保存于 \(savedAt)），切勿显示为已完成。")
+                Text("cyTask.offline \(savedAt)")
                     .cyText(.meta)
                     .foregroundStyle(tokens.detailForeground)
-                Text(verbatim: "本地草稿 \(draftId)")
+                Text("cyTask.draftId \(draftId)")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(palette.textTertiary)
             }
@@ -597,38 +612,38 @@ public struct CYTaskStatusCard: View {
             .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .md))
         case .submitting:
             Button(action: {}) {
-                Text(verbatim: "提交中")
+                Text("cyTask.badge.submitting")
             }
             .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .md, isLoading: true))
             .disabled(true)
         case .completed(_, _, let onViewReceipt):
             if let onViewReceipt {
                 Button(action: onViewReceipt) {
-                    Text(verbatim: "查看回执")
+                    Text("cyTask.viewReceipt")
                 }
                 .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
             }
         case .retryableFailure(_, _, let onQueryOriginalReceipt, let onRetry):
             HStack(spacing: CYSpacing.md) {
                 Button(action: onQueryOriginalReceipt) {
-                    Text(verbatim: "查询原回执")
+                    Text("cyTask.queryReceipt")
                 }
                 .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
 
                 Button(action: onRetry) {
-                    Text(verbatim: "重试")
+                    Text("cyTask.retry")
                 }
                 .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .sm))
             }
         case .offlineAwaitingSync(_, _, let onSyncNow, let onViewDraft):
             HStack(spacing: CYSpacing.md) {
                 Button(action: onViewDraft) {
-                    Text(verbatim: "查看本地草稿")
+                    Text("cyTask.viewDraft")
                 }
                 .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
 
                 Button(action: onSyncNow) {
-                    Text(verbatim: "立即同步")
+                    Text("cyTask.syncNow")
                 }
                 .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .sm))
             }
@@ -680,12 +695,12 @@ public struct CYStoryCluePanel: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             HStack(spacing: CYSpacing.sm) {
-                Text(verbatim: "线索阶梯")
+                Text("cyBiz.clue.title")
                     .cyText(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer(minLength: CYSpacing.sm)
                 CYStatusChip(
-                    verbatim: freeHintsRemaining.map { "免费提示剩余 \($0)" } ?? "免费提示 —",
+                    verbatim: freeHintsRemaining.map { CYBusinessCopy.text("cyBiz.clue.freeLeft \($0)") } ?? CYBusinessCopy.text("cyBiz.clue.freeUnknown"),
                     tone: (freeHintsRemaining ?? 0) > 0 ? .info : .neutral,
                     systemImage: "lightbulb.fill"
                 )
@@ -697,12 +712,12 @@ public struct CYStoryCluePanel: View {
 
             if let pending = pendingCostTier {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text(verbatim: "确认消耗 \(pending.pointsCost) 积分解锁「\(pending.title)」？已解锁线索可免费重看。")
+                    Text(verbatim: CYBusinessCopy.text("cyBiz.clue.confirm \(pending.pointsCost) \(appQuoted(pending.title, locale: Locale.current))"))
                         .cyText(.meta, monospacedDigit: true)
                         .foregroundStyle(palette.textPrimary)
                     HStack(spacing: CYSpacing.md) {
                         Button(action: { pendingCostTier = nil }) {
-                            Text(verbatim: "取消")
+                            Text("cyBiz.cancel")
                         }
                         .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true, size: .sm))
 
@@ -710,7 +725,7 @@ public struct CYStoryCluePanel: View {
                             onUnlockTier(pending)
                             pendingCostTier = nil
                         } label: {
-                            Text(verbatim: "确认消耗 \(pending.pointsCost) 积分")
+                            Text("cyBiz.clue.spend \(pending.pointsCost)")
                         }
                         .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .sm))
                     }
@@ -741,14 +756,14 @@ public struct CYStoryCluePanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                     if tier.isUnlocked {
-                        CYStatusChip(verbatim: "已解锁 · 免费重看", tone: .success, systemImage: "lock.open")
+                        CYStatusChip("cyBiz.clue.unlocked", tone: .success, systemImage: "lock.open")
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.textTertiary)
                     } else if (freeHintsRemaining ?? 0) > 0 {
-                        CYStatusChip(verbatim: "使用免费次数", tone: .info, systemImage: "sparkles")
+                        CYStatusChip("cyBiz.clue.useFree", tone: .info, systemImage: "sparkles")
                     } else {
-                        CYStatusChip(verbatim: "\(tier.pointsCost) 积分解锁", tone: .warning, systemImage: "lock")
+                        CYStatusChip("cyBiz.clue.unlockFor \(tier.pointsCost)", tone: .warning, systemImage: "lock")
                     }
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget)
@@ -829,7 +844,8 @@ public struct CYProgressBar: View {
     private var progressCounter: some View {
         Text(verbatim: counterText)
             .monospacedDigit()
-            .foregroundStyle(loadFailed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+            .accessibilityLabel(CYFractionSpeech.label(counterText))
+            .foregroundStyle(loadFailed ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
     }
 
     private var counterText: String {
@@ -871,6 +887,7 @@ public struct CYRegistrationSummaryCard: View {
     private let onSubmit: () -> Void
 
     @Environment(\.cyPalette) private var palette
+    @Environment(\.locale) private var locale
 
     public init(
         slots: [CYRegistrationSlot],
@@ -881,7 +898,7 @@ public struct CYRegistrationSummaryCard: View {
         originalAmountText: String? = nil,
         discountText: String? = nil,
         totalAmountText: String,
-        ctaTitle: String = "确认报名",
+        ctaTitle: String = CYBusinessCopy.confirmSignUp,
         isServerReady: Bool = true,
         blockingReason: String? = nil,
         onSubmit: @escaping () -> Void
@@ -903,7 +920,7 @@ public struct CYRegistrationSummaryCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(verbatim: "选择场次")
+                Text("cyBiz.reg.session")
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(palette.textSecondary)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -923,7 +940,7 @@ public struct CYRegistrationSummaryCard: View {
             }
 
             HStack {
-                Text(verbatim: "参与人数")
+                Text("cyBiz.reg.people")
                     .cyText(.cardTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
@@ -948,11 +965,11 @@ public struct CYRegistrationSummaryCard: View {
             VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                 if let originalAmountText {
                     HStack {
-                        Text(verbatim: "原价")
+                        Text("cyBiz.reg.original")
                             .cyText(.meta)
                             .foregroundStyle(palette.textTertiary)
                         Spacer()
-                        Text(verbatim: originalAmountText)
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: originalAmountText, locale: locale))
                             .cyText(.meta, monospacedDigit: true)
                             .strikethrough()
                             .foregroundStyle(palette.textTertiary)
@@ -960,21 +977,21 @@ public struct CYRegistrationSummaryCard: View {
                 }
                 if let discountText {
                     HStack {
-                        Text(verbatim: "早鸟/组队优惠")
+                        Text("cyBiz.reg.discount")
                             .cyText(.meta)
                             .foregroundStyle(palette.success)
                         Spacer()
-                        Text(verbatim: discountText)
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: discountText, locale: locale))
                             .cyText(.meta, monospacedDigit: true)
                             .foregroundStyle(palette.success)
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: "实付合计")
+                    Text("cyBiz.reg.total")
                         .cyText(.cardTitle)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
-                    Text(verbatim: totalAmountText)
+                    Text(verbatim: LocaleDisplay.yuanAmounts(in: totalAmountText, locale: locale))
                         .cyText(.dataXL)
                         .foregroundStyle(palette.textPrimary)
                 }
@@ -996,7 +1013,7 @@ public struct CYRegistrationSummaryCard: View {
     private func stepperButton(symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .bold))
+                .font(.footnote.weight(.bold))
                 .foregroundStyle(disabled ? palette.textDisabled : palette.textPrimary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(palette.bgSurfaceSubtle))
@@ -1005,7 +1022,7 @@ public struct CYRegistrationSummaryCard: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .accessibilityLabel(Text(verbatim: symbol == "plus" ? "增加人数" : "减少人数"))
+        .accessibilityLabel(symbol == "plus" ? Text("cyBiz.reg.morePeople") : Text("cyBiz.reg.fewerPeople"))
     }
 }
 
@@ -1019,10 +1036,10 @@ public enum CYTeamSeatStatus: String, Sendable, Hashable {
 
     var label: String {
         switch self {
-        case .pending: return "待领取"
-        case .claimed: return "已占位"
-        case .expired: return "已过期"
-        case .revoked: return "已撤回"
+        case .pending: return CYBusinessCopy.text("cyBiz.seat.pending")
+        case .claimed: return CYBusinessCopy.text("cyBiz.seat.claimed")
+        case .expired: return CYBusinessCopy.text("cyBiz.seat.expired")
+        case .revoked: return CYBusinessCopy.text("cyBiz.seat.revoked")
         }
     }
 
@@ -1086,15 +1103,15 @@ public struct CYTeamMemberRow: View {
 
                 VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                     HStack(spacing: CYSpacing.xs) {
-                        Text(verbatim: occupantName?.isEmpty == false ? (occupantName ?? "—") : (isBuyer ? "购票人" : "待成员领取"))
+                        Text(verbatim: occupantName?.isEmpty == false ? (occupantName ?? "—") : CYBusinessCopy.text(isBuyer ? "cyBiz.seat.buyer" : "cyBiz.seat.awaitingMember"))
                             .cyText(.cardTitle)
                             .foregroundStyle(palette.textPrimary)
                         if isBuyer {
-                            CYStatusChip(verbatim: "购票人", tone: .info)
+                            CYStatusChip("cyBiz.seat.buyer", tone: .info)
                         }
                     }
                     if let expiresAtText {
-                        Text(verbatim: "过期时间 \(expiresAtText)")
+                        Text("cyBiz.seat.expires \(expiresAtText)")
                             .cyText(.micro, monospacedDigit: true)
                             .foregroundStyle(palette.textTertiary)
                     }
@@ -1104,7 +1121,7 @@ public struct CYTeamMemberRow: View {
             }
 
             if let issuedInviteToken, !issuedInviteToken.isEmpty {
-                Text(verbatim: "一次性邀请码：\(issuedInviteToken)")
+                Text("cyBiz.seat.inviteCode \(issuedInviteToken)")
                     .cyText(.micro, monospacedDigit: true)
                     .foregroundStyle(palette.textSecondary)
                     .padding(.horizontal, CYSpacing.md)
@@ -1117,13 +1134,13 @@ public struct CYTeamMemberRow: View {
                     Spacer()
                     if status == .pending && canRevoke, let onRevoke {
                         Button(action: onRevoke) {
-                            Text(verbatim: "撤回名额")
+                            Text("cyBiz.seat.revoke")
                         }
                         .buttonStyle(CYSecondaryButtonStyle(isFullWidth: false, size: .sm))
                     }
                     if status == .claimed && canRelease && !isBuyer, let onRelease {
                         Button(action: onRelease) {
-                            Text(verbatim: "释放席位")
+                            Text("cyBiz.seat.release")
                         }
                         .buttonStyle(CYSecondaryButtonStyle(isFullWidth: false, size: .sm))
                     }
@@ -1156,7 +1173,9 @@ public struct CYPublishValidationIssue: Identifiable, Hashable {
 
 /// 3-step publishing status bar with persistent save badge, error-step routing, and single review gate.
 public struct CYPublishStatusBar: View {
-    public static let defaultStepTitles = ["基本信息", "活动内容", "票务与合作"]
+    public static var defaultStepTitles: [String] {
+        ["cyPublish.step.basics", "cyPublish.step.content", "cyPublish.step.tickets"].map { appLocalized(String.LocalizationValue($0), locale: Locale.current) }
+    }
 
     private let stepTitles: [String]
     private let currentStep: Int
@@ -1170,6 +1189,7 @@ public struct CYPublishStatusBar: View {
 
     @Environment(\.cyPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     public init(
         stepTitles: [String] = CYPublishStatusBar.defaultStepTitles,
@@ -1192,7 +1212,7 @@ public struct CYPublishStatusBar: View {
     }
 
     private var publishTitle: some View {
-        Text(verbatim: "发布状态")
+        Text("cyPublish.status")
             .cyText(.sectionTitle)
             .foregroundStyle(palette.textPrimary)
             .cyWrapText()
@@ -1226,6 +1246,7 @@ public struct CYPublishStatusBar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(isActive ? .isSelected : [])
         }
     }
 
@@ -1268,15 +1289,17 @@ public struct CYPublishStatusBar: View {
                                 Image(systemName: "exclamationmark.circle.fill")
                                     .font(CYTypography.micro)
                                     .foregroundStyle(palette.danger)
-                                Text(verbatim: "第 \(issue.stepIndex + 1) 步：\(issue.message)")
+                                    .accessibilityHidden(true)
+                                Text("cyPublish.issue \(issue.stepIndex + 1) \(issue.message)")
                                     .cyText(.micro)
                                     .foregroundStyle(palette.danger)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "arrow.up.right")
                                     .font(CYTypography.micro)
                                     .foregroundStyle(palette.textTertiary)
+                                    .accessibilityHidden(true)
                             }
-                            .frame(minHeight: 32)
+                            .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -1288,7 +1311,7 @@ public struct CYPublishStatusBar: View {
 
             if showsSubmitButton {
                 Button(action: onSubmitReview) {
-                    Text(verbatim: "提交审核")
+                    Text("cyPublish.submitReview")
                 }
                 .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .md, isLoading: isSubmittingReview, isPill: true))
                 .disabled(!canSubmitReview)
@@ -1301,11 +1324,11 @@ public struct CYPublishStatusBar: View {
     private var saveBadge: some View {
         switch saveState {
         case .savedDraft(let updatedAt):
-            CYStatusChip(verbatim: "草稿已保存 \(updatedAt)", tone: .success, systemImage: "checkmark.circle")
+            CYStatusChip(verbatim: String(format: appLocalized("cyPublish.saved", locale: locale), updatedAt), tone: .success, systemImage: "checkmark.circle")
         case .unsavedChanges:
-            CYStatusChip(verbatim: "有未保存修改", tone: .warning, systemImage: "pencil.circle")
+            CYStatusChip(verbatim: appLocalized("cyPublish.unsaved", locale: locale), tone: .warning, systemImage: "pencil.circle")
         case .saveFailed:
-            CYStatusChip(verbatim: "保存失败", tone: .danger, systemImage: "exclamationmark.triangle")
+            CYStatusChip(verbatim: appLocalized("cyPublish.saveFailed", locale: locale), tone: .danger, systemImage: "exclamationmark.triangle")
         }
     }
 }

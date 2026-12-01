@@ -1,6 +1,13 @@
 # Roam fog: location permission copy (DRAFT, owner confirmation required)
 
-Status: **not approved**. Nothing here ships behind a flag flip; `PersonalFogFeature.liveRevealEnabled` and
+**G2-launch, 2026-11-30 (owner: work from the docs):** the mini-program has its own wording, `app.json`
+`permission.scope.userLocation.desc` = 「用于确定首页城市、到点打卡判定与漫游足迹记录」. It now leads the installed
+`NSLocationWhenInUseUsageDescription` (zh verbatim; en "Used to set your home city, confirm check-ins when you arrive at
+a spot, and record your roam route."), followed by the existing background and nearby-sharing disclosure, which stays
+because App Review and `tools/check_personal_location_share.py` need it. The priming card body says the same. The fog
+draft below is not used.
+
+Status (fog draft): **not approved**. Nothing here ships behind a flag flip; `PersonalFogFeature.liveRevealEnabled` and
 `RoamExperienceCapabilities.location` stay off. Spec: `roam-fog-engine.md` §1d and open item 1.
 
 ## Finding: the usage key is already installed
@@ -22,6 +29,11 @@ If approved as the *only* description, personal location sharing would need its 
 sentence is the safer option.
 
 ## Priming and denied cards (`App/DesignSystem/CYPermissionPrimer.swift`)
+
+> i18n-r2-strings (11-27): the "only while the app is open / never in the background" draft below contradicted
+> actual behaviour (roam and city orienteering keep recording in the background via `SessionBackgroundLocationTracker`,
+> as `NSLocationWhenInUseUsageDescription` says). The priming card now says so in both languages; points are
+> "Only when you start something" and "A roam keeps recording in the background until you pause or finish".
 
 Priming (first GO, before the OS prompt): title "Light up where you walk" / 点亮你走过的地方; body is the draft sentence
 above; points "Only while the app is open", "Never in the background", "You can turn it off anytime in Settings";

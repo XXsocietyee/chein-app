@@ -300,7 +300,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This excludes resale or redistribution of the original package and does not expand past purchases"
+            "value": "This excludes resale or redistribution of the original package and doesn't expand past purchases"
           }
         }
       }
@@ -348,7 +348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package review is still required. This is not a listing or an issued purchase license."
+            "value": "Package review is still required. This isn't a listing or an issued purchase license."
           }
         }
       }

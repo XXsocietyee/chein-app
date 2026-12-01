@@ -31,7 +31,7 @@ import SwiftUI
     private func requiredLabel(_ key: String) -> some View {
         HStack(spacing: 2) {
             invoiceText(key)
-            Text(verbatim: "*").foregroundStyle(.red).accessibilityHidden(true)
+            Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
         }
     }
 
@@ -45,8 +45,33 @@ import SwiftUI
     var body: some View {
         Form {
             InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
+            Section {
+                Picker(selection: $type) {
+                    invoiceText("COMPANY").tag("COMPANY")
+                    invoiceText("PERSONAL").tag("PERSONAL")
+                } label: { requiredLabel("titleType") }.cyAdaptiveSegmented()
+                TextField(text: $name) { requiredLabel("titleName") }
+                    // The red * is hidden from VoiceOver, so the field says it is required.
+                    .accessibilityHint(Text("participant.form.required"))
+                    .accessibilityIdentifier("invoice.title.name")
+                if type == "COMPANY" {
+                    // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).
+                    TextField(text: $tax) { invoiceText(title == nil ? "taxNo" : "taxNo.reenter") }
+                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                        .privacySensitive().accessibilityIdentifier("invoice.title.tax")
+                    // MP invoice-title-edit shows no hint while typing (保存 just stays disabled); the masked-number
+                    // warning only fits a pasted masked value.
+                    if tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) {
+                        invoiceText("taxInvalid").font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("invoice.title.taxHint")
+                    }
+                }
+                // MP invoice-title-edit ends the form at 设为默认: no masked-tax line and no 必填 footer.
+                Toggle(isOn: $isDefault) { invoiceText("setDefault") }
+            }
+            .disabled(!model.allows(.saveTitle) || saveLocked)
             if saveLocked, !model.unresolved {
-                // R7-MEM-14-1: shown only when the shared state section is not already stating it.
+                // MP address-save-state sits after the form (K50 invoice-title-edit). R7-MEM-14-1: shown only when the shared state section is not already stating it.
                 // Source 保存结果未确认 · 确认前请勿重复保存. The request number is never shown (FIN-15-2).
                 Section {
                     invoiceText("write.save.unknown").font(.body)
@@ -55,31 +80,7 @@ import SwiftUI
                         .accessibilityIdentifier("invoice.title.pendingRequest")
                 }
             }
-            Section {
-                Picker(selection: $type) {
-                    invoiceText("COMPANY").tag("COMPANY")
-                    invoiceText("PERSONAL").tag("PERSONAL")
-                } label: { requiredLabel("titleType") }.pickerStyle(.segmented)
-                TextField(text: $name) { requiredLabel("titleName") }
-                    .accessibilityIdentifier("invoice.title.name")
-                if type == "COMPANY" {
-                    // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).
-                    TextField(text: $tax) { invoiceText(title == nil ? "taxNo" : "taxNo.reenter") }
-                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                        .privacySensitive().accessibilityIdentifier("invoice.title.tax")
-                    if !tax.isEmpty, !InvoiceLaunchTitleRules.isValidTax(tax) {
-                        invoiceText("taxInvalid").font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("invoice.title.taxHint")
-                    }
-                }
-                Toggle(isOn: $isDefault) { invoiceText("setDefault") }
-                if case .ready(let form) = screen {
-                    Text(verbatim: form.taxNoMaskedText).font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("invoice.title.taxMask")
-                }
-            } footer: { invoiceText("requiredHint") }
-            .disabled(!model.allows(.saveTitle) || saveLocked)
-            if invalid { Label { invoiceText("notSaved") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(.red) }
+            if invalid { Label { invoiceText("notSaved") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(CYColor.dangerText) }
             // A server refusal keeps the form and says why: 发票抬头未保存 · reason (FIN-15-3).
             if let notice = model.writeNotice, notice.action == .saveTitle, notice.kind != .unknown {
                 Section { InvoiceLaunchWriteNoticeView(notice: notice) }
@@ -87,7 +88,8 @@ import SwiftUI
         }
         // NAT-6 (native-r2): 保存 is the navigation bar's confirmation action, not a custom footer bar.
         .toolbar {
-            if model.allows(.saveTitle), !saveLocked {
+            // MP keeps 保存 on screen while a save is unconfirmed and only disables it (`disabled="{{!canSubmit || titlePending}}"`).
+            if model.allows(.saveTitle) {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         do {
@@ -100,7 +102,7 @@ import SwiftUI
                         Text("save", tableName: "InvoiceLaunchUI")
                     }
                     .fontWeight(.semibold)
-                    .disabled(!InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
+                    .disabled(saveLocked || model.busy || !InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
                     .accessibilityIdentifier("invoice.title.save")
                 }
             }

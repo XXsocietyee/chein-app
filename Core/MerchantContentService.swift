@@ -81,6 +81,7 @@ public struct MerchantContentReceipt: Equatable {
     func reconcileChapterInvitation(_ record: MerchantContentPendingRecord) async throws -> MerchantChapterInvitationReadback
     func chapterReplacementInvitationEffects(scope: ChapterReplacementInvitationScope, publisherProof: ChapterReplacementInvitationPublisherProof?) -> ChapterReplacementInvitationEffects?
     func chapterReplacementPublisherProof(topicID: Int, actorAccountID: Int, access: MerchantAccess?) async -> ChapterReplacementInvitationPublisherProof?
+    func invitableRows(_ request: ChapterReplacementInvitationInvitableRequest) async throws -> [MerchantContentValue]
     func reconcile(_ record: MerchantContentPendingRecord) async throws -> MerchantContentReceipt
     func retryStation(_ record: MerchantContentPendingRecord) async throws -> MerchantContentReceipt
 }
@@ -94,6 +95,10 @@ extension MerchantContentServing {
     public func chapterReplacementInvitationEffects(scope: ChapterReplacementInvitationScope, publisherProof: ChapterReplacementInvitationPublisherProof?) -> ChapterReplacementInvitationEffects? { nil }
     /// No topic-publisher read on this reader. Fail closed: a nil proof cannot invite.
     public func chapterReplacementPublisherProof(topicID: Int, actorAccountID: Int, access: MerchantAccess?) async -> ChapterReplacementInvitationPublisherProof? { nil }
+    /// 找商家 candidate read with the page's coordinates and operating scope. Non-real readers keep the plain query.
+    public func invitableRows(_ request: ChapterReplacementInvitationInvitableRequest) async throws -> [MerchantContentValue] {
+        try await load(.invitable(topicID: request.topicID)).rows
+    }
 }
 /// Real-transport gate. Chapter invite, respond, apply, and withdraw default on.
 /// Node, NPC, registration, audit, and circle review match the mini-program writes and default on.
@@ -121,7 +126,11 @@ public struct MerchantContentWriteApproval: Equatable {
     public let register: Bool
     /// `api/registration/merchant/update`.
     public let updateRegistration: Bool
-    public init(chapterInvite: Bool = true, chapterRespond: Bool = true, chapterApply: Bool = true, chapterWithdraw: Bool = true, node: Bool = true, npc: Bool = true, cancel: Bool = true, audit: Bool = true, circleReview: Bool = true, register: Bool = true, updateRegistration: Bool = true) {
+    /// `api/merchant/chapter-application/invite/revoke` (merchantinfo.js:1676). G2-wp-money: off by default because the
+    /// China production capability keeps this merchant write closed (`admitsMerchantOpsWp03`); the owner opens both.
+    public let chapterInviteRevoke: Bool
+    public init(chapterInvite: Bool = true, chapterRespond: Bool = true, chapterApply: Bool = true, chapterWithdraw: Bool = true, node: Bool = true, npc: Bool = true, cancel: Bool = true, audit: Bool = true, circleReview: Bool = true, register: Bool = true, updateRegistration: Bool = true, chapterInviteRevoke: Bool = false) {
+        self.chapterInviteRevoke = chapterInviteRevoke
         self.chapterInvite = chapterInvite; self.chapterRespond = chapterRespond
         self.chapterApply = chapterApply; self.chapterWithdraw = chapterWithdraw
         self.node = node; self.npc = npc; self.cancel = cancel; self.audit = audit
@@ -161,6 +170,7 @@ public struct MerchantContentWriteApproval: Equatable {
         case .respondChapterInvitation: return writeApproval().chapterRespond
         case .apply: return writeApproval().chapterApply
         case .withdraw: return writeApproval().chapterWithdraw
+        case .revokeInvitation: return writeApproval().chapterInviteRevoke
         case .submitNode, .auditNode: return writeApproval().node
         case .saveNPC, .enrollVoice, .resetVoice: return writeApproval().npc
         case .cancelRegistration: return writeApproval().cancel
@@ -185,7 +195,7 @@ public struct MerchantContentWriteApproval: Equatable {
     }
     private func envelope(_ path: String, _ body: Body = .none, query: [String: String] = [:], get: Bool = false, session: MerchantContentSession) async throws -> Envelope {
         try ensure(session); guard let configuration else { throw APIError.notConfigured }
-        var components = URLComponents(url: configuration.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: configuration.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
         if !query.isEmpty { components.queryItems = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) } }
         guard let url = components.url else { throw MerchantContentFailure.invalid }
         let form: [String: String]; if case .form(let fields) = body { form = fields } else { form = [:] }
@@ -242,6 +252,17 @@ public struct MerchantContentWriteApproval: Equatable {
         let home = try await read("api/merchant/marketing-home", session: session)
         try ensure(session)
         return .init(query: .recruiting, scope: capturedScope, access: access, value: home, observedAt: Date())
+    }
+    /// Coop-center 广场 next page: POST `api/merchant/recruit-routes` `{pageNum, pageSize: 10}` (request parameters;
+    /// ApiMerchantController.java:1218, MARKETING_READ). Page 1 is the marketing-home list, so `page` starts at 2.
+    public func loadRecruitRoutes(page: Int) async throws -> MerchantContentValue {
+        guard page > 1, page <= 10_000 else { throw MerchantContentFailure.invalid }
+        guard let session = currentSession() else { throw APIError.unauthorized }
+        _ = try await access(session, query: .recruiting)
+        let value = try await read(MerchantCoopCoverageA.recruitRoutesPath,
+                                   .form(["pageNum": String(page), "pageSize": String(MerchantCoopCenterPlaza.recruitRoutesPageSize)]), session: session)
+        try ensure(session)
+        return value
     }
     /// A separate normal-entry reader calls this with a selected merchant and a scoped transport.
     public func loadOrdinaryMerchantParticipants(topicID: Int) async throws -> MerchantContentSnapshot {
@@ -508,7 +529,9 @@ extension MerchantContentService {
             },
             loadCandidateRows: { [weak self] request in
                 guard let self else { throw ChapterReplacementInvitationFailure.unknown }
-                return try await self.chapterReplacementRows(path: ChapterReplacementInvitationInvitableRequest.path, fields: request.fields(), gate: .invitable(topicID: request.topicID))
+                // The invite is sent under `scope`; the candidate read must resolve the same publisher.
+                let scoped = try ChapterReplacementInvitationInvitableRequest(topicID: request.topicID, coordinates: request.coordinates, scope: scope)
+                return try await self.chapterReplacementRows(path: ChapterReplacementInvitationInvitableRequest.path, fields: scoped.fields(), gate: .invitable(topicID: request.topicID))
             },
             loadExistingRows: { [weak self] topic, _ in
                 guard let self else { throw ChapterReplacementInvitationFailure.unknown }
@@ -567,6 +590,11 @@ extension MerchantContentService {
             return ChapterReplacementInvitationPublisherProof.fromFreshTopicRead(
                 topicID: topicID, actorAccountID: actorAccountID, document: value, projectManageOwnerMapped: mapped)
         } catch { return nil }
+    }
+    /// G2-api-ops: MP coop/nearby/index.js:343 posts `{topicId, longitude, latitude, scope?}` so rows come back
+    /// distance-sorted for the right publisher.
+    public func invitableRows(_ request: ChapterReplacementInvitationInvitableRequest) async throws -> [MerchantContentValue] {
+        try await chapterReplacementRows(path: ChapterReplacementInvitationInvitableRequest.path, fields: request.fields(), gate: .invitable(topicID: request.topicID))
     }
     fileprivate func chapterReplacementRows(path: String, fields: [String: MerchantContentValue], gate: MerchantContentQuery) async throws -> [MerchantContentValue] {
         guard let session = currentSession() else { throw APIError.unauthorized }

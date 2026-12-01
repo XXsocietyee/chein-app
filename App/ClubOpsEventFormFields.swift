@@ -11,37 +11,55 @@ import SwiftUI
     var body: some View {
         if operation == .updateSeries {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("clubOpsEvent.edit.locked", tableName: "ClubOpsEvent").cyText(.meta)
+                Text("clubOpsEvent.edit.locked", tableName: "ClubOpsEvent").font(.footnote)
                     .accessibilityIdentifier("clubOpsEvent.edit.locked")
-                Text("clubOpsEvent.series.note", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
-                Text("clubOpsEvent.refundAnchor", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
+                Text("clubOpsEvent.series.note", tableName: "ClubOpsEvent").font(.footnote).foregroundStyle(.secondary)
+                Text("clubOpsEvent.refundAnchor", tableName: "ClubOpsEvent").font(.footnote).foregroundStyle(.secondary)
             }
         } else if operation == .createSeries {
             VStack(alignment: .leading, spacing: 6) {
-                Text("clubOpsEvent.recurrence.note", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
-                Text("clubOpsEvent.refundAnchor", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
+                Text("clubOpsEvent.recurrence.note", tableName: "ClubOpsEvent").font(.subheadline).foregroundStyle(.secondary)
+                Text("clubOpsEvent.refundAnchor", tableName: "ClubOpsEvent").font(.subheadline).foregroundStyle(.secondary)
             }
             // CLB-G15 (MP event-ops wxml:199): the selected topic cannot take online payment for priced sessions.
             if let notice = topicFact?.paymentNotice, !notice.isEmpty {
                 Label("club.eventOps.paymentNotice", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("clubOpsEvent.paymentNotice")
             }
-            if topicFact?.showsCapacity ?? true {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("clubOpsEvent.section.capacity", tableName: "ClubOpsEvent").cyText(.cardTitle)
-                Text("clubOpsEvent.capacity.note", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
-                Text("club.gov.field.capacity")
+            // CLB-r10-nat-event-ops-04: 容量 and 候补 are their own Section (ClubOpsEventCapacitySection).
+        }
+    }
+}
+
+/// CLB-r10-nat-event-ops-04 (MP event-ops wxml:253 人数上限 + 候补): its own Form Section, the capacity
+/// notes and the inline validation in the footer, one labelled TextField (no caption above it).
+@MainActor struct ClubOpsEventCapacitySection: View {
+    @Binding var capacity: String
+    @Binding var waitlist: Bool
+    /// CLB-event-ops-06: a multi-ticket topic keeps each ticket's capacity, so the field is hidden.
+    let showsCapacity: Bool
+    var body: some View {
+        Section {
+            if showsCapacity {
                 TextField(text: $capacity, prompt: Text("clubOpsEvent.capacity.placeholder", tableName: "ClubOpsEvent")) { Text("club.gov.field.capacity") }
                     .keyboardType(.numberPad).accessibilityIdentifier("club.gov.input.capacity")
-                if ClubOpsEventInput.capacityInvalid(capacity) {
-                    Text("clubOpsEvent.capacity.invalid", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.red)
-                        .accessibilityIdentifier("clubOpsEvent.capacity.invalid")
-                }
-                Text("clubOpsEvent.capacity.help", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
-            }
             }
             Toggle("club.gov.field.waitlistEnabled", isOn: $waitlist).accessibilityIdentifier("club.gov.input.waitlistEnabled")
+        } header: {
+            Text("clubOpsEvent.section.capacity", tableName: "ClubOpsEvent")
+        } footer: {
+            if showsCapacity { footer }
+        }
+    }
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("clubOpsEvent.capacity.note", tableName: "ClubOpsEvent")
+            if ClubOpsEventInput.capacityInvalid(capacity) {
+                Text("clubOpsEvent.capacity.invalid", tableName: "ClubOpsEvent").foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("clubOpsEvent.capacity.invalid")
+            }
+            Text("clubOpsEvent.capacity.help", tableName: "ClubOpsEvent")
         }
     }
 }
@@ -59,36 +77,43 @@ import SwiftUI
         if visible {
             // CLB-event-ops-06 (MP event-ops wxml:264, js:233 offerWindowText): the 候补认领时长 readout, e.g. 「1 天」.
             if let readout = offerReadout {
-                Text(verbatim: readout).cyText(.bodyCompact, weight: .semibold)
+                Text(verbatim: readout).font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("clubOpsEvent.offer.readout")
             }
-            Text("clubOpsEvent.offer.placeholder", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
-            Text("clubOpsEvent.offer.help", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
+            Text("clubOpsEvent.offer.placeholder", tableName: "ClubOpsEvent").font(.footnote).foregroundStyle(.secondary)
+            Text("clubOpsEvent.offer.help", tableName: "ClubOpsEvent").font(.footnote).foregroundStyle(.secondary)
         }
         if ClubOpsEventInput.offerInvalid(minutes) {
-            Text("clubOpsEvent.offer.invalid", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.red)
+            Text("clubOpsEvent.offer.invalid", tableName: "ClubOpsEvent").font(.footnote).foregroundStyle(CYColor.dangerText)
                 .accessibilityIdentifier("clubOpsEvent.offer.invalid")
         }
     }
 }
 
 /// Reason input for cancel/correct with the mini placeholder and inline range message.
+/// CLB-r10-nat-event-ops-04: its own Section; the subtitle and the red validation are the Section footer.
 @MainActor struct ClubOpsEventReasonField: View {
     let operation: ClubGovernanceMutation
     @Binding var reason: String
+    private var cancel: Bool { operation == .cancelOccurrence }
+    private var invalid: Bool {
+        !reason.isEmpty && (cancel ? ClubOpsEventInput.cancelReasonInvalid(reason) : ClubOpsEventInput.correctionReasonInvalid(reason))
+    }
     var body: some View {
-        let cancel = operation == .cancelOccurrence
-        VStack(alignment: .leading, spacing: 4) {
+        Section {
             TextField(text: $reason, prompt: Text(cancel ? "clubOpsEvent.cancel.placeholder" : "clubOpsEvent.correct.placeholder", tableName: "ClubOpsEvent"),
                       axis: .vertical) { Text("club.gov.field.reason") }
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .accessibilityIdentifier("club.gov.input.reason")
-            if !reason.isEmpty, cancel ? ClubOpsEventInput.cancelReasonInvalid(reason) : ClubOpsEventInput.correctionReasonInvalid(reason) {
-                Text(cancel ? "clubOpsEvent.cancel.reasonInvalid" : "clubOpsEvent.correct.reasonInvalid", tableName: "ClubOpsEvent")
-                    .cyText(.meta).foregroundStyle(.red).accessibilityIdentifier("clubOpsEvent.reason.invalid")
-            }
-            if cancel {
-                Text("clubOpsEvent.cancel.subtitle", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
+        } footer: {
+            if cancel || invalid {
+                VStack(alignment: .leading, spacing: 4) {
+                    if cancel { Text("clubOpsEvent.cancel.subtitle", tableName: "ClubOpsEvent") }
+                    if invalid {
+                        Text(cancel ? "clubOpsEvent.cancel.reasonInvalid" : "clubOpsEvent.correct.reasonInvalid", tableName: "ClubOpsEvent")
+                            .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("clubOpsEvent.reason.invalid")
+                    }
+                }
             }
         }
     }

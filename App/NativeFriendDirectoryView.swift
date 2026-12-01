@@ -50,15 +50,20 @@ import SwiftUI
                         text("friendDirectory." + section.rawValue).tag(section)
                     }
                 }
-                .pickerStyle(.segmented).labelsHidden()
+                .cyAdaptiveSegmented().labelsHidden()
                 .accessibilityIdentifier("friendDirectory.partition")
             }
             if flow.busy {
                 Section {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("friendDirectory.loading")
-                        .accessibilityLabel(Text("cloud31.loading.friends"))
+                    if flow.items.isEmpty {
+                        CYSkeleton(variant: .row, label: "cloud31.loading.friends")
+                            .accessibilityIdentifier("friendDirectory.loading")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        ProgressView { Text("cloud31.loading.friends") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("friendDirectory.loading")
+                    }
                 }
             }
             if flow.phase == .closed {
@@ -68,11 +73,11 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(localized(flow.paginationFailed ? "friendDirectory.retryPage" : "friendDirectory.refresh")) { Task { await flow.retry() } }
                             .buttonStyle(.bordered)
                             .disabled(flow.busy)
-                    }
+                    } }
                     .accessibilityIdentifier("friendDirectory.issue")
                 }
             }
@@ -88,13 +93,14 @@ import SwiftUI
                         LabeledContent {
                             if item.starred == 1 {
                                 Image(systemName: "star.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(CYColor.ratingStar)
                                     .accessibilityLabel(Text("friendMeta.starred", tableName: "NativeFriendMetadata"))
                             }
                         } label: {
                             Label {
                                 VStack(alignment: .leading) {
                                     Text(verbatim: friendName(item)).foregroundStyle(.primary)
+                                        .accessibilityLabel(PageTemplateVoiceOver.spoken(friendName(item), locale: locale))
                                     if let remark = remarkLine(item) { Text(verbatim: remark).font(.subheadline).foregroundStyle(.secondary) }
                                 }
                             } icon: {
@@ -109,10 +115,12 @@ import SwiftUI
                 }
             } header: {
                 Text(verbatim: sectionHeading)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(sectionHeading, locale: locale))
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(localized("friendDirectory.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friendDirectory.home")
         .task { await flow.load() }
         .refreshable { await flow.load() }
@@ -157,7 +165,10 @@ import SwiftUI
                     Label { text("d7.friendDirectory.filter") } icon: {
                         Image(systemName: filterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     }
-                }.disabled(flow.busy)
+                }
+                // a11y-dt r3 run 77: only the icon fill showed an active filter; VoiceOver now hears "Filter on".
+                .accessibilityValue(filterActive ? Text(LocalizedStringKey("friendDirectory.filterOn"), tableName: "NativeFriendDirectory") : Text(verbatim: ""))
+                .disabled(flow.busy)
             }
         }
     }
@@ -271,6 +282,25 @@ import SwiftUI
     }
     private var flow: NativeFriendDirectoryDetailFlow { model.flow }
     var body: some View {
+        // The push lives on this group, not on the List. Purging the detail snapshot rebuilds
+        // the List, and a destination attached to that List is deinited mid-push (idle → failed).
+        Group { detailList }
+            .navigationDestination(isPresented: childBinding) {
+                Group {
+                    if let child = model.child {
+                        switch child {
+                        case .metadata(let metadata, let nickname): NativeFriendMetadataView(flow: metadata, nickname: nickname)
+                        case .removal(let removal): NativeFriendRemovalView(flow: removal)
+                        case .profile(let profile):
+                            if let publicProfile { publicProfile(profile.memberID, { model.owns(profile) }).id(profile.id) }
+                        case .conversation(let id): conversation(id)
+                        }
+                    }
+                }
+                .cyPushedChrome()
+            }
+    }
+    private var detailList: some View {
         List {
             Section {
                 if let item = flow.detail?.item {
@@ -279,6 +309,7 @@ import SwiftUI
                         VStack(alignment: .leading) {
                             Text(verbatim: name.isEmpty ? "—" : name)
                                 .font(.title2.bold())
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(name.isEmpty ? "—" : name, locale: locale))
                                 .accessibilityIdentifier("friendDirectory.detailName")
                                 .accessibilityAddTraits(.isHeader)
                             Text(verbatim: localized("friendDirectory.detail")).font(.subheadline).foregroundStyle(.secondary)
@@ -287,9 +318,9 @@ import SwiftUI
                         Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(.secondary)
                     }
                 } else if flow.busy {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("cloud31.loading.friends"))
+                    // P42: the profile's first read is the detail skeleton, not a spinner.
+                    CYSkeleton(variant: .detail, label: "cloud31.loading.friends")
+                        .listRowBackground(Color.clear)
                 }
                 if let detail = flow.detail {
                     if detail.conversationID != nil {
@@ -310,11 +341,11 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(localized("friendDirectory.refresh")) { Task { await flow.load() } }
                             .buttonStyle(.bordered)
                             .disabled(flow.busy)
-                    }
+                    } }
                     .accessibilityIdentifier("friendDirectory.detailIssue")
                 }
             }
@@ -324,7 +355,7 @@ import SwiftUI
                     LabeledContent {
                         Label(localized(item.starred == 1 ? "friendDirectory.starred" : "friendDirectory.notStarred"),
                               systemImage: item.starred == 1 ? "star.fill" : "star")
-                            .foregroundStyle(item.starred == 1 ? Color.orange : Color.secondary)
+                            .foregroundStyle(item.starred == 1 ? CYColor.warningText : Color.secondary)
                     } label: { Text("friendMeta.starred", tableName: "NativeFriendMetadata") }
                 }
                 if let progressCard, flow.canOpen {
@@ -359,19 +390,6 @@ import SwiftUI
                 break
             }
         }
-        // Child route owns only the original flow/peer identity; it does not require retained detail data.
-        .navigationDestination(isPresented: childBinding) {
-            if flow.isCurrent, let child = model.child {
-                switch child {
-                case .metadata(let metadata, let nickname): NativeFriendMetadataView(flow: metadata, nickname: nickname)
-                case .removal(let removal): NativeFriendRemovalView(flow: removal)
-                case .profile(let profile):
-                    if let publicProfile { publicProfile(profile.memberID, { model.owns(profile) }).id(profile.id) }
-                case .conversation(let id): conversation(id)
-                }
-            }
-        }
-        .animation(nil, value: model.routeGeneration)
     }
     private var childBinding: Binding<Bool> {
         let captured = model.routeGeneration

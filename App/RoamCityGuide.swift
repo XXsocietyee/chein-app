@@ -80,22 +80,37 @@ extension RoamPlace {
 }
 
 /// 本城推荐 card row: cover from the matching loaded place (MP `_cityStripWithCovers`), else the MP placeholder.
+/// i18n r3: catalog names, reasons and addresses stay the MP's Chinese data; each Chinese value is a
+/// Localizable.xcstrings key with en + zh-Hans, so the cards show English in en locales.
 struct RoamCityGuideCards: View {
     let strip: RoamCityGuideStrip
     let places: [RoamPlace]
     let onOpen: (RoamCityGuidePlace) -> Void
+    /// i18n r1: the card widens with Dynamic Type so the English category · reason line wraps, not clips.
+    @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 240
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(strip.items) { item in
                     Button { onOpen(item) } label: {
-                        CYImageCard(title: Text(verbatim: item.name),
-                                    meta: Text(item.category.labelKey) + Text(verbatim: " · ") + Text(verbatim: item.reason),
-                                    imageURL: cover(for: item), style: .shelf)
-                            .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
+                        // N-r11-4: a plain Label row with the MP placeholder art instead of the shelf image card.
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(LocalizedStringKey(item.name)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                (Text(item.category.labelKey) + Text(verbatim: " · ") + Text(LocalizedStringKey(item.reason)))
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        } icon: {
+                            MPAsset.BannerCover.homeRouteCityPlaceholder.resizable().scaledToFill()
+                                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
+                                .accessibilityHidden(true)
+                        }
+                        .frame(width: cardWidth, alignment: .leading)
+                        .padding(10)
+                        .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: item.name))
+                    .accessibilityLabel(Text(LocalizedStringKey(item.name)))
                     .accessibilityIdentifier("roam.home.peek.city.\(item.id)")
                 }
             }.padding(.vertical, 4)

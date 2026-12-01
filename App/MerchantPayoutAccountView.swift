@@ -81,12 +81,8 @@ import UIKit
             if let masked = account.maskedSubMerchantID {
                 LabeledContent { Text(verbatim: masked).cyText(.body).monospacedDigit().foregroundStyle(CYColor.textPrimary) }
                     label: { Text("payoutAccount.row.subMchid", tableName: "PayoutReceiver").cyText(.body).foregroundStyle(CYColor.textSecondary) }
-                    // Parity payout P1 (PG-083): 商户号 is a copy-only row.
-                    .textSelection(.enabled)
-                    .contextMenu { Button("payoutAccount.copySubMchid", systemImage: "doc.on.doc") {
-                        UIPasteboard.general.setItems([["public.utf8-plain-text": masked]],
-                                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
-                    } }
+                    // MP payout-account/index.wxml:27 (L07-054, owner default A): the server only returns a masked number,
+                    // so copying it is useless — show it, no copy action.
             }
             if let checked = account.checkedAt {
                 LabeledContent { Text(checked, format: .dateTime.month().day().hour().minute()).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary) }

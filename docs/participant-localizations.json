@@ -26,7 +26,7 @@
   },
   {
     "key": "participant.form.purpose",
-    "en": "Used for registration contact and arrival verification. These details are not displayed publicly or used for delivery.",
+    "en": "Used for registration contact and arrival verification. These details aren't displayed publicly or used for delivery.",
     "zh-Hans": "用于报名联系和到场核验，不会公开展示，也不用于配送。"
   },
   {
@@ -101,7 +101,7 @@
   },
   {
     "key": "participant.form.readBackFailed",
-    "en": "Saved records could not be loaded. You can check again; the change will not be sent again.",
+    "en": "Couldn't load your saved details. Check again; your change won't be sent twice.",
     "zh-Hans": "暂时无法加载保存的记录。你可以再次查看，修改请求不会被重新发送。"
   },
   {

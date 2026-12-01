@@ -56,8 +56,9 @@ import SwiftUI
     }
 }
 
-/// `pages/play/merchant` 「安全感受评价」. The node carries the owner member id; like the mini-program sheet, the tap
-/// resolves it through public-home to `mms_merchant.id` before the sheet opens. No owner id or no bundle: no button.
+/// `pages/play/merchant` 「评价安全感受」. Shown only in the 已核销 branch. The node carries the owner member id;
+/// like the mini-program sheet, the tap resolves it through public-home to `mms_merchant.id` before the sheet opens.
+/// No owner id or no bundle: no button.
 @MainActor struct PlayStoreDaySafetyRatingEntry: View {
     let ownerMemberID: Int?
     @Environment(\.socialRoamCapabilities) private var capabilities
@@ -72,7 +73,7 @@ import SwiftUI
         if let capabilities, let owner = ownerMemberID.flatMap(PublicMerchantOwnerID.init) {
             VStack(alignment: .leading, spacing: 4) {
                 Button { Task { await open(owner, reader: capabilities.merchantHome) } } label: {
-                    Label(PlayerCapabilityCopy.text("安全感受评价", "Rate how safe it felt", locale), systemImage: "shield.lefthalf.filled")
+                    Label(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale), systemImage: "shield.lefthalf.filled")
                 }
                 .buttonStyle(.bordered)
                 .disabled(resolving)
@@ -152,22 +153,31 @@ struct RoamShopVisitorsLoad: ViewModifier {
 }
 
 /// Roam map weather ambience for the searched area (cell centre only). A modifier on the map, so the read runs
-/// while the overlay still draws nothing.
+/// while the overlay still draws nothing. The browser map has its control row at the top corner, so no chip here.
 struct RoamMapWeather: ViewModifier {
     let area: RoamSearchArea
-    @Environment(\.socialRoamCapabilities) private var capabilities
-    @StateObject private var model = MapWeatherModel()
+
+    func body(content: Content) -> some View {
+        content.modifier(OwnedMapSceneWeather(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude,
+                                              showsChip: false))
+    }
+}
+
+/// mp-roam r3: MP `cy-map-weather` on the live map (pages/roam/index.wxml:251, active only on `screen == 'map'`).
+/// Reads `/api/map/weather` for the ~5.5 km cell around the player (cell centre only, never the exact point) and
+/// re-reads only when the cell changes. fix/1128c-ai-weather: real particles, day / night light and the chip.
+struct RoamLiveMapWeather: ViewModifier {
+    let latitude: Double?
+    let longitude: Double?
+    /// fix/1128c: the roam guide reads the same cell weather as the scene (no second request).
+    @Environment(\.aiGuideJournal) private var guideJournal
+    @StateObject private var model = SceneWeatherModel()
 
     func body(content: Content) -> some View {
         content
-            .overlay { MapWeatherOverlay(weather: capabilities == nil ? nil : model.weather) }
-            .task(id: WeatherKey(area: area, account: capabilities?.accountID)) {
-                guard let capabilities else { return }
-                await model.refresh(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude, client: capabilities.client)
-            }
+            .modifier(MapSceneWeather(latitude: latitude, longitude: longitude, model: model))
+            .onChange(of: model.mapReading, initial: true) { _, weather in guideJournal?.updateWeather(weather) }
     }
-
-    private struct WeatherKey: Hashable { let area: RoamSearchArea; let account: Int? }
 }
 
 /// Roam share sheet: 「作废我发出的全部分享链接」 (`revokeShareSnapshots`).
@@ -274,6 +284,7 @@ extension EnvironmentValues {
     var onRows: (Bool) -> Void = { _ in }
     let destination: (SearchMapDestination) -> Destination
     @Environment(\.socialRoamCapabilities) private var capabilities
+    @Environment(\.locale) private var locale
     @State private var items: [MapSearchPlayerService.SearchItem] = []
     @State private var page = 0
     @State private var hasMore = false
@@ -291,19 +302,27 @@ extension EnvironmentValues {
                         NavigationLink { target(item) } label: {
                             VStack(alignment: .leading) {
                                 Text(verbatim: item.title).font(.body)
-                                Text(verbatim: (MapSearchPlayerService.typeLabels[item.type] ?? item.type) + " · " + item.detail)
+                                // MP TYPE_META label + detail, localized (the service keeps the MP zh copy for contracts).
+                                Text("searchMap.unified.row \(typeLabel(item.type)) \(detailText(item))")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                         .accessibilityIdentifier("search.unified.\(item.id)")
                     }
-                    if hasMore {
-                        Button("context.picker.more") { Task { await load(page + 1) } }
-                            .disabled(loading).accessibilityIdentifier("searchMap.unified.more")
+                    if hasMore && !failed {
+                        CYLoadMoreRow("context.picker.more", isLoading: loading) { Task { await load(page + 1) } }
+                            .accessibilityIdentifier("searchMap.unified.more")
                     }
                     if failed {
-                        Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
-                            .accessibilityIdentifier("searchMap.unified.retry")
+                        // mp-states r3: the failed page says what failed, with its retry inside the same row.
+                        CYSectionFailure {
+                            // MP search2/result contentError (index.js:321-322): 内容搜索未完成，重试本页.
+                            Text("searchMap.unified.failed")
+                        } actions: {
+                            Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
+                                .disabled(loading)
+                                .accessibilityIdentifier("searchMap.unified.retry")
+                        }
                     }
                 } header: {
                     Text("searchMap.unified.header")
@@ -316,6 +335,20 @@ extension EnvironmentValues {
             guard capabilities != nil, keywordOnly, !text.isEmpty else { return }
             await load(1)
         }
+    }
+
+    private func typeLabel(_ type: String) -> String {
+        switch type {
+        case "topic": return appLocalized("searchMap.unified.type.topic", locale: locale)
+        case "activity": return appLocalized("searchMap.unified.type.activity", locale: locale)
+        case "post": return appLocalized("searchMap.unified.type.post", locale: locale)
+        default: return type
+        }
+    }
+
+    private func detailText(_ item: MapSearchPlayerService.SearchItem) -> String {
+        guard let key = item.fallbackKey else { return item.detail }
+        return appLocalized(String.LocalizationValue(key), locale: locale)
     }
 
     @ViewBuilder private func target(_ item: MapSearchPlayerService.SearchItem) -> some View {

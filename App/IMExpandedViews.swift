@@ -171,6 +171,9 @@ func imShownName(_ name: String) -> String {
     /// The loaded conversation's muted value. Nil (absent/unknown) shows explicit mute and unmute rows
     /// instead of a toggle, so no state is inferred.
     let isMuted: Bool?
+    /// R9-PC-D9-1 (MP im/chat/index.wxml:196, index.js:45): a `+` item opens only its own flow
+    /// (图片 → photo, 位置 → location, 路线 → route picker). Nil keeps every control.
+    let focus: IMComposerPlusItem?
     @State private var directoryPage: ChannelAdmissionGovernanceView?
     @State private var directoryFailed = false
     @State private var selectedTopic: TopicSummary?
@@ -180,10 +183,16 @@ func imShownName(_ name: String) -> String {
     @State private var address = ""
     @State private var latitude = ""
     @State private var longitude = ""
+    /// R9-PC-D9-1: MP wx.chooseLocation (subpackageB/pages/im/chat/index.js:745-768) is a system place picker, not typed coordinates.
+    @State private var pickingPlace = false
+    /// R9-PC-D9-1: MP onPickImage (index.js:735-736) opens the photo picker straight from the plus sheet.
+    @State private var showingPhotoCompose = false
+    /// R9-PC-D9-1: MP chooseImage / chooseLocation cancel (index.js:758-766, 850-858) leaves the user in the chat.
+    @Environment(\.dismiss) private var dismissControls
     init(coordinator: IMExpandedCoordinator, identity: MessagingReadIdentity?, uploadOwner: IMImageUploadCoordinator? = nil, topicReader: (any TopicReading)? = nil, replyPolicy: IMConversationReplyPolicy? = nil,
          isConversationCurrent: @escaping () -> Bool = { true }, readCursor: Int? = nil,
          admission: ChannelAdmissionRoute? = nil, directory: ChannelDirectoryAdmissionRequest? = nil, showsAdmissionEntry: Bool = false,
-         isMuted: Bool? = nil,
+         isMuted: Bool? = nil, focus: IMComposerPlusItem? = nil,
          onConversationMutationAccepted: @escaping (IMScope) -> Void = { _ in }, onReceipt: @escaping (IMMutationReceipt) -> Void) {
         _model = StateObject(wrappedValue: IMExpandedViewModel(coordinator)); self.identity = identity; self.uploadOwner = uploadOwner; self.topicReader = topicReader; self.onReceipt = onReceipt
         self.replyPolicy = replyPolicy ?? .init(conversationID: coordinator.scope.conversationID, conversation: nil)
@@ -193,6 +202,7 @@ func imShownName(_ name: String) -> String {
         self.directory = directory
         self.showsAdmissionEntry = showsAdmissionEntry
         self.isMuted = isMuted
+        self.focus = focus
         self.onConversationMutationAccepted = onConversationMutationAccepted
     }
     private var permitsReply: Bool { replyPolicy.permitsReply && isConversationCurrent() && identity == model.owner.scope.identity && model.owner.isCurrent }
@@ -215,10 +225,20 @@ func imShownName(_ name: String) -> String {
                 .presentationDragIndicator(.visible)
             }
         }
+        .cySheet(isPresented: $pickingPlace, onDismiss: placePickerDismissed) { placePicker }
+        .navigationDestination(isPresented: $showingPhotoCompose) {
+            if let uploadOwner { photoCompose(uploadOwner, selectsOnAppear: true) }
+        }
         .navigationTitle(Text("im.full.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .accessibilityIdentifier("im.full.controls")
-        .onAppear { model.observe() }
+        .onAppear {
+            model.observe()
+            if focus == .route, permitsReply, topicReader != nil, selectedTopic == nil { showingTopics = true }
+            if focus == .image, permitsReply, writerReady, uploadOwner?.isConfigured == true, !hasPendingState { showingPhotoCompose = true }
+            // R9-PC-D9-1: MP onSendLocation (index.js:743-751) calls wx.chooseLocation straight from the plus sheet.
+            if focus == .location, permitsReply, writerReady, !hasPendingState, latitude.isEmpty { pickingPlace = true }
+        }
         .onChange(of: model.state) { _, state in if case .acknowledged(.muted(let value)) = state { acknowledgedMuted = value } }
         .onChange(of: identity) { _, _ in clearDrafts(); acknowledgedMuted = nil; model.invalidateQueued(); model.state = model.owner.visibleState }
         .onChange(of: permitsReply) { _, allowed in if !allowed { clearDrafts(); model.invalidateQueued() } }
@@ -230,7 +250,7 @@ func imShownName(_ name: String) -> String {
             if hasPendingState {
                 Section { pendingRows }
             }
-            if writerReady {
+            if writerReady && focus == nil {
                 Section {
                     Button { review(readMutation()) } label: { Label("d7.chatInfo.markRead", systemImage: "checkmark.message") }
                     if let muted = displayedMuted {
@@ -247,24 +267,19 @@ func imShownName(_ name: String) -> String {
                     }
                 }
             }
-            if showsAdmissionEntry { admissionSection }
+            if showsAdmissionEntry && focus == nil { admissionSection }
             if replyPolicy.isSystemNotice {
                 Section { Text("im.reply.systemNotice").accessibilityIdentifier("im.reply.controlsNotice") }
             }
             if permitsReply && writerReady {
-                if let uploadOwner {
+                if let uploadOwner, uploadOwner.isConfigured, focus == nil || focus == .image {
                     Section {
                         NavigationLink {
-                            IMImageComposeView(owner: uploadOwner, identity: identity, canReply: { permitsReply }) { url in
-                                // The child owns its appearance while this navigation parent is offscreen.
-                                guard permitsReply, model.owner.scope == uploadOwner.scope,
-                                      let intent = try? IMOutgoingIntent(scope: model.owner.scope, payload: .image(url)) else { return false }
-                                return model.owner.review(.send(intent))
-                            }
+                            photoCompose(uploadOwner, selectsOnAppear: false)
                         } label: { Label("d7.chatInfo.sendPhoto", systemImage: "photo") }
                     }
                 }
-                if topicReader != nil {
+                if topicReader != nil, focus == nil || focus == .route {
                     Section("d7.chatInfo.route") {
                         Button { if model.appearance != nil && permitsReply { showingTopics = true } } label: {
                             if let selectedTopic { Label { Text(verbatim: selectedTopic.name) } icon: { Image(systemName: "map") } }
@@ -278,15 +293,21 @@ func imShownName(_ name: String) -> String {
                         }
                     }
                 }
+                if focus == nil || focus == .location {
                 Section("d7.chatInfo.location") {
-                    TextField("im.full.name", text: $name)
-                    TextField("im.full.address", text: $address)
-                    TextField("im.full.latitude", text: $latitude).keyboardType(.numbersAndPunctuation)
-                    TextField("im.full.longitude", text: $longitude).keyboardType(.numbersAndPunctuation)
-                    Button("d7.chatInfo.sendLocation") {
-                        if let lat = Double(latitude), let lng = Double(longitude), (-90...90).contains(lat), (-180...180).contains(lng),
-                           let intent = try? IMOutgoingIntent(scope: model.owner.scope, payload: .location(name: name, address: address, latitude: lat, longitude: lng)) { review(.send(intent)) }
+                    Button { if model.appearance != nil && permitsReply { pickingPlace = true } } label: {
+                        Label("d7.imLocation.pickOnMap", systemImage: "map")
                     }
+                    .accessibilityIdentifier("im.full.pickPlace")
+                    if let lat = Double(latitude), let lng = Double(longitude) {
+                        LabeledContent("im.full.name") { Text(verbatim: name) }
+                        if !address.isEmpty { LabeledContent("im.full.address") { Text(verbatim: address) } }
+                        Button("d7.chatInfo.sendLocation") {
+                            if (-90...90).contains(lat), (-180...180).contains(lng),
+                               let intent = try? IMOutgoingIntent(scope: model.owner.scope, payload: .location(name: name, address: address, latitude: lat, longitude: lng)) { review(.send(intent)) }
+                        }
+                    }
+                }
                 }
             }
             if !writerReady && !showsAdmissionEntry && !replyPolicy.isSystemNotice && !hasPendingState {
@@ -340,8 +361,11 @@ func imShownName(_ name: String) -> String {
             }
         } else if directoryFailed, directory != nil {
             Section {
-                Text("d7.chatInfo.membersFailed").accessibilityIdentifier("admission.unavailable")
-                Button("messaging.retry") { directoryFailed = false }
+                CYSectionFailure {
+                    Text("d7.chatInfo.membersFailed").accessibilityIdentifier("admission.unavailable")
+                } actions: {
+                    Button("messaging.retry") { directoryFailed = false }
+                }
             }
         }
     }
@@ -349,7 +373,7 @@ func imShownName(_ name: String) -> String {
     private func readMutation() -> IMMutation {
         guard let readCursor, readCursor >= 0 else { return .read(conversationID: model.owner.scope.conversationID) }
         return .readCursor(conversationID: model.owner.scope.conversationID, lastMessageID: readCursor,
-                           requestID: "ack-" + UUID().uuidString.lowercased())
+                           requestID: UUID().uuidString.lowercased())
     }
     private func review(_ mutation: IMMutation) { _ = model.review(mutation, permits: permits) }
     private func submit(_ operation: IMExpandedSubmission.Operation) {
@@ -364,7 +388,41 @@ func imShownName(_ name: String) -> String {
             onReceipt(receipt)
         }
     }
-    private func clearDrafts() { selectedTopic = nil; showingTopics = false; name = ""; address = ""; latitude = ""; longitude = "" }
+    private func clearDrafts() { selectedTopic = nil; showingTopics = false; pickingPlace = false; name = ""; address = ""; latitude = ""; longitude = "" }
+    /// Shared by the 发送图片 row and the plus-sheet 图片 entry; the upload path is IMImageComposeView's.
+    private func photoCompose(_ uploadOwner: IMImageUploadCoordinator, selectsOnAppear: Bool) -> some View {
+        IMImageComposeView(owner: uploadOwner, identity: identity, canReply: { permitsReply }, selectsOnAppear: selectsOnAppear,
+                           onPickerCancel: focus == .image ? { closeAfterPickerCancel() } : nil) { url in
+            // The child owns its appearance while this navigation parent is offscreen.
+            guard permitsReply, model.owner.scope == uploadOwner.scope,
+                  let intent = try? IMOutgoingIntent(scope: model.owner.scope, payload: .image(url)) else { return false }
+            return model.owner.review(.send(intent))
+        }
+    }
+    /// R9-PC-D9-1: MP index.js:758-766 — cancelling wx.chooseLocation says nothing and stays in the chat.
+    private func placePickerDismissed() {
+        if focus == .location, latitude.isEmpty, !hasPendingState { dismissControls() }
+    }
+    /// R9-PC-D9-1: MP index.js:850-858 — cancelling app.chooseImage returns to the chat, not to a controls page.
+    private func closeAfterPickerCancel() {
+        showingPhotoCompose = false
+        if !hasPendingState { dismissControls() }
+    }
+    /// R9-PC-D9-1: the MapKit place picker returns name, address and coordinate (MP index.js:745-757 sendCard location).
+    private var placePicker: some View {
+        IMStaticPlaceMapPicker(current: { permitsReply && model.appearance != nil }) { place in
+            guard permitsReply, model.appearance != nil else { return }
+            name = place.name.isEmpty ? place.address : place.name; address = place.address
+            latitude = String(place.lat); longitude = String(place.lng)
+            // MP index.js:752-757: a picked place goes straight to sendCard(location); here it enters the send review.
+            if focus == .location, (-90...90).contains(place.lat), (-180...180).contains(place.lng),
+               let intent = try? IMOutgoingIntent(scope: model.owner.scope, payload: .location(name: name, address: address, latitude: place.lat, longitude: place.lng)) {
+                review(.send(intent))
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
 }
 /// Message duration as m:ss, using the view's locale.
 struct IMDurationText: View {
@@ -570,14 +628,24 @@ struct IMUploadSubmission: Equatable {
     let identity: MessagingReadIdentity?
     let onReviewImage: (URL) -> Bool
     let canReply: () -> Bool
-    init(owner: IMImageUploadCoordinator, identity: MessagingReadIdentity?, canReply: @escaping () -> Bool = { true }, onReviewImage: @escaping (URL) -> Bool) {
-        _model = StateObject(wrappedValue: IMUploadViewModel(owner)); self.identity = identity; self.canReply = canReply; self.onReviewImage = onReviewImage
+    /// R9-PC-D9-1: opened from the plus-sheet 图片 entry, the system picker opens at once (MP index.js:735-736).
+    let selectsOnAppear: Bool
+    /// R9-PC-D9-1: called when the picker that opened on appear is cancelled (MP index.js:850-858).
+    let onPickerCancel: (() -> Void)?
+    init(owner: IMImageUploadCoordinator, identity: MessagingReadIdentity?, canReply: @escaping () -> Bool = { true }, selectsOnAppear: Bool = false,
+         onPickerCancel: (() -> Void)? = nil, onReviewImage: @escaping (URL) -> Bool) {
+        _model = StateObject(wrappedValue: IMUploadViewModel(owner)); self.identity = identity; self.canReply = canReply; self.selectsOnAppear = selectsOnAppear
+        self.onPickerCancel = onPickerCancel; self.onReviewImage = onReviewImage
+    }
+    private func stateChanged(from old: IMUploadState, to new: IMUploadState) {
+        if selectsOnAppear, old == .selecting, new == .idle { onPickerCancel?() }
     }
     var body: some View {
         Form { photoSections }.disabled(identity != model.owner.scope.identity || !model.owner.isConfigured || !canReply())
         .navigationTitle(Text("d7.imPhoto.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive().accessibilityIdentifier("im.full.imageCompose")
-        .onAppear { model.observe() }
+        .onAppear { model.observe(); if selectsOnAppear, model.state == .idle { submit(.select) } }
+        .onChange(of: model.state) { old, new in stateChanged(from: old, to: new) }
         .onChange(of: identity) { _, _ in model.invalidateQueued(); model.owner.clear() }
         .onChange(of: canReply()) { _, allowed in if !allowed { model.invalidateQueued(); model.owner.clear() } }
         .onDisappear { model.retire() }
@@ -641,7 +709,7 @@ private extension IMOutgoingPayload {
     init(owner: IMExpandedCoordinator,current:@escaping ()->Bool) { _model=StateObject(wrappedValue:IMExpandedViewModel(owner));self.current=current }
     private var available: Bool { phase == .active && current() && model.owner.isCurrent }
     var body: some View {
-        Form { locationSections }.imFlowForm().navigationTitle(Text("d7.imLocation.title")).privacySensitive()
+        Form { locationSections }.imFlowForm().navigationTitle(Text("d7.imLocation.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
          .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.close") { dismiss() } } }
          .onChange(of:latitude) { _,_ in if pickedMapSignature != latitude+"|"+longitude { confirmedDatum=false;pickedMapSignature=nil } }
          .onChange(of:longitude) { _,_ in if pickedMapSignature != latitude+"|"+longitude { confirmedDatum=false;pickedMapSignature=nil } }
@@ -751,7 +819,7 @@ private extension IMOutgoingPayload {
     private var available:Bool { phase == .active && current() && model.owner.isCurrent }
     private var canShare:Bool { model.owner.writer.canReadRouteShareSource && model.owner.writer.canSendRoute }
     var body:some View {
-        Form { routeSections }.imFlowForm().navigationTitle(Text("d7.imRoute.title")).privacySensitive()
+        Form { routeSections }.imFlowForm().navigationTitle(Text("d7.imRoute.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.close") { dismiss() } } }
         .cySheet(isPresented:$picking) {
             if available { NavigationStack { ContextualTopicPicker(reader:reader) { row in
@@ -865,7 +933,7 @@ private extension IMOutgoingPayload {
     }
     var body:some View {
         NavigationStack {
-            Form { mapSections }.imFlowForm().navigationTitle(Text("d7.imMap.title")).privacySensitive()
+            Form { mapSections }.imFlowForm().navigationTitle(Text("d7.imMap.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
             .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.cancel") { dismiss() } } }
             .onDisappear { retire() }
             .onChange(of:available) { _,valid in if !valid { retire() } }

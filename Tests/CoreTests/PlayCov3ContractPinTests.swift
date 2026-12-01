@@ -71,10 +71,11 @@ final class PlayCov3ContractPinTests: XCTestCase {
     /// Quote, create, pay, refund, and pricing confirm throw before a request exists.
     func testQuoteCreatePayRefundAndPricingConfirmSendNothing() async throws {
         XCTAssertFalse(PlayerContentMPContract.moneyEnabled)
-        XCTAssertFalse(PlayerContentMPContract.pricingGrantEnabled)
+        // R7-PC-B4-1: pricing confirm is a final-price save, not money (MP pages/topic/pricing/index.js:419-460).
+        XCTAssertTrue(PlayerContentMPContract.pricingGrantEnabled)
         XCTAssertFalse(PlatformPass.moneyEnabled)
         XCTAssertFalse(PlatformPass.writesReachable)
-        XCTAssertFalse(PlayStageAnalyticsGate.enabled)
+        XCTAssertTrue(PlayStageAnalyticsGate.enabled) // PLAY-r11-3: MP utils/stage-events.js:36-50
         let base = try XCTUnwrap(URL(string: "https://example.com"))
         XCTAssertThrowsError(try PlayerContentMPContract.registrationQuote(baseURL: base, ownerType: 1, ownerID: 4)) { error in
             XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .moneyDisabled)
@@ -84,12 +85,10 @@ final class PlayCov3ContractPinTests: XCTestCase {
             requestID: "r1", quoteSign: "s", sourceClubID: 3, sourceChannelCode: "EAST")) { error in
             XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .moneyDisabled)
         }
-        XCTAssertThrowsError(try PlayerContentMPContract.pricingConfirm(
+        XCTAssertNoThrow(try PlayerContentMPContract.pricingConfirm(
             baseURL: base, topicID: 6, scope: "mine", guidedPrice: 10,
             ticketPrices: [PlayerContentMPContract.TicketPrice(ticketID: 2, price: 3)],
-            leadCost: nil, teamSize: 4, selfPrice: nil)) { error in
-            XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .pricingGrantDisabled)
-        }
+            leadCost: nil, teamSize: 4, selfPrice: nil))
         XCTAssertThrowsError(try Adapt5HighRiskWriteSupplement.refuseRegistrationPay(id: "1")) { error in
             XCTAssertEqual(error as? Adapt5PayRefusal, .blocked)
         }

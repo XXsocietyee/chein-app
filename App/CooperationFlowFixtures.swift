@@ -13,7 +13,7 @@ import SwiftUI
         case .pool: return .object(["hasClub": .bool(true), "rows": .array([.object(["topicId": .id(8), "name": .string("Synthetic pool route"), "state": .string("open")])])])
         case .applications: return .array([.object(["applyId": .id(7), "topicId": .id(8), "topicName": .string("Synthetic application"), "status": .id(0)])])
         case .receivedApplications: return .array([.object(["applyId": .id(7), "topicId": .id(8), "topicName": .string("Synthetic club application"), "clubId": .id(103), "clubName": .string("Synthetic club"), "status": .id(0), "scope": .string("MERCHANT")])])
-        case .registrations: return .object(["rows": .array([.object(["id": .id(6), "topicId": .id(8), "memberId": .id(102), "merchantName": .string("Synthetic merchant"), "auditStatus": .id(0)])])])
+        case .registrations, .merchantRegistrations: return .object(["rows": .array([.object(["id": .id(6), "topicId": .id(8), "memberId": .id(102), "merchantName": .string("Synthetic merchant"), "auditStatus": .id(0)])])])
         case .invitations: return .object(["sent": .array([]), "received": .array([.object(["id": .id(2), "inviteType": .id(0), "topicId": .id(8), "fromId": .id(102), "toId": .id(101), "toType": .string("merchant"), "status": .id(0), "partner": .object(["name": .string("Synthetic partner")])])]), "slots": .object([:])])
         case .complaintTopics: return .array([.object(["topicId": .id(8), "topicName": .string("Synthetic eligible topic")])])
         case .relations: return .object(["relations": .array([]), "discovery": .object(["merchants": .array([]), "clubs": .array([])]), "stats": .object(["merchantCount": .id(0), "clubCount": .id(0)])])

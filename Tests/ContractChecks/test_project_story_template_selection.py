@@ -47,7 +47,9 @@ class ProjectStoryTemplateSelectionContracts(unittest.TestCase):
         # Existing formal-node / coordinate validation is retained verbatim.
         prior = self.read('Core/ProjectEditDraft.swift')
         self.assertIn('guard preserved["opening"] != .bool(true), preserved["ending"]?.object == nil', prior)
-        self.assertIn('storyGame ? node.longitude.isEmpty && node.latitude.isEmpty && (node.templateID ?? 0) > 0 : node.hasUsableCoordinates', prior)
+        # parity/g1-template: the story-game template check now reports MP 请先选择或创建玩法模板 on the same issue id.
+        self.assertIn('if storyGame && (node.templateID ?? 0) <= 0 {\n                    need(false, "coordinate\\(node.id)", "storyGameTemplate")', prior)
+        self.assertIn('storyGame ? node.longitude.isEmpty && node.latitude.isEmpty : node.hasUsableCoordinates', prior)
 
     def test_presentation_captures_owner_editor_and_source_aba(self):
         source = self.read('App/ProjectStoryTemplatePresentation.swift')

@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acquire operating right"
+            "value": "Apply to run it"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Challenge cancelled"
+            "value": "Challenge canceled"
           }
         },
         "zh-Hans": {
@@ -636,7 +636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取棋盘…"
+            "value": "正在加载棋盘…"
           }
         }
       }
@@ -1094,7 +1094,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Operable property"
+            "value": "Place you can run"
           }
         },
         "zh-Hans": {
@@ -1254,7 +1254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Operated"
+            "value": "Taken"
           }
         },
         "zh-Hans": {
@@ -1788,7 +1788,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取…"
+            "value": "加载中…"
           }
         }
       }
@@ -1974,7 +1974,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The restore rules are not published yet."
+            "value": "The restore rules aren't published yet."
           }
         },
         "zh-Hans": {

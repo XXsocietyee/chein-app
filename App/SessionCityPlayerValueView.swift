@@ -47,10 +47,15 @@ import Observation
                     session.makeCityPlayerValueNodeRuntime(visit: visit, owner: owner)
                 })
             } else {
-                VStack(spacing: 12) {
-                    CYEmptyState(systemImage: "chart.bar", LocalizedStringKey("cityValue." + (owner?.reader.notPublished == true ? "notPublished" : "disabled")), tableName: "CityValue")
-                    if owner?.reader.loading == true { CYSkeleton() }
-                    CYPillButton(verbatim: CityPlayerValueCopy.string("refresh"), style: .secondary) { reload() }
+                if owner?.reader.loading == true {
+                    // mp-journey-b r3 (k60-states row 263, P42): the metric skeleton with the loading words, top-aligned.
+                    CYSkeleton(variant: .merchantMetric, label: "cy.state.loading")
+                        .padding(.horizontal)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("cityValue.loading")
+                } else {
+                    CYEmptyState(systemImage: "chart.bar", LocalizedStringKey("cityValue." + (owner?.reader.notPublished == true ? "notPublished" : "disabled")),
+                                 tableName: "CityValue", actionTitle: "cityValue.refresh", actionIdentifier: "cityValue.refresh", action: { reload() })
                         .disabled(retired || phase != .active || owner?.isCurrent != true)
                 }
             }

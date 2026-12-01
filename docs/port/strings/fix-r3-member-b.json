@@ -224,9 +224,21 @@
     "extractionState": "manual",
     "localizations": {
       "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "%lld tasks still under review"
+        "variations": {
+          "plural": {
+            "one": {
+              "stringUnit": {
+                "state": "translated",
+                "value": "%lld task still under review"
+              }
+            },
+            "other": {
+              "stringUnit": {
+                "state": "translated",
+                "value": "%lld tasks still under review"
+              }
+            }
+          }
         }
       },
       "zh-Hans": {
@@ -243,13 +255,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "已撤销"
+          "value": "Reversed"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "Reversed"
+          "value": "已撤销"
         }
       }
     }
@@ -294,13 +306,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "提出成绩争议"
+          "value": "Raise a score dispute"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "Raise a score dispute"
+          "value": "提出成绩争议"
         }
       }
     }
@@ -362,13 +374,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "本局计分 · %@"
+          "value": "Round score · %@"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "Round score · %@"
+          "value": "本局计分 · %@"
         }
       }
     }
@@ -470,7 +482,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "处理中"
+          "value": "提交中…"
         }
       }
     }
@@ -583,7 +595,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Invitation history did not load"
+          "value": "Couldn't load invitation history"
         }
       },
       "zh-Hans": {
@@ -600,7 +612,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "待同步"
+          "value": "Syncing"
         }
       },
       "zh-Hans": {
@@ -634,7 +646,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Orders failed to load"
+          "value": "Couldn't load orders"
         }
       },
       "zh-Hans": {
@@ -838,13 +850,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "积分变动"
+          "value": "Points change"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "Points change"
+          "value": "积分变动"
         }
       }
     }

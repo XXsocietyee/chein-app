@@ -53,7 +53,10 @@ extension EnvironmentValues {
 
     @ViewBuilder private func content(_ model: PlayDirectorCoordinator, host: ClubTopicDirectorHost) -> some View {
         if let projection = model.projection {
-            ClubTopicGenericOpsSection(activityID: activityID, revision: projection.revision) { _ in openingTool = true }
+            ClubTopicGenericOpsSection(activityID: activityID, revision: projection.revision,
+                                       writeLocked: model.phase != "ready",
+                                       onOpenAction: { _ in openingTool = true },
+                                       onSubmitted: { Task { await model.load() } })
             ClubTopicPlanFallbackSection(activityID: activityID, revision: projection.revision) { Task { await model.load() } }
             ClubTopicDirectorReadySection(projection: projection, topicID: topicID)
             // CLB-G13d (MP topic-detail wxml:172-198, 262-295): MP copy for the write states, capability-gated tools,
@@ -63,26 +66,68 @@ extension EnvironmentValues {
                                           onConfirmUnknownWrite: { Task { await model.recover() } },
                                           onRetryUnknownWrite: { Task { await model.retryExact() } },
                                           onOpenTool: { openingTool = true },
-                                          onToggleLeaderboard: { toggleLeaderboard(model) })
+                                          onToggleLeaderboard: { toggleLeaderboard(model) },
+                                          onExportRecap: { Task { if let text = await model.exportRecap() { LocalPasteboard.copy(text) } } })
         } else if model.phase == "loading" {
             Section {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("club.topic.director.loading"))
+                CYSkeleton(variant: .card, label: "club.topic.director.loading")
                     .accessibilityIdentifier("club.topic.director.loading")
             }
-        } else if model.phase == "failed" {
+        } else if let state = Self.loadState(phase: model.phase, issue: model.issue) {
+            // CLB-r3-director-states (MP topic-detail wxml:163-171, director.js:378-385 classifyLoadError):
+            // NOT_FOUND → 还没有可管理的活动局; transport → 网络连接失败 + 重新连接; any other refusal → 导演台读取失败
+            // with the server sentence + 重新加载. A refused read used to render nothing.
             Section {
-                ContentUnavailableView {
-                    Label("club.topic.director.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
-                    // CLB-G13d (MP wxml:163): 导演台读取失败 → 重新加载.
-                    Button("action.reload") { Task { await model.load() } }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("club.topic.director.retry")
+                switch state {
+                case .empty(let message):
+                    ContentUnavailableView {
+                        Label("club.topic.director.empty", systemImage: "flag.checkered")
+                    } description: {
+                        if let message { Text(verbatim: message) } else { Text("club.topic.director.emptySub") }
+                    }
+                    .accessibilityIdentifier("club.topic.director.empty")
+                case .network:
+                    ContentUnavailableView {
+                        Label("club.topic.director.network", systemImage: "wifi.exclamationmark")
+                    } actions: { CYStateActions {
+                        Button("club.topic.director.reconnect") { Task { await model.load() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("club.topic.director.retry")
+                    } }
+                case .failed(let message):
+                    ContentUnavailableView {
+                        Label("club.topic.director.failed", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        if let message { Text(verbatim: message) } else { Text("club.topic.director.failedSub") }
+                    } actions: { CYStateActions {
+                        Button("action.reload") { Task { await model.load() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("club.topic.director.retry")
+                    } }
                 }
             }
+        }
+    }
+
+    enum LoadState: Equatable {
+        case empty(String?)
+        case network
+        case failed(String?)
+    }
+
+    /// MP `classifyLoadError` on the native coordinator: only reached while there is no projection.
+    static func loadState(phase: String, issue: PlayExperienceError?) -> LoadState? {
+        switch phase {
+        case "rejected":
+            if case .rejected(let code, let message)? = issue {
+                let text = message.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+                return code == 404 ? .empty(text) : .failed(text)
+            }
+            return .failed(nil)
+        case "failed":
+            return issue == .unknownResult ? .network : .failed(nil)
+        default:
+            return nil
         }
     }
 
@@ -125,6 +170,16 @@ struct ClubTopicMoreRoute: Hashable {
 /// (projection PREPARING / READY), with 节点状态 (「N/M 站就绪」 + each station) and 队伍进度 (the session status + each
 /// team's 「done/total 节点」). The caption is 「还不能开始：」 + the server blockers. 联系商家 shows while a blocker
 /// names the merchant (待商家接受 / 合作单) and opens the topic's sent cooperation list.
+/// A missing name / count shows "—" but VoiceOver says "Unknown" / "未知", not "dash".
+@MainActor @ViewBuilder func clubDirectorName(_ name: String?, prefix: String = "") -> some View {
+    if let name, !name.isEmpty {
+        Text(verbatim: prefix + name)
+    } else {
+        Text(verbatim: prefix + "—")
+            .accessibilityLabel(Text(verbatim: prefix) + Text("growth.unknownValue"))
+    }
+}
+
 @MainActor struct ClubTopicDirectorReadySection: View {
     let projection: PlayDirectorProjection
     let topicID: Int?
@@ -155,7 +210,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         Text(Self.key("club.director.stationStatus.", station["status"].text, known: Self.stationCodes))
                     } label: {
-                        Text(verbatim: Self.firstText(station, ["name", "stationName", "nodeName"]) ?? "—")
+                        clubDirectorName(Self.firstText(station, ["name", "stationName", "nodeName"]))
                         if let issue = Self.firstText(station, ["issue", "blockedReason", "pauseReason", "exception"]) {
                             Text(verbatim: issue)
                         }
@@ -170,7 +225,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         teamProgress(team)
                     } label: {
-                        Text(verbatim: Self.firstText(team, ["name", "teamName"]) ?? "—")
+                        clubDirectorName(Self.firstText(team, ["name", "teamName"]))
                         Text(Self.key("club.director.teamStatus.", team["status"].text, known: Self.teamCodes))
                     }
                 }
@@ -203,8 +258,10 @@ struct ClubTopicMoreRoute: Hashable {
     @ViewBuilder private var readinessText: some View {
         if let ready = readiness["readyStations"].integer, let required = readiness["requiredStations"].integer {
             Text("club.director.ready.readiness \(ready) \(required)")
+                .monospacedDigit()
+                .accessibilityLabel(Text("a11y.value.ofTotal \(ready) \(required)"))
         } else {
-            Text(verbatim: "—")
+            clubDirectorName(nil)
         }
     }
 
@@ -212,8 +269,10 @@ struct ClubTopicMoreRoute: Hashable {
     @ViewBuilder private func teamProgress(_ team: PlayWireValue) -> some View {
         if let done = team["completedNodes"].integer, let total = team["totalNodes"].integer {
             Text("club.director.ready.progress \(done) \(total)")
+                .monospacedDigit()
+                .accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)"))
         } else {
-            Text(verbatim: "—")
+            clubDirectorName(nil)
         }
     }
 
@@ -245,10 +304,14 @@ struct ClubTopicMoreRoute: Hashable {
     let onRetryUnknownWrite: () -> Void
     let onOpenTool: () -> Void
     let onToggleLeaderboard: () -> Void
+    /// CLB-r11-topic-detail-03 (MP director.js:1440-1466 copyRecap): copies the privacy-filtered recap export.
+    var onExportRecap: () -> Void = {}
+    @Environment(\.locale) private var locale
 
     private var actions: Set<String> { projection.availableActions }
     private var canUnlockChapter: Bool { actions.contains("UNLOCK_CHAPTER") && !projection.chapterOptions.isEmpty }
     private var hasTeams: Bool { !projection.teams.isEmpty }
+    @State private var showingTeams = false
     private var canAssignRoles: Bool { actions.contains("ASSIGN_ROLES") && !projection.roleOptions.isEmpty && !projection.roles.isEmpty }
     private var hasIncidents: Bool {
         projection.stations.contains { ($0["status"].text ?? "").uppercased() == "PAUSED" } || !projection.submissions.isEmpty
@@ -256,6 +319,9 @@ struct ClubTopicMoreRoute: Hashable {
     private var leaderboard: PlayWireValue { projection.club["leaderboard"] }
     private var leaderboardRows: [PlayWireValue] { leaderboard["rows"].array ?? [] }
     private var finished: Bool { ["FINISHED", "CANCELLED"].contains(projection.status.uppercased()) }
+    private var ended: Bool { projection.status.uppercased() == "FINISHED" }
+    /// MP director.js:829-831: `projection.recap`, normalized through the same allowlist the director page uses.
+    private var recap: PlayWireValue? { try? PlayDirectorRecap.normalize(projection.club["recap"]) }
 
     var body: some View {
         if phase == "submitting" || phase == "unknown" {
@@ -269,7 +335,7 @@ struct ClubTopicMoreRoute: Hashable {
                             if let unknownWriteLabel { Text(verbatim: unknownWriteLabel).font(.subheadline).foregroundStyle(.secondary) }
                         }
                     } icon: {
-                        Image(systemName: "questionmark.circle").foregroundStyle(.orange)
+                        Image(systemName: "questionmark.circle").foregroundStyle(CYColor.warningText)
                     }
                     Button("club.director.confirmResult", action: onConfirmUnknownWrite)
                         .accessibilityIdentifier("club.topic.director.confirmResult")
@@ -286,13 +352,21 @@ struct ClubTopicMoreRoute: Hashable {
         if canUnlockChapter || hasTeams || canAssignRoles || hasIncidents {
             Section {
                 if canUnlockChapter { tool("club.director.tool.chapterRelease", "lock.open", id: "chapterRelease") }
-                if hasTeams { tool("club.director.tool.teamProgress", "flag.2.crossed", id: "teamProgress") }
+                if hasTeams {
+                    // MP D5 (topic-detail wxml:277, 366-370): 队伍进度 opens its own read-only half sheet.
+                    Button { showingTeams = true } label: { Label("club.director.tool.teamProgress", systemImage: "flag.2.crossed") }
+                        .accessibilityIdentifier("club.topic.director.tool.teamProgress")
+                }
                 if canAssignRoles { tool("club.director.tool.roleAssignment", "person.2.badge.gearshape", id: "roleAssignment") }
                 if hasIncidents { tool("club.director.tool.liveEvents", "bolt.badge.clock", id: "liveEvents") }
             } header: {
                 Text("club.director.tools")
             } footer: {
                 if canUnlockChapter { Text("club.director.unlockNote") }
+            }
+            .sheet(isPresented: $showingTeams) {
+                ClubDirectorTeamSheet(teams: ClubDirectorTeamSheetRows.teams(projection),
+                                      broadcasts: ClubDirectorTeamSheetRows.broadcasts(projection))
             }
         }
         if let visible = projection.leaderboardVisible, !finished {
@@ -304,7 +378,7 @@ struct ClubTopicMoreRoute: Hashable {
                         LabeledContent {
                             if let value = Self.firstText(row, ["value", "scoreText", "score"]) { Text(verbatim: value).monospacedDigit() }
                         } label: {
-                            Text(verbatim: "\(index + 1). " + (Self.firstText(row, ["title", "teamName", "nickname", "name"]) ?? "—"))
+                            clubDirectorName(Self.firstText(row, ["title", "teamName", "nickname", "name"]), prefix: "\(index + 1). ")
                             if let sub = Self.firstText(row, ["subtitle", "progressText"]) { Text(verbatim: sub) }
                         }
                     }
@@ -320,6 +394,115 @@ struct ClubTopicMoreRoute: Hashable {
                 Text("club.director.leaderboard")
             }
         }
+        if ended { recapSections }
+    }
+
+    /// CLB-r11-topic-detail-03 (MP topic-detail wxml:296-312; director.js:280-305, 829-905): once the session has
+    /// FINISHED, 活动复盘 shows the recap metrics (first three, then 完成情况), 节点完成 per station and the 榜单 rows,
+    /// with 显示/隐藏榜单 and 复制复盘数据 where the projection offers them; without a recap it reads 复盘尚未生成.
+    @ViewBuilder private var recapSections: some View {
+        if let recap {
+            let metrics = Self.recapMetrics(recap)
+            let stations = recap["stations"].array ?? []
+            Section {
+                if !metrics.isEmpty {
+                    ClubDirectorRecapTiles(metrics: Array(metrics.prefix(3)))
+                }
+                if projection.leaderboardVisible != nil, actions.contains("SET_LEADERBOARD_VISIBILITY") {
+                    let visible = projection.leaderboardVisible == true
+                    Button(action: onToggleLeaderboard) {
+                        Label(visible ? LocalizedStringKey("club.director.hideLeaderboard") : LocalizedStringKey("club.director.showLeaderboard"),
+                              systemImage: visible ? "eye.slash" : "eye")
+                    }
+                    .disabled(phase != "ready")
+                    .accessibilityIdentifier("club.topic.director.recap.toggleLeaderboard")
+                }
+                if recap["exportAvailable"].bool == true {
+                    Button(action: onExportRecap) { Label("club.director.recap.copy", systemImage: "doc.on.doc") }
+                        .disabled(phase != "ready")
+                        .accessibilityIdentifier("club.topic.director.recap.copy")
+                }
+            } header: {
+                Text("club.director.recap.title")
+            }
+            if metrics.count > 3 {
+                Section {
+                    ForEach(Array(metrics.dropFirst(3).enumerated()), id: \.offset) { _, metric in metricRow(metric) }
+                } header: {
+                    Text("club.director.recap.completion")
+                }
+            }
+            Section {
+                if leaderboardRows.isEmpty {
+                    Text("club.director.leaderboardEmpty").foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(leaderboardRows.enumerated()), id: \.offset) { index, row in
+                        LabeledContent {
+                            if let value = Self.firstText(row, ["value", "scoreText", "score"]) { Text(verbatim: value).monospacedDigit() }
+                        } label: {
+                            clubDirectorName(Self.firstText(row, ["title", "teamName", "nickname", "name"]), prefix: "\(index + 1). ")
+                        }
+                    }
+                }
+            } header: {
+                Text("club.director.recap.leaderboard")
+            }
+            if !stations.isEmpty {
+                Section {
+                    ForEach(Array(stations.enumerated()), id: \.offset) { _, station in
+                        VStack(alignment: .leading, spacing: 2) {
+                            clubDirectorName(station["nodeName"].text)
+                            let subtitle = stationSubtitle(station)
+                            if !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                } header: {
+                    Text("club.director.recap.stations")
+                }
+            }
+        } else {
+            Section {
+                Text("club.director.recap.pending").foregroundStyle(.secondary)
+            } header: {
+                Text("club.director.recap.title")
+            }
+        }
+    }
+
+    /// MP director.js:280-286 `recapMetricView`: label from label / name / key, the value as text; an item without
+    /// a label or a value is dropped (never shown as 「—」).
+    static func recapMetrics(_ recap: PlayWireValue) -> [ClubDirectorRecapMetric] {
+        let items = recap["metrics"].array ?? []
+        var result: [ClubDirectorRecapMetric] = []
+        for item in items {
+            let label = firstText(item, ["label", "name", "key"]) ?? ""
+            let raw = item["value"]
+            var value: String? = raw.text
+            if value == nil, let whole = raw.integer { value = String(whole) }
+            if value == nil, let fraction = raw.double { value = String(fraction) }
+            guard !label.isEmpty, let value else { continue }
+            result.append(ClubDirectorRecapMetric(label: label, value: value, unit: item["unit"].text ?? ""))
+        }
+        return result
+    }
+
+    private func metricRow(_ metric: ClubDirectorRecapMetric) -> some View {
+        LabeledContent {
+            Text(verbatim: metric.unit.isEmpty ? metric.value : metric.value + " " + metric.unit).monospacedDigit()
+        } label: {
+            Text(verbatim: metric.label)
+        }
+    }
+
+    /// MP director.js:295-305 recapStationRow: 到达 N 人 · 完成 N · 兜底 N · 打回 N.
+    private func stationSubtitle(_ station: PlayWireValue) -> String {
+        var parts: [String] = []
+        if let arrived = station["arrivedPlayers"].integer { parts.append(appLocalized("club.director.recap.arrived \(arrived)", locale: locale)) }
+        if let done = station["normalCompletedCount"].integer { parts.append(appLocalized("club.director.recap.completed \(done)", locale: locale)) }
+        if let fallback = station["fallbackCompletedCount"].integer, fallback > 0 { parts.append(appLocalized("club.director.recap.fallback \(fallback)", locale: locale)) }
+        if let rejected = station["rejectedCount"].integer, rejected > 0 { parts.append(appLocalized("club.director.recap.rejected \(rejected)", locale: locale)) }
+        return parts.joined(separator: " · ")
     }
 
     private func tool(_ key: LocalizedStringKey, _ symbol: String, id: String) -> some View {
@@ -333,5 +516,49 @@ struct ClubTopicMoreRoute: Hashable {
             if let number = value[key].integer { return String(number) }
         }
         return nil
+    }
+}
+
+/// One 活动复盘 number (MP `recapMetricView`).
+struct ClubDirectorRecapMetric: Equatable {
+    let label: String
+    let value: String
+    let unit: String
+}
+
+/// MP topic-detail D9 (Figma 289:523, `cdrecap__metrics`): the first three recap numbers as big tiles, value with a
+/// small unit over the label. Side by side when they fit; stacked at large Dynamic Type.
+struct ClubDirectorRecapTiles: View {
+    let metrics: [ClubDirectorRecapMetric]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: CYSpacing.md) { tiles }
+            VStack(alignment: .leading, spacing: CYSpacing.sm) { tiles }
+        }
+        .padding(.vertical, CYSpacing.xs)
+        .accessibilityIdentifier("club.topic.director.recap.tiles")
+    }
+
+    @ViewBuilder private var tiles: some View {
+        ForEach(Array(metrics.enumerated()), id: \.offset) { _, metric in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(verbatim: metric.value)
+                        .cyText(.numericTitle, weight: .semibold, monospacedDigit: true)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    if !metric.unit.isEmpty {
+                        Text(verbatim: metric.unit).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                Text(verbatim: metric.label)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
     }
 }

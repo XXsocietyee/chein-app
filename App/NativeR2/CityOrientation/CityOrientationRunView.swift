@@ -1,12 +1,14 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 /// Plain distance text for the run: "120 m", "1.2 km", or an em dash when unknown.
 enum CityOrientationFormat {
-    static func distance(_ meters: Double?) -> String {
+    /// P29: the distance in the in-app locale (米 / 公里 in Chinese, m / km or ft / mi in English by region); unknown is a dash.
+    static func distance(_ meters: Double?, locale: Locale = .current) -> String {
         guard let meters, meters.isFinite, meters >= 0 else { return "—" }
-        if meters < 1000 { return "\(Int(meters.rounded())) m" }
-        return String(format: "%.1f km", meters / 1000)
+        return Measurement(value: meters, unit: UnitLength.meters)
+            .formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
     }
 }
 
@@ -38,10 +40,23 @@ extension EnvironmentValues {
     let onPunch: (Int) -> Void
     @ViewBuilder var channel: () -> Channel
     @ViewBuilder var panel: () -> Panel
-    @State private var camera: MapCameraPosition = .automatic
+    /// The route's look picks the base map (MP `_applyMapLook`, `utils/map-style.js:33-42`). Nil is the MP default (black).
+    var look: CYThemeLook? = nil
+    /// mp-journey r3 (sweep 05:50, stop 1 blank): starts on an explicit city region so the tiles load at once (a
+    /// `.userLocation` camera drew an empty beige panel until a fix arrived); the stops are fitted once they land, or,
+    /// with no mapped stop, the player's first fix (MP route map: `show-location` off, centred on the route).
+    @State private var camera: MapCameraPosition = CYMapRegion.defaultPosition
+    @State private var cameraFitted = false
     @State private var detent: PresentationDetent = .height(120)
     /// P-053: the peek grows with Dynamic Type so the metrics row is never clipped at accessibility sizes.
     @ScaledMetric(relativeTo: .title2) private var peekHeight: CGFloat = 120
+    /// P50 (sweep 02:15 P3): a paused run adds the 已暂停 panel title above the metrics, so the peek grows by its height.
+    @ScaledMetric(relativeTo: .headline) private var pausedHeaderHeight: CGFloat = 32
+    private var peek: CGFloat { model.clock.phase == .paused ? peekHeight + pausedHeaderHeight : peekHeight }
+    /// a11y-dt r3: teammate map marker grows with Dynamic Type, capped like Maps pins so it never covers the route.
+    @ScaledMetric(relativeTo: .caption) private var teammateMarkerSize: CGFloat = 28
+    /// MP `teamFollowKey`: the team the map camera follows, if any.
+    @State private var followedTeamID: String?
     /// P-052: a tapped control-point marker opens its punch sheet.
     @State private var selectedStop: Int?
     /// Motion r1: the route and team trails draw on when the run map appears.
@@ -49,6 +64,7 @@ extension EnvironmentValues {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     private var route: PlayRouteMapPresentation? {
         guard let snapshot = model.snapshot else { return nil }
@@ -70,6 +86,7 @@ extension EnvironmentValues {
 
     var body: some View {
         map
+            .modifier(CityOrientationMapSkeleton())
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .trailing, spacing: 8) {
                     banner
@@ -78,30 +95,43 @@ extension EnvironmentValues {
                 .padding(.horizontal)
                 .padding(.top, 8)
             }
-            .sensoryFeedback(.success, trigger: inHighlight) { old, new in !old && new }
+            .sensoryFeedback(.success, trigger: inHighlight, condition: CYHapticTransition.turnedOn)
             .sheet(isPresented: $sheetShown) {
                 panel()
-                    .presentationDetents([.height(peekHeight), .medium, .large], selection: $detent)
+                    .presentationDetents([.height(peek), .medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
+                    // mp-journey-b r3 (sweep 23:40 `d2-play`): a standard material so the paused-run stats are not tinted by the lake under the sheet.
+                    .presentationBackground(.regularMaterial)
                     .interactiveDismissDisabled()
             }
             // P-050: the session is owned by the play screen; leaving this view (a pushed page) or the
             // foreground does not stop it. Background reading is gated by the session's active run.
             .onAppear {
                 location.start()
-                if detent == .height(120), peekHeight != 120 { detent = .height(peekHeight) }
+                if detent == .height(120), peek != 120 { detent = .height(peek) }
             }
-            .onChange(of: peekHeight) { old, new in
+            .onChange(of: peek) { old, new in
                 if detent == .height(old) { detent = .height(new) }
             }
-            .onDisappear { QuestLiveActivityCenter.shared.clearPlayContext() }
+            .onDisappear {
+                QuestLiveActivityCenter.shared.clearPlayContext()
+                QuestLiveActivityCenter.shared.setCheckInHandler(nil)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { location.start() }
             }
             // Native r2 M4: Dynamic Island shows this run as an orientation run with the distance to the next control point.
             .onChange(of: currentDistance, initial: true) { _, meters in
-                QuestLiveActivityCenter.shared.setPlayContext(mode: .orientation, nextDistanceMeters: meters)
+                QuestLiveActivityCenter.shared.setPlayContext(mode: .orientation, nextDistanceMeters: meters, arrived: inHighlight)
+            }
+            // Components r1 C1: the Live Activity 打卡 button opens this stop's punch sheet (same as the arrival island).
+            .onChange(of: currentStop?.id, initial: true) { _, id in
+                if let id {
+                    QuestLiveActivityCenter.shared.setCheckInHandler { onPunch(id) }
+                } else {
+                    QuestLiveActivityCenter.shared.setCheckInHandler(nil)
+                }
             }
             // Native r2 M4: entering the 50 m highlight pops an arrival island whose action opens the same punch sheet.
             .onChange(of: inHighlight) { old, new in
@@ -148,7 +178,7 @@ extension EnvironmentValues {
                                 .tag(stop.id)
                         } else {
                             Marker(stopTitle(stop), monogram: Text(verbatim: String(stop.order)), coordinate: coordinate(point))
-                                .tint(stop.state == .current ? Color.accentColor : Color.gray)
+                                .tint(stop.state == .current ? CYColor.brand : Color.gray)
                                 .tag(stop.id)
                         }
                     }
@@ -158,7 +188,12 @@ extension EnvironmentValues {
                 // Before the start: the 300 m start lock. During the run: the 50 m highlight.
                 MapCircle(center: coordinate(point),
                           radius: model.clock.phase == .idle ? PlayArrivalPolicy.startRadiusMeters : PlayArrivalPolicy.stationHighlightMeters)
-                    .foregroundStyle(Color.accentColor.opacity(0.15))
+                    .foregroundStyle(CYColor.brand.opacity(0.15))
+            }
+            // MP `trail-polyline={{fmTrail}}` (index.wxml:237): the player's own walked path.
+            if location.walkedPath.count > 1 {
+                MapPolyline(coordinates: location.walkedPath.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+                    .stroke(Color.secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             if NativeR2Flags.motion {
                 ForEach(teammates) { team in
@@ -174,38 +209,77 @@ extension EnvironmentValues {
                     Annotation(team.name, coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)) {
                         Text(verbatim: teammateInitial(team))
                             .font(.caption.bold())
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(Color(uiColor: .tertiarySystemFill)))
+                            .minimumScaleFactor(0.6)
+                            .frame(width: min(teammateMarkerSize, 44), height: min(teammateMarkerSize, 44))
+                            .background(Circle().fill(.regularMaterial))
+                            .accessibilityLabel(Text(verbatim: team.name))
                             .accessibilityIdentifier("nativeR2.city.teammate.\(team.id)")
                     }
                 }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        // MP `_applyMapLook` (pages/play/utils/play-look.js:43-53): paper → light paper map, 2077 → a muted dark map,
+        // black → the dark map. MapKit's dark appearance is the native black base map.
+        .mapStyle(CYThemeLook.mapKind(for: look) == .black
+                  ? .standard(pointsOfInterest: .excludingAll)
+                  : .standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, CYThemeLook.mapKind(for: look) == .paper ? .light : .dark)
+        // fix-r11 N-r11-2 / comp-r1 C6: no locate-me control, as in the MP (subpackageRoam/session/index.wxml:27,
+        // components/cy/route-thumb/index.wxml:6 `show-location="{{false}}"`; only 开启定位 when location is off).
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapPitchToggle()
         }
         .onAppear { fitCamera() }
+        // mp-journey r3 (sweep 19:15): the route usually lands after the map appears; fit then, never the world view.
+        .onChange(of: route?.mappedStops.compactMap(\.coordinate).count ?? 0) { _, _ in fitCamera() }
+        .onChange(of: location.fix != nil) { _, _ in fitCamera() }
+        .onChange(of: model.snapshot == nil) { _, _ in fitCamera() }
         .onChange(of: selectedStop) { _, id in
             guard let id else { return }
             selectedStop = nil
             onPunch(id)
         }
         .task(id: route?.segments.count ?? 0) { await draw.run(reduceMotion: reduceMotion) }
+        // MP `_flushTrail`: each poll moves the camera to the followed team's newest point.
+        .onChange(of: teammates) { _, teams in
+            guard let id = followedTeamID else { return }
+            if let team = teams.first(where: { $0.id == id }) { centre(on: team) } else { followedTeamID = nil }
+        }
         .accessibilityIdentifier("nativeR2.city.map")
     }
 
+    /// MP `onTeamRailTap`: centre on the team's last point; the same team again stops following.
+    private func follow(_ team: TeamTrailTeam) {
+        if followedTeamID == team.id { followedTeamID = nil; return }
+        followedTeamID = team.id
+        centre(on: team)
+    }
+    private func centre(on team: TeamTrailTeam) {
+        guard let last = team.points.last else { return }
+        let center = CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)
+        guard CYMapRegion.isValid(center) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+            camera = .region(CYMapRegion.region(center: center, span: 0.01))
+        }
+    }
+
     private func fitCamera() {
-        guard camera == .automatic, let route else { return }
+        guard !cameraFitted, let route else { return }
         let points = route.mappedStops.compactMap(\.coordinate).map { coordinate($0) }
-        guard !points.isEmpty else { return }
-        camera = .region(CYMapRegion.boundingRegion(coordinates: points))
+        if !points.isEmpty {
+            cameraFitted = true
+            camera = .region(CYMapRegion.boundingRegion(coordinates: points))
+        } else if let fix = location.fix {
+            let center = CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)
+            guard CYMapRegion.isValid(center) else { return }
+            cameraFitted = true
+            camera = .region(CYMapRegion.region(center: center, span: 0.015))
+        }
     }
 
     private func segmentStyle(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> AnyShapeStyle {
-        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.accentColor)
+        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(CYColor.brand)
     }
     /// Done and current legs are solid; legs further ahead are dashed (Maps' "later" style).
     private func segmentDash(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> [CGFloat] {
@@ -242,31 +316,53 @@ extension EnvironmentValues {
                 HStack(spacing: 12) {
                     Image(systemName: bannerSymbol)
                         .font(.title2)
-                        .foregroundStyle(inHighlight ? Color.green : Color.accentColor)
+                        .foregroundStyle(inHighlight ? Color.green : CYColor.brand)
                         .nativeR2SymbolReplace()
                         .nativeR2Bounce(inHighlight)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
+                        if model.clock.phase == .paused { CityOrientationPausedTag() }
                         if inHighlight {
                             Text("nativeR2.city.banner.arrived").font(.headline)
                         } else if location.access == .denied {
                             Text("nativeR2.city.banner.locationOff").font(.headline)
-                        } else {
-                            Text(verbatim: CityOrientationFormat.distance(currentDistance))
+                        } else if let meters = currentDistance {
+                            Text(verbatim: CityOrientationFormat.distance(meters, locale: locale))
                                 .font(.title2.bold())
                                 .monospacedDigit()
-                                .nativeR2RollingNumber(currentDistance ?? 0)
+                                .nativeR2RollingNumber(meters)
+                        } else {
+                            // mp-journey r3 (16:37 sweep): no fix yet (or a paused run without coordinates). MP draws the
+                            // navtop only with a real remaining distance, so the banner leads with the stop name, never "—".
+                            Text(verbatim: stopTitle(stop))
+                                .font(.title2.bold())
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text("nativeR2.city.banner.to \(stop.order) \(stopTitle(stop))")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        if currentDistance == nil, !inHighlight, location.access != .denied {
+                            Text("u10.template.stopNo \(stop.order)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            // MP index.wxml:665 (`.navtop` title line): the target name only.
+                            Text(verbatim: stopTitle(stop))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        // MP index.wxml:600-604: 公里 · 预计 · 到达, estimated at walking pace.
+                        if !inHighlight, location.access != .denied {
+                            CityOrientationETAText(meters: currentDistance)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -275,6 +371,7 @@ extension EnvironmentValues {
         }
     }
     private var bannerSymbol: String {
+        if model.clock.phase == .paused { return "pause.circle" }
         if inHighlight { return "checkmark.circle.fill" }
         if location.access == .denied { return "location.slash" }
         return "figure.walk"
@@ -282,22 +379,64 @@ extension EnvironmentValues {
 
     private var controls: some View {
         HStack(spacing: 8) {
+            // Design pass roam (P6): the other teams on this route sit next to the map controls.
+            if !teammates.isEmpty {
+                // MP `.team-rail` (index.wxml:234-240, `onTeamRailTap` index.js:5925): pick a team and the map follows
+                // it; pick it again to stop.
+                Menu {
+                    ForEach(teammates.filter { !$0.points.isEmpty }) { team in
+                        Button {
+                            follow(team)
+                        } label: {
+                            if followedTeamID == team.id {
+                                Label("nativeR2.city.unfollow \(team.name)", systemImage: "location.slash")
+                            } else {
+                                Label("nativeR2.city.follow \(team.name)", systemImage: "location")
+                            }
+                        }
+                    }
+                } label: {
+                    CityOrientationTeamStack(teams: teammates)
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nativeR2.city.teamFollow")
+            }
             Spacer(minLength: 0)
+            // MP pages/roam/index.wxml:150: the only location control is 开启定位, shown while location is off.
+            if location.access == .denied {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: { Label("nativeR2.city.enableLocation", systemImage: "location.slash") }
+                    .accessibilityIdentifier("nativeR2.city.enableLocation")
+                    .modifier(CityMapControlMaterial())
+            }
             channel()
             if let onOpenRoute {
                 Button(action: onOpenRoute) { Label("playRoute.open", systemImage: "map") }
                     .accessibilityIdentifier("playRoute.open")
+                    .modifier(CityMapControlMaterial())
             }
             if let onEnd, model.clock.phase != .ended {
                 Button(action: onEnd) { Label("playx.run.end", systemImage: "flag.checkered") }
                     .disabled(!model.canManageRun)
                     .accessibilityIdentifier("playx.run.end")
+                    .modifier(CityMapControlMaterial())
             }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .controlSize(.large)
+        .tint(.primary)
+    }
+}
+
+/// ADA 1128 (d2-play): the map buttons were pale accent circles on the light map. Each one now sits on the system
+/// material with a primary glyph, the same look in light and dark.
+private struct CityMapControlMaterial: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(.regularMaterial, in: Circle())
     }
 }
 
@@ -305,7 +444,20 @@ extension EnvironmentValues {
 @MainActor struct CityOrientationRunMetricsRow<Trailing: View>: View {
     @Bindable var model: PlayExperienceCoordinator
     let walkedMeters: Double
+    /// design-r2-play P1: metres to the current stop; before any walking the distance cell leads with it.
+    var nextStopMeters: Double? = nil
+    /// P50: under the 已暂停 panel title the row sits closer to it.
+    var topPadding: CGFloat = 20
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.locale) private var locale
+    /// Paused dims the stat values only; captions keep `.secondary` contrast (ADA 1128) and the primary (Continue) keeps
+    /// full strength (P3).
+    private var statsOpacity: Double { model.clock.phase == .paused ? 0.6 : 1 }
+    /// mp-journey r3 (ADA 1128 `rep3-task-play`: "00:00" beside "1/3" at Stop 2 read as a contradiction): before the run
+    /// starts the MP idle readouts carry no time (play/index.wxml 未开始: 章节数 / 游戏数 / 路程), so the clock cell appears
+    /// once the clock runs or a paused run is restored; distance and points stay.
+    private var showsClock: Bool { model.clock.phase != .idle }
+    private var leadsWithNextStop: Bool { walkedMeters <= 0 && nextStopMeters != nil }
 
     private var doneCount: Int {
         guard let snapshot = model.snapshot else { return 0 }
@@ -322,7 +474,7 @@ extension EnvironmentValues {
         // values never truncate or overflow the peek.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 16) {
-                clockCell
+                if showsClock { clockCell }
                 distanceCell
                 pointsCell
                 Spacer(minLength: 0)
@@ -331,7 +483,7 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 12) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
-                        clockCell
+                        if showsClock { clockCell }
                         distanceCell
                     }
                     GridRow {
@@ -341,15 +493,14 @@ extension EnvironmentValues {
                 trailing()
             }
             VStack(alignment: .leading, spacing: 12) {
-                clockCell
+                if showsClock { clockCell }
                 distanceCell
                 pointsCell
                 trailing()
             }
         }
-        .opacity(model.clock.phase == .paused ? 0.6 : 1)
         .padding(.horizontal)
-        .padding(.top, 20)
+        .padding(.top, topPadding)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nativeR2.city.metrics")
@@ -364,27 +515,75 @@ extension EnvironmentValues {
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("playx.run.clock")
             }
-            Text(model.clock.phase == .paused ? "nativeR2.city.paused" : "nativeR2.city.metric.time")
+            .opacity(statsOpacity)
+            // P50: the panel title says 已暂停 while paused, so the caption stays 用时 (no 已暂停 … 已暂停).
+            Text("nativeR2.city.metric.time")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .fixedSize()
     }
     private var distanceCell: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: walkedMeters > 0 ? CityOrientationFormat.distance(walkedMeters) : "—")
+            Text(verbatim: CityOrientationFormat.distance(walkedMeters > 0 ? walkedMeters : (nextStopMeters ?? 0), locale: locale))
                 .font(.title2.bold().monospacedDigit())
-                .nativeR2RollingNumber(walkedMeters)
-            Text("nativeR2.city.metric.distance").font(.caption).foregroundStyle(.secondary)
+                .nativeR2RollingNumber(walkedMeters > 0 ? walkedMeters : (nextStopMeters ?? 0))
+                .opacity(statsOpacity)
+            Text(leadsWithNextStop ? "designR2Play.city.metric.toNext" : "nativeR2.city.metric.distance")
+                .font(.caption).foregroundStyle(.secondary)
         }
         .fixedSize()
     }
     private var pointsCell: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: points).font(.title2.bold().monospacedDigit())
+            Text(verbatim: points).font(.title2.bold().monospacedDigit()).accessibilityLabel(CYFractionSpeech.label(points))
                 .nativeR2RollingNumber(Double(doneCount))
+                .opacity(statsOpacity)
             Text("nativeR2.city.metric.points").font(.caption).foregroundStyle(.secondary)
         }
         .fixedSize()
+    }
+}
+
+/// P50 (sweep 23:40 / 02:15 P3, `d2-play` paused run): a paused run changes the panel header itself, not just the icon
+/// (Strava "Stopped"). 已暂停 is the panel title and 结束 sits beside it, so Resume (the metrics row's primary) and End
+/// read as the two clear choices. End opens the same confirmation as the map's flag button.
+@MainActor struct CityOrientationPausedPanelHeader: View {
+    let canEnd: Bool
+    var onEnd: (() -> Void)?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                title
+                Spacer(minLength: 8)
+                endButton
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                title
+                endButton
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 20)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nativeR2.city.pausedHeader")
+    }
+
+    private var title: some View {
+        Label("nativeR2.city.paused", systemImage: "pause.circle.fill")
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var endButton: some View {
+        if let onEnd {
+            Button(role: .destructive, action: onEnd) {
+                Label("playx.run.end", systemImage: "flag.checkered")
+            }
+            .buttonStyle(.bordered)
+            .disabled(!canEnd)
+            .accessibilityIdentifier("playx.run.end.panel")
+        }
     }
 }
 
@@ -395,11 +594,21 @@ extension EnvironmentValues {
     let distance: Double?
     let onPunch: () -> Void
     let onHint: () -> Void
+    /// MP 「导航过去」 (`index.wxml:255`, `openNextStopNav` → `wx.openLocation`): the reviewed external-maps seam. Nil hides it.
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
         Section("nativeR2.city.next") {
             Button(action: onPunch) {
                 LabeledContent {
-                    Text(verbatim: CityOrientationFormat.distance(distance)).monospacedDigit()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: CityOrientationFormat.distance(distance, locale: locale))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: distance ?? 0))
+                        CityOrientationETAText(meters: distance)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 } label: {
                     Text(verbatim: node.name ?? "#\(node.id)")
                     Text(LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue))
@@ -415,9 +624,49 @@ extension EnvironmentValues {
                 Label { Text(verbatim: reason) } icon: { Image(systemName: "lock") }
                     .foregroundStyle(.secondary)
             }
+            if let makeExternalMaps {
+                let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
+                                                         latitude: node.latitude, longitude: node.longitude)
+                if destination.hasCoordinates {
+                    CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)
+                }
+            }
             Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
                 .accessibilityIdentifier("playHUD.hint")
         }
+    }
+}
+
+/// MP 「导航过去」 (`index.wxml:255`): hands the next stop to a map app (Apple Maps through MapKit, or an installed AMap /
+/// Baidu Maps), after the same review dialog as every other external-maps hand-off. Gated like `PlatformExternalMapHost`.
+@MainActor struct CityOrientationNavigateRow: View {
+    let destination: PlatformMapDestination
+    let makeModel: @MainActor () -> PlatformExternalMaps
+    @State private var model: PlatformExternalMaps?
+    @State private var review = false
+    var body: some View {
+        Button { review = true } label: {
+            Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+        }
+        .disabled(model == nil || model?.state == .gated || model?.state == .opening)
+        .accessibilityIdentifier("nativeR2.city.navigate")
+        .confirmationDialog(PlatformMapApp.reviewTitle(model?.apps ?? []), isPresented: $review, titleVisibility: .visible) {
+            if let model {
+                ForEach(model.apps, id: \.self) { app in
+                    Button(PlatformMapApp.label(app, among: model.apps)) {
+                        let selected = destination
+                        Task { await model.openReviewedDestination(selected, in: app) }
+                    }
+                }
+            }
+            Button("platform.cancel", role: .cancel) {}
+        } message: { Text(verbatim: destination.copyText) }
+        .onAppear {
+            if model == nil { model = makeModel() }
+            model?.select(destination)
+        }
+        .onChange(of: destination) { _, next in review = false; model?.select(next) }
+        .onDisappear { review = false; model?.invalidate(); model = nil }
     }
 }
 
@@ -428,16 +677,62 @@ extension EnvironmentValues {
     /// Nil shows read-only rows (finish summary).
     var onOpen: ((Int) -> Void)? = nil
     @Environment(\.locale) private var locale
+    /// Design pass roam (P4): the live run folds punched stops into 已完成 (n); the past stays one tap away.
+    @State private var showsDone = false
+
+    private var doneStops: [PlayRouteMapPresentation.Stop] { route.stops.filter { $0.state == .completed } }
+    private var openStops: [PlayRouteMapPresentation.Stop] { route.stops.filter { $0.state != .completed } }
+
     var body: some View {
-        Section("nativeR2.city.legs") {
-            ForEach(route.stops) { stop in
-                if let onOpen {
-                    Button { onOpen(stop.id) } label: { row(stop).foregroundStyle(.primary) }
-                        .accessibilityIdentifier("playx.node.\(stop.id)")
-                } else {
-                    row(stop).accessibilityIdentifier("nativeR2.city.leg.\(stop.id)")
+        Section {
+            if onOpen != nil {
+                ForEach(openStops) { stop in stopRow(stop) }
+                if !doneStops.isEmpty {
+                    DisclosureGroup(isExpanded: $showsDone) {
+                        ForEach(doneStops) { stop in stopRow(stop) }
+                    } label: {
+                        Label {
+                            Text("design.roam.doneSection \(doneStops.count)")
+                        } icon: {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green)
+                        }
+                    }
+                    .accessibilityIdentifier("nativeR2.city.legs.done")
                 }
+            } else {
+                ForEach(route.stops) { stop in stopRow(stop) }
             }
+        } header: {
+            header
+        }
+    }
+
+    /// Steps header: 打卡点 · N / M with a small progress ring ("2 of 5", R-steps).
+    private var header: some View {
+        HStack(spacing: CYSpacing.sm) {
+            Text("nativeR2.city.legs")
+            Spacer(minLength: CYSpacing.sm)
+            if !route.stops.isEmpty {
+                Text("design.roam.stepsProgress \(doneStops.count) \(route.stops.count)")
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(doneStops.count)))
+                CYRing(progress: Double(doneStops.count) / Double(route.stops.count),
+                       label: "design.roam.stepsRing", tint: Color.green, diameter: 18, lineWidth: 3) {
+                    EmptyView()
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func stopRow(_ stop: PlayRouteMapPresentation.Stop) -> some View {
+        if let onOpen {
+            Button { onOpen(stop.id) } label: { row(stop).foregroundStyle(.primary) }
+                .accessibilityIdentifier("playx.node.\(stop.id)")
+        } else {
+            row(stop).accessibilityIdentifier("nativeR2.city.leg.\(stop.id)")
         }
     }
     private func row(_ stop: PlayRouteMapPresentation.Stop) -> some View {
@@ -448,7 +743,7 @@ extension EnvironmentValues {
                 Text(verbatim: "\(stop.order) · " + name(stop))
             } icon: {
                 Image(systemName: stop.state.symbol)
-                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? CYColor.brand : Color.secondary)
             }
         }
     }
@@ -462,14 +757,12 @@ extension EnvironmentValues {
 /// S9 large detent: teams sharing their route on this activity (Find My people rows).
 struct CityOrientationTeammatesSection: View {
     let teams: [TeamTrailTeam]
+    /// Control points on the route; 0 shows the count only (comp-r1 C6 team progress).
+    var total: Int = 0
     var body: some View {
         Section {
             ForEach(teams) { team in
-                LabeledContent {
-                    if team.done > 0 { Text("playerGap.trail.done \(team.done)") }
-                } label: {
-                    Label { Text(verbatim: team.name) } icon: { Image(systemName: "person.crop.circle") }
-                }
+                CityOrientationTeamProgressRow(team: team, total: total)
             }
         } header: {
             Text("nativeR2.city.teammates")
@@ -477,5 +770,65 @@ struct CityOrientationTeammatesSection: View {
             if teams.isEmpty { Text("nativeR2.city.teammates.none") }
         }
         .accessibilityIdentifier("nativeR2.city.teammates")
+    }
+}
+
+/// Design pass roam (P6 other people are present): up to three team initials in their trail colours and
+/// "N 队在路上". One VoiceOver element. Reads the same `TeamTrailSection` poll as the map; sends nothing.
+struct CityOrientationTeamStack: View {
+    let teams: [TeamTrailTeam]
+    @ScaledMetric(relativeTo: .caption) private var faceSize: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        HStack(spacing: CYSpacing.xs) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: -8) {
+                    ForEach(teams.prefix(3)) { team in
+                        Text(verbatim: initial(team))
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: min(faceSize, 36), height: min(faceSize, 36))
+                            .background(Circle().fill(NativeR2RoutePath.teamColor(team.colorIndex)))
+                            .overlay(Circle().stroke(.background, lineWidth: 2))
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            Text("design.roam.teamsOnRoute \(teams.count)")
+                .font(.footnote.weight(.semibold))
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, CYSpacing.sm)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("nativeR2.city.teamStack")
+    }
+    private func initial(_ team: TeamTrailTeam) -> String {
+        if !team.initial.isEmpty { return team.initial }
+        return team.name.trimmingCharacters(in: .whitespaces).first.map(String.init) ?? "·"
+    }
+}
+
+/// mp-journey r3 (sweep 18:30, P42): MapKit paints a bare beige plane until its first tiles arrive. The run map keeps
+/// the cartographic skeleton over it for that moment, then fades it out (no fade with Reduce Motion), so stop 1 never
+/// opens on an empty panel. Decorative: hidden from VoiceOver and never takes a touch.
+private struct CityOrientationMapSkeleton: ViewModifier {
+    @State private var tilesShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                CYMapPlaceholder(fog: false)
+                    .opacity(tilesShown ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .task {
+                try? await Task.sleep(for: .milliseconds(1400))
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { tilesShown = true }
+            }
     }
 }

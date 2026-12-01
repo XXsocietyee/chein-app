@@ -36,6 +36,9 @@ import UIKit
     @State private var work: Task<Void, Never>?
     @State private var localDraft = RoamCityStampDraft()
     @State private var createdStampTarget: RoamCreatedStampTarget?
+    /// SCAM-r11-1: the stamp the P3 route already opened in the album, and the 已入册 toast.
+    @State private var autoOpenedStampID: Int?
+    @State private var filedToast: LocalizedStringKey?
     /// subpackageP3/pages/stamp-camera page contract: create and exchange stay hidden while their
     /// capability switches are off; the album list path exists only with an album reader.
     private var pageContract: StampCameraPageContract { StampCameraPageContract(hasAlbumReader: album != nil) }
@@ -60,8 +63,6 @@ import UIKit
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }.frame(minHeight: 44).accessibilityIdentifier("media.stamp.openSettings")
                             .accessibilityLabel(Text("roam.poi.location.openSettings"))
-                            .accessibilityValue(Text("media.stamp.cameraDenied.title"))
-                            .accessibilityHint(Text("media.stamp.cameraDenied.message"))
                     }.accessibilityIdentifier("media.stamp.cameraDenied")
                 } else if cameraIssue {
                     Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
@@ -130,9 +131,10 @@ import UIKit
                     if case .created = coordinator.phase {
                         RoamStampCreatedMark()
                     }
-                    if case .created(let stampID) = coordinator.phase, let exchange, pageContract.showsExchange { exchangeRows(stampID: stampID, exchange: exchange) }
+                    // MP P3 stamp-camera has no exchange after 存入集邮册; only the citystamp route exchanges.
+                    if showsCaption, case .created(let stampID) = coordinator.phase, let exchange, pageContract.showsExchange { exchangeRows(stampID: stampID, exchange: exchange) }
                     if case .created = coordinator.phase, let album {
-                        CYPillButton("roam.createdStamp.open", style: exchange == nil ? .primary : .secondary, systemImage: "rectangle.stack") {
+                        CYPillButton("roam.createdStamp.open", style: (showsCaption && exchange != nil) ? .secondary : .primary, systemImage: "rectangle.stack") {
                             guard createdStampTarget == nil else { return }
                             createdStampTarget = RoamCreatedStampTarget(phase: coordinator.phase, origin: coordinator.scope, reader: album.reader)
                         }
@@ -167,10 +169,14 @@ import UIKit
             .themeDomain(.player)
             // A stamp that has just been created plays the stamp press once (deduped per stamp id by the queue).
             .onChange(of: revision) { _, _ in celebrateCreatedStamp() }
+            // SCAM-r11-1: on the P3 camera route (no exchange step) a created stamp says 已入册 and opens the album
+            // after 600 ms (MP subpackageP3/pages/stamp-camera/index/index.js:376-388, redirectTo stamp-album).
+            .task(id: revision) { await openAlbumAfterCreate() }
+            .cyToast(message: $filedToast)
             .navigationDestination(item: $createdStampTarget) { target in
                 if let album, target.isCurrent(reader: album.reader) {
                     RoamCreatedStampView(target: target, album: album)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.createdStamp.changed") }
+                } else { RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed")) }
             }
             .cySheet(isPresented: $showingPriming, onDismiss: {
                 if primingAllowed { primingAllowed = false; requestCamera(primed: true) }
@@ -213,8 +219,7 @@ import UIKit
         case .done(let receipt):
             RoamStampSlipView(slip: RoamStampSlip(receipt), place: Text("roamSub.w208.stamp.defaultPlace"), openedAt: exchangeStarted)
         case .working:
-            CYSkeleton()
-                .accessibilityLabel(Text("roam.stamp.exchange.working"))
+            CYSkeleton(label: "roam.stamp.exchange.working")
         case .idle, .failed:
             if exchangePhase == .failed {
                 Label("roam.stamp.exchange.failed", systemImage: "exclamationmark.triangle").cyText(.bodyCompact).foregroundStyle(palette.danger)
@@ -244,7 +249,9 @@ import UIKit
                 Spacer(minLength: 8)
                 // Measured UTF-16 length from StampCameraPageReady; an over-limit caption still shows its real count.
                 let units = StampCameraPageReady.captionUnits(captionText)
-                Text(verbatim: "\(units.phase == .ready ? units.text : String(captionText.utf16.count))/30").cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                let used: String = units.phase == .ready ? units.text : String(captionText.utf16.count)
+                Text(verbatim: "\(used)/30").cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("a11y.value.ofTotalText \(used) \(String(30))"))
                     .accessibilityIdentifier("media.stamp.caption.remaining")
             }
         }.accessibilityIdentifier("media.stamp.caption.section")
@@ -289,6 +296,16 @@ import UIKit
             catch { exchangePhase = .failed }
         }
     }
+    private func openAlbumAfterCreate() async {
+        guard exchange == nil, let album, let coordinator, case .created(let stampID) = coordinator.phase,
+              autoOpenedStampID != stampID, createdStampTarget == nil else { return }
+        autoOpenedStampID = stampID
+        filedToast = "roam.createdStamp.filed"
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        guard !Task.isCancelled, createdStampTarget == nil, case .created(stampID) = coordinator.phase else { return }
+        createdStampTarget = RoamCreatedStampTarget(phase: coordinator.phase, origin: coordinator.scope, reader: album.reader)
+    }
+
     private func run(_ action: @escaping @MainActor () async -> Void) { work?.cancel(); work = Task { await action(); revision += 1 } }
     private func phaseTone(_ phase: RoamStampCaptureCoordinator.Phase) -> CYStatusTone {
         switch phase {
@@ -310,9 +327,10 @@ import UIKit
         case .unavailable: return "unavailable"
         case .failed:
             // RSTAMP-4: name the step that failed (upload / save); the exchange step has its own line below.
+            // G1-collect: the P3 stamp-camera route (no caption) uses its own MP copy (stamp-camera index.js:375, 407).
             switch coordinator?.failedStep {
-            case .upload?: return "failed.upload"
-            case .create?: return "failed.create"
+            case .upload?: return showsCaption ? "failed.upload" : "p3.failed.upload"
+            case .create?: return showsCaption ? "failed.create" : "p3.failed.create"
             case nil: return "failed"
             }
         }
@@ -353,13 +371,16 @@ import UIKit
 /// Stamp created: the scan-success mark completes with orbit dots; VoiceOver hears the result once.
 @MainActor private struct RoamStampCreatedMark: View {
     @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        ZStack {
-            CYScanMark(kind: .success, size: 72)
-            CYOrbitDots(fire: landed)
-        }
-        .frame(maxWidth: .infinity, minHeight: 96)
-        .cyHaptic(.success, trigger: landed) { _, new in new }
+        // N-RSTAMP (r10): an SF Symbol with the system bounce effect instead of the drawn mark + orbit dots
+        // (MP subpackageP3/stamp-camera created state).
+        Image(systemName: "checkmark.seal.fill")
+            .font(.largeTitle).imageScale(.large)
+            .foregroundStyle(.green)
+            .symbolEffect(.bounce, value: reduceMotion ? false : landed)
+            .frame(maxWidth: .infinity, minHeight: 96)
+        .cyHaptic(.success, trigger: landed, where: CYHapticTransition.isOn)
         .task {
             try? await Task.sleep(for: .milliseconds(350))
             landed = true

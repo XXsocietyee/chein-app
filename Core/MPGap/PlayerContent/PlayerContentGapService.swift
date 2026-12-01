@@ -140,24 +140,36 @@ public final class PlayerContentGapService {
         return await send(req)
     }
 
-    /// `PC-B-4-4`: `GET /api/topic/pricing/sale-status?topicId=`
-    public func fetchTopicPricingSaleStatus(topicID: Int) async -> PlayerGapReply {
+    /// `PC-B-4-4`: `GET /api/topic/pricing/sale-status?topicId=&scope=`
+    /// MP `pages/topic/pricing/index.js:333` sends `scope` (MERCHANT) so staff resolve to the store owner.
+    public func fetchTopicPricingSaleStatus(topicID: Int, scope: String? = nil) async -> PlayerGapReply {
+        var query = ["topicId": String(topicID)]
+        if let scope = Self.pricingScope(scope) { query["scope"] = scope }
         guard let req = try? makeRequest(
             "api/topic/pricing/sale-status",
             method: "GET",
-            query: ["topicId": String(topicID)]
+            query: query
         ) else { return .unauthorized }
         return await send(req)
     }
 
-    /// `PC-B-4-4`: `GET /api/topic/pricing/settlement-pending?topicId=`
-    public func fetchTopicPricingSettlementPending(topicID: Int) async -> PlayerGapReply {
+    /// `PC-B-4-4`: `GET /api/topic/pricing/settlement-pending?scope=&topicId=`
+    /// MP `pages/topic/pricing/index.js:354`; without `scope` the server lists the staff member's own rows.
+    public func fetchTopicPricingSettlementPending(topicID: Int, scope: String? = nil) async -> PlayerGapReply {
+        var query = ["topicId": String(topicID)]
+        if let scope = Self.pricingScope(scope) { query["scope"] = scope }
         guard let req = try? makeRequest(
             "api/topic/pricing/settlement-pending",
             method: "GET",
-            query: ["topicId": String(topicID)]
+            query: query
         ) else { return .unauthorized }
         return await send(req)
+    }
+
+    /// Only the MP's `MERCHANT` scope is forwarded; blank or unknown values are dropped like `scope || undefined`.
+    static func pricingScope(_ raw: String?) -> String? {
+        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), value == "MERCHANT" else { return nil }
+        return value
     }
 
     /// `pages/topic/index/index.js`: `POST /api/orient/safety/check` JSON `{topicId}`.
@@ -176,7 +188,8 @@ public final class PlayerContentGapService {
             let raw = (try? JSONDecoder().decode(PlayWireValue.self, from: data)) ?? .null
             let code = raw["code"].text ?? raw["code"].tolerantInteger.map(String.init)
             let decision = PlayerOrientSafetyDecision.decide(
-                code: code, errorCode: raw["errorCode"].text, allowed: raw["data"]["allowed"].bool)
+                code: code, errorCode: raw["errorCode"].text, allowed: raw["data"]["allowed"].bool,
+                serverMessage: raw["msg"].text)
             return OrientSafetyCheck(reply: reply, decision: decision)
         } catch {
             return OrientSafetyCheck(reply: .unknown, decision: .retry(PlayerOrientSafetyDecision.retryLine))
@@ -202,9 +215,9 @@ public enum PlayerOrientSafetyDecision: Equatable, Sendable {
     case retry(String)
     public static let refusedLine = "按平台规则，现在不能开始这个主题。"
     public static let retryLine = "网络异常，请重试"
-    public static func decide(code: String?, errorCode: String?, allowed: Bool?) -> PlayerOrientSafetyDecision {
+    public static func decide(code: String?, errorCode: String?, allowed: Bool?, serverMessage: String? = nil) -> PlayerOrientSafetyDecision {
         if errorCode == "ORIENT_DISABLED" || errorCode == "ORIENT_NOT_ORIENTEERING" { return .proceed }
-        if code != "200" || allowed == nil { return .retry(retryLine) }
+        if code != "200" || allowed == nil { return .retry(PlayerGapReply.sentence(serverMessage) ?? retryLine) }
         if allowed != true { return .refused(refusedLine) }
         return .proceed
     }

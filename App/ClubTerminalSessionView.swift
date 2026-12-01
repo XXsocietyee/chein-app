@@ -258,23 +258,31 @@ extension EnvironmentValues {
     let coordinator: ClubGovernanceCoordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var shownSettlement: ClubTerminalSessionFlow.Settlement?
     var body: some View {
         List {
             if flow.loading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("club.terminal.loading"))
+                CYSkeleton(variant: .row, label: "club.terminal.loading")
+                    .listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
-                ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
+                ContentUnavailableView {
+                    Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
+                } actions: { CYStateActions {
+                    Button { Task { await flow.load() } } label: { Text("action.retry") }
+                        .buttonStyle(.bordered)
+                        .disabled(flow.loading)
+                        .accessibilityIdentifier("club.terminal.retry")
+                } }
+                .listRowBackground(Color.clear)
             }
             if !flow.isCurrent {
-                ContentUnavailableView("club.terminal.changed", systemImage: "arrow.triangle.2.circlepath")
+                RouteUnavailableState(identifier: "club.terminal.changed", title: Text("club.terminal.changed")).listRowBackground(Color.clear)
             }
             if flow.isCurrent {
                 if flow.activities.isEmpty, !flow.loading {
-                    ContentUnavailableView("club.terminal.empty", systemImage: "flag.checkered")
+                    ContentUnavailableView("club.terminal.empty", systemImage: "flag.checkered").listRowBackground(Color.clear)
                 }
                 if !flow.activities.isEmpty {
                     Section {
@@ -291,7 +299,8 @@ extension EnvironmentValues {
                 Section {
                     if let projection = flow.projection {
                         Label {
-                            Text(verbatim: projection.status)
+                            // MP director statusText: show the session label (已结束 / 已取消 …), never the raw code.
+                            Text(LocalizedStringKey(ClubGovernanceReadView.sessionStatusKey(projection.status)))
                         } icon: {
                             Image(systemName: statusSymbol(projection.status))
                                 .foregroundStyle(statusColor(projection.status))
@@ -344,7 +353,8 @@ extension EnvironmentValues {
         return name.isEmpty ? "#\(activity.id)" : name
     }
     private func activityDate(_ activity: ClubTerminalActivity) -> String {
-        activity.startDate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let raw = activity.startDate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? raw : LocaleDisplay.civil(raw, locale: locale)
     }
     private func activityRow(_ activity: ClubTerminalActivity) -> some View {
         let date = activityDate(activity)
@@ -378,14 +388,14 @@ extension EnvironmentValues {
         return label
     }
     private func statusColor(_ status: String) -> Color {
-        switch status {
+        switch status.uppercased() {
         case "FINISHED": return .green
         case "CANCELLED": return .orange
         default: return .secondary
         }
     }
     private func statusSymbol(_ status: String) -> String {
-        switch status {
+        switch status.uppercased() {
         case "FINISHED": return "checkmark.circle.fill"
         case "CANCELLED": return "xmark.circle.fill"
         default: return "circle"

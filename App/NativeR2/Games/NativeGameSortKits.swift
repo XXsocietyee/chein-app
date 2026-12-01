@@ -13,7 +13,26 @@ extension PlayKitScreen {
     /// The draft order; a new item list from the server replaces it.
     var nativeSortIDs: [String] {
         let ids = nativeItems.map(\.id)
-        return nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) ? nativeOrder : ids
+        if nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) { return nativeOrder }
+        // MP `playkit-sort`: a passed round reopens in the server's last submitted order (`lastOrder`), not the shuffle.
+        if raw["passed"].bool == true {
+            let last = (raw["lastOrder"].array ?? []).compactMap(\.text)
+            if last.count == ids.count && Set(last) == Set(ids) { return last }
+        }
+        return ids
+    }
+
+    /// MP `onTapRow`: tap one row to pick it, tap another to swap the two, tap the same row again to cancel.
+    /// Sort reuses `nativeIndex` (bingo / estimate own it on their own kinds) as the picked row.
+    func nativeSortTap(_ index: Int) {
+        guard enabled, !nativeReasoningPassed, nativeSortIDs.indices.contains(index) else { return }
+        guard let picked = nativeIndex, nativeSortIDs.indices.contains(picked) else { nativeIndex = index; return }
+        nativeIndex = nil
+        guard picked != index else { return }
+        var next = nativeSortIDs
+        next.swapAt(picked, index)
+        nativeOrder = next
+        nativeReasoningEdited()
     }
 
     /// Only pairs between items the server currently sends; stale picks drop out.
@@ -24,6 +43,12 @@ extension PlayKitScreen {
         }
         let items = Set(nativeItems.map(\.id)), bins = Set(nativeBins.map(\.id))
         return nativePlacement.filter { items.contains($0.key) && bins.contains($0.value) }
+    }
+
+    /// MP sort / match / classify / compare have no title: their `prompt` is the big heading (`so__prompt`, `ma__prompt`,
+    /// `cf__prompt`: --cy-type-sheet-title, weight 800), not a secondary line under one.
+    var nativePromptIsHeading: Bool {
+        projection.title.isEmpty && [PlayKitScreenKind.sort, .match, .classify, .compare].contains(kind)
     }
 
     var nativeReasoningAction: String { kind == .sort ? "SUBMIT_SORT" : kind == .match ? "SUBMIT_MATCH" : "SUBMIT_CLASSIFY" }
@@ -50,51 +75,117 @@ extension PlayKitScreen {
         dirty = true
     }
 
+    /// MP sort / match / classify show no attempt rows (MP feeds sort no max-tries, so no HUD 还能错 pill) and no how-to line;
+    /// the judged outcome is one feedback line in place, overall only (the server never says which row is off).
     @ViewBuilder var nativeReasoning: some View {
         switch kind {
         case .sort: nativeSortSection
         case .match: nativeMatchSection
         default: nativeClassifySections
         }
-        if let cap = raw["maxAttempts"].integer, cap > 0 {
-            Section {
-                if let attempts = raw["attempts"].integer, attempts > 0 {
-                    LabeledContent { Text(verbatim: String(attempts)).monospacedDigit() } label: { Text("playkit.attempts") }
-                }
-                LabeledContent { Text(verbatim: String(cap)).monospacedDigit() } label: { Text("playkit.attemptLimit") }
-            }
-        } else if let attempts = raw["attempts"].integer, attempts > 0 {
-            Section {
-                LabeledContent { Text(verbatim: String(attempts)).monospacedDigit() } label: { Text("playkit.attempts") }
-            }
+    }
+
+    var nativeReasoningPassed: Bool { (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool == true }
+
+    /// MP `so__fb` / `ma__fb`: only after a judged submit (classify draws its own verdict row).
+    var nativeReasoningFeedback: (key: LocalizedStringKey, ok: Bool)? {
+        // MP clears the verdict as soon as a row moves / a pair changes: hide it after an edit until the next judged submit.
+        guard (raw["attempts"].integer ?? 0) > 0, let passed = raw["passed"].bool,
+              reasoningFeedback.showsResult(for: projection) else { return nil }
+        switch kind {
+        case .sort:
+            if passed { return ("playkit.sort.fb.ok", true) }
+            let key = raw["finished"].bool == true ? "playkit.sort.fb.exhausted" : "playkit.sort.fb.retry"
+            return (LocalizedStringKey(key), false)
+        case .match:
+            if passed { return ("playkit.match.fb.ok", true) }
+            // MP `ma__fb` is-no: 还有没连对的，点一下解开重连.
+            return ("playkit.match.fb.retryUnpair", false)
+        default:
+            return nil
         }
     }
 
-    /// System drag handles (the list is in edit mode while the kit is open), plus VoiceOver move actions.
+    /// MP `so__fb` / `ma__fb`: one bold line on a soft tint — success green when passed, danger red otherwise.
+    @ViewBuilder var nativeReasoningFeedbackLine: some View {
+        if let feedback = nativeReasoningFeedback {
+            Text(feedback.key)
+                .font(.body.weight(.bold))
+                .foregroundStyle(feedback.ok ? CYColor.successText : CYColor.dangerText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, CYSpacing.sm)
+                .padding(.horizontal, CYSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(feedback.ok ? CYColor.successSoft : CYColor.dangerSoft,
+                            in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                .accessibilityIdentifier("playkit.reasoning.feedback")
+        }
+    }
+
+    /// MP `playkit-sort`: prompt (shell header) → numbered rows (picture when the item has one; all rows turn green only
+    /// once the whole order passed, never per row) → one feedback line → 就这个顺序 on the bottom bar. No how-to line and no
+    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles, MP tap-to-swap, VoiceOver move actions.
     @ViewBuilder var nativeSortSection: some View {
         let ids = nativeSortIDs
         let items = nativeItems
+        let passed = nativeReasoningPassed
         Section {
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                Label {
-                    Text(verbatim: items.first { $0.id == id }?.label ?? id)
-                } icon: {
-                    Text(verbatim: String(index + 1)).monospacedDigit().foregroundStyle(.secondary)
+                let item = items.first { $0.id == id }
+                let picked = nativeIndex == index && !passed
+                HStack(spacing: 12) {
+                    // MP `so__no`: italic numeral in --sub; ink while picked (`is-pick`), success green once the order passed.
+                    Text(verbatim: String(index + 1))
+                        .font(.title3.weight(.heavy).italic())
+                        .monospacedDigit()
+                        .foregroundStyle(passed ? AnyShapeStyle(CYColor.successText) : (picked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
+                    if let image = item?.raw["img"].text, !image.isEmpty {
+                        // MP `so__img` 72rpx (36pt).
+                        PlayKitArtwork(source: image, approvedHosts: approvedArtworkHosts)
+                            .frame(width: 36, height: 36)
+                            .clipShape(.rect(cornerRadius: CYRadius.sm))
+                            .accessibilityHidden(true)
+                    }
+                    // MP `so__label`: two lines at most.
+                    Text(verbatim: item?.label ?? id)
+                        .fontWeight(.semibold)
+                        .lineLimit(2)
+                    if passed {
+                        Spacer(minLength: 0)
+                        Image(systemName: "checkmark").foregroundStyle(CYColor.successText).accessibilityHidden(true)
+                    }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { nativeSortTap(index) }
+                // MP `is-right` (whole order passed): success soft row; `is-pick`: an ink ring round the picked row.
+                .listRowBackground(nativeSortRowBackground(passed: passed, picked: picked))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
+                .accessibilityHint(passed ? Text(verbatim: "") : Text("playkit.sort.tapHint"))
+                .accessibilityAddTraits(nativeIndex == index ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: Text("playkit.sort.up")) { nativeMove(index, by: -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { nativeMove(index, by: 1) }
                 .accessibilityIdentifier("playkit.sort.row." + id)
             }
             .onMove { from, to in
-                guard enabled else { return }
+                guard enabled, !passed else { return }
                 var next = nativeSortIDs
                 next.move(fromOffsets: from, toOffset: to)
                 nativeOrder = next
+                nativeIndex = nil
                 nativeReasoningEdited()
             }
-        } header: {
-            Text("playkit.sort.instructions")
+        } footer: {
+            nativeReasoningFeedbackLine
         }
+        .sensoryFeedback(.selection, trigger: nativeIndex)
+    }
+
+    /// Nil keeps the list's own row background.
+    func nativeSortRowBackground(passed: Bool, picked: Bool) -> AnyView? {
+        if passed { return AnyView(CYColor.successSoft) }
+        if picked { return AnyView(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(.primary, lineWidth: 2)) }
+        return nil
     }
 
     func nativeMove(_ index: Int, by delta: Int) {
@@ -104,6 +195,7 @@ extension PlayKitScreen {
         let value = next.remove(at: index)
         next.insert(value, at: destination)
         nativeOrder = next
+        nativeIndex = nil
         nativeReasoningEdited()
     }
 
@@ -124,31 +216,64 @@ extension PlayKitScreen {
                     Text("playkit.choose").tag("")
                     ForEach(right) { option in Text(verbatim: option.label).tag(option.id) }
                 } label: {
-                    Text(verbatim: item.label)
+                    // MP `ma__anchor`: a small dot per card — the pair's colour once linked, all green after a pass.
+                    HStack(spacing: CYSpacing.sm) {
+                        Circle()
+                            .fill(nativeMatchDotColor(item.id, placement: placement))
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                        Text(verbatim: item.label).fontWeight(.semibold).lineLimit(2)
+                    }
                 }
                 .pickerStyle(.menu)
-                .disabled(!enabled)
+                .disabled(!enabled || nativeReasoningPassed)
+                .tint(nativeReasoningPassed ? CYColor.successText : nil)
                 .accessibilityIdentifier("playkit.match.row." + item.id)
             }
-        } header: {
-            Text("playkit.match.instructions")
+        } footer: {
+            nativeReasoningFeedbackLine
         }
     }
 
-    /// 未分类 on top; each bin is its own section. Swipe to take an item back.
+    /// MP `ma__c0…c5` pair colours (`CYSortKitPalette.matchPairs`), one per pair in turn; `--sub` at half strength
+    /// before a link; `--cy-color-status-success` for every pair once the whole set passed.
+    func nativeMatchDotColor(_ leftID: String, placement: [String: String]) -> Color {
+        guard placement[leftID] != nil else { return Color.secondary.opacity(0.5) } // MP --sub at .5
+        if nativeReasoningPassed { return CYColor.successText }
+        let paired = nativeLeft.map(\.id).filter { placement[$0] != nil }
+        let palette = CYSortKitPalette.matchPairs
+        return palette[(paired.firstIndex(of: leftID) ?? 0) % palette.count]
+    }
+
+    /// MP `playkit-classify`: prompt (shell) → the top card (n / total · label) with the bins as buttons (label · count)
+    /// → each bin's placed items (tap to take back; all green after a pass) → 还有 N 条没分 → 全分对了 / 还有分错的… → 分好了.
     @ViewBuilder var nativeClassifySections: some View {
         let placement = nativeCleanPlacement
         let items = nativeItems
         let unsorted = items.filter { placement[$0.id] == nil }
-        Section {
-            ForEach(unsorted) { item in nativeClassifyRow(item) }
-        } header: {
-            Text("nativeGames.classify.unsorted")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("playkit.classify.instructions")
-                Text("playkit.classify.remainingLine \(unsorted.count)")
-                    .accessibilityIdentifier("playkit.classify.remaining")
+        let passed = raw["passed"].bool == true
+        if let top = unsorted.first, !passed {
+            Section {
+                nativeClassifyCard(top, number: items.count - unsorted.count + 1, total: items.count, waiting: unsorted.count)
+                ForEach(nativeBins) { bin in
+                    let count = items.filter { placement[$0.id] == bin.id }.count
+                    Button {
+                        guard enabled else { return }
+                        var next = nativeCleanPlacement
+                        next[top.id] = bin.id
+                        nativePlacement = next
+                        nativeReasoningEdited()
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: String(count)).monospacedDigit()
+                        } label: {
+                            Label(bin.label, systemImage: "tray.and.arrow.down")
+                        }
+                    }
+                    .disabled(!enabled)
+                    .accessibilityLabel(Text("playkit.classify.dropInto \(bin.label) \(count)"))
+                    .accessibilityIdentifier("playkit.classify.bin." + bin.id)
+                }
             }
         }
         ForEach(nativeBins) { bin in
@@ -156,22 +281,86 @@ extension PlayKitScreen {
             if !placed.isEmpty {
                 Section {
                     ForEach(placed) { item in
-                        nativeClassifyRow(item)
-                            .swipeActions(edge: .trailing) {
-                                Button("nativeGames.classify.takeBack") {
-                                    var next = nativeCleanPlacement
-                                    next.removeValue(forKey: item.id)
-                                    nativePlacement = next
-                                    nativeReasoningEdited()
-                                }
-                                .disabled(!enabled)
+                        Button {
+                            guard enabled, !passed else { return }
+                            var next = nativeCleanPlacement
+                            next.removeValue(forKey: item.id)
+                            nativePlacement = next
+                            nativeReasoningEdited()
+                        } label: {
+                            Label {
+                                Text(verbatim: item.label).foregroundStyle(.primary)
+                            } icon: {
+                                Image(systemName: passed ? "checkmark.circle.fill" : "arrow.uturn.backward.circle")
+                                    .foregroundStyle(passed ? CYColor.successText : Color.secondary)
                             }
+                        }
+                        .disabled(!enabled || passed)
+                        .accessibilityLabel(passed ? Text("playkit.classify.placed \(item.label)") : Text("playkit.classify.takeBackItem \(item.label)"))
+                        .accessibilityIdentifier("playkit.classify.row." + item.id)
                     }
                 } header: {
-                    Text(verbatim: bin.label)
+                    HStack {
+                        Text(verbatim: bin.label)
+                        Spacer()
+                        Text(verbatim: String(placed.count)).monospacedDigit()
+                    }
                 }
             }
         }
+        let judged = reasoningFeedback.showsResult(for: projection) && ((raw["attempts"].integer ?? 0) > 0 || passed)
+        if !unsorted.isEmpty || judged {
+            Section {
+                if !unsorted.isEmpty {
+                    Text("playkit.classify.leftLine \(unsorted.count)")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("playkit.classify.remaining")
+                }
+                if judged {
+                    let ok = passed || raw["lastCorrect"].bool == true
+                    Label(ok ? LocalizedStringKey("playkit.classify.allRight") : LocalizedStringKey("playkit.classify.someWrong"),
+                          systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                        .accessibilityIdentifier("playkit.classify.verdict")
+                }
+            }
+        }
+    }
+
+    /// MP `cf__stack`: the top card of the pile on the paper face (`CYSortKitPalette.classify*`, playkit-classify/index.wxss:64-74)
+    /// with `n / total` in italic numerals; up to two cards peek behind it, smaller and fainter.
+    func nativeClassifyCard(_ top: PlayKitOption, number: Int, total: Int, waiting: Int) -> some View {
+        let paper = CYSortKitPalette.classifyPaper
+        let face = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            Text(verbatim: "\(number) / \(total)")
+                .font(.body.weight(.heavy).italic())
+                .monospacedDigit()
+                .foregroundStyle(CYSortKitPalette.classifyCount)
+            Spacer(minLength: 0)
+            Text(verbatim: top.label)
+                .font(.title3.weight(.black))
+                .foregroundStyle(CYSortKitPalette.classifyInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: 240, minHeight: 200, alignment: .leading)
+        .background(paper, in: face)
+        .background {
+            ZStack {
+                if waiting > 2 { face.fill(paper).opacity(0.25).scaleEffect(0.84).offset(y: -20) }
+                if waiting > 1 { face.fill(paper).opacity(0.5).scaleEffect(0.92).offset(y: -10) }
+            }
+            .accessibilityHidden(true)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
+        .padding(.top, 20)
+        .padding(.bottom, CYSpacing.sm)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("playkit.classify.card")
+        .listRowBackground(Color.clear)
     }
 
     func nativeClassifyRow(_ item: PlayKitOption) -> some View {
@@ -194,58 +383,80 @@ extension PlayKitScreen {
 
     // MARK: bingo (read only: cells light up from play elsewhere)
 
+    /// MP `playkit-bingo` under the shell title: ribbon only once earned (九格全亮 · full reward, else 连成一条线 · line
+    /// reward) → 3 × 3 board (name · how, scan / play / done glyph, completed lines tinted) → 已完成 n / 9 → tap an unlit
+    /// cell for how it lights (知道了). The MP shows no how-to line under the title ("删除提示语").
     @ViewBuilder var nativeBingo: some View {
         let board = PlayKitBingoBoard(raw)
-        if let line = raw["lineReward"].text, !line.isEmpty {
+        let full = board.filled.count >= 9
+        let fullReward = raw["fullReward"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let lineReward = raw["lineReward"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if full, !fullReward.isEmpty {
             Section {
-                Label { Text("playkit.bingo.lineBanner \(line)") } icon: { Image(systemName: "gift") }
+                NativeGameBingoRibbon(text: Text("playkit.bingo.fullBanner \(fullReward)"))
+                    .accessibilityIdentifier("playkit.bingo.fullBanner")
+            }
+        } else if !full, !board.completedLines.isEmpty, !lineReward.isEmpty {
+            Section {
+                NativeGameBingoRibbon(text: Text("playkit.bingo.lineBanner \(lineReward)"))
                     .accessibilityIdentifier("playkit.bingo.lineBanner")
             }
         }
         Section {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+            // One column at accessibility sizes so the three-line cell titles are not cut to "…".
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 ForEach(0..<9, id: \.self) { index in nativeBingoCell(board, index: index) }
             }
-        } footer: {
-            Text("playkit.bingo.footnote")
-        }
-        Section {
-            LabeledContent { Text(verbatim: String(board.filled.count) + " / 9").monospacedDigit() } label: { Text("nativeGames.bingo.filled") }
+            Text("playkit.bingo.filledCount \(board.filled.count)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("playkit.bingo.filledCount")
-            LabeledContent { Text(verbatim: String(board.completedLines.count)).monospacedDigit() } label: { Text("playkit.bingo.lines") }
-            if let full = raw["fullReward"].text, !full.isEmpty {
-                LabeledContent { Text(verbatim: full) } label: { Text("playkit.bingo.fullReward") }
-            }
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: board.completedLines.count + (full ? 1 : 0)) { old, new in new > old }
     }
 
-    /// A cell explains itself in place: tap shows how to light it (popover; a sheet on iPhone).
-    func nativeBingoCell(_ board: PlayKitBingoBoard, index: Int) -> some View {
+    /// MP cell: how it lights (default 走到即亮); a scan cell (how mentions 扫码) shows the QR glyph, others the play glyph.
+    func nativeBingoHow(_ board: PlayKitBingoBoard, index: Int) -> String? {
+        let how = board.instruction(at: index).trimmingCharacters(in: .whitespacesAndNewlines)
+        return how.isEmpty ? nil : how
+    }
+
+    func nativeBingoIsScan(_ board: PlayKitBingoBoard, index: Int) -> Bool {
+        let how = board.instruction(at: index)
+        return how.contains("扫码") || how.localizedCaseInsensitiveContains("scan")
+    }
+
+    /// An unlit cell explains itself in place (sheet with 知道了); a lit cell is done and opens nothing (MP `onCell`).
+    @ViewBuilder func nativeBingoCell(_ board: PlayKitBingoBoard, index: Int) -> some View {
         let filled = board.filled.contains(index)
-        return Button { nativeIndex = index } label: {
-            VStack(spacing: 4) {
-                Image(systemName: filled ? "checkmark.seal.fill" : "seal").imageScale(.large)
-                Text(verbatim: board.title(at: index)).font(.footnote).lineLimit(3).multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
+        let inLine = board.linePositions.contains(index)
+        let scan = nativeBingoIsScan(board, index: index)
+        let how = nativeBingoHow(board, index: index)
+        Button { if !filled { nativeIndex = index } } label: {
+            // MP `bg__cell`: a thick checkerboard piece (pale / dark), pressed down and teal once lit, pink on a finished line.
+            NativeGameBingoCellFace(title: board.title(at: index), how: how, filled: filled, inLine: inLine, scan: scan,
+                                    dark: (index / 3 + index % 3) % 2 == 1)
         }
-        .buttonStyle(.bordered)
-        .accessibilityValue(Text(filled ? "playkit.bingo.filled" : "playkit.bingo.empty"))
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: board.title(at: index)))
+        .accessibilityValue(filled ? Text("nativeGames.bingo.filled") : (how.map { Text(verbatim: $0) } ?? Text("playkit.bingo.howDefault")))
+        .accessibilityAddTraits(filled ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.bingo.cell.\(index)")
-        .popover(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
+        .sheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
             NavigationStack {
                 List {
                     Section {
-                        Label(filled ? "playkit.bingo.filled" : "playkit.bingo.empty",
-                              systemImage: filled ? "checkmark.seal.fill" : "seal")
-                        Text(verbatim: board.instruction(at: index)).fixedSize(horizontal: false, vertical: true)
-                        if board.linePositions.contains(index) { Text("playkit.bingo.inLine").foregroundStyle(.secondary) }
+                        if scan { Text("playkit.bingo.panel.scan") }
+                        else if let how { Text("playkit.bingo.panel.play \(how)") }
+                        else { Text("playkit.bingo.panel.playDefault") }
                     }
                 }
                 .navigationTitle(Text(verbatim: board.title(at: index)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("nativeGames.done") { nativeIndex = nil } }
+                    ToolbarItem(placement: .confirmationAction) { Button("playkit.bingo.panel.ok") { nativeIndex = nil } }
                 }
             }
             .presentationDetents([.medium])
@@ -255,20 +466,35 @@ extension PlayKitScreen {
     // MARK: silentorder (a staff-witnessed dare; the clock is a companion, not evidence)
 
     @ViewBuilder var nativeSilentOrder: some View {
+        // MP body.wxml: eyebrow · title (shell) → `pk-desc` rule (body, secondary) → white QR tile → caption → clock row.
         if let rule = raw["rule"].text, !rule.isEmpty {
-            Section { Text(verbatim: rule).font(.headline) }
+            Section { Text(verbatim: rule).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         Section {
-            if let qr = raw["qrUrl"].text, !qr.isEmpty {
-                artwork(qr).frame(maxWidth: 220).frame(maxWidth: .infinity)
-            } else {
-                ContentUnavailableView("playkitLegacy.silent.noWitnessCode", systemImage: "qrcode")
+            // MP `so__qr`: 150pt pure-white tile (`--cy-comp-sheet-invite-qr-bg`, never themed so the code always scans),
+            // the 132pt code inside, or 见证码生成中 while the server has none yet.
+            Group {
+                if let qr = raw["qrUrl"].text, !qr.isEmpty {
+                    artwork(qr)
+                        .frame(width: 132, height: 132)
+                        .accessibilityLabel(Text("playkit.silent.qrA11y"))
+                } else {
+                    Text("playkit.silent.generating")
+                        .font(.subheadline)
+                        .foregroundStyle(CYColor.textOnAccent)
+                }
             }
+            .frame(width: 150, height: 150)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+            .environment(\.colorScheme, .light)
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
         } footer: {
-            Text("playkitLegacy.silent.qrCaption")
+            Text("playkitLegacy.silent.qrCaption").frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("playkit.silentOrder.witness")
-        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true })
+        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true },
+                                   close: presentation == .inline ? nil : { dirty = false; dismiss() })
     }
 
     // MARK: walk (server step reading only; no pedometer substitutes for the proof)
@@ -281,13 +507,13 @@ extension PlayKitScreen {
                     if let goal {
                         Text("playkit.walk.remainingLabel").font(.subheadline).foregroundStyle(.secondary)
                         Text(verbatim: max(0, goal - steps).formatted())
-                            .font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
+                            .cyText(.dataXL)
                             .contentTransition(.numericText(countsDown: true))
                             .accessibilityIdentifier("playkit.walk.remaining")
                         Text("playkit.walk.stepsUnit").font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         Text(verbatim: steps.formatted())
-                            .font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
+                            .cyText(.dataXL)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -300,9 +526,13 @@ extension PlayKitScreen {
                 }
             }
             Section {
-                LabeledContent { Text(verbatim: goal.map { $0.formatted() } ?? "—").monospacedDigit() } label: { Text("playkit.walk.goal") }
+                if let goal {
+                    LabeledContent { Text(verbatim: goal.formatted()).monospacedDigit() } label: { Text("playkit.walk.goal") }
+                }
                 LabeledContent { Text(verbatim: steps.formatted()).monospacedDigit() } label: { Text("playkit.walk.walked") }
-                LabeledContent { Text(verbatim: raw["co2Kg"].double.map { String(format: "%.2f kg", $0) } ?? "—").monospacedDigit() } label: { Text("playkit.walk.co2") }
+                if let co2 = raw["co2Kg"].double, co2.isFinite, co2 >= 0 {
+                    LabeledContent { Text(verbatim: String(format: "%.2f kg", co2)).monospacedDigit() } label: { Text("playkit.walk.co2") }
+                }
             } footer: {
                 Label("playkit.walk.providerGate", systemImage: "figure.walk")
             }
@@ -318,116 +548,145 @@ extension PlayKitScreen {
         }
     }
 
-    // MARK: slowtask (the server owns the day count; the scratch card is dropped)
+    // MARK: slowtask (the server owns the day count; the claimed text is scratched open, MP cy-scratch 0.4)
+    // mp-journey r3: MP `playkit-slowtask` order — eyebrow 慢一点 · 跨日任务 → title (server) → one state block
+    // (startHint / clock + 还有 N 天 + waitHint / ready line / unlocked text) → footer CTA (start · 明天再来 disabled · unlock).
+
+    private func slowText(_ key: String) -> String? {
+        let value = (raw[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
+    /// MP `playkit-view.js:767`: a missing or negative `daysLeft` is 0 (ready to claim).
+    var nativeSlowDaysLeft: Int { max(0, raw["daysLeft"].integer ?? 0) }
 
     @ViewBuilder var nativeSlowTask: some View {
         let claimed = raw["claimed"].bool == true
         Group {
-            if claimed {
-                Section {
-                    if let unlockText = raw["unlockText"].text, !unlockText.isEmpty {
-                        Text(verbatim: unlockText).fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                            .accessibilityIdentifier("playkit.slowTask.unlockText")
-                    } else {
-                        Text("playkitLegacy.slow.emptyReadback")
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: slowText("eyebrow") ?? appLocalized("playkit.slow.eyebrow", locale: Locale.current))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    if let title = slowText("title") {
+                        Text(verbatim: title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     }
-                } header: {
-                    Label("nativeGames.slow.reward", systemImage: "gift")
                 }
-            } else if raw["started"].bool == true {
-                Section {
-                    if let days = raw["daysLeft"].integer, days > 0 {
-                        Label { Text("playkitLegacy.slow.daysLeftCount \(days)") } icon: { Image(systemName: "clock") }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                if claimed {
+                    // MP `sl__done`: the unlock text only shows by scratching `cy-scratch label=今日进度 threshold=0.4`.
+                    CYScratchCard(coverLabel: appLocalized("playkit.slow.scratchLabel", locale: Locale.current), threshold: 0.4) {
+                        Text(verbatim: slowText("unlockText") ?? "").fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("playkit.slowTask.unlockText")
+                    }
+                } else if raw["started"].bool == true {
+                    if nativeSlowDaysLeft > 0 {
+                        Label { Text("playkitLegacy.slow.daysLeftCount \(nativeSlowDaysLeft)") } icon: { Image(systemName: "clock") }
                             .font(.title2).monospacedDigit()
                             .accessibilityIdentifier("playkit.slowTask.daysLeft")
-                        if let hint = raw["waitHint"].text, !hint.isEmpty { Text(verbatim: hint).foregroundStyle(.secondary) }
-                    } else if raw["daysLeft"].integer == 0 {
-                        Label("playkitLegacy.slow.ready", systemImage: "checkmark.circle")
+                        Text(verbatim: slowText("waitHint") ?? appLocalized("playkit.slow.waitHint", locale: Locale.current))
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("playkit.configurationInvalid")
+                        Label("playkit.slow.ready", systemImage: "checkmark.circle")
                     }
-                }
-            } else {
-                Section {
-                    if let hint = raw["startHint"].text, !hint.isEmpty { Text(verbatim: hint) }
-                    else { Text(LocalizedStringKey("playkit.kind.slowTask")).foregroundStyle(.secondary) }
+                } else {
+                    Text(verbatim: slowText("startHint") ?? appLocalized("playkit.slow.startHint", locale: Locale.current))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: claimed) { old, next in !old && next }
+        .sensoryFeedback(.impact(weight: .medium), trigger: claimed, condition: CYHapticTransition.turnedOn)
     }
 
     var nativeSlowTaskSubmit: NativeGameSubmit? {
-        guard raw["claimed"].bool != true else { return nil }
+        // MP footer: `wx:elif="{{daysLeft > 0}}"` keeps the disabled 明天再来 even after a claim while days remain.
+        if raw["claimed"].bool == true {
+            guard raw["started"].bool == true, nativeSlowDaysLeft > 0 else { return nil }
+            return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
+                                identifier: "playkit.slowTask.wait")
+        }
         if raw["started"].bool == true {
-            guard raw["daysLeft"].integer == 0 else { return nil }
-            let label = raw["unlockLabel"].text.flatMap { $0.isEmpty ? nil : $0 }
+            // MP: while days remain the footer keeps a disabled 明天再来 button instead of disappearing.
+            if nativeSlowDaysLeft > 0 {
+                return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
+                                    identifier: "playkit.slowTask.wait")
+            }
             return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: true,
-                                title: label.map { Text(verbatim: $0) } ?? Text("playkitLegacy.slow.claim"),
+                                title: slowText("unlockLabel").map { Text(verbatim: $0) } ?? Text("playkit.slow.unlockLabel"),
                                 identifier: "playkit.slowTask.claim")
         }
-        let label = raw["startLabel"].text.flatMap { $0.isEmpty ? nil : $0 }
         return nativeSubmit("START_SLOW_TASK", [:], valid: true,
-                            title: label.map { Text(verbatim: $0) } ?? Text("playkitLegacy.slow.start"),
+                            title: slowText("startLabel").map { Text(verbatim: $0) } ?? Text("playkit.slow.startLabel"),
                             identifier: "playkit.slowTask.start")
     }
 }
 
 /// Silent order's companion clock. Same local behaviour as `PlayKitSilentOrderBody`: no action
-/// callback, no completion, score or reward. Give up is destructive and confirmed first.
+/// callback, no completion, score or reward. MP `so__foot`: one row, 已表演 MM:SS beside 认输说话;
+/// 认输说话 stops the clock and closes the kit straight away (MP `giveup` → closePlayKit, nothing is sent).
 @MainActor struct NativeGameSilentOrderClock: View {
     let segment: PlayWireValue
     let active: Bool
     let onDirty: () -> Void
+    var close: (() -> Void)? = nil
     @State private var startedAt: TimeInterval?
     @State private var elapsed = 0
     @State private var gaveUp = false
-    @State private var confirmGiveUp = false
+    @State private var giveUps = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Section {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
-                VStack(spacing: 4) {
-                    Text(verbatim: String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold)).monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text("nativeGames.silent.elapsed").font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
+                    Label {
+                        Text("playkitLegacy.silent.performed \(String(format: "%02d:%02d", seconds / 60, seconds % 60))")
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    } icon: { Image(systemName: "clock") }
+                    // MP `so__timer`: italic heavy numerals in the performance orange (`--cy-color-playkit-silent`).
+                    .font(.body.weight(.black).italic())
+                    .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playkit.silent.performing"))
+                    .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
+                    .accessibilityAddTraits(.updatesFrequently)
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("playkitLegacy.silent.performed \(String(format: "%02d:%02d", seconds / 60, seconds % 60))"))
-            }
-            if gaveUp {
-                Label("playkitLegacy.silent.stopped", systemImage: "stop.circle")
-            } else if startedAt == nil {
-                Button { startedAt = ProcessInfo.processInfo.systemUptime; onDirty() } label: {
-                    Text("playkitLegacy.silent.start").frame(maxWidth: .infinity)
+                Spacer(minLength: 8)
+                if !gaveUp {
+                    // MP `so__giveup`: a plain orange text action 认输说话 →, not a red destructive button.
+                    Button { giveUp() } label: {
+                        HStack(spacing: 4) {
+                            Text("playkitLegacy.silent.giveUp")
+                            Image(systemName: "arrow.right")
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                    .disabled(!active)
+                    .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
+                    .accessibilityIdentifier("playkit.silentOrder.giveUp")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!active)
-                .accessibilityIdentifier("playkit.silentOrder.start")
-            } else {
-                Button(role: .destructive) { confirmGiveUp = true } label: {
-                    Text("playkitLegacy.silent.giveUp").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(!active)
-                .accessibilityIdentifier("playkit.silentOrder.giveUp")
             }
         }
-        .confirmationDialog(Text("playkitLegacy.silent.giveUp"), isPresented: $confirmGiveUp, titleVisibility: .visible) {
-            Button("playkitLegacy.silent.giveUp", role: .destructive) { giveUp() }
-            Button("playkit.cancel", role: .cancel) {}
-        }
-        .onAppear { elapsed = max(0, segment["elapsedSeconds"].integer ?? 0) }
-        .onChange(of: active) { _, value in if !value { stop() } }
-        .onChange(of: scenePhase) { _, value in if value != .active { stop() } }
+        .sensoryFeedback(.impact(weight: .medium), trigger: giveUps)
+        .onAppear { seed() }
+        // MP observer: a new `elapsedSeconds` from the server re-seeds the clock.
+        .onChange(of: segment["elapsedSeconds"].integer) { _, _ in seed() }
+        .onChange(of: active) { _, value in if value { resume() } else { stop() } }
+        .onChange(of: scenePhase) { _, value in if value == .active { resume() } else { stop() } }
         .onDisappear { stop() }
+    }
+
+    private func seed() {
+        startedAt = nil
+        elapsed = max(0, segment["elapsedSeconds"].integer ?? 0)
+        resume()
     }
 
     private func giveUp() {
@@ -435,10 +694,85 @@ extension PlayKitScreen {
         transition.giveUp()
         stop()
         gaveUp = transition.gaveUp
-        onDirty()
+        giveUps += 1
+        if let close { close() } else { onDirty() }
+    }
+
+    private func resume() {
+        guard active, !gaveUp, startedAt == nil, scenePhase == .active else { return }
+        startedAt = ProcessInfo.processInfo.systemUptime
     }
 
     private func stop() {
         if let startedAt { elapsed += Int(max(0, ProcessInfo.processInfo.systemUptime - startedAt)); self.startedAt = nil }
+    }
+}
+
+/// MP `bg__ribbon`: one pink banner with a black border and wall, heavy centred text (CYSortKitPalette).
+@MainActor struct NativeGameBingoRibbon: View {
+    let text: Text
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 3, style: .continuous)
+        text
+            .font(.body.weight(.black))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(CYSortKitPalette.bingoRibbonInk)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYSpacing.sm)
+            .padding(.horizontal, CYSpacing.md)
+            .background(CYSortKitPalette.bingoRibbonFace, in: shape)
+            .overlay(shape.strokeBorder(CYSortKitPalette.bingoEdge, lineWidth: 2))
+            .background(shape.fill(CYSortKitPalette.bingoEdge).offset(y: 4))
+            .padding(.bottom, 4)
+            .listRowBackground(Color.clear)
+    }
+}
+
+/// MP `bg__cell` (playkit-bingo/index.wxss:61-102): pale cells read `--lk-ink` / `--lk-bg`, dark cells `--lk-ctl` /
+/// `--lk-ink` in a theme; a lit cell sinks (shorter wall) and turns teal; the three cells of a finished line turn pink.
+@MainActor struct NativeGameBingoCellFace: View {
+    let title: String
+    let how: String?
+    let filled: Bool
+    let inLine: Bool
+    let scan: Bool
+    let dark: Bool
+    @Environment(\.cyThemeLook) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var face: Color {
+        if inLine { return CYSortKitPalette.bingoLineFace }
+        if filled { return CYSortKitPalette.bingoDoneFace }
+        return dark ? CYSortKitPalette.bingoDarkFace(look) : CYSortKitPalette.bingoPaleFace(look)
+    }
+
+    private var ink: Color {
+        if inLine { return CYSortKitPalette.bingoLineInk }
+        if filled { return CYSortKitPalette.bingoDoneInk }
+        return dark ? CYSortKitPalette.bingoDarkInk(look) : CYSortKitPalette.bingoPaleInk(look)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 3, style: .continuous)
+        VStack(spacing: 3) {
+            Image(systemName: filled ? "checkmark" : (scan ? "qrcode.viewfinder" : "play.fill")).font(.body.weight(.bold)).accessibilityHidden(true)
+            Text(verbatim: title).font(.caption.weight(.bold)).lineLimit(3).multilineTextAlignment(.center)
+            Group {
+                if let how { Text(verbatim: how) } else { Text("playkit.bingo.howDefault") }
+            }
+            .font(.caption.weight(.bold)).lineLimit(2).multilineTextAlignment(.center).opacity(0.6)
+        }
+        .padding(.horizontal, CYSpacing.xs)
+        .padding(.vertical, CYSpacing.sm)
+        .frame(maxWidth: .infinity, minHeight: 96)
+        .foregroundStyle(ink)
+        .background(face, in: shape)
+        .overlay(shape.strokeBorder(CYSortKitPalette.bingoEdge, lineWidth: 2))
+        // The solid wall under the piece: 4pt standing, 1pt once pressed down.
+        .background(shape.fill(CYSortKitPalette.bingoEdge).offset(y: filled ? 1 : 4))
+        .offset(y: filled ? 3 : 0)
+        .padding(.bottom, 4)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: filled)
+        .contentShape(Rectangle())
     }
 }

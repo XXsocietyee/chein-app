@@ -31,6 +31,28 @@ import XCTest
             return .init(items: number == 1 ? Array(repeating: item, count: query.pageSize) : [], number: number, size: query.pageSize)
         }
     }
+    /// mp-home r3 continue 72: pull to refresh keeps the loaded rails and stream on screen until the new page lands.
+    func testPullToRefreshKeepsLoadedContentUntilFreshPageLands() async throws {
+        let model = HomeFeedModel(), reader = Reader()
+        await model.resume(reader: reader, query: .init())
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertNotNil(model.sections[.nearby])
+        let started = expectation(description: "Refresh page held")
+        reader.hold = true; reader.onHeld = { started.fulfill() }
+        let task = Task { await model.reload(reader: reader, query: .init()) }
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertNotNil(model.sections[.nearby])
+        XCTAssertTrue(model.loading)
+        let fresh = try reader.pageValue()
+        reader.held?.resume(returning: fresh)
+        await task.value
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertEqual(model.pagination.nextPage, 2)
+        XCTAssertEqual(reader.requests.last?.1, 1)
+        XCTAssertFalse(model.loading)
+        XCTAssertFalse(model.pageFailed)
+    }
     func testCancelledResumeCannotClearCurrentSnapshot() async {
         let model = HomeFeedModel(), reader = Reader()
         await model.resume(reader: reader, query: .init())
@@ -64,7 +86,8 @@ import XCTest
         XCTAssertEqual(model.pagination.items.count, 1)
         await model.resume(reader: reader, query: .init())
         XCTAssertEqual(reader.requests.map(\.1), [1, 2])
-        XCTAssertEqual(reader.bannerReads, 1)
+        // mp-home r3: MP 首页 reads no `/banner`; the home model never asks for it on resume.
+        XCTAssertEqual(reader.bannerReads, 0)
         XCTAssertEqual(model.pagination.nextPage, 3)
         XCTAssertFalse(model.pagination.hasMore)
         XCTAssertFalse(model.loading)
@@ -81,7 +104,8 @@ import XCTest
         XCTAssertEqual(reader.requests.count, 3)
         XCTAssertEqual(reader.requests.last?.0, query)
         XCTAssertEqual(reader.requests.last?.1, 1)
-        XCTAssertEqual(reader.bannerReads, 2)
+        // mp-home r3: refresh re-reads the rails and the first page, not `/banner` (MP 首页 has none).
+        XCTAssertEqual(reader.bannerReads, 0)
     }
     func testScopeReaderReplacementAndObservedABADoNotReuseSnapshot() async {
         let model = HomeFeedModel(), a = Reader(), b = Reader()
@@ -262,6 +286,21 @@ import XCTest
         XCTAssertEqual(old.requests.count, 1)
         XCTAssertEqual(model.pagination.items.map(\.id), [.activity(7)])
     }
+    func testStreamPlaceholderStaysLoadingUntilAPageSettles() async {
+        let pending = HomeFeedModel()
+        XCTAssertEqual(pending.streamPlaceholder, .loading)
+        let emptyReader = Reader()
+        emptyReader.emptyPage = true
+        await pending.resume(reader: emptyReader, query: .init())
+        XCTAssertEqual(pending.streamPlaceholder, .empty)
+        let failed = HomeFeedModel(), failing = Reader()
+        failing.failPage = true
+        await failed.resume(reader: failing, query: .init())
+        XCTAssertEqual(failed.streamPlaceholder, .error)
+        let ready = HomeFeedModel()
+        await ready.resume(reader: Reader(), query: .init())
+        XCTAssertEqual(ready.streamPlaceholder, .ready)
+    }
     func testReadinessStartsLoadingThenBecomesEmptyErrorOrReady() async {
         let model = HomeFeedModel()
         XCTAssertEqual(model.streamReadiness, .loading)
@@ -274,6 +313,11 @@ import XCTest
         XCTAssertEqual(model.streamReadiness, .empty)
         XCTAssertEqual(model.sectionReadiness(.recommended), .empty)
         XCTAssertEqual(model.sectionReadiness(.nearby), .empty)
+        // mp-home r3: resume does not read `/banner` or categories (MP 首页 reads neither); an explicit read still settles them.
+        XCTAssertEqual(model.bannerReadiness, .loading)
+        XCTAssertEqual(model.categoryReadiness, .loading)
+        await model.loadBanners(reader: reader)
+        await model.loadCategories(reader: reader)
         XCTAssertEqual(model.bannerReadiness, .empty)
         XCTAssertEqual(model.categoryReadiness, .empty)
         XCTAssertNotEqual(model.streamReadiness, .unknown)

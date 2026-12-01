@@ -88,6 +88,9 @@ struct CityNeutralTaskContent: View {
         } content: {
             CYNoteBanner(text: Text(LocalizedStringKey(messageKey), tableName: table), symbol: busy ? "hourglass" : "info.circle")
                 .accessibilityIdentifier("cityNeutral.status")
+            if busy && snapshot == nil {
+                CYSkeleton(variant: .row, label: "cy.state.loading").accessibilityIdentifier("cityNeutral.loading")
+            }
             if let value = snapshot {
                 if value.status == "JOIN_REQUIRED" { CYNoteBanner(text: Text("cityNeutral.joinRequired", tableName: table), symbol: "person.badge.plus") }
                 if value.status == "TEAM_NOT_READY" { CYNoteBanner(text: Text("cityNeutral.teamNotReady", tableName: table), symbol: "person.2.slash") }

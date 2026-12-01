@@ -1,4 +1,4 @@
-# App Store pack: Questify 1.0 (player app)
+# App Store pack: Chein 1.0 (player app)
 
 Draft for the first TestFlight / App Store submission. Not submitted, not signed, not uploaded. Docs and config only. The owner approves every field before it goes into App Store Connect.
 
@@ -16,10 +16,10 @@ Limits: name 30, subtitle 30, promotional text 170, description 4000, keywords 1
 
 | Locale | Value |
 |---|---|
-| en-US | Questify |
+| en-US | Chein |
 | zh-Hans | 城瘾 |
 
-Owner confirms the zh-Hans store name against the unlocalized build display name `Questify` (`INFOPLIST_KEY_CFBundleDisplayName`).
+Owner decision 2026-11-27: the English brand is **Chein**; Chinese stays 城瘾. One App Store app (`com.chengyinhub.chengyinApp`) serves China and the US. The home-screen name is localized in `Resources/InfoPlist.xcstrings` (`CFBundleDisplayName`: en Chein, zh-Hans 城瘾); the unlocalized fallback `INFOPLIST_KEY_CFBundleDisplayName` is `Chein`.
 
 ### Subtitle
 
@@ -47,7 +47,7 @@ zh-Hans:
 en-US:
 
 ```text
-Questify turns your city into a map you light up by walking it.
+Chein turns your city into a map you light up by walking it.
 
 Hold Go and walk. Every tile you pass lights up. Stop at a place and get a stamp, so you were here and it shows. Finish a walk and see the numbers: distance, tiles, stamps. Collect badges along the way.
 
@@ -55,11 +55,11 @@ Your passport keeps all of it in one place. Your first stamp is waiting.
 
 Explore activities, routes and topics from people nearby. Join a club, follow its channels, and show up. Hold a ticket for an activity and open it at the door. You're in. Have fun.
 
-Location is used only while the app is open and only when you choose it. Questify never tracks you in the background and never shares your location unless you start sharing with someone you pick.
+Location is used only when you start something: a roam, a location-based activity, or a nearby search. A roam walk or city run you started keeps recording in the background with the iOS location indicator until you pause or finish. Nearby players see your rough location only if you turn on nearby sharing during a roam.
 
 Not ready to sign in? Look around first. Sign in with Apple or your phone number when you want to keep your passport.
 
-Questify is for walking, not for racing. Mind the road, the weather and other people.
+Chein is for walking, not for racing. Mind the road, the weather and other people.
 
 Requires iOS 17. Works in English and 简体中文.
 ```
@@ -114,19 +114,19 @@ zh-Hans:
 
 ### Release-claim guard
 
-The description names features by what the voice table and the shipped screens call them (Go, tiles, stamps, badges, passport, clubs, tickets). Before pasting, the owner confirms each is reachable in the archived build. Deliberately not claimed anywhere in the listing: payments, withdrawals, payouts, virtual goods, password sign-in, rewards for steps, merchant tools, a US service.
+The description names features by what the voice table and the shipped screens call them (Go, tiles, stamps, badges, passport, clubs, tickets). Before pasting, the owner confirms each is reachable in the archived build. Deliberately not claimed anywhere in the listing: purchases, payments, withdrawals, payouts, virtual goods, memberships for sale, tips, password sign-in, rewards for steps, merchant tools, a US service. The listing also never says where else something can be bought (owner 2026-12-01, v1 without IAP).
 
 ## 2. URLs and legal
 
 | Field | Value |
 |---|---|
-| Privacy policy URL | OWNER-TO-PROVIDE |
-| Support URL | OWNER-TO-PROVIDE |
+| Privacy policy URL | OWNER-TO-PROVIDE. PROPOSED (G2-launch): no hosted page exists in either repo; the text exists (MP `pages/privacy`, app `Core/SettingsSourceLegalCatalog.swift`). Host that same text on `www.chengyinhub.com` and enter its URL. No URL is invented here. |
+| Support URL | OWNER-TO-PROVIDE. PROPOSED: none hosted; a page on `www.chengyinhub.com` that lists the operator and the support phone below. |
 | Marketing URL | OWNER-TO-PROVIDE (optional) |
-| Support contact (email or phone, for App Review) | OWNER-TO-PROVIDE |
-| Terms of use / EULA link | OWNER-TO-PROVIDE |
-| China ICP filing number | OWNER-TO-PROVIDE |
-| Copyright line | OWNER-TO-PROVIDE |
+| Support contact (email or phone, for App Review) | OWNER-TO-PROVIDE. PROPOSED: 客服电话 15229020419, the number the MP privacy/agreement texts and the app's About page already publish (`Core/SettingsSourceLegalCatalog.swift:27`, `Core/SettingsAboutContracts.swift:36`). |
+| Terms of use / EULA link | OWNER-TO-PROVIDE. PROPOSED: Apple's standard EULA, unless the owner hosts the MP `pages/agreement` 用户服务协议 text and links it. |
+| China ICP filing number | OWNER-TO-PROVIDE. No public evidence; never invented. |
+| Copyright line | OWNER-TO-PROVIDE. PROPOSED: `2026 西安吾令文化传媒有限公司`, the operator named in the MP agreement and privacy texts (运营主体). |
 | Demo account for App Review (if the reviewer must sign in) | OWNER-TO-PROVIDE, created outside this repo; never committed |
 
 `https://www.chengyinhub.com/prod-api/` is the reviewed China API base URL (`Config/China.Production.xcconfig`). It is an API build input, not a privacy-policy or support URL.
@@ -147,8 +147,8 @@ Proposed answers for the App Store Connect age-rating questionnaire, from source
 | User-generated content | Yes | Topics, stories, club channel messages (`ClubChannelMessagingView`, `NativeChannelMessageService`) |
 | Messaging or chat between users | Yes | Club channels (IM) |
 | Advertising | No | No ad SDK; tracking off in the privacy manifest |
-| In-app purchases or payment | No | Not offered in 1.0; payouts and withdrawals are disabled (section 5) |
-| Location sharing with other users | Yes, opt-in only | Personal location sharing starts only when the person picks someone (`PersonalLocationShareCoordinator`) |
+| In-app purchases or payment | None. No IAP and no other payment (owner 2026-12-01, v1 without IAP) | `ReleaseCommerce.v1NoPurchase`: on the production host and in every Release build `ReleaseMoneyWriteSwitch` keeps payment, payout, withdrawal and virtual goods off, so no pay route is admitted and no purchase control is built (`ReleaseCommerceNoPurchaseTests`, docs/parity-g9/noiap.md) |
+| Location sharing with other users | Yes, opt-in only | Roam nearby presence (`POST api/roam/presence`) after the separate toggle `roam.live.presenceConsent`; personal sharing approvals stay nil in this build |
 | Parental controls, age assurance | No | |
 
 Expected result: a rating driven by user-generated content and messaging. Report and moderation entry points exist in club views (`ClubCommunityViews`, `MemberReportProgressDetailView`); the owner confirms the Guideline 1.2 set (report, block, filtering, contact) is complete before submission.
@@ -163,10 +163,10 @@ Source of truth for the manifest: `Resources/PrivacyInfo.xcprivacy`, checked by 
 |---|---|---|---|---|---|
 | Contact Info > Phone Number | Yes | Yes | No | `AuthChannelService.sendSMSCode`, `loginWithPhone`; `RegistrationService.create` | Proven |
 | Contact Info > Name | Yes | Yes | No | `RegistrationCreateIntent` writes `realName` | Proven |
-| Location > Precise Location | Yes | Yes | No | `PersonalLocationShareCoordinator.publishOne`, `PersonalLocationShareHTTPService.publish`; when-in-use only (`NSLocationWhenInUseUsageDescription`), no `UIBackgroundModes` | Proven, only on opt-in sharing |
+| Location > Precise Location | Yes | Yes | No | Roam/city session tracks (`SessionBackgroundLocationTracker`), arrival check-ins, opt-in roam presence (`RoamLiveService.presence`); when-in-use authorization with `UIBackgroundModes` location for started sessions only | Proven |
 | Identifiers > User ID | Yes | Yes | No | `Account` decodes `id` / `userId` from the service; account-linked requests carry the session token | Declared; owner confirms the id is retained server-side |
 | Identifiers > Device ID | Yes | Yes | No | `deviceKeyId` (App Attest key id) on the step request; not the advertising id | Proven, service off by default |
-| Purchases > Purchase History | Yes | Yes | No | Ticket and registration reads (`TicketWallet*`, registration pay parameters); no StoreKit purchases in 1.0 | Declared; reads only, owner confirms |
+| Purchases > Purchase History | Yes | Yes | No | Ticket, registration and order-history reads of what the account already owns (`TicketWallet*`, orders); nothing is bought in 1.0 | Declared; reads only, owner confirms |
 | User Content > Photos or Videos | Yes | Yes | No | `ProfileAvatarUpload`, image uploads to `api/common/uploadOSS` | Proven (JPEG) |
 | User Content > Audio Data | Yes | Yes | No | `MerchantNPCVoiceUpload`, IM voice upload after confirmation | Proven, gated |
 | User Content > Other User Content | Yes | Yes | No | `NativeChannelMessageContracts`, `NativeChannelMessageService` (`api/im/message/edit`) | Proven |
@@ -193,22 +193,22 @@ Vendored `Vendor/GLTFKit2/GLTFKit2/PrivacyInfo.xcprivacy` ships its own manifest
 Paste-ready. The owner appends demo credentials in the dedicated App Store Connect fields, not here.
 
 ```text
-Questify is a walking game for iPhone. Hold Go, walk, and tiles light up on the map; stops give stamps and badges; a passport keeps them. Clubs and tickets are included.
+Chein is a walking game for iPhone. Hold Go, walk, and tiles light up on the map; stops give stamps and badges; a passport keeps them. Clubs and tickets are included.
 
 Sign in. You can look around without an account ("Look around first" on the welcome screen). To keep a passport, sign in with Apple or with a mainland China phone number and an SMS code. Sign in with Apple is offered on the sign-in sheet. The SMS code goes to the phone number you enter. Password sign-in is not compiled into this build. If you need a signed-in account to review, use the demo account in the App Review Information fields: [OWNER-TO-PROVIDE].
 
-Location. Requested only while the app is open and only after an in-app explanation card. No background location, no always-location permission.
+Location. Requested after an in-app explanation card, when-in-use authorization only (no Always permission). Background location (UIBackgroundModes: location) is used only while a roam walk or city orienteering run the person started is active, with the blue location indicator; it stops on pause, finish or sign-out. Background audio plays spoken story narration the person started. Nearby players can see a rough location only after the separate opt-in toggle in a roam.
 
-Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods or in-app purchases are offered. Tickets are for entering activities; the app does not take payment in this version.
+No in-app purchases and no payments. This version sells nothing and takes no payment of any kind (no In-App Purchase, WeChat Pay, Alipay, Stripe or Apple Pay), for digital or physical items, and no screen tells the user to buy elsewhere. Digital content (tickets, passes, routes) is used only by accounts that already own it: the ticket wallet and entry code, joining a team with an owned ticket, playing owned routes, and read-only order history. Free events can be registered for in the app; a paid-only event shows its details with no sign-up button. Payouts and withdrawals are disabled: there is no way to withdraw money, no bank-card entry, no payout and no tipping.
 
-User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE].
+User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE; PROPOSED 客服电话 15229020419, see section 2].
 
-Account deletion. [OWNER-TO-PROVIDE: describe the in-app path the owner confirms for this release.]
+Account deletion. Me > Settings > Close account (注销账号). Accounts with a phone number confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple. The request is submitted in the app.
 
-Privacy policy: [OWNER-TO-PROVIDE]. Support: [OWNER-TO-PROVIDE].
+Privacy policy: [OWNER-TO-PROVIDE; no hosted URL exists, the in-app text is in Settings]. Support: [OWNER-TO-PROVIDE; PROPOSED 15229020419].
 ```
 
-Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `App/WalletCommerceViews.swift:91` (`WalletPayoutCapability.isOn = false`) gating every withdrawal entry; `docs/release/app-review-notes.md` for the unconfigured-build facts.
+Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `Core/ReleaseCommerce.swift` (`v1NoPurchase`) read by `App/ReviewedAreaSwitch.swift`, which installs the `ReleaseMoneyWriteSwitch` derivation (payment, payout, withdrawal and virtual goods off on the production host and in Release); `WalletPayoutCapability.isOn` (withdrawal off) gating every withdrawal entry; `Tests/AppUnitTests/ReleaseCommerceNoPurchaseTests.swift`; docs/parity-g9/noiap.md for every entry point; `docs/release/app-review-notes.md` for the unconfigured-build facts.
 
 Before submission the owner must confirm: the archived build selects the reviewed service (otherwise lists are empty), Sign in with Apple is enabled on the App ID, and the demo account works.
 
@@ -218,7 +218,7 @@ Before submission the owner must confirm: the archived build selects the reviewe
 - [ ] Fill every OWNER-TO-PROVIDE value in section 2 and the review notes.
 - [ ] Confirm age-rating answers (section 3) and Guideline 1.2 report/block coverage.
 - [ ] Enter the nutrition label per section 4; trim conservative rows only after confirming with the service.
-- [ ] Set bundle id, team and version; export compliance (`ITSAppUsesNonExemptEncryption` is unset).
+- [ ] Set bundle id, team and version; export compliance (`ITSAppUsesNonExemptEncryption = false` in `Config/Info.plist`).
 - [ ] Screenshots (6.9-inch and 6.5-inch, en-US and zh-Hans), captured from the final build.
 - [ ] No one submits from this file.
 

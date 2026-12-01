@@ -33,7 +33,7 @@ struct ProjectEditScheduleSpan: View {
                     .accessibilityIdentifier("projectSchedule.span")
             } else if let startDate, let endDate, endDate < startDate {
                 Label("projectSchedule.endBeforeStart", systemImage: "exclamationmark.circle")
-                    .font(.footnote).foregroundStyle(.red)
+                    .font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("projectSchedule.endBeforeStart")
             }
         }
@@ -45,7 +45,7 @@ struct ProjectEditScheduleSpan: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(verbatim: date.map(format) ?? "—").font(.body).monospacedDigit()
                 .foregroundStyle(date == nil ? Color.secondary : Color.primary)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -146,14 +146,14 @@ extension EnvironmentValues {
             }
             switch phase {
             case .loading:
-                Section { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("projectNodeNPC.loading") }
+                Section { CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectNodeNPC.loading").listRowBackground(Color.clear) }
             case .failed:
                 Section {
                     ContentUnavailableView {
                         Label("projectNodeNPC.loadFailed", systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("projectEdit.reload") { Task { await load() } }
-                    }
+                    } }
                 }
             case .ready, .saving:
                 Section("projectNodeNPC.name") {
@@ -171,7 +171,7 @@ extension EnvironmentValues {
                                     .overlay(alignment: .bottomTrailing) {
                                         if form.presetID == preset.id {
                                             Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(.white, Color.accentColor)
+                                                .foregroundStyle(.white, CYColor.brand)
                                                 .accessibilityHidden(true)
                                         }
                                     }
@@ -189,7 +189,7 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("projectNodeNPC.greeting")
                 } header: { Text("projectNodeNPC.greeting") } footer: { Text("projectNodeNPC.optional") }
                 if saveFailed {
-                    Section { Label("projectNodeNPC.saveFailed", systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+                    Section { Label("projectNodeNPC.saveFailed", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
                 }
             }
         }

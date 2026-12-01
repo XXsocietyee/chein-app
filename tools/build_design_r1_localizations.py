@@ -29,6 +29,18 @@ CLUB = {
     'create.city.search': ('Search cities', '搜索城市'),
     'create.city.current': ('Current location', '当前定位'),
     'create.city.hot': ('Popular cities', '热门城市'),
+    'create.city.name.shanghai': ('Shanghai', '上海'),
+    'create.city.name.beijing': ('Beijing', '北京'),
+    'create.city.name.hangzhou': ('Hangzhou', '杭州'),
+    'create.city.name.nanjing': ('Nanjing', '南京'),
+    'create.city.name.chengdu': ('Chengdu', '成都'),
+    'create.city.name.guangzhou': ('Guangzhou', '广州'),
+    'create.city.name.shenzhen': ('Shenzhen', '深圳'),
+    'create.city.name.wuhan': ('Wuhan', '武汉'),
+    'create.city.name.xian': ('Xi’an', '西安'),
+    'create.city.name.chongqing': ('Chongqing', '重庆'),
+    'create.currentRecord.label': ('Club records in this read', '当前读取的俱乐部记录数'),
+    'create.currentRecord.note': ('These are current records, not available slots or confirmation of the original creation request. That request remains unconfirmed. Do not submit it again.', '这只是当前记录，不是可用名额，也不能确认原创建请求。原请求仍待确认，请勿再次提交。'),
     # MC-20 member actions, MC-33 consequence sheet, page-end rows
     'member.action.report': ('Report', '举报'),
     'member.action.makeAdmin': ('Make admin', '设为管理员'),
@@ -52,7 +64,7 @@ CLUB = {
     'funds.handOff.line': ('Open support and send the club name and amount. Support replies within 1 working day and pays out to your verified account.', '打开客服后发送俱乐部名称和金额，客服 1 个工作日内回复，款项打到你已核验的收款账户。'),
     # MC-13 switch explanations
     'switch.prioritySignup': ('Members can sign up for activities before everyone else', '成员可以比其他人更早报名活动'),
-    'switch.joinReview': ('New members join only after an organiser approves them', '新成员需要组织者通过后才能加入'),
+    'switch.joinReview': ('New members join only after an organizer approves them', '新成员需要组织者通过后才能加入'),
     # MC-25 roster card
     'roster.expand': ('Shows money and attendees', '展开收款与报名人'),
     'roster.collapse': ('Hides money and attendees', '收起收款与报名人'),
@@ -60,13 +72,13 @@ CLUB = {
     'roster.refunded': ('Refunded', '已退'),
     'roster.net': ('Net', '净额'),
     # polish-d-r1: the members screen roster summary
-    'roster.members.roles': ('Owner %ld · Admins %ld · Members %ld', '创建者 %ld · 管理员 %ld · 成员 %ld'),
+    'roster.members.roles': ('Owner %ld · Admins %ld · Members %ld', '主理人 %ld · 管理员 %ld · 成员 %ld'),
     # verify-r1 2.6: the roster card heads 报名名册
     'roster.title': ('Sign-up roster', '报名名册'),
     # polish-d-r1: club tab creation quota in plain words
-    'quota.within': ('You have created %ld clubs. You can create %ld more.', '你已创建 %ld 个俱乐部，还能再创建 %ld 个。'),
-    'quota.full': ('You have created %ld clubs, the most allowed.', '你已创建 %ld 个俱乐部，已达上限。'),
-    'quota.over': ('You have created %ld clubs; the limit is %ld. You cannot create another one for now.', '你已创建 %ld 个俱乐部，上限是 %ld 个，暂时不能再创建新的俱乐部。'),
+    'quota.within': ('Clubs you created: %ld. You can create %ld more.', '你已创建 %ld 个俱乐部，还能再创建 %ld 个。'),
+    'quota.full': ('Clubs you created: %ld. That is the most allowed.', '你已创建 %ld 个俱乐部，已达上限。'),
+    'quota.over': ('Clubs you created: %ld. The limit is %ld, so you cannot create another one for now.', '你已创建 %ld 个俱乐部，上限是 %ld 个，暂时不能再创建新的俱乐部。'),
     'quota.overTag': ('Over the limit', '已超出上限'),
     # MC-30 badges
     'badge.a11y.earned': ('%@, earned', '%@，已获得'),
@@ -86,7 +98,7 @@ MERCHANT = {
     'onboarding.review.edit': ('Edit', '修改'),
     'onboarding.review.licenseMissing': ('Business licence not uploaded yet', '还没有上传营业执照'),
     'onboarding.consent': ('By submitting you confirm the information is true and agree to the merchant terms.', '提交即表示你确认以上信息真实，并同意商家入驻协议。'),
-    'onboarding.submit': ('Submit application', '提交入驻申请'),
+    'onboarding.submit': ('Submit application', '提交申请'),  # MP merchant/apply/index.wxml:297
     # MR-04 unknown outcome
     'outcome.check': ('Check result', '查看结果'),
     'outcome.retry': ('Try again', '重试'),

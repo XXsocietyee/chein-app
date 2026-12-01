@@ -2,6 +2,7 @@ import SwiftUI
 
 enum OfficialScreenIssue {
     case unconfigured, unauthorized, noPublisherPermission, forbidden, unavailable, failed
+    var isFailed: Bool { if case .failed = self { return true } else { return false } }
     init(_ error: Error) {
         switch error {
         case APIError.notConfigured: self = .unconfigured
@@ -39,6 +40,8 @@ struct OfficialIssueView: View {
     var onBack: (() -> Void)? = nil
     /// Round 4 copy: a page may name an issue in its own MP words (nil keeps `issue.key`).
     var label: LocalizedStringKey? = nil
+    /// MP activity/list/index.wxml:33: the 我的 tab's 403 empty state carries 重试 (cta="重试").
+    var retriesForbidden = false
     // R9-PC-CN-2: system ContentUnavailableView (label, description, one action).
     var body: some View {
         ContentUnavailableView {
@@ -52,12 +55,16 @@ struct OfficialIssueView: View {
                 Text(copy.detail)
                 Text(label ?? issue.key).font(.footnote).accessibilityIdentifier("official.issue")
             }
-        } actions: {
+        } actions: { CYStateActions {
             if case .unauthorized = issue, let onLogin {
                 Button("official.signIn", action: onLogin)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("official.signIn")
             } else if case .failed = issue, let retry {
+                Button("official.retry", action: retry)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("official.retry")
+            } else if retriesForbidden, case .forbidden = issue, let retry {
                 Button("official.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("official.retry")
@@ -67,7 +74,7 @@ struct OfficialIssueView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(copy.backIdentifier)
             }
-        }
+        } }
     }
     private var symbol: String {
         switch issue {
@@ -91,6 +98,10 @@ struct OfficialIssueView: View {
     var onBack: (() -> Void)? = nil
     /// Round 4 copy: page wording for an issue label (MP activity/list 我的, official-mine); nil keeps the shared key.
     var issueLabel: ((OfficialScreenIssue) -> LocalizedStringKey?)? = nil
+    /// Page wording for the refresh line (MP official-inbox 正在同步最新邀约…); nil keeps official.refreshing.
+    var refreshingLabel: LocalizedStringKey? = nil
+    /// MP activity/list 我的 403 (当前身份不能查看这些活动) offers 重试; other hosts keep the plain label.
+    var retriesForbidden = false
     let load: () async throws -> Value
     @ViewBuilder let content: (Value) -> Content
     @StateObject private var sourceObservation = OfficialReadInvalidationObserver()
@@ -114,9 +125,10 @@ struct OfficialIssueView: View {
         Key(scope: reader.scope, configured: reader.isConfigured, authenticated: reader.isAuthenticated,
             requestID: requestID, isPrivate: isPrivate)
     }
-    private var isShowingLoad: Bool {
-        if isPrivate && !reader.isAuthenticated { return false }
-        return reader.isConfigured && (loadedKey != key || loading)
+    private var refreshLine: Text {
+        if !refreshing { return Text("official.refreshFailed") }
+        if let refreshingLabel { return Text(refreshingLabel) }
+        return Text("official.refreshing")
     }
     var body: some View {
         // Own loading/cancellation on a stable container, not Group's changing
@@ -124,13 +136,19 @@ struct OfficialIssueView: View {
         ZStack(alignment: .topLeading) {
                 if isPrivate && !reader.isAuthenticated { OfficialIssueView(issue: .unauthorized, onLogin: onLogin, label: issueLabel?(.unauthorized)) }
                 else if !reader.isConfigured { OfficialIssueView(issue: .unconfigured) }
-                else if loadedKey != key || loading { Color.clear }
+                // k60-states F6 (P42): first load draws the card skeleton in place; a pull on loaded cards keeps the
+                // cards and the refresh line below (PC-C-3-2), so no overlay spinner is needed.
+                else if loadedKey != key || loading {
+                    CYSkeleton(variant: .card, label: "official.loading")
+                        .padding(.horizontal)
+                        .accessibilityIdentifier("official.loading")
+                }
                 else if let issue { OfficialIssueView(issue: issue, onLogin: onLogin, retry: { Task { await refresh() } }, copy: copy, onBack: onBack,
-                                                     label: issueLabel?(issue)) }
+                                                     label: issueLabel?(issue), retriesForbidden: retriesForbidden) }
                 else if let value {
                     VStack(alignment: .leading, spacing: 0) {
                         if refreshing || refreshFailed {
-                            Text(refreshing ? "official.refreshing" : "official.refreshFailed")
+                            refreshLine
                                 .font(.footnote).foregroundStyle(.secondary)
                                 .padding(.horizontal).padding(.vertical, 4)
                                 .accessibilityIdentifier(refreshing ? "official.refreshing" : "official.refreshFailed")
@@ -138,9 +156,6 @@ struct OfficialIssueView: View {
                         content(value)
                     }
                 }
-        }
-        .overlay {
-            if isShowingLoad { ProgressView().accessibilityLabel(Text("official.loading")) }
         }
         .task(id: key) { await refresh() }
         .refreshable { await refresh() }
@@ -195,12 +210,15 @@ struct OfficialReadOnlyNotice: View {
 }
 struct OfficialEventCard: View {
     let event: OfficialEvent
+    /// MP activity/list/index.wxml:54-72 draws no 已暂停 line on the public list card; other hosts keep it.
+    var showsPaused = true
     var body: some View {
         QuestifyImageEntityCard(imageSource: event.coverImage, title: event.title, subtitle: event.subtitle,
                                 fallbackTitle: "official.untitled", fallbackSymbol: "sparkles") {
             // R7-PC-C3-2 (MP list/index.wxml:57 `cy-badge type="status"`): tone follows the status, `play` when live.
-            OfficialEventStatusLabel(status: event.status, key: event.statusKey)
-            if event.paused { Label("official.status.paused", systemImage: "pause.circle").foregroundStyle(.orange) }
+            // MP activity-status.js STATUS[0] publicText '': a draft (我的 tab) carries no status text.
+            if event.status != 0 { OfficialEventStatusLabel(status: event.status, key: event.statusKey) }
+            if showsPaused && event.paused { Label("official.status.paused", systemImage: "pause.circle").foregroundStyle(CYColor.warningText) }
             if event.recruitmentBlocked == true {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")
@@ -208,14 +226,20 @@ struct OfficialEventCard: View {
                     if let reason = event.recruitmentWarningReason { Text(verbatim: reason) }
                     else { Text("official.informationReasonUnknown") }
                 }
+                // MP list/index.wxss .oe-gap: the gap label and reason read in the warning colour.
+                .foregroundStyle(CYColor.warningText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
+            }
+            // Source card meta (list/index.wxml:66-70): time · city · "N 人参与", then "全城已点亮 N%" — mp-home r3 keeps that order.
+            // MP list/index.wxss .oe-time: the countdown is warning-coloured, weight 600.
+            if let countdown = event.countdown(now: Date()) {
+                OfficialCountdownText(value: countdown, target: event.countdownTarget)
+                    .foregroundStyle(CYColor.warningText).fontWeight(.semibold)
             }
             if let city = event.city, !city.isEmpty {
                 QuestifyImageEntityMetadata(label: "official.city", value: city, systemImage: "mappin")
             }
-            // Source card meta: countdown · city · "N 人参与", then "全城已点亮 N%".
-            if let countdown = event.countdown(now: Date()) { OfficialCountdownText(value: countdown) }
             // Source: "{{participants != null ? n + ' 人' : '—'}}参与"; a missing count is an em dash, never 0.
             if let participants = event.participants { Text("official.card.participants \(participants)") }
             else { Text("official.card.participantsUnknown") }
@@ -260,12 +284,31 @@ struct OfficialFlowActions: ViewModifier {
 }
 struct OfficialCountdownText: View {
     let value: OfficialEventCountdown
+    /// The start (status 1) or end (status 2/3) instant. Under an hour the source's "N 分钟" becomes a live
+    /// mm:ss clock (components r1 `CYCountdown`); longer spans keep the source's rounded units.
+    var target: Date? = nil
     var body: some View {
         switch value {
+        case .startsIn(.minutes(let n)) where target != nil:
+            liveLabel("official.countdown.start", minutes: n, ended: "official.countdown.startingSoon")
+        case .endsIn(.minutes(let n)) where target != nil:
+            liveLabel("official.countdown.end", minutes: n, ended: "official.countdown.endingSoon")
         case .startsIn(let span): Label { prefix("official.countdown.start", span) } icon: { Image(systemName: "clock").accessibilityHidden(true) }
         case .endsIn(let span): Label { prefix("official.countdown.end", span) } icon: { Image(systemName: "clock").accessibilityHidden(true) }
         case .startingSoon: Label("official.countdown.startingSoon", systemImage: "clock")
         case .endingSoon: Label("official.countdown.endingSoon", systemImage: "clock")
+        }
+    }
+    @ViewBuilder private func liveLabel(_ key: LocalizedStringKey, minutes: Int, ended: LocalizedStringKey) -> some View {
+        if let target {
+            Label {
+                HStack(spacing: 4) {
+                    Text(key)
+                    CYCountdown(until: target, style: nil, tint: nil, endedKey: ended)
+                }
+            } icon: { Image(systemName: "clock").accessibilityHidden(true) }
+        } else {
+            Label { prefix(key, .minutes(minutes)) } icon: { Image(systemName: "clock").accessibilityHidden(true) }
         }
     }
     private func prefix(_ key: LocalizedStringKey, _ span: OfficialCountdownSpan) -> Text {
@@ -277,6 +320,14 @@ struct OfficialCountdownText: View {
         }
     }
 }
+extension OfficialEvent {
+    /// The instant `countdown(now:)` counts to: start while status 1, end while status 2/3 (numeric times only).
+    var countdownTarget: Date? {
+        if status == 1 { return activityStart?.displayDate }
+        if status == 2 || status == 3 { return activityEnd?.displayDate }
+        return nil
+    }
+}
 struct OfficialEventTimeValue: View {
     let value: OfficialEventTime?
     var body: some View {
@@ -284,10 +335,17 @@ struct OfficialEventTimeValue: View {
         case .text(let text): Text(verbatim: text)
         case .milliseconds:
             if let date = value?.displayDate {
-                Text(date, format: .dateTime.year().month().day().hour().minute())
+                // KG-10: MP official-detail formats with chinaParts (UTC+8), never the phone's zone.
+                Text(date, format: Self.beijingStyle)
             } else { Text("official.notAnnounced") }
         case nil: Text("official.notAnnounced")
         }
+    }
+    /// Asia/Shanghai wall time, same fields as before; the locale still comes from the environment.
+    static var beijingStyle: Date.FormatStyle {
+        var style = Date.FormatStyle.dateTime.year().month().day().hour().minute()
+        style.timeZone = BeijingServerTime.beijing
+        return style
     }
 }
 
@@ -330,7 +388,7 @@ enum OfficialEventStatusStyle {
     /// System colour for the status symbol: accent for 报名中, green for 进行中, secondary otherwise.
     static func color(_ status: Int?) -> Color {
         switch status {
-        case 2: return .accentColor
+        case 2: return CYColor.brand
         case 3: return .green
         default: return .secondary
         }

@@ -105,10 +105,12 @@ extension AppSession {
 @MainActor struct SessionParticipationDetailHost: View {
     let id: Int
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var route: PlayerJourneyRoute?
     var body: some View {
         ParticipationDetailView(id: id, reader: session.playerJourneyReader, lifecycle: session.orderLifecycleCoordinator,
-                                open: { route = $0 })
+                                open: { route = $0 }, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch))
             .environment(\.participationBundleEntryEnabled, session.freeExploreBundleReadProvider != nil)
             .environment(\.participationCharacterProbe, { [weak session] topicID in await session?.probeCharacterCard(topicID: topicID) ?? false })
             .environment(\.participationModifyEditor, { [weak session] id in session?.participationModifyEditor(registrationID: id) ?? AnyView(EmptyView()) })
@@ -184,24 +186,17 @@ extension AppSession {
             if let host {
                 ParticipationFreeExploreBundlePage(host: host)
             } else if failed {
-                VStack(spacing: CYSpacing.md) {
-                    Text("error", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    Button {
-                        let request = UUID()
-                        generation = request
-                        Task { await open(request) }
-                    } label: {
-                        Text("recover", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                    }
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.recover")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "error", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.openError", actionTitle: "recover",
+                             actionIdentifier: "playerJourney.freeExploreBundle.recover", kind: .failure) {
+                    let request = UUID()
+                    generation = request
+                    Task { await open(request) }
                 }
                 .accessibilityIdentifier("playerJourney.freeExploreBundle.error")
             } else {
-                ProgressView {
-                    Text("loading", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
+                FreeExploreBundleLoadingSkeleton()
+                    .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
             }
         }
         .navigationTitle(Text("title", tableName: "FreeExploreBundleLaunch"))
@@ -253,28 +248,22 @@ extension AppSession {
     var body: some View {
         Group {
             if !host.current {
-                Text("stale", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.stale")
+                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "stale", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.stale")
             } else if let model = host.model {
                 FreeExploreBundleLaunchView(model: model)
             } else if host.busy {
-                ProgressView {
-                    Text("loading", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
+                FreeExploreBundleLoadingSkeleton()
+                    .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
             } else if host.legacy {
-                Text("legacy", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.legacy")
+                CYEmptyState(systemImage: "ticket", "legacy", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.legacy")
             } else if host.failed {
-                VStack(spacing: CYSpacing.md) {
-                    Text("error", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    Button { Task { await host.load() } } label: {
-                        Text("recover", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                    }
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.recover")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "error", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.error", actionTitle: "recover",
+                             actionIdentifier: "playerJourney.freeExploreBundle.recover", kind: .failure) {
+                    Task { await host.load() }
                 }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.error")
             }
         }
         .task { await host.load() }
@@ -312,13 +301,17 @@ extension AppSession {
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
+    @Environment(\.locale) private var locale
     var body: some View {
         List {
+            // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
+            if reader.isAuthenticated {
             Section {
                 // Source mycanyu uses fill tabs over one client-side read.
                 Picker("playerJourney.filter", selection: $filter) {
                     ForEach(ParticipationFilter.allCases) { value in Text(LocalizedStringKey("playerJourney.filter." + value.rawValue)).tag(value) }
-                }.pickerStyle(.segmented).accessibilityIdentifier("playerJourney.filter")
+                }.cyAdaptiveSegmented().accessibilityIdentifier("playerJourney.filter")
+            }
             }
             if !reader.isAuthenticated { PlayerJourneyLogin(key: "playerJourney.parity.login", signIn: signIn) }
             else if loading && (rows == nil || rowsScope != reader.scope) {
@@ -334,7 +327,8 @@ extension AppSession {
                         .accessibilityIdentifier("playerJourney.refreshing")
                 }
                 if visible.isEmpty {
-                    CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), detail: LocalizedStringKey(filter.emptyDetailKey), messageIdentifier: "playerJourney.empty", kind: .orders)
+                    // mp-states r3: MP mycanyu.wxml cy-empty is title only (暂无参与记录 / 当前筛选暂无参与记录), no invented sub line.
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
                         .listRowBackground(Color.clear)
                 }
                 ForEach(visible) { row in
@@ -344,12 +338,16 @@ extension AppSession {
                             .accessibilityFocused($focusedParticipationID, equals: row.id)
                         // MP mycanyu「查看报名凭证」→ 票夹 focused on this registration (PLY-22-1).
                         // NAT-17 (native-r2): a system bordered button, not a drawn capsule.
-                        Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
-                            .buttonStyle(.bordered)
-                        .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
+                        // mp-mine r3: MP shows it only when the row has a registration id (`voucherAvailable`).
+                        if row.id > 0 {
+                            Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel(Text(verbatim: voucherLabel(row)))
+                            .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
+                        }
                     }
                 }
-            } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }) }
+            } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) }
         }.cyGroupedSurface()
         .cyDomainScreen(.player)
         .cyPageTitle("playerJourney.participations")
@@ -390,6 +388,11 @@ extension AppSession {
             .environment(\.participationModifyEditor, modifyEditor)
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
+    }
+    /// G6-a11y: every row has the same 查看报名凭证 button, so VoiceOver names the participation it belongs to.
+    private func voucherLabel(_ row: ParticipationRecord) -> String {
+        let name = row.name ?? appLocalized("playerJourney.sourceUntitled", locale: locale)
+        return appJoinedPair(appLocalized("playerJourney.viewVoucher", locale: locale), name, locale: locale)
     }
     private func resetPresentation() {
         nextRoute = nil; returnFocusID = nil; focusedParticipationID = nil; selected = nil
@@ -434,25 +437,46 @@ private struct ParticipationRow: View {
                     if let name = record.name { Text(verbatim: name) } else { Text("playerJourney.sourceUntitled") }
                 }
                 .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                Label {
-                    if let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate) { Text(verbatim: range).monospacedDigit() }
-                    else { Text("playerJourney.timeTBD") }
-                } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
-                .cyText(.meta).foregroundStyle(.secondary)
+                // MP f5e68c10 B7: a completed row without dates hides the date line (no 时间待定).
+                let finished = record.participationStatus().state == .completed
+                let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
+                if range != nil || !finished {
+                    Label {
+                        if let range { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
+                        else { Text("playerJourney.timeTBD") }
+                    } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
+                    .cyText(.meta).foregroundStyle(.secondary)
+                }
                 Label {
                     Text(LocalizedStringKey(record.modeKey))
                         + Text(verbatim: " · ")
                         + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
                 } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
                 .cyText(.meta).foregroundStyle(.secondary)
-                // MP verification badge 已核销 / 未核销 / — (mycanyu.js:113-114, PLY-22-2).
-                CYStatusChip(LocalizedStringKey(record.verificationKey))
-                    .accessibilityIdentifier("playerJourney.row.verification")
+                // MP verification badge 已核销 / 未核销 / — (mycanyu.js:113-114, PLY-22-2). f5e68c10 B7: a completed row
+                // shows only 已核销; 未核销 and — are hidden there.
+                if !finished || record.order.verificationStatus == 1 {
+                    CYStatusChip(LocalizedStringKey(record.verificationKey))
+                        .accessibilityIdentifier("playerJourney.row.verification")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+}
+extension ParticipationRow {
+    /// G6-a11y: VoiceOver read "05.01 - 05.03" as decimals; speak month names and "to" / 至 instead.
+    static func spokenRange(_ range: String) -> Text {
+        let days = range.components(separatedBy: " - ").map(spokenDay)
+        if days.count == 2 { return Text("official.w206.window.range.spoken \(days[0]) \(days[1])") }
+        return Text(verbatim: days.joined(separator: " "))
+    }
+    private static func spokenDay(_ value: String) -> String {
+        let parts = value.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 2 else { return value }
+        return PageTemplateVoiceOver.monthDay(month: parts[0], day: parts[1])
     }
 }
 private extension ParticipationRecord {
@@ -480,9 +504,12 @@ private struct ParticipationCoverPlaceholder: View {
     let reader: any PlayerJourneyReading
     let lifecycle: OrderLifecycleCoordinator
     let open: (PlayerJourneyRoute) -> Void
+    /// mp-states r3: a signed-out read (deep-linked `mycanyuinfo?id=`) offers 登录 instead of a dead 需要登录 state.
+    var signIn: (() -> Void)? = nil
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
+    @Environment(\.dismiss) private var dismiss
     /// R7-MEM-23-1: nil until the probe answers (row hidden), then the MP `characterEntry`.
     @State private var characterEntry: Bool?
     @State private var detail: ParticipationDetail?
@@ -491,22 +518,24 @@ private struct ParticipationCoverPlaceholder: View {
     @State private var generation = UUID()
     /// Participation id for the existing merchantapply editor. Nil until 去修改 is tapped with an id.
     @State private var merchantApplyID: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         List {
-            if loading { ProgressView("playerJourney.parity.detailLoading") }
-            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }) }
+            if loading && detail == nil {
+                CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("participation.detail.loading")
+            } else if loading {
+                ProgressView("playerJourney.parity.detailLoading").accessibilityIdentifier("participation.detail.refreshing")
+            }
+            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn) }
             if let detail {
+                // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
+                // 我的角色卡, 定向成绩, 核销 stats, template, rules. No 参与日程 block (the date lives in the title row).
+                ParticipationDetailHeader(detail: detail)
                 // PLY-23-6: MP participation-detail index.wxml:29-30 `picUrl` cover (cmsTopic/cmsActivity imgUrl || imgArr),
                 // https only, none when absent. The topic banner has its own slot in the template row (wxml:101).
                 ParticipationDetailGapSections(coverURL: QuestifyCardArtwork.safeURL(detail.record.cover)?.absoluteString)
-                ParticipationDetailHeader(detail: detail)
-                // PLY-23-4: 自由探索权益 under the info card (MP wxml:64-66, `_bundleEntry`: ownerType 1 +
-                // cmsTopic + purchaseKind 3 or productType 2). The route opens FreeExploreBundleLaunchView.
-                ParticipationDetailGapSections(
-                    isFreeExplore: bundleEntryEnabled && detail.record.isFreeExplore && detail.record.order.id > 0,
-                    onOpenFreeExploreBundle: { open(.freeExploreBundle(registrationID: detail.record.order.id)) })
-                ProfileParticipationScheduleSection(start: detail.record.order.ownerStartDate,
-                    end: detail.record.order.ownerEndDate)
                 if detail.nodeName != nil || detail.cooperateDate != nil {
                     Section {
                         if let node = detail.nodeName {
@@ -521,8 +550,11 @@ private struct ParticipationCoverPlaceholder: View {
                         }
                     }
                 }
-                // Source result cards sit above the verification stats.
-                OrientScoreParticipationEntry(detail: detail)
+                // PLY-23-4: 自由探索权益 under the info card (MP wxml:64-66, `_bundleEntry`: ownerType 1 +
+                // cmsTopic + purchaseKind 3 or productType 2). The route opens FreeExploreBundleLaunchView.
+                ParticipationDetailGapSections(
+                    isFreeExplore: bundleEntryEnabled && detail.record.isFreeExplore && detail.record.order.id > 0,
+                    onOpenFreeExploreBundle: { open(.freeExploreBundle(registrationID: detail.record.order.id)) })
                 // MP「我的角色卡」card → character/index?topicId (PLY-23-2). The card page reads and gates itself.
                 if let topicID = detail.topicID, topicID > 0, (detail.record.order.memberID ?? 0) > 0,
                    characterProbe == nil || characterEntry == true {
@@ -534,28 +566,20 @@ private struct ParticipationCoverPlaceholder: View {
                         .accessibilityIdentifier("playerJourney.characterCard.entry")
                     }
                 }
+                OrientScoreParticipationEntry(detail: detail)
                 if detail.showOrderStats {
-                    Section("playerJourney.verification") {
-                        // Source shows two cells in 人 and 0 for unknown statistics.
+                    Section {
+                        // MP wxml:75 draws the two cells with no header. Source shows two cells in 人 and 0 for unknown statistics.
                         LabeledContent("playerJourney.pending") { Text("playerJourney.parity.people \(detail.pendingText)").monospacedDigit() }
                             .accessibilityIdentifier("playerJourney.stats.pending")
                         LabeledContent("playerJourney.parity.verifiedOfTotal") {
+                            // a11y-dt r3: "3/10 people" read "3 slash 10"; VoiceOver says "3 of 10" / "3，共 10".
                             Text("playerJourney.parity.peopleRatio \(detail.verifiedText) \(detail.totalText)").monospacedDigit()
+                                .accessibilityLabel(Text("a11y.value.ofTotalText \(detail.verifiedText) \(detail.totalText)"))
                         }.accessibilityIdentifier("playerJourney.stats.verified")
                         NavigationLink { SessionNativeVerificationView() } label: {
                             Label("verification.title", systemImage: "qrcode.viewfinder")
                         }.accessibilityIdentifier("playerJourney.verification")
-                    }
-                }
-                if detail.rules != nil {
-                    // Source mycanyuinfo renders its fixed exit/pause text whenever ruleInstructions is present.
-                    Section("playerJourney.rules") {
-                        // MP mycanyuinfo wxml:110 puts the shipped `d_cyinfo4.png` figure beside the fixed rule text.
-                        HStack(alignment: .top, spacing: CYSpacing.md) {
-                            MPAsset.FeatureIcon.dCyinfo4.resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
-                            Text("playerJourney.parity.fixedRules").fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("playerJourney.rules")
-                        }
                     }
                 }
                 if let rawID = detail.templateID, let id = MemberPlayTemplateID(rawValue: rawID) {
@@ -574,15 +598,25 @@ private struct ParticipationCoverPlaceholder: View {
                         }.accessibilityIdentifier("playerJourney.template")
                     }
                 }
-                Section {
-                    NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
-                        Label(detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress", systemImage: "list.bullet.rectangle")
-                    }.accessibilityIdentifier("playerJourney.orderLifecycle")
-                    if detail.showsContactService() {
-                        NavigationLink { ParticipationSupportView() } label: {
-                            Label("participationSupport.title", systemImage: "message")
-                        }.accessibilityIdentifier("playerJourney.support")
+                if detail.rules != nil {
+                    // Source mycanyuinfo renders its fixed exit/pause text whenever ruleInstructions is present.
+                    Section {
+                        // MP mycanyuinfo wxml:110 puts the shipped `d_cyinfo4.png` figure beside the fixed rule text.
+                        HStack(alignment: .top, spacing: CYSpacing.md) {
+                            MPAsset.FeatureIcon.dCyinfo4.resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
+                            Text("playerJourney.parity.fixedRules").fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("playerJourney.rules")
+                        }
                     }
+                }
+                // mp-mine r3: MP `cyinfobottom` holds 取消参与 and 联系客服, so they live in the bottom bar; 订单进度 (app-only) stays a row.
+                if !detail.sourceCanCancel() {
+                    Section { lifecycleLink(detail) }
+                }
+                // a11y-dt r3: at accessibility sizes up to four full-width buttons pinned to the bottom covered a third of
+                // the screen. Only 开始游戏 stays pinned; 取消参与 / 去修改 / 联系客服 close the page in MP footer order.
+                if typeSize.isAccessibilitySize {
+                    Section { footerSecondaryActions(detail) }
                 }
             }
         }.cyGroupedSurface().cyPageTitle("playerJourney.detail")
@@ -601,15 +635,8 @@ private struct ParticipationCoverPlaceholder: View {
                         }
                     }
                     .buttonStyle(.cyPrimary).controlSize(.large).frame(maxWidth: .infinity)
-                    if detail.needsModification {
-                        if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
-                            Button("participation.editMerchantApply") {
-                                guard id > 0 else { return }
-                                merchantApplyID = id
-                            }
-                            .buttonStyle(.cySecondary(fullWidth: true))
-                            .accessibilityIdentifier("playerJourney.modify")
-                        }
+                    if !typeSize.isAccessibilitySize {
+                        footerSecondaryActions(detail)
                     }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.sm)
@@ -637,6 +664,35 @@ private struct ParticipationCoverPlaceholder: View {
         .refreshable { await load() }
         .onDisappear { generation = UUID() }
     }
+    /// MP footer order after 开始游戏: 取消参与 (canCancel) → 去修改 → 联系客服 (showContactService).
+    @ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {
+        if detail.sourceCanCancel() {
+            lifecycleLink(detail).buttonStyle(.cySecondary(fullWidth: true))
+        }
+        if detail.needsModification {
+            if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
+                Button("participation.editMerchantApply") {
+                    guard id > 0 else { return }
+                    merchantApplyID = id
+                }
+                .buttonStyle(.cySecondary(fullWidth: true))
+                .accessibilityIdentifier("playerJourney.modify")
+            }
+        }
+        if detail.showsContactService() {
+            NavigationLink { ParticipationSupportView() } label: {
+                Label("participationSupport.title", systemImage: "message")
+            }
+            .buttonStyle(.cySecondary(fullWidth: true))
+            .accessibilityIdentifier("playerJourney.support")
+        }
+    }
+    /// 取消参与 (bottom bar) or 订单进度 (row); both open the reviewed order lifecycle page.
+    private func lifecycleLink(_ detail: ParticipationDetail) -> some View {
+        NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
+            Label(detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress", systemImage: "list.bullet.rectangle")
+        }.accessibilityIdentifier("playerJourney.orderLifecycle")
+    }
     private func load() async {
         let request = UUID(); generation = request; let scope = reader.scope
         loading = true; issue = nil
@@ -659,10 +715,15 @@ private struct ParticipationCoverPlaceholder: View {
     @State private var issue: String?
     @State private var loading = false
     @State private var generation = UUID()
+    @Environment(\.locale) private var locale
     var body: some View {
         List {
             if !reader.isAuthenticated { PlayerJourneyLogin(signIn: signIn) }
-            else if loading && rows == nil { ProgressView("playerJourney.loading") }
+            else if loading && rows == nil {
+                // mp-mine r3: first load shows skeleton rows like 我的参与 (P42), not a lone spinner.
+                CYSkeleton(variant: .row, label: "playerJourney.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playerJourney.completed.loading")
+            }
             else if let rows {
                 if rows.isEmpty { CYEmptyState(systemImage: "figure.walk", "playerJourney.completed.empty") }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -673,9 +734,11 @@ private struct ParticipationCoverPlaceholder: View {
                                 let done = row.doneCount
                                 if row.completed == true || (done.map { $0 >= total } ?? false) { Label("playerJourney.finished", systemImage: "checkmark.circle") }
                                 else if done == 0 { Text("playerJourney.notStarted") }
-                                Text(verbatim: "\(done.map(String.init) ?? "—") / \(total)").monospacedDigit()
+                                // a11y-dt r3: VoiceOver reads "3 of 5" instead of "3 slash 5".
+                                if let done { Text(verbatim: "\(done) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)")) }
+                                else { Text(verbatim: "— / \(total)").monospacedDigit().accessibilityLabel(unknownOfTotal(total)) }
                             } else if row.total == nil {
-                                Text(verbatim: "—").monospacedDigit().accessibilityIdentifier("playerJourney.completed.unknown")
+                                Text(verbatim: "—").monospacedDigit().accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)).accessibilityIdentifier("playerJourney.completed.unknown")
                             } else {
                                 Text(verbatim: "0").monospacedDigit()
                             }
@@ -683,10 +746,15 @@ private struct ParticipationCoverPlaceholder: View {
                     }.buttonStyle(.plain).disabled(row.destination == nil)
                 }
                 if let issue { Text(LocalizedStringKey(issue)).cyText(.bodyCompact).foregroundStyle(.secondary) }
-            } else if let issue { PlayerJourneyIssue(key: issue, retry: { Task { await load() } }) }
+            } else if let issue { PlayerJourneyIssue(key: issue, retry: { Task { await load() } }, signIn: signIn) }
         }.cyGroupedSurface().navigationTitle("playerJourney.completed").navigationBarTitleDisplayMode(.inline)
         .task(id: reader.scope) { rows = nil; await load() }.refreshable { await load() }
         .onDisappear { generation = UUID() }
+    }
+    /// G6-a11y: "— / 5" was read "dash slash 5"; VoiceOver says "Unknown of 5" / "未知，共 5".
+    private func unknownOfTotal(_ total: Int) -> Text {
+        let unknown = String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
+        return Text("a11y.value.ofTotalText \(unknown) \(String(total))")
     }
     private func load() async {
         let request = UUID(); generation = request; let scope = reader.scope
@@ -711,12 +779,31 @@ private struct PlayerJourneyCount: View {
 private struct PlayerJourneyLogin: View {
     var key: LocalizedStringKey = "playerJourney.login"
     let signIn: () -> Void
-    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) } }
+    /// mp-states r3 (MP cy-empty no-permission · 登录): the sign-in is the next step, so `.borderedProminent`.
+    var body: some View {
+        ContentUnavailableView { Label(key, systemImage: "lock") } actions: { CYStateActions {
+            Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent)
+        } }
+    }
 }
+/// mp-states r3: one `ContentUnavailableView` (was a bare sentence over a plain 重试 row). An expired session offers
+/// 登录, not 重试; an unconfigured reader offers nothing (a retry cannot help); a failure keeps `.bordered` 重试.
 private struct PlayerJourneyIssue: View {
     let key: String
     let retry: () -> Void
-    var body: some View { VStack(alignment: .leading, spacing: 12) { Text(LocalizedStringKey(key)); Button("action.retry", action: retry) } }
+    var signIn: (() -> Void)? = nil
+    var body: some View {
+        if key == "playerJourney.login" {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: { CYStateActions {
+                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent) }
+            } }
+        } else {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: { CYStateActions {
+                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.bordered) }
+            } }
+            .accessibilityIdentifier("playerJourney.issue")
+        }
+    }
     static func key(_ error: Error) -> String {
         if error as? APIError == .unauthorized { return "playerJourney.login" }
         if error as? APIError == .notConfigured { return "playerJourney.notConfigured" }

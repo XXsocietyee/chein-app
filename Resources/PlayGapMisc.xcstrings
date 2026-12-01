@@ -111,7 +111,7 @@
     },
     "playGap.product.cash": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Cash checkout is not started from this screen." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Cash checkout isn't started from this screen." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "此页不发起现金结账。" } }
       }
     },
@@ -123,7 +123,7 @@
     },
     "playGap.sms.note": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Sending a code is not password login." } },
+        "en": { "stringUnit": { "state": "translated", "value": "We’ll text you a one-time code. No password needed." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "发送验证码不是密码登录。" } }
       }
     },

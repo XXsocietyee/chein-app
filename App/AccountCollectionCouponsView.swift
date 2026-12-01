@@ -33,7 +33,7 @@ import SwiftUI
         let appearance = viewPresentation
         let offeredRequest = request
         return List {
-            if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login) }
+            if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, couponWallet: true) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else {
                 // Native r2: a menu Picker replaces the filter pills (same cases, same selection).
@@ -49,7 +49,8 @@ import SwiftUI
                     .accessibilityIdentifier("accountCollection.coupons.filter")
                 }
                 if model.isLoading || model.loadedRequest != offeredRequest {
-                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("accountCollection.loading"))
+                    CYSkeleton(variant: .card, label: "accountCollection.loading")
+                        .accessibilityIdentifier("accountCollection.coupons.loading").listRowBackground(Color.clear)
                 }
                 else if let issue = model.issue(for: offeredRequest) {
                     AccountCollectionIssueView(issue: issue, retry: {
@@ -61,10 +62,10 @@ import SwiftUI
                     if rows.isEmpty {
                         if filter == .all, submittedQuery.isEmpty {
                             ContentUnavailableView("accountCollection.coupons.empty", systemImage: "tray")
-                                .accessibilityIdentifier("accountCollection.coupons.empty")
+                                .accessibilityIdentifier("accountCollection.coupons.empty").listRowBackground(Color.clear)
                         } else {
                             ContentUnavailableView("accountCollection.coupons.filteredEmpty", systemImage: "tray")
-                                .accessibilityIdentifier("accountCollection.coupons.filteredEmpty")
+                                .accessibilityIdentifier("accountCollection.coupons.filteredEmpty").listRowBackground(Color.clear)
                         }
                     }
                     let selections = model.selections(for: offeredRequest, filter: filter)
@@ -83,7 +84,7 @@ import SwiftUI
                                 } label: { AccountCollectionCouponRow(coupon: coupon) }
                             }
                         }
-                        .overlay(alignment: .bottomTrailing) { AccountCollectionCouponNavigateButton(coupon: coupon) }
+                        .overlay(alignment: Alignment(horizontal: .trailing, vertical: .couponShopLine)) { AccountCollectionCouponNavigateButton(coupon: coupon) }
                         .accessibilityIdentifier("accountCollection.coupon.\(coupon.id)")
                     }
                 }
@@ -155,14 +156,32 @@ struct AccountCollectionCouponRow: View {
     /// MKT-8-1: list rows that open the code directly say so (出示核销码 / 查看可用时间).
     var showsCodeFooter = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the badge goes under the name instead of squeezing it to a few letters a line.
+    private var head: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            AccountCollectionCouponBadge(status: coupon.status)
-            AccountCollectionTitle(value: coupon.name, fallback: "accountCollection.coupon.untitled")
-                .font(.headline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+            // mp-mine r3: MP coupon card head — name, then the status badge at the end of the same line.
+            head {
+                AccountCollectionTitle(value: coupon.name, fallback: "accountCollection.coupon.untitled")
+                    .font(.headline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                AccountCollectionCouponBadge(status: coupon.status)
+            }
             if let description = coupon.displayDescription, !description.isEmpty {
                 Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            // mp-mine r3: MP wallet-card order — head, description, shop address (导航 on the same line), then the date foot.
+            if coupon.shopAddress != nil {
+                AccountCollectionCouponShopLine(coupon: coupon)
+                    .padding(.trailing, coupon.hasShopNavigation ? 96 : 0)
+                    .frame(minHeight: coupon.hasShopNavigation ? 44 : 0)
+                    .alignmentGuide(.couponShopLine) { d in d[VerticalAlignment.center] }
             }
             if let day = coupon.futureStartDay(relativeTo: Date()) {
                 Text("accountCollection.coupon.startsLater").font(.subheadline)
@@ -182,20 +201,24 @@ struct AccountCollectionCouponRow: View {
                                      value: AccountCollectionCoupon.calendarDay(coupon.endTime).map { appLocalized("couponWallet.validUntil \($0)", locale: locale) } ?? "—",
                                      systemImage: "calendar")
             }
-            if coupon.shopName != nil || coupon.shopAddress != nil {
-                AccountCollectionCouponShopLine(coupon: coupon)
-            }
             if showsCodeFooter {
                 Label(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show",
                       systemImage: coupon.futureStartDay(relativeTo: Date()) != nil ? "calendar" : "qrcode")
                     .font(.subheadline).foregroundStyle(.tint)
                     .accessibilityIdentifier("accountCollection.coupon.codeFooter")
             }
-            // Room for the 导航 capsule the list overlays on the card (MKT-8-4).
-            if coupon.hasShopNavigation { Color.clear.frame(height: 44).accessibilityHidden(true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// mp-mine r3: the list's 导航 capsule sits on the shop line, as in the MP wallet card.
+/// The row sets the guide to the shop line's centre; any view without it uses its own centre.
+extension VerticalAlignment {
+    private enum CouponShopLine: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+    static let couponShopLine = VerticalAlignment(CouponShopLine.self)
 }
 
 /// Public shop on a received coupon. Unknown name or address is left out, never an empty place.
@@ -205,9 +228,9 @@ struct AccountCollectionCouponShopLine: View {
         HStack(alignment: .firstTextBaseline) {
             Image(systemName: "storefront").foregroundStyle(.tertiary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                if let name = coupon.shopName { Text(verbatim: name).font(.subheadline).foregroundStyle(.primary) }
+                // MP wallet-card__shop draws the address only; the shop name is in the 导航 label.
                 if let address = coupon.shopAddress {
-                    Text(verbatim: address).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -221,6 +244,7 @@ struct AccountCollectionCouponShopLine: View {
 /// A separate borderless 44 pt button so the row's own push stays intact. Hidden without both coordinates.
 struct AccountCollectionCouponNavigateButton: View {
     let coupon: AccountCollectionCoupon
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var destination: PlatformMapDestination? {
         guard coupon.hasShopNavigation else { return nil }
         let value = PlatformMapDestination(name: coupon.shopName ?? coupon.shopAddress ?? "", address: coupon.shopAddress,
@@ -232,13 +256,22 @@ struct AccountCollectionCouponNavigateButton: View {
             Button {
                 Task { _ = await NativePlatformMapOpener().open(destination) }
             } label: {
-                Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                navigateLabel
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
             .padding(.vertical, 8)
             .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
             .accessibilityIdentifier("accountCollection.coupon.list.navigate")
+        }
+    }
+    /// G6-a11y: at accessibility sizes the capsule keeps to its icon so it fits the row's reserved trailing space
+    /// instead of covering the shop address; VoiceOver still reads the full label.
+    @ViewBuilder private var navigateLabel: some View {
+        if typeSize.isAccessibilitySize {
+            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond").labelStyle(.iconOnly)
+        } else {
+            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
         }
     }
 }

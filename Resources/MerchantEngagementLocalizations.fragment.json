@@ -772,7 +772,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Matching customers"
+          "value": "Matching buyers"
         }
       },
       "zh-Hans": {
@@ -1060,7 +1060,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Exports a spreadsheet of these customers with personal details masked."
+          "value": "Exports a spreadsheet these buyers personal details masked."
         }
       },
       "zh-Hans": {

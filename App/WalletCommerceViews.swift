@@ -38,8 +38,8 @@ enum WalletReadFailurePresentation {
     }
     static func incomeSourceBadge(for row: WalletLedgerRow) -> String? {
         switch row.eventType {
-        case 1: return "创"
-        case 2, 5: return "品"
+        case 1: return "wallet.income.badge.creation"
+        case 2, 5: return "wallet.income.badge.brand"
         default: return nil
         }
     }
@@ -95,6 +95,8 @@ extension WalletScreen where Value == WithdrawalBalance {
 }
 @MainActor private struct WalletIssueView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var format: WalletFormatting { .init(locale: locale) }
     let reader: WalletCommerceReader
     var requiresLogin = false
@@ -106,16 +108,31 @@ extension WalletScreen where Value == WithdrawalBalance {
     var loginKey: String? = nil
     var deniedKey: String? = nil
     var retry: () -> Void
+    private var titleKey: String {
+        (reader.scope == nil || requiresLogin) ? (loginKey ?? "wallet.login")
+            : reader.isConfigured && !unavailable ? failedKey
+            : reader.isConfigured ? (deniedKey ?? "wallet.unavailable") : "wallet.unavailable"
+    }
+    private var canRetry: Bool { reader.isConfigured && reader.scope != nil && !requiresLogin && !unavailable }
+    /// mp-mine r3 (F21 pattern): signed out or expired is not a dead end; one 登录 opens root sign-in (or the Me tab).
+    private var needsSignIn: Bool { reader.scope == nil || requiresLogin }
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
+    /// mp-states r3: the one state pattern — ContentUnavailableView, one bordered 重试. Copy unchanged.
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(LocalizedStringKey((reader.scope == nil || requiresLogin) ? (loginKey ?? "wallet.login")
-                : reader.isConfigured && !unavailable ? failedKey
-                : reader.isConfigured ? (deniedKey ?? "wallet.unavailable") : "wallet.unavailable")).accessibilityIdentifier("wallet.issue")
-            if reader.isConfigured && reader.scope != nil && !requiresLogin && !unavailable {
+        ContentUnavailableView {
+            Label { Text(LocalizedStringKey(titleKey)).accessibilityIdentifier("wallet.issue") } icon: {
+                Image(systemName: canRetry ? "exclamationmark.triangle" : "lock")
+            }
+        } actions: { CYStateActions {
+            if canRetry {
                 Button("wallet.retry", action: retry)
                     .buttonStyle(.bordered)
+            } else if needsSignIn, let signIn = signInAction {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("wallet.signIn")
             }
-        }
+        } }
     }
 }
 /// Additive destination only. Host must keep existing entry gates and reset .id(reader.scope)
@@ -140,6 +157,7 @@ enum WalletPayoutCapability {
     @State private var isVisible = false
     @State private var showsMore = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var format: WalletFormatting { .init(locale: locale) }
     private func t(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
     let reader: WalletCommerceReader
@@ -165,16 +183,15 @@ enum WalletPayoutCapability {
             if visibility.income {
                 Section {
                     if earnings.loading {
-                        ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("wallet.earnings.loading")
+                        CYSkeleton(variant: .merchantMetric, label: "wallet.earnings.loadingWords").accessibilityIdentifier("wallet.earnings.loading")
                     } else if let value = earnings.value, reader.isConfigured,
                               earnings.loadedScope == reader.scope, reader.scope != nil {
                         // PC-D-5-3: MP label 账户收益 (the currency symbol is drawn beside the number).
                         WalletEarningsHero(label: appLocalized("wallet.earnings.balance", locale: locale),
                                            number: WalletNumberLocalization.money(value.balance.text, locale: locale),
-                                           symbol: WalletCurrencySymbol.symbol(value.currency))
+                                           symbol: WalletCurrencySymbol.symbol(value.currency, locale: locale))
                             .privacySensitive()
                             .accessibilityIdentifier("wallet.earnings.balance")
-                        if value.balance.value == 0 { WalletEarningsEmptyNote() }
                     } else {
                         WalletIssueView(reader: reader, requiresLogin: earnings.requiresLogin,
                             unavailable: earnings.unavailable, failedKey: "wallet.earnings.loadFailed",
@@ -183,6 +200,8 @@ enum WalletPayoutCapability {
                 }.accessibilityIdentifier("wallet.earnings.overview")
             }
             quickActions
+            // MP scene-asset-earnings: the 还没有收益 empty (去发布路线) sits under the action row, not inside the hero.
+            if showsZeroBalanceOnly { Section { WalletEarningsEmptyNote() } }
             if !showsZeroBalanceOnly {
                 if visibility.income { monthIncomeSection }
                 if visibility.assets { assetsSection }
@@ -219,7 +238,8 @@ enum WalletPayoutCapability {
         let items = quickItems
         if !items.isEmpty {
             Section {
-                HStack(alignment: .top, spacing: 8) {
+                // AX sizes: four quarter-width buttons would wrap their labels letter by letter, so they stack full width.
+                quickActionLayout {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         item.primary(index == 0)
                     }
@@ -228,14 +248,18 @@ enum WalletPayoutCapability {
             }
         }
     }
+    private var quickActionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+    }
     private var quickItems: [WalletQuickAction] {
         var out: [WalletQuickAction] = []
-        if WalletPayoutCapability.isOn, visibility.withdrawalRecords, showsWithdrawalSupport {
-            out.append(.init(title: "withdrawal.support.title", icon: "arrow.up.right", id: "wallet.withdrawalSupport.open", destination: { AnyView(WithdrawalSupportLandingView(reader: reader)) }))
-        } else if visibility.withdrawalRecords {
-            // R7-PC-D5-1 MP-first: with payout off the MP 提现 only opens the platform CS popup, no write
-            // (subpackageA/pages/assetcenter/earnings/index.js:61-76).
-            if showsWithdrawalSupport {
+        if visibility.withdrawalRecords {
+            // R11-PC-D-1 / R9-PC-D5-1 MP-first: 提现 always runs the 暂无提现权限 gate, then the platform CS popup, whether
+            // payout is on or off. MP removed the bank form (PG-033; subpackageA/pages/assetcenter/earnings/index.js:61-76).
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so 提现 (and its 联系客服提现 sheet) is not built.
+            if showsWithdrawalSupport, WalletPayoutCapability.isOn {
                 out.append(.init(title: "withdrawal.support.title", icon: "arrow.up.right", id: "wallet.withdrawalSupport.open", destination: { AnyView(WalletWithdrawPermissionGate()) }))
             }
             // FIN-19-2: 提现记录 is a read; only the apply entry follows the withdrawal switch.
@@ -267,9 +291,7 @@ enum WalletPayoutCapability {
         Section {
             if monthModel.pager.hasLoadedPage, monthModel.pager.loadedScope == reader.scope {
                 if monthRows.isEmpty {
-                    Text("wallet.monthIncome.empty")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+                    ContentUnavailableView("wallet.monthIncome.empty", systemImage: "chart.line.uptrend.xyaxis")
                         .accessibilityIdentifier("wallet.month.empty")
                 } else {
                     VStack(spacing: 0) {
@@ -284,14 +306,20 @@ enum WalletPayoutCapability {
                                     }
                                 }
                                 Spacer(minLength: 8)
-                                Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0) } ?? ""))
+                                Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0, locale: format.locale) } ?? ""))
                                     .monospacedDigit().privacySensitive()
                             }.padding(.vertical, 8)
+                                .accessibilityElement(children: .combine)
                         }
                     }.accessibilityIdentifier("wallet.month.rows")
                 }
             } else if monthModel.pager.isLoading {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "wallet.monthIncome.loading")  // P42
+            } else if monthModel.pager.failed {
+                // MP earnings-overview eo-none: 没加载出来，点这里重试 (retryMonth).
+                Button("wallet.monthIncome.retry") { monthModel.reset(); Task { await loadMonth() } }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("wallet.monthIncome.retry")
             } else {
                 Text(verbatim: WalletIncomeDetailPageModel.unknownMoney).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
@@ -330,7 +358,7 @@ enum WalletPayoutCapability {
         }.accessibilityIdentifier("wallet.earnings.stages.home")
     }
     private func assetAmount(_ amount: WalletAmount, _ currency: String?) -> String {
-        guard let symbol = WalletCurrencySymbol.symbol(currency) else { return format.amount(amount, currency: currency) }
+        guard let symbol = WalletCurrencySymbol.symbol(currency, locale: locale) else { return format.amount(amount, currency: currency) }
         return symbol + WalletNumberLocalization.money(amount.text, locale: locale)
     }
     private func assetRow(_ icon: String, _ title: LocalizedStringKey, _ value: String?) -> some View {
@@ -348,10 +376,11 @@ enum WalletPayoutCapability {
             List {
                 // R7-PC-D5-2: MP order 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录. 分析 is a quick action and 我的资产 is
                 // on the page, so neither repeats here.
-                if let clubSettlement {
+                // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
+                if let clubSettlement, ReleaseMoneyWriteSwitch.payoutEnabled {
                     walletRow("wallet.more.clubSettlement", icon: "list.bullet", id: "wallet.clubSettlement.open") { clubSettlement() }
                 }
-                if let personalPayout {
+                if let personalPayout, ReleaseMoneyWriteSwitch.payoutEnabled {
                     walletRow("wallet.more.personalPayout", icon: "creditcard", id: "wallet.personalPayout.open") { personalPayout() }
                 }
                 if visibility.withdrawalRecords {
@@ -400,7 +429,7 @@ enum WalletPayoutCapability {
     var body: some View {
         List {
             Section("wallet.fundStages") {
-                if funds.loading { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("wallet.assets.loading") }
+                if funds.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.assets.loading") }
                 else if let value = funds.value, funds.loadedScope == reader.scope {
                     if !value.amountsKnown {
                         Text("wallet.amountsUnknown").accessibilityIdentifier("wallet.assets.unknown")
@@ -414,6 +443,7 @@ enum WalletPayoutCapability {
                                 .privacySensitive()
                         }
                         .padding(.vertical, 4)
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("wallet.assets.revolutCard")
                         if value.pendingSettlement.value > 0 { LabeledContent("wallet.pendingSettlement", value: format.amount(value.pendingSettlement, currency: value.currency)) }
                         ForEach(Array(value.complaintPeriod.enumerated()), id: \.offset) { _, item in
@@ -429,7 +459,8 @@ enum WalletPayoutCapability {
                 } else { WalletIssueView(reader: reader, requiresLogin: funds.requiresLogin, unavailable: funds.unavailable) { Task { await load() } } }
             }
             Section {
-                if WalletPayoutCapability.isOn { NavigationLink("withdrawal.support.title") { WithdrawalSupportLandingView(reader: reader) }.accessibilityIdentifier("wallet.assets.withdraw") }
+                // R11-PC-D-1: same 暂无提现权限 gate + CS popup as the quick row (MP earnings/index.js:61-76).
+                if WalletPayoutCapability.isOn { NavigationLink("withdrawal.support.title") { WalletWithdrawPermissionGate() }.accessibilityIdentifier("wallet.assets.withdraw") }
                 NavigationLink("wallet.balanceLedger") { WalletLedgerView(reader: reader, kind: .balance) }
                     .accessibilityIdentifier("wallet.assets.balanceLedger")
                 NavigationLink("wallet.pointsLedger") { WalletLedgerView(reader: reader, kind: .assetPoints) }
@@ -509,9 +540,13 @@ extension EnvironmentValues {
     private var shownRows: [WalletLedgerRow] { points ? Array(filtered.prefix(shownCount)) : filtered }
     private var hasLocalMore: Bool { points && shownCount < filtered.count }
     private var income: Bool { if case .income = kind { return true }; return false }
+    /// R11-PC-D-2: the income filter names the empty copy.
+    private var incomeFilter: WalletIncomeFilter { if case .income(let filter) = kind { return filter }; return .all }
     private var filtered: [WalletLedgerRow] {
         model.pager.rows.filter { row in
-            direction == "all" || (income ? row.incomeDirection : row.assetDirection).rawValue == direction
+            // MP points-history/rows.js:100-103 visibleRows: a 0-point change (e.g. 注册赠送 0) is not shown.
+            if points, let change = row.changePoints, change.value == 0 { return false }
+            return direction == "all" || (income ? row.incomeDirection : row.assetDirection).rawValue == direction
         }
     }
     var body: some View {
@@ -526,16 +561,18 @@ extension EnvironmentValues {
                 Text("wallet.all").tag("all")
                 Text(points ? "u9cde.points.earned" : "wallet.inflow").tag("income")
                 Text(points ? "u9cde.points.used" : "wallet.outflow").tag("expense")
-            }.pickerStyle(.segmented)
+            }.cyAdaptiveSegmented()
+            .sensoryFeedback(.selection, trigger: direction)
             }
-            if points { NavigationLink("wallet.tasks") { WalletPointsTasksView(reader: reader) } }
+            // MP points-history has no 积分任务 row; 如何获取积分 lives on 我的 → 成就 (MemberAchievementMetricsSection).
             if model.pager.hasLoadedPage && model.pager.loadedScope == reader.scope {
                 if filtered.isEmpty && !model.pager.isLoading && !model.pager.failed {
-                    if income || points {
-                        ContentUnavailableView(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points)), systemImage: "tray")
-                            .accessibilityIdentifier("wallet.ledger.empty")
+                    if income || points || kind == .balance {
+                        // mp-mine r3: 余额流水 uses the one empty pattern too (OWNER RULE 2), same key and id.
+                        ContentUnavailableView(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter)), systemImage: "tray")
+                            .accessibilityIdentifier("wallet.ledger.empty").listRowBackground(Color.clear)
                     } else {
-                        Text(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points))).accessibilityIdentifier("wallet.ledger.empty")
+                        Text(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter))).accessibilityIdentifier("wallet.ledger.empty")
                     }
                 }
                 if points || kind == .balance {
@@ -552,6 +589,7 @@ extension EnvironmentValues {
                         Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("wallet.ledger.dateGroup.\(group.id)")
                         ForEach(group.rows) { row in ledgerRowButton(row) }
                     }
@@ -565,6 +603,7 @@ extension EnvironmentValues {
             if points && !model.pager.hasLoadedPage && !model.pager.isLoading && !model.pager.failed && reader.isConfigured && reader.scope != nil {
                 // No page accepted yet and no failure: unknown, never an empty ledger.
                 Text(verbatim: PointsHistoryPageModel.unknownMark).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("growth.unknownValue"))
                     .accessibilityIdentifier(PointsHistoryPageModel.unknownIdentifier)
             }
             if model.pager.failed || !reader.isConfigured || reader.scope == nil {
@@ -574,8 +613,10 @@ extension EnvironmentValues {
                                 deniedKey: income ? "wallet.income.denied" : nil) { Task { await model.load(reader, kind: kind) } }
             }
             if model.pager.isLoading {
-                if income { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("wallet.loading")) }
-                else { ProgressView().frame(maxWidth: .infinity) }
+                // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中). k60 #29: every
+                // ledger's first page loads as row skeletons; the spinner stays only for the next page (P10 inline busy).
+                if !model.pager.hasLoadedPage { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
+                else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             }
             else if hasLocalMore && model.pager.hasLoadedPage && reader.isConfigured && reader.scope != nil {
                 Button("wallet.loadMore") { shownCount += Self.pointsPageSize }
@@ -622,7 +663,7 @@ extension EnvironmentValues {
                                 }
                                 if let createTime = row.createTime, !createTime.isEmpty {
                                     LabeledContent {
-                                        Text(verbatim: createTime)
+                                        Text(verbatim: LocaleDisplay.civil(createTime, locale: locale))
                                     } label: {
                                         Text(verbatim: appLocalized("wallet.ledger.timestamp", locale: locale))
                                     }
@@ -651,14 +692,19 @@ extension EnvironmentValues {
             let first = model.pager.rows.first
             let value = points ? first?.afterPoints : first?.afterBalance
             let unit = points ? format.pointsUnit(for: value) : (first?.currency ?? "")
+            let glyph: String? = points ? nil : WalletCurrencySymbol.symbol(first?.currency, locale: locale).flatMap { WalletCurrencySymbol.isGlyph($0) ? $0 : nil }
+            let shown: String? = value.map { points ? WalletNumberLocalization.text($0.text, locale: locale) : WalletNumberLocalization.money($0.text, locale: locale) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(points ? "wallet.pointsBalance" : "wallet.balanceLedger")
+                Text(points ? "wallet.pointsBalance" : "wallet.balanceHero") // MP 我的资产 label 账户余额; the nav title already says 余额流水
                     .font(.subheadline).foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: value.map { points ? WalletNumberLocalization.text($0.text, locale: locale) : WalletNumberLocalization.money($0.text, locale: locale) } ?? "—")
+                HStack(alignment: .firstTextBaseline, spacing: glyph == nil ? 8 : 2) {
+                    if value != nil, let glyph { Text(verbatim: glyph).font(.title.bold()) }
+                    Text(verbatim: shown ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: shown))
                         .cyText(.data2XL, monospacedDigit: true)
                         .fixedSize(horizontal: false, vertical: true)
-                    if value != nil { Text(verbatim: unit).font(.headline).foregroundStyle(.secondary) }
+                        // a11y-dt r3: an unknown balance shows "—" but is spoken "Unknown" / "未知", not "dash".
+                        .accessibilityLabel(shown.map { Text(verbatim: $0) } ?? Text("growth.unknownValue"))
+                    if value != nil, glyph == nil { Text(verbatim: unit).font(.headline).foregroundStyle(.secondary) }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -698,13 +744,13 @@ extension EnvironmentValues {
             if !stacked {
                 Image(systemName: isIn ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(isIn ? Color.green : Color.secondary)
+                    .foregroundStyle(isIn ? CYColor.successText : Color.secondary)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     if income, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
-                        Text(verbatim: badge)
+                        Text(LocalizedStringKey(badge))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("wallet.income.badge.\(row.id)")
@@ -715,29 +761,55 @@ extension EnvironmentValues {
                 if income, let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day).font(.footnote).foregroundStyle(.secondary) }
                 else if let date = row.createTime {
                     // FIN-18-6: MP rows.js shortTimeText (10月27日 10:30); the month is already the group title.
-                    Text(verbatim: points ? WalletPointsShortTime.text(date, isEnglish: locale.language.languageCode?.identifier == "en") : date)
+                    Text(verbatim: points ? WalletPointsShortTime.text(date, locale: locale) : LocaleDisplay.civil(date, locale: locale))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if points, !income { Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)).font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 8)
             VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
-                HStack(spacing: 2) {
-                    Text(verbatim: format.signed(row, points: points, income: income))
-                    if points, row.changePoints != nil { Text(verbatim: format.pointsUnit(for: row.changePoints)) }
-                    else if !points { Text(verbatim: row.currency ?? appLocalized("wallet.currencyUnknown", locale: locale)) }
+                HStack(spacing: 4) {
+                    let signed = format.signed(row, points: points, income: income)
+                    let symbolDelta: String? = (points || row.changeBalance == nil) ? nil : format.symbolMoney(signed, currency: row.currency)
+                    if let symbolDelta {
+                        Text(verbatim: symbolDelta)
+                    } else {
+                        Text(verbatim: signed)
+                        if points, row.changePoints != nil { Text(verbatim: format.pointsUnit(for: row.changePoints)) }
+                        else if !points { Text(verbatim: row.currency ?? appLocalized("wallet.currencyUnknown", locale: locale)) }
+                    }
                 }
                 .font(.body.weight(.medium)).monospacedDigit()
                 // FIN-18-8: MP `.is-income` uses the brand colour on 积分明细 (the system accent).
-                .foregroundStyle(isIn ? (points ? Color.accentColor : Color.green) : Color.primary)
+                .foregroundStyle(isIn ? (points ? CYColor.brand : Color.green) : Color.primary)
                 if !points, let balance = row.afterBalance {
-                    Text(verbatim: format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+                // mp-mine r3: MP points-history puts the after-balance under the delta (right column), not under the reason.
+                if points, !income {
+                    Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        // a11y-dt: a missing balance is spoken "Unknown", not "dash".
+                        .accessibilityLabel(Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? appLocalized("growth.unknownValue", locale: locale))))
                 }
             }
+            // ADA e4-wallet-balance: the amount column keeps its own width, so the reason wraps in the rest of the row.
+            .fixedSize(horizontal: !stacked, vertical: false)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(LocalizedStringKey("wallet.direction." + direction.rawValue)))
         .accessibilityIdentifier("wallet.ledger.\(row.id)")
+    }
+}
+
+/// R9-PC-D4-1: App-side income segments. Core `WalletIncomeFilter` rawValues stay the API `eventType`.
+enum WalletIncomeSegment: Hashable {
+    case all, create, brand, organizer
+    var apiFilter: WalletIncomeFilter? {
+        switch self {
+        case .all: return .all
+        case .create: return .create
+        case .brand: return .brand
+        case .organizer: return nil
+        }
     }
 }
 
@@ -750,6 +822,7 @@ extension EnvironmentValues {
     /// R7-PC-D4-5 (MP income-detail.js:15-18 `theme=merchant`): merchant chrome, and no 分佣 tabs.
     var merchantView = false
     @State private var filter = WalletIncomeFilter.all
+    @State private var segment = WalletIncomeSegment.all
     @State private var hold = WalletEarningsTabHold()
     /// R7-PC-D4-2 (MP income-detail.wxml:14-18): 收益 / 分佣 tabs while the server has an own allocation projection.
     @Environment(\.g6Capabilities) private var g6
@@ -767,34 +840,19 @@ extension EnvironmentValues {
         guard let organizerFinance, organizerFinance.allowsRead() else { return nil }
         return organizerFinance
     }
-    private var showIncome: Bool { financeAccess == nil || hold.tab == .income }
+    /// R9-PC-D4-1: 主办分润 is the 4th filter segment, shown in place of the ledger (MP scene-asset-income-detail/index.js:31-39, 59-75).
+    private var organizerShown: Bool { financeAccess != nil && hold.tab == .organizer }
     var body: some View {
         VStack(spacing: 0) {
-            if financeAccess != nil {
-                WalletEarningsTabBar(tab: hold.tab) { hold.select($0) }
-                #if DEBUG
-                if WalletEarningsDebugFinance.enabled {
-                    Text(verbatim: String(debugFinance.financeReads))
-                        .accessibilityIdentifier("wallet.earnings.finance.reads")
-                    WalletFundsStagesInline(reader: reader, funds: debugStages) { Task { await loadDebugStages() } }
-                }
-                #endif
+            #if DEBUG
+            if financeAccess != nil, WalletEarningsDebugFinance.enabled {
+                Text(verbatim: String(debugFinance.financeReads))
+                    .accessibilityIdentifier("wallet.earnings.finance.reads")
+                WalletFundsStagesInline(reader: reader, funds: debugStages) { Task { await loadDebugStages() } }
             }
-            ZStack {
-                incomeBody
-                    .opacity(showIncome ? 1 : 0)
-                    .allowsHitTesting(showIncome)
-                    .accessibilityHidden(!showIncome)
-                    .zIndex(showIncome ? 1 : 0)
-                // ponytail: finance stays mounted across tab switches so the finance task does not restart; background drops it.
-                if let access = financeAccess, hold.mounted {
-                    WalletOrganizerFinancePane(access: access, mounted: hold.mounted)
-                        .opacity(hold.tab == .organizer ? 1 : 0)
-                        .allowsHitTesting(hold.tab == .organizer)
-                        .accessibilityHidden(hold.tab != .organizer)
-                        .zIndex(hold.tab == .organizer ? 1 : 0)
-                }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
+            incomeBody
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline).themeDomain(merchantView ? .merchant : .player).cyHideTabBar()
             .onChange(of: scenePhase) { _, phase in
                 guard financeAccess != nil else { return }
@@ -820,7 +878,8 @@ extension EnvironmentValues {
                     Text("wallet.income.tab.income").tag(false)
                     Text("g6.revenue.tab").tag(true)
                 }
-                .pickerStyle(.segmented).padding(.horizontal).padding(.top)
+                .cyAdaptiveSegmented().padding(.horizontal).padding(.top)
+                .sensoryFeedback(.selection, trigger: showsAllocations)
                 .accessibilityIdentifier("wallet.income.revenueTabs")
             }
             ZStack(alignment: .top) {
@@ -841,11 +900,11 @@ extension EnvironmentValues {
         case .error:
             ContentUnavailableView {
                 Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { Task { await revenue.load(g6) } }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("g6.revenue.retry")
-            }
+            } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default: EmptyView()
         }
@@ -853,11 +912,7 @@ extension EnvironmentValues {
     private var incomeLedger: some View {
         VStack(alignment: .leading, spacing: 12) {
             // PC-D-4-3 (MC-41): 收益明细 is drawn once, by the bar; no second in-content title.
-            Picker("wallet.income", selection: $filter) {
-                Text("wallet.all").tag(WalletIncomeFilter.all)
-                Text("wallet.creationIncome").tag(WalletIncomeFilter.create)
-                Text("wallet.brandIncome").tag(WalletIncomeFilter.brand)
-            }.pickerStyle(.segmented).padding()
+            incomeSegments
             if financeAccess == nil, showsCooperationFinance {
                 Button(action: onCooperationFinance) {
                     Text("wallet.clubFinance").frame(maxWidth: .infinity)
@@ -865,8 +920,50 @@ extension EnvironmentValues {
                 .buttonStyle(.bordered).controlSize(.large)
                 .padding(.horizontal)
             }
-            WalletLedgerView(reader: reader, kind: .income(filter)).id(filter.rawValue)
+            ZStack(alignment: .top) {
+                incomeLedgerList
+                // ponytail: finance stays mounted across segment switches so the finance task does not restart; background drops it.
+                if let access = financeAccess, hold.mounted {
+                    WalletOrganizerFinancePane(access: access, mounted: hold.mounted)
+                        .opacity(organizerShown ? 1 : 0)
+                        .allowsHitTesting(organizerShown)
+                        .accessibilityHidden(!organizerShown)
+                        .zIndex(organizerShown ? 1 : 0)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+    /// R9-PC-D4-1: MP filterTabs 全部 / 创作收益 / 品牌收益 / 主办分润 (scene-asset-income-detail/index.js:31-39; index.wxml:9-11).
+    private var incomeSegments: some View {
+        Picker("wallet.income", selection: $segment) {
+            Text("wallet.all").tag(WalletIncomeSegment.all)
+            Text("wallet.creationIncome").tag(WalletIncomeSegment.create)
+            Text("wallet.brandIncome").tag(WalletIncomeSegment.brand)
+            if financeAccess != nil {
+                Text("wallet.earnings.tab.organizer", tableName: "WalletEarningsOverview")
+                    .accessibilityIdentifier("wallet.earnings.tab.organizer")
+                    .tag(WalletIncomeSegment.organizer)
+            }
+        }
+        .cyAdaptiveSegmented()
+        .sensoryFeedback(.selection, trigger: segment)
+        .padding()
+        .accessibilityIdentifier("wallet.income.filter")
+        .onChange(of: segment) { _, next in selectSegment(next) }
+    }
+    private var incomeLedgerList: some View {
+        WalletLedgerView(reader: reader, kind: .income(filter)).id(filter.rawValue)
+            .opacity(organizerShown ? 0 : 1)
+            .allowsHitTesting(!organizerShown)
+            .accessibilityHidden(organizerShown)
+            .zIndex(organizerShown ? 0 : 1)
+    }
+    /// MP onFilterChange (index.js:61-75): `club` does not reload the ledger; the other keys pick the API filter.
+    private func selectSegment(_ next: WalletIncomeSegment) {
+        if let apiFilter = next.apiFilter { filter = apiFilter }
+        guard financeAccess != nil else { return }
+        hold.select(next == .organizer ? .organizer : .income)
     }
     #if DEBUG
     private func loadDebugStages() async {
@@ -891,9 +988,9 @@ extension EnvironmentValues {
             Picker("wallet.sort", selection: $sort) {
                 ForEach(0..<5) { value in Text(LocalizedStringKey("wallet.sort." + String(value))).tag(value) }
             }.onChange(of: sort) { _, _ in scheduleLoad() }
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .card, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { Text("wallet.empty") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     NavigationLink { WalletProductView(reader: reader, productID: item.id) } label: {
                         VStack(alignment: .leading) {
@@ -965,7 +1062,7 @@ extension EnvironmentValues {
     @StateObject private var model = WalletScreen<WalletProduct>()
     var body: some View {
         List {
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .detail, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let item = model.value, model.loadedScope == reader.scope {
                 Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale)).font(.title3.bold())
                 LabeledContent("wallet.price", value: format.points(item.price))
@@ -996,9 +1093,9 @@ extension EnvironmentValues {
     @State private var selected = Set<Int>()
     var body: some View {
         List {
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     Toggle(isOn: Binding(get: { selected.contains(item.id) }, set: { yes in
                         if yes { selected.insert(item.id) } else { selected.remove(item.id) }
@@ -1031,7 +1128,7 @@ extension EnvironmentValues {
     @StateObject private var model = WalletScreen<WalletCheckoutPreview>()
     var body: some View {
         List {
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .formSection, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let preview = model.value, model.loadedScope == reader.scope {
                 LabeledContent("wallet.productAmount", value: format.points(preview.productAmount))
                 LabeledContent("wallet.deliveryFee", value: format.points(preview.deliveryFee))
@@ -1063,9 +1160,9 @@ extension EnvironmentValues {
     var body: some View {
         List {
             Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
-            if model.loading { ProgressView().frame(maxWidth: .infinity) }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("wallet.withdrawal.rowTitle").font(.headline)
@@ -1076,13 +1173,21 @@ extension EnvironmentValues {
                                 Text("member.wallet.received", tableName: "MemberProfile")
                             }
                         }
-                        if let date = item.createTime { Text(verbatim: date).font(.footnote).foregroundStyle(.secondary) }
-                        if let account = item.maskedAccount { Text(verbatim: account).font(.footnote).foregroundStyle(.secondary) }
+                        if let date = item.createTime { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).font(.footnote).foregroundStyle(.secondary) }
+                        // a11y-dt r3: "•••• 1234" was read as four bullets; speak "Account ending in 1, 2, 3, 4".
+                        if let account = item.maskedAccount {
+                            Text(verbatim: account).font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityLabel(WalletMaskedAccountSpeech.label(account))
+                        }
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("wallet.withdrawal.\(item.id)")
                 }
                 if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited") }
-            } else { WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable) { Task { await load() } } }
-            if showsSupportContact {
+            } else {
+                // MP scene-member-withdraw-history wxml:18: 提现记录加载失败 / 当前身份不能查看提现记录.
+                WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable,
+                                failedKey: "withdrawal.history.failed.title", deniedKey: "withdrawal.history.denied.title") { Task { await load() } }
+            }
+            if showsSupportContact, WalletPayoutCapability.isOn {
                 Section {
                     Button("withdrawal.support.contact") { showContact = true }
                         .accessibilityIdentifier("wallet.withdrawals.support")
@@ -1103,6 +1208,19 @@ extension EnvironmentValues {
     private func load() async { await model.load(reader) { try await $0.withdrawals(token: $1) } }
 }
 
+/// a11y-dt r3: VoiceOver text for a masked account (`•••• 1234` → "Account ending in 1 2 3 4"; `••••` → "Account number hidden").
+enum WalletMaskedAccountSpeech {
+    static func tail(_ masked: String) -> String {
+        let digits = masked.filter { $0 != "•" && $0 != " " }
+        return digits.map { String($0) }.joined(separator: " ")
+    }
+    static func label(_ masked: String) -> Text {
+        let spoken = tail(masked)
+        if spoken.isEmpty { return Text("a11y.label.accountHidden") }
+        return Text("a11y.label.accountEnding \(spoken)")
+    }
+}
+
 @MainActor struct WalletPointsTasksView: View {
     @Environment(\.locale) private var locale
     private var format: WalletFormatting { .init(locale: locale) }
@@ -1110,17 +1228,19 @@ extension EnvironmentValues {
     @StateObject private var model = WalletScreen<[WalletPointsTask]>()
     var body: some View {
         List {
-            if model.loading { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("wallet.tasks.loading") }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.tasks.loading").listRowBackground(Color.clear) }
             else if let rows = model.value, model.loadedScope == reader.scope {
                 // OWN-D-01.a: earn rules, then eventType 14 as 「积分消耗」 (`mp:subpackageMember/components/cy/profile/index.wxml:658-686`).
                 let rules = WalletPointsRules(rows)
-                if rules.earn.isEmpty && rules.spend.isEmpty { Text("wallet.empty").accessibilityIdentifier("wallet.tasks.empty") }
+                // mp-states r3: MP profile wxml:660 cy-empty 暂无积分任务.
+                if rules.earn.isEmpty && rules.spend.isEmpty { ContentUnavailableView("wallet.tasks.empty", systemImage: "list.bullet").accessibilityIdentifier("wallet.tasks.empty").listRowBackground(Color.clear) }
                 ForEach(rules.earn) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
                         if let description = item.description { Text(verbatim: description) }
                         Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-                        LabeledContent("wallet.doneCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                            .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+                        LabeledContent("wallet.doneCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
                     }.accessibilityElement(children: .combine)
                 }
                 if !rules.spend.isEmpty {
@@ -1131,7 +1251,8 @@ extension EnvironmentValues {
                                 if let description = item.description { Text(verbatim: description) }
                                 // The value is the server rule, per use; the client never writes in a number.
                                 Text(verbatim: item.value.map { "−" + format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-                                LabeledContent("wallet.points.spendUsedCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                                    .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { "−" + format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+                                LabeledContent("wallet.points.spendUsedCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("wallet.points.spendRule")
@@ -1148,7 +1269,8 @@ extension EnvironmentValues {
             Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
             if let description = item.description { Text(verbatim: description) }
             Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-            LabeledContent("wallet.doneCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+            LabeledContent("wallet.doneCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
         }.accessibilityElement(children: .combine)
     }
 }
@@ -1222,6 +1344,19 @@ enum WalletCurrencySymbol {
         default: return code
         }
     }
+
+    /// ds-consistency r3: one money label app-wide, the shared `LocaleDisplay.money` rule — the narrow `¥`
+    /// in every language (US r2), the same glyph as Me balance, orders, passes and registration.
+    static func symbol(_ currency: String?, locale: Locale) -> String? {
+        guard let base = symbol(currency) else { return nil }
+        guard base == symbol("CNY"), !LocaleDisplay.isChinese(locale) else { return base }
+        return LocaleDisplay.currencySymbol(currencyCode: "CNY", locale: locale)
+    }
+
+    /// A drawn symbol (`¥`, `CN¥`, `$`), not a bare ISO code (`JPY`), so it can sit before the number.
+    static func isGlyph(_ symbol: String) -> Bool {
+        symbol.unicodeScalars.contains { !CharacterSet.letters.contains($0) }
+    }
 }
 
 /// Centered earnings hero: grey label above a large tabular amount. An unknown currency shows a small grey dash in the symbol slot.
@@ -1250,8 +1385,9 @@ private struct WalletEarningsHero: View {
 }
 
 /// FIN-18-6: MP points-history rows.js `shortTimeText`: `YYYY-MM-DD HH:MM…` → `M月D日 HH:MM`; anything else verbatim.
+/// Other locales get the localized month-day-time (`Nov 6, 6:20 PM`) from `LocaleDisplay.monthDay`.
 enum WalletPointsShortTime {
-    static func text(_ value: String, isEnglish: Bool = false) -> String {
+    static func text(_ value: String, locale: Locale? = nil) -> String {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         let chars = Array(text)
         guard chars.count >= 16, chars[4] == "-", chars[7] == "-", chars[10] == " " || chars[10] == "T", chars[13] == ":",
@@ -1259,7 +1395,11 @@ enum WalletPointsShortTime {
               (1...12).contains(month), (1...31).contains(day),
               chars[11...12].allSatisfy(\.isNumber), chars[14...15].allSatisfy(\.isNumber) else { return text }
         let time = String(chars[11...15])
-        return isEnglish ? "\(month)/\(day) \(time)" : "\(month)月\(day)日 \(time)"
+        guard let locale, !LocaleDisplay.isChinese(locale),
+              let year = Int(String(chars[0...3])), let hour = Int(String(chars[11...12])), let minute = Int(String(chars[14...15])),
+              let localized = LocaleDisplay.monthDay(month: month, day: day, year: year, hour: hour, minute: minute, locale: locale)
+        else { return "\(month)月\(day)日 \(time)" }
+        return localized
     }
 }
 
@@ -1283,7 +1423,7 @@ extension EnvironmentValues {
     var body: some View {
         Group {
             switch phase {
-            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loading: CYSkeleton(variant: .formSection, label: "wallet.loading").padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             case .allowed: WithdrawalSupportContactView()
             case .denied:
                 ContentUnavailableView("wallet.withdraw.noPermission", systemImage: "lock")
@@ -1291,9 +1431,9 @@ extension EnvironmentValues {
             case .failed:
                 ContentUnavailableView {
                     Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                } }
             }
         }
         .task { await load() }

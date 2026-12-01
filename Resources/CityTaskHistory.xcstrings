@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My CITY task history"
+            "value": "My city task history"
           }
         },
         "zh-Hans": {
@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY task history"
+            "value": "City task history"
           }
         },
         "zh-Hans": {
@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal original onsite task records only. This is not a teammate timeline or proof of current presence. No replay, points, rewards or operating rights."
+            "value": "Only your own on-site tasks. This isn’t a team timeline and doesn’t show where you are now. Nothing here is replayed, and no points, rewards or store rights are given."
           }
         },
         "zh-Hans": {
@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh history"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Older records"
+            "value": "Older tasks"
           }
         },
         "zh-Hans": {
@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original title unavailable"
+            "value": "Task name unavailable"
           }
         },
         "zh-Hans": {
@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retained facts do not restore current eligibility. A closed board, paused store or expired proof cannot be bypassed here."
+            "value": "Past records don’t restore what you can play now. A closed board, a paused store or an expired check-in still applies."
           }
         },
         "zh-Hans": {
@@ -143,7 +143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original task instance"
+            "value": "Task record"
           }
         },
         "zh-Hans": {
@@ -177,7 +177,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original task / point"
+            "value": "Task / spot"
           }
         },
         "zh-Hans": {
@@ -194,7 +194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original release / rules"
+            "value": "Rules version"
           }
         },
         "zh-Hans": {
@@ -211,7 +211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen content hash"
+            "value": "Content ID"
           }
         },
         "zh-Hans": {
@@ -228,7 +228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original human evidence"
+            "value": "Check-in confirmed by staff"
           }
         },
         "zh-Hans": {
@@ -245,7 +245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accepted at"
+            "value": "Started"
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used attempts / frozen maximum"
+            "value": "Tries used / allowed"
           }
         },
         "zh-Hans": {
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original acceptance receipt"
+            "value": "View start record"
           }
         },
         "zh-Hans": {
@@ -296,7 +296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My answer timeline"
+            "value": "My answers"
           }
         },
         "zh-Hans": {
@@ -313,7 +313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No committed answers in this instance."
+            "value": "No answers submitted for this task yet."
           }
         },
         "zh-Hans": {
@@ -330,7 +330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attempt number"
+            "value": "Try"
           }
         },
         "zh-Hans": {
@@ -347,7 +347,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitted option"
+            "value": "Your answer"
           }
         },
         "zh-Hans": {
@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This answer passed the objective check."
+            "value": "Correct."
           }
         },
         "zh-Hans": {
@@ -381,7 +381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This answer did not pass."
+            "value": "Not correct."
           }
         },
         "zh-Hans": {
@@ -398,7 +398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded at"
+            "value": "Submitted"
           }
         },
         "zh-Hans": {
@@ -415,7 +415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence checked at"
+            "value": "Check-in verified"
           }
         },
         "zh-Hans": {
@@ -432,7 +432,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this original answer receipt"
+            "value": "View answer record"
           }
         },
         "zh-Hans": {
@@ -449,7 +449,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unique original result"
+            "value": "Task result"
           }
         },
         "zh-Hans": {
@@ -483,7 +483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original evidence expiry"
+            "value": "Check-in valid until"
           }
         },
         "zh-Hans": {
@@ -500,7 +500,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         },
         "zh-Hans": {
@@ -517,7 +517,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Human-attested evidence only. No points, prizes or operating rights were executed."
+            "value": "Confirmed by store staff only. No points, prizes or store rights were given."
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request receipt"
+            "value": "Request status"
           }
         },
         "zh-Hans": {
@@ -551,7 +551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. Read only; do not resubmit."
+            "value": "We couldn’t confirm the result. Check again later; don’t submit again."
           }
         },
         "zh-Hans": {
@@ -568,7 +568,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request has a definitive receipt."
+            "value": "This request is complete."
           }
         },
         "zh-Hans": {
@@ -585,7 +585,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original HTTP status"
+            "value": "Status code"
           }
         },
         "zh-Hans": {
@@ -602,7 +602,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original error code"
+            "value": "Error code"
           }
         },
         "zh-Hans": {
@@ -619,7 +619,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read your original server history."
+            "value": "Load your task history."
           }
         },
         "zh-Hans": {
@@ -636,7 +636,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "History read approval is unavailable or the account changed."
+            "value": "Task history isn’t available right now, or you switched accounts."
           }
         },
         "zh-Hans": {
@@ -653,7 +653,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No original onsite task records for this account and region."
+            "value": "No on-site tasks yet in this city."
           }
         },
         "zh-Hans": {
@@ -670,7 +670,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original server records loaded."
+            "value": "Your task history is up to date."
           }
         },
         "zh-Hans": {
@@ -687,7 +687,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original instance and committed attempts loaded."
+            "value": "Task and answers loaded."
           }
         },
         "zh-Hans": {
@@ -704,7 +704,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original outcome remains unknown; no action was replayed."
+            "value": "The result still isn’t confirmed. Nothing was submitted again."
           }
         },
         "zh-Hans": {
@@ -721,7 +721,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original receipt read without replaying the action."
+            "value": "Record loaded. Nothing was submitted again."
           }
         },
         "zh-Hans": {
@@ -738,7 +738,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again to read your own history."
+            "value": "Sign in again to see your task history."
           }
         },
         "zh-Hans": {
@@ -755,7 +755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "History could not be verified. This is not an empty-history result; retry reading."
+            "value": "Your history didn’t load. This doesn’t mean it’s empty. Try again."
           }
         },
         "zh-Hans": {
@@ -772,7 +772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accepted; not completed"
+            "value": "Started, not finished"
           }
         },
         "zh-Hans": {
@@ -789,7 +789,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Objective task passed"
+            "value": "Completed"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen attempt limit exhausted"
+            "value": "No tries left"
           }
         },
         "zh-Hans": {

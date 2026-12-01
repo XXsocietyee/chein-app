@@ -551,7 +551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original navigation declaration cannot be read or its version is unsupported. Unknown fields have not been overwritten."
+            "value": "The original navigation declaration can't be read or its version is unsupported. Unknown fields have not been overwritten."
           }
         },
         "zh-Hans": {
@@ -823,7 +823,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue editing"
+            "value": "Keep editing"
           }
         },
         "zh-Hans": {

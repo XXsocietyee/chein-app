@@ -46,9 +46,11 @@ struct ParticipationDetailHeader: View {
                     .cyText(.sectionTitle)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
                     TimelineView(.periodic(from: Date(), by: 60)) { clock in
                         ParticipationScheduleBadge(presentation: ProfileParticipationSchedule(
-                            start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date))
+                            start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date),
+                                                   isTopic: record.isTopic)
                     }
                 }
                 (typeSize.isAccessibilitySize
@@ -69,9 +71,11 @@ struct ParticipationDetailHeader: View {
 
 struct ParticipationScheduleBadge: View {
     let presentation: ProfileParticipationSchedule.Presentation
+    /// MP `calculateTimeStatus(..., isTopic ? '路线' : '活动')`: the countdown names the route or the activity.
+    var isTopic = true
     var body: some View {
         if let days = presentation.reminderDays {
-            Text("playerJourney.parity.countdown \(days)").cyText(.meta, weight: .semibold).foregroundStyle(.orange)
+            countdown(days: days).cyText(.meta, weight: .semibold).foregroundStyle(CYColor.warningText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("playerJourney.countdown")
         } else if let range = presentation.range {
@@ -80,16 +84,29 @@ struct ParticipationScheduleBadge: View {
                 .accessibilityIdentifier("playerJourney.dateRange")
         }
     }
+    /// K50 mycanyuinfo: under 24 hours before the start the MP counts hours, not the calendar-day difference.
+    private func countdown(days: Int) -> Text {
+        if let hours = presentation.reminderHours {
+            return isTopic ? Text("playerJourney.parity.countdownHours \(hours)")
+                : Text("playerJourney.parity.countdownHours.activity \(hours)")
+        }
+        return isTopic ? Text("playerJourney.parity.countdown \(days)")
+            : Text("playerJourney.parity.countdown.activity \(days)")
+    }
 }
 
 struct ParticipationIssueView: View {
     let issue: ParticipationLoadIssue
     let retry: () -> Void
+    /// K50 mycanyuinfo: MP `missing-param` 链接已失效 · 返回. Nil keeps 重试 (a root with nothing to go back to).
+    var back: (() -> Void)? = nil
+    /// mp-states r3: an expired session offers 登录 (MP cy-access-gate login), never a 重试 that cannot succeed.
+    var signIn: (() -> Void)? = nil
     var body: some View {
         let kind: CYStateKind = {
             switch issue.kind {
             case .notConfigured: return .offline
-            case .signIn: return .generic
+            case .signIn, .gone: return .generic
             case .failed: return .failure
             }
         }()
@@ -100,8 +117,22 @@ struct ParticipationIssueView: View {
             kind: kind,
             title: Text(LocalizedStringKey(issue.titleKey)),
             detail: detail,
-            primary: ("action.retry", retry)
+            primary: primaryAction,
+            primaryStyle: issue.kind == .signIn ? .primary : .secondary
         )
         .accessibilityIdentifier("playerJourney.issue")
+    }
+    /// 重试 for a failed read; 登录 for an expired session (when a sign-in exists); nothing when the reader is not set up.
+    private var primaryAction: (title: LocalizedStringKey, action: () -> Void)? {
+        switch issue.kind {
+        case .failed: return (title: "action.retry", action: retry)
+        case .signIn:
+            guard let signIn else { return nil }
+            return (title: "auth.signIn", action: signIn)
+        case .gone:
+            guard let back else { return (title: "action.retry", action: retry) }
+            return (title: "playerJourney.parity.detail.goneBack", action: back)
+        case .notConfigured: return nil
+        }
     }
 }

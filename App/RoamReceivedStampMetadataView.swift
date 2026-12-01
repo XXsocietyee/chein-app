@@ -115,7 +115,7 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                         )
                     }
                     .accessibilityIdentifier("roam.receivedMetadata.open")
-                    if !reader.isConfigured { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")).cyText(.meta) }
+                    if !reader.isConfigured { RoamExperienceIssue(error: reader.identity == nil ? APIError.unauthorized : APIError.notConfigured) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.regularMaterial)
             }
             .onChange(of: offered) { _, _ in target = nil }
@@ -137,14 +137,27 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
     @State private var scope: RoamStampAlbumReadOnlyScope?
     @State private var mounted = false
     @State private var didAttach = false
-    init(reader: RoamReceivedStampReader, owner: RoamAlbumReadOwner? = nil) {
-        self.reader = reader; self.owner = owner ?? .init(reader: reader, scope: nil)
+    /// mp-roam r3: true when mounted as the album's inline 收到的 tab (MP `cy-tabs`); the album keeps its own title.
+    let inline: Bool
+    init(reader: RoamReceivedStampReader, owner: RoamAlbumReadOwner? = nil, inline: Bool = false) {
+        self.reader = reader; self.owner = owner ?? .init(reader: reader, scope: nil); self.inline = inline
     }
     private var isCurrent: Bool { owner == RoamAlbumReadOwner(reader: reader, scope: nil) }
     var body: some View {
+        if inline {
+            page
+        } else {
+            page.navigationTitle(receivedStampText("title")).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+    private var page: some View {
         Group {
             if !isCurrent { receivedStampText("changed") }
-            else if reader.identity == nil { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.signInRequired") }
+            else if reader.identity == nil {
+                // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录), the same state as 收到的章 on the album.
+                RoamReceivedStampSignedOutState()
+                    .accessibilityIdentifier("roam.receivedMetadata.signedOut")
+            }
             else if !reader.isConfigured { CYEmptyState(systemImage: "lock", "roam.notConfigured") }
             else if scenePhase == .active {
                 if let scope, scope.isCurrent {
@@ -163,10 +176,9 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                             }
                             .accessibilityIdentifier("roam.receivedMetadata.reopen")
                     }.padding()
-                } else { CYSkeleton().accessibilityLabel(Text("roam.loading")) }
+                } else { CYSkeleton(label: "roam.loading") }
             } else { Color.clear }
         }
-        .navigationTitle(receivedStampText("title")).navigationBarTitleDisplayMode(.inline)
         .onAppear { mounted = true; if !didAttach { attach() } }
         .onDisappear { mounted = false }
         .onChange(of: scenePhase) { _, phase in
@@ -210,7 +222,11 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                 }
                 if let error = pager.error {
                     if CollectionReadAccess(error) == .denied { Label("roam.w208.entry.denied", systemImage: "lock") }
-                    else { RoamExperienceIssue(error: error, retry: more) }
+                    else {
+                        // MP scene-roam-stamp-album 收到的: 收到的邮票无法打开 with no rows, 这一页没读到 · 点此重试 below loaded rows.
+                        let title = pager.stamps.isEmpty ? "roam.receivedStamp.openFailed" : "stampAlbum.continuationRetry"
+                        RoamExperienceIssue(error: error, retry: more, failureTitle: LocalizedStringKey(title))
+                    }
                 }
                 if pager.loaded && pager.stamps.isEmpty && pager.error == nil {
                     receivedStampText("empty")
@@ -236,9 +252,9 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                     }
                     .accessibilityIdentifier("roam.receivedMetadata.record")
                 }
-                if presentation.loading { CYSkeleton().accessibilityLabel(Text("roam.loading")) }
-                if pager.loaded && pager.hasMore && !presentation.loading {
-                    Button("roam.experience.loadMore", action: more)
+                if presentation.loading { CYSkeleton(label: "roam.loading") }
+                if pager.loaded && pager.hasMore && !presentation.loading && pager.error == nil {
+                    CYLoadMoreRow("roam.experience.loadMore", action: more)
                         .background { RoamReceivedStampAccessibilityAnchor(id: "roam.receivedMetadata.more", action: more) }
                         .accessibilityIdentifier("roam.receivedMetadata.more")
                 }

@@ -17,7 +17,7 @@
   },
   "playx.loading": {
     "en": "Loading…",
-    "zh-Hans": "正在加载…"
+    "zh-Hans": "加载中…"
   },
   "playx.refresh": {
     "en": "Refresh",
@@ -204,7 +204,7 @@
     "zh-Hans": "到店后显示拍摄要求"
   },
   "playx.merchant.verify": {
-    "en": "Merchant verification",
+    "en": "Shop verification",
     "zh-Hans": "商家核销"
   },
   "playx.merchant.verify.detail": {
@@ -232,7 +232,7 @@
     "zh-Hans": "状态待同步"
   },
   "playx.merchant.stat.load": {
-    "en": "Arrived & waiting for verification",
+    "en": "Arrived & waiting check",
     "zh-Hans": "已到店待核销"
   },
   "playx.merchant.stat.perHour": {
@@ -252,7 +252,7 @@
     "zh-Hans": "到店和照片凭证是独立步骤，完成状态由商家核销确认"
   },
   "playx.merchant.consentGate": {
-    "en": "Merchant verification codes aren't available right now.",
+    "en": "Shop check codes aren't available.",
     "zh-Hans": "商家核销码暂不可用"
   },
   "playx.node.unavailable": {
@@ -504,11 +504,11 @@
     "zh-Hans": "剩余秒数"
   },
   "playx.advanced.timerNotice": {
-    "en": "The countdown is for reference only. Timeout and completion are confirmed by Questify.",
+    "en": "The countdown is for reference only. Timeout and completion are confirmed by Chein.",
     "zh-Hans": "倒计时仅供参考，超时和完成以城瘾确认为准"
   },
   "playx.advanced.stepsGate": {
-    "en": "This task requires a trusted step receipt that has not been accepted for this platform.",
+    "en": "This task requires a trusted step receipt that hasn't been accepted for this platform.",
     "zh-Hans": "此任务需要该平台尚未验收的可信步数回执"
   },
   "playx.advanced.continue": {
@@ -544,7 +544,7 @@
     "zh-Hans": "团队角色"
   },
   "playx.advanced.turnsNotice": {
-    "en": "Roles and turns come from the server. Local interaction cannot complete another member's turn.",
+    "en": "Roles and turns are set for the whole team. You can't take another member's turn.",
     "zh-Hans": "角色和轮次以服务端为准，本地交互不能代替其他成员完成"
   },
   "playx.advanced.review": {
@@ -576,7 +576,7 @@
     "zh-Hans": "揭示答案"
   },
   "playx.player.receipt": {
-    "en": "Command receipt",
+    "en": "Confirmation",
     "zh-Hans": "操作回执"
   },
   "playx.player.submissionNotice": {
@@ -700,7 +700,7 @@
     "zh-Hans": "提交到店照片凭证"
   },
   "playx.task.merchantVerify": {
-    "en": "Show merchant verification code",
+    "en": "Show merchant check code",
     "zh-Hans": "出示商家核销码"
   },
   "playx.task.unsupported": {
@@ -990,6 +990,10 @@
   "playx.prefab.sign.photo": {
     "en": "Photograph the sign",
     "zh-Hans": "拍摄路牌"
+  },
+  "playx.prefab.walk.progress": {
+    "en": "Walking animation progress",
+    "zh-Hans": "步行动画进度"
   },
   "playx.prefab.walk.start": {
     "en": "Continue walking animation",
@@ -1296,11 +1300,11 @@
     "zh-Hans": "等待核对"
   },
   "playx.phase.submitting": {
-    "en": "Submitting",
-    "zh-Hans": "正在提交"
+    "en": "Submitting…",
+    "zh-Hans": "正在提交…"
   },
   "playx.phase.needsReadback": {
-    "en": "Awaiting server readback",
+    "en": "Checking the result…",
     "zh-Hans": "等待服务端回读"
   },
   "playx.phase.unknown": {
@@ -1308,11 +1312,11 @@
     "zh-Hans": "结果待核对"
   },
   "playx.phase.failed": {
-    "en": "Could not confirm",
+    "en": "Couldn't confirm",
     "zh-Hans": "暂时无法确认"
   },
   "playx.phase.retryable": {
-    "en": "Original request can be retried",
+    "en": "You can try again",
     "zh-Hans": "可重试原请求"
   },
   "playx.phase.stale": {
@@ -1324,7 +1328,7 @@
     "zh-Hans": "暂不可用"
   },
   "playx.phase.rejected": {
-    "en": "Rejected by server",
+    "en": "Not accepted",
     "zh-Hans": "服务端已拒绝"
   },
   "playx.phase.disabled": {
@@ -1946,5 +1950,217 @@
   "playx.node.untitled": {
     "en": "Untitled stop",
     "zh-Hans": "未命名节点"
+  },
+  "playx.director.broadcast.to": {
+    "en": "To",
+    "zh-Hans": "发给"
+  },
+  "playx.director.broadcast.allPlayers": {
+    "en": "All players on site",
+    "zh-Hans": "全部在场玩家"
+  },
+  "playx.director.broadcast.pending": {
+    "en": "Choose who gets it",
+    "zh-Hans": "定向范围待选择"
+  },
+  "playx.director.broadcast.scope": {
+    "en": "Scope",
+    "zh-Hans": "范围"
+  },
+  "playx.director.broadcast.scope.all": {
+    "en": "All",
+    "zh-Hans": "全部"
+  },
+  "playx.director.broadcast.scope.team": {
+    "en": "Team",
+    "zh-Hans": "队伍"
+  },
+  "playx.director.broadcast.scope.role": {
+    "en": "Role",
+    "zh-Hans": "角色"
+  },
+  "playx.director.broadcast.selected": {
+    "en": "Selected",
+    "zh-Hans": "已选"
+  },
+  "playx.director.broadcast.pick": {
+    "en": "Select",
+    "zh-Hans": "选择"
+  },
+  "playx.director.broadcast.content": {
+    "en": "Message *",
+    "zh-Hans": "内容 *"
+  },
+  "playx.director.broadcast.placeholder": {
+    "en": "Write something, e.g. stop 3 has a queue, go to stop 4 first",
+    "zh-Hans": "写点什么，比如：第 3 站临时排队，先去第 4 站"
+  },
+  "playx.director.broadcast.send": {
+    "en": "Send",
+    "zh-Hans": "发送"
+  },
+  "playx.director.chapter.manualTitle": {
+    "en": "Unlock a chapter",
+    "zh-Hans": "手动解锁章节"
+  },
+  "playx.director.chapter.untitled": {
+    "en": "Untitled",
+    "zh-Hans": "未命名"
+  },
+  "playx.director.chapter.noneWaiting": {
+    "en": "No team has finished this chapter yet",
+    "zh-Hans": "还没有队伍完成本章"
+  },
+  "playx.director.chapter.reasonTitle": {
+    "en": "On-site reason (optional)",
+    "zh-Hans": "现场原因（选填）"
+  },
+  "playx.director.chapter.reasonPlaceholder": {
+    "en": "Why are you releasing it?",
+    "zh-Hans": "写明放行原因"
+  },
+  "playx.director.chapter.caption": {
+    "en": "Players can enter this chapter's stops right away. This can't be undone.",
+    "zh-Hans": "解锁后玩家立即可进入该章节的节点，不可撤回。"
+  },
+  "playx.director.chapter.confirm": {
+    "en": "Release",
+    "zh-Hans": "放行"
+  },
+  "playx.director.incident.title": {
+    "en": "On-site events",
+    "zh-Hans": "现场事件"
+  },
+  "playx.director.incident.modeTitle": {
+    "en": "How to handle it",
+    "zh-Hans": "处理方式"
+  },
+  "playx.director.incident.confirm": {
+    "en": "Handle event",
+    "zh-Hans": "确认处理"
+  },
+  "playx.director.incident.caption": {
+    "en": "Pausing affects only this stop. Rewards already given and finished submissions stay as they are.",
+    "zh-Hans": "暂停只影响本站，不改变已发放的权益与已完成的提交。"
+  },
+  "playx.director.incident.noPlanCaption": {
+    "en": "This stop has no approved backup plan: players will see the stop paused with its expected resume time and won't be sent elsewhere.",
+    "zh-Hans": "这一站没有已批准的备用方案：玩家会看到本站暂停和预计恢复时间，不会被引导到其他节点。"
+  },
+  "playx.director.incident.manyPlans": {
+    "en": "Several backup plans. Choose one in admin.",
+    "zh-Hans": "有多个备用方案，请到后台指定"
+  },
+  "playx.director.incident.rejectNotice": {
+    "en": "The player will see your reason and submit again.",
+    "zh-Hans": "玩家会看到驳回原因并重新提交。"
+  },
+  "playx.director.incident.kind.paused": {
+    "en": "Paused by venue",
+    "zh-Hans": "商家暂停"
+  },
+  "playx.director.incident.kind.backlog": {
+    "en": "Verification backlog",
+    "zh-Hans": "待核验积压"
+  },
+  "playx.director.incident.kind.pendingSubmit": {
+    "en": "Awaiting check",
+    "zh-Hans": "待核验提交"
+  },
+  "playx.director.incident.kind.rejected": {
+    "en": "Task rejected",
+    "zh-Hans": "任务驳回"
+  },
+  "playx.director.incident.untitledNode": {
+    "en": "Untitled stop",
+    "zh-Hans": "未命名节点"
+  },
+  "playx.director.incident.noReason": {
+    "en": "No reason given",
+    "zh-Hans": "未填原因"
+  },
+  "playx.director.incident.noPlan": {
+    "en": "No backup plan attached",
+    "zh-Hans": "未绑备用方案"
+  },
+  "playx.director.incident.mode.resume": {
+    "en": "Resume stop",
+    "zh-Hans": "恢复本站"
+  },
+  "playx.director.incident.mode.pause": {
+    "en": "Pause stop",
+    "zh-Hans": "暂停本站"
+  },
+  "playx.director.incident.mode.reject": {
+    "en": "Reject and resend",
+    "zh-Hans": "驳回重交"
+  },
+  "playx.director.incident.pauseReason": {
+    "en": "Pause reason (at least 2 characters; shared with the venue and players)",
+    "zh-Hans": "暂停原因（至少 2 个字，会同步给商家与玩家）"
+  },
+  "playx.director.incident.rejectReason": {
+    "en": "Rejection reason (at least 2 characters; players will see it)",
+    "zh-Hans": "驳回原因（至少 2 个字，玩家会看到）"
+  },
+  "playx.director.incident.confirmPause": {
+    "en": "Pause",
+    "zh-Hans": "确认暂停"
+  },
+  "playx.director.incident.confirmReject": {
+    "en": "Reject",
+    "zh-Hans": "确认驳回"
+  },
+  "playx.director.role.members": {
+    "en": "Choose a member",
+    "zh-Hans": "选择成员"
+  },
+  "playx.director.role.assign": {
+    "en": "Assign a role",
+    "zh-Hans": "分配角色"
+  },
+  "playx.director.role.takeover": {
+    "en": "Role takeover",
+    "zh-Hans": "角色接管"
+  },
+  "playx.director.role.noTargets": {
+    "en": "No teammate is waiting for a role",
+    "zh-Hans": "同队没有待分配成员"
+  },
+  "playx.director.role.takeoverTo": {
+    "en": "Hand over to",
+    "zh-Hans": "接管给"
+  },
+  "playx.director.role.reasonPlaceholder": {
+    "en": "Why are you taking over? This goes into the audit log",
+    "zh-Hans": "写明为什么要接管，会进审计记录"
+  },
+  "playx.director.role.cancelTakeover": {
+    "en": "Cancel takeover",
+    "zh-Hans": "取消接管"
+  },
+  "playx.director.role.memberFallback": {
+    "en": "Chein player",
+    "zh-Hans": "城瘾用户"
+  },
+  "playx.director.role.unassigned": {
+    "en": "Not assigned",
+    "zh-Hans": "待分配"
+  },
+  "playx.director.role.confirm": {
+    "en": "Confirm role",
+    "zh-Hans": "确认分配"
+  },
+  "playx.director.role.confirmTakeover": {
+    "en": "Confirm takeover",
+    "zh-Hans": "确认接管"
+  },
+  "playx.director.role.title": {
+    "en": "Role assignment",
+    "zh-Hans": "角色分配"
+  },
+  "playx.director.role.titleMember %@": {
+    "en": "Role assignment · %@",
+    "zh-Hans": "角色分配 · %@"
   }
 }

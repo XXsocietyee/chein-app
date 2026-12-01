@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload outcome is unknown. Do not retry automatically."
+            "value": "We couldn't confirm the upload. Check before uploading again."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo could not be processed"
+            "value": "Photo couldn't be processed"
           }
         },
         "zh-Hans": {

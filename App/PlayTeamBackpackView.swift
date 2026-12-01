@@ -20,10 +20,9 @@ import SwiftUI
             switch read {
             case .hidden: EmptyView()
             case .failed(let message):
+                // mp-states r3 (MP pages/play/theme-backpack.wxml:16 cy-inline-error title + retry): one failure state, retry inside.
                 Section {
-                    Group { if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playTeam.failed") } }
-                        .foregroundStyle(CYColor.dangerText)
-                    Button("playx.backpack.retry") { Task { await reload() } }
+                    PlayTeamBackpackFailure(message: message, retry: retry)
                 }.accessibilityIdentifier("playTeam.failed")
             case .loaded(let snapshot):
                 content(snapshot)
@@ -49,6 +48,10 @@ import SwiftUI
     private struct HelpSheetID: Identifiable { let id: String; init(_ flow: PlayCoopHelpFlow) { id = flow.questKey } }
     private struct TradeSheetID: Identifiable { let key: String; var id: String { key } }
 
+    private func retry() {
+        Task { await reload() }
+    }
+
     private func reload() async {
         guard let gap = runtimeGap, let activityID = gap.activityID, let client = gap.client() else { read = .hidden; active = false; return }
         let next = await PlayTeamBackpackRead.read(client: client, activityID: activityID)
@@ -66,10 +69,11 @@ import SwiftUI
     @ViewBuilder private func content(_ snapshot: PlayTeamBackpackSnapshot) -> some View {
         let bag = snapshot.backpack
         Section {
-            LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody) } label: { Text("playTeam.load") }
+            LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody).accessibilityLabel(Text("playx.backpack.slots.a11y \(bag.used) \(bag.capacity)")) } label: { Text("playTeam.load") }
             ForEach(bag.values, id: \.key) { row in
                 LabeledContent {
                     Text(verbatim: row.max.map { "\(row.value) / \($0)" } ?? row.value).cyText(.numericBody)
+                        .accessibilityLabel(row.max.map { Text("a11y.value.ofTotalText \(row.value) \($0)") } ?? Text(verbatim: row.value))
                 } label: {
                     HStack { valueName(row.name); if row.zero { Text("playx.backpack.zero").foregroundStyle(CYColor.dangerText) } }
                 }
@@ -171,6 +175,7 @@ import SwiftUI
                         LabeledContent("playTeam.trade.take") { Text(verbatim: row.takeText) }.cyText(.meta)
                         if row.confirmed && row.status == "OPEN" { Text("playTeam.trade.confirmedWaiting").cyText(.meta) }
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -220,7 +225,7 @@ import SwiftUI
                                 }
                             }
                         } label: {
-                            if flow.busyLevel == row.level { ProgressView() } else { Text(verbatim: row.actionText) }
+                            CYBusyLabel(busy: flow.busyLevel == row.level) { Text(verbatim: row.actionText) }
                         }
                         .buttonStyle(CYPillButtonStyle(style: row.state == .unlocked ? .tertiary : .secondary, fullWidth: false, compact: true))
                         .disabled(row.state == .off || flow.busyLevel != nil)
@@ -267,7 +272,15 @@ import SwiftUI
                     session: offlineWriteSession.session
                 )
                 if let issue = flow.issue { issueText(issue) }
-                if flow.loading { ProgressView("playTeam.help.loading") }
+                if flow.loading {
+                    if flow.rows.isEmpty && flow.content.isEmpty {
+                        CYSkeleton(variant: .row, label: "playTeam.help.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("playTeam.help.loading")
+                    } else {
+                        ProgressView("playTeam.help.loading")
+                    }
+                }
             }
             .navigationTitle(Text("playTeam.hint"))
             .navigationBarTitleDisplayMode(.inline)
@@ -282,8 +295,12 @@ import SwiftUI
         Group {
             switch issue {
             case .stale: Text("playTeam.help.stale")
-            case .viewUnknown: Text("playTeam.help.viewUnknown")
-            case .writeUnknown: Text("playTeam.help.writeUnknown")
+            case .viewUnknown:
+                if let message = flow.serverMessage, !message.isEmpty { Text(verbatim: message) }
+                Text("playTeam.help.viewUnknown")
+            case .writeUnknown:
+                if let message = flow.serverMessage, !message.isEmpty { Text(verbatim: message) }
+                Text("playTeam.help.writeUnknown")
             case .rejected(let message): Text(verbatim: message)
             }
         }
@@ -340,7 +357,7 @@ import SwiftUI
                 if let error { Text(verbatim: error).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("playTeam.trade.error") }
                 Section {
                     Button { Task { await runPreview() } } label: {
-                        if busy { ProgressView() } else { Text("playTeam.trade.previewButton") }
+                        CYBusyLabel(busy: busy) { Text("playTeam.trade.previewButton") }
                     }
                     .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
                     .disabled(busy)
@@ -384,8 +401,8 @@ import SwiftUI
     var body: some View {
         List {
             stateRows
-            if model.phase == .ready { itemRows }
-            if model.phase == .ready, !model.pending.isEmpty { pendingRows }
+            if model.phase == .ready || (model.phase == .failed && !model.items.isEmpty) { itemRows }
+            if (model.phase == .ready || model.phase == .failed), !model.pending.isEmpty { pendingRows }
             if model.receipt.kind != .blank { receiptRows }
         }
         .listStyle(.insetGrouped)
@@ -403,20 +420,19 @@ import SwiftUI
             CYLoadingStateView(rows: 2)
                 .frame(minHeight: CurA11y.hit, alignment: .leading)
                 .accessibilityLabel(Text("play.teamBackpack.loading"))
-                .accessibilityHint(Text("curA11y.playTeam.retry.hint", tableName: "CurA11y"))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("play.teamBackpack.loading")
         case .empty:
             CurA11yNotice(
                 text: Text("play.teamBackpack.empty"),
-                hint: Text("curA11y.playTeam.item.hint", tableName: "CurA11y"),
+                hint: Text("curA11y.playTeam.empty.hint", tableName: "CurA11y"),
                 identifier: "play.teamBackpack.empty",
                 heading: true
             )
         case .failed:
             CurA11yNotice(
                 text: Text("play.teamBackpack.failed"),
-                hint: Text("curA11y.fixture.failed.hint", tableName: "CurA11y"),
+                hint: Text("curA11y.playTeam.failed.hint", tableName: "CurA11y"),
                 identifier: "play.teamBackpack.failed",
                 heading: true,
                 tone: CYColor.dangerText
@@ -559,5 +575,21 @@ import SwiftUI
     private func commandButton(_ title: LocalizedStringKey, hint: Text, enabled: Bool, id: String, action: @escaping () -> Void) -> some View {
         CurA11yTextButton(title: Text(title), hint: hint, identifier: id, expands: false, action: action)
             .disabled(!enabled || model.busy)
+    }
+}
+
+/// Team backpack read failure: 本局状态暂未同步 with the server sentence as the description when sent
+/// (MP `cy-inline-error title="{{themeBagError}}"`), 重试 inside the one state.
+@MainActor private struct PlayTeamBackpackFailure: View {
+    let message: String?
+    let retry: () -> Void
+    var body: some View {
+        CYEmptyState(systemImage: "exclamationmark.triangle", "playTeam.failed", detailVerbatim: detail,
+                     actionTitle: "playx.backpack.retry", actionIdentifier: "playTeam.retry", kind: .failure, action: retry)
+    }
+
+    private var detail: String? {
+        guard let message, !message.isEmpty else { return nil }
+        return message
     }
 }

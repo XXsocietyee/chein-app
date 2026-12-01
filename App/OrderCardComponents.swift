@@ -44,7 +44,7 @@ struct OrderCoverTile: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                 }
             } else { placeholder }
@@ -106,10 +106,15 @@ struct OrderAmountHero: View {
     let label: LocalizedStringKey
     let amount: Decimal?
     var showsCurrencyCaveat = true
+    /// US r2: the order's own currency when the server sends one (`USD` → `$12.50`); nil keeps the bare figure + caveat.
+    var currencyCode: String? = nil
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     private var figure: String {
         guard let amount else { return "—" }
+        if let currencyCode, let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
+            return text
+        }
         let formatter = NumberFormatter(); formatter.locale = locale; formatter.numberStyle = .decimal
         formatter.minimumFractionDigits = 2; formatter.maximumFractionDigits = 2
         return formatter.string(from: NSDecimalNumber(decimal: amount)) ?? "—"
@@ -118,13 +123,14 @@ struct OrderAmountHero: View {
         VStack(alignment: .leading) {
             Text(label).font(.subheadline).foregroundStyle(.secondary)
             Text(verbatim: figure)
-                .font(.largeTitle.bold())
-                .monospacedDigit()
+                .cyText(.dataXL)
                 .foregroundStyle(.primary)
                 .privacySensitive()
-            if amount != nil, showsCurrencyCaveat {
+                .accessibilityLabel(amount == nil ? Text("activity.priceUnknown") : Text(verbatim: figure))
+            if amount != nil, showsCurrencyCaveat, currencyCode == nil {
+                // a11y-dt r3: caption on the grouped list reads at 4.5:1 (.tertiary did not).
                 Text(verbatim: appLocalized("activity.currencyUnconfirmed", locale: locale))
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

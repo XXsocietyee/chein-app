@@ -11,6 +11,26 @@ extension EnvironmentValues {
 }
 private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam.serverHistory." + key), tableName: "RoamPassportHistory") }
 
+/// mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录) on 漫游记录 and its record page:
+/// the sign-in sheet over the page instead of a bare 请先登录 line (nil host = no dead button).
+@MainActor private struct RoamPassportSignedOutState: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    var body: some View {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        return ContentUnavailableView {
+            Label("roam.signInRequired", systemImage: "person.crop.circle")
+        } actions: { CYStateActions {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("roam.serverHistory.signIn")
+            }
+        } }
+        .accessibilityIdentifier("roam.serverHistory.signedOut")
+    }
+}
+
 /// Additive entry from the original local-history page. Nil hosts keep their existing page unchanged.
 @MainActor struct RoamPassportHistoryNavigation: ViewModifier {
     @Environment(\.roamPassportHistoryReader) private var reader
@@ -68,13 +88,14 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         let refresh = model.intent(.refresh), more = model.intent(.more), retry = model.intent(model.retryOperation), summary = model.intent(.summary)
         List {
             if owner != RoamPassportHistoryOwner(reader) { passportText("changed") }
-            else if !reader.isConfigured || reader.identity == nil { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")) }
+            else if reader.identity == nil { RoamPassportSignedOutState() }
+            else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
             else if scenePhase == .active {
                 Section { passportText("boundary").cyText(.bodyCompact).foregroundStyle(.secondary) }
                 if model.isVisible {
                     Section {
                         if let value = model.summary {
-                            metric("trips", String(value.trips)); metric("distance", value.distanceM.map { String(format: "%.1f km", locale: locale, Double($0) / 1000) } ?? "—")
+                            metric("trips", String(value.trips)); metric("distance", value.distanceM.map { LocaleDisplay.walkedKilometers(Double($0) / 1000, locale: locale) } ?? "—")
                             metric("days", value.days.map(String.init) ?? "—"); metric("shops", value.shops.map(String.init) ?? "—")
                         }
                         if let error = model.summaryError {
@@ -84,23 +105,25 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                     } header: { passportText("summary") }
                     Section {
                         if let error = model.pageError { RoamExperienceIssue(error: error) { Task { await model.read(retry) } } }
-                        if model.loaded && model.items.isEmpty { passportText("empty").accessibilityIdentifier("roam.serverHistory.empty") }
+                        if model.loaded && model.items.isEmpty { ContentUnavailableView { Label { passportText("empty") } icon: { Image(systemName: "figure.walk") } }.accessibilityIdentifier("roam.serverHistory.empty") }
                         ForEach(model.items) { item in
                             Button {
                                 guard model.isVisible, owner == RoamPassportHistoryOwner(reader), model.items.contains(item), selected == nil else { return }
                                 selected = .init(id: item.sessionID, owner: owner)
                             } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: "#" + item.sessionID).cyText(.cardTitle)
-                                    if let date = passportDate(item.timestamp) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
-                                    else { passportText("dateUnknown") }
-                                    HStack { Text(verbatim: item.distanceKM.map { String(format: "%.1f km", locale: locale, $0) } ?? "—"); Spacer(); Image(systemName: "chevron.forward") }
+                                // MP scene-roam-history RunCard for a server fact (`roam-passport-read.js` fact: no zone →
+                                // 城市漫游, dateCard, km / 探店 / 用时); never the raw session number.
+                                HStack(alignment: .center, spacing: CYSpacing.sm) {
+                                    RoamServerRunCard(fact: item)
+                                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                                        .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
                                 }
+                                .contentShape(Rectangle())
                             }.accessibilityIdentifier("roam.serverHistory.record")
                         }
-                        if model.busy { ProgressView("roam.loading") }
-                        else if model.hasMore {
-                            Button("roam.experience.loadMore") { Task { await model.read(more) } }.accessibilityIdentifier("roam.serverHistory.more")
+                        if model.busy { ProgressView { Text("roamSub.w208.history.loading") } }
+                        else if model.hasMore && model.pageError == nil {
+                            CYLoadMoreRow("roamSub.g1.history.loadMore") { Task { await model.read(more) } }.accessibilityIdentifier("roam.serverHistory.more")
                         }
                         if !model.busy {
                             Button("action.retry") { Task { await model.read(refresh) } }.accessibilityIdentifier("roam.serverHistory.refresh")
@@ -161,7 +184,14 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.page")
         .cyDomainScreen(.player)
     }
-    private func metric(_ key: String, _ value: String) -> some View { LabeledContent { Text(verbatim: value) } label: { passportText(key) } }
+    private func metric(_ key: String, _ value: String) -> some View { LabeledContent { Text(verbatim: value).accessibilityLabel(PageTemplateVoiceOver.spoken(value, locale: locale)) } label: { passportText(key) } }
+}
+
+private func passportDuration(_ seconds: Int, locale: Locale) -> String {
+    if LocaleDisplay.isChinese(locale) {
+        return "\(seconds / 3600):" + String(format: "%02lld", seconds % 3600 / 60)
+    }
+    return LocaleDisplay.duration(seconds: Double(seconds), locale: locale) ?? "—"
 }
 
 @MainActor struct RoamPassportRecordView: View {
@@ -179,7 +209,8 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         let retry = model.intent()
         List {
             if owner != RoamPassportHistoryOwner(reader) { passportText("changed") }
-            else if !reader.isConfigured || reader.identity == nil { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")) }
+            else if reader.identity == nil { RoamPassportSignedOutState() }
+            else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
             else if scenePhase == .active && model.isVisible {
                 if model.isMissing {
                     CYEmptyState(systemImage: "questionmark.folder", "roam.experience.recordMissing")
@@ -187,12 +218,12 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                 } else if let error = model.error { RoamExperienceIssue(error: error) { Task { await model.read(retry) } } }
                 if let fact = model.fact {
                     Section {
-                        Text(verbatim: "#" + fact.sessionID).cyText(.cardTitle)
-                        if let date = passportDate(fact.timestamp) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
+                        Text("roam.experience.cityWalk").cyText(.cardTitle).cyWrapText()
+                        if let date = passportDate(fact.timestamp) { Text(date, format: .dateTime.year().month().day().weekday(.abbreviated).hour().minute()) }
                         else { passportText("dateUnknown") }
-                        LabeledContent { Text(verbatim: fact.distanceKM.map { String(format: "%.1f km", locale: locale, $0) } ?? "—") } label: { passportText("distance") }
+                        LabeledContent { Text(verbatim: fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—") } label: { passportText("distance") }
                         LabeledContent { Text(verbatim: fact.shops.map(String.init) ?? "—") } label: { passportText("shops") }
-                        LabeledContent { Text(verbatim: fact.durationSeconds.map { "\($0 / 3600):" + String(format: "%02lld", $0 % 3600 / 60) } ?? "—") } label: { passportText("duration") }
+                        LabeledContent { Text(verbatim: fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—") } label: { passportText("duration") }
                         RoamPassportTrackView(track: model.track, places: model.supplement?.pois.map(\.point) ?? [])
                         passportText("trackBoundary").cyText(.meta).foregroundStyle(.secondary)
                     }
@@ -204,8 +235,8 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                         } header: { passportText("localSupplement") }
                     }
                 }
-                if model.busy { ProgressView("roam.loading") }
-                else { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
+                if model.busy { ProgressView { Text("roamSub.w208.history.loading") } }
+                else if model.fact == nil && model.error == nil { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
             }
         }.cyGroupedSurface()
         .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)
@@ -231,7 +262,7 @@ private struct RoamPassportTrackView: View {
     var body: some View {
         let sketch = RoamRouteSketch(track: track, places: places)
         ZStack {
-            RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.08))
+            RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.08))
             if sketch.track.isEmpty { Text("roam.experience.noTrack").cyText(.meta) }
             else {
                 Canvas { context, size in
@@ -240,7 +271,7 @@ private struct RoamPassportTrackView: View {
                         let p = CGPoint(x: point.x * size.width, y: point.y * size.height)
                         if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
                     }
-                    context.stroke(path, with: .color(.accentColor), lineWidth: 3)
+                    context.stroke(path, with: .color(CYColor.brand), lineWidth: 3)
                     for point in sketch.places {
                         context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - 3, y: point.y * size.height - 3, width: 6, height: 6)), with: .color(.primary))
                     }
@@ -248,5 +279,41 @@ private struct RoamPassportTrackView: View {
             }
         }.frame(height: 180).accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+    }
+}
+
+/// `scene-roam-history` RunCard body for a server-only passport fact: title, date line, then km / 探店 / 用时.
+/// Unknown values stay "—" (MP `formatDistance` / `formatDuration` read nothing that is not there).
+@MainActor struct RoamServerRunCard: View {
+    let fact: RoamPassportHistoryFact
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("roam.experience.cityWalk").cyText(.cardTitle).bold().foregroundStyle(CYColor.textPrimary).cyWrapText()
+            RoamRunCardDateLine(date: passportDate(fact.timestamp))
+            let statLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                : AnyLayout(HStackLayout(spacing: 0))
+            statLayout {
+                stat(distanceText, "roamSub.w208.history.km")
+                stat(fact.shops.map { String($0) } ?? "—", "roamSub.w208.history.shops")
+                stat(durationText, "roamSub.w208.history.duration")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var distanceText: String {
+        guard let km = fact.distanceKM else { return "—" }
+        return km.formatted(.number.precision(.fractionLength(0...2)))
+    }
+    private var durationText: String {
+        guard let seconds = fact.durationSeconds else { return "—" }
+        return String(format: "%02d:%02d", Int(seconds / 60), Int(seconds % 60))
+    }
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).font(.headline.monospacedDigit()).cyWrapText()
+            Text(label).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

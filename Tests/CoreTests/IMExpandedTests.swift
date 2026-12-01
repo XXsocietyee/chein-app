@@ -95,23 +95,23 @@ final class IMExpandedTests: XCTestCase {
     }
     func testChannelReadSendsCursorAndKeepsTheSameRequest() async throws {
         let transport = IMExpandedFakeTransport(); let api = try service(transport)
-        let requestID = "ack-cursor-00000001"
+        let requestID = "0f8e6a52-3c1d-4b7e-9a51-2d4c6e8f0a13"
         let applied: [String: Any] = ["code": 200, "data": [
-            "request_id": requestID, "operation": "ACK", "scope_type": 1, "scope_id": "9",
-            "status": "APPLIED", "replayed": false, "must_refresh_state": false, "result_redacted": false
+            "source": "original-ordinary-im-read-receipt-v1", "owner_member_id": "7", "conversation_id": "9",
+            "request_id": requestID, "requested_read_to": "44", "outcome": "APPLIED"
         ]]
         transport.body = String(data: try JSONSerialization.data(withJSONObject: applied), encoding: .utf8)!
         let receipt = try await api.perform(.readCursor(conversationID: 9, lastMessageID: 44, requestID: requestID), token: "test")
         XCTAssertEqual(receipt, .read)
         let sent = String(data: transport.requests[0].httpBody!, encoding: .utf8)!
-        XCTAssertTrue(sent.contains("conversation_id"))
-        XCTAssertTrue(sent.contains("last_message_id"))
+        XCTAssertTrue(sent.contains("name=\"conversation_id\"\r\n\r\n9\r\n"))
+        XCTAssertTrue(sent.contains("name=\"read_to\"\r\n\r\n44\r\n"))
+        XCTAssertFalse(sent.contains("last_message_id"))
         XCTAssertTrue(sent.contains(requestID))
         XCTAssertEqual(transport.requests.count, 1)
         let pending: [String: Any] = ["code": 200, "data": [
-            "request_id": requestID, "operation": "ACK", "scope_type": 1, "scope_id": "9",
-            "status": "PENDING", "outcome": "UNKNOWN", "replayed": false, "must_refresh_state": false,
-            "resume_with_same_request": true, "result_redacted": false
+            "source": "original-ordinary-im-read-receipt-v1", "owner_member_id": "7", "conversation_id": "9",
+            "request_id": requestID, "requested_read_to": "44", "outcome": "PENDING"
         ]]
         transport.body = String(data: try JSONSerialization.data(withJSONObject: pending), encoding: .utf8)!
         do {
@@ -119,11 +119,22 @@ final class IMExpandedTests: XCTestCase {
             XCTFail()
         } catch { XCTAssertEqual(error as? IMCapabilityGap, .unknownOutcome) }
         XCTAssertEqual(transport.requests.count, 2)
-        transport.requests.removeAll()
+        let otherCursor: [String: Any] = ["code": 200, "data": [
+            "source": "original-ordinary-im-read-receipt-v1", "owner_member_id": "7", "conversation_id": "9",
+            "request_id": requestID, "requested_read_to": "45", "outcome": "APPLIED"
+        ]]
+        transport.body = String(data: try JSONSerialization.data(withJSONObject: otherCursor), encoding: .utf8)!
         do {
-            _ = try await api.perform(.readCursor(conversationID: 9, lastMessageID: 44, requestID: " short "), token: "test")
+            _ = try await api.perform(.readCursor(conversationID: 9, lastMessageID: 44, requestID: requestID), token: "test")
             XCTFail()
-        } catch {}
+        } catch { XCTAssertEqual(error as? APIError, .malformedResponse) }
+        transport.requests.removeAll()
+        for badID in [" short ", "ack-" + requestID, requestID.uppercased()] {
+            do {
+                _ = try await api.perform(.readCursor(conversationID: 9, lastMessageID: 44, requestID: badID), token: "test")
+                XCTFail()
+            } catch {}
+        }
         XCTAssertTrue(transport.requests.isEmpty)
     }
     func testProjectedRouteReceiptKeepsTopicAndClientMessage() async throws {
@@ -194,6 +205,41 @@ final class IMExpandedTests: XCTestCase {
     @MainActor func testDormantWriterDoesNotStartOrUpload() async throws {
         let writer = IMExpandedWriter(session: { nil }); XCTAssertFalse(writer.isConfigured)
         do { _ = try await writer.perform(.start(targetMemberID: 2), expectedIdentity: identity); XCTFail() } catch { }
+    }
+    /// mp-nav r3: MP `system-card-target.js` page paths open their pages on system cards only; activity notices open the activity.
+    func testSystemCardMiniProgramPagesOpen() throws {
+        func card(sender: Int, action: String) throws -> MessagingMessage {
+            let extra = #"{\"cardType\":\"generic\",\"buttons\":[{\"text\":\"Go\",\"action\":\""# + action + #"\"}]}"#
+            let raw = #"{"id":1,"conversationId":9,"senderId":"# + String(sender) + #","status":0,"msgType":3,"content":"c","extraJson":""# + extra + #""}"#
+            return try JSONDecoder().decode(MessagingMessage.self, from: Data(raw.utf8))
+        }
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/pages/activity/detail/index?id=5")).first?.destination, .activity(5))
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/pages/square/detail/index?id=6")).first?.destination, .squarePost(6))
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/pages/topic/index/index?id=7")).first?.destination, .topic(7))
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 7, action: "/pages/activity/detail/index?id=5")).first?.destination, .unsupported)
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/subpackageMember/coupon-wallet/index")).first?.destination, .couponWallet)
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 7, action: "/subpackageMember/coupon-wallet/index")).first?.destination, .unsupported)
+        let notice = #"{"id":2,"conversationId":9,"senderId":0,"status":0,"msgType":1,"content":"n","extraJson":"{\"type\":\"ACTIVITY_CANCELLED\",\"activityId\":44}"}"#
+        let message = try JSONDecoder().decode(MessagingMessage.self, from: Data(notice.utf8))
+        XCTAssertEqual(IMCardAction.displayed(for: message).map(\.destination), [.activity(44)])
+    }
+    func testReviewResultCardOpensCurrentOriginal() throws {
+        func review(sender: Int, extra: String) throws -> MessagingMessage {
+            let escaped = extra.replacingOccurrences(of: "\"", with: "\\\"")
+            let raw = #"{"id":3,"conversationId":9,"senderId":"# + String(sender) + #","status":0,"msgType":3,"content":"r","extraJson":""# + escaped + #""}"#
+            return try JSONDecoder().decode(MessagingMessage.self, from: Data(raw.utf8))
+        }
+        let post = try review(sender: 0, extra: #"{"cardType":"generic","title":"t","result":{"taskId":11,"bizId":6,"bizType":"COMMUNITY_POST","outcome":"approved"}}"#)
+        XCTAssertEqual(IMCardAction.actions(for: post).map(\.label), ["im.full.reviewResult", "im.full.currentOriginal"])
+        XCTAssertEqual(IMCardAction.actions(for: post).last?.destination, .squarePost(6))
+        let topic = try review(sender: 0, extra: #"{"title":"t","action":"/pages/topic/index/index?id=7","result":{"bizId":"7","bizType":"TOPIC","outcome":"approved"}}"#)
+        XCTAssertEqual(IMCardAction.actions(for: topic).last?.destination, .topic(7))
+        let mismatched = try review(sender: 0, extra: #"{"title":"t","action":"/pages/topic/index/index?id=8","result":{"bizId":7,"bizType":"TOPIC","outcome":"approved"}}"#)
+        XCTAssertEqual(IMCardAction.actions(for: mismatched).count, 1)
+        let otherType = try review(sender: 0, extra: #"{"title":"t","result":{"bizId":7,"bizType":"SQUARE","outcome":"approved"}}"#)
+        XCTAssertEqual(IMCardAction.actions(for: otherType).count, 1)
+        let notSystem = try review(sender: 5, extra: #"{"title":"t","result":{"bizId":6,"bizType":"COMMUNITY_POST","outcome":"approved"}}"#)
+        XCTAssertFalse(IMCardAction.actions(for: notSystem).contains { $0.label == "im.full.currentOriginal" })
     }
     func testUntrustedResultNeverBecomesReviewAction() throws {
         let raw = #"{"id":1,"conversationId":9,"senderId":7,"status":0,"msgType":3,"content":"hi","extraJson":"{\"result\":{\"outcome\":\"approved\"},\"buttons\":[{\"text\":\"Open\",\"action\":\"https://evil.example\"}]}"}"#

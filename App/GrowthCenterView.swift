@@ -20,7 +20,7 @@ extension EnvironmentValues {
 
 struct GrowthSessionProfile: Equatable {
     let name: String?
-    /// Carried for when the owner allows the avatar fetch in Growth views; not drawn today.
+    /// GROWTH-5: the session avatar URL, drawn on the score card (MP growthcenter wxml:17-21).
     let avatar: String?
 }
 private struct GrowthSessionProfileKey: EnvironmentKey {
@@ -37,6 +37,7 @@ extension RootTabSwitch {
 }
 
 @MainActor struct GrowthCenterView: View {
+    @Environment(\.locale) private var locale
     let reader: any GrowthCenterReading
     @Environment(\.growthExploreHomeAction) private var injectedExploreHome
     @Environment(\.rootTabSwitch) private var rootTabSwitch
@@ -44,6 +45,7 @@ extension RootTabSwitch {
     private var onExploreHome: (() -> Void)? { rootTabSwitch.growthExploreFallback(injectedExploreHome) }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cyPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var badgePresentationID = UUID()
     @State private var badgeVisible = false
     @State private var badgeExploreConsumed = false
@@ -64,14 +66,16 @@ extension RootTabSwitch {
             if !reader.isAuthenticated { GrowthCenterIssueView(issue: .login) }
             else if !reader.isConfigured { GrowthCenterIssueView(issue: .notConfigured) }
             else if model.isLoading || model.loadedKey != key {
-                CYSkeleton().padding(.vertical, CYSpacing.sm).accessibilityIdentifier("growth.loading")
+                // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
+                CYSkeleton(variant: .merchantMetric, label: "growth.loading")
+                    .accessibilityIdentifier("growth.loading").listRowBackground(Color.clear)
             }
             else if let issue = model.issue(key: key) { GrowthCenterIssueView(issue: issue, retry: reload) }
             else if let overview = model.value(key: key) {
                 if !newlyLitBadges.isEmpty {
                     Section {
                         HStack(alignment: .top) {
-                            Image(systemName: "sparkles").symbolEffect(.bounce, value: newlyLitBadges.count).accessibilityHidden(true)
+                            Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : newlyLitBadges.count).accessibilityHidden(true)
                             GrowthNewlyLitBadges(names: newlyLitBadges)
                         }
                         // The whole status is one announcement, never the SF Symbol's
@@ -88,6 +92,8 @@ extension RootTabSwitch {
             }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
+        // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
+        .refreshable { await load() }
         .appNavigationTitle("growth.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -99,10 +105,7 @@ extension RootTabSwitch {
             }
         }
         .cyCelebrations(celebrations)
-        .cyFullScreenCover(item: $levelUp) { payload in
-            CYLevelUpMoment(payload: payload) { levelUp = nil }
-                .roleThemedPresentation()
-        }
+        // N-GROWTH (r10): no full-screen level-up cover; the level change keeps its haptic (HapticsService .levelUp).
         .modifier(GrowthCenterReadLifecycle(key: key, refresh: load, cancel: model.cancelPending))
         .onAppear { badgeVisible = true; badgeExploreConsumed = false; badgePresentationID = UUID(); latestReaderID = ObjectIdentifier(reader) }
         .onDisappear { badgeVisible = false; badgePresentationID = UUID() }
@@ -112,7 +115,6 @@ extension RootTabSwitch {
     @ViewBuilder private func score(_ overview: GrowthCenterOverview) -> some View {
         // B68 gc-score-card: avatar + name, the points on the right, then the 总积分榜 row.
         Section { scoreRows(overview) }
-            .listRowBackground(palette.bgElevated)
     }
     @ViewBuilder private func scoreRows(_ overview: GrowthCenterOverview) -> some View {
         Group {
@@ -123,7 +125,8 @@ extension RootTabSwitch {
                         GrowthCenterInteger(value: board.me.score).cyText(.data2XL)
                             .foregroundStyle(palette.textPrimary)
                             .cyWrapText()
-                        Group { if board.metric == .exp { Text("u10.growth.unit.exp") } else { Text("growth.unit.point") } }
+                        // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
+                        Group { if board.metric == .exp { Text("growth.unit.exp") } else { Text("growth.unit.point") } }
                             .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
                     }
                     .accessibilityElement(children: .ignore)
@@ -132,15 +135,32 @@ extension RootTabSwitch {
                     .accessibilityIdentifier("growth.points")
                 )
                 .padding(.vertical, CYSpacing.xs)
+                // G8-C: MP gc-score-rank shows no rank percentage line (growthcenter wxml:28-33).
                 leaderboardRow(rank: board.me.rank)
-                if let percentage = GrowthCenterFormatting.nonempty(board.me.rankPercentage) { Text(verbatim: percentage).cyText(.meta) }
             } else if let issue = overview.rank.issue {
-                // GROWTH-5: the person row does not depend on the rank read.
-                if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
-                // Own-center points are not leaderboard score/rank and do not fall back
-                // to the legacy identity-bearing leaderboard while that producer is HOLD.
-                GrowthCenterMetricRow("profile.selfGrowth.points") { GrowthCenterInteger(value: overview.center.value?.points) }
-                    .accessibilityIdentifier("growth.normal.points")
+                if issue == .notConfigured {
+                    // GROWTH-5: the person row does not depend on the rank read.
+                    if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
+                    // Own-center points are not leaderboard score/rank and do not fall back
+                    // to the legacy identity-bearing leaderboard while that producer is HOLD.
+                    GrowthCenterMetricRow("profile.selfGrowth.points") { GrowthCenterInteger(value: overview.center.value?.points) }
+                        .accessibilityIdentifier("growth.normal.points")
+                } else {
+                    // G8-C: MP growthcenter wxml:23-25 / index.js:161 — a failed rank read keeps the score card with
+                    // the person and the score line at — 积分 (scoreText '—'), not another points row.
+                    CurA11yPair(
+                        leading: person(fallbackName: nil),
+                        trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+                            GrowthCenterInteger(value: nil).cyText(.data2XL).foregroundStyle(palette.textPrimary)
+                            Text("growth.unit.point").cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("growth.currentPoints"))
+                        .accessibilityValue(pointsValue(nil))
+                        .accessibilityIdentifier("growth.points")
+                    )
+                    .padding(.vertical, CYSpacing.xs)
+                }
                 if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
                 // MP growthcenter index.js:337-354: the score card's failure reads 排行榜加载失败.
                 else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed") }
@@ -152,9 +172,8 @@ extension RootTabSwitch {
     private func person(fallbackName: String?) -> some View {
         let name = GrowthCenterFormatting.nonempty(sessionProfile?.name) ?? GrowthCenterFormatting.nonempty(fallbackName)
         return HStack(spacing: CYSpacing.md) {
-            // The avatar image is not fetched here (test_growth_source_contract: no third-party media in Growth views);
-            // the session name's initial stands in.
-            GrowthProfileDisc(name: name)
+            // GROWTH-5: MP growthcenter wxml:20 `profile.avatarUrl || '/images/d_profile.png'`.
+            GrowthProfileDisc(name: name, avatar: sessionProfile?.avatar)
             if let name {
                 Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(palette.textPrimary).cyWrapText()
             }
@@ -205,16 +224,24 @@ extension RootTabSwitch {
     @ViewBuilder private func footprint(_ overview: GrowthCenterOverview) -> some View {
         // 我的足迹 in the mini-program order: 探索值, 徽章 (枚), 完成主题 (个), 累计距离 (km); level sits in the header.
         if !Self.footprintEmpty(overview) { Section {
-            GrowthCenterMetricRow("growth.experience") { GrowthCenterInteger(value: overview.center.value?.experience) }.accessibilityIdentifier("growth.experience")
+            // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
+            GrowthCenterMetricRow("growth.experience") {
+                if GrowthCenterFormatting.nonnegative(overview.center.value?.experience) != nil {
+                    HStack(spacing: 2) { GrowthCenterInteger(value: overview.center.value?.experience); Text("growth.unit.exp") }
+                } else { GrowthCenterInteger(value: overview.center.value?.experience) }
+            }.accessibilityIdentifier("growth.experience")
             GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
                 .accessibilityIdentifier("growth.badgeCount")
             GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }.accessibilityIdentifier("growth.completedTopics")
             GrowthCenterMetricRow("growth.mileage") {
                 if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
                     HStack(spacing: 2) {
-                        Text(mileage, format: .number.precision(.fractionLength(0...1))).monospacedDigit()
-                        Text(verbatim: "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
+                        Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1))).monospacedDigit()
+                        Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
                     }
+                    // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
                 } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
             }.accessibilityIdentifier("growth.mileage")
             // MP index.js:501 overviewError: 部分成长数据暂时不可用.
@@ -229,8 +256,12 @@ extension RootTabSwitch {
                 }
             }
         }
-        .listRowBackground(palette.bgElevated)
         }
+    }
+    private func spokenMileage(_ kilometers: Double) -> String {
+        let unit: UnitLength = LocaleDisplay.usesMiles(locale) ? .miles : .kilometers
+        let distance = Measurement(value: LocaleDisplay.roadNumber(kilometers: kilometers, locale: locale), unit: unit)
+        return distance.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
     }
     @ViewBuilder private func growthCount(_ value: Int?, unit: LocalizedStringKey) -> some View {
         if let value = GrowthCenterFormatting.nonnegative(value) {
@@ -245,15 +276,14 @@ extension RootTabSwitch {
                 if let count = overview.center.value?.badges.count { Text(count, format: .number).monospacedDigit().foregroundStyle(palette.textSecondary) }
             }
         }
-        .listRowBackground(palette.bgElevated)
     }
     @ViewBuilder private func badgeRows(_ overview: GrowthCenterOverview) -> some View {
         Group {
             // MP wxml:69-70 (L09-050): 成长数据没有加载出来 + 重试.
-            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed") }
+            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed", retryTitle: "action.retry") }
             else if let center = overview.center.value {
                 if center.badges.isEmpty {
-                    CYEmptyState(systemImage: "star", "growth.badges.empty", messageIdentifier: "growth.badges.empty")
+                    CYEmptyState(systemImage: "star", "mp.growth.badges.empty", messageIdentifier: "growth.badges.empty")  // MP wxml: 还没有点亮任何徽章
                     if let onExploreHome {
                         let selection = GrowthBadgeExploreSelection(readerID: ObjectIdentifier(reader), key: key,
                             center: center, presentationID: badgePresentationID)
@@ -316,48 +346,73 @@ extension RootTabSwitch {
     }
 }
 
-/// Score-card avatar. MP growthcenter wxml:20 is `profile.avatarUrl || '/images/d_profile.png'`; remote avatars are
-/// not loaded on Growth screens (third-party media), so the slot always shows the MP default `d_profile` (MP assets).
+/// Score-card avatar. MP growthcenter wxml:20 is `profile.avatarUrl || '/images/d_profile.png'`: the session's HTTPS
+/// avatar through `CYAvatarView` (as the leaderboard rows do), else the MP default `d_profile` (MP assets). No custom ring.
 struct GrowthProfileDisc: View {
-    @Environment(\.cyPalette) private var palette
     let name: String?
-    @Environment(\.themeDomain) private var themeDomain
+    var avatar: String? = nil
+    private var remoteAvatar: URL? {
+        guard let raw = GrowthCenterFormatting.nonempty(avatar)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: raw), url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty, url.user == nil else { return nil }
+        return url
+    }
     var body: some View {
-        MPAsset.AvatarDefault.dProfile
-            .resizable()
-            .scaledToFill()
-            .frame(width: 48, height: 48)
-            .background(palette.bgRaised)
-            .clipShape(Circle())
-            .overlay {
-                if themeDomain == .player {
-                    Circle().strokeBorder(palette.avatarRing, lineWidth: 2)
-                }
+        Group {
+            if let remoteAvatar {
+                CYAvatarView(url: remoteAvatar, name: name ?? "", size: .md)
+            } else {
+                MPAsset.AvatarDefault.dProfile
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 40, height: 40)
+                    .clipShape(Circle())
             }
-            .accessibilityHidden(true)
+        }
+        .accessibilityHidden(true)
     }
 }
 
 /// gc-badge-row: initial tile, name and the obtained date shown directly (GROWTH-2: MP removed 查看获得时刻 / 查看 / 收起).
 struct GrowthBadgeMomentRow: View {
+    /// MP growthcenter `unlockDate`: `yyyy-MM-dd HH:mm` (China time, already validated) → `yyyy.MM.dd`.
+    static func unlockDate(_ moment: String) -> String {
+        String(moment.prefix(10)).replacingOccurrences(of: "-", with: ".")
+    }
     @Environment(\.cyPalette) private var palette
     let badge: GrowthCenterBadge
+    private var iconURL: String? {
+        guard let raw = GrowthCenterFormatting.nonempty(badge.iconURL), let url = URL(string: raw),
+              url.scheme?.lowercased() == "https" else { return nil }
+        return raw
+    }
+    private var initialText: some View {
+        Text(verbatim: badge.displayName.map { String($0.prefix(1)) } ?? "—")
+            .cyText(.sectionTitle).foregroundStyle(palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
     var body: some View {
         HStack(spacing: CYSpacing.md) {
-            Text(verbatim: badge.displayName.map { String($0.prefix(1)) } ?? "—")
-                .cyText(.sectionTitle).foregroundStyle(palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minWidth: 40, minHeight: 40)
-                .background(palette.bgRaised, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
-                .accessibilityHidden(true)
+            // MP gc-badge-disc: the badge's iconUrl, else its initial.
+            // Through the bounded `objectCardMedia` loader (badge-wall art); the initial until bytes arrive.
+            Group {
+                if let icon = iconURL {
+                    BoundedMediaThumbnail(url: icon) { initialText }
+                        .frame(width: 40, height: 40)
+                } else { initialText }
+            }
+            .frame(minWidth: 40, minHeight: 40)
+            .background(palette.bgRaised, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 GrowthCenterName(name: badge.displayName, fallback: "growth.badge.unnamed")
                     .cyText(.cardTitle).foregroundStyle(palette.textPrimary)
-                Group {
-                    if let moment = GrowthCenterFormatting.badgeMoment(badge.obtainedAt) { Text("u10.growth.badge.obtained \(moment)") }
-                    else { Text("u10.growth.badge.noTime") }
+                // MP unlockDate: no unlock_time → no date line (no stand-in text).
+                // G1-collect: MP unlockDate() shows the obtained day alone as YYYY.MM.DD (no 获得于 prefix).
+                if let moment = GrowthCenterFormatting.badgeMoment(badge.obtainedAt) {
+                    Text(verbatim: Self.unlockDate(moment))
+                        .cyText(.meta).foregroundStyle(palette.textSecondary)
                 }
-                .cyText(.meta).foregroundStyle(palette.textSecondary)
             }
             Spacer(minLength: 0)
         }

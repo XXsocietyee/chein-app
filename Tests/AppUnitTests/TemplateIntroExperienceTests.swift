@@ -45,7 +45,7 @@ import Combine
     private func load(_ c: Context) async { await c.controller.load(c.controller.permit())?.value }
     func testRealLoadedRowsUseOnlyExistingHomeReadAndNeverAlterDraft() async throws {
         let c = setup(); c.reader.home = try home([7,2,9,4]); let draft = c.model.draft, stored = c.memory.values
-        await load(c); XCTAssertEqual(c.controller.visibleExamples?.rows.map(\.id),[7,2,9]); XCTAssertEqual(c.controller.visiblePhase,.ready)
+        await load(c); XCTAssertEqual(c.controller.visibleExamples?.rows.map(\.id),[7,2,9,4]); XCTAssertEqual(c.controller.visiblePhase,.ready)
         XCTAssertEqual(c.reader.reads,1); XCTAssertEqual(c.reader.otherReads,0); XCTAssertEqual(c.model.draft,draft); XCTAssertEqual(c.memory.values,stored)
     }
     func testInitialFailureRetrySuccessIsComplete() async throws {

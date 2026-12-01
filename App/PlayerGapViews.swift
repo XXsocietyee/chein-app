@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// G7/G8 player routes. Each section renders nothing unless the shipped China composition
 /// built the player grant for this viewer. Money and club host-only routes have no view here.
@@ -25,6 +26,27 @@ extension AppSession {
 
 // MARK: official events
 
+/// Which half of the signup command a host draws. `.all` keeps the single-section layout (fixtures, sheets).
+enum OfficialSignupCommandPart: Equatable {
+    case all, action, recovery
+
+    func shows(_ phase: OfficialSignupCommandFlow.Phase) -> Bool {
+        switch self {
+        case .all: return true
+        case .recovery: return OfficialSignupCommandPart.isRecovery(phase)
+        case .action: return !OfficialSignupCommandPart.isRecovery(phase)
+        }
+    }
+
+    /// MP `recoveryShown`: an UNKNOWN request or a terminal result not yet confirmed.
+    static func isRecovery(_ phase: OfficialSignupCommandFlow.Phase) -> Bool {
+        switch phase {
+        case .unknown, .settled: return true
+        case .idle, .busy, .storageError: return false
+        }
+    }
+}
+
 /// `official-detail` doSignup through the SIGNUP command with a kept request id.
 struct OfficialSignupCommandSection: View {
     @Environment(\.playerGapService) private var service
@@ -32,7 +54,16 @@ struct OfficialSignupCommandSection: View {
     var onSettled: () -> Void = {}
     /// PC-C-4-1: false while a 安全须知 is shown and not yet checked (MP toast 请先勾选安全须知).
     var consented = true
-    @State private var flow: OfficialSignupCommandFlow?
+    /// K50-P03: the detail page draws the recovery card at the top (MP od-root first child) and the
+    /// signup button in 参与情况; both parts share the page's flow so they show one request.
+    var part: OfficialSignupCommandPart = .all
+    var sharedFlow: OfficialSignupCommandFlow? = nil
+    @Environment(\.locale) private var locale
+    @State private var ownFlow: OfficialSignupCommandFlow?
+    private var flow: OfficialSignupCommandFlow? { sharedFlow ?? ownFlow }
+    /// Counts server-settled outcomes so the haptic follows the confirmed result, never the tap.
+    @State private var appliedCount = 0
+    @State private var rejectedCount = 0
 
     var body: some View {
         Group {
@@ -40,13 +71,29 @@ struct OfficialSignupCommandSection: View {
                 content(flow)
             }
         }
+        .cyHaptic(.success, trigger: appliedCount)
+        .cyHaptic(.warning, trigger: rejectedCount)
         .task(id: eventID) {
-            guard let service = service, let account = service.accountID else { flow = nil; return }
-            flow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(), accountID: account, eventID: eventID)
+            guard sharedFlow == nil else { ownFlow = nil; return }
+            guard let service = service, let account = service.accountID else { ownFlow = nil; return }
+            ownFlow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(), accountID: account, eventID: eventID)
         }
     }
 
     @ViewBuilder private func content(_ flow: OfficialSignupCommandFlow) -> some View {
+        if part.shows(flow.phase) {
+            phaseContent(flow)
+        } else if part == .action {
+            // The request card sits at the top of the page; say so instead of leaving 参与情况 empty.
+            Text("official.signupRecovery.pointer")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("gap.signup.recoveryPointer")
+        }
+    }
+
+    @ViewBuilder private func phaseContent(_ flow: OfficialSignupCommandFlow) -> some View {
+        let copy = CoreLoopCopy(locale: locale)
         VStack(alignment: .leading, spacing: 8) {
             switch flow.phase {
             case .idle:
@@ -58,20 +105,61 @@ struct OfficialSignupCommandSection: View {
                     Text("official.safetyNotice.required").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 }
             case .busy:
-                ProgressView()
+                // mp-states r3: MP official-detail keeps the 报名 button busy while the SIGNUP command runs; say what is happening.
+                ProgressView { Text("playerGap.signup.busy") }
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .accessibilityIdentifier("gap.signup.busy")
             case .unknown:
+                requestIDRow(flow.requestID, copy: copy)
+                if let message = flow.failureMessage, !message.isEmpty {
+                    Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("gap.signup.serverMessage")
+                }
                 Text("playerGap.signup.unknown").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                HStack {
-                    Button("playerGap.signup.query") { run { await flow.query() } }
-                    Button("playerGap.signup.retry") { run { await flow.retry() } }
-                    Button("playerGap.signup.cancel", role: .destructive) { run { await flow.cancel() } }
+                VStack(alignment: .leading, spacing: 8) {
+                    Button { run { await flow.query() } } label: { Text("playerGap.signup.queryOriginal") }
+                        .accessibilityIdentifier("gap.signup.query")
+                    Button { run { await flow.retry() } } label: { Text("playerGap.signup.retryOriginal") }
+                        .accessibilityIdentifier("gap.signup.retry")
+                    Button(role: .destructive) { run { await flow.cancel() } } label: {
+                        Text("playerGap.signup.stopOriginal")
+                    }
+                    .accessibilityIdentifier("gap.signup.cancel")
+                    Text("playerGap.signup.stopNote")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("gap.signup.cancelNote")
                 }
                 .buttonStyle(CYPillButtonStyle(style: .secondary))
             case .settled(let state, let message):
+                requestIDRow(flow.requestID, copy: copy)
                 settled(state, message: message)
                 if flow.safetyBlocked { Text("playerGap.signup.safetyBlocked").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                Button { flow.acknowledge() } label: { Text("playerGap.signup.acknowledge") }
+                    .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                    .accessibilityIdentifier("gap.signup.acknowledge")
             case .storageError:
                 Text("playerGap.signup.storageError").cyText(.meta).foregroundStyle(CYColor.dangerText)
+            }
+        }
+    }
+
+    /// Recovery card: the kept request id, and a local-only copy of it.
+    @ViewBuilder private func requestIDRow(_ id: String?, copy: CoreLoopCopy) -> some View {
+        if let id, !id.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: id)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("gap.signup.requestId")
+                Button {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
+                                                  options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                } label: {
+                    Text("playerGap.signup.copyRequest")
+                }
+                .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                .accessibilityIdentifier("gap.signup.copyRequest")
             }
         }
     }
@@ -87,7 +175,15 @@ struct OfficialSignupCommandSection: View {
     }
 
     private func run(_ work: @escaping @MainActor () async -> OfficialSignupReceipt.State?) {
-        Task { if await work() != nil { onSettled() } }
+        Task {
+            guard let state = await work() else { return }
+            if case .applied = state { appliedCount += 1 }
+            if case .rejected = state { rejectedCount += 1 }
+            // R7-PC-C4-4: MP official-detail/index.js:604-610 asks to be reminded of the activity start right after
+            // a successful signup. iOS asks for notification permission once, only while it is still undetermined.
+            if case .applied = state { try? await NativeNotificationPermissionAdapter().requestFromUserAction() }
+            onSettled()
+        }
     }
 }
 
@@ -134,7 +230,7 @@ struct OfficialRoamActiveCardView: View {
             if ObjectIdentifier(roamReader) == ObjectIdentifier(session.roamExperienceReader), roamReader.identity != nil {
                 OfficialEventDetailView(id: eventID, reader: session.officialEventReader, actions: session.officialActionCoordinator)
                     .id(session.sessionRevision)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
         } else {
             RoamOfficialTasksDestination(roamReader: roamReader)
         }
@@ -151,28 +247,55 @@ struct TeamInviteQRSection: View {
     var loadsOnAppear = false
     @State private var view: TeamInviteQRView?
     @State private var loading = false
+    @State private var imageAttempt = 0
+    @State private var copiedToast: String?
 
     var body: some View {
         if service != nil {
             VStack(alignment: .leading, spacing: 8) {
                 switch view {
                 case .ready(let qr, let code)?:
-                    AsyncImage(url: qr) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                    // mp-states r3: the code image resolves; a failed image is the MP inline 加载失败 · 重试, never an endless spinner.
+                    CYAsyncImage(url: qr) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFit()
+                        } else if phase.error != nil {
+                            CYSectionFailure {
+                                Text("playerGap.teamQR.failed")
+                            } actions: {
+                                Button("action.retry") { imageAttempt += 1 }
+                                    .accessibilityIdentifier("gap.teamQR.imageRetry")
+                            }
+                        } else {
+                            ProgressView { Text("cy.state.loading") }
+                        }
+                    }
+                        .id(imageAttempt)
                         .frame(maxWidth: 180, maxHeight: 180)
-                        .accessibilityLabel(Text("playerGap.teamQR.image"))
+                        .accessibilityLabel(G1TJ.text("g1tj.team.qrImage"))  // MP aria-label 队伍小程序码
                     // r8 C-D11-r7 (MP team/detail 邀请卡 保存图片): in-page notice, then add to Photos.
                     TeamInviteImageSaveRow(imageURL: qr)
                     codeLine(code)
                 case .code(let code)?:
                     codeLine(code)
                 case .error(let message)?:
-                    if let message, !message.isEmpty { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                    else { Text("playerGap.teamQR.failed").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    // mp-states r3: reason and retry in one row (MP cy-inline-error), not a grey line above a separate button.
+                    CYSectionFailure {
+                        if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playerGap.teamQR.failed") }
+                    } actions: {
+                        Button("action.retry") { load() }
+                            .disabled(loading)
+                            .accessibilityIdentifier("gap.teamQR.retry")
+                    }
                 case nil:
                     EmptyView()
                 }
-                if loading, view == nil { ProgressView().frame(maxWidth: .infinity) }
-                if !loadsOnAppear || view == nil || failed {
+                if loading, view == nil {
+                    // k60-states #176 (P42): the invite card's own placeholder while the code is read, not a centred spinner.
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("gap.teamQR.loading")
+                }
+                if !failed, !loadsOnAppear || view == nil {
                     Button("playerGap.teamQR.load") { load() }
                     .disabled(loading)
                     .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
@@ -191,8 +314,26 @@ struct TeamInviteQRSection: View {
         Task { view = await service.teamInviteQRCode(teamID: teamID); loading = false }
     }
 
+    /// MP team/detail `tm-qr__code`: 加入码 · code · 复制; a tap copies it and toasts 加入码已复制.
     private func codeLine(_ code: String) -> some View {
-        LabeledContent("playerGap.teamQR.code") { Text(verbatim: code).cyText(.numericBody).textSelection(.enabled) }
+        Button {
+            UIPasteboard.general.string = code
+            copiedToast = G1TJ.string("g1tj.team.codeCopied")
+        } label: {
+            LabeledContent {
+                HStack(spacing: CYSpacing.sm) {
+                    Text(verbatim: code).cyText(.numericBody)
+                    G1TJ.text("g1tj.team.copy").foregroundStyle(.tint)
+                }
+            } label: { Text("playerGap.teamQR.code") }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(G1TJ.text("g1tj.team.copyCode \(code)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("gap.teamQR.copyCode")
+        .cyToast(verbatimMessage: $copiedToast)
     }
 }
 
@@ -212,6 +353,11 @@ struct TeamTrailSection: View {
     /// Native r2 city run map: mirrors this section's last team read onto the map (no extra request).
     @Environment(\.cityOrientationTeamsSink) private var teamsSink
 
+    /// mp-journey r3: MP 同场路线 sheet (`teamConsent`), asked once per entry before the run uploads anything.
+    @State private var consentShown = false
+    @State private var consentAsked = false
+    /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
+    @State private var consentDecided = false
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
     private var recording: Bool { scenePhase == .active && model?.canRun == true && model?.needsConsent == false }
 
@@ -220,10 +366,11 @@ struct TeamTrailSection: View {
             if let model, model.state.available {
                 VStack(alignment: .leading, spacing: 8) {
                     if model.needsConsent {
-                        Toggle("playerGap.trail.share", isOn: $share)
-                        Button("playerGap.trail.confirm") { Task { await model.consent(share) } }
-                            .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
-                            .accessibilityIdentifier("gap.trail.confirm")
+                        // mp-journey r3: MP m-consent is a popup; the row only reopens it.
+                        Button { consentShown = true } label: {
+                            Label("playerGap.trail.title", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                        .accessibilityIdentifier("gap.trail.open")
                     } else if model.state.share {
                         if !TeamTrailForegroundRecorder.isAuthorized {
                             Text("playerGap.trail.needsLocation").cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -258,12 +405,54 @@ struct TeamTrailSection: View {
                 wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
             }
         }
+        .onChange(of: model?.needsConsent == true, initial: true) { _, needs in
+            guard needs, !consentAsked else { return }
+            consentAsked = true
+            consentShown = true
+        }
+        .onAppear {
+            // Back on the page with the choice still open: ask again (MP resets `_teamConsentAsked` on close).
+            if !consentAsked, model?.needsConsent == true { consentAsked = true; consentShown = true }
+        }
+        .sheet(isPresented: $consentShown, onDismiss: {
+            if !consentDecided { consentAsked = false }
+            consentDecided = false
+        }) {
+            if let model { consentSheet(model) }
+        }
         .onChange(of: recording, initial: true) { _, on in if on { recorder.start() } else { recorder.stop() } }
         .onChange(of: model?.state.share == true ? (model?.teams ?? []) : [], initial: true) { _, teams in teamsSink?(teams) }
         .onDisappear {
             recorder.stop()
             if let model { Task { await model.finish() } }
         }
+    }
+
+    /// MP `team-consent`: title 同场路线 · 让同场队伍看到我的路线 switch · 开始. Dragging it away decides nothing.
+    private func consentSheet(_ model: TeamTrailModel) -> some View {
+        NavigationStack {
+            Form {
+                Toggle("playerGap.trail.share", isOn: $share)
+                    .accessibilityIdentifier("gap.trail.share")
+            }
+            .navigationTitle(Text("playerGap.trail.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    consentDecided = true
+                    consentShown = false
+                    Task { await model.consent(share) }
+                } label: {
+                    Text("playerGap.trail.confirm").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding()
+                .accessibilityIdentifier("gap.trail.confirm")
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -275,6 +464,8 @@ struct LeadMemberActionsSection: View {
     @Environment(\.locale) private var locale
     let activityID: Int
     let meArrived: Bool
+    /// The leader has its own broadcast in the lead section, so it gets only the located check-in.
+    var showsBroadcast = true
     var reload: () -> Void = {}
     @State private var askLocation = false
     @State private var busy = false
@@ -290,10 +481,12 @@ struct LeadMemberActionsSection: View {
                         .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
                         .accessibilityIdentifier("gap.lead.arrive")
                 }
-                TextField("playerGap.lead.broadcastPlaceholder", text: $text, axis: .vertical)
-                Button("playerGap.lead.broadcast") { broadcast() }
-                    .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                if showsBroadcast {
+                    TextField("playerGap.lead.broadcastPlaceholder", text: $text, axis: .vertical)
+                    Button("playerGap.lead.broadcast") { broadcast() }
+                        .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                }
                 if let message { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             }
             .confirmationDialog("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
@@ -338,6 +531,7 @@ struct PlayerCodeAndJoinSection: View {
     @State private var qr: URL?
     @State private var join: RegistrationJoinInfo?
     @State private var loading = false
+    @State private var failed = false
 
     var body: some View {
         if service != nil {
@@ -345,26 +539,114 @@ struct PlayerCodeAndJoinSection: View {
                 if let join, join.hasJoin {
                     LabeledContent("playerGap.join.title") { Text(verbatim: join.title ?? "#\(join.id)") }
                 }
-                if let qr {
-                    AsyncImage(url: qr) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
-                        .frame(maxWidth: 180, maxHeight: 180)
-                        .accessibilityLabel(Text("playerGap.playerCode.image"))
-                } else {
-                    Button("playerGap.playerCode.load") {
-                        guard !loading, let service = service else { return }
-                        loading = true
-                        Task { qr = await service.playerCode(); loading = false }
-                    }
-                    .disabled(loading)
-                    .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
-                    .accessibilityIdentifier("gap.playerCode.load")
-                }
+                codeState
+                inviteCopy
             }
             .task {
-                guard let service = service, let account = service.accountID else { return }
-                join = await service.joinInfo(memberID: account)
+                guard let service = service else { return }
+                if qr == nil && !loading { await loadCode() }
+                if let account = service.accountID { join = await service.joinInfo(memberID: account) }
             }
+        } else {
+            // mp-states r3: MP scene-share-invite cy-empty 二维码暂时不可用 when no code source exists.
+            ContentUnavailableView("playerGap.playerCode.unavailable", systemImage: "qrcode")
+                .accessibilityIdentifier("gap.playerCode.unavailable")
         }
+    }
+
+    /// mp-states r3: MP `subpackageMember/components/cy/scene-share-invite/index.wxml:4-21` — the code loads on
+    /// open (正在加载邀请二维码 · 加载完成后即可扫码邀请好友), a failed read is cy-error 个人码加载失败 · 重新生成.
+    @ViewBuilder private var codeState: some View {
+        if let qr {
+            // mp-states r3: MP scene-share-invite wxml:17-19 — a code image that will not load is
+            // cy-error 二维码加载失败 · 重新生成 (was an endless spinner).
+            CYAsyncImage(url: qr) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit()
+                        .frame(maxWidth: 180, maxHeight: 180)
+                        .accessibilityLabel(Text("playerGap.playerCode.image"))
+                } else if phase.error != nil {
+                    ContentUnavailableView {
+                        Label("playerGap.playerCode.imageFailed", systemImage: "qrcode")
+                    } description: {
+                        Text("playerGap.playerCode.failedHint")
+                    } actions: { CYStateActions {
+                        Button(action: regenerate) { Text("playerGap.playerCode.retry") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("gap.playerCode.regenerate")
+                    } }
+                    .accessibilityIdentifier("gap.playerCode.imageFailed")
+                } else {
+                    ProgressView { Text("playerGap.playerCode.loading") }
+                        .frame(maxWidth: 180, maxHeight: 180)
+                }
+            }
+        } else if failed && !loading {
+            ContentUnavailableView {
+                Label("playerGap.playerCode.failed", systemImage: "qrcode")
+            } description: {
+                Text("playerGap.playerCode.failedHint")
+            } actions: { CYStateActions {
+                Button(action: retry) { Text("playerGap.playerCode.retry") }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("gap.playerCode.load")
+            } }
+            .accessibilityIdentifier("gap.playerCode.failed")
+        } else {
+            VStack(spacing: 4) {
+                ProgressView { Text("playerGap.playerCode.loading") }
+                Text("playerGap.playerCode.loadingHint")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("gap.playerCode.loading")
+        }
+    }
+
+    /// mp-mine-b r3: MP `scene-share-invite/index.wxml:23-28` — under the code, 邀请好友一起探索城市 ·
+    /// 分享城瘾给你的好友，一起发现城市里的新玩法。 then 分享链接. The app shares the personal code once it is ready.
+    @ViewBuilder private var inviteCopy: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("playerGap.invite.title")
+                .font(.headline)
+            Text("playerGap.invite.description")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        if let qr {
+            ShareLink(item: qr, subject: Text("playerGap.invite.title"), message: Text("playerGap.invite.description")) {
+                Label("playerGap.invite.share", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("gap.playerCode.share")
+        }
+    }
+
+    private func retry() {
+        guard !loading else { return }
+        Task { await loadCode() }
+    }
+
+    private func regenerate() {
+        guard !loading else { return }
+        qr = nil
+        Task { await loadCode() }
+    }
+
+    private func loadCode() async {
+        guard let service = service else { return }
+        loading = true
+        failed = false
+        let code = await service.playerCode()
+        qr = code
+        failed = code == nil
+        loading = false
     }
 }
 
@@ -379,12 +661,17 @@ struct CityFavoriteNodesSection: View {
     @State private var pendingRemoval: CityFavoriteNode?
     @State private var removing: Int?
     @State private var removalFailed: Int?
+    @State private var removalMessage: String?
 
     var body: some View {
         if service != nil {
             Section("playerGap.cityFavorites.title") {
                 if let nodes {
-                    if nodes.isEmpty { Text("playerGap.cityFavorites.empty").cyText(.body).foregroundStyle(CYColor.textTertiary) }
+                    // mp-settings r3: MP mylike.wxml 据点 — cy-empty 暂无收藏的据点 (system empty view), list, then 已加载全部据点.
+                    if nodes.isEmpty {
+                        ContentUnavailableView("playerGap.cityFavorites.empty", systemImage: "mappin.slash")
+                            .accessibilityIdentifier("playerGap.cityFavorites.empty")
+                    }
                     ForEach(nodes) { node in
                         // r8 A4-01 (MP mylike.wxml:43 bindtap goNode → subpackageRoam/poi-detail?poiId=): the row opens the place.
                         NavigationLink {
@@ -409,17 +696,19 @@ struct CityFavoriteNodesSection: View {
                                     .disabled(removing != nil)
                             }
                     }
+                    if !nodes.isEmpty {
+                        Text("playerGap.cityFavorites.end").font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("playerGap.cityFavorites.end")
+                    }
                 } else if failed {
-                    // Missing state: say what failed, then 重试 (44 pt), not a bare button.
-                    Label { Text("playerGap.cityFavorites.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                    // Missing state: say what failed, then 重试 (44 pt). ds-consistency r3 run 68: the kit section error.
+                    CYInlineError(text: Text("playerGap.cityFavorites.loadFailed"), retryTitle: "playerGap.retry", retryIdentifier: "playerGap.cityFavorites.retry") { Task { await load() } }
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
-                    Button("playerGap.retry") { Task { await load() } }
-                        .frame(minHeight: CYSpacing.minTouchTarget)
-                        .accessibilityIdentifier("playerGap.cityFavorites.retry")
                 } else {
-                    ProgressView { Text("playerGap.cityFavorites.loading") }
-                        .frame(maxWidth: .infinity)
+                    // k60-states #176 (P42): first load is the section's own row skeleton.
+                    CYSkeleton(variant: .row, label: "playerGap.cityFavorites.loading")
+                        .listRowBackground(Color.clear)
                         .accessibilityIdentifier("playerGap.cityFavorites.loading")
                 }
             }
@@ -436,7 +725,7 @@ struct CityFavoriteNodesSection: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let cover = node.cover.flatMap(URL.init(string:)), cover.scheme == "https" {
-                    AsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
+                    CYAsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
                 } else {
                     // MP mylike.wxml:42 cover default `/pages/mylike/images/mer1.jpg`.
                     MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()
@@ -450,7 +739,12 @@ struct CityFavoriteNodesSection: View {
                 if let address = node.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 if removing == node.id { ProgressView().controlSize(.small) }
                 if removalFailed == node.id {
-                    Text("playerGap.cityFavorites.removeFailed").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    if let removalMessage, !removalMessage.isEmpty {
+                        Text(verbatim: removalMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("playerGap.cityFavorites.serverMessage")
+                    } else {
+                        Text("playerGap.cityFavorites.removeFailed").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    }
                 }
             }
         }
@@ -467,15 +761,15 @@ struct CityFavoriteNodesSection: View {
     private func remove(_ node: CityFavoriteNode) async {
         pendingRemoval = nil
         guard removing == nil, let service else { return }
-        removing = node.id; removalFailed = nil
-        let favorited = await service.toggleCityNodeFavorite(poiID: node.id)
+        removing = node.id; removalFailed = nil; removalMessage = nil
+        let reply = await service.postCityNodeFavorite(poiID: node.id)
         removing = nil
-        switch favorited {
-        case false?: nodes?.removeAll { $0.id == node.id }
-        case true?:
-            // The toggle turned it back on (state had changed elsewhere): read the list again instead of guessing.
-            await load()
-        case nil: removalFailed = node.id
+        if case .ok(let data, _) = reply, let favorited = data["favorited"].bool {
+            if favorited == false { nodes?.removeAll { $0.id == node.id } }
+            else { await load() }
+        } else {
+            removalFailed = node.id
+            removalMessage = reply.message
         }
     }
 }
@@ -488,6 +782,7 @@ struct MerchantCityNodeFavoriteRow: View {
     @State private var favorited = false
     @State private var busy = false
     @State private var failed = false
+    @State private var failureMessage: String?
 
     var body: some View {
         Group {
@@ -497,11 +792,21 @@ struct MerchantCityNodeFavoriteRow: View {
                     Spacer()
                     Button { toggle(node.poiID) } label: {
                         Image(systemName: favorited ? "star.fill" : "star")
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }
-                if failed { Text("playerGap.node.failed").cyText(.meta).foregroundStyle(CYColor.dangerText) }
+                if failed {
+                    if let failureMessage, !failureMessage.isEmpty {
+                        Text(verbatim: failureMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("playerGap.node.serverMessage")
+                    } else {
+                        Text("playerGap.node.failed").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    }
+                }
             }
         }
         .task(id: merchantID) {
@@ -512,9 +817,15 @@ struct MerchantCityNodeFavoriteRow: View {
 
     private func toggle(_ poiID: Int) {
         guard let service = service, !busy else { return }
-        busy = true; failed = false
+        busy = true; failed = false; failureMessage = nil
         Task {
-            if let value = await service.toggleCityNodeFavorite(poiID: poiID) { favorited = value } else { failed = true }
+            let reply = await service.postCityNodeFavorite(poiID: poiID)
+            if case .ok(let data, _) = reply, let value = data["favorited"].bool {
+                favorited = value
+            } else {
+                failed = true
+                failureMessage = reply.message
+            }
             busy = false
         }
     }
@@ -584,6 +895,7 @@ struct ActivityPublishPrecheckGate<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @State private var result: ActivityPublishPrecheck?
     @State private var showsSignIn = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
@@ -592,26 +904,34 @@ struct ActivityPublishPrecheckGate<Content: View>: View {
                 switch result {
                 case .allowed?: content()
                 case .denied(let reason)?:
+                    // MP `pages/publish/activity/index.wxml:16` cy-empty 暂时不能发布活动 · deniedReason · cta 返回.
                     ContentUnavailableView { Label("playerGap.publish.denied", systemImage: "lock") } description: {
                         if let reason, !reason.isEmpty { Text(verbatim: reason) }
-                    }
+                    } actions: { CYStateActions {
+                        Button("action.back") { dismiss() }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("playerGap.publish.back")
+                    } }
                 case .signInRequired?:
                     // C-A5: MP 登录后发布活动 + 去登录.
                     ContentUnavailableView {
                         Label("playerGap.publish.signIn", systemImage: "person.crop.circle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.goSignIn") { showsSignIn = true }.buttonStyle(.cyPrimary)
                             .accessibilityIdentifier("playerGap.publish.goSignIn")
-                    }
+                    } }
                     .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.cySheet(detents: [.large]) }
                 case .failed(let message)?:
                     ContentUnavailableView { Label("playerGap.publish.failed", systemImage: "exclamationmark.triangle") } description: {
                         if let message, !message.isEmpty { Text(verbatim: message) }
-                    } actions: {
+                    } actions: { CYStateActions {
+                        // MP `:13` cy-error load-failure 暂时无法确认身份 · accessError · 重试.
                         Button("playerGap.retry") { Task { await check() } }
-                    }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("playerGap.publish.retry")
+                    } }
                 case nil:
-                    ProgressView()
+                    ProgressView { Text("cy.state.loading") }
                 }
             }
         }

@@ -60,6 +60,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
     @State private var teamID: Int64?
     @State private var section = "top"
     @StateObject private var selections = NativeChannelProgressSelectionQueue()
+    @Environment(\.locale) private var locale
     @StateObject private var actions = NativeChannelProgressActionLifetime()
     private var boardTitle: String {
         let trimmed = board.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -72,7 +73,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
                     Text("top", tableName: "NativeChannelProgress").tag("top")
                     Text("d7.channelProgress.detail", tableName: "NativeChannelProgress").tag("detail")
                 } label: { Text("d7.channelProgress.boardView", tableName: "NativeChannelProgress") }
-                    .pickerStyle(.segmented).labelsHidden()
+                    .cyAdaptiveSegmented().labelsHidden()
                 Picker(selection: $period) {
                     ForEach(["ALL","TOPIC","WEEK","MONTH"], id: \.self) { Text(LocalizedStringKey($0), tableName: "NativeChannelProgress").tag($0) }
                 } label: { Text("period", tableName: "NativeChannelProgress") }
@@ -136,7 +137,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
                     }
                 } footer: {
                     if let asOf = page.asOf {
-                        Text("d7.channelProgress.updated \(NativeChannelProgressDateText.text(asOf))", tableName: "NativeChannelProgress")
+                        Text("d7.channelProgress.updated \(NativeChannelProgressDateText.text(asOf, locale: locale))", tableName: "NativeChannelProgress")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -312,10 +313,8 @@ struct NativeChannelProgressMeCard: View {
 
 private struct NativeChannelProgressLoadingRow: View {
     var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("cy.state.loading"))
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
 }
 
@@ -326,9 +325,8 @@ private struct NativeChannelProgressMeterSection: View {
         Section {
             if meter.visible, let done = meter.done, let required = meter.required {
                 LabeledContent {
-                    Text(verbatim: "\(done)/\(required)")
-                        .font(.title2.weight(.semibold))
-                        .monospacedDigit()
+                    Text(verbatim: "\(done)/\(required)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(done)) \(Int(required))"))
+                        .cyText(.numericTitle)
                         .foregroundStyle(.primary)
                 } label: {
                     Text("completed", tableName: "NativeChannelProgress")
@@ -352,10 +350,10 @@ private struct NativeChannelProgressMeterSection: View {
 
 /// Server timestamps are ISO 8601; unparseable values are shown as received.
 enum NativeChannelProgressDateText {
-    static func text(_ raw: String) -> String {
+    static func text(_ raw: String, locale: Locale) -> String {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         guard let date = ISO8601DateFormatter().date(from: raw) ?? fractional.date(from: raw) else { return raw }
-        return date.formatted(date: .abbreviated, time: .shortened)
+        return LocaleDisplay.dayTime(date, locale: locale)
     }
 }

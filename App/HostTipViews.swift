@@ -5,7 +5,6 @@ import SwiftUI
 
 struct HostTipConfigScreen: View {
     let session: AppSession
-
     @State private var load: MPLoad<[HostTipConfigFact]> = .loading
     @State private var signedOut = false
     @State private var enabled = false
@@ -29,7 +28,8 @@ struct HostTipConfigScreen: View {
             }
             Section {
                 if signedOut {
-                    CYEmptyState(systemImage: "person.crop.circle", "hostTip.signedOut", messageIdentifier: "hostTip.signedOut")
+                    // k60 #420 / F21: the shared signed-out state (system ContentUnavailableView + one Sign in action).
+                    CYSignInRequiredState(identifier: "hostTip.config.signIn", title: Text("hostTip.signedOut"))
                 } else {
                     MPLoadSwitch(load: load, errorTitle: "hostTip.config.error", identifier: "hostTip.config", onRetry: { Task { await reload() } }) { rows in
                         form(rows)
@@ -161,7 +161,7 @@ private enum HostTipNotice { case none, saved, invalid, pending, unavailable }
 
 struct HostTipPlayerScreen: View {
     let session: AppSession
-
+    @Environment(\.locale) private var locale
     @State private var load: MPLoad<[HostTipIntentFact]> = .loading
     @State private var signedOut = false
     @State private var hostID = ""
@@ -181,7 +181,8 @@ struct HostTipPlayerScreen: View {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(shortcuts, id: \.self) { value in
                         Button(action: { amount = value }) { Text(verbatim: value) }
-                            .buttonStyle(.cySecondary(fullWidth: false))
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
                             .accessibilityIdentifier("hostTip.player.amount.\(value)")
                     }
                 }
@@ -195,7 +196,8 @@ struct HostTipPlayerScreen: View {
                     .accessibilityIdentifier("hostTip.player.prepare")
                 bannerText
                 if signedOut {
-                    CYEmptyState(systemImage: "person.crop.circle", "hostTip.signedOut", messageIdentifier: "hostTip.player.signedOut")
+                    // k60 #420 / F21: the shared signed-out state (system ContentUnavailableView + one Sign in action).
+                    CYSignInRequiredState(identifier: "hostTip.player.signIn", title: Text("hostTip.signedOut"))
                 } else {
                     MPLoadSwitch(load: load, errorTitle: "hostTip.player.error", identifier: "hostTip.player", onRetry: { Task { await reload() } }) { rows in
                         if rows.isEmpty {
@@ -233,7 +235,7 @@ struct HostTipPlayerScreen: View {
             HStack {
                 statusText(row.status)
                 Spacer()
-                Text(verbatim: row.amountText)
+                Text(verbatim: LocaleDisplay.yuanAmounts(in: row.amountText, locale: locale))
             }
             .cyText(.bodyMedium)
             .accessibilityIdentifier("hostTip.intent.\(row.id)")
@@ -292,10 +294,11 @@ struct HostTipPlayerScreen: View {
                 banner = .pending
                 return
             }
-            if fact.paymentSucceeded { banner = .paymentClosed }
-            else if fact.unavailable { banner = .unavailable }
-            else if fact.payable { banner = paymentsOpen ? .paymentClosed : .paymentClosed }
-            else { banner = .unavailable }
+            switch HostTipPreparePresentation.banner(fact: fact, paymentsOpen: paymentsOpen) {
+            case .unavailable: banner = .unavailable
+            case .paymentClosed: banner = .paymentClosed
+            case .pending: banner = .pending
+            }
             await reload()
         } catch HostTipRefusal.invalidRequest {
             banner = .invalid

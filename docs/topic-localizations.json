@@ -12,7 +12,7 @@
   {
     "key": "topic.loading",
     "en": "Loading routes…",
-    "zh-Hans": "正在读取路线…"
+    "zh-Hans": "正在加载路线…"
   },
   {
     "key": "topic.empty",
@@ -66,7 +66,7 @@
   },
   {
     "key": "topic.failed",
-    "en": "Could not load routes",
+    "en": "Couldn't load routes",
     "zh-Hans": "路线读取失败"
   },
   {
@@ -131,7 +131,7 @@
   },
   {
     "key": "topic.availability.merchantClosed",
-    "en": "Merchant temporarily closed",
+    "en": "Shop temporarily closed",
     "zh-Hans": "商家暂停营业"
   },
   {
@@ -201,7 +201,7 @@
   },
   {
     "key": "topic.remaining",
-    "en": "Remaining",
+    "en": "Left",
     "zh-Hans": "剩余数量"
   },
   {

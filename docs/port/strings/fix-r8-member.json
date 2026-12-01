@@ -226,7 +226,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Cancelled"
+          "value": "Canceled"
         }
       },
       "zh-Hans": {
@@ -311,7 +311,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Cancelled"
+          "value": "Canceled"
         }
       },
       "zh-Hans": {
@@ -498,7 +498,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Cancelled (waived)"
+          "value": "Canceled (waived)"
         }
       },
       "zh-Hans": {
@@ -668,7 +668,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Orders failed to load"
+          "value": "Couldn't load orders"
         }
       },
       "zh-Hans": {
@@ -717,9 +717,21 @@
     "extractionState": "manual",
     "localizations": {
       "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Used %lld times"
+        "variations": {
+          "plural": {
+            "one": {
+              "stringUnit": {
+                "state": "translated",
+                "value": "Used %lld time"
+              }
+            },
+            "other": {
+              "stringUnit": {
+                "state": "translated",
+                "value": "Used %lld times"
+              }
+            }
+          }
         }
       },
       "zh-Hans": {

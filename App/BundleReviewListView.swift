@@ -3,18 +3,22 @@ import SwiftUI
 /// IWP-8a. Unmounted. Shows server-approved reviews only (the model filters again defensively).
 @MainActor struct BundleReviewListView: View {
     @ObservedObject var model: BundleReviewListModel
+    @Environment(\.locale) private var locale
+    private let table = "BundleCommerce"
+    private func text(_ key: LocalizedStringKey) -> Text { Text(key, tableName: table) }
 
     var body: some View {
         List {
             switch model.state {
             case .idle, .loading where model.items.isEmpty:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row)
+                    .accessibilityLabel(text("bundle.reviews.loading"))
+                    .accessibilityIdentifier("bundleReviewList.loading")
                     .listRowBackground(Color.clear)
             case .unavailable:
                 ContentUnavailableView {
                     Label {
-                        Text(verbatim: W8Text.t("评价功能暂未开放", "Reviews are not available yet"))
+                        text("bundle.reviews.unavailable")
                             .accessibilityIdentifier("bundleReviewList.unavailable")
                     } icon: {
                         Image(systemName: "star.bubble")
@@ -23,30 +27,30 @@ import SwiftUI
                 .listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {
-                    Label(W8Text.t("评价加载失败", "Couldn't load reviews"), systemImage: "exclamationmark.triangle")
-                } actions: {
+                    Label { text("bundle.reviews.error") } icon: { Image(systemName: "exclamationmark.triangle") }
+                } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }
+                } }
                 .listRowBackground(Color.clear)
             case .empty:
                 ContentUnavailableView {
-                    Label(W8Text.t("还没有评价", "No reviews yet"), systemImage: "star.bubble")
+                    Label { text("bundle.reviews.empty") } icon: { Image(systemName: "star.bubble") }
                 } description: {
-                    Text(verbatim: W8Text.t("完成体验后，可以留下第一条评价。", "Finish an experience to share the first review."))
+                    text("bundle.reviews.emptyHint")
                 }
                 .listRowBackground(Color.clear)
             default:
                 ForEach(model.items, id: \.id) { review in
                     VStack(alignment: .leading, spacing: 4) {
-                        Label { Text(verbatim: String(review.rating)).font(.headline).monospacedDigit() } icon: { Image(systemName: "star.fill").foregroundStyle(.orange) }
+                        Label { Text(verbatim: String(review.rating)).font(.headline).monospacedDigit() } icon: { Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar) }
                         Text(verbatim: review.content)
-                        if let time = review.createTime { Text(verbatim: time).font(.footnote).foregroundStyle(.secondary) }
+                        if let time = review.createTime { Text(verbatim: LocaleDisplay.civil(time, locale: locale)).font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
                 if model.hasMore {
                     Button { Task { await model.loadMore() } } label: {
-                        Text(verbatim: W8Text.t("加载更多", "Load more"))
+                        text("bundle.reviews.loadMore")
                     }
                 }
             }

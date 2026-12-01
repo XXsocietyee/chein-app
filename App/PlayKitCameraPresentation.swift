@@ -12,12 +12,29 @@ import PhotosUI
             if let image = phase.image { image.resizable().scaledToFit().opacity(frame.opacity) }
             else { Color.clear }
         }.padding(.horizontal, 16).allowsHitTesting(false).accessibilityHidden(true)
+            // MP `pcv__tip`: 「{title || 这一景} —— 把它套进轮廓里」 in a glass pill near the top of the viewfinder.
+            .overlay(alignment: .top) {
+                let name = frame.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                Group {
+                    if name.isEmpty { Text("playkit.photo.frameTip.scene") } else { Text("playkit.photo.frameTip \(name)") }
+                }
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .frame(maxWidth: 320)
+                .padding(.top, 96)
+                .allowsHitTesting(false)
+            }
     }
 }
 
 @MainActor struct PlayKitCameraOverlayButton: View {
     let overlay: PlayKitScanOverlay; let identity: String
     let cameraEnabled: Bool; let active: Bool
+    /// MP scan 显形: once the code is confirmed the overlay comes up by itself. Only when the camera is already
+    /// allowed (no purpose dialog or system prompt is skipped); otherwise the button below stays the way in.
+    var autoOpen = false
     @State private var purpose = false
     @State private var authorizing = false
     @State private var showing = false
@@ -48,9 +65,13 @@ import PhotosUI
         .cySheet(isPresented: $showing) {
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
-                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.ultraThinMaterial, in: Capsule()) }
+                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.regularMaterial, in: Capsule()) }
                     .padding()
             }.privacySensitive().presentationDetents([.large])
+        }
+        .onAppear {
+            if autoOpen, cameraEnabled, active, scenePhase == .active,
+               AVCaptureDevice.authorizationStatus(for: .video) == .authorized { authorize() }
         }
         .onChange(of: identity) { _, _ in cancel() }
         .onChange(of: active) { _, value in if !value { cancel() } }
@@ -121,10 +142,10 @@ import PhotosUI
                     Spacer()
                     AsyncImage(url: overlay.imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
-                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.ultraThinMaterial) }
+                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.regularMaterial) }
                         else { ProgressView("playkit.imageLoading") }
                     }.frame(width: geometry.size.width * CGFloat(overlay.widthFraction), height: geometry.size.height * 0.55)
-                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)) }
+                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
                     Spacer()
                 }.frame(maxWidth: .infinity).padding(.vertical, 60)
             }.allowsHitTesting(false)

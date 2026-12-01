@@ -101,7 +101,7 @@ import SwiftUI
                     } else if let command = try? command(source) {
                         let renderedAddress = addressContext(source)
                         let renderedDraft = placementTemplateLocalDraft
-                        Button("merchant.content.review") {
+                        Button(LocalizedStringKey(primaryActionKey)) {
                             if case .placement = kind {
                                 guard c.isCurrent, !c.busy, !c.locked, c.review == nil, c.receipt == nil,
                                       MerchantCityTemplateHandoff.sameSnapshot(c.snapshot, source),
@@ -155,7 +155,7 @@ import SwiftUI
         .onAppear { if case .placement = kind { addressChoice.appear(active: addressScenePhase == .active) } }
         .onChange(of: addressScenePhase) { _, phase in addressChoice.sceneChanged(active: phase == .active) }
         .onChange(of: service.scope) { _, _ in addressChoice.invalidate() }
-        .appNavigationTitle(key: "merchant.content." + query.key).navigationBarTitleDisplayMode(.inline)
+        .appNavigationTitle(key: navigationTitleKey).navigationBarTitleDisplayMode(.inline)
         .task(id: service.scope) { addressGeneration = UUID(); addressConfirmation = nil; placementTemplateReturnReadback = false; placementTemplateProtectedReadback = nil; text = [:]; availabilityReplacement = nil; pauseFallback = nil; dirty = false; addressGeneration = UUID(); await model.load(); if c.isCurrent, let s = c.snapshot { seed(s) } }
         // type-and-chrome §3: one exit guard — system back while clean; the same-looking guarded back asks first while dirty.
         .cyGuardedBack(when: dirty) { discard = true }
@@ -231,6 +231,22 @@ import SwiftUI
         }
     }
     private var isApplyEdit: Bool { if case .registrationEdit = kind { return true }; return false }
+    /// G2 pages-ops (MP topic/merchantapply/index.wxml:21): 商家报名 / 修改报名 head the registration form.
+    private var navigationTitleKey: String {
+        switch kind {
+        case .registrationCreate: return "merchantApply.title.create"
+        case .registrationEdit: return "merchant.content.edit"
+        default: return "merchant.content." + query.key
+        }
+    }
+    /// G2 pages-ops (MP topic/merchantapply/index.wxml:203-206): 提交报名 / 保存修改; other editors keep 下一步.
+    private var primaryActionKey: String {
+        switch kind {
+        case .registrationCreate: return "merchantApply.submit"
+        case .registrationEdit: return "merchantApply.saveEdit"
+        default: return "merchant.content.review"
+        }
+    }
     @ViewBuilder private func applySuccessSection(topicID: Int) -> some View {
         Section {
             MerchantApplySuccessSummaryView(
@@ -245,7 +261,7 @@ import SwiftUI
     @ViewBuilder private func applyShopSection(_ shop: MerchantApplyShop) -> some View {
         Section("merchantApply.shop.title") {
             if let cover = shop.cover {
-                AsyncImage(url: cover) { image in
+                CYAsyncImage(url: cover) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: 160)
@@ -332,6 +348,7 @@ import SwiftUI
                 .accessibilityIdentifier("merchantApply.location.open")
                 if !(text["picUrl"] ?? "").isEmpty {
                     LabeledContent("merchantApply.pic.title", value: "\(applyPicBinding.wrappedValue.count)/\(MerchantApplyXcx.maximumPhotos)")
+                        .accessibilityValue(Text("a11y.value.ofTotal \(applyPicBinding.wrappedValue.count) \(MerchantApplyXcx.maximumPhotos)"))
                 }
                 field("limitNum")
                 if case .registrationCreate = kind { field("cooperateDate") }

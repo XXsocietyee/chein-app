@@ -39,6 +39,7 @@ import SwiftUI
 /// moderation remain sibling controls so opening discussion cannot steal their taps.
 @MainActor struct ClubPostDiscussionBody: View {
     let post: ClubCommunityPost
+    @Environment(\.locale) private var locale
     let expanded: Bool
     let open: (() -> Void)?
     var body: some View {
@@ -58,7 +59,7 @@ import SwiftUI
             if post.pinned { Label("club.community.pinned", systemImage: "pin") }
             if !post.content.isEmpty { Text(verbatim: post.content).textSelection(.enabled) }
             else { Text("club.discussion.openPost").cyText(.body) }
-            if !post.createTime.isEmpty { Text(verbatim: post.createTime).cyText(.meta).foregroundStyle(.secondary) }
+            // G8 messages-square: the post time is the tile's meta line under the author (MP cy-post-card), not under the text.
         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
@@ -89,16 +90,25 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("club.community.comments").cyText(.cardTitle)
+                        // C5 social: thread count beside the title, rolling when it changes.
+                        if target.post.commentCount > 0 {
+                            Text(target.post.commentCount, format: .number).monospacedDigit()
+                                .cyText(.cardTitle).foregroundStyle(.secondary)
+                                .contentTransition(.numericText(value: Double(target.post.commentCount)))
+                        }
                         Spacer()
                         Button("club.discussion.collapse") { trace("collapse"); active = false; reader.invalidate(); close() }
                             .accessibilityIdentifier("club.discussion.close.\(target.post.id)")
                     }
                     switch reader.phase {
                     case .idle, .loading:
-                        ProgressView("club.discussion.loading")
+                        CYSkeleton(variant: .conversation, label: "club.discussion.loading")
                     case .failed:
-                        Text("club.community.loadError")
-                        Button("action.retry") { load(reader.page) }.accessibilityIdentifier("club.discussion.retry")
+                        CYSectionFailure {
+                            Text("club.discussion.loadError")
+                        } actions: {
+                            Button("action.retry") { load(reader.page) }.accessibilityIdentifier("club.discussion.retry")
+                        }
                     case .ready:
                         if reader.comments.isEmpty { Text("club.community.noComments") }
                         ForEach(reader.comments) { comment in
@@ -109,7 +119,10 @@ import SwiftUI
                                         else { Text(verbatim: comment.nickname).cyText(.bodyMedium) }
                                         Text(verbatim: comment.content).textSelection(.enabled)
                                     }
+                                    // C5 social: each comment reads as a received bubble in the thread.
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous))
                                     .accessibilityElement(children: .combine)
                                     .accessibilityIdentifier("club.discussion.comment.\(comment.id)")
                                     if comment.memberID != target.context.identity.accountID {
@@ -129,7 +142,6 @@ import SwiftUI
                             }
                         }
                     }
-                    Button("club.community.refresh") { load(reader.page) }.disabled(reader.phase == .loading)
                     Button("club.discussion.full") { trace("full"); if current { fullComments = true; trace("full-requested") } }
                         .accessibilityIdentifier("club.discussion.full.\(target.post.id)")
                 }.padding(.vertical, 8)

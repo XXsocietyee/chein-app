@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load topic templates"
+            "value": "Couldn’t load route templates"
           }
         },
         "zh-Hans": {
@@ -177,7 +177,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tick every prep item to start"
+            "value": "Check off every prep item to start"
           }
         },
         "zh-Hans": {
@@ -260,9 +260,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld stops"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stop"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stops"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -277,9 +289,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Based on %lld reviews"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Based on %lld review"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Based on %lld reviews"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -566,9 +590,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rate %lld stars"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld star"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld stars"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -670,7 +706,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This play could not be opened"
+            "value": "Couldn’t open this play"
           }
         },
         "zh-Hans": {
@@ -687,7 +723,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This topic template could not be opened"
+            "value": "Couldn’t open this route template"
           }
         },
         "zh-Hans": {
@@ -704,7 +740,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading topic template"
+            "value": "Loading route template…"
           }
         },
         "zh-Hans": {

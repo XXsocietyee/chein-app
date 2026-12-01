@@ -31,40 +31,31 @@ struct E5bMomentFixture: View {
             }
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        // a11y-dt r3: follows the system appearance (18:15 rule); the map placeholder and title adapt, so contrast holds in both.
     }
 }
 
 /// Badge collection grid: real `ObjectBadgeWallBadgeLabel` wall tiles in the real `CYCollectionGrid` (one column at accessibility sizes), earned and locked.
 struct E5bBadgeWallFixture: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private let badges: [ProfileBadgeSelection]
+    @State private var reader: AlbumBadgeFixtureReader
     init() {
-        let json = #"[{"badgeCode":"A","badgeName":"Night Owl","category":"EXPLORE","unlocked":true,"unlockTime":"2026-10-01 10:00:00"},{"badgeCode":"B","badgeName":"First Stamp","category":"EXPLORE","unlocked":true},{"badgeCode":"C","badgeName":"Market Regular","category":"FOOD","unlocked":true},{"badgeCode":"D","badgeName":"Ten Spots","category":"EXPLORE","unlocked":false},{"badgeCode":"E","badgeName":"Club Founder","category":"SOCIAL","unlocked":false},{"badgeCode":"F","badgeName":"Rainy Day Walker","category":"EXPLORE","unlocked":false}]"#
+        let names = [tt("Night Owl", "夜猫子"), tt("First Stamp", "第一枚印章"), tt("Market Regular", "菜场常客"),
+                     tt("Ten Spots", "十处打卡"), tt("Club Founder", "俱乐部创始人"), tt("Rainy Day Walker", "雨天漫步者")]
+        let hints = [tt("Check in at 10 spots", "在 10 个地点打卡"), tt("Create a club", "创建一个俱乐部"),
+                     tt("Finish a roam on a rainy day", "在雨天完成一次漫游")]
+        let json = #"[{"badgeCode":"A","badgeName":"\#(names[0])","category":"EXPLORE","unlocked":true,"unlockTime":"2026-10-01 10:00:00"},{"badgeCode":"B","badgeName":"\#(names[1])","category":"EXPLORE","unlocked":true,"unlockTime":"2026-09-12 16:30:00"},{"badgeCode":"C","badgeName":"\#(names[2])","category":"FOOD","unlocked":true,"unlockTime":"2026-08-03 09:15:00"},{"badgeCode":"D","badgeName":"\#(names[3])","category":"EXPLORE","unlockHint":"\#(hints[0])","unlocked":false},{"badgeCode":"E","badgeName":"\#(names[4])","category":"SOCIAL","unlockHint":"\#(hints[1])","unlocked":false},{"badgeCode":"F","badgeName":"\#(names[5])","category":"EXPLORE","unlockHint":"\#(hints[2])","unlocked":false}]"#
         let list = (try? JSONDecoder().decode([ProfileIdentityBadge].self, from: Data(json.utf8))) ?? []
-        badges = list.map { .identity($0) }
+        _reader = State(initialValue: AlbumBadgeFixtureReader(variant: .allLocked, identityRows: list))
     }
+    // mp-mine r3 (sweep b954de71c): the sweep drew a hand-built copy of the wall (bare ScrollView, caption headers at the
+    // edge) that the app never ships. The fixture now mounts the real `ObjectBadgeWallView` (grouped List: ring header,
+    // 已点亮, 未解锁) on the same bilingual rows, so the sweep and the AX5 variant show the shipped page.
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                    HStack(spacing: CYSpacing.lg) {
-                        CYCountRing(value: 3, total: 6)
-                        Text(verbatim: tt("3 of 6 collected", "已收集 3 / 6")).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
-                    }
-                    LazyVGrid(columns: CYCollectionGrid.columns(accessibility: dynamicTypeSize.isAccessibilitySize), alignment: .leading, spacing: CYCollectionGrid.spacing) {
-                        ForEach(Array(badges.enumerated()), id: \.offset) { _, badge in
-                            ObjectBadgeWallBadgeLabel(badge: badge, layout: .wall)
-                        }
-                    }
-                }
-                .padding(CYSpacing.pageHorizontal)
-            }
-            .cyDomainPageBackground()
-            .navigationTitle(Text(verbatim: tt("Badges", "徽章"))).navigationBarTitleDisplayMode(.inline)
+            ObjectBadgeWallView(reader: reader)
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        // mp-mine r3 (18:15 rule): fixtures follow the system appearance, no forced scheme.
     }
 }
 
@@ -95,36 +86,29 @@ struct E5bBadgeWallFixture: View {
 }
 
 /// W3-8 accessibility sweep fixtures (synthetic, debug only): `a11y-roam-ax5` (map chrome at AX5), `a11y-passport-ax5`
-/// (badge/stamp grid at AX5 with a locked tile).
+/// (passport page at AX5), `a11y-badges-ax5` (badge grid at AX5 with a locked tile).
 struct A11yRoamAX5Fixture: View {
+    // a11y-dt r3 (mp-roam handoff, continue 46): the sweep checks the shipping 漫游 tab root at AX5, not a hand-built
+    // mock of the legacy browser. Same synthetic readers as `d2-roam`; no session, location, network or write.
     var body: some View {
-        CYMapScaffold(detent: .compact, peek: AnyView(
-            HStack(spacing: CYSpacing.sm) {
-                Text(verbatim: tt("Nearby activities", "附近活动")).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                Spacer(minLength: 0)
-                Text(verbatim: "—").accessibilityLabel(Text(verbatim: tt("Count unknown", "数量未知"))).foregroundStyle(CYColor.textSecondary)
-            }.padding(.horizontal, CYSpacing.xl).frame(maxWidth: .infinity, minHeight: 44)
-        ), map: { CYMapPlaceholder() }, controls: {
-            HStack(alignment: .center) {
-                Text(verbatim: tt("Roam", "漫游")).cyText(.pageTitle).foregroundStyle(.white)
-                    .lineLimit(2).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                CYGlassLabel(systemImage: "ellipsis")
-            }
-        }, floating: {
-            HStack(spacing: CYSpacing.xxl) {
-                CYGlassLabel(systemImage: "info")
-                CYGoLabel()
-                CYGlassLabel(systemImage: "map")
-            }
-        }, panel: { Color.clear })
-        .environment(\.dynamicTypeSize, .accessibility5)
-        .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        RoamMapHomeFixture()
+            .environment(\.dynamicTypeSize, .accessibility5)
     }
 }
 
+/// a11y-dt r3 (20:55 sweep): `a11y-passport-ax5` mounts the passport page (stamp ring, badge rail, action capsules)
+/// at AX5; the badge wall at AX5 lives under `a11y-badges-ax5`.
 struct A11yPassportAX5Fixture: View {
+    var body: some View {
+        IAPassportFixture(count: 3, badges: [
+            PassportBadge(id: 0, name: iaFixtureText("Night Owl", "夜猫子")),
+            PassportBadge(id: 1, name: iaFixtureText("First Stamp", "第一枚印章"))
+        ], badgeTotal: 6)
+            .environment(\.dynamicTypeSize, .accessibility5)
+    }
+}
+
+struct A11yBadgesAX5Fixture: View {
     var body: some View {
         E5bBadgeWallFixture()
             .environment(\.dynamicTypeSize, .accessibility5)

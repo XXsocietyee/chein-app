@@ -358,10 +358,16 @@ public struct CYModal: View {
             modalTokens.overlay
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
+                .accessibilityHidden(true)
 
             panelCard
                 .padding(.horizontal, CYSpacing.xxxl)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                // G6-a11y: an overlay panel is not a system sheet, so VoiceOver must be told to stay inside it and
+                // the two-finger Z scrub must cancel it the way tapping the scrim does.
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape, onCancel)
         }
     }
 
@@ -380,7 +386,7 @@ public struct CYModal: View {
                 Spacer(minLength: CYSpacing.sm)
                 Button(action: onCancel) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(palette.bgSurfaceSubtle))
@@ -560,10 +566,16 @@ public struct CYPromptModal: View {
             palette.overlay
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
+                .accessibilityHidden(true)
 
             panelCard
                 .padding(.horizontal, CYSpacing.xxxl)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                // G6-a11y: an overlay panel is not a system sheet, so VoiceOver must be told to stay inside it and
+                // the two-finger Z scrub must cancel it the way tapping the scrim does.
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape, onCancel)
         }
     }
 

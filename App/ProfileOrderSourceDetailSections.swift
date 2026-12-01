@@ -5,17 +5,32 @@ import SwiftUI
 /// the enclosing ProfileReadScreen owns the read; nothing here sends a request.
 struct ProfileOrderSourceDetailSections: View {
     let order: ProfileOrder
+    /// i18n r2: China-time `yyyy-MM-dd HH:mm` reads `Nov 27, 2026, 3:05 PM` in English (same wall clock).
+    @Environment(\.locale) private var locale
+    private func civil(_ text: String?) -> String? { text.map { LocaleDisplay.civil($0, locale: locale) } }
+    /// mp-mine r3: MP scene-member-order-detail order — 和队友一起出发 before 订单进度, 商家消息 before 支付信息,
+    /// 发票 before 报名人信息. The host passes those sections in; nil keeps the slot empty.
+    var beforeTimeline: AnyView? = nil
+    var beforePaymentInfo: AnyView? = nil
+    var beforeRegistrant: AnyView? = nil
+    func mpSlots(beforeTimeline: AnyView?, beforePaymentInfo: AnyView?, beforeRegistrant: AnyView?) -> ProfileOrderSourceDetailSections {
+        var copy = self
+        copy.beforeTimeline = beforeTimeline; copy.beforePaymentInfo = beforePaymentInfo; copy.beforeRegistrant = beforeRegistrant
+        return copy
+    }
     var body: some View {
+        if let beforeTimeline { beforeTimeline }
         Section("orderLifecycle.timeline.title") {
             ForEach(order.sourceTimeline()) { step in
                 ProfileOrderTimelineStepRow(step: step)
             }
         }.accessibilityIdentifier("profile.order.detail.timeline")
+        if let beforePaymentInfo { beforePaymentInfo }
         if order.showsSourcePaymentInfo {
             Section(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderParity.section.registrationInfo" : "profile.orderParity.section.paymentInfo")) {
                 if let time = order.sourcePaymentTimeText {
                     LabeledContent(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderParity.registrationTime" : "profile.orders.paymentTime")) {
-                        Text(verbatim: time).monospacedDigit()
+                        Text(verbatim: LocaleDisplay.civil(time, locale: locale)).monospacedDigit()
                     }
                 }
                 if let key = order.sourcePaymentTypeLabelKey {
@@ -23,36 +38,34 @@ struct ProfileOrderSourceDetailSections: View {
                 } else {
                     ProfileOptionalRow(key: "profile.orders.paymentType", value: order.paymentTypeLabel)
                 }
-                if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
-                    LabeledContent("profile.orderParity.wechatPaid") { Text(verbatim: OwnedOrderMoneyText.string(amount)).monospacedDigit() }
-                }
-                if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
-                    LabeledContent("profile.orderParity.pointsPaid") { Text(verbatim: OwnedOrderMoneyText.string(amount)).monospacedDigit() }
-                }
-                ProfileOptionalRow(key: "profile.orderParity.transactionID", value: order.detailFacts.transactionID)
+                // G8 wallet-orders (MP L09-085, wxml:191): 微信实付 and points are said once, under 支付明细, not again here.
+                ProfileOptionalRow(key: "profile.orderParity.transactionID", value: order.detailFacts.transactionID, spellsOut: true)
             }.accessibilityIdentifier("profile.order.detail.paymentInfo")
         }
+        if let beforeRegistrant { beforeRegistrant }
         if order.realName?.isEmpty == false || order.phone?.isEmpty == false || order.sourceParticipateDateText != nil {
             Section("profile.orderParity.section.registrant") {
                 ProfileOptionalRow(key: "profile.participants.name", value: order.realName)
                 ProfileOptionalRow(key: "profile.orderParity.mobile", value: order.phone)
-                ProfileOptionalRow(key: "profile.orderParity.registrationDate", value: order.sourceParticipateDateText)
+                ProfileOptionalRow(key: "profile.orderParity.registrationDate", value: civil(order.sourceParticipateDateText))
             }
         }
-        if order.sourceVerificationTimeText != nil || order.sourceExpiresAtText != nil {
+        // G8 wallet-orders: MP 凭证与有效期 is one card (wxml:254-275): 亲子票, 核销时间, 可玩至 (self-play pass) or 权益到期,
+        // and 票夹 已过期，票夹不再显示 — not three separate sections.
+        let party = ProfileOrderSettlementCopy.party(order.party)
+        if order.sourceVerificationTimeText != nil || order.sourceExpiresAtText != nil || order.walletExpired || party != nil {
             Section("profile.orderParity.section.voucher") {
-                ProfileOptionalRow(key: "profile.orderParity.verifiedAt", value: order.sourceVerificationTimeText)
-                ProfileOptionalRow(key: "profile.orderParity.entitlementExpires", value: order.sourceExpiresAtText)
-            }
-        }
-        if let party = ProfileOrderSettlementCopy.party(order.party) {
-            Section("profile.order.party") {
-                party.accessibilityIdentifier("profile.order.party")
-            }
-        }
-        if order.walletExpired {
-            Section {
-                Text("profile.order.walletExpired").accessibilityIdentifier("profile.order.walletExpired")
+                if let party {
+                    LabeledContent { party } label: { Text("orderDetail.partyTicket") }
+                        .accessibilityIdentifier("profile.order.party")
+                }
+                ProfileOptionalRow(key: "profile.orderParity.verifiedAt", value: civil(order.sourceVerificationTimeText))
+                ProfileOptionalRow(key: order.isSelfPlayPass ? "topicReveal.until" : "profile.orderParity.entitlementExpires",
+                                   value: civil(order.sourceExpiresAtText))
+                if order.walletExpired {
+                    LabeledContent { Text("orderDetail.ticketExpired") } label: { Text("ticketWallet.title") }
+                        .accessibilityIdentifier("profile.order.walletExpired")
+                }
             }
         }
     }
@@ -72,7 +85,16 @@ struct ProfileOrderTeamSeatClubSection: View {
         Group {
             if order.teamOpen, let activityID = order.ownerID, activityID > 0 {
                 Section {
-                    NavigationLink { SessionTeamCreateView(activityID: activityID, registrationID: order.id) } label: {
+                    if order.teamStartedNow {
+                        Text("orderDetail.team.started")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("profile.order.teamStarted")
+                    }
+                    NavigationLink {
+                        SessionTeamCreateView(activityID: activityID, registrationID: order.id, sessionStarted: order.teamStartedNow)
+                    } label: {
                         Label("orderDetail.inviteTeammates", systemImage: "person.2.badge.plus")
                     }
                     .accessibilityIdentifier("profile.order.teamOpen")
@@ -117,7 +139,7 @@ struct ProfileOrderTeamSeatClubSection: View {
     }
 
     @ViewBuilder private func clubRow(_ club: ProfileOrderClub) -> some View {
-        let name = Text(verbatim: club.name.isEmpty ? "—" : club.name)
+        let name = Self.clubName(club.name)
         if session.clubActionCoordinator.isConfigured {
             NavigationLink {
                 ClubDetailView(
@@ -136,6 +158,12 @@ struct ProfileOrderTeamSeatClubSection: View {
             LabeledContent("profile.order.club") { name }
                 .accessibilityIdentifier("profile.order.club")
         }
+    }
+
+    /// a11y-dt r3: a missing club name shows "—" but is spoken "Unknown" / "未知", not "dash".
+    private static func clubName(_ raw: String) -> Text {
+        if raw.isEmpty { return Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown")) }
+        return Text(verbatim: raw)
     }
 
     private func follow(_ memberID: Int) async {
@@ -181,6 +209,7 @@ struct ProfileOrderConsentSection: View {
 
 private struct ProfileOrderTimelineStepRow: View {
     let step: ProfileOrderTimelineStep
+    @Environment(\.locale) private var locale
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: step.state == .done ? "checkmark.circle.fill" : "circle.dotted")
@@ -189,12 +218,21 @@ private struct ProfileOrderTimelineStepRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let label = step.label { Text(verbatim: label) }
                 else if let key = step.labelKey { Text(LocalizedStringKey(key)) }
-                if let time = step.time { Text(verbatim: time).cyText(.meta).foregroundStyle(CYColor.textSecondary).monospacedDigit() }
+                if let time = step.time { Text(verbatim: LocaleDisplay.civil(time, locale: locale)).cyText(.meta).foregroundStyle(CYColor.textSecondary).monospacedDigit() }
                 else if let key = step.timeKey { Text(LocalizedStringKey(key)).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(Self.stateKey(step.state)))
         .accessibilityIdentifier("profile.order.timeline.\(step.id)")
+    }
+
+    /// a11y-dt r3: the done / current icon is hidden from VoiceOver, so the step state is spoken as the value.
+    private static func stateKey(_ state: ProfileOrderTimelineStep.State) -> LocalizedStringKey {
+        switch state {
+        case .done: return "comp.steps.state.done"
+        case .current: return "comp.steps.state.current"
+        }
     }
 }
 

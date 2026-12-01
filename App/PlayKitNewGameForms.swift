@@ -61,6 +61,7 @@ extension PlayKitScreen {
             if totalClues > 0 {
                 Text("playkit.imageGuess.cluesCount \(revealLevel) \(totalClues)")
                     .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("playkit.imageGuess.cluesCount.a11y \(revealLevel) \(totalClues)"))
                     .accessibilityIdentifier("playkit.imageGuess.cluesCount")
             }
         }
@@ -189,7 +190,7 @@ extension PlayKitScreen {
                                 .cyText(.caption).monospacedDigit()
                                 .padding(.horizontal, CYSpacing.xs)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(CYNight.ink2.opacity(0.85)))
+                                .background(.regularMaterial, in: Capsule())
                                 .foregroundStyle(CYColor.textPrimary)
                                 .padding(CYSpacing.xs)
                         }

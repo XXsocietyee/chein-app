@@ -113,6 +113,12 @@ public struct PlayPrefetchedAsset: Codable, Equatable {
 /// directory; the previous complete pack stays the readable one until every required asset of the
 /// new identity is stored (a half pack never replaces a complete one).
 public final class PlayContentPrefetchStore: @unchecked Sendable {
+    // iOS data protection; the macOS Core test host has no protection classes.
+    #if os(iOS)
+    static let writeOptions: Data.WritingOptions = [.atomic, .completeFileProtection]
+    #else
+    static let writeOptions: Data.WritingOptions = [.atomic]
+    #endif
     private let root: URL
     private let fileManager: FileManager
     private let lock = NSLock()
@@ -138,7 +144,7 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
     }
     private func writeJSON<T: Encodable>(_ value: T, _ url: URL) throws {
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .secondsSince1970; encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(value).write(to: url, options: [.atomic, .completeFileProtection])
+        try encoder.encode(value).write(to: url, options: Self.writeOptions)
     }
 
     public func stored(owner: URL, identity: String) -> [String: PlayPrefetchedAsset] {
@@ -170,7 +176,7 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let directory = packDirectory(owner, identity: identity)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: directory.appendingPathComponent(Self.digest(asset.assetKey)), options: [.atomic, .completeFileProtection])
+        try data.write(to: directory.appendingPathComponent(Self.digest(asset.assetKey)), options: Self.writeOptions)
         var index = readJSON(Index.self, directory.appendingPathComponent("index.json")) ?? Index()
         let row = PlayPrefetchedAsset(assetKey: asset.assetKey, bytes: data.count, localSha256: hash, storedAt: date,
                                       serverVerified: asset.verified && asset.sha256 == hash)

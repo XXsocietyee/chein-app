@@ -7,7 +7,6 @@ import SwiftUI
     let owner: ContextualReviewCoordinator?
     let onAcknowledged: () -> Void
     @State private var draft = ContextualReviewDraft()
-    @State private var review: ContextualReviewDraft?
     @State private var captured: ContextualReviewSession?
     @State private var busy = false
     @State private var revision = 0
@@ -20,13 +19,22 @@ import SwiftUI
     @State private var uploadingPhotos = false
     @State private var photoUploadFailure: String?
     private static let maximumPhotos = 9
-    /// MP topic / activity review textarea maxlength (300); Core still accepts up to 500.
-    static let maximumContents = 300
+    /// MP topic / activity review textarea maxlength (300, a JS length = UTF-16 units); Core uses the same cap.
+    static let maximumContents = ContextualReviewDraft.maximumContents
     /// Round 4 copy (MP topic/index.wxml:438/448): the topic sheet is 评价路线 with 请输入您的评价内容...
     private var isTopic: Bool { if case .topic = target { return true } else { return false } }
     @ScaledMetric(relativeTo: .body) private var photoSide: CGFloat = 72
     /// R9-PC-BN-3 / R9-PC-CN-3: the MP star size follows Dynamic Type.
     @ScaledMetric(relativeTo: .title2) private var starSide: CGFloat = 32
+    /// Whole characters only, up to the MP 300 UTF-16 limit (no split surrogate pair).
+    static func clipped(_ value: String) -> String {
+        var out = ""
+        for character in value {
+            if out.utf16.count + String(character).utf16.count > maximumContents { break }
+            out.append(character)
+        }
+        return out
+    }
     private func uploadPhotos(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         guard let imageUploader, !uploadingPhotos else { photoItems = []; return }
@@ -44,6 +52,13 @@ import SwiftUI
     var body: some View {
         Form {
             Section("context.review.rating") {
+                // mp-home r3 (MP scene-play-activity-detail/index.wxml:131-132): the activity form states the points rule before the stars.
+                if !isTopic {
+                    Label("context.review.activityHint", systemImage: "info.circle")
+                        .cyText(.meta)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("context.review.activityHint")
+                }
                 // R7-PC-B1-7 / R7-PC-C1-6 + round 4 (MP topic/index.wxml:441-446): five MP stars, icon_star2 filled / icon_star1 empty; text cap is the MP 300.
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(1...5, id: \.self) { star in
@@ -66,9 +81,9 @@ import SwiftUI
                 TextField(LocalizedStringKey(isTopic ? "context.review.topicContents" : "context.review.contents"), text: $draft.contents, axis: .vertical)
                     .lineLimit(4...10).focused($typing).accessibilityIdentifier("context.review.contents")
                     .onChange(of: draft.contents) { _, value in
-                        if value.count > Self.maximumContents { draft.contents = String(value.prefix(Self.maximumContents)) }
+                        if value.utf16.count > Self.maximumContents { draft.contents = Self.clipped(value) }
                     }
-                Text(verbatim: "\(draft.contents.count)/\(Self.maximumContents)").cyText(.meta)
+                Text(verbatim: "\(draft.contents.utf16.count)/\(Self.maximumContents)").accessibilityLabel(Text("a11y.value.characters \(Int(draft.contents.utf16.count)) \(Int(Self.maximumContents))")).cyText(.meta)
             }.disabled(busy || state == .unknown || state == .acknowledged)
             if imageUploader != nil {
                 Section {
@@ -85,6 +100,8 @@ import SwiftUI
                                             if draft.imageURLs.indices.contains(index) { draft.imageURLs.remove(at: index) }
                                         } label: {
                                             Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical)
+                                                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                                                .contentShape(Rectangle())
                                         }
                                         .accessibilityLabel(Text("context.review.removePhoto \(index + 1)"))
                                     }
@@ -101,12 +118,12 @@ import SwiftUI
                     .onChange(of: photoItems) { _, items in uploadPhotos(items) }
                     if uploadingPhotos { ProgressView("merchantApply.pic.uploading") }
                     if let photoUploadFailure {
-                        Text(verbatim: photoUploadFailure).foregroundStyle(.red)
+                        Text(verbatim: photoUploadFailure).foregroundStyle(CYColor.dangerText)
                     }
                 } header: {
                     Text("context.review.photos")
                 } footer: {
-                    Text(verbatim: "\(draft.imageURLs.count)/\(Self.maximumPhotos)").monospacedDigit()
+                    Text(verbatim: "\(draft.imageURLs.count)/\(Self.maximumPhotos)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(draft.imageURLs.count)) \(Int(Self.maximumPhotos))")).monospacedDigit()
                 }
                 .disabled(busy || state == .unknown || state == .acknowledged)
             }
@@ -116,17 +133,26 @@ import SwiftUI
                 case .submitting: ProgressView("context.review.submitting")
                 case .acknowledged: Text("context.review.acknowledged")
                 case .unknown: Text("context.review.unknown")
-                case .rejected: Text("context.review.rejected")
-                case .notSent: Text("context.review.notSent")
+                case .rejected: submitFailure("context.review.rejected")
+                case .notSent: submitFailure("context.review.notSent")
                 case .idle: EmptyView()
                 }
-                Button("context.review.preview") { typing = false; captured = owner?.writer.session; review = draft }
-                    .disabled(!draft.isValid || busy || uploadingPhotos || state == .unknown || state == .acknowledged)
-                    .accessibilityIdentifier("context.review.preview")
+            }
+            Section {
+                // mp-home r3 (MP topic/index.wxml:493, scene-play-activity-detail/index.wxml:144): one primary 发布评价, no extra preview sheet.
+                Button { publish() } label: {
+                    CYBusyLabel(busy: busy) { Text("context.review.publish").frame(maxWidth: .infinity) }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
+                .accessibilityIdentifier("context.review.submit")
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(Text(LocalizedStringKey(isTopic ? "context.review.topicTitle" : "context.review.title"))).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(Text(LocalizedStringKey(isTopic ? "context.review.topicTitle" : "context.review.activityTitle"))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("action.cancel") {
                 if draft != ContextualReviewDraft(), state != .acknowledged { confirmDiscard = true } else { dismiss() }
@@ -143,31 +169,33 @@ import SwiftUI
             onCancel: { confirmDiscard = false },
             onConfirm: { confirmDiscard = false; draft = .init(); dismiss() }
         )
-        .cySheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil; captured = nil } })) {
-            NavigationStack {
-                Form {
-                    if let review {
-                        LabeledContent("context.review.rating", value: String(review.rating))
-                        Text(verbatim: review.contents)
-                        if owner?.writer.isConfigured != true { Text("context.review.disabled") }
-                        Button("context.review.submit") { Task { await submit(review) } }
-                            .disabled(owner?.canSubmit != true || captured == nil || busy)
-                            .accessibilityIdentifier("context.review.submit")
-                    }
-                }.navigationTitle("context.review.preview").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { review = nil; captured = nil }.disabled(busy) } }
-            }.interactiveDismissDisabled(busy)
-            .cyPlayerSheetGlass()
-            .cyDomainSheet(detents: [.half, .full])
-        }
         .cyDomainScreen(.player)
-        .onChange(of: owner?.writer.session) { _, _ in draft = .init(); review = nil; captured = nil; busy = false; revision += 1 }
+        .onChange(of: owner?.writer.session) { _, _ in draft = .init(); captured = nil; busy = false; revision += 1 }
+    }
+    /// MP `scene-play-activity-detail/index.wxml:143`: cy-error 评价没有发布 · sub commentError · 重试 (submitComment again).
+    private func submitFailure(_ reason: LocalizedStringKey) -> some View {
+        ContentUnavailableView {
+            Label { Text("context.review.failedTitle") } icon: { Image(systemName: "exclamationmark.triangle") }
+        } description: {
+            Text(reason)
+        } actions: { CYStateActions {
+            Button { publish() } label: { Text("action.retry") }
+                .buttonStyle(.bordered)
+                .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
+                .accessibilityIdentifier("context.review.retry")
+        } }
+    }
+    private func publish() {
+        typing = false
+        captured = owner?.writer.session
+        let value = draft
+        Task { await submit(value) }
     }
     private func submit(_ value: ContextualReviewDraft) async {
         guard let owner, let captured, owner.target == target, owner.writer.session == captured else { return }
         busy = true
         await owner.submit(value, expected: captured)
-        busy = false; review = nil; revision += 1
+        busy = false; revision += 1
         guard owner.writer.session == captured else { draft = .init(); return }
         if owner.state == .acknowledged { draft = .init(); onAcknowledged(); dismiss() }
     }

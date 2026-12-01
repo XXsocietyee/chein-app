@@ -42,12 +42,16 @@ import SwiftUI
     @State private var mapStyle: PlayNearbyMapStyle = .paper
     @State private var toastMessage: String?
     @State private var tab = 0
+    /// MP my-teams `.mt-seg`: 我的 (0) | 附近招募 · N (1), shown while the 我的队伍 tab is open.
+    @State private var mineSegment = 0
     @State private var viewMode = NearbyTeamViewMode.map
     @State private var focusedTeamID: NearbyTeamID?
     @State private var mine = NearbyMineLoad()
     @State private var recruiting = NearbyRecruitingLoad.idle
     /// RTEAMS-3c: pending join counts per led recruiting team (MP my-teams index.js:139-155 `pending`).
     @State private var leaderPending: [Int: NearbyLeaderApplicantFact] = [:]
+    /// MP `team-recovery-panel`: unknown-outcome team commands kept for this account.
+    @State private var commandRecovery = NearbyTeamCommandRecovery.idle
     let initialContext: NearbyQueryContext?
     let joinedTeams: [OwnedTeam]
     let onSignIn: (() -> Void)?
@@ -57,14 +61,17 @@ import SwiftUI
     let navigate: (NearbyTeamDestination) -> Void
     /// RTEAMS-3: MP my-teams nav action 加入码 (`team/join?entry=code`); nil hides it.
     let joinCodeDestination: (() -> AnyView)?
+    /// Team ids with a stored unknown-outcome command (`TeamDefaultsJournal`); nil hides the recovery panel.
+    let pendingTeamCommands: (() throws -> [Int])?
     /// `initialRadius`/`focusTeamID`/`initialTab` mirror the xcx `?radius=&teamId=` and my-teams entry options.
     init(coordinator: NearbyTeamCoordinator, context: NearbyQueryContext? = nil, joinedTeams: [OwnedTeam] = [],
          initialTab: Int = 0, initialRadius: Int? = nil, focusTeamID: NearbyTeamID? = nil, onSignIn: (() -> Void)? = nil,
          joinedTeamsStatus: NearbyOwnedTeamsStatus = .loaded, retryJoinedTeams: (() -> Void)? = nil,
          discoverySources: NearbyMapDiscoverySources? = nil,
          joinCodeDestination: (() -> AnyView)? = nil,
+         pendingTeamCommands: (() throws -> [Int])? = nil,
          navigate: @escaping (NearbyTeamDestination) -> Void = { _ in }) {
-        self.joinCodeDestination = joinCodeDestination
+        self.joinCodeDestination = joinCodeDestination; self.pendingTeamCommands = pendingTeamCommands
         _model = StateObject(wrappedValue: NearbyTeamScreenModel(coordinator)); initialContext = context; self.joinedTeams = joinedTeams; self.navigate = navigate
         self.onSignIn = onSignIn; self.joinedTeamsStatus = joinedTeamsStatus; self.retryJoinedTeams = retryJoinedTeams
         self.discoverySources = discoverySources
@@ -72,7 +79,9 @@ import SwiftUI
             _submittedContext = State(initialValue: .init(latitude: context.latitude, longitude: context.longitude,
                 radius: initialRadius.flatMap { NearbyQueryContext.radii.contains($0) ? $0 : nil } ?? context.radius))
         }
-        _tab = State(initialValue: initialTab == 1 ? 1 : 0); _focusedTeamID = State(initialValue: focusTeamID)
+        // initialTab 2 = my-teams `?tab=open` (or a guest): the 我的队伍 tab on its 附近招募 segment.
+        _tab = State(initialValue: initialTab >= 1 ? 1 : 0); _focusedTeamID = State(initialValue: focusTeamID)
+        _mineSegment = State(initialValue: initialTab == 2 ? 1 : 0)
         if let initialRadius, NearbyQueryContext.radii.contains(initialRadius) { _radius = State(initialValue: initialRadius) }
         else if let context { _radius = State(initialValue: context.radius) }
     }
@@ -87,6 +96,8 @@ import SwiftUI
                 } controls: { EmptyView() } floating: { EmptyView() } panel: {
                     ScrollView { listContent }
                 }
+                // mp-roam B: panel rows use only CYColor text tokens, so the panel is the system material like the roam map home.
+                .environment(\.cyMapPanelFollowsAppearance, true)
             } else {
                 ScrollView { listContent }
             }
@@ -125,7 +136,7 @@ import SwiftUI
                 PlayAreaNearbyRangeSheet(radii: NearbyQueryContext.radii, selected: radius, onSelect: { picked in
                     radius = picked
                     showingRange = false
-                    toastMessage = PlayCloseCopy.text("已切换范围 \(picked / 1000) km", "Range updated to \(picked / 1000) km", locale)
+                    toastMessage = PlayCloseCopy.text("已切换范围 \(picked / 1000) km", "Range updated to \(LocaleDisplay.radius(meters: Double(picked), locale: locale) ?? "\(picked / 1000) km")", locale)
                 }, onClose: { showingRange = false })
             }
             .cySheet(isPresented: $showingMapStyle) {
@@ -140,6 +151,9 @@ import SwiftUI
                 guard !Task.isCancelled else { return }
                 coordinator.resume()
                 if tab == 1 {
+                    // MP my-teams onLoad: a guest lands on 附近招募 (PG-004 — 附近招募 is open to guests).
+                    if !coordinator.authenticated { mineSegment = 1 }
+                    if mineSegment == 1 { await loadRecruiting() }
                     await loadMine()
                     return
                 }
@@ -153,6 +167,10 @@ import SwiftUI
                 }
             }
             .onChange(of: tab) { _, value in if value == 1 { Task { await loadMine() } } }
+            // MP `switchTab`: opening 附近招募 reads it once (`loadOpen` when not yet loaded).
+            .onChange(of: mineSegment) { _, value in
+                if value == 1, tab == 1, recruiting == .idle || recruiting == .noArea { Task { await loadRecruiting() } }
+            }
             .onAppear { ownedReadVisible = true; ownedReadVisit = UUID(); reloadDiscovery(force: true) }
             .onChange(of: discoveryInput) { previous, next in
                 if previous.placesID != next.placesID || previous.eventsID != next.eventsID ||
@@ -169,6 +187,7 @@ import SwiftUI
             .onChange(of: joinedTeams) { _, _ in ownedReadVisit = UUID(); recruitAfterOwnedRead() }
             .onChange(of: mine.loading) { _, loading in if !loading { recruitAfterOwnedRead() } }
             .onDisappear { ownedReadVisible = false; ownedReadVisit = UUID(); discovery.cancel(); coordinator.leave() }
+            .task(id: ownedReadVisit) { reloadCommandRecovery() }
             .cySheet(item: $discoverySelection, onDismiss: {
                 if ownedReadVisible { reloadDiscovery(force: true) }
             }) { selection in Group {
@@ -185,10 +204,23 @@ import SwiftUI
     private var mapFirst: Bool { tab == 0 && viewMode == .map && mapCenter != nil }
     @ViewBuilder private var listContent: some View {
         LazyVStack(alignment: .leading, spacing: 20) {
-            Picker("nearby.section", selection: $tab) {
-                Text("nearby.title").tag(0); Text("nearby.mine").tag(1)
-            }.pickerStyle(.segmented).accessibilityIdentifier("nearby.section")
+            // MP my-teams wxml:16 `team-recovery-panel` (待确认的队伍操作 / read errors) sits right under the title,
+            // above .mt-stats and the 我的 / 附近招募 segment.
             notice
+            NearbyTeamCommandRecoveryPanel(state: commandRecovery, reload: reloadCommandRecovery) { navigate(.team(NearbyTeamID($0))) }
+            if tab == 1 { mineStats }
+            if tab == 1 {
+                // MP my-teams `.mt-seg`: 我的 | 附近招募 (· N once the recruiting list has rows).
+                Picker("nearby.mine", selection: $mineSegment) {
+                    Text("nearby.g1.segment.mine").tag(0)
+                    if recruitingCount > 0 { Text("nearby.g1.segment.open \(recruitingCount)").tag(1) }
+                    else { Text("nearby.g1.segment.openPlain").tag(1) }
+                }.cyAdaptiveSegmented().accessibilityIdentifier("nearby.mine.segment")
+            } else {
+                Picker("nearby.section", selection: $tab) {
+                    Text("nearby.title").tag(0); Text("nearby.mine").tag(1)
+                }.cyAdaptiveSegmented().accessibilityIdentifier("nearby.section")
+            }
             if tab == 0 {
                 let renderedDiscovery = discovery.snapshotID
                 contextControls
@@ -197,12 +229,14 @@ import SwiftUI
                     NearbyMapDiscoveryStatusView(model: discovery, filter: discoveryFilter) { reloadDiscovery(force: true) }
                 }
                 if discoverySources == nil || discoveryFilter.includesTeams {
-                NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count)
-                if model.running { CYLoadingStateView(rows: 1).accessibilityLabel(Text("nearby.loading")) }
+                NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count,
+                                   places: G8JSNearbyHeader.counts(discoveryItems).places, shops: G8JSNearbyHeader.counts(discoveryItems).shops,
+                                   layersLoaded: discoverySources == nil || (discovery.placesPhase == .loaded && discovery.eventsPhase == .loaded))
+                if model.running { CYLoadingStateView(rows: 1, label: "nearby.loading") }
                 if let issue = NearbyLoadIssue(messageKey: coordinator.messageKey), !model.running {
                     NearbyLoadIssueCard(issue: issue, onSignIn: onSignIn) { Task { await refresh() } }
-                } else if !model.running && coordinator.authenticated && coordinator.context != nil && coordinator.messageKey == nil && visibleTeams.isEmpty && (discoverySources == nil || nearbyCurrentReadSucceeded) {
-                    CYEmptyState(systemImage: "person.3", "nearby.empty", detail: "nearby.w208.listEmpty")
+                } else if !model.running && coordinator.authenticated && coordinator.context != nil && coordinator.messageKey == nil && visibleTeams.isEmpty && (discoverySources == nil || nearbyCurrentReadSucceeded) && !discoveryEmptyShown {
+                    CYEmptyState(systemImage: "person.3", "nearby.empty", detail: "nearby.w208.listEmpty", messageIdentifier: "nearby.list.empty")
                 }
                 }
                 if viewMode == .map {
@@ -210,7 +244,7 @@ import SwiftUI
                     ForEach(orderedTeams) { team in teamCard(team) }
                 } else {
                     if discoverySources == nil || discoveryFilter.includesTeams && nearbyCurrentReadSucceeded {
-                        NearbyTeamListHeader(radius: displayedRadius, count: visibleTeams.count)
+                        NearbyTeamListHeader(radius: displayedRadius, count: visibleTeams.count + discoveryItems.count)
                     }
                     ForEach(visibleTeams) { team in
                         NearbyTeamListRow(team: team, expanded: focusedTeamID == team.id) { focusedTeamID = focusedTeamID == team.id ? nil : team.id }
@@ -220,17 +254,25 @@ import SwiftUI
                 ForEach(discoveryItems) { item in
                     NearbyMapDiscoveryRow(item: item) { openDiscovery(item, rendered: renderedDiscovery) }
                 }
-                if discoverySources != nil, discoveryFilter.layer != .team, discoveryItems.isEmpty,
-                   discovery.placesPhase == .loaded,
-                   discoveryFilter.layer == .shop || discovery.eventsPhase == .loaded {
+                if discoveryEmptyShown {
+                    // MP subpackageRoam/nearby wxml:71: one cy-empty 附近暂无节点, never a second team empty above it.
                     CYEmptyState(systemImage: "map", LocalizedStringKey("nearby.map.empty"), tableName: "NearbyMapDiscovery", messageIdentifier: "nearby.discovery.empty")
                 }
                 NearbyTeamCornerBar(radius: displayedRadius,
                                     mineCount: joinedTeamsStatus.isLoaded ? NearbyTeamBridge.activeCount(NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications)) : 0) { tab = 1 }
                 if discoverySources == nil || discoveryFilter.includesTeams { applicantSection }
+            } else if mineSegment == 1 {
+                // MP my-teams tab 'open': the 3 km recruiting list (no 附近在招募 header in this tab).
+                NearbyRecruitingSection(state: recruiting, teams: recruitingTeams, showsTitle: false,
+                                        retry: { Task { await loadRecruiting() } }) { id in
+                    radius = NearbyTeamPresentation.recruitingRadius; focusedTeamID = id; viewMode = .map; tab = 0
+                }
             } else { mineSection }
         }.padding()
     }
+    /// MP my-teams `openRows`: nearby teams the viewer has not applied to (`viewerStatus == NONE`).
+    private var recruitingTeams: [NearbyTeam] { recruiting == .loaded ? NearbyTeamPresentation.recruiting(coordinator.teams) : [] }
+    private var recruitingCount: Int { recruitingTeams.count }
     private func teamMap(_ center: RoamSearchArea, fills: Bool) -> some View {
         let renderedDiscovery = discovery.snapshotID
         return NearbyTeamMapSection(center: center, teams: visibleTeams, focusedID: focusedTeamID,
@@ -242,7 +284,9 @@ import SwiftUI
     }
     /// Collapsed panel line: the same 附近的队伍 · N 支在招募 count the list shows.
     private var mapPeek: some View {
-        NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count)
+        NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count,
+                                   places: G8JSNearbyHeader.counts(discoveryItems).places, shops: G8JSNearbyHeader.counts(discoveryItems).shops,
+                                   layersLoaded: discoverySources == nil || (discovery.placesPhase == .loaded && discovery.eventsPhase == .loaded))
             .padding(.horizontal, CYSpacing.xl).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
     private var discoveryInput: NearbyMapDiscoveryInput { .init(sources: discoverySources, query: submittedContext) }
@@ -251,6 +295,10 @@ import SwiftUI
         return discovery.currentItems(sources: discoverySources, query: submittedContext)
     }
     private var discoveryItems: [RoamMapItem] { currentDiscoveryItems.filter(discoveryFilter.includes) }
+    private var discoveryEmptyShown: Bool {
+        guard discoverySources != nil, discoveryFilter.layer != .team, discoveryItems.isEmpty, discovery.placesPhase == .loaded else { return false }
+        return discoveryFilter.layer == .shop || discovery.eventsPhase == .loaded
+    }
     private var displayedRadius: Int { (discoverySources != nil ? submittedContext : coordinator.context)?.radius ?? radius }
     private var nearbyCurrentReadSucceeded: Bool {
         scenePhase == .active && !model.running && submittedContext?.valid == true &&
@@ -290,6 +338,8 @@ import SwiftUI
             await loadRecruiting()
         }
     }
+    /// MP `roam-team-recovery.js` mount: re-read on every visit (the team page settles or clears its record).
+    private func reloadCommandRecovery() { commandRecovery = .read(pendingTeamCommands) }
     /// Only real states reach the player: example marker, an unresolved action, and messages from the server.
     @ViewBuilder private var notice: some View {
         let hasMessage = coordinator.messageKey != nil || !coordinator.serverMessage.isEmpty
@@ -303,7 +353,8 @@ import SwiftUI
                 if !coordinator.serverMessage.isEmpty { Text(verbatim: coordinator.serverMessage).accessibilityIdentifier("nearby.serverMessage") }
             }.cyText(.meta).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
+                // N-RTEAMS (r10): system GroupBox instead of the drawn domain card (MP my-teams / nearby wxml notice block).
+                .groupBoxWrapped()
         }
     }
     /// Mini-program 范围 control. Coordinates are only typed in when the host gave no map point.
@@ -327,12 +378,14 @@ import SwiftUI
             }
             HStack {
                 Button { showingRange = true } label: {
-                    Text(verbatim: "\(radius / 1000) km")
+                    Text(verbatim: LocaleDisplay.isChinese(locale) ? "\(radius / 1000) km" : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "\(radius / 1000) km"))
                         .cyText(.body)
                         .foregroundStyle(CYColor.textPrimary)
                 }
                 .accessibilityIdentifier("nearby.radius")
                 .accessibilityLabel(Text(verbatim: PlayAreaPopupCopy.text("范围", "Range", locale: locale)))
+                // G6-a11y: the label replaced the visible "1 km"; VoiceOver keeps it as the value.
+                .accessibilityValue(Text(verbatim: LocaleDisplay.isChinese(locale) ? "\(radius / 1000) km" : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "\(radius / 1000) km")))
                 Button { showingMapStyle = true } label: {
                     Text(verbatim: mapStyle.title(locale: locale))
                         .cyText(.caption)
@@ -340,6 +393,7 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("nearby.mapStyle")
                 .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("地图样式", "Map style", locale)))
+                .accessibilityValue(Text(verbatim: mapStyle.title(locale: locale)))
                 Spacer(minLength: 8)
                 CYPillButton("nearby.search", style: .secondary, systemImage: "magnifyingglass", fullWidth: false) { Task { await refresh() } }
                     .disabled(model.running).accessibilityIdentifier("nearby.search")
@@ -389,7 +443,9 @@ import SwiftUI
         return initialContext.map { .init(latitude: $0.latitude, longitude: $0.longitude, radius: NearbyTeamPresentation.recruitingRadius) }
     }
     /// my-teams `reload`; when the viewer has no rows, `loadOpen` runs automatically.
+    /// MP my-teams: a guest sees only 登录后查看 + 登录 (PG-004); no mine read, so no 队伍获取失败 under the gate.
     private func loadMine() async {
+        guard coordinator.authenticated else { mine.loading = false; mine.failed = false; return }
         mine.loading = true; mine.failed = false
         await model.run { await coordinator.loadMine() }
         mine.loading = false; mine.loaded = true
@@ -397,6 +453,13 @@ import SwiftUI
         if !mine.failed && joinedTeamsStatus.isLoaded && NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications).isEmpty { await loadRecruiting() }
     }
     private func loadRecruiting() async {
+        if recruitingContext == nil, RoamDeviceFixGCJ.isAuthorized {
+            // MP my-teams `loadOpen`: one GCJ-02 fix (wx.getLocation) when no area was given; failure = 需要定位才能看附近的队伍.
+            recruiting = .loading
+            if let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) {
+                latitude = String(fix.coordinate.latitude); longitude = String(fix.coordinate.longitude)
+            }
+        }
         guard let context = recruitingContext, context.valid else { recruiting = .noArea; return }
         recruiting = .loading
         submitManualContext(context)
@@ -407,7 +470,8 @@ import SwiftUI
     private func teamCard(_ team: NearbyTeam) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
-                if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) } else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
+                // G6-a11y: the team name heads its card, so the rotor can move card to card.
+                if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) } else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: 8)
                 NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode))
             }
@@ -420,6 +484,7 @@ import SwiftUI
             switch team.mode {
             case "leader":
                 Text("nearby.w208.leaderSub \(team.joinedCount) \(team.maxMembers) \(NearbyTeamPresentation.remainingSeats(team))").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityLabel(Text("nearby.w208.leaderSub.a11y \(team.joinedCount) \(team.maxMembers) \(NearbyTeamPresentation.remainingSeats(team))"))
                 CYPillButton(verbatim: String(localized: LocalizedStringResource("nearby.applicants", table: "Localizable", locale: locale)) + " · \(team.pendingCount)", style: .secondary, systemImage: "person.badge.plus") { Task { await model.run { await coordinator.loadApplicants(teamID: team.id) } } }
                     .disabled(model.running)
             case "joined": routeButton("nearby.enter", destination: .team(team.id))
@@ -428,14 +493,16 @@ import SwiftUI
             case "apply": actionButton(.apply(team.id))
             case "buy":
                 // xcx falls back to the topic page when the team has no activity session.
-                if let destination = NearbyTeamBridge.purchaseDestination(team) ?? team.topicID.flatMap({ $0 > 0 ? NearbyTeamDestination.topic($0) : nil }) {
+                // Owner 2026-12-01 (v1 without IAP): 去买这场的票 is a purchase CTA; not built while payment is closed.
+                if ReleaseMoneyWriteSwitch.paymentEnabled, let destination = NearbyTeamBridge.purchaseDestination(team) ?? team.topicID.flatMap({ $0 > 0 ? NearbyTeamDestination.topic($0) : nil }) {
                     routeButton("nearby.w208.buyTicket", destination: destination)
                 }
             default: EmptyView()
             }
             NearbyTeamReportButton(teamID: team.id.rawValue, leader: team.mode == "leader" || team.viewerStatus == .leader)
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.lg)
+            // N-RTEAMS (r10): the team card is a system GroupBox, not the drawn domain card (MP nearby / my-teams team card).
+            .groupBoxWrapped()
             .accessibilityElement(children: .contain).accessibilityIdentifier("nearby.team.\(team.id.rawValue)")
     }
     @ViewBuilder private var applicantSection: some View {
@@ -448,11 +515,34 @@ import SwiftUI
                     CYStatusChip("nearby.applicant.ticket", tone: .info, systemImage: "ticket")
                     if let date = applicant.appliedAt?.date() { LabeledContent("nearby.appliedAt") { Text(date, style: .relative) } }
                     expiry(applicant.applyExpireTime)
-                    if !applicant.message.isEmpty { Text(verbatim: "“\(applicant.message)”").fixedSize(horizontal: false, vertical: true) }
+                    if !applicant.message.isEmpty { Text(verbatim: appQuoted(applicant.message, locale: locale)).fixedSize(horizontal: false, vertical: true) }
                     actionButton(.handle(team: teamID, applicant: applicant.id, approved: true))
                     actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), style: .secondary)
                 }.padding().accessibilityIdentifier("nearby.applicant.\(applicant.id.rawValue)")
             }
+        }
+    }
+    /// Same successful current-account read gate as `mineSection`'s `mineReady`.
+    private var mineReadyForStats: Bool {
+        !model.running && !mine.loading && coordinator.authenticated && coordinator.hasLoadedMine && coordinator.messageKey == nil && joinedTeamsStatus.isLoaded && !mine.failed
+    }
+    /// MP my-teams `.mt-stats`: 带队 / 已通过 / 审核中 / 未通过 counts sit under the page title, above the
+    /// 我的 | 附近招募 segment. A row of four zeros repeats the empty state, so the counts stay hidden.
+    @ViewBuilder private var mineStats: some View {
+        let rows = NearbyTeamBridge.myRows(joined: joinedTeamsStatus.isLoaded ? joinedTeams : [], applications: coordinator.myApplications)
+        let groups = NearbyTeamBridge.myGroups(rows, viewerAccountID: coordinator.session?.accountID)
+        let everyStatIsZero = NearbyMyTeamGroup.Kind.statsOrder.allSatisfy { NearbyMyTeamGroup.count($0, in: groups) == 0 }
+        if !everyStatIsZero && mineReadyForStats {
+            HStack(spacing: 8) {
+                ForEach(NearbyMyTeamGroup.Kind.statsOrder, id: \.self) { kind in
+                    VStack(spacing: 2) {
+                        Text(verbatim: String(NearbyMyTeamGroup.count(kind, in: groups))).cyText(.sectionTitle).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                        Text(LocalizedStringKey(kind.statKey)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }.frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("nearby.mine.stat.\(kind.rawValue)")
+                }
+            }.padding(.vertical, 8)
         }
     }
     private var mineSection: some View {
@@ -466,49 +556,36 @@ import SwiftUI
             }
             switch joinedTeamsStatus {
             case .loading:
-                CYLoadingStateView(rows: 1).accessibilityLabel(Text("team.loading")).accessibilityIdentifier("nearby.mine.owned.loading")
+                CYLoadingStateView(rows: 1, label: "team.loading").accessibilityIdentifier("nearby.mine.owned.loading")
             case .failed where !coordinator.authenticated:
                 EmptyView()
             case .failed(let key):
-                CYStatusChip(LocalizedStringKey(key), tone: .danger, systemImage: "exclamationmark.triangle").accessibilityIdentifier("nearby.mine.owned.error")
-                if let retryJoinedTeams {
-                    CYPillButton("action.retry", style: .secondary, action: retryJoinedTeams)
-                        .accessibilityIdentifier("nearby.mine.owned.retry")
-                }
+                CYEmptyState(systemImage: "exclamationmark.triangle", LocalizedStringKey(key), messageIdentifier: "nearby.mine.owned.error",
+                             actionTitle: "action.retry", kind: .failure, action: retryJoinedTeams)
+                    .background {
+                        if let retryJoinedTeams {
+                            // ContentUnavailableView's action is not a hosted control on iOS 27, so the retry the
+                            // player sees is also a real UIControl the hosted lookup can activate.
+                            RoamHostedAccessibilityAnchor(identifier: "nearby.mine.owned.retry", action: retryJoinedTeams)
+                        }
+                    }
             case .loaded: EmptyView()
             }
-            if mine.loading { CYLoadingStateView(rows: 1).accessibilityLabel(Text("nearby.w208.mine.loading")) }
-            else if model.running { CYLoadingStateView(rows: 1).accessibilityLabel(Text("nearby.loading")) }
+            if mine.loading { CYLoadingStateView(rows: 1, label: "nearby.w208.mine.loading") }
+            else if model.running { CYLoadingStateView(rows: 1, label: "nearby.loading") }
             if mine.failed && !model.running, let mineIssue = NearbyLoadIssue(messageKey: coordinator.messageKey), !mineIssue.offersRetry {
                 NearbyLoadIssueCard(issue: mineIssue, onSignIn: onSignIn) {}
             } else if mine.failed && !model.running {
-                CYPillButton("nearby.w208.mine.failed", style: .secondary) { Task { await loadMine() } }
-                    .accessibilityIdentifier("nearby.w208.mine.retry")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.mine.failedTitle", messageIdentifier: "nearby.w208.mine.failed",
+                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.mine.retry", kind: .failure) { Task { await loadMine() } }
             }
             let rows = NearbyTeamBridge.myRows(joined: joinedTeamsStatus.isLoaded ? joinedTeams : [], applications: coordinator.myApplications)
             let groups = NearbyTeamBridge.myGroups(rows, viewerAccountID: coordinator.session?.accountID)
             let mineReady = !model.running && !mine.loading && coordinator.authenticated && coordinator.hasLoadedMine && coordinator.messageKey == nil && joinedTeamsStatus.isLoaded && !mine.failed
-            // MP my-teams: a row of four zeros repeats the empty state, so the counts stay hidden.
-            let everyStatIsZero = NearbyMyTeamGroup.Kind.statsOrder.allSatisfy { NearbyMyTeamGroup.count($0, in: groups) == 0 }
-            if !everyStatIsZero && mineReady {
-                HStack(spacing: 8) {
-                    ForEach(NearbyMyTeamGroup.Kind.statsOrder, id: \.self) { kind in
-                        VStack(spacing: 2) {
-                            Text(verbatim: String(NearbyMyTeamGroup.count(kind, in: groups))).cyText(.sectionTitle).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                            Text(LocalizedStringKey(kind.statKey)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                        }.frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("nearby.mine.stat.\(kind.rawValue)")
-                    }
-                }.padding(.vertical, 8)
-            }
             if rows.isEmpty && mine.loaded && mineReady {
                 CYEmptyState(systemImage: "person.3", "nearby.w208.mine.empty", messageIdentifier: "nearby.mine.empty",
                              actionTitle: "nearby.mine.findOnMap", actionIdentifier: "nearby.mine.findOnMap", actionStyle: .primary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 }
-                NearbyRecruitingSection(state: recruiting, teams: recruiting == .loaded ? NearbyTeamPresentation.recruiting(coordinator.teams) : [],
-                                        retry: { Task { await loadRecruiting() } }) { id in
-                    radius = NearbyTeamPresentation.recruitingRadius; focusedTeamID = id; viewMode = .map; tab = 0
-                }
+                // fix/1130-ui-b B11 (my-teams wxml:56-74): 附近在招募 lives only in the recruiting tab, not under an empty 我的.
             }
             ForEach(groups) { group in
                 Text(LocalizedStringKey(group.kind.titleKey)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
@@ -570,12 +647,21 @@ import SwiftUI
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: application.status == .pending ? .pending : .rejected)
                 }
-                if application.status == .pending, !application.activityName.isEmpty { Text(verbatim: application.activityName).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
+                // MP my-teams `_render`: pending sub = activityName, else 队长 <leaderName|玩家>; rejected sub = 不能再申请这支队伍.
+                // The badge (审核中 / 未通过) is the only status mark, as in the MP card.
+                Group {
+                    if application.status == .pending {
+                        if !application.activityName.isEmpty { Text(verbatim: application.activityName) }
+                        else if !application.leaderName.isEmpty { Text("nearby.mine.leaderSub \(application.leaderName)") }
+                        else { Text("nearby.mine.leaderSub.player") }
+                    } else {
+                        Text("nearby.mine.rejectedSub")
+                    }
+                }
+                .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 NearbyMineMembersText(joined: application.joinedCount, maximum: application.maxMembers)
-                CYStatusChip(LocalizedStringKey(application.status.key), tone: application.status == .pending ? .warning : .danger)
-                if !application.leaderName.isEmpty { LabeledContent("nearby.leader") { Text(verbatim: application.leaderName) } }
                 if application.status == .pending { expiry(application.applyExpireTime); actionButton(.withdraw(application.id)) }
-                else { Text("nearby.rejected.foot").cyText(.meta).foregroundStyle(CYColor.textTertiary); CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
+                else { CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
             }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("nearby.application.\(application.id.rawValue)")
         }
@@ -647,16 +733,14 @@ import SwiftUI
         }
     }
 
+    /// N-RTEAMS (r10): the review as a system sheet: NavigationStack + Form, inline title, a ✕ cancellation item
+    /// and system buttons (MP subpackageRoam/my-teams/index.wxml review / handle modal).
     private var reviewSheetBody: some View {
-        CYSheetContainer(
-            title: appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale),
-            onClose: model.running ? nil : { model.cancel() }
-        ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CYSpacing.md) {
+        NavigationStack {
+            Form {
+                Section {
                     Text(verbatim: snapshot.team?.title ?? snapshot.application?.title ?? "")
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYColor.textPrimary)
+                        .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     if let applicant = snapshot.applicant, !applicant.name.isEmpty {
                         Label {
@@ -665,55 +749,77 @@ import SwiftUI
                         } icon: {
                             Image(systemName: "person.crop.circle")
                         }
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .foregroundStyle(.secondary)
                     }
+                } footer: {
                     Text(model.coordinator.synthetic ? "nearby.review.consequence" : "nearby.review.liveConsequence")
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !consequenceKeys.isEmpty {
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            ForEach(Array(consequenceKeys.enumerated()), id: \.offset) { idx, key in
-                                HStack(alignment: .top, spacing: CYSpacing.sm) {
-                                    Image(systemName: idx == consequenceKeys.count - 1 ? "exclamationmark.triangle" : "info.circle")
-                                        .cyText(.body)
-                                        .foregroundStyle(idx == consequenceKeys.count - 1 ? CYColor.dangerText : CYColor.textSecondary)
-                                        .accessibilityHidden(true)
-                                    Text(LocalizedStringKey(key))
-                                        .cyText(.bodyCompact)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
+                }
+                if !consequenceKeys.isEmpty {
+                    Section {
+                        ForEach(Array(consequenceKeys.enumerated()), id: \.offset) { idx, key in
+                            Label {
+                                Text(LocalizedStringKey(key)).fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: idx == consequenceKeys.count - 1 ? "exclamationmark.triangle" : "info.circle")
+                                    .foregroundStyle(idx == consequenceKeys.count - 1 ? CYColor.dangerText : Color.secondary)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(CYSpacing.md)
-                        .background(CYColor.sheetCard, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
                     }
+                }
+                Section {
                     confirmActionButton
                     Button("nearby.cancel") { model.cancel() }
-                        .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true))
+                        .frame(maxWidth: .infinity)
                         .disabled(model.running)
                         .accessibilityIdentifier("nearby.cancel")
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(reviewTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { model.cancel() } label: { Label("action.close", systemImage: "xmark") }
+                        .labelStyle(.iconOnly)
+                        .disabled(model.running)
+                }
+            }
         }
         .interactiveDismissDisabled(model.running)
-        .cyDomainSheet(detents: [.half, .full])
+        .presentationDetents([.medium, .large])
+    }
+
+    /// MP danger-actions `team.reject`: 拒绝「{name}」的申请？ (name falls back to 这位玩家); other actions keep their verb.
+    private var reviewTitle: String {
+        if case .handle(_, _, false) = snapshot.action {
+            let name = snapshot.applicant?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return name.isEmpty ? appLocalized("nearby.g1.reject.title.anonymous", locale: locale)
+                : appLocalized("nearby.g1.reject.title \(name)", locale: locale)
+        }
+        return appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale)
+    }
+
+    /// MP `team.reject` confirmText 拒绝申请 (a verb, not 确认); the synthetic run keeps 继续.
+    private var confirmTitle: LocalizedStringKey {
+        if model.coordinator.synthetic { return "nearby.simulate" }
+        if case .handle(_, _, false) = snapshot.action { return "nearby.g1.reject.confirm" }
+        return "nearby.submitReviewed"
     }
 
     @ViewBuilder private var confirmActionButton: some View {
-        let button = Button(model.coordinator.synthetic ? "nearby.simulate" : "nearby.submitReviewed") {
+        let button = Button(confirmTitle) {
             Task { await model.run { await model.confirmReviewed(snapshot) } }
         }
         .disabled(model.running || !model.coordinator.canSubmit)
         .accessibilityIdentifier("nearby.confirm")
         if isDestructiveAction {
-            button.buttonStyle(CYDestructiveButtonStyle(isFullWidth: true))
+            button.frame(maxWidth: .infinity).foregroundStyle(.red)
         } else {
-            button.buttonStyle(CYPrimaryButtonStyle(isFullWidth: true))
+            button.frame(maxWidth: .infinity).fontWeight(.semibold)
         }
     }
+}
+
+private extension View {
+    /// N-RTEAMS (r10): wraps the receiver in a system `GroupBox` (system grouped fill, system corner radius).
+    func groupBoxWrapped() -> some View { GroupBox { self } }
 }

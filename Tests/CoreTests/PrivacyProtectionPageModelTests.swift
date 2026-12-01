@@ -103,6 +103,7 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertTrue(snapshot.deviceAgreementGranted)
         XCTAssertNil(snapshot.roamLocationEvent)
         XCTAssertTrue(snapshot.serverConsentHidden)
+        // G7-routes (a1fc77109): ApiComplianceController maps only /consents and /consents/latest, so the history stays hidden.
         XCTAssertTrue(snapshot.usageRecordHistoryHidden)
         XCTAssertTrue(snapshot.showsDeviceWithdrawal)
         XCTAssertEqual(model.phase.accessibilityIdentifier, PrivacyProtectionPageAccessibility.ready)
@@ -145,6 +146,8 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertNil(PrivacyProtectionNumberFact.parse("00").literal)
         XCTAssertNil(PrivacyProtectionNumberFact.parse("0.0").literal)
         XCTAssertEqual(PrivacyProtectionNumberFact.parse("00").displayText, "—")
+        // G7-routes (a1fc77109): /api/compliance/usage-records has no controller, so the history row is hidden and
+        // shows no count at all (never a fabricated 0). The dash/zero rule above still holds for the fact itself.
         XCTAssertNil(model.usageRecordCountText(.unknown))
         XCTAssertNil(model.usageRecordCountText(.value(0)))
         await model.reload()
@@ -211,8 +214,8 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)
-        XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden) // G7-routes: follows the .missing row above
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)
         XCTAssertNotEqual(PrivacyProtectionNumberFact.unknownDisplay, "0")
     }

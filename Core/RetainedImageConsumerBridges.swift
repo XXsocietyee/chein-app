@@ -11,6 +11,7 @@ extension RetainedUploadedImage {
         let value = url.absoluteString
         switch (field, draft) {
         case (.logo, .profile(var d)): d.logo = value; return .profile(d)
+        case (.wechatQrcode, .profile(var d)): d.wechatQrcode = value; return .profile(d)
         case (.coverImage, .decor(var d)): d.coverImage = value; return .decor(d)
         case (.gallery, .gallery(var d)):
             guard d.gallery.count < 9, !d.gallery.contains(value) else { throw RetainedImageFailure.invalid }

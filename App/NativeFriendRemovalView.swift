@@ -31,10 +31,14 @@ import SwiftUI
                 }
             }
             if flow.busy {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("cy.state.loading"))
-                    .accessibilityIdentifier("friendRemoval.loading")
+                if flow.currentRelationship == nil && flow.presentationItem == nil {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                        .accessibilityIdentifier("friendRemoval.loading").listRowBackground(Color.clear)
+                } else {
+                    ProgressView { Text("cy.state.loading") }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("friendRemoval.loading").listRowBackground(Color.clear)
+                }
             }
             if flow.phase == .closed { notice("friendRemoval.closed") }
             if let issue = flow.issue { notice(issue, symbol: "exclamationmark.triangle", identifier: "friendRemoval.issue") }
@@ -51,7 +55,7 @@ import SwiftUI
             } else if flow.item == nil && flow.result == nil && flow.phase == .ready {
                 ContentUnavailableView {
                     Label { text("friendRemoval.noPending") } icon: { Image(systemName: "checkmark.circle") }
-                }
+                }.listRowBackground(Color.clear)
             }
             if let result = flow.result {
                 Section {
@@ -60,7 +64,7 @@ import SwiftUI
                             .accessibilityIdentifier("friendRemoval.outcome")
                     } icon: {
                         Image(systemName: result.outcome == "APPLIED" ? "checkmark.circle" : "xmark.circle")
-                            .foregroundStyle(result.outcome == "APPLIED" ? Color.green : Color.red)
+                            .foregroundStyle(result.outcome == "APPLIED" ? CYColor.successText : CYColor.dangerText)
                             .accessibilityHidden(true)
                     }
                 }
@@ -136,7 +140,7 @@ import SwiftUI
                 .modifier(CYOptionalAccessibilityIdentifier(identifier: identifier))
         } icon: {
             if let symbol {
-                Image(systemName: symbol).foregroundStyle(.orange).accessibilityHidden(true)
+                Image(systemName: symbol).foregroundStyle(CYColor.warningText).accessibilityHidden(true)
             }
         }
     }

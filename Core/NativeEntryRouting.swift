@@ -10,8 +10,6 @@ public enum NativeEntryIntent: Equatable {
     case publicMerchant(PublicMerchantHomeTarget)
     /// FP-C3. A parsed destination only; no origin is enabled by it and presentation stays the host's choice.
     case content(NativeContentTarget)
-    /// Public catalog list, filters, or info. Parsing does not enable an origin, a charge, or a read.
-    case publicCatalog(PublicCatalogLink)
     /// A mini-program page with a native parity screen. Parsing grants nothing; the screen keeps its own gating.
     case miniProgramPage(MiniProgramPageLink)
 }
@@ -36,6 +34,9 @@ public struct NativeContentTarget: Equatable {
     public let kind: Kind
     public let id: Int
     public init?(kind: Kind, id: Int) { guard id > 0 else { return nil }; self.kind = kind; self.id = id }
+    /// Mini-program page path without the leading slash. Detail screens read this id as `id`.
+    public var inboundPage: String { String(kind.sourcePath.dropFirst()) }
+    public var inboundQuery: [String: String] { ["id": String(id)] }
 }
 public struct NativeEntryPresentation: Identifiable {
     public let id = UUID()
@@ -95,5 +96,27 @@ public struct PushTapRouter {
             if let intent = NativeNavigationContract.parseInternal(path) { return intent }
         }
         return nil
+    }
+}
+
+extension PushTapRouter {
+    /// mp-nav r3 (26): a tapped push whose page path no rule routes (a retired or removed page, a stale id) follows the
+    /// MP `onPageNotFound` (`utils/app-update.js` `handlePageNotFound`): the retired collection detail opens its topic,
+    /// anything else opens home. Only a source path qualifies (no scheme, host or credentials), so a payload still can
+    /// never name an external URL; an empty page routes nothing.
+    public static func pageNotFoundIntent(page: String) -> NativeEntryIntent? {
+        let trimmed = page.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf8.count <= 4096, !trimmed.contains("\\"),
+              !trimmed.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }),
+              URLComponents(string: trimmed)?.scheme == nil else { return nil }
+        let path = trimmed.hasPrefix("/") ? trimmed : "/" + trimmed
+        guard !path.hasPrefix("//"), let c = URLComponents(string: path), c.scheme == nil, c.host == nil,
+              c.user == nil, c.password == nil else { return nil }
+        if let id = AppUniversalLinkRouter.retiredCatalogTopicID(path: c.percentEncodedPath, items: c.queryItems ?? []),
+           let topic = NativeContentTarget(kind: .topic, id: id) {
+            return .content(topic)
+        }
+        guard let home = MiniProgramPageLink(path: "pages/index/index", query: [:]) else { return nil }
+        return .miniProgramPage(home)
     }
 }

@@ -34,7 +34,7 @@ enum SocialGuideTemplateRows {
     }
     struct Destination: Identifiable, Hashable {
         enum Target: Equatable { case detail(Int), catalog }
-        let id = UUID()
+        nonisolated let id = UUID()
         let key: ReaderKey
         let target: Target
         nonisolated static func == (lhs: Destination, rhs: Destination) -> Bool { lhs.id == rhs.id }
@@ -134,13 +134,13 @@ enum SocialGuideTemplateRows {
                         Label { Text("social.guideTemplates.empty").accessibilityIdentifier("social.guideTemplates.empty") } icon: {
                             Image(systemName: "tray")
                         }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("social.guideTemplates.toSquare") {
                             guard scenePhase == .active else { return }
                             openSquare(catalogPermit)
                         }
                         .buttonStyle(.bordered)
-                    }
+                    } }
                 }
                 ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
                     Button {
@@ -152,7 +152,7 @@ enum SocialGuideTemplateRows {
                             let title = SocialGuideTemplateRows.text(item.title)
                             Color.clear.frame(width: 72, height: 72)
                                 .overlay { E1CoverArt(seed: title, symbol: "map", imageURL: item.imgUrl, debugLabel: false) }
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: title).font(.headline).lineLimit(2)
@@ -174,24 +174,24 @@ enum SocialGuideTemplateRows {
                     }.accessibilityIdentifier("social.guideTemplates.detail.\(item.id)")
                 }
             } else if model.phase == .failed {
-                // R7-PC-D2-3 (MP infomation.wxml:33-34): the failure is a state with its 重新加载 action.
+                // R7-PC-D2-3 (MP infomation.wxml:33-34): the failure is a state with its 重新加载 action (K50: MP retry copy, not 重试).
                 ContentUnavailableView {
                     Label { Text("social.guideTemplates.failed").accessibilityIdentifier("social.guideTemplates.failed") } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
-                    Button("action.retry") {
+                } actions: { CYStateActions {
+                    Button("action.reload") {
                         guard scenePhase == .active else { return }
                         Task { await model.reload(reader: reader, permit: retryPermit) }
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("social.guideTemplates.retry")
-                }
+                } }
             } else {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("discovery.loading"))
+                CYSkeleton(variant: .card, label: "guideXcx.templatesLoading").listRowBackground(Color.clear)
             }
-            // 更多玩法 follows the rows only; the empty state carries its own 去发布广场.
-            if model.visibleSnapshot(reader: reader)?.rows.isEmpty != true {
+            // 更多玩法 follows the rows only (MP infomation.wxml wx:else block); not while loading, failed or empty.
+            if scenePhase == .active, let rows = model.visibleSnapshot(reader: reader)?.rows, !rows.isEmpty {
                 Button("social.guideTemplates.browse") {
                     guard scenePhase == .active else { return }
                     openSquare(catalogPermit)

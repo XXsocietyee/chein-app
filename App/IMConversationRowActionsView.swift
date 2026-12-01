@@ -90,10 +90,21 @@ struct IMConversationRowButtonToken: Equatable {
 /// Receipt acknowledgment requests a list read; it never updates badges locally.
 @MainActor struct IMConversationRowActionsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: IMConversationRowReviewModel
     init(actions: IMConversationRowActions, invalidateList: @escaping () -> Void) {
         _model = StateObject(wrappedValue: IMConversationRowReviewModel(actions: actions,
             invalidateList: invalidateList))
+    }
+    /// Close this sheet first, then open the root sign-in sheet once the dismissal finished.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.dismiss()
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
     var body: some View {
         let appearance = model.appearance
@@ -114,17 +125,26 @@ struct IMConversationRowButtonToken: Equatable {
                         phaseContent(appearance)
                     }
                 } else {
-                    ContentUnavailableView("messaging.signInHint", systemImage: "person.crop.circle")
-                        .listRowBackground(Color.clear)
+                    // MP im/list cy-empty no-permission: 登录后查看消息 + 登录 (same as MessagingIssueView).
+                    ContentUnavailableView {
+                        Label("messaging.signInRequired", systemImage: "lock")
+                    } description: {
+                        if !rootSignIn.isAvailable { Text("messaging.signInHint") }
+                    } actions: {
+                        if rootSignIn.isAvailable {
+                            Button("mp.common.signIn") { signInFromSheet() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("messaging.row.signIn")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(Text(LocalizedStringKey(titleKey)))
             .navigationBarTitleDisplayMode(.inline)
-            .cyHaptic(.success, trigger: model.state) { _, new in
-                if case .acknowledged = new { return true }
-                return false
-            }
+            .cyHaptic(.success, trigger: model.state, where: Self.acknowledged)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(isReviewing ? LocalizedStringKey("action.cancel") : LocalizedStringKey("action.close")) { model.dismiss(); dismiss() }
@@ -179,7 +199,7 @@ struct IMConversationRowButtonToken: Equatable {
                 Label {
                     Text("d7.rowActions.done")
                 } icon: {
-                    Image(systemName: "checkmark.circle").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle").foregroundStyle(CYColor.successText)
                 }
                 .accessibilityIdentifier("im.row.acknowledged")
             } else {
@@ -190,7 +210,7 @@ struct IMConversationRowButtonToken: Equatable {
             Label {
                 Text("d7.rowActions.rejected")
             } icon: {
-                Image(systemName: "xmark.octagon").foregroundStyle(.red)
+                Image(systemName: "xmark.octagon").foregroundStyle(CYColor.dangerText)
             }
         case .closed:
             Text("im.full.closed")
@@ -218,4 +238,12 @@ struct IMConversationRowButtonToken: Equatable {
 @MainActor struct IMConversationRowActionPresentation: Identifiable {
     let id = UUID()
     let actions: IMConversationRowActions
+}
+
+/// Typed haptic condition (design consistency `untyped haptic`): fires when the state lands on `.acknowledged`.
+private extension IMConversationRowActionsView {
+    static func acknowledged(_ old: IMReviewState, _ new: IMReviewState) -> Bool {
+        if case .acknowledged = new { return true }
+        return false
+    }
 }

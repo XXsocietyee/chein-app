@@ -238,7 +238,9 @@ extension EnvironmentValues {
     @State private var discard = false
     @State private var toastMessage: String?
     // Design hand-off r1 CF-44 / CF-45 / CF-17: outline, preview gate and jump-to-first-error.
-    @State private var outlineCurrent: EditorOutlineSection = .info
+    @State private var outlineCurrent: EditorOutlineSection = .gameplay
+    /// MP `temp/editor-layout.js` ADVANCED_OPEN_KEY: the 高级设置 group starts folded and remembers its state per device.
+    @AppStorage("cy_temp_editor_advanced_open") private var advancedOpen = false
     @State private var previewMissing = false
     @State private var pendingJump = false
     @State private var errorJumps = 0
@@ -252,6 +254,7 @@ extension EnvironmentValues {
     @State private var gameplayPicker = false
     @State private var showsSignIn = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeCoverService: (() -> ActivityCoverService?)?
     private let coverSession: () -> PublishingSession?
     let sessionRevision: UInt64
@@ -287,15 +290,56 @@ extension EnvironmentValues {
         self.sessionRevision = sessionRevision; self.metadataReader = metadataReader
         self.onSavedDraft = onSavedDraft; self.canReturnSavedDraft = canReturnSavedDraft
     }
+    /// mp-publish r3: the server receipt state as player copy (no raw NOT_FOUND / RUNNING codes).
+    static func receiptStateKey(_ state: String) -> String {
+        switch state {
+        case "COMMITTED": return "templateAuthor.receipt.state.done"
+        case "REJECTED": return "templateAuthor.receipt.state.rejected"
+        case "NOT_FOUND": return "templateAuthor.receipt.state.notFound"
+        default: return "templateAuthor.receipt.state.running"
+        }
+    }
     private var outline: EditorOutline {
         EditorOutline(current: outlineCurrent, errors: EditorOutline.errors(forIssues: model.draft.publishIssues))
     }
     private func jump(to section: EditorOutlineSection, _ proxy: ScrollViewProxy) {
         outlineCurrent = section
-        withAnimation(.easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+        // MP index.js:2224: a section inside 高级设置 opens the group before the scroll, so its anchor exists.
+        if [.reward, .feedback, .tools].contains(section), !advancedOpen {
+            advancedOpen = true
+            Task { @MainActor in
+                await Task.yield()
+                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+            }
+            return
+        }
+        // a11y-dt r3: Reduce Motion jumps to the section without the scroll animation.
+        withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
     }
     private func jumpToFirstError(_ proxy: ScrollViewProxy) {
-        jump(to: outline.firstError ?? .info, proxy); errorJumps += 1
+        errorJumps += 1
+        let first = outline.firstError ?? .gameplay
+        if first == .info, hintIssueIsFirst {
+            // MP index.js:2224: 提示 sits in 高级设置, so open the group first, then scroll to the hints.
+            outlineCurrent = .info
+            let opening = !advancedOpen
+            advancedOpen = true
+            Task { @MainActor in
+                if opening { await Task.yield() }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) {
+                    proxy.scrollTo(TemplateAuthoringAdvancedHintFields.anchor, anchor: .top)
+                }
+            }
+            return
+        }
+        jump(to: first, proxy)
+    }
+    /// Hint-ladder keys map to the info outline item; when nothing else in info is wrong, the error is in 提示.
+    private var hintIssueIsFirst: Bool {
+        let issues = model.draft.publishIssues
+        let hint = issues.contains { $0.hasPrefix("templateHint.") }
+        let otherInfo = issues.contains { !$0.hasPrefix("templateHint.") && EditorOutline.section(forIssue: $0) == .info }
+        return hint && !otherInfo
     }
     /// verify-r2 N-01: the topic-editor domain wraps the whole page (ground, section bar, bottom bar), not only the Form.
     var body: some View {
@@ -344,7 +388,18 @@ extension EnvironmentValues {
                 case .edit: editor
                 }
             }
-            if let key = model.coordinator.messageKey { Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("templateAuthor.status") } }
+            if let key = model.coordinator.messageKey {
+                Section {
+                    Text(LocalizedStringKey(key)).accessibilityIdentifier("templateAuthor.status")
+                    // fix-1128-publish: a rejected draft / publish shows the server's reason, as the MP toast does.
+                    if let reason = model.coordinator.rejectionReason {
+                        Text(verbatim: reason)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("templateAuthor.rejectionReason")
+                    }
+                }
+            }
             if let request = model.coordinator.pending?.serverRequest, let session = model.coordinator.session {
                 let identity = model.coordinator.identity
                 Section {
@@ -353,14 +408,17 @@ extension EnvironmentValues {
                     Text(verbatim: "Request: " + request.requestId).textSelection(.enabled)
                     #endif
                     if let receipt = model.coordinator.pending?.serverReceipt {
-                        Text(verbatim: receipt.state)
-                        Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "保存/提审回执不等于审核通过、上架或媒体检查完成。" : "A save or review-submission receipt does not mean approval, listing, or completed media checks.")
+                        Text(LocalizedStringKey(Self.receiptStateKey(receipt.state)))
+                            .accessibilityIdentifier("templateEditor.receiptState")
+                        Text("templateAuthor.receipt.note")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     Button {
                         Task { await model.readOriginalRequest(session: session, identity: identity, requestID: request.requestId) }
                     } label: {
                         Label {
-                            Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "查询原请求结果" : "Read original request result")
+                            Text("templateAuthor.receipt.check")
                         } icon: { Image(systemName: "arrow.clockwise") }
                     }
                     .disabled(!model.coordinator.canReadOriginalRequest || model.busy)
@@ -371,7 +429,15 @@ extension EnvironmentValues {
                 Section {
                     Text("projectNodeCreate.draftOnly", tableName: "ProjectNodeTemplateCreation")
                     if let saved = model.coordinator.savedDraft {
-                        Text(verbatim: "#" + String(saved.memberTemplateID.rawValue))
+                        // MP publishkit creation-success (fabu node play): eyebrow 节点玩法已保存, then the play's title
+                        // (fallback 新玩法), then 返回路线编辑; staying on the page is 继续编辑玩法.
+                        Label { Text("projectNodeCreate.saved", tableName: "ProjectNodeTemplateCreation") } icon: { Image(systemName: "checkmark.circle.fill") }
+                            .foregroundStyle(CYColor.successText)
+                        if model.draft.title.isEmpty {
+                            Text("projectNodeCreate.untitled", tableName: "ProjectNodeTemplateCreation").font(.headline)
+                        } else {
+                            Text(verbatim: model.draft.title).font(.headline)
+                        }
                         Button { onSavedDraft(saved) } label: { Text("projectNodeCreate.return", tableName: "ProjectNodeTemplateCreation") }
                             .disabled(!canReturnSavedDraft(saved)).accessibilityIdentifier("projectNodeCreate.return")
                     } else if model.coordinator.locked {
@@ -395,6 +461,18 @@ extension EnvironmentValues {
         }
         .toolbar {
             if model.coordinator.session != nil, step == .edit {
+                // r10 C-T5: MP temp/index.wxml:1492-1494 has only 保存草稿 + 发布 in the bar; the app-only
+                // 保存到此设备 lives in the ⋯ menu.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { model.save() } label: { Text("templateAuthor.saveLocal") }
+                            .disabled(!model.canEdit)
+                            .accessibilityIdentifier("templateAuthor.saveLocal")
+                    } label: {
+                        Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityIdentifier("templateEditorMenu.more")
+                }
                 ToolbarItemGroup(placement: .bottomBar) {
                     // C-T5 (MP temp wxml:1492): 保存草稿 sits in the bottom bar as the secondary action.
                     Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
@@ -514,8 +592,8 @@ extension EnvironmentValues {
                 .disabled(!model.draft.canSave || !model.canEdit).accessibilityIdentifier("templateAuthor.continue")
         }
     }
-    /// Mini-program publish/temp order: cover and name, template info, rules, completion
-    /// (game), reward and story, tools; then save draft, preview and publish.
+    /// Mini-program publish/temp order (index.wxml:1213): gameplay and its settings, participation, rules, cover and
+    /// name, template info, then the optional groups (reward and story, tools); then save draft, preview and publish.
     @ViewBuilder private var editor: some View {
         Group {
             // CF-22: one save status, an icon plus two characters; details on tap.
@@ -530,6 +608,39 @@ extension EnvironmentValues {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            Section("templateAuthor.finish") {
+                Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.finishEnabled)
+                if model.draft.finishEnabled {
+                    // Screens r4 · Figma 237:71933: the gameplay is picked in the 选择玩法 sheet (grid of previews).
+                    Button { gameplayPicker = true } label: {
+                        EditorRow(label: ConfigR4Text.text("config.gameplay.row"),
+                                  value: Text(LocalizedStringKey(model.draft.validationMethod.labelKey)),
+                                  systemImage: TemplateGameplayPickerSheet.symbol(model.draft.validationMethod),
+                                  isLocked: !model.draft.advanced.enabledGames.isEmpty)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.draft.advanced.enabledGames.isEmpty).accessibilityIdentifier("templateAuthor.method")
+                }
+            }
+            .id(EditorOutlineSection.gameplay.anchor)
+            // r9 C-T3: MP temp/index.wxml:108-118, :1056-1074 (扫完回复 · 状态不好时松一点 · 可触发的结果).
+            // mp-r3-publish: 参与方式 sits between 玩法 and 玩法设置 (MP :103-125), the rest after the settings.
+            if model.draft.finishEnabled {
+                TemplateAuthoringGapRound4Section(model: model, part: .participation)
+                Section {
+                    TemplateAuthoringCompletionFields(model: model)
+                    NavigationLink("templateAuthor.advanced") { TemplateAuthoringAdvancedView(model: model) }.accessibilityIdentifier("creatorComposition.open")
+                }
+                TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
+                // mp-publish-b: MP temp/index.wxml:1090 结果反馈 sits after 玩法设置 and before 玩法规则.
+                TemplateAuthoringOutcomeFeedbackSection(model: model)
+            }
+            // MP temp/index.wxml:1213 (owner 2026-11-19): 玩法 → 参与方式 → 玩法设置 → 结果反馈 → 玩法规则 → 封面 / 模板信息 →
+            // 高级设置. The rules and the cover / template info follow the gameplay blocks, as in the MP.
+            Section {
+                TemplateAuthoringRuleFields(model: model)
+            }
+            .id(EditorOutlineSection.rules.anchor)
             Section {
                 // verify-r1 2.9: the name is edited on the cover (header below); no separate 名称 row.
                 // CF-44: no raw URL field. The 16:9 tile above shows the cover; the shared picker crops and uploads it.
@@ -549,60 +660,57 @@ extension EnvironmentValues {
                                              defaultCover: TemplateInteractionDefaultCover.image(title: model.draft.title, advanced: model.draft.advanced))
             }
             .id(EditorOutlineSection.info.anchor)
-            Section {
-                HStack(alignment: .bottom) {
-                    TemplateAuthoringField("description", text: $model.draft.description, multiline: true)
-                    TemplateBasicFieldClearButton(model: model, field: .description)
-                }
-                TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
-                TemplateAuthoringVenueField(model: model)
-                TemplateAuthoringMetadataFields(model: model, reader: metadataReader)
-                TemplateAuthoringField("difficulty", text: model.optional(\.difficulty))
-                Toggle("templateAuthor.sync", isOn: .init(get: { model.draft.isSync == 1 }, set: { model.draft.isSync = $0 ? 1 : 0 }))
-            } header: {
-                Text("templateAuthor.basics")
-            } footer: {
-                if model.draft.publishIssues.contains("templateAuthor.validation.descriptionLength") {
-                    Text("templateAuthor.validation.descriptionLength").foregroundStyle(.red)
-                }
-            }
-            Section {
-                TemplateAuthoringRuleFields(model: model)
-            }
-            .id(EditorOutlineSection.rules.anchor)
-            Section("templateAuthor.finish") {
-                Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.finishEnabled)
-                if model.draft.finishEnabled {
-                    // Screens r4 · Figma 237:71933: the gameplay is picked in the 选择玩法 sheet (grid of previews).
-                    Button { gameplayPicker = true } label: {
-                        EditorRow(label: ConfigR4Text.text("config.gameplay.row"),
-                                  value: Text(LocalizedStringKey(model.draft.validationMethod.labelKey)),
-                                  systemImage: TemplateGameplayPickerSheet.symbol(model.draft.validationMethod),
-                                  isLocked: !model.draft.advanced.enabledGames.isEmpty)
+            // MP temp/index.wxml:1265 `wx:if="{{from !== 'fabu'}}"`: a story gameplay bound to a topic draft never
+            // enters the public library, so 模板信息 (看点 / 类别 / …) is not shown when the editor comes from fabu.
+            if from != "fabu" {
+                Section {
+                    HStack(alignment: .bottom) {
+                        TemplateAuthoringField("description", text: $model.draft.description, multiline: true)
+                        TemplateBasicFieldClearButton(model: model, field: .description)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!model.draft.advanced.enabledGames.isEmpty).accessibilityIdentifier("templateAuthor.method")
-                    TemplateAuthoringCompletionFields(model: model)
-                    NavigationLink("templateAuthor.advanced") { TemplateAuthoringAdvancedView(model: model) }.accessibilityIdentifier("creatorComposition.open")
+                    TemplateAuthoringVenueField(model: model)
+                    TemplateAuthoringMetadataFields(model: model, reader: metadataReader)
+                    TemplateAuthoringField("difficulty", text: model.optional(\.difficulty))
+                    Toggle("templateAuthor.sync", isOn: .init(get: { model.draft.isSync == 1 }, set: { model.draft.isSync = $0 ? 1 : 0 }))
+                } header: {
+                    Text("templateAuthor.basics")
+                } footer: {
+                    if model.draft.publishIssues.contains("templateAuthor.validation.descriptionLength") {
+                        Text("templateAuthor.validation.descriptionLength").foregroundStyle(CYColor.dangerText)
+                    }
                 }
             }
-            .id(EditorOutlineSection.gameplay.anchor)
-            // r9 C-T3: MP temp/index.wxml:108-118, :1056-1074 (扫完回复 · 状态不好时松一点 · 可触发的结果).
-            if model.draft.finishEnabled { TemplateAuthoringGapRound4Section(model: model) }
-            TemplateAuthoringRewardStoryFields(model: model)
+            // MP temp/index.wxml:1316-1321 (owner 2026-11-19): one folded 高级设置 group after 模板信息 holds
+            // 作答规则 · 提示 · 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
             Section {
-                NavigationLink("templateModules.title") { TemplateOptionalModuleManager(model: model) }
-                    .accessibilityIdentifier("templateModules.open")
+                TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
             }
-            .id(EditorOutlineSection.tools.anchor)
+            if advancedOpen {
+                TemplateAuthoringAnswerRuleFields(model: model)
+                TemplateAuthoringAdvancedHintFields(model: model)
+                TemplateAuthoringRewardStoryFields(model: model)
+                Section {
+                    NavigationLink("templateModules.title") { TemplateOptionalModuleManager(model: model) }
+                        .accessibilityIdentifier("templateModules.open")
+                }
+                .id(EditorOutlineSection.tools.anchor)
+                // MP temp/index.wxml:1467 (owner 2026-11-19): 所需材料 sits in 高级设置 after 互动工具, not in 模板信息,
+                // so an author who comes from fabu (no 模板信息 card) can still fill it.
+                Section {
+                    TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
+                }
+            }
+            #if DEBUG
+            // Local media review is a test harness (Apply is always off); the MP template editor has no such section.
             Section(String(localized: LocalizedStringResource("templateMedia.title", defaultValue: "Media", locale: locale))) {
                 TemplateMediaReviewFields(controller: media)
             }
+            #endif
             if !model.draft.publishIssues.isEmpty {
                 Section("templateAuthor.validationTitle") {
                     ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) {
                         Label(LocalizedStringKey($0), systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(CYColor.dangerText)
                     }
                 }
             }
@@ -611,9 +719,6 @@ extension EnvironmentValues {
                     Label("templateAuthor.localConfigurationOnly", systemImage: "info.circle")
                         .foregroundStyle(.secondary)
                 }
-            }
-            Section {
-                Button { model.save() } label: { Text("templateAuthor.saveLocal") }.accessibilityIdentifier("templateAuthor.saveLocal")
             }
         }.disabled(!model.canEdit)
     }
@@ -625,11 +730,27 @@ struct TemplateAuthoringField: View {
     @Binding var text: String
     let multiline: Bool
     let accessibilityID: String?
-    init(_ key: String, text: Binding<String>, multiline: Bool = false, accessibilityID: String? = nil) {
+    /// Per-card MP label / placeholder (`TemplateAdvancedGameMPCopy`); nil keeps the key-based copy.
+    let labelOverride: String?
+    let promptOverride: String?
+    init(_ key: String, text: Binding<String>, multiline: Bool = false, accessibilityID: String? = nil, label: String? = nil, prompt: String? = nil) {
         self.key = key; _text = text; self.multiline = multiline; self.accessibilityID = accessibilityID
+        labelOverride = label; promptOverride = prompt
     }
+    private var labelKey: String { labelOverride ?? ("templateAuthor.field." + key) }
+    private var promptKey: String? { promptOverride ?? Self.prompts[key] }
     /// Design hand-off r1 CF-47 / CF-48: the unit is a suffix, not part of the label; 积分 is the only currency.
     static let limits: [String: Int] = ["description": 30, "kicker": 32]
+    /// MP temp/index.wxml placeholders where they differ from the label (玩法看点: 一句话介绍这个玩法的看点; 高级设置
+    /// :1342-1347 提示, :1418/:1435 完成奖励, :1472 所需材料).
+    static let prompts: [String: String] = [
+        "description": "templateAuthor.prompt.description", "requiredMaterials": "templateAuthor.prompt.requiredMaterials",
+        "hint1": "templateAuthor.prompt.hint1", "hint2": "templateAuthor.prompt.hint2",
+        "answerReveal": "templateAuthor.prompt.answerReveal", "feedbackText": "templateAuthor.prompt.feedbackText",
+        "medalName": "templateAuthor.prompt.medalName",
+        "beatText": "templateAuthor.prompt.beatText", "beatTag": "templateAuthor.prompt.beatTag",
+        "audioDuration": "templateAuthor.prompt.audioDuration"
+    ]
     static let units: [String: EditorUnit] = [
         "xp": .points, "seconds": .seconds, "holdSeconds": .seconds, "durationSeconds": .seconds,
         "targetSeconds": .seconds, "audioDuration": .seconds, "bearing": .degrees, "tolerance": .degrees
@@ -640,7 +761,9 @@ struct TemplateAuthoringField: View {
         } else {
             // Native r2: a system TextField row (the label is the system placeholder). The MP length limit still
             // clamps input; no drawn counter or field box.
-            TextField(LocalizedStringKey("templateAuthor.field." + key), text: limitedText, axis: multiline ? .vertical : .horizontal)
+            TextField(text: limitedText, prompt: promptKey.map { Text(LocalizedStringKey($0)) }, axis: multiline ? .vertical : .horizontal) {
+                Text(LocalizedStringKey(labelKey))
+            }
                 .lineLimit(multiline ? 3...10 : 1...3)
                 .textInputAutocapitalization(.sentences)
                 .submitLabel(multiline ? .return : .next)
@@ -654,15 +777,16 @@ struct TemplateAuthoringField: View {
     private func numberBody(_ unit: EditorUnit) -> some View {
         LabeledContent {
             HStack(spacing: 6) {
-                TextField(LocalizedStringKey("templateAuthor.field." + key), text: $text)
+                TextField(LocalizedStringKey(promptKey ?? labelKey), text: $text)
                     .lineLimit(1...1).accessibilityIdentifier(accessibilityID ?? "templateAuthor.field." + key)
+                    .accessibilityLabel(Text(LocalizedStringKey(labelKey)))
                     .keyboardType(.numbersAndPunctuation)
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
                 EditorKitText.text(unit.key).foregroundStyle(.secondary)
             }
         } label: {
-            Text(LocalizedStringKey("templateAuthor.field." + key))
+            Text(LocalizedStringKey(labelKey))
         }
     }
 }
@@ -962,5 +1086,29 @@ enum TemplateInteractionDefaultCover {
         case "dailySign": return MPAsset.BannerCover.dailyCitySign
         default: return nil
         }
+    }
+}
+
+/// MP `cg-sec--fold` 高级设置 header (temp/index.wxml:1320): one tappable row with a turning chevron.
+struct TemplateAuthoringAdvancedGroupHeader: View {
+    @Binding var isExpanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { isExpanded.toggle() }
+        } label: {
+            HStack {
+                Text("templateAuthor.advancedGroup").foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(isExpanded ? "templateAuthor.advancedGroup.expanded" : "templateAuthor.advancedGroup.collapsed"))
+        .accessibilityIdentifier("templateAuthor.advancedGroup")
     }
 }

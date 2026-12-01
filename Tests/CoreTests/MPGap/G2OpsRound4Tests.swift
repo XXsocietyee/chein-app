@@ -52,9 +52,15 @@ final class G2OpsRound4Tests: XCTestCase {
 
         let transport = StubTransport { req in
             if req.url?.path.hasSuffix("deposit/status") == true {
-                return (Data(#"{"code":200,"data":{"status":"PAID"}}"#.utf8), 200)
+                XCTAssertEqual(req.httpMethod, "POST")
+                XCTAssertEqual(String(data: req.httpBody ?? Data(), encoding: .utf8), #"{"inviteId":5}"#)
+                return (Data(#"{"code":200,"data":{"inviteId":5,"paymentStatus":"PAID"}}"#.utf8), 200)
+            }
+            if req.url?.path.hasSuffix("operators/invite/accept") == true {
+                XCTAssertEqual(String(data: req.httpBody ?? Data(), encoding: .utf8), #"{"requestId":"req-1","token":"inv-abc"}"#)
             }
             if req.url?.path.hasSuffix("merchant/list") == true {
+                XCTAssertEqual(String(data: req.httpBody ?? Data(), encoding: .utf8), #"{"name":"书"}"#)
                 return (Data(#"{"code":200,"data":[{"id":1,"name":"书店"}]}"#.utf8), 200)
             }
             return (Data(#"{"code":200}"#.utf8), 200)
@@ -66,7 +72,7 @@ final class G2OpsRound4Tests: XCTestCase {
         let gated = try await client.createCoopDepositApp(coopID: 5, token: validToken, allowsMoneyWrite: false)
         XCTAssertFalse(gated)
 
-        try await client.acceptOperatorInvite(inviteToken: "inv-abc", token: validToken)
+        try await client.acceptOperatorInvite(inviteToken: "inv-abc", requestID: "req-1", token: validToken)
         let status = try await client.depositStatus(coopID: 5, token: validToken)
         XCTAssertEqual(status, "PAID")
     }

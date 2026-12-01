@@ -14,9 +14,14 @@ public enum OfficialPublicEventReadRoute {
               baseURL.query == nil, baseURL.fragment == nil,
               let url = request.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.user == nil, parts.password == nil, parts.fragment == nil else { return false }
+        // ROAM-r11-2 (D-73): the roam task list reads active-for-roam signed in or not (MP scene-roam-task-list/index.js:62-66).
+        let roamActive = baseURL.appendingPathComponent("api/official/active-for-roam")
+        if parts.path == roamActive.path {
+            return parts.query == nil && roamActive.absoluteString.utf8.elementsEqual(url.absoluteString.utf8)
+        }
         let list = baseURL.appendingPathComponent("api/official/events")
         if parts.path == list.path {
-            var expected = URLComponents(url: list, resolvingAgainstBaseURL: false)!
+            guard var expected = URLComponents(url: list, resolvingAgainstBaseURL: false) else { return false }
             if let items = parts.queryItems {
                 guard items.count == 1, items[0].name == "city", items[0].value != nil else { return false }
                 expected.queryItems = items
@@ -82,6 +87,13 @@ public enum OfficialPublicEventReadRoute {
 }
 
 extension OfficialPublicEventReadSelection {
+    /// The composition's public-read branch. ROAM-r11-2 (e696328d5) made `active-for-roam` a public read too; without a
+    /// selected public source it stays on the reviewed player-grant route (PlayerGapService, MP utils/roam-official-active.js).
+    public func ownsPublicRead(_ request: URLRequest, baseURL: URL, namespace: String) -> Bool {
+        guard OfficialPublicEventReadRoute.accepts(request, baseURL: baseURL) else { return false }
+        return activeRevision(baseURL: baseURL, namespace: namespace) != nil
+            || request.url?.path != baseURL.appendingPathComponent("api/official/active-for-roam").path
+    }
     /// Early transport allow-list for the query form. Needs the reviewed grant AND a matching selected source; otherwise default deny.
     public func admitsEarly(_ request: URLRequest, baseURL: URL, namespace: String, granted: Bool) -> Bool {
         granted && activeRevision(baseURL: baseURL, namespace: namespace) != nil

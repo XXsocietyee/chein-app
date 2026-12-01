@@ -84,6 +84,9 @@ struct MessageComposerSubmission: Equatable {
     @StateObject private var model:MessageComposerModel
     let identity:MessagingReadIdentity?
     let conversationReady:Bool
+    /// G8 messages-square (MP im/chat `sendBlockedMap`): the host's reason the conversation is not ready; nil keeps
+    /// the generic 请先成功加载此会话再发送消息。 line.
+    var blockedReasonKey:LocalizedStringKey? = nil
     let canReply: () -> Bool
     let onAcknowledged:(MessagingMessage)->Void
     /// The view's existing poll entry, shown as the leading `+` when the history offers it.
@@ -101,16 +104,22 @@ struct MessageComposerSubmission: Equatable {
     @State private var confirmsRetry=false
     @FocusState private var typing:Bool
     init(coordinator:MessageActionCoordinator,identity:MessagingReadIdentity?,conversationReady:Bool,
+         blockedReasonKey: LocalizedStringKey? = nil,
          canReply: @escaping () -> Bool = { true },
          createPoll: (() -> Void)? = nil,
          flight: IMSendFlight? = nil,
          attach: ((IMComposerPlusItem) -> Void)? = nil,
          onAcknowledged:@escaping (MessagingMessage)->Void) {
-        self.createPoll=createPoll;self.flight=flight;self.attach=attach
+        self.createPoll=createPoll;self.flight=flight;self.attach=attach;self.blockedReasonKey=blockedReasonKey
         _model=StateObject(wrappedValue:MessageComposerModel(coordinator))
         self.identity=identity;self.conversationReady=conversationReady;self.canReply=canReply;self.onAcknowledged=onAcknowledged
     }
     private var ready:Bool { conversationReady && canReply() && model.appearance != nil && model.coordinator.isConfigured && model.coordinator.isCurrentAccount }
+    /// MP im/chat/index.wxml:198: 不可回复 when replies are closed, 发消息… when ready, else 会话不可用.
+    private var placeholderKey:LocalizedStringKey {
+        if conversationReady && !canReply() { return "message.send.placeholder.noReply" }
+        return conversationReady ? "message.send.placeholder" : "message.send.placeholder.unavailable"
+    }
     private var canCompose:Bool {
         ready && model.state != .sending && model.state != .outcomeUnknown && model.state != .closed
     }
@@ -161,7 +170,7 @@ struct MessageComposerSubmission: Equatable {
                 }
                 HStack(alignment:.bottom,spacing:4) {
                     ZStack(alignment:.topLeading) {
-                        TextField("message.send.placeholder",text:$model.draft,axis:.vertical)
+                        TextField(placeholderKey,text:$model.draft,axis:.vertical)
                             .lineLimit(1...5).textFieldStyle(.plain).padding(.vertical,11).padding(.leading,16).padding(.trailing,0).focused($typing).disabled(!model.acceptsTyping)
                             .accessibilityIdentifier("message.send.input")
                         MessageComposerFieldSlot(flight: flight ?? idleFlight, fieldIsEmpty: model.draft.isEmpty,
@@ -215,7 +224,7 @@ struct MessageComposerSubmission: Equatable {
                 .frame(minHeight:44)
                 .background(Theme.Color.bgRaised(in:domain),in:RoundedRectangle(cornerRadius: CYRadius.card, style:.continuous))
             }
-            if !conversationReady { Text("message.send.historyRequired").cyText(.meta).foregroundStyle(.secondary) }
+            if !conversationReady { Text(blockedReasonKey ?? "message.send.historyRequired").cyText(.meta).foregroundStyle(.secondary) }
         }
         // Same surface as the page, so the composer doesn't read as a separate band.
         .padding(.horizontal,Theme.Space.pageX).padding(.vertical,Theme.Space.s2).background(.background).privacySensitive()

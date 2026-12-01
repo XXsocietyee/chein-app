@@ -15,6 +15,9 @@ enum MerchantInvitationAcceptGate {
     let requestSignIn: () -> Void
     @StateObject private var model: MerchantEngagementViewModel
     @State private var consumed = false
+    /// G2-wp-money (MP pages/merchant/team/index.js:782-805, wxml:21): 「{门店} · {岗位}」 read by the invitation token.
+    @Environment(\.merchantOpsWp03Bridge) private var opsBridge
+    @State private var preview: MerchantOperatorInvitePreview?
     init(invitation: MerchantOperatorAcceptance, reader: any MerchantEngagementReading, journal: any MerchantBusinessIntentStore,
          exportRecovery: any MerchantExportRecoveryStoring, requestSignIn: @escaping () -> Void) {
         self.invitation = invitation; self.reader = reader; self.requestSignIn = requestSignIn
@@ -22,7 +25,19 @@ enum MerchantInvitationAcceptGate {
     }
     var body: some View {
         List {
-            Text("merchant.engagement.invitationUnknownTarget")
+            switch preview {
+            case .ready(let merchantName, let roleName):
+                Text(verbatim: "\(merchantName) · \(roleName)")
+                    .cyText(.cardTitle)
+                    .accessibilityIdentifier("merchant.engagement.invitePreview")
+            case .invalid(let message):
+                if let message { Text(verbatim: message).accessibilityIdentifier("merchant.engagement.invitePreview.failed") }
+                else { Text("merchant.engagement.invitePreview.invalid").accessibilityIdentifier("merchant.engagement.invitePreview.failed") }
+            case .network:
+                Text("merchant.engagement.invitePreview.network").accessibilityIdentifier("merchant.engagement.invitePreview.failed")
+            case .withheld, nil:
+                Text("merchant.engagement.invitationUnknownTarget")
+            }
             Text("merchant.engagement.invitationConsequence").cyText(.bodyCompact)
             if reader.scope == nil {
                 Text("merchant.engagement.invitationSignInHint")
@@ -43,7 +58,19 @@ enum MerchantInvitationAcceptGate {
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .onChange(of: reader.scope) { _, _ in model.invalidate() }
+        .task(id: opsBridge?.token) { await loadPreview() }
         .onDisappear { model.invalidate() }
         .cyDomainScreen(.merchant)
+    }
+
+    /// MP reads the preview only for a signed-in account (the route needs a login); an answer for another account
+    /// is dropped because the task restarts when the token changes.
+    private func loadPreview() async {
+        preview = nil
+        guard let bridge = opsBridge, let baseURL = bridge.baseURL, bridge.token != nil else { return }
+        let result = await MerchantOpsWp03Client(baseURL: baseURL, transport: bridge.transport)
+            .invitePreview(invitation, token: bridge.token)
+        guard !Task.isCancelled else { return }
+        preview = result
     }
 }

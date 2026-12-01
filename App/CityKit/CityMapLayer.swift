@@ -169,7 +169,8 @@ struct CityMapLayer: View {
     /// A count bubble zooms the camera onto its members (or to the fan-out span when they share one spot).
     private func zoom(into group: CityPinGroup) {
         let lats = group.members.map(\.coordinate.latitude), lngs = group.members.map(\.coordinate.longitude)
-        let span = max(0.004, (lngs.max()! - lngs.min()!) * 2.2, (lats.max()! - lats.min()!) * 2.2)
+        guard let minLng = lngs.min(), let maxLng = lngs.max(), let minLat = lats.min(), let maxLat = lats.max() else { return }
+        let span = max(0.004, (maxLng - minLng) * 2.2, (maxLat - minLat) * 2.2)
         withAnimation(CYMotion.standard) {
             position = .region(MKCoordinateRegion(center: group.center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
         }
@@ -227,8 +228,10 @@ struct CityPin: View {
                 Circle().strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).frame(width: 30, height: 30)
                 Image(systemName: "plus").font(.caption.weight(.bold)).foregroundStyle(.white)
             case .fogged:
-                Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1.5).frame(width: 26, height: 26)
-                Text(verbatim: "?").cyText(.meta, weight: .bold).foregroundStyle(Color.white.opacity(0.7))
+                // a11y-dt r3: a dark disc under the ring so the unlit pin keeps 3:1 on the light (non-fog) map.
+                Circle().fill(Color.black.opacity(0.55)).frame(width: 26, height: 26)
+                Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5).frame(width: 26, height: 26)
+                Text(verbatim: "?").cyText(.meta, weight: .bold).foregroundStyle(Color.white.opacity(0.9))
             }
         }
         .overlay(alignment: .topTrailing) { badge }

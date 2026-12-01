@@ -42,7 +42,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "清空搜索"
+          "value": "清除搜索"
         }
       }
     }
@@ -52,13 +52,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Load more cases"
+          "value": "Load more"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "加载更多申请"
+          "value": "加载更多"
         }
       }
     }
@@ -84,13 +84,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Search loaded cases"
+          "value": "Search customer, activity, number or reason"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "搜索已加载申请"
+          "value": "搜索客户、活动、单号或原因"
         }
       }
     }
@@ -164,7 +164,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Public-account settlement"
+          "value": "Business-account settlement"
         }
       },
       "zh-Hans": {
@@ -404,7 +404,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Customers"
+          "value": "Buyers"
         }
       },
       "zh-Hans": {
@@ -884,7 +884,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Description"
+          "value": "Details"
         }
       },
       "zh-Hans": {
@@ -900,7 +900,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Destination"
+          "value": "Target"
         }
       },
       "zh-Hans": {
@@ -1380,13 +1380,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Paid at"
+          "value": "Paid on"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "打款时间"
+          "value": "打款日期"
         }
       }
     }
@@ -1524,7 +1524,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Executed adjustments this month"
+          "value": "Executed changes this month"
         }
       },
       "zh-Hans": {
@@ -1828,7 +1828,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Settlement channel"
+          "value": "Payout channel"
         }
       },
       "zh-Hans": {
@@ -2484,13 +2484,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Follow-up note (up to 500 UTF-16 units)"
+          "value": "Preferences, commitments or next contact plan"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "跟进备注（最多500个UTF-16单元）"
+          "value": "记录偏好、承诺事项或下次联系计划"
         }
       }
     }
@@ -2564,7 +2564,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Permissions for this role"
+          "value": "Access for this role"
         }
       },
       "zh-Hans": {
@@ -2692,7 +2692,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Redemption details"
+          "value": "Redeem details"
         }
       },
       "zh-Hans": {
@@ -2868,13 +2868,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Opinion or reason"
+          "value": "Facts about the order for platform review"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "意见或原因"
+          "value": "写下可供平台审核的订单事实"
         }
       }
     }
@@ -2980,7 +2980,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Reputation"
+          "value": "Rating"
         }
       },
       "zh-Hans": {
@@ -3204,7 +3204,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Marketing"
+          "value": "Promo"
         }
       },
       "zh-Hans": {
@@ -3412,7 +3412,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Adjustment entries"
+          "value": "Change entries"
         }
       },
       "zh-Hans": {
@@ -3476,7 +3476,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Customers"
+          "value": "Buyers"
         }
       },
       "zh-Hans": {
@@ -3556,7 +3556,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Redemption records"
+          "value": "Redeem records"
         }
       },
       "zh-Hans": {
@@ -3668,7 +3668,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Verification actions"
+          "value": "Check actions"
         }
       },
       "zh-Hans": {
@@ -3940,7 +3940,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Additional evidence"
+          "value": "Extra evidence"
         }
       },
       "zh-Hans": {
@@ -4068,7 +4068,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Marketing"
+          "value": "Promo"
         }
       },
       "zh-Hans": {
@@ -4132,7 +4132,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "No cash settlement"
+          "value": "No cash payout"
         }
       },
       "zh-Hans": {
@@ -4436,7 +4436,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Exception"
+          "value": "Error"
         }
       },
       "zh-Hans": {
@@ -4484,7 +4484,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Pending verification"
+          "value": "Pending check"
         }
       },
       "zh-Hans": {
@@ -4500,7 +4500,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Returning customer"
+          "value": "Repeat"
         }
       },
       "zh-Hans": {
@@ -4740,7 +4740,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Redemption records"
+          "value": "Redeem records"
         }
       },
       "zh-Hans": {

@@ -48,7 +48,7 @@ import SwiftUI
                         ForEach(model.issues) { issue in
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 Label(LocalizedStringKey("nativeCondition.issue." + issue.code), systemImage: "exclamationmark.triangle")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(CYColor.warningText)
                                 Text(verbatim: issue.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : issue.path)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -72,14 +72,14 @@ import SwiftUI
                         .accessibilityIdentifier("nativeCondition.saveOriginalDraft")
                     if model.session?.state == .localSaved {
                         Label("nativeCondition.localSaved", systemImage: "checkmark.circle")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(CYColor.successText)
                     }
                 } footer: { Text("nativeCondition.originalFlow") }
             } else {
-                Section { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+                Section { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
             }
             if let key = model.errorKey {
-                Section { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                Section { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
             }
         }
         .navigationTitle(Text("nativeCondition.title"))
@@ -174,7 +174,7 @@ import SwiftUI
                 if row["effects"] == nil {
                     Button("nativeCondition.addEffect") { model.setField("effects", at: path, to: .array([])) }.disabled(!model.canEdit)
                 } else { NativeConditionAuthorExpressionSection(model: model, path: path.field("effects"), effect: true) }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("nativeCondition.branch"))
         .navigationBarTitleDisplayMode(.inline)
@@ -277,7 +277,7 @@ import SwiftUI
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
         }
         .navigationTitle(Text(LocalizedStringKey(effect ? "nativeCondition.effect" : "nativeCondition.condition")))
         .navigationBarTitleDisplayMode(.inline)
@@ -356,7 +356,7 @@ enum NativeConditionAuthorPresentation {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("nativeCondition.preview"))
         .navigationBarTitleDisplayMode(.inline)

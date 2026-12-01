@@ -1140,8 +1140,8 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
                 if entry.current()?.read == true {
                     if !model.awardsLoaded { CYSkeleton() }
                     else if model.listFailed {
-                        CYPillButton("accountCollection.refresh", style: .secondary) { Task { await model.loadAwards(entry: entry) } }
-                            .accessibilityIdentifier("rewards.pledge.retry")
+                        AccountCollectionIssueView(issue: .failure, retry: { Task { await model.loadAwards(entry: entry) } },
+                                                   retryIdentifier: "rewards.pledge.retry")
                     } else if model.awards.isEmpty {
                         CYEmptyState(systemImage: "gift", "rewards.empty")
                     }
@@ -1363,12 +1363,12 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
             if entry?.current()?.preview != true {
                 Text("rewards.unavailable").accessibilityIdentifier("rewards.pledge.merchantClosed")
             } else if let entry {
-                if !model.awardsLoaded { ProgressView("accountCollection.loading") }
+                if !model.awardsLoaded { CYSkeleton(variant: .row, label: "accountCollection.loading").listRowBackground(Color.clear) }
                 else if model.listFailed {
                     Button("accountCollection.refresh") { Task { await model.loadStoreAwards(entry: entry) } }
                         .accessibilityIdentifier("rewards.pledge.retry")
                 } else if model.awards.isEmpty {
-                    ContentUnavailableView("rewards.empty", systemImage: "gift")
+                    ContentUnavailableView("rewards.empty", systemImage: "gift").listRowBackground(Color.clear)
                 }
                 ForEach(model.awards) { row in
                     Button { Task { await model.previewAward(row, entry: entry) } } label: {

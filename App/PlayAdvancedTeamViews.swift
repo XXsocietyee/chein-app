@@ -10,7 +10,7 @@ import SwiftUI
         TimelineView(.periodic(from: .now, by: 1)) { _ in
         VStack(alignment: .leading, spacing: 16) {
             if let team = model.teamProjection {
-                LabeledContent("advancedTeam.progress") { Text("\(team.completedUnits) / \(team.requiredTurns)").monospacedDigit() }
+                LabeledContent("advancedTeam.progress") { Text("\(team.completedUnits) / \(team.requiredTurns)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(team.completedUnits)) \(Int(team.requiredTurns))")).monospacedDigit() }
                 if let turn = team.turn { PlayAdvancedTurnBlock(turn: turn, isLeader: team.isLeader) }
                 else { LabeledContent("advancedTeam.turnIndex") { Text(verbatim: String(team.turnIndex + 1)) } }
                 LabeledContent("advancedTeam.myRole") {
@@ -96,11 +96,24 @@ import SwiftUI
             if let metric = model.leaderboardMetric {
                 Text(metric == .elapsed ? "advancedBoard.elapsed" : metric == .units ? "advancedBoard.units" : "advancedBoard.score").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                 Text("advancedBoard.scope").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                if model.leaderboardPhase == "loading" { CYLoadingStateView(rows: 1).accessibilityLabel(Text("advancedBoard.loading")) }
-                else {
+                // mp-states r3 (MP pages/play/components/advanced-game/index.wxml:52-55): the loader says 正在读取排行榜… on screen.
+                // mp-journey-b r3 (k60-states row 255, P42): the first read is the row skeleton with the same loading words; a failed read gets its 刷新 beside the message.
+                if model.leaderboardPhase == "loading" && model.leaderboard.isEmpty {
+                    CYSkeleton(variant: .row, label: "advancedBoard.loading").accessibilityIdentifier("advancedBoard.loading")
+                } else if model.leaderboardPhase == "loading" {
+                    // mp-journey r3: a re-read keeps the rows on screen; the MP 正在读取排行榜… words stay as a small busy note (no page spinner).
+                    CYBusyLabel(busy: true) { Text("advancedBoard.loading").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        .accessibilityIdentifier("advancedBoard.reloading")
+                } else {
                     switch LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) {
                     case .error:
-                        CYStatusChip("advancedBoard.failed", tone: .danger, systemImage: "exclamationmark.triangle").accessibilityIdentifier("advancedBoard.failed")
+                        CYSectionFailure {
+                            Text("advancedBoard.failed")
+                        } actions: {
+                            Button { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } } label: { Text("playx.refresh") }
+                                .accessibilityIdentifier("advancedBoard.retry")
+                        }
+                        .accessibilityIdentifier("advancedBoard.failed")
                     case .empty:
                         CYEmptyState(systemImage: "list.number", "advancedBoard.empty", messageIdentifier: "advancedBoard.empty")
                     case .ready, .other:
@@ -109,9 +122,9 @@ import SwiftUI
                 }
                 ForEach(Array(model.leaderboard.enumerated()), id: \.offset) { _, row in
                     let rankText = row["rank"].integer.map(String.init) ?? "—"
-                    let rawValue = metric == .elapsed
-                        ? row["elapsedSeconds"].integer.map { "\($0) s" }
-                        : row[metric == .units ? "completedUnits" : "score"].integer.map(String.init)
+                    // mp-journey r3 (MP advanced-game index.js:542-543 `|| 0`): a row without the metric reads 0 / 0 s, not "—".
+                    let metricNumber = row[metric == .elapsed ? "elapsedSeconds" : (metric == .units ? "completedUnits" : "score")].integer ?? 0
+                    let rawValue: String = metric == .elapsed ? "\(metricNumber) s" : String(metricNumber)
                     HStack {
                         Group {
                             if row["rank"].integer == nil {
@@ -121,22 +134,25 @@ import SwiftUI
                             }
                         }
                         .monospacedDigit()
-                        Text(verbatim: row["displayName"].text ?? "")
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
+                        // mp-journey r3 (MP advanced-game index.wxml:53 `displayName || '玩家'`): a nameless row reads Player, not a blank name.
                         Group {
-                            if let rawValue {
-                                Text(verbatim: rawValue)
+                            if let name = row["displayName"].text, !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                                Text(verbatim: name)
                             } else {
-                                Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                                Text("playx.player.unnamed")
                             }
                         }
-                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Text(verbatim: rawValue)
+                            .monospacedDigit()
                     }
                 }
-                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } }
-                    .disabled(model.leaderboardPhase == "loading")
-                    .accessibilityIdentifier("advancedBoard.refresh")
+                if LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) != .error {
+                    CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } }
+                        .disabled(model.leaderboardPhase == "loading")
+                        .accessibilityIdentifier("advancedBoard.refresh")
+                }
             } else { CYEmptyState(systemImage: "list.number", "advancedBoard.unavailable") }
         }.privacySensitive().accessibilityIdentifier("advancedBoard.view")
     }

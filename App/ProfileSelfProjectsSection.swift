@@ -29,9 +29,12 @@ import SwiftUI
     let accountReader: any SocialAccountReading
     let access: ProfileSelfProjectsAccess
     let isCurrent: @MainActor () -> Bool
+    /// 11-28: the host page's pull to refresh bumps this (MP pull-down only; no refresh row).
+    var refreshTrigger: Int = 0
     var body: some View {
         if let context = access.context(memberID: memberID, accountReader: accountReader, isCurrent: isCurrent()) {
-            ProfileSelfProjectsSection(context: context, accountReader: accountReader, access: access, isCurrent: isCurrent)
+            ProfileSelfProjectsSection(context: context, accountReader: accountReader, access: access, isCurrent: isCurrent,
+                refreshTrigger: refreshTrigger)
                 .id(context)
         }
     }
@@ -47,32 +50,34 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
     @State private var model = ProfileSelfProjectsController()
     @State private var selection: ProfileSelfProjectSelection?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     private let detail: (CreatorContentDestination) -> AnyView
+    private let refreshTrigger: Int
     init(context: ProfileSelfProjectsContext, accountReader: any SocialAccountReading,
-         access: ProfileSelfProjectsAccess, isCurrent: @escaping @MainActor () -> Bool) {
+         access: ProfileSelfProjectsAccess, isCurrent: @escaping @MainActor () -> Bool, refreshTrigger: Int = 0) {
         _reader = State(initialValue: .init(context: context, accountReader: accountReader,
             projectsReader: access.reader, isCurrent: isCurrent)); detail = access.detail
+        self.refreshTrigger = refreshTrigger
     }
     var body: some View {
         Group {
             if reader.isCurrentContext {
                 Section("profile.selfProjects.title") {
-                    if model.isLoading || model.loadedScope == nil { ProgressView("creatorContent.loading") }
-                    if let issue = model.issue {
-                        Text(LocalizedStringKey(issue.localizationKey)).accessibilityIdentifier("profile.selfProjects.issue")
-                        if model.page != nil { Text("profile.selfProjects.stale").font(.footnote).foregroundStyle(.secondary) }
-                        if issue != .login {
-                            Button("creatorContent.retry") { Task { await load() } }
-                                .disabled(model.isLoading).accessibilityIdentifier("profile.selfProjects.retry")
+                    if model.isLoading || model.loadedScope == nil {
+                        if model.page == nil && model.issue == nil {
+                            CYSkeleton(variant: .row, label: "creatorContent.loading")
+                                .listRowBackground(Color.clear)
+                        } else {
+                            ProgressView("creatorContent.loading")
                         }
+                    }
+                    if let issue = model.issue {
+                        issueRow(issue)
                     }
                     if let page = model.page {
                         let today = ProfileSelfProjectCalendar.today()
                         let preview = ProfileSelfProjectsPreview(page: page, today: today)
-                        if preview.rows.isEmpty && model.issue == nil && !model.isLoading {
-                            ContentUnavailableView("profile.selfProjects.empty", systemImage: "folder")
-                                .accessibilityIdentifier("profile.selfProjects.empty")
-                        }
+                        // MP profile wxml:189: no projects = no preview and no empty text; only the 管理全部 link stays.
                         if preview.sourceTruncated {
                             Text("profile.selfProjects.truncated").font(.footnote).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("profile.selfProjects.truncated")
@@ -86,8 +91,6 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
                                 .accessibilityIdentifier("profile.selfProjects.project.\(project.id)")
                         }
                     }
-                    Button("profile.selfProjects.refresh") { Task { await load() } }.disabled(model.isLoading)
-                        .accessibilityIdentifier("profile.selfProjects.refresh")
                     NavigationLink {
                         ProfileSelfProjectsBrowser(reader: reader, detail: detail)
                     } label: { Label("profile.selfProjects.all", systemImage: "square.stack") }
@@ -100,19 +103,36 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
         }
         .task { await load() }
         .refreshable { await load() }
+        .onChange(of: refreshTrigger) { _, _ in
+            guard !model.isLoading else { return }
+            Task { await load() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } } else { model.suspend() }
         }
         .onDisappear { model.suspend() }
     }
     private func load() async { await model.load(reader: reader) }
+    /// mp-states r3: MP cy-inline-error 加载失败 · 重试 = one section-failure row, retry beside the message
+    /// (kept rows note as its footnote; no retry for the signed-out issue).
+    private func issueRow(_ issue: CreatorContentIssue) -> some View {
+        let stale: Text? = model.page != nil ? Text("profile.selfProjects.stale") : nil
+        return CYSectionFailure(detail: stale) {
+            Text(LocalizedStringKey(issue.localizationKey)).accessibilityIdentifier("profile.selfProjects.issue")
+        } actions: {
+            if issue != .login {
+                Button("creatorContent.retry") { Task { await load() } }
+                    .disabled(model.isLoading).accessibilityIdentifier("profile.selfProjects.retry")
+            }
+        }
+    }
     private func row(_ project: CreatorContentProject, today: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if project.title.isEmpty { Text("creatorContent.untitled") } else { Text(verbatim: project.title) }
             if let status = ProfileSelfProjectCalendar.status(start: project.startTime, end: project.endTime, today: today) {
                 Text(LocalizedStringKey("profile.selfProjects.schedule." + status.rawValue)).font(.subheadline).foregroundStyle(.secondary)
             }
-            if let start = project.startTime { Text(verbatim: start).font(.subheadline).foregroundStyle(.secondary) }
+            if let start = project.startTime { Text(verbatim: LocaleDisplay.civil(start, locale: locale)).font(.subheadline).foregroundStyle(.secondary) }
         }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.primary)
     }
 }

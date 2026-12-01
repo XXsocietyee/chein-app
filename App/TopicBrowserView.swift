@@ -12,6 +12,8 @@ struct TopicBrowserView: View {
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
+    /// release-readiness r3 run 15 (3.1.1): the build's self-play sale gate, passed to topic detail.
+    var selfPlayOffered: ((TopicDetail) -> Bool)? = nil
     @State private var keyword = ""
     @State private var recommend = false
     @State private var pagination = TopicPagination()
@@ -33,13 +35,27 @@ struct TopicBrowserView: View {
                     Toggle("topic.recommended", isOn: $recommend)
                 }
                 if !reader.isConfigured { TopicIssueView(issue: .notConfigured) }
-                else if loadedKey != key { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("topic.loading")) }
+                else if loadedKey != key { CYSkeleton(variant: .feedCard, label: "topic.loading").accessibilityIdentifier("topic.loading").listRowBackground(Color.clear) }
                 else {
                     if let issue { TopicIssueView(issue: issue) { Task { await load(reset: pagination.rows.isEmpty) } } }
-                    if pagination.rows.isEmpty && !loading && issue == nil { ContentUnavailableView { Label("topic.empty", systemImage: "map") }.accessibilityIdentifier("topic.empty") }
+                    if pagination.rows.isEmpty && !loading && issue == nil {
+                        // k60-states 174: the empty list keeps one action. A filtered list clears its filters; otherwise reload.
+                        ContentUnavailableView {
+                            Label("topic.empty", systemImage: "map")
+                        } actions: {
+                            if recommend || !keyword.isEmpty {
+                                CYStateActionButton(style: .primary, action: { recommend = false; keyword = "" }) { Text("discovery.clearFilters") }
+                                    .accessibilityIdentifier("topic.empty.clearFilters")
+                            } else {
+                                CYStateActionButton(style: .secondary, action: { Task { await load(reset: true) } }) { Text("action.reload") }
+                                    .accessibilityIdentifier("topic.empty.reload")
+                            }
+                        }
+                        .accessibilityIdentifier("topic.empty").listRowBackground(Color.clear)
+                    }
                     ForEach(pagination.rows) { item in
                         NavigationLink {
-                            TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination)
+                            TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered)
                         } label: {
                             // Same card as home: cover, title, one date · place line, starting price.
                             QuestifyImageEntityCard(imageSource:item.imageURL,title:item.name,
@@ -51,9 +67,9 @@ struct TopicBrowserView: View {
                         }.buttonStyle(QuestifyCardButtonStyle()).questifyHidesLinkIndicator().questifyCardListRow()
                         .accessibilityIdentifier("topic.row.\(item.id)")
                     }
-                    if loading { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("topic.loading")) }
+                    if loading { ProgressView("topic.loading").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                     else if pagination.hasMore && issue == nil {
-                        Button("topic.loadMore") { Task { await load(reset: false) } }
+                        CYLoadMoreRow("topic.loadMore", isLoading: loading) { Task { await load(reset: false) } }
                             .accessibilityIdentifier("topic.loadMore")
                     }
                 }

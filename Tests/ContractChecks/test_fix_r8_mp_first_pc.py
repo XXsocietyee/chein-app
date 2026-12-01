@@ -31,10 +31,14 @@ class MPFirstPlayerContentPins(unittest.TestCase):
 
     def test_publisher_grants_issue_mp_writes_not_refunds(self):
         core = read('Core/RuntimeDependencyConfiguration.swift')
-        self.assertIn('return PublisherLifecycleGrants(reads: reads, ownership: ownership, graduation: ownership)', core)
+        # R10 R7-PC-B4-1: pricing confirm is a final-price save, not money (MP pages/topic/pricing/index.js:419-460).
+        self.assertIn('return PublisherLifecycleGrants(reads: reads, pricing: pricing, ownership: ownership, graduation: ownership)', core)
+        self.assertIn('paths.insert("api/topic/pricing/confirm")', core)
         self.assertNotIn('pricing: endpoints', core)
         self.assertNotIn('cancellationRefunds: endpoints', core)
-        self.assertIn('publisherReads: true, playReadApprovalID: UUID())', read('App/ReviewedPlayerWriteLeases.swift'))
+        # fix-1128b #5/#22: devices and artwork hosts now sit between publisherReads and the read approval id.
+        self.assertIn('publisherReads: true, devices: Self.playDevices, sensors: Self.playSensors,\n            artworkHosts: Self.playArtworkHosts(apiBase: context.baseURL),', read('App/ReviewedPlayerWriteLeases.swift'))  # K13 adds sensors (deliberate)
+        self.assertIn('playReadApprovalID: UUID())', read('App/ReviewedPlayerWriteLeases.swift'))
 
     def test_topic_favorite_is_mounted(self):
         detail = read('App/TopicDetailView.swift')
@@ -54,7 +58,8 @@ class MPFirstPlayerContentPins(unittest.TestCase):
         self.assertNotIn('official.published.eventsEmptyDetail', official)
         self.assertIn('private var hidesMerchants: Bool { false }', read('App/GlobalSearchView.swift'))  # R7-PC-A3-1
         home = read('App/SessionHomeFeedView.swift')  # R8-PC-A1-1
-        self.assertIn('homeCityLabel = city', home)
+        # mp-home r3: the label is stored on the device (MP saveLastCity), still local only — never the roam centre.
+        self.assertIn('homeCityStored = city', home)
         self.assertNotIn('session.roamArea = RoamSearchArea(coordinate: centre, label: city)', home)
         self.assertIn('templateTabScope == .merchant(canManageProjects: true)', read('App/DiscoveryTemplateBrowserView.swift'))  # R7-PC-A2-8
         bounty = read('App/VideoBountyView.swift')  # R7-PC-D7-1

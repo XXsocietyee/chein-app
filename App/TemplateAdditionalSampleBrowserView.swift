@@ -120,7 +120,7 @@ import Combine
                     .disabled(!controller.canBrowse).accessibilityIdentifier("templateCoin.openSample")
             }
             Section { Text("templateSampleCoverage.scope").font(.footnote).foregroundStyle(.secondary) }
-            if controller.unavailable { Section { Label("templateSampleCoverage.unavailable", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) } }
+            if controller.unavailable { Section { Label("templateSampleCoverage.unavailable", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) } }
             ForEach(TemplateAdditionalSamplePreview.Choice.allCases) { choice in
                 Section(LocalizedStringKey(choice.labelKey)) {
                     if choice == .pricePair { Text("templateSampleCoverage.nameOnly").font(.footnote).foregroundStyle(.secondary) }
@@ -135,7 +135,7 @@ import Combine
                         .accessibilityIdentifier("templateSampleCoverage.configure." + choice.rawValue)
                 }
             }
-        }.formStyle(.grouped).navigationTitle(Text("templateSampleCoverage.open"))
+        }.formStyle(.grouped).navigationTitle(Text("templateSampleCoverage.open")).navigationBarTitleDisplayMode(.inline)
             .cySheet(item: controller.presentationBinding) { item in
                 Group {
                     NavigationStack { TemplateAdditionalSamplePresentationView(controller: controller, presentationID: item.id) }
@@ -194,7 +194,7 @@ import Combine
                 } header: { Text("templateSampleCoverage.fixedDice") }
                 if let sample {
                     Section("templateD6.sampleResult") {
-                        Text(verbatim: sample.pips.map(String.init).joined(separator: " + ")).font(.largeTitle).monospacedDigit()
+                        Text(verbatim: sample.pips.map(String.init).joined(separator: " + ")).cyText(.dataXL)
                         LabeledContent("playkit.dice.total", value: String(sample.total)).monospacedDigit()
                         if let action = sample.action { Text(verbatim: action) }
                         else { Text("templateD6.sumOnly").font(.footnote).foregroundStyle(.secondary) }

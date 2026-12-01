@@ -95,14 +95,16 @@ struct CityFairnessView: View {
         }
     }
 
+    /// Page loader: the page's loading words over a detail skeleton (k60-states row 223, P42), as the evidence page does.
     private var loadingBlock: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text("fairness.loading", tableName: table)
                 .cyText(.body)
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CYSkeleton().accessibilityHidden(true)
+            CYSkeleton(variant: .detail).accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -114,6 +116,7 @@ struct CityFairnessView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: page.showsRatio ? page.ratioText : "—")
                 .cyText(.dataXL)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(page.showsRatio ? page.ratioText : PageTemplateVoiceOver.dash, locale: locale))
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -138,10 +141,15 @@ struct CityFairnessView: View {
     private func stamp(_ asOf: Int64, metricVersion: String?, formulaId: String, factRevision: Int64?) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             CYFactRow(label: Text("fairness.asOf", tableName: table), value: String(asOf))
-            CYFactRow(label: Text("fairness.metricVersion", tableName: table), value: metricVersion.map(cloud06Shown) ?? "—")
+            spokenFactRow(Text("fairness.metricVersion", tableName: table), metricVersion.map(cloud06Shown) ?? "—")
             CYFactRow(label: Text("fairness.formulaId", tableName: table), value: cloud06Shown(formulaId))
-            CYFactRow(label: Text("fairness.factRevision", tableName: table), value: factRevision.map { String($0) } ?? "—")
+            spokenFactRow(Text("fairness.factRevision", tableName: table), factRevision.map { String($0) } ?? "—")
         }
+    }
+    /// A fact row whose "—" value is spoken "Unknown" / "未知", not "dash".
+    private func spokenFactRow(_ label: Text, _ value: String) -> some View {
+        CYFactRow(label: label, value: value)
+            .accessibilityValue(PageTemplateVoiceOver.spoken(value, locale: locale))
     }
 }
 
@@ -266,6 +274,7 @@ private struct CityFairnessFactsBlock: View {
             }
             ForEach(facts) { fact in
                 CYFactRow(label: Text(verbatim: cloud06Shown(fact.name)), value: factValue(fact))
+                    .accessibilityValue(PageTemplateVoiceOver.spoken(factValue(fact), locale: locale))
             }
         }
     }

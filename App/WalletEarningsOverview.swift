@@ -60,9 +60,7 @@ enum WalletFundsStagePhase: Equatable {
         VStack(alignment: .leading, spacing: 8) {
             switch phase {
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))
+                CYSkeleton(variant: .merchantMetric, labelText: Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))
                     .accessibilityIdentifier("wallet.earnings.stages.loading")
             case .signedOut:
                 Text("wallet.earnings.stages.signedOut", tableName: "WalletEarningsOverview")
@@ -71,11 +69,14 @@ enum WalletFundsStagePhase: Equatable {
                 Text("wallet.earnings.stages.unconfigured", tableName: "WalletEarningsOverview")
                     .accessibilityIdentifier("wallet.earnings.stages.unconfigured")
             case .failed:
-                Text("wallet.earnings.stages.failed", tableName: "WalletEarningsOverview")
-                    .accessibilityIdentifier("wallet.earnings.stages.failed")
-                Button(action: retry) { Text("wallet.earnings.stages.retry", tableName: "WalletEarningsOverview") }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("wallet.earnings.stages.retry")
+                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                CYSectionFailure {
+                    Text("wallet.earnings.stages.failed", tableName: "WalletEarningsOverview")
+                        .accessibilityIdentifier("wallet.earnings.stages.failed")
+                } actions: {
+                    Button(action: retry) { Text("wallet.earnings.stages.retry", tableName: "WalletEarningsOverview") }
+                        .accessibilityIdentifier("wallet.earnings.stages.retry")
+                }
             case .unknown:
                 Text("wallet.earnings.stages.unknown", tableName: "WalletEarningsOverview")
                     .accessibilityIdentifier("wallet.earnings.stages.unknown")
@@ -137,19 +138,6 @@ struct WalletEarningsTabHold: Equatable {
     mutating func foreground() {
         active = true
         if tab == .organizer { mounted = true }
-    }
-}
-
-@MainActor struct WalletEarningsTabBar: View {
-    let tab: WalletEarningsTabHold.Tab
-    let select: (WalletEarningsTabHold.Tab) -> Void
-    /// Slot starts at 44pt. A minimum lets a taller segment intrinsic size grow with Dynamic Type.
-    @ScaledMetric(relativeTo: .body) private var tabHeight: CGFloat = 44
-    var body: some View {
-        WalletEarningsAccessibleTabs(tab: tab, select: select)
-            .frame(minHeight: tabHeight)
-            .padding(.horizontal, Theme.Space.pageX)
-            .padding(.vertical, max(0, Theme.Space.s2 - 6))
     }
 }
 

@@ -44,14 +44,14 @@ private final class RegistrationFixtureStore: RegistrationCoordinatingService, P
         if scenario == .quoteError, quotes == 1 { throw URLError(.notConnectedToInternet) }
         if scenario == .unknownAmounts { return try decode(#"{"pointsUsable":true,"quoteSign":"offline-only"}"#) }
         if scenario == .pointsRefused, selection.usePoints {
-            return try decode(#"{"payAmount":12.5,"pointsUsed":0,"pointsDeductYuan":0,"pointsUsable":true,"memberDiscountYuan":0,"couponDeductYuan":0,"quoteSign":"offline-only-points-refused"}"#)
+            return try decode(#"{"payAmount":12.5,"pointsUsed":0,"pointsDeductYuan":0,"pointsUsable":true,"memberDiscountYuan":0,"couponDeductYuan":0,"currency":"CNY","quoteSign":"offline-only-points-refused"}"#)
         }
         let amount = selection.ticketID == 9403 ? 0 : (selection.usePoints ? 10 : 12.5)
         return try decode("""
         {"payAmount":\(amount),"pointsUsed":\(selection.usePoints ? 250 : 0),
          "pointsDeductYuan":\(selection.usePoints ? 2.5 : 0),"pointsUsable":true,
          "memberDiscountYuan":0,"couponDeductYuan":0,"clubMember":\(scenario == .alreadyRegistered),
-         "prioritySignupEnabled":\(scenario == .alreadyRegistered),
+         "prioritySignupEnabled":\(scenario == .alreadyRegistered),"currency":"CNY",
          "quoteSign":"offline-only-\(selection.ticketID ?? 0)-\(selection.usePoints)"}
         """)
     }
@@ -87,14 +87,19 @@ private final class RegistrationFixtureStore: RegistrationCoordinatingService, P
     }
     func profileParticipants() async throws -> [ProfileParticipant] {
         if scenario == .participantsError { throw URLError(.notConnectedToInternet) }
-        return try decode(#"[{"id":9401,"fullName":"Fixture Guest","mobilePhone":"13800000000"},{"id":9402,"fullName":"Fixture Default","mobilePhone":"13900000000","isDefault":true}]"#)
+        // Fixture names follow the UI language (coordinator 19:15: no English data in the Chinese UI).
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let guest = zh ? "陈晓" : "Alex Chen"
+        let saved = zh ? "林佳" : "Jamie Lin"
+        return try decode("[{\"id\":9401,\"fullName\":\"\(guest)\",\"mobilePhone\":\"13800000000\"},{\"id\":9402,\"fullName\":\"\(saved)\",\"mobilePhone\":\"13900000000\",\"isDefault\":true}]")
     }
     func profileParticipant(id: Int) async throws -> ProfileParticipant { throw APIError.invalidRequest }
     func profileOrders() async throws -> [ProfileOrder] { [] }
     func profileOrder(id: Int) async throws -> ProfileOrder {
         guard scenario.isOrder, id == 9417 else { throw APIError.invalidRequest }
         if scenario == .waitlistOrderError { throw URLError(.notConnectedToInternet) }
-        return try decode(#"{"id":9417,"memberId":9400,"ownerType":2,"ownerId":9400,"ticketId":9401,"registrationNo":"OFFLINE-WAITLIST-9417","registrationStatus":0,"paymentStatus":0,"cmsActivity":{"name":"Synthetic waitlist order"}}"#)
+        let name = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "运河灯笼夜行" : "Riverside Lantern Walk"
+        return try decode("{\"id\":9417,\"memberId\":9400,\"ownerType\":2,\"ownerId\":9400,\"ticketId\":9401,\"registrationNo\":\"OFFLINE-WAITLIST-9417\",\"registrationStatus\":0,\"paymentStatus\":0,\"cmsActivity\":{\"name\":\"\(name)\"}}")
     }
     func profileBadges() async throws -> ProfileBadgeWall { .init(identities: [], medals: []) }
     private func decode<T: Decodable>(_ json: String) throws -> T { try JSONDecoder().decode(T.self, from: Data(json.utf8)) }
@@ -114,12 +119,21 @@ private final class RegistrationFixtureModel: ObservableObject {
         self.store = store
         coordinator = RegistrationCoordinator(service: store, makeRequestID: { "offline-fixture-retained-intent" })
         try? coordinator.setAccount(id: 9400, token: "offline-fixture-unused-token")
+        // Fixture text follows the UI language (coordinator 22:20: no English data in the Chinese sheet).
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let tt: (String, String) -> String = { en, cn in zh ? cn : en }
+        let activityName = tt("Riverside Lantern Walk", "运河灯笼夜行")
+        let venue = tt("Gongchen Bridge, Hangzhou", "杭州拱宸桥")
+        let standard = tt("Standard ticket", "标准票")
+        let gathering = tt("East end of the bridge", "桥东入口")
+        let openPrice = tt("Pay-on-site ticket", "现场定价票")
+        let free = tt("Free ticket", "免费票")
         activity = try? JSONDecoder().decode(ActivityDetail.self, from: Data("""
-        {"id":9400,"name":"Offline fixture activity","startDate":"2026-10-12","endDate":"2026-10-12",\(scenario == .alreadyRegistered ? "\"isSignUp\":1," : "")
-         "addressName":"Synthetic meeting point","omsTicketList":[
-         {"id":9401,"name":"Standard fixture ticket","price":12.5,"remainingInventory":\(scenario == .soldOut || scenario.isWaitlist ? 0 : 4),"startTime":\(scenario == .signupClosed ? "\"2020-01-01 00:00:00\"" : "null")\(scenario == .alreadyRegistered ? ",\"meetingPoint\":\"Synthetic gathering point\"" : "")},
-         {"id":9402,"name":"Unknown-price fixture ticket","price":null,"remainingInventory":null},
-         {"id":9403,"name":"Zero-price fixture ticket","price":0,"remainingInventory":2}]}
+        {"id":9400,"name":"\(activityName)","startDate":"2026-10-12 19:00:00","endDate":"2026-10-12 21:00:00",\(scenario == .alreadyRegistered ? "\"isSignUp\":1," : "")
+         "addressName":"\(venue)","omsTicketList":[
+         {"id":9401,"name":"\(standard)","price":12.5,"remainingInventory":\(scenario == .soldOut || scenario.isWaitlist ? 0 : 4),"startTime":\(scenario == .signupClosed ? "\"2020-01-01 00:00:00\"" : "null")\(scenario == .alreadyRegistered ? ",\"meetingPoint\":\"\(gathering)\"" : "")},
+         {"id":9402,"name":"\(openPrice)","price":null,"remainingInventory":null},
+         {"id":9403,"name":"\(free)","price":0,"remainingInventory":2}]}
         """.utf8))
         if scenario == .waitlistExpiringOffer, let activity {
             expiryFlow = RegistrationUIFlow(activity: activity, coordinator: coordinator,
@@ -140,15 +154,22 @@ private final class RegistrationFixtureModel: ObservableObject {
 @MainActor
 struct RegistrationFixtureHostView: View {
     @StateObject private var model: RegistrationFixtureModel
-    @State private var presented = true
-    init(scenario: RegistrationFixtureScenario = .standard) {
+    @State private var presented: Bool
+    /// Design fixtures: hide the 离线演示 note (writes stay offline).
+    private let hidesFixtureNotice: Bool
+    init(scenario: RegistrationFixtureScenario = .standard, hidesFixtureNotice: Bool = false) {
         _model = StateObject(wrappedValue: RegistrationFixtureModel(scenario: scenario))
+        self.hidesFixtureNotice = hidesFixtureNotice
+        // Sweep 15:31 zh t5-baoming: a sheet requested before the window is on screen can be dropped,
+        // leaving the demo host page. Design fixtures present after the first frame instead.
+        _presented = State(initialValue: !hidesFixtureNotice)
     }
     var body: some View {
-        VStack(spacing: 20) {
-            Text("registration.form.fixtureNotice")
-            Button("registration.form.open") { presented = true }
-                .accessibilityIdentifier("registration.fixture.open")
+        hostPage
+        .task {
+            guard hidesFixtureNotice, !presented else { return }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            presented = true
         }
         .cySheet(isPresented: $presented) { Group {
             if let flow = model.expiryFlow {
@@ -173,7 +194,27 @@ struct RegistrationFixtureHostView: View {
                     }
                     .modifier(AccessibilityFixtureOptions())
             }
-        }.cySheet() }
+        }
+        .environment(\.registrationHidesFixtureNotice, hidesFixtureNotice)
+        // Design fixtures run offline: the 活动信息 cover uses a bundled MP cover, like the activity-detail hero fixture.
+        .environment(\.e1ActivityHeroFixtureCover, MPAsset.BannerCover.feNight)
+        // Same detent as the real presentation (`ActivityDetailView` → `SessionRegistrationSheet`, `.large`).
+        .cySheet(detents: [.large]) }
+    }
+}
+
+extension RegistrationFixtureHostView {
+    /// The page under the sheet. Design fixtures show a plain grouped background (no demo wording on screen).
+    @ViewBuilder fileprivate var hostPage: some View {
+        if hidesFixtureNotice {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).cyGroupedBackground().ignoresSafeArea()
+        } else {
+            VStack(spacing: 20) {
+                Text("registration.form.fixtureNotice")
+                Button("registration.form.open") { presented = true }
+                    .accessibilityIdentifier("registration.fixture.open")
+            }
+        }
     }
 }
 

@@ -13,9 +13,7 @@ import SwiftUI
             if let flow {
                 NativeChannelWelcomeView(flow: flow, selectChannel: { if parentRouteIsActive() { selection.selected = $0 } })
             } else {
-                List {
-                    ContentUnavailableView("d7.channelWelcome.unavailable", systemImage: "signpost.right")
-                }
+                RouteUnavailableState(identifier: "channel.welcome.unavailable", title: Text("d7.channelWelcome.unavailable"))
                 .navigationTitle(Text("d7.channelWelcome.title"))
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -71,11 +69,12 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelWelcome.expired", systemImage: "lock.shield")
+                ContentUnavailableView("d7.channelWelcome.expired", systemImage: "lock.shield").listRowBackground(Color.clear)
             }
         }
         .refreshable { await flow.refresh() }
         .navigationTitle(titleText)
+        .navigationBarTitleDisplayMode(.inline)
         .nativeChannelFlowPage()
         .privacySensitive()
         .task { await flow.activate() }
@@ -137,9 +136,7 @@ import SwiftUI
 
 private struct NativeChannelWelcomeLoading: View {
     var body: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("cy.state.loading"))
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
 }

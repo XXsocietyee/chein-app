@@ -28,16 +28,36 @@ struct ClubActionPanel: View {
     @State private var task: Task<Void, Never>? = nil
     @State private var isWorking = false
     @State private var joinMessage = ""
+    /// Floating placement: MP detail js:2537-2548 asks the required note in the 申请加入 modal, so the field lives in
+    /// a sheet opened by the capsule, and the sheet's 提交申请 is the one confirmation (no second dialog).
+    @State private var applySheet = false
+    /// G8-pages club: 只关掉群聊提醒 → 在群聊右上角可以关掉消息提醒 (MP toast; an alert here).
+    @State private var showsQuitAltHint = false
+    @State private var submitsOnPrepare = false
     /// Set only after the server acknowledges a join or apply. Leave never celebrates.
     @State private var rewardAction: ClubAction? = nil
     @State private var rewardHandedOff = false
     @State private var rewardPhase: CYJoinReward.Phase = .landing
     @Environment(\.locale) private var locale
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// mp-states r3 (MP js:2531 guests sign in first): hosts that pass no `onSignIn` (order source, completion revisit,
+    /// coop, routed detail) still get 登录 through the root sign-in sheet; nil only when no host can sign in.
+    private var signInAction: (() -> Void)? {
+        onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
     @QuestifyReduceMotion private var reduceMotion
 
     private var availability: ClubActionAvailability {
         ClubActionAvailability.resolve(club, viewerIsMerchant: coordinator.viewerIsMerchant)
+    }
+    /// The 申请留言 field is on screen (same gates as the TextField row): signed in as this panel's identity, the
+    /// coordinator configured, apply available, and no settled apply chip.
+    private func showsApplyMessage() -> Bool {
+        guard coordinator.identity == identity, identity.isSignedIn, !rewardPlaying, coordinator.isConfigured,
+              case .available(let action) = availability, action == .apply else { return false }
+        return rewardAction != action
     }
     /// True while the seal is landing. The joined or pending chip stays after this ends.
     private var rewardPlaying: Bool {
@@ -49,6 +69,8 @@ struct ClubActionPanel: View {
         Group {
         if placement == .pageEnd {
             pageEndSection
+        } else if placement == .floating {
+            floatingBar
         } else if ownerHasNothingToDo(state) {
             // Club/Header (skill-r2 `204:24899`): the creator's role is a tag in the header, so the
             // 成员身份 group would only repeat 创建者不能退出自己的俱乐部. Nothing to act on, nothing drawn.
@@ -57,8 +79,8 @@ struct ClubActionPanel: View {
         Section {
             if coordinator.identity != identity || !identity.isSignedIn {
                 Text("club.signInRequired").foregroundStyle(.secondary)
-                if let onSignIn {
-                    Button("club.signIn", action: onSignIn).accessibilityIdentifier("club.action.signIn")
+                if let signIn = signInAction {
+                    Button("club.signIn", action: signIn).accessibilityIdentifier("club.action.signIn")
                 }
             } else {
                 // Same-account original result/UNKNOWN remains visible after grant revocation.
@@ -73,10 +95,14 @@ struct ClubActionPanel: View {
                 }
                 if let reward = rewardAction, reward != .leave {
                     // The settled join or apply is a status row, like the membership state in Settings.
-                    Label(LocalizedStringKey(reward == .apply ? "club.membership.pending" : "club.membership.joined"),
-                          systemImage: reward == .apply ? "clock" : "checkmark.circle.fill")
-                        .foregroundStyle(reward == .apply ? Color.orange : Color.green)
-                        .transition(.opacity)
+                    Label {
+                        Text(LocalizedStringKey(reward == .apply ? "club.membership.pending" : "club.membership.joined"))
+                    } icon: {
+                        // Contrast (a11y-dt r3): only the glyph is tinted; orange/green text on the bar is about 2:1.
+                        Image(systemName: reward == .apply ? "clock" : "checkmark.circle.fill")
+                            .foregroundStyle(reward == .apply ? CYColor.warningText : CYColor.successText)
+                    }
+                    .transition(.opacity)
                 }
                 if !rewardPlaying {
                     if coordinator.isConfigured, case .available(let action) = availability {
@@ -86,21 +112,10 @@ struct ClubActionPanel: View {
                             }
                                 .disabled(isWorking || state.preventsNewAction)
                                 .accessibilityIdentifier("club.application.message")
-                            Text("club.application.messageHelp").font(.footnote).foregroundStyle(.secondary)
-                            if !ClubApplicationMessage.isValid(joinMessage, for: .apply) {
-                                Group {
-                                    if ClubApplicationMessage.isMissingRequiredMessage(joinMessage) {
-                                        Text("club.admission.messageRequired", tableName: "ClubApplicationMessage")
-                                    } else {
-                                        Text("club.application.messageTooLong")
-                                    }
-                                }.foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("club.application.messageTooLong")
-                            }
                         }
                         // A settled join or apply keeps the chip. Do not offer that action again.
                         if rewardAction != action {
-                            confirmationPresenter(membershipButton(action, state: state))
+                            membershipRow(action, state: state)
                         }
                     } else {
                         Text(LocalizedStringKey(availabilityKey)).foregroundStyle(.secondary)
@@ -120,6 +135,23 @@ struct ClubActionPanel: View {
                 .onChange(of: identity) { _, _ in reset() }
                 .onChange(of: club.id) { old, _ in reset(clubID: old) }
                 .onDisappear { reset() }
+        } footer: {
+            // CLB-r10-nat-detail-08: the message help and the required / too-long text are the Section footer.
+            if showsApplyMessage() {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("club.application.messageHelp")
+                    if !ClubApplicationMessage.isValid(joinMessage, for: .apply) {
+                        Group {
+                            if ClubApplicationMessage.isMissingRequiredMessage(joinMessage) {
+                                Text("club.admission.messageRequired", tableName: "ClubApplicationMessage")
+                            } else {
+                                Text("club.application.messageTooLong")
+                            }
+                        }
+                        .accessibilityIdentifier("club.application.messageTooLong")
+                    }
+                }
+            }
         }
         }
         }
@@ -137,26 +169,40 @@ struct ClubActionPanel: View {
                                    isPresented: confirmationPresented, titleVisibility: .visible,
                                    presenting: confirmation) { value in
             confirmButton(value, confirmIdentifier: "club.action.confirm")
+            // G8-pages club (MP danger-actions `club.quit` alt + detail js:3661): the lighter way out keeps the
+            // membership and only says where the group chat's notification switch is.
+            if value.action == .leave {
+                Button("club.quit.alt") { cancelConfirmation(); showsQuitAltHint = true }
+                    .accessibilityIdentifier("club.action.quitAlt")
+            }
             Button("action.cancel", role: .cancel) { cancelConfirmation() }
         } message: { value in
             Text(verbatim: confirmationBody(value))
         }
+        .alert(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
+            Button("club.quit.altOK", role: .cancel) {}
+        } message: {
+            Text("club.quit.altHint")
+        }
     }
     /// The action's own name ("Leave club"), as the UI tests read the dialog; the club is named in the message.
     private func confirmationTitle(_ value: ClubActionConfirmation) -> String {
-        String(localized: String.LocalizationValue(actionKey(value.action)))
+        appLocalized(String.LocalizationValue(actionKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale)
     }
     private func confirmationBody(_ value: ClubActionConfirmation) -> String {
         guard value.action == .leave else { return confirmationMessage(value) }
+        // G8-pages club (MP utils/danger-actions.js:41-55 `club.quit`): title 退出「name」？, content 重新进来时，{rejoin}。,
+        // then the three consequence rows. No extra generic sentence.
         let question = ChannelCopy.text("退出「\(value.clubName)」？", "Leave “\(value.clubName)”?", locale: locale)
-        let message = String(localized: String.LocalizationValue(confirmationKey(.leave)))
-        let rows = ClubLeaveConsequences.rows(locale: locale, needsApproval: club.needsApproval).map { "· " + $0.text }
-        return ([question, message] + rows).joined(separator: "\n")
+        let rejoin = ClubPlayerCopy.quitRejoin(needsApproval: club.needsApproval, locale: locale)
+        let content = ChannelCopy.text("重新进来时，\(rejoin)。", "If you come back: \(rejoin)", locale: locale)
+        let rows = ClubLeaveConsequences.rows(locale: locale, needsApproval: club.needsApproval).prefix(3).map { "· " + $0.text }
+        return ([question, content] + rows).joined(separator: "\n")
     }
     /// The dialog's confirm action (`club.action.confirm`): 退出 reads destructive.
     private func confirmButton(_ value: ClubActionConfirmation, confirmIdentifier: String) -> some View {
         Button(role: value.action == .leave ? .destructive : nil) { submit(value) } label: {
-            Text(verbatim: String(localized: String.LocalizationValue(actionKey(value.action))))
+            Text(verbatim: appLocalized(String.LocalizationValue(actionKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale))
         }
         .accessibilityIdentifier(confirmIdentifier)
     }
@@ -170,8 +216,8 @@ struct ClubActionPanel: View {
         if canLeaveHere || (onReportClub != nil && identity.isSignedIn) {
             Section {
                 confirmationPresenter(ClubPageEndActions(canLeave: canLeaveHere && !isWorking, onLeave: { prepare(.leave) }, onReport: onReportClub))
+                    // CLB-r10-nat-detail-08: the system List cell draws the group (no cleared row and no drawn plate).
                     .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
                     .onChange(of: identity) { _, _ in reset() }
                     .onChange(of: club.id) { old, _ in reset(clubID: old) }
                     .onDisappear { reset() }
@@ -187,7 +233,14 @@ struct ClubActionPanel: View {
         // A Settings-style row action: 退出 reads in the system red (destructive role); 加入 / 申请 in the tint.
         // The 处理中 progress row below shows the in-flight state.
         if action == .leave {
-            if !leavesAtPageEnd { button }
+            if !leavesAtPageEnd && placement != .floating { button }
+        } else if placement == .floating {
+            Button { prepare(action) } label: {
+                Label(LocalizedStringKey(floatingKey(action)), systemImage: "person.badge.plus").frame(maxWidth: .infinity)
+            }
+            .disabled(isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action))
+            .accessibilityIdentifier("club.action.\(action.rawValue)")
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         } else {
             button
         }
@@ -200,7 +253,10 @@ struct ClubActionPanel: View {
                 .disabled(isWorking || !coordinator.isConfigured).accessibilityIdentifier("club.action.readback")
             readbackContent
         case .acknowledged(let receipt):
-            if let message = receipt.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // G8-pages club (MP detail js:2766-2770): an accepted 申请加入 reads 申请已提交 · 等待审核… (the MP modal).
+            if rewardAction == .apply {
+                Text("club.detail.applySubmitted").accessibilityIdentifier("club.action.applySubmitted")
+            } else if let message = receipt.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(verbatim: message).accessibilityIdentifier("club.action.serverMessage")
             } else { Text("club.action.acknowledged").accessibilityIdentifier("club.action.acknowledged") }
             readbackContent
@@ -220,12 +276,12 @@ struct ClubActionPanel: View {
             // The displayed club may come from a newer ordinary refresh. Never show
             // an older coordinator snapshot as current membership beside it.
             Label {
-                Text(LocalizedStringKey(club.isOwner ? "club.role.creator" : club.isJoined ? "club.membership.joined" : club.joinPending ? "club.membership.pending" : "club.action.notJoined"))
-                    .accessibilityIdentifier("club.action.serverMembership")
-            } icon: {
-                // This is a status, not a Refresh action. Keep the decorative symbol
-                // out of VoiceOver and attach the status identifier only to its text.
-                Image(systemName: "arrow.clockwise").accessibilityHidden(true)
+        Text(LocalizedStringKey(club.isOwner ? "club.role.creator" : club.isJoined ? "club.membership.joined" : club.joinPending ? "club.membership.pending" : "club.action.notJoined"))
+            .accessibilityIdentifier("club.action.serverMembership")
+    } icon: {
+        // This is a status, not a Refresh action. Keep the decorative symbol
+        // out of VoiceOver and attach the status identifier only to its text.
+        Image(systemName: "arrow.clockwise").accessibilityHidden(true)
             }
         case .unavailable: Text("club.action.readbackUnavailable").foregroundStyle(.secondary)
         default: EmptyView()
@@ -236,6 +292,159 @@ struct ClubActionPanel: View {
               coordinator.identity == identity, identity.isSignedIn, coordinator.isConfigured else { return false }
         return true
     }
+    /// MP detail wxml:1028-1036 (owner 2026-10-22): a non-member sees one 加入 / 申请加入 action on 概览, or the
+    /// greyed 等待主理人审核; guests sign in first (js:2531). P17 + coordinator 01:20: the action is a bottom bar
+    /// (full-width prominent capsule on `.bar` material in the List's bottom safe-area inset), so the list scrolls
+    /// above it and nothing is covered. Status and errors sit above the button inside the same bar.
+    @ViewBuilder private var floatingBar: some View {
+        let state = coordinator.state(clubID: club.id)
+        let signedIn = coordinator.identity == identity && identity.isSignedIn
+        let showsBar = floatingHasContent(state, signedIn: signedIn)
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            if !signedIn {
+                if let signIn = signInAction, !club.isJoined, !club.isOwner {
+                    Button(action: signIn) {
+                        Label(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    .accessibilityIdentifier("club.action.signIn")
+                }
+            } else {
+                if floatingShowsCard(state) {
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        CYScreenOfflineWriteBanner(
+                            routes: ["/api/club/join", "/api/club/quit"],
+                            session: offlineWriteSession.session
+                        )
+                        stateContent(state)
+                        if !coordinator.isConfigured {
+                            Text("club.action.unavailable").foregroundStyle(.secondary)
+                        }
+                        if let reward = rewardAction, reward != .leave {
+                            Label {
+                                Text(LocalizedStringKey(reward == .apply ? "club.membership.pending" : "club.membership.joined"))
+                            } icon: {
+                                // Contrast (a11y-dt r3): only the glyph is tinted; orange/green text on the bar is about 2:1.
+                                Image(systemName: reward == .apply ? "clock" : "checkmark.circle.fill")
+                                    .foregroundStyle(reward == .apply ? CYColor.warningText : CYColor.successText)
+                            }
+                        }
+                        if isWorking { ProgressView("club.action.working").accessibilityIdentifier("club.action.loading") }
+                        if let issueKey { Text(LocalizedStringKey(issueKey)).foregroundStyle(.secondary).accessibilityIdentifier("club.action.error") }
+                        if !rewardPlaying, floatingGatedText {
+                            Text(LocalizedStringKey(availabilityKey)).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("club.action.gated")
+                        }
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !rewardPlaying, coordinator.isConfigured, case .available(let action) = availability,
+                   action != .leave, rewardAction != action {
+                    if action == .apply {
+                        Button { applySheet = true } label: {
+                            Label(LocalizedStringKey(actionKey(.apply)), systemImage: "person.badge.plus")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                        .disabled(isWorking || state.preventsNewAction)
+                        .accessibilityIdentifier("club.action.apply")
+                    } else {
+                        membershipRow(action, state: state)
+                    }
+                } else if !rewardPlaying, availability == .pending {
+                    // MP join-btn--pending: the greyed, disabled 等待主理人审核 capsule.
+                    Button {} label: { Text(LocalizedStringKey(availabilityKey)).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                        .disabled(true)
+                        .accessibilityIdentifier("club.action.gated")
+                }
+            }
+        }
+        .padding(.horizontal, CYSpacing.lg)
+        .padding(.vertical, showsBar ? CYSpacing.sm : 0)
+        .frame(maxWidth: .infinity)
+        .background {
+            if showsBar {
+                Rectangle().fill(.bar).ignoresSafeArea(edges: .bottom)
+                    .overlay(alignment: .top) { Divider() }
+            }
+        }
+        .sheet(isPresented: $applySheet) { applyForm }
+        .onChange(of: identity) { _, _ in reset() }
+        .onChange(of: club.id) { old, _ in reset(clubID: old) }
+        .onDisappear { reset() }
+    }
+    /// The merchant / unknown-status line; pending is the disabled capsule, and a member or the owner has nothing here.
+    private var floatingGatedText: Bool {
+        switch availability {
+        case .merchant, .unsupportedStatus: return true
+        case .owner, .available, .pending: return false
+        }
+    }
+    /// The bottom bar is drawn only when it holds something; a member or the owner gets no empty material strip.
+    private func floatingHasContent(_ state: ClubActionState, signedIn: Bool) -> Bool {
+        if !signedIn { return signInAction != nil && !club.isJoined && !club.isOwner }
+        if floatingShowsCard(state) { return true }
+        if rewardPlaying { return false }
+        if availability == .pending { return true }
+        if coordinator.isConfigured, case .available(let action) = availability, action != .leave, rewardAction != action { return true }
+        return false
+    }
+    private func floatingShowsCard(_ state: ClubActionState) -> Bool {
+        if state != .idle || !coordinator.isConfigured || isWorking || issueKey != nil { return true }
+        if let reward = rewardAction, reward != .leave { return true }
+        return !rewardPlaying && floatingGatedText
+    }
+    /// MP detail js:2537-2548 `modal.show({ title: 申请加入, content: 给主理人说一句吧…, editable, confirmText: 提交申请 })`:
+    /// the note is required and at most 60 characters; an invalid note keeps 提交申请 disabled instead of re-opening.
+    private var applyForm: some View {
+        let state = coordinator.state(clubID: club.id)
+        let valid = ClubApplicationMessage.isValid(joinMessage, for: .apply)
+        return NavigationStack {
+            Form {
+                Section {
+                    Text("club.application.prompt").foregroundStyle(.secondary)
+                    TextField(text: $joinMessage, prompt: Text("club.application.placeholder"), axis: .vertical) {
+                        Text("club.admission.messageLabel", tableName: "ClubApplicationMessage")
+                    }
+                    .lineLimit(2...4)
+                    .disabled(isWorking || state.preventsNewAction)
+                    .accessibilityIdentifier("club.application.message")
+                } header: {
+                    Text(verbatim: club.name)
+                } footer: {
+                    if !valid && !ClubApplicationMessage.isMissingRequiredMessage(joinMessage) {
+                        Text("club.application.messageTooLong")
+                            .accessibilityIdentifier("club.application.messageTooLong")
+                    }
+                }
+            }
+            .navigationTitle(Text(LocalizedStringKey(actionKey(.apply))))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { applySheet = false }
+                        .accessibilityIdentifier("club.application.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("admission.submit") {
+                        applySheet = false
+                        submitsOnPrepare = true
+                        prepare(.apply)
+                    }
+                    .disabled(isWorking || state.preventsNewAction || !valid)
+                    .accessibilityIdentifier("club.application.submit")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+    /// Header and floating placements share the one membership row and its one confirmation presenter.
+    @ViewBuilder private func membershipRow(_ action: ClubAction, state: ClubActionState) -> some View {
+        confirmationPresenter(membershipButton(action, state: state))
+    }
     private var availabilityKey: String {
         switch availability {
         case .owner: return "club.action.owner"
@@ -244,6 +453,11 @@ struct ClubActionPanel: View {
         case .unsupportedStatus: return "club.action.unsupported"
         case .available: return "club.action.membership"
         }
+    }
+    /// G8-pages club (MP detail wxml:1039): the floating capsule reads 加入 for an open club (申请加入 / 重新申请 otherwise);
+    /// the confirmation keeps the full 加入俱乐部 name.
+    private func floatingKey(_ action: ClubAction) -> String {
+        action == .join ? "club.detail.join.capsule" : actionKey(action)
     }
     private func actionKey(_ action: ClubAction) -> String {
         if action == .apply && club.myJoinStatus == 2 { return "club.action.reapply" }
@@ -254,7 +468,7 @@ struct ClubActionPanel: View {
         }
     }
     private func confirmationMessage(_ value: ClubActionConfirmation) -> String {
-        var text = value.clubName + "\n" + String(localized: String.LocalizationValue(confirmationKey(value.action)))
+        var text = value.clubName + "\n" + appLocalized(String.LocalizationValue(confirmationKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale)
         if value.action == .apply { text += "\n" + value.joinMessage }
         return text
     }
@@ -269,17 +483,25 @@ struct ClubActionPanel: View {
         guard !isWorking, coordinator.identity == identity else { return }
         generation &+= 1
         let operation = generation, snapshot = identity, clubID = club.id
-        let reviewedMessage = action == .apply ? joinMessage : ""
+        let reviewedMessage = action == .apply ? ClubApplicationMessage.trimmed(joinMessage) : ""
+        let autoSubmit = submitsOnPrepare
+        submitsOnPrepare = false
         isWorking = true; issueKey = nil
         task = Task {
             defer { if operation == generation { isWorking = false; revision &+= 1 } }
             do {
                 let value = try await coordinator.prepare(clubID: clubID, action: action, expectedIdentity: snapshot, ownerID: ownerID, joinMessage: reviewedMessage)
                 guard !Task.isCancelled, operation == generation, coordinator.identity == snapshot else { coordinator.cancel(value); return }
+                if autoSubmit {
+                    isWorking = false
+                    submit(value)
+                    return
+                }
                 confirmation = value
             } catch {
                 guard operation == generation, coordinator.identity == snapshot, !Task.isCancelled else { return }
                 issueKey = (error as? ClubActionBlock) == .eligibilityChanged ? "club.action.changed" : "club.action.prepareFailed"
+                CYHaptics.warning.play()
             }
         }
     }
@@ -307,6 +529,10 @@ struct ClubActionPanel: View {
             }()
             if value.action == .leave, acknowledged {
                 rewardAction = nil; rewardHandedOff = false; rewardPhase = .landing
+                CYHaptics.success.play()
+            } else if case .rejected = coordinator.state(clubID: club.id) {
+                // A refused join / apply / leave reads as a warning, like the MP toast.
+                CYHaptics.warning.play()
             } else if value.action != .leave, acknowledged {
                 // The joined / pending status row replaces the button at once; the system haptic marks success.
                 rewardAction = value.action
@@ -342,11 +568,12 @@ struct ClubActionPanel: View {
         coordinator.leaveScreen(clubID: clubID ?? club.id, expectedIdentity: identity, ownerID: ownerID)
         confirmation = nil; isWorking = false; issueKey = nil
         rewardAction = nil; rewardHandedOff = false; rewardPhase = .landing
+        applySheet = false; submitsOnPrepare = false
         joinMessage = ""; revision &+= 1
     }
 }
 
-enum ClubActionPlacement { case header, pageEnd }
+enum ClubActionPlacement { case header, pageEnd, floating }
 
 /// Consequence rows of the quit-club confirmation (mini-program `pages/club/detail` quit dialog).
 enum ClubLeaveConsequences {

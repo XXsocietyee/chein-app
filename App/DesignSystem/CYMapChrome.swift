@@ -335,12 +335,15 @@ struct CYMapMarker: View {
 struct CYMapCallout: View {
     let text: String
     var selected = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
+        let ax = typeSize.isAccessibilitySize
         VStack(spacing: 0) {
             Text(verbatim: text)
                 .cyText(.bodyMedium)
                 .foregroundStyle(.black)
-                .lineLimit(2)
+                .lineLimit(ax ? 4 : 2)
+                .fixedSize(horizontal: false, vertical: ax)
                 .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.sm)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(Color.black.opacity(selected ? 0.9 : 0), lineWidth: 2))
@@ -388,7 +391,28 @@ extension View {
 let cyRoamSheetSnap = Animation.spring(response: 0.42, dampingFraction: 0.82)
 
 /// Fill of the map panel; content inside the panel stays clear so header and list share one surface.
-let cyMapPanelColor = Color.black
+/// ds-consistency r3 (sweep 283dd3b52 `d2-roam`): the elevated system surface, so the panel follows the system
+/// appearance like every other sheet (it was fixed black, a dark slab under a light map in light mode).
+let cyMapPanelColor = CYColor.bgElevated
+
+/// mp-roam r3 (sweep 00:50): a screen whose panel content uses system text colours opts in so the panel is the
+/// system sheet material (follows light / dark like the map). Default off: other map screens use the elevated
+/// system surface (`cyMapPanelColor`, ds-consistency), which also follows the appearance.
+struct CYMapPanelFollowsAppearanceKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var cyMapPanelFollowsAppearance: Bool {
+        get { self[CYMapPanelFollowsAppearanceKey.self] }
+        set { self[CYMapPanelFollowsAppearanceKey.self] = newValue }
+    }
+}
+
+/// Panel fill for the map scaffold: system regular material when the screen opts in, else the elevated surface.
+func cyMapPanelFill(followsAppearance: Bool) -> AnyShapeStyle {
+    followsAppearance ? AnyShapeStyle(Material.regularMaterial) : AnyShapeStyle(cyMapPanelColor)
+}
 
 /// Panel height as a fraction of the available height. The grabber drags between them.
 /// With a `peek` line the compact detent is only the grabber + that one line.
@@ -413,6 +437,7 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// E2E-20261113b N3: inside a tab the panel's visible content ends above the floating tab bar; its fill still runs under it.
     @Environment(\.cyTabBarClearance) private var tabBarClearance
+    @Environment(\.cyMapPanelFollowsAppearance) private var panelFollowsAppearance
     @ScaledMetric(relativeTo: .body) private var peekLine: CGFloat = 52
     /// Grabber row: a 44 pt drag/adjust target (the bar itself stays 40 x 5).
     private let grabberHeight: CGFloat = 44
@@ -450,7 +475,11 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
                         }
                     Spacer(minLength: 0)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // VoiceOver order (a11y-dt r3): top controls → floating actions (GO first inside) → panel → map pins.
+                // Without containers the pins interleave with the floating buttons by position.
+                .accessibilityElement(children: .contain).accessibilitySortPriority(3)
                 floating.padding(.bottom, panelHeight + CYSpacing.lg)
+                    .accessibilityElement(children: .contain).accessibilitySortPriority(2)
                     .opacity(peek != nil && !isPeeking ? 0 : 1)
                     .allowsHitTesting(!(peek != nil && !isPeeking))
                     .accessibilityHidden(peek != nil && !isPeeking)
@@ -473,12 +502,13 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
                     }
                     .clipped()
                 }
+                .accessibilityElement(children: .contain).accessibilitySortPriority(1)
                 .padding(.bottom, tabBarClearance)
                 .frame(height: panelHeight + tabBarClearance, alignment: .top)
                 .background(alignment: .top) {
                     UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                        .fill(cyMapPanelColor)
-                        .shadow(color: .black.opacity(0.4), radius: 18, y: -4)
+                        .fill(cyMapPanelFill(followsAppearance: panelFollowsAppearance))
+                        .shadow(color: .black.opacity(panelFollowsAppearance ? 0.15 : 0.4), radius: 18, y: -4)
                         .ignoresSafeArea(edges: .bottom)
                 }
             }
@@ -491,7 +521,7 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
     }
 
     private func grabber(total: CGFloat) -> some View {
-        Capsule().fill(Color.white.opacity(0.5)).frame(width: 40, height: 5)
+        Capsule().fill(panelFollowsAppearance ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : AnyShapeStyle(Color.white.opacity(0.5))).frame(width: 40, height: 5)
             .frame(maxWidth: .infinity, minHeight: grabberHeight)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 4)

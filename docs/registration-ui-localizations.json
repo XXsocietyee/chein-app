@@ -66,7 +66,7 @@
   },
   {
     "key": "registration.form.creationDisabledHint",
-    "en": "Sign-up isn't available right now.",
+    "en": "Registration isn't available right now.",
     "zh-Hans": "报名暂不可用。"
   },
   {
@@ -111,7 +111,7 @@
   },
   {
     "key": "registration.form.insufficientPoints",
-    "en": "Available points do not cover a deduction on this order",
+    "en": "Available points don't cover a deduction on this order",
     "zh-Hans": "当前积分不足以抵扣本单"
   },
   {
@@ -186,7 +186,7 @@
   },
   {
     "key": "registration.form.phone",
-    "en": "Mobile number",
+    "en": "Phone number",
     "zh-Hans": "手机号"
   },
   {
@@ -216,7 +216,7 @@
   },
   {
     "key": "registration.form.quoteFailed",
-    "en": "The quote could not be loaded",
+    "en": "The quote couldn't be loaded",
     "zh-Hans": "报价加载失败"
   },
   {

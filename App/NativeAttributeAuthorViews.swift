@@ -64,13 +64,18 @@ private func nativeAttributeText(_ key: String) -> String {
                 }
                 if coordinator.binding.isLocked {
                     Label(nativeAttributeText("nativeAttribute.frozen"), systemImage: "lock.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                 }
-                if coordinator.busy {
-                    ProgressView()
+                // k60-states 251 (B half): first read draws the page skeleton; a later reload keeps the inline words.
+                // 检查并保存 shows its busy state on its own button (CYBusyLabel); sending keeps the inline words
+                // because the review section with 确认 unmounts while the request is out.
+                if coordinator.busy && coordinator.draft == nil {
+                    CYSkeleton(variant: .formSection, labelText: Text(verbatim: nativeAttributeText("nativeAttribute.loading")))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("nativeAttribute.loading")
+                } else if coordinator.busy && coordinator.phase != .validating {
+                    ProgressView { Text(verbatim: nativeAttributeText("nativeAttribute.loading")) }
                         .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: nativeAttributeText("nativeAttribute.loading")))
                 }
                 if let issue = coordinator.issue {
                     Label(nativeAttributeText(issue), systemImage: "exclamationmark.triangle.fill")
@@ -79,7 +84,7 @@ private func nativeAttributeText(_ key: String) -> String {
                 }
                 if coordinator.phase == .confirmed && coordinator.projectResult == nil {
                     Label(nativeAttributeText("nativeAttribute.confirmed"), systemImage: "checkmark.circle")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(CYColor.successText)
                 }
             }
             // Local file inspection only (Qmod import): no coordinator, service or transport is passed in,
@@ -125,8 +130,10 @@ private func nativeAttributeText(_ key: String) -> String {
                 if !coordinator.binding.isLocked && !coordinator.localDraftOnly {
                     Section {
                         Button { Task { await coordinator.prepareSave() } } label: {
-                            Label(nativeAttributeText("nativeAttribute.checkSave"), systemImage: "checkmark.circle")
-                                .fontWeight(saveIsPrimary ? .semibold : .regular)
+                            CYBusyLabel(busy: coordinator.phase == .validating) {
+                                Label(nativeAttributeText("nativeAttribute.checkSave"), systemImage: "checkmark.circle")
+                                    .fontWeight(saveIsPrimary ? .semibold : .regular)
+                            }
                         }
                         .disabled(!coordinator.canSave)
                         .accessibilityIdentifier("nativeAttribute.checkSave")
@@ -171,7 +178,7 @@ private func nativeAttributeText(_ key: String) -> String {
                             nativeAttributeText(preflight.ready ? "nativeAttribute.moduleNoErrors" : "nativeAttribute.moduleHasErrors"),
                             systemImage: preflight.ready ? "info.circle" : "exclamationmark.circle"
                         )
-                        .foregroundStyle(preflight.ready ? Color.green : Color.red)
+                        .foregroundStyle(preflight.ready ? CYColor.successText : CYColor.dangerText)
                         ForEach(preflight.issues) { NativeAttributeAuthorDiagnosticIssueView(issue: $0) }
                     }
                 } header: { attributeHeader("nativeAttribute.modulePreflight") } footer: {
@@ -305,7 +312,7 @@ private func attributeHeader(_ key: String) -> some View {
                 systemImage: issue.level == "error" ? "exclamationmark.circle" : "exclamationmark.triangle"
             )
             .font(.subheadline)
-            .foregroundStyle(issue.level == "error" ? Color.red : Color.orange)
+            .foregroundStyle(issue.level == "error" ? CYColor.dangerText : CYColor.warningText)
             Text(verbatim: cyShownValue(issue.message))
             LabeledContent(nativeAttributeText("nativeAttribute.issueCode"), value: cyShownValue(issue.code))
             if let field = issue.field { LabeledContent(nativeAttributeText("nativeAttribute.issueField"), value: cyShownValue(field)) }

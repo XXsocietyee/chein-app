@@ -97,9 +97,14 @@ public struct CoopFlowInvitation: Equatable {
     public let scope: String?
     /// Merchant invites only. Wire key `supplyStationId`. Absent stays off the body.
     public let supplyStationID: Int?
+    /// MP coop/invite/index.js:865 adds `requestId` so the server deduplicates a resent invite and lists it in
+    /// `invite/requests`. One identity per prepared invitation; never shown as a review row.
+    public let requestID: String?
     public init(kind: CoopFlowTargetKind, recipient: CoopFlowIdentity, topicID: Int, message: String,
                 compensation: CoopFlowCompensation = .traffic, originApplyID: Int? = nil, scope: String? = nil,
-                supplyStationID: Int? = nil) throws {
+                supplyStationID: Int? = nil, requestID: String? = nil) throws {
+        if let requestID { guard CoopFlowRead.validInviteRequestID(requestID) else { throw CoopFlowFailure.invalid("requestId") } }
+        self.requestID = requestID
         guard recipient.domain == (kind == .merchant ? .member : .club), topicID > 0,
               originApplyID == nil || (kind == .club && originApplyID! > 0),
               supplyStationID == nil || (kind == .merchant && supplyStationID! > 0) else { throw CoopFlowFailure.invalid("recipient") }
@@ -119,7 +124,19 @@ public struct CoopFlowInvitationContext: Identifiable, Equatable {
     public let originApplyID: Int?
     public let kind: CoopFlowTargetKind
     public let scope: String?
+    /// MP coop/invite `核销据点` (index.js:1015-1017): the station chosen for this merchant, sent as `supplyStationId`.
+    public private(set) var supplyStationID: Int? = nil
+    public private(set) var supplyStationName: String? = nil
     public var id: String { "\(session.accountID):\(session.epoch):\(kind.rawValue):\(originApplyID ?? 0):\(topicID):\(recipient.id)" }
+
+    /// A copy carrying the chosen station. Club recipients and invalid ids keep no station.
+    public func withSupplyStation(_ option: CoopInviteStationOption?) -> CoopFlowInvitationContext {
+        var copy = self
+        if kind == .merchant, let option, option.id > 0 {
+            copy.supplyStationID = option.id; copy.supplyStationName = option.name
+        } else { copy.supplyStationID = nil; copy.supplyStationName = nil }
+        return copy
+    }
 
     public init?(candidate: CoopFlowTargetCandidate, topic: CoopFlowOwnedTopic, scope: String?, session: CoopFlowSession?, originApplyID: Int? = nil) {
         guard let session, topic.inviteWindowOpen == true, scope == nil || scope == "MERCHANT" else { return nil }
@@ -146,7 +163,9 @@ public struct CoopFlowInvitationContext: Identifiable, Equatable {
                            currentSession: CoopFlowSession?) throws -> CoopFlowInvitation {
         guard currentSession == session else { throw CoopFlowFailure.stale }
         return try CoopFlowInvitation(kind: kind, recipient: recipient, topicID: topicID, message: message,
-                                      compensation: compensation, originApplyID: originApplyID, scope: scope)
+                                      compensation: compensation, originApplyID: originApplyID, scope: scope,
+                                      supplyStationID: kind == .merchant ? supplyStationID : nil,
+                                      requestID: UUID().uuidString.lowercased())
     }
 }
 
@@ -193,7 +212,8 @@ public struct CoopFlowRequestReviewContext: Equatable {
         self.operation = operation; self.requestBody = body
         // Show who/what first; retain every remaining serialized field, including source IDs.
         let priority = ["toId", "toType", "inviteType", "shareMode", "fixedFee", "scope", "originApplyId", "topicId"]
-        let keys = priority.filter { fields[$0] != nil } + fields.keys.filter { !priority.contains($0) }.sorted()
+        // `requestId` is transport identity, not something the user reviews.
+        let keys = priority.filter { fields[$0] != nil } + fields.keys.filter { !priority.contains($0) && $0 != "requestId" }.sorted()
         self.rows = keys.flatMap { key -> [CoopFlowRequestReviewRow] in
             if key == "circleSupplyProfile", case .enrollOffer = operation,
                let profileRaw = fields[key], case .object(let profile) = profileRaw {
@@ -277,7 +297,10 @@ public struct CoopFlowPerkTemplate: Equatable {
 public enum CoopFlowMutation: Equatable {
     case invite(CoopFlowInvitation)
     case handle(inviteID: Int, action: CoopFlowHandle, reason: String?)
-    case apply(topicID: Int, message: String = ""), withdraw(topicID: Int), decline(applyID: Int, scope: String?)
+    case apply(topicID: Int, message: String = "")
+    /// MP wave2 (pages/coop/list/index.js withdrawApply): `{topicId, clubId}`; the backend (ec3abaa7) answers 缺少俱乐部 without clubId.
+    case withdraw(topicID: Int, clubID: Int)
+    case decline(applyID: Int, scope: String?)
     case confirm(registrationID: Int, scope: String?), reject(registrationID: Int, scope: String?)
     case createTemplate(CoopFlowPerkTemplate), deleteTemplate(id: Int)
     case attachPerks(inviteID: Int, templateIDs: [Int])
@@ -317,13 +340,14 @@ public enum CoopFlowMutation: Equatable {
             if let origin = f.originApplyID { b["originApplyId"] = .id(origin) }
             if let scope = f.scope, !scope.isEmpty { b["scope"] = .string(scope) }
             if let station = f.supplyStationID { b["supplyStationId"] = .id(station) }
+            if let requestID = f.requestID { b["requestId"] = .string(requestID) }
         case .handle(let id, let action, let reason):
             b = ["id": try positive(id), "status": .id(action.rawValue)]
             if let reason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { b[action == .cancel ? "message" : "handleReason"] = .string(reason) }
         case .apply(let id, let message):
             try CoopPoolApplicationDraft.validateMessage(message)
             b = ["topicId": try positive(id), "message": .string(message)]
-        case .withdraw(let id): b = ["topicId": try positive(id)]
+        case .withdraw(let id, let club): b = ["topicId": try positive(id), "clubId": try positive(club)]
         case .decline(let id, let scope):
             b = ["applyId": try positive(id)]; if let scope, !scope.isEmpty { b["scope"] = .string(scope) }
         case .confirm(let id, let scope), .reject(let id, let scope):

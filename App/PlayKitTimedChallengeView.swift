@@ -16,6 +16,7 @@ import SwiftUI
     @FocusState private var typingFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool, onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest, revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active; self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
@@ -86,14 +87,10 @@ import SwiftUI
     @ViewBuilder private var timedStage: some View {
         if let known = sourceSeconds, known >= 0 {
             LabeledContent("playkit.challenge.target") { Text(verbatim: PlayTimedDisplayLocalization.seconds(known, locale: locale)).monospacedDigit() }
-        } else if sourceSeconds == nil {
-            LabeledContent("playkit.challenge.target") { Text(verbatim: "—").monospacedDigit() }
         }
         if kind == .stopwatch {
             if let tolerance = segment["toleranceMs"].integer {
                 LabeledContent("playkit.stopwatch.tolerance") { Text(verbatim: PlayTimedDisplayLocalization.tolerance(tolerance, locale: locale)) }
-            } else {
-                LabeledContent("playkit.stopwatch.tolerance") { Text(verbatim: "—").monospacedDigit() }
             }
         }
         if kind == .typeIn {
@@ -115,9 +112,7 @@ import SwiftUI
                 PlayKitHowToButton(text: howTo, identifier: "playkit.type.howTo")
             }
             if let attempts = segment["attempts"].integer, attempts >= 0 { LabeledContent("playkit.attempts") { Text(verbatim: PlayTimedDisplayLocalization.count(attempts, locale: locale)) } }
-            else { LabeledContent("playkit.attempts") { Text(verbatim: "—").monospacedDigit() } }
             if let cap = segment["tries"].integer, cap >= 0 { LabeledContent("playkit.attemptLimit") { Text(verbatim: PlayTimedDisplayLocalization.count(cap, locale: locale)) } }
-            else { LabeledContent("playkit.attemptLimit") { Text(verbatim: "—").monospacedDigit() } }
             if let result = PlayKitScreenProjection(kind: kind, segment: segment).typeInResultKey {
                 Text(LocalizedStringKey(result)).accessibilityIdentifier("playkit.type.result")
             }
@@ -125,13 +120,13 @@ import SwiftUI
         ZStack {
             Circle().stroke(CYColor.bgRaised, lineWidth: 14)
             Circle().trim(from: 0, to: clockProgress).stroke(timing.phase == .measured ? (resultTone ?? CYColor.textPrimary) : CYColor.textPrimary, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.05), value: clockProgress)
+                .rotationEffect(.degrees(-90)).animation(reduceMotion ? nil : .linear(duration: 0.05), value: clockProgress)
             Text(verbatim: clockLabel).cyText(.data2XL)
                 .foregroundStyle(CYColor.textPrimary).minimumScaleFactor(0.5).lineLimit(1).padding(CYSpacing.xl)
         }
         .frame(maxWidth: 300).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
         .sensoryFeedback(.impact(weight: .medium), trigger: timing.phase == .running)
-        .sensoryFeedback(trigger: timing.phase == .measured) { _, now in now ? (stopwatchOutcome == false ? .warning : .success) : nil }
+        .sensoryFeedback(trigger: timing.phase == .measured, measuredFeedback)
         .accessibilityElement(children: .ignore)
         .accessibilityValue(Text(verbatim: clockLabel))
         .accessibilityLabel(Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
@@ -306,7 +301,7 @@ struct PlayTimedResultCard: View {
     }
     var body: some View {
         VStack(spacing: CYSpacing.sm) {
-            Image(systemName: icon).font(CYTypography.dataXL).foregroundStyle(tone)
+            Image(systemName: icon).font(CYTypography.dataXL).foregroundStyle(tone).accessibilityHidden(true)
             Text(verbatim: headline).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
             Text(verbatim: value).cyText(.data2XL)
                 .minimumScaleFactor(0.5).lineLimit(1).foregroundStyle(CYColor.textPrimary)
@@ -320,5 +315,13 @@ struct PlayTimedResultCard: View {
         .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous).stroke(tone.opacity(0.5), lineWidth: 1))
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension PlayKitTimedChallengeView {
+    /// Typed haptic: a measured stopwatch plays warning when it missed the window, success otherwise.
+    func measuredFeedback(_ old: Bool, _ now: Bool) -> SensoryFeedback? {
+        guard now else { return nil }
+        return stopwatchOutcome == false ? .warning : .success
     }
 }

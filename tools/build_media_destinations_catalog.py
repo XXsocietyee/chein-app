@@ -11,12 +11,12 @@ entries = {
 'media.destination.empty': ('No photos', '暂无图片'),
 'media.destination.previous': ('Previous', '上一张'),
 'media.destination.next': ('Next', '下一张'),
-'media.destination.unavailable': ('Photos can\'t be loaded right now', '图片暂不可用'),
+'media.destination.unavailable': ('Photos can\'t loaded right', '图片暂不可用'),
 'media.destination.failed': ('Photo could not load', '图片加载失败'),
 'media.destination.zoomHint': ('Pinch or double-tap to zoom; drag to pan', '双指或双击缩放，拖动查看细节'),
 'media.poster.title': ('Scan the place poster', '扫描据点海报'),
 'media.poster.purpose': ('Scan with the camera and use one fresh foreground location to verify this place. Scanning alone does not complete check-in.', '使用相机扫描，并获取一次当前前台位置核验据点。扫描本身不代表打卡完成。'),
-'media.poster.disabled': ('Camera, location and check-in aren\'t available right now', '相机、定位与打卡暂不可用'),
+'media.poster.disabled': ('Camera, location and check-in aren\'t available right', '相机、定位与打卡暂不可用'),
 'media.poster.consent': ('Allow this scan and one location check', '同意本次扫描与一次定位核验'),
 'media.poster.scan': ('Open scanner', '打开扫描相机'),
 'media.poster.confirm': ('Confirm place verification', '确认提交据点核验'),
@@ -59,7 +59,7 @@ entries = {
 'withdrawal.support.contact': ('Contact platform support', '联系平台客服'),
 'withdrawal.support.weChat': ('Support WeChat ID', '客服微信号'),
 'withdrawal.support.manualContact': ('Select the ID to copy it and contact support yourself. No message or financial details are sent automatically.', '可选择并复制微信号后自行联系。不会自动发送消息或财务信息。'),
-'withdrawal.support.unconfigured': ('Customer support contact isn\'t available right now.', '客服联系方式暂不可用'),
+'withdrawal.support.unconfigured': ('Customer support contact isn\'t available.', '客服联系方式暂不可用'),
 }
 fragment = {'sourceLanguage': 'en', 'strings': {key: {'localizations': {language: {'stringUnit': {'state': 'translated', 'value': value}} for language, value in zip(['en', 'zh-Hans'], values)}} for key, values in entries.items()}, 'version': '1.0'}
 (root / 'Resources/MediaDestinationsLocalizations.fragment.json').write_text(json.dumps(fragment, ensure_ascii=False, indent=2) + '\n')

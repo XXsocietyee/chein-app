@@ -9,12 +9,11 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeChannelCheckinView(flow: flow, current: current, reminderDate: reminderDate) }
-            else if attempted { ContentUnavailableView("d7.checkin.unavailable", systemImage: "calendar.badge.checkmark") }
+            else if attempted { RouteUnavailableState(identifier: "channel.checkin.unavailable", title: Text("d7.checkin.unavailable")) }
             else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("d7.channelActivity.loading"))
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }.task { guard !attempted else { return }; attempted = true; if current() { flow = makeFlow() } }
     }
@@ -35,11 +34,11 @@ import SwiftUI
             else {
                 notice
                 if let reminderDate {
-                    LabeledContent("d7.checkin.reminderDate", value: shown(reminderDate))
+                    dateRow("d7.checkin.reminderDate", reminderDate)
                 }
                 if let pending = flow.pending {
                     Section {
-                        LabeledContent("d7.checkin.date", value: shown(pending.checkinDate))
+                        dateRow("d7.checkin.date", pending.checkinDate)
                         Button("d7.checkin.pending.check") {
                             run { current in await flow.recover(); guard current() else { return }; await refreshSettled() }
                         }
@@ -50,7 +49,7 @@ import SwiftUI
                 }
                 if let review = flow.review {
                     Section {
-                        LabeledContent("d7.checkin.date", value: shown(review.checkinDate))
+                        dateRow("d7.checkin.date", review.checkinDate)
                         Button("d7.checkin.review.confirm") {
                             run { current in await flow.confirm(); guard current() else { return }; await refreshSettled() }
                         }
@@ -64,11 +63,11 @@ import SwiftUI
                     Section {
                         ContentUnavailableView {
                             Label("d7.checkin.loadFailed", systemImage: "calendar.badge.exclamationmark")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                                 .buttonStyle(.bordered)
                                 .disabled(!flow.service.canRead || flow.review != nil)
-                        }
+                        } }
                     }
                 }
                 if flow.service.canRank {
@@ -81,6 +80,7 @@ import SwiftUI
         }
         .nativeChannelScreen()
         .navigationTitle(Text("d7.checkin.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .task(id: available) { if available { await flow.activate(current: current) } else { stop() } }
         .onChange(of: current()) { _, valid in if !valid { stop() } }
@@ -101,8 +101,7 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("d7.checkin.streak.value \(status.streak)")
-                    .font(.largeTitle.bold())
-                    .monospacedDigit()
+                    .cyText(.dataXL)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,12 +111,12 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                     // Check-in moment: the system symbol bounce and success haptic (quiet under Reduce Motion).
                     .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : status.checked)
-                    .sensoryFeedback(.success, trigger: status.checked) { _, new in new }
+                    .sensoryFeedback(.success, trigger: status.checked, condition: CYHapticTransition.isOn)
             } else {
                 Label("d7.checkin.notCheckedToday", systemImage: "calendar")
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LabeledContent("d7.checkin.date", value: shown(status.checkinDate))
+            dateRow("d7.checkin.date", status.checkinDate)
             if let fact = status.fact {
                 LabeledContent("d7.checkin.checkedAt") { Text(Date(timeIntervalSince1970: Double(fact.checkedAt) / 1000), style: .time) }
             }
@@ -133,9 +132,7 @@ import SwiftUI
         }
         Section {
             if status.history.isEmpty {
-                Label("d7.checkin.history.empty", systemImage: "calendar")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                ContentUnavailableView("d7.checkin.history.empty", systemImage: "calendar")
             }
             ForEach(status.history) { day in historyRow(day) }
         } header: { Text("d7.checkin.history") }
@@ -150,11 +147,12 @@ import SwiftUI
         } label: {
             Label {
                 Text(verbatim: shown(day.checkinDate))
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(shown(day.checkinDate), locale: locale))
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: day.kind == "MAKEUP" ? "calendar.badge.plus" : "checkmark.seal")
-                    .foregroundStyle(day.kind == "MAKEUP" ? Color.orange : Color.green)
+                    .foregroundStyle(day.kind == "MAKEUP" ? CYColor.warningText : CYColor.successText)
             }
         }
         .accessibilityElement(children: .combine)
@@ -162,10 +160,8 @@ import SwiftUI
     @ViewBuilder private var notice: some View {
         switch flow.phase {
         case .reading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("d7.channelActivity.loading"))
+            CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                .listRowBackground(Color.clear)
         case .submitting:
             ProgressView("d7.checkin.submitting")
                 .frame(maxWidth: .infinity)
@@ -183,6 +179,12 @@ import SwiftUI
     private func shown(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "—" : trimmed
+    }
+    /// A date row; an empty date shows "—" and is spoken "Unknown" / "未知", not "dash".
+    private func dateRow(_ key: LocalizedStringKey, _ raw: String) -> some View {
+        let value: String = shown(raw)
+        return LabeledContent(key, value: value)
+            .accessibilityValue(PageTemplateVoiceOver.spoken(value, locale: locale))
     }
     private func run(_ action: @escaping NativeChannelActivityScreenWork) { operation.start(current: { available && flow.isCurrent }, work: action) }
     private func refreshSettled() async { if flow.isCurrent, flow.pending == nil, flow.phase != .redacted, flow.phase != .persistenceFailed { await flow.refresh() } }
@@ -205,21 +207,30 @@ import SwiftUI
             if !available { Section { ContentUnavailableView("d7.checkinRank.unavailable", systemImage: "list.number") } }
             else {
                 if busy {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("d7.channelActivity.loading"))
+                    CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                        .listRowBackground(Color.clear)
                 }
-                if failed { Section { ContentUnavailableView("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle") } }
+                if failed {
+                    // mp-states r3: MP cy-error load-failure (加载失败 · 重新加载): one state with its own retry.
+                    Section {
+                        ContentUnavailableView {
+                            Label("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle")
+                        } actions: { CYStateActions {
+                            Button("d7.channelActivity.retry") { Task { await load(10) } }
+                                .buttonStyle(.bordered)
+                                .disabled(busy)
+                                .accessibilityIdentifier("checkinRank.retry")
+                        } }
+                    }
+                    .accessibilityIdentifier("checkinRank.failed")
+                }
                 if let page {
                     Section { row(page.me) } header: { Text("d7.checkinRank.me") }
                     if page.othersVisible {
                         Section {
                             ForEach(page.list) { row($0) }
                             if page.list.isEmpty {
-                                Label("d7.checkin.history.empty", systemImage: "person.2")
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                ContentUnavailableView("d7.checkin.history.empty", systemImage: "person.2")
                             }
                             if page.hasMore {
                                 Button("d7.checkinRank.showTop50") { Task { await load(50) } }
@@ -228,15 +239,18 @@ import SwiftUI
                         } header: { Text("d7.checkinRank.top \(page.limit)") }
                     }
                 }
-                Section {
-                    Button("d7.channelActivity.refresh") { Task { await load(10) } }
-                        .disabled(busy)
+                if !failed {
+                    Section {
+                        Button("d7.channelActivity.refresh") { Task { await load(10) } }
+                            .disabled(busy)
+                    }
                 }
             }
         }
         .nativeChannelScreen()
         .listStyle(.insetGrouped)
         .navigationTitle(Text("d7.checkinRank.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .task(id: available) { if available { active = true; await load(10) } else { stop() } }
         .onChange(of: current()) { _, valid in if !valid { stop() } }
@@ -247,6 +261,7 @@ import SwiftUI
         let days = Text("d7.checkinRank.days \(row.days)").foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         return HStack(alignment: .center, spacing: 12) {
             Text(verbatim: row.rank.map { String($0) } ?? "—")
+                .accessibilityLabel(row.rank.map { Text(verbatim: String($0)) } ?? Text("growth.unknownValue"))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .frame(minWidth: 28, alignment: .leading)
@@ -273,7 +288,7 @@ import SwiftUI
         if row.memberId == service.actorID { Text("d7.checkinRank.me") }
         else if let nickname = row.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nickname.isEmpty { Text(verbatim: nickname) }
         else if row.nickname == nil { Text("d7.checkinRank.member") }
-        else { Text(verbatim: "—") }
+        else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
     }
     private func load(_ limit: Int) async {
         guard active, available, !busy else { return }; generation &+= 1; let run = generation; busy = true; page = nil; failed = false
@@ -291,7 +306,7 @@ private struct CheckinAvatar: View {
     var body: some View {
         Group {
             if let avatar, let url = URL(string: avatar), url.scheme?.lowercased() == "https" {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { placeholder }
                 }
@@ -304,10 +319,10 @@ private struct CheckinAvatar: View {
         .accessibilityHidden(true)
     }
     private var placeholder: some View {
-        Image(systemName: "person.crop.circle.fill")
+        // One avatar fallback app-wide: the MP default face `/images/d_profile.png` (as `MPAvatar`).
+        MPAsset.AvatarDefault.dProfile
             .resizable()
-            .scaledToFit()
-            .foregroundStyle(.secondary)
+            .scaledToFill()
             .accessibilityHidden(true)
     }
 }

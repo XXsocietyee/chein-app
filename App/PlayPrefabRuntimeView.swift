@@ -28,6 +28,13 @@ import SwiftUI
                 if model.phase == "unknown" { Text("playx.unknown.body"); Button("playx.reconcile") { Task { await model.load() } } }
                 if !model.canCapture { Text("playx.device.disabled") }
             }
+            if !loaded, model.phase == "idle" || model.phase == "loading" {
+                Section {
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .accessibilityIdentifier("playx.prefab.loading")
+                        .listRowBackground(Color.clear)
+                }
+            }
             if loaded {
                 Section {
                     Text(LocalizedStringKey("templateAuthor.prefab.scene." + scene.story.scene.rawValue)).cyText(.sheetTitle)
@@ -47,7 +54,7 @@ import SwiftUI
                 if let check = scene.check {
                     Section("playx.prefab.check") {
                         LabeledContent("playx.prefab.dice") { Text(verbatim: check.dice.map(String.init).joined(separator: " + ")) }
-                        LabeledContent("playx.prefab.score") { Text(verbatim: "\(check.score) / \(check.dc)") }
+                        LabeledContent("playx.prefab.score") { Text(verbatim: "\(check.score) / \(check.dc)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(check.score)) \(Int(check.dc))")) }
                         Text(LocalizedStringKey(check.ok ? "playx.prefab.check.success" : "playx.prefab.check.failure"))
                         CYPillButton("playx.prefab.continue") { scene.closeCheck(); save() }.listRowBackground(Color.clear)
                     }
@@ -103,7 +110,7 @@ import SwiftUI
             if scene.bootDone { CYPillButton("playx.prefab.continue") { act { try scene.next() } }.listRowBackground(Color.clear) }
         case .walk:
             Text("playx.prefab.walk.local")
-            ProgressView(value: Double(scene.story.walkProgress), total: 100)
+            ProgressView(value: Double(scene.story.walkProgress), total: 100).accessibilityLabel(Text("playx.prefab.walk.progress"))
             if scene.waitingForRoute {
                 choice("playx.prefab.route.direct") { try scene.chooseRoute(0, now: now) }
                 choice("playx.prefab.route.detour") { try scene.chooseRoute(1, now: now) }

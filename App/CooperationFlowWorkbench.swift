@@ -42,7 +42,8 @@ import SwiftUI
                 link("coopflow.pool", resource: .pool)
                 link("coopflow.applications", resource: .applications)
                 link("coopflow.receivedApplications", resource: .receivedApplications)
-                link("coopflow.registrations", resource: .registrations)
+                // MP coop/list/index.js:541: the merchant operating view reads the store owner's candidates.
+                link("coopflow.registrations", resource: operationScope == "MERCHANT" ? .merchantRegistrations : .registrations)
                 link("coopflow.complaints", resource: .complaintTopics)
             }
         }.navigationTitle("coopflow.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("coopflow.workbench")
@@ -109,14 +110,14 @@ struct CoopFlowSafetyNotice: View {
                     .accessibilityIdentifier("coopflow.withdrawal.support")
             }
             if reader.session == nil { Text("cooperation.login") }
-            else if loadedSession != reader.session { CYSkeleton(variant: .row).accessibilityLabel(Text("cooperation.loading")) }
+            else if loadedSession != reader.session { CYSkeleton(variant: .row, label: "cooperation.loading") }
             else if let issue {
                 Text(issue).accessibilityIdentifier("coopflow.issue")
                 CYPillButton("cooperation.refresh", style: .secondary, fullWidth: false) { refresh = UUID() }
             } else if let value {
                 content(value)
                 Section { CoopFlowSafetyNotice() }
-            } else { CYSkeleton(variant: .row).accessibilityLabel(Text("cooperation.loading")) }
+            } else { CYSkeleton(variant: .row, label: "cooperation.loading") }
         }
         .cyGroupedSurface()
         .navigationTitle(LocalizedStringKey(title)).navigationBarTitleDisplayMode(.inline)
@@ -173,7 +174,7 @@ struct CoopFlowSafetyNotice: View {
             rows(value["received"].rows ?? [], section: "cooperation.received", direction: .received)
             rows(value["sent"].rows ?? [], section: "cooperation.sent", direction: .sent)
         case .pool: rows(value["rows"].rows ?? [], section: title)
-        case .registrations: rows(value["rows"].rows ?? [], section: title)
+        case .registrations, .merchantRegistrations: rows(value["rows"].rows ?? [], section: title)
         default:
             if let list = value.rows { rows(list, section: title) }
             else { CoopFlowFields(value: value, keys: ["paymentStatus", "fulfillmentRate", "violationCount", "reviewCount", "avgRating"]) }
@@ -271,10 +272,9 @@ struct CoopFlowSafetyNotice: View {
                         CoopPoolApplicationEntry(reader: reader, topicID: id, sourcePool: { value }, sourceSession: { loadedSession },
                             sourceGeneration: { generation }, sourceIsCurrent: { resource == .pool && issue == nil && loadedSession == reader.session }, model: poolApplication, owner: poolApplicationOwner)
                     }
-                    if row["state"].text == "applied" { preview(.withdraw(topicID: id), label: "coopflow.withdraw") }
                 }
             case .applications:
-                if row["status"].integer == 0, let id = row["topicId"].integer { preview(.withdraw(topicID: id), label: "coopflow.withdraw") }
+                if row["status"].integer == 0, let id = row["topicId"].integer, let club = row["clubId"].integer, club > 0 { preview(.withdraw(topicID: id, clubID: club), label: "coopflow.withdraw") }
             case .receivedApplications:
                 if loadedSession == reader.session,
                    let context = CoopFlowInvitationContext(receivedApplication: row, session: loadedSession) {
@@ -282,10 +282,12 @@ struct CoopFlowSafetyNotice: View {
                         .accessibilityIdentifier("coopflow.invite.reply")
                 }
                 if row["status"].integer == 0, let id = row["applyId"].integer { preview(.decline(applyID: id, scope: row["scope"].text), label: "coopflow.decline") }
-            case .registrations:
+            case .registrations, .merchantRegistrations:
+                // Confirm/reject resolve the same publisher as the read (MP sends `scope` on both).
+                let scope: String? = resource == .merchantRegistrations ? "MERCHANT" : nil
                 if row["auditStatus"].integer == 0, let id = row["id"].integer {
-                    preview(.confirm(registrationID: id, scope: nil), label: "coopflow.confirmCandidate")
-                    preview(.reject(registrationID: id, scope: nil), label: "coopflow.rejectCandidate")
+                    preview(.confirm(registrationID: id, scope: scope), label: "coopflow.confirmCandidate")
+                    preview(.reject(registrationID: id, scope: scope), label: "coopflow.rejectCandidate")
                 }
             case .complaintTopics:
                 if let topic = row["topicId"].integer { NavigationLink("coopflow.complaint.prepare") { CoopFlowReasonEditor(topicID: topic) } }
@@ -331,7 +333,7 @@ struct CoopFlowFields: View {
                 CoopFlowFields(value: row.record, keys: ["topicName", "topicId", "payeeType", "totalSales", "verifiedSales", "platformAmount", "merchantTotal", "merchantPaid", "shareMode", "shareRate", "fixedFee", "verifiedHeads", "createTime", "settleTime", "payableTime", "payoutTime", "merchantPayableTime", "merchantPayoutTime", "updateTime"])
                 Section { CoopFlowSafetyNotice() }
             } else if failed { Text("coopflow.read.failed") }
-            else { CYSkeleton(variant: .detail).accessibilityLabel(Text("cooperation.loading")) }
+            else { CYSkeleton(variant: .detail, label: "cooperation.loading") }
         }.navigationTitle("coopflow.settlement.detail").navigationBarTitleDisplayMode(.inline)
             .task(id: "\(reader.session?.accountID ?? 0):\(reader.session?.epoch ?? 0)") {
                 row = nil; scope = nil; failed = false
@@ -352,7 +354,10 @@ struct CoopInviteCardLabel: View {
     let direction: CooperationDirection?
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
-    @ScaledMetric(relativeTo: .body) private var thumb: CGFloat = 56
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var scaledThumb: CGFloat = 56
+    /// a11y-dt: cover capped at 96 pt so the topic keeps the row width at AX5.
+    private var thumb: CGFloat { min(scaledThumb, 96) }
 
     private var title: String {
         row["topicName"].text ?? row["name"].text ?? row["clubName"].text ?? row["merchantName"].text
@@ -362,6 +367,11 @@ struct CoopInviteCardLabel: View {
     private var statusKey: String? {
         guard let status = row["status"].integer, (0...5).contains(status) else { return nil }
         return "cooperation.invite.status.\(status)"
+    }
+
+    /// a11y-dt: partner · status on one line; stacked (no separator) at accessibility sizes.
+    private var metaLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
     }
 
     var body: some View {
@@ -376,9 +386,9 @@ struct CoopInviteCardLabel: View {
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) {
-                    if let partner, partner != title { Text(verbatim: partner).lineLimit(1) }
-                    if partner != nil, partner != title, statusKey != nil { Text(verbatim: "·").accessibilityHidden(true) }
+                metaLayout {
+                    if let partner, partner != title { Text(verbatim: partner).lineLimit(typeSize.isAccessibilitySize ? 2 : 1) }
+                    if partner != nil, partner != title, statusKey != nil, !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
                     if let statusKey { Text(LocalizedStringKey(statusKey)) }
                 }
                 .font(.footnote)

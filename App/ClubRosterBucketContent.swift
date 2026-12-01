@@ -37,14 +37,14 @@ import SwiftUI
             }
             Picker("club.gov.filter", selection: $selected) {
                 ForEach(ClubRosterBucket.allCases, id: \.self) { bucket in Text(LocalizedStringKey(bucket.localizationKey)).tag(bucket) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("club.roster.filter")
+            }.cyAdaptiveSegmented().accessibilityIdentifier("club.roster.filter")
             // Mini CU-C-73: the operable window is stated in place only while corrections are closed.
             if roster.correctionOperable == false {
                 Group {
                     if let range = ClubOpsEventClock.correctionRange(start: roster.correctionStart, end: roster.correctionEnd, locale: locale) {
                         Text("clubOpsEvent.roster.window \(range)", tableName: "ClubOpsEvent")
                     } else { Text("clubOpsEvent.roster.windowGeneric", tableName: "ClubOpsEvent") }
-                }.font(.subheadline).foregroundStyle(.orange).accessibilityIdentifier("club.roster.windowClosed")
+                }.font(.subheadline).foregroundStyle(CYColor.warningText).accessibilityIdentifier("club.roster.windowClosed")
             }
         }
         Section(LocalizedStringKey(selected.localizationKey)) {
@@ -52,12 +52,12 @@ import SwiftUI
             ForEach(roster.members(in: selected)) { member in
                 VStack(alignment: .leading, spacing: 8) {
                     if let name = member.nickname { Text(verbatim: name).cyText(.cardTitle) } else { Text("club.roster.unnamed").cyText(.cardTitle) }
-                    Text("club.memberNumber \(member.id)").cyText(.meta).foregroundStyle(.secondary)
-                    if let phone = member.phone, let url = URL(string: "tel:\(phone)") {
+                    Text("club.memberNumber \(member.id.description)").cyText(.meta).foregroundStyle(.secondary)
+                    if let phone = member.phone, let url = PhoneDialLink.url(phone) {
                         Link(destination: url) { Text(verbatim: phone) }
                             .accessibilityIdentifier("club.roster.call.\(member.id)")
                     }
-                    if let state = member.waitlistState { Text(verbatim: state) }
+                    if let state = member.waitlistState { ClubRosterWaitlistLabel.text(state) }
                     if let route = roster.correctionRoute(memberID: member.id, bucket: selected, context: context,
                                                           snapshotGeneration: snapshotGeneration, namespace: namespace) {
                         Button { openCorrection(route) } label: { correctionLabel(route.arrived) }

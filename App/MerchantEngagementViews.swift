@@ -29,6 +29,11 @@ import SwiftUI
                 if reader.isSyntheticEnabled { Text("merchant.engagement.synthetic").cyText(.caption).foregroundStyle(CYColor.textSecondary) }
                 if let name = model.access?.identity?.name { Text(name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
                 if let issue = model.issue { Text(LocalizedStringKey(issue)).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                // MP customer/index.js:784: a failed 存为分群 is titled 保存分群失败 above the reason.
+                if state.failure != nil, case .saveSegment? = state.lastConfirmedCommand {
+                    Text("merchant.engagement.segmentSaveFailed").cyText(.body).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("merchant.engagement.segmentSaveFailed")
+                }
                 if let failure = state.failure { Text(LocalizedStringKey(failure.key)).cyText(.meta).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("merchant.engagement.error") }
                 if state.locked { Text("merchant.business.unknownResult").cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchant.engagement.locked") }
                 if model.loading || state.busy { CYSkeleton(variant: .row) }
@@ -87,7 +92,8 @@ import SwiftUI
                         if let message = ticket.task.errorMessage { Text(message) }
                         if ticket.canDownload, let selectedScope = state.exportScope, let merchantID = state.exportMerchantID { Button("merchant.engagement.reviewDownload") { Task { await model.prepare(.downloadExport(ticket, scope: selectedScope, merchantID: merchantID)) } } }
                         else if ticket.task.isDownloadable { Text("merchant.engagement.tokenLost").foregroundStyle(.secondary) }
-                        Button("merchant.engagement.refreshExport") { Task { await state.refreshExport(); model.objectWillChange.send() } }
+                        if model.exportStillRunning, ticket.task.isRunning { Text("merchant.engagement.exportStillRunning").foregroundStyle(.secondary) }
+                        Button("merchant.engagement.refreshExport") { Task { await state.refreshExport(); model.restartExportPolling(); model.objectWillChange.send() } }
                     }
                 }
             }
@@ -128,7 +134,7 @@ import SwiftUI
             model.invalidate(); await model.load()
             if let command = pending, !Task.isCancelled { pending = nil; await model.prepare(command) }
         }
-        .task(id: state.exportTicket?.task.isRunning == true ? state.exportTicket?.task.id : nil) { await model.pollExportsWhileVisible() }
+        .task(id: state.exportTicket?.task.isRunning == true ? "\(state.exportTicket?.task.id ?? 0)-\(model.exportPollEpoch)" : nil) { await model.pollExportsWhileVisible() }
         .onChange(of: reader.scope) { _, _ in pending = nil; editor = nil; model.invalidate() }
         .onDisappear { model.cancel(); model.clearReceipt() }
         .cySheet(item: $editor, onDismiss: { if let command = pending { pending = nil; Task { await model.prepare(command) } } }) { context in
@@ -223,6 +229,7 @@ struct MerchantCampaignTaskFields: View {
                     MerchantEngagementStatus(value: recipient.source.mbText("status"))
                     if let reason = recipient.source.mbText("failureMessage") { Text(reason).font(.footnote) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }

@@ -66,9 +66,12 @@ public struct RoamPlace: Decodable, Equatable, Identifiable {
     public let couponTemplateId: Int?
     public let found: Bool?
     public let pendingRedeem: Bool?
+    /// ROAM-r11-3: 1 普通 / 2 精选 / 3 官方合作 / 4 主题路线. Missing or malformed stays nil (drawn as 普通).
+    /// MP pages/roam/node-level-style.js:31-34 (`getNodeLevelStyle` rounds and clamps to 1…4).
+    public let nodeLevel: Int?
     public var readStatus: RoamPlaceReadStatus { .init(found: found, pendingRedeem: pendingRedeem) }
     public var isSupported: Bool { id > 0 && (type == 1 || type == 2) }
-    enum CodingKeys: String, CodingKey { case id, name, lat, lng, type, radiusM, address, description, xp, couponTemplateId, found, pendingRedeem, tags, coverImg }
+    enum CodingKeys: String, CodingKey { case id, name, lat, lng, type, radiusM, address, description, xp, couponTemplateId, found, pendingRedeem, tags, coverImg, nodeLevel }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
@@ -88,6 +91,11 @@ public struct RoamPlace: Decodable, Equatable, Identifiable {
         // A malformed optional fact stays unknown without inventing a negative.
         found = try? c.decode(Bool.self, forKey: .found)
         pendingRedeem = try? c.decode(Bool.self, forKey: .pendingRedeem)
+        if let level = try? c.decode(Double.self, forKey: .nodeLevel), level.isFinite {
+            nodeLevel = max(1, min(4, Int(level.rounded())))
+        } else {
+            nodeLevel = nil
+        }
     }
 }
 
@@ -100,7 +108,14 @@ public struct RoamRouteNode: Decodable, Equatable, Identifiable {
     public let nodeId: Int?
     public let address: String?
     public let distance: Double?
-    enum CodingKeys: String, CodingKey { case id, addressName, latitude, longitude, topicId, nodeId, address, distance }
+    /// MP `productType` of the attached topic: 1 城市定向 / 2 自由探索. Missing or malformed stays nil.
+    public let productType: Int?
+    /// MP `n.picUrl` (pages/roam/index.js:1401): the shop photo; the photo pin only uses a real photo, never a placeholder.
+    public let picUrl: String?
+    /// MP `matchPlaces` ②③. NearbyNodeVO sends these; a missing or malformed value stays nil and is never invented on device.
+    public let namePinyin: String?
+    public let nameInitials: String?
+    enum CodingKeys: String, CodingKey { case id, addressName, latitude, longitude, topicId, nodeId, address, distance, productType, picUrl, namePinyin, nameInitials }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
@@ -110,6 +125,22 @@ public struct RoamRouteNode: Decodable, Equatable, Identifiable {
         nodeId = try c.decodeIfPresent(Int.self, forKey: .nodeId)
         address = try c.roamText(.address)
         distance = try c.decodeIfPresent(Double.self, forKey: .distance)
+        picUrl = (try? c.roamText(.picUrl)) ?? nil
+        namePinyin = try? c.roamText(.namePinyin)
+        nameInitials = try? c.roamText(.nameInitials)
+        if let value = try? c.decode(Int.self, forKey: .productType) {
+            productType = value
+        } else if let raw = try? c.decode(String.self, forKey: .productType), let value = Int(raw.trimmingCharacters(in: .whitespaces)) {
+            productType = value
+        } else {
+            productType = nil
+        }
+    }
+    /// MP `_fetchNearbyMerchants` (pages/roam/index.js:1394): a shop attached to a topic stays on the
+    /// live merchant layer only when that topic is 自由探索 (`productType == 2`); 城市定向 topic shops are dropped.
+    public var isLiveMerchantLayerShop: Bool {
+        guard let topicId, topicId != 0 else { return true }
+        return productType == 2
     }
 }
 
@@ -220,6 +251,19 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
     public let quizOptions: [RoamNodeQuizOption]
     public let badgeCode: String?
     public let photoRequireDesc: String?
+    /// ROAM-r11-8: cited quotes (`quotesJson`) and the photo credit (`photoCredit` / `photo_credit` / `credit`),
+    /// raw. MP subpackageRoam/nearby/index.js:956-957; parsing in utils/map-layers.js `poiQuotes`, roam-place-map.js `credit`.
+    public let quotesJSON: String?
+    public let photoCreditRaw: String?
+    /// MP roam-place-card `ratingText(averageRating, ratingCount)`: shown only when the average is > 0 and the count,
+    /// when present, is > 0. Lenient: a missing or odd value is nil, never a decode failure.
+    public let averageRating: Double?
+    public let ratingCount: Int?
+    public var ratingText: String? {
+        guard let averageRating, averageRating.isFinite, averageRating > 0 else { return nil }
+        if let ratingCount, ratingCount <= 0 { return nil }
+        return String(format: "%.1f", averageRating)
+    }
     public var isPublished: Bool { status == 1 }
     /// MP: quiz = validationMethod === 3 && options.length > 0.
     public var isQuiz: Bool { validationMethod == 3 && !quizOptions.isEmpty }
@@ -227,6 +271,8 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
         case poiId, name, description, lat, lng, radiusM, nodeLevel, tags, status, merchantId
         case merchantName, merchantAddress, templateTitle, validationMethod, completed, favorited, canInteract, needRedeem, couponId
         case photoRequired, questionName, questionA, questionB, questionC, questionD, badgeCode, photoRequireDesc
+        case quotesJson, photoCredit, photo_credit, credit
+        case averageRating, ratingCount
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -255,6 +301,11 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
         quizOptions = options
         badgeCode = ((try? c.roamText(.badgeCode)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         photoRequireDesc = ((try? c.roamText(.photoRequireDesc)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
+        quotesJSON = (try? c.roamText(.quotesJson)) ?? nil
+        photoCreditRaw = [CodingKeys.photoCredit, .photo_credit, .credit].lazy
+            .compactMap { ((try? c.roamText($0)) ?? nil).flatMap { $0.isEmpty ? nil : $0 } }.first
+        averageRating = (try? c.decodeIfPresent(Double.self, forKey: .averageRating)) ?? nil
+        ratingCount = c.roamInteger(.ratingCount)
     }
 }
 
@@ -272,7 +323,8 @@ public struct RoamExploreDay: Decodable, Equatable, Identifiable {
     public let subtitle: String
     public let meetingPoint: String
     public let distanceM: Int?
-    public var isDisplayable: Bool { id > 0 && !title.isEmpty }
+    /// MP `_attachExploreDayCandidate` keeps any positive activity id; an empty title reads 看看自由探索 (wxml:985).
+    public var isDisplayable: Bool { id > 0 }
     enum CodingKeys: String, CodingKey { case activityId, title, subtitle, meetingPoint, distanceM }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

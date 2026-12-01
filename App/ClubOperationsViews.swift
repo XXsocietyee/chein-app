@@ -10,6 +10,25 @@ extension EnvironmentValues {
     }
 }
 
+/// CLB-r11-edit-01 (MP edit/index.js:23-30 onDissolved): the edit page's pop, called by the dissolve form 0.5 s after
+/// the acknowledged dissolve. Nil outside the edit page.
+struct ClubDissolvedReturn {
+    let leave: @MainActor () -> Void
+    /// mp-club r3 pass 10 (MP utils/danger-actions.js `club.dissolve` title 解散「name」？): the club name for the confirm.
+    var clubName: String? = nil
+    /// mp-club r3 pass 17 (MP danger-actions `club.dissolve.alt`): 改为转让主理人 inside the dissolve confirm opens 成员治理.
+    var transferInstead: (() -> Void)? = nil
+}
+private struct ClubDissolvedReturnKey: EnvironmentKey {
+    static let defaultValue: ClubDissolvedReturn? = nil
+}
+extension EnvironmentValues {
+    var clubDissolvedReturn: ClubDissolvedReturn? {
+        get { self[ClubDissolvedReturnKey.self] }
+        set { self[ClubDissolvedReturnKey.self] = newValue }
+    }
+}
+
 /// Session host owns access/coordinator and passes a published identity. This additive
 /// entry can be mounted on ClubHome (.create) and ClubDetail (.club(id)).
 struct ClubOperationsEntryButton: View {
@@ -27,6 +46,22 @@ struct ClubOperationsEntryButton: View {
     @State private var pendingReturn: ClubProfileConfirmedReturn?
     @State private var pendingWelcomeReturn: ClubWelcomeNoteConfirmedReturn?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var entryTypeSize
+    @Environment(\.rootSignIn) private var rootSignIn
+    /// mp-states r3 (MP create wxml:20 · 登录): the root sign-in sheet cannot open over this sheet, so 登录 inside it
+    /// closes the create / manage sheet first and opens the sign-in sheet once it is gone.
+    private var sheetSignIn: RootSignIn {
+        guard rootSignIn.isAvailable else { return rootSignIn }
+        let signIn = rootSignIn
+        let close = $visit
+        return RootSignIn { resume in
+            close.wrappedValue = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                signIn(then: resume)
+            }
+        }
+    }
     var body: some View {
         Button {
             guard visit == nil else { return }
@@ -35,7 +70,7 @@ struct ClubOperationsEntryButton: View {
         } label: {
             Label(target == .create ? "club.ops.create" : "club.ops.manage", systemImage: target == .create ? "plus.circle" : "slider.horizontal.3")
                 .labelStyle(.titleAndIcon)
-                .lineLimit(1)
+                .lineLimit(entryTypeSize.isAccessibilitySize ? nil : 1)
         }
             .accessibilityIdentifier("club.ops." + (target == .create ? "openCreate" : "openManage"))
             .cySheet(item: $visit, onDismiss: {
@@ -63,6 +98,7 @@ struct ClubOperationsEntryButton: View {
                             pendingWelcomeReturn = result
                         })
                 }.id(opened.id)
+                .environment(\.rootSignIn, sheetSignIn)
             }.cySheet(detents: [.large])
             }
             .onChange(of: identity) { _, _ in visit?.retire(); lastVisit?.retire(); pendingReturn = nil; pendingWelcomeReturn = nil; visit = nil }
@@ -82,6 +118,7 @@ struct ClubOperationsWorkspaceView: View {
     var onEnterClubManagement: ((ClubCreateToManageDestination) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @StateObject private var profileChoice = ClubProfileChoiceController()
@@ -91,6 +128,7 @@ struct ClubOperationsWorkspaceView: View {
     @StateObject private var createStepBar = ClubCreateStepBar()
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshot: ClubOperationsSnapshot?
+    @State private var transferInsteadShown = false
     @State private var draft = ClubOperationsDraft()
     @State private var baseline = ClubOperationsDraft()
     @State private var state: ClubOperationsState = .idle
@@ -180,16 +218,28 @@ struct ClubOperationsWorkspaceView: View {
             enteredManageDestination: enteredManageDestination
         )
     }
+    /// CLB-r9-create-02: the create check answered and this account is not a host (MP redirects to apply).
+    private var hostAutoOpenActive: Bool {
+        guard target == .create, !loading, let value = snapshot, !value.canCreate, value.accountRole != "club", hostApplication != nil else { return false }
+        return ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access),
+                                             snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication
+    }
     var body: some View {
         Form {
             // CLB-r9-create-01 (MP create wxml:12-15): the create check reads 正在确认创建资格 while it runs.
             if loading {
-                if target == .create {
+                if target == .create, snapshot == nil {
+                    // mp-club r3 pass 100 (P42): the first create check is the shared skeleton with the same words.
+                    CYSkeleton(variant: .formSection, label: "club.ops.create.checking")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
+                } else if target == .create {
                     ProgressView { Text("club.ops.create.checking") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("club.ops.loading")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 } else {
-                    ProgressView().accessibilityIdentifier("club.ops.loading")
+                    // mp-states r3 (MP scene-club-edit wxml:3): the edit read shows 正在读取俱乐部资料 in words.
+                    CYSkeleton(variant: .formSection, label: "club.ops.edit.loading")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 }
             }
             // CLB-create-03 (MP create wxml:16-28): guest → 登录; a failed check → 重新检查.
@@ -197,34 +247,69 @@ struct ClubOperationsWorkspaceView: View {
                 // Round 4 copy (MP create wxml:20): the create page says 登录后创建俱乐部.
                 ContentUnavailableView {
                     Label(LocalizedStringKey(target == .create ? "club.ops.create.signedOut" : "club.ops.signedOut"), systemImage: "person.crop.circle")
-                } actions: {
-                    if rootTabSwitch.isAvailable {
-                        Button { dismiss(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
+                } actions: { CYStateActions {
+                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismiss(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }
+                } }.listRowBackground(Color.clear)
             }
             else if !access.isConfigured { Text("club.ops.unavailable") }
             if target != .create, errorKey == "club.ops.error.forbidden" {
                 // CLB-edit-07 (MP scene-club-edit wxml:5): a dedicated 暂无编辑权限 state with 返回俱乐部.
                 ContentUnavailableView {
                     Label { Text("club.ops.edit.noPermission").accessibilityIdentifier("club.ops.error") } icon: { Image(systemName: "lock") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("club.ops.edit.backToClub") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.ops.edit.backToClub")
-                }
+                } }.listRowBackground(Color.clear)
+            } else if let errorKey, target == .create, snapshot == nil {
+                // Round 4 copy (MP create wxml:16-18): a failed create check is 创建资格未确认 + the reason + 重新检查.
+                // CLB-r10-nat-create-04: shown as a `ContentUnavailableView`.
+                ContentUnavailableView {
+                    Label("club.ops.create.checkFailed", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error")
+                } actions: { CYStateActions {
+                    // MP create wxml:18: primary 重新检查, secondary 返回上一页.
+                    if !loading, identity != nil {
+                        Button("club.ops.recheck") { Task { await load() } }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("club.ops.recheck")
+                    }
+                    Button("team.page.goBack") { dismiss() }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("clubCreate.checkFailed.back")
+                } }.listRowBackground(Color.clear)
+            } else if let errorKey, target != .create, snapshot == nil, errorKey == "club.ops.readFailed" {
+                // mp-states r3 (MP scene-club-edit wxml:6): a failed edit read is one 编辑资料没能打开 state,
+                // the server sentence (or the local fallback) as its description and 重新加载 inside.
+                ContentUnavailableView {
+                    Label("club.ops.edit.loadFailed", systemImage: "exclamationmark.triangle")
+                } description: {
+                    if let serverMessage { Text(verbatim: serverMessage).accessibilityIdentifier("club.ops.error") }
+                    else { Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error") }
+                } actions: { CYStateActions {
+                    if !loading, identity != nil {
+                        Button("club.ops.edit.reload") { Task { await load() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("club.ops.recheck")
+                    }
+                } }.listRowBackground(Color.clear)
             } else if let errorKey {
-                // Round 4 copy (MP create wxml:17): a failed create check is titled 创建资格未确认 above the reason.
-                if target == .create, snapshot == nil { Text("club.ops.create.checkFailed").cyText(.cardTitle).accessibilityAddTraits(.isHeader) }
                 Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error")
                 if !loading, identity != nil {
                     Button("club.ops.recheck") { Task { await load() } }
                         .accessibilityIdentifier("club.ops.recheck")
                 }
             }
-            if let serverMessage { Text(verbatim: serverMessage).textSelection(.enabled) }
+            if let serverMessage, !(target != .create && snapshot == nil && errorKey == "club.ops.readFailed") {
+                Text(verbatim: serverMessage).textSelection(.enabled)
+            }
             if let snapshot, !(target == .create && isCreateOutcomeUnknown) { content(snapshot) }
             if target == .create, case .outcomeUnknown = state, !loading, scenePhase == .active, let identity, access.identity == identity, access.isConfigured, case .outcomeUnknown = coordinator.state(target: .create), case .received = coordinator.readback(target: .create) {
                 let page = ClubCreatePageModel.interpret(signedIn: true, configured: true, loading: false, gate: ClubCreationGate(access: access), snapshot: nil, readback: coordinator.readback(target: .create), onPlayerFirstEntry: false)
@@ -269,6 +354,7 @@ struct ClubOperationsWorkspaceView: View {
             }
         }
         .interactiveDismissDisabled(dirty || state.locksForm)
+        .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
         .confirmationDialog("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
                 Button("club.ops.discard", role: .destructive) { dismiss() }
@@ -303,7 +389,7 @@ struct ClubOperationsWorkspaceView: View {
         .onChange(of: artworkRevision) { _, _ in profileMedia.retire() }
         .onChange(of: identity) { _, _ in profileMedia.retire() }
         .onChange(of: profileChoiceContext) { _, _ in profileChoice.close() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { _ = preserveDraftBeforeLeaving(); if draftVisit.enabled { draftVisit.retire(); profileDraft.retire(); snapshot = nil }; profileChoice.close(); profileMedia.retire() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { _ = preserveDraftBeforeLeaving(); if draftVisit.enabled { draftVisit.retire(); profileDraft.retire(); snapshot = nil; loading = false }; profileChoice.close(); profileMedia.retire() } }
         .onChange(of: draftObservation) { _, _ in
             guard profileDraftEnabled, draftVisit.matches(target: target, identity: identity, access: access),
                   screenIdentity == identity, access.identity == identity else { return }
@@ -341,39 +427,9 @@ struct ClubOperationsWorkspaceView: View {
         scenePhase == .active && screenIdentity == identity && !loading && !state.locksForm && !profileDraftBlocked && review == nil &&
             expected.matches(target: target, identity: identity, access: access, profile: snapshot?.profile, sourceRevision: artworkRevision)
     }
-    /// No cover uploaded: one calm identity card (mark, name, city, role) instead of a half-empty photo card.
-    private func clubIdentityHero(_ club: ClubRecord) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: club.name).font(.headline)
-                if let city = club.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(verbatim: city).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Label(LocalizedStringKey(club.isOwner ? "club.ops.owner" : "club.ops.administrator"), systemImage: club.isOwner ? "crown" : "person.badge.key")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            Image(systemName: "person.3.fill")  // CLB-edit-06
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-    }
     @ViewBuilder private func content(_ value: ClubOperationsSnapshot) -> some View {
-        if let profile = value.profile {
-            Section {
-                if QuestifyCardArtwork.safeURL(profile.club.cover) == nil {
-                    clubIdentityHero(profile.club)
-                } else {
-                QuestifyImageEntityCard(imageSource: profile.club.cover, title: profile.club.name, subtitle: profile.club.city, fallbackSymbol: "person.3.fill", minimumHeight: 230,
-                    progressiveBlur: .cover, artworkIdentity: identity != nil && screenIdentity == identity && access.identity == identity && access.isConfigured && !loading
-                        ? .init(owner: ownerID.uuidString + ":" + String(identity?.accountID ?? 0) + ":" + String(identity?.epoch ?? 0), content: "club:\(profile.club.id)", version: artworkRevision.uuidString) : nil) {
-                    Text(profile.club.isOwner ? "club.ops.owner" : "club.ops.administrator")
-                }.questifyCardListRow()
-                }
-            }
-        }
+        // mp-club r3 pass 18 (OWNER RULE): the MP edit page (scene-club-edit wxml) has no club head; the page title is
+        // 编辑资料 and the form starts at 俱乐部形象 (头像 / 封面), so the cover · name · city · role row is gone.
         if target == .create && !value.canCreate {
             // Mini-program club/create no-permission and limit states.
             Section {
@@ -399,6 +455,9 @@ struct ClubOperationsWorkspaceView: View {
                 if value.accountRole != "club", let hostApplication {
                     if ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access), snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication { ClubCreateHostApplicationLink(identity: identity, governance: hostApplication) }
                 }
+                // mp-club r3 (MP create wxml:23, 27): both states end with the quiet secondary 返回上一页.
+                Button("team.page.goBack") { dismiss() }
+                    .accessibilityIdentifier("clubCreate.back")
             }
         } else {
             if profileDraftEnabled {
@@ -416,16 +475,21 @@ struct ClubOperationsWorkspaceView: View {
             if target != .create, let profile = value.profile {
                 ClubEditFactsSection(clubID: profile.club.id, governanceAvailable: hostApplication != nil)
             }
-            // CLB-create-01: MP create step 3 carries a 16:9 cover and a 1:1 logo above the name.
-            if target != .create || ClubPlayerSurface.flatCreateForm || createStepBar.step == 3 {
+            // CLB-create-01: MP create step 3 carries a 16:9 cover and a 1:1 logo above the name. mp-club r3 pass 12
+            // (MP create wxml:57-97): in the stepped flow it sits under the step header, so the form places it.
+            let mediaEnabled = scenePhase == .active && !loading && !state.locksForm && !profileDraftBlocked && access.identity == identity
+            let steppedCreate = target == .create && !ClubPlayerSurface.flatCreateForm
+            if !steppedCreate {
                 ClubProfileMediaSection(draft: $draft, snapshot: value, identity: identity, service: access.profileMedia,
-                    flow: profileMedia, enabled: scenePhase == .active && !loading && !state.locksForm && !profileDraftBlocked && access.identity == identity)
+                    flow: profileMedia, enabled: mediaEnabled)
             }
             ClubOperationsProfileForm(draft: $draft, isCreate: target == .create, isOwner: value.profile?.club.isOwner == true, joinPolicySupported: value.profile?.club.joinPolicySupported == true,
                 choiceContext: profileChoiceContext, choiceIsCurrent: profileChoiceIsCurrent, choiceController: profileChoice,
                 checkClubName: { await access.checkClubName($0) }, submitCreate: { Task { await prepare(.create(draft), confirmsInline: !ClubPlayerSurface.flatCreateForm) } },
                 createNameTaken: createNameTakenMessage,
-                createBar: target == .create && !ClubPlayerSurface.flatCreateForm ? createStepBar : nil)
+                createBar: steppedCreate ? createStepBar : nil,
+                stepMedia: steppedCreate ? AnyView(ClubProfileMediaSection(draft: $draft, snapshot: value, identity: identity, service: access.profileMedia,
+                    flow: profileMedia, enabled: mediaEnabled)) : nil)
                 .disabled(loading || state.locksForm || profileDraftBlocked)
             if target == .create && ClubPlayerSurface.flatCreateForm {
                 Section {
@@ -467,17 +531,17 @@ struct ClubOperationsWorkspaceView: View {
                     ClubGovernanceReadView(operation: .dissolutionBlockers, scope: .init(clubID: profile.club.id), identity: identity,
                         access: governance.access, coordinator: governance.coordinator)
                         .environment(\.clubProfileDraftFlow, profileDraft)
-                } label: { Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(.red) }
+                        .environment(\.clubDissolvedReturn, ClubDissolvedReturn(leave: { dismiss() }, clubName: profile.club.name,
+                            transferInstead: { transferInsteadShown = true }))
+                        // mp-club r3 pass 17 (MP scene-club-edit 危险操作 + danger-actions `club.dissolve.alt`, edit js:35-39
+                        // goGovernance): 改为转让主理人 is the dissolve confirm's lighter alternative, not a permanent row here.
+                        .navigationDestination(isPresented: $transferInsteadShown) {
+                            ClubGovernanceReadView(operation: .bans, scope: .init(clubID: profile.club.id), identity: identity,
+                                access: governance.access, coordinator: governance.coordinator)
+                        }
+                } label: { Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText) }
                     .disabled(loading || state.locksForm)
                     .accessibilityIdentifier("club.ops.dissolve")
-                // CLB-G19 (r9, MP edit js:35-39 goGovernance; scene-club-edit wxml:206 alt): 改为转让主理人 next to 解散
-                // opens the governance manage page (pages/club/governance/index?clubId=…), where the transfer lives.
-                NavigationLink {
-                    ClubGovernanceReadView(operation: .bans, scope: .init(clubID: profile.club.id), identity: identity,
-                        access: governance.access, coordinator: governance.coordinator)
-                } label: { Label("改为转让主理人", systemImage: "person.crop.circle.badge.checkmark") }
-                    .disabled(loading || state.locksForm)
-                    .accessibilityIdentifier("club.ops.transferInstead")
             } header: {
                 // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
                 Text("club.ops.danger")
@@ -492,35 +556,38 @@ struct ClubOperationsWorkspaceView: View {
         guard target != .create, case .rejected = state, let last = lastSubmittedReview, case .update = last.command else { return false }
         return true
     }
-    @ViewBuilder private func editSaveBar(_ value: ClubOperationsSnapshot) -> some View {
-        if editSaveFailed, case .rejected(let failure) = state {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("clubR8b.edit.saveFailed").font(.headline).foregroundStyle(.red)
-                    .accessibilityIdentifier("club.ops.edit.saveFailed")
-                if let message = failure.message { Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary) }
-                HStack(spacing: 8) {
-                    Button { state = .idle } label: { Text("club.ops.keepEditing").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("club.ops.edit.keepEditing")
-                    reviewProfileButton(value, titleKey: "clubR8b.edit.saveAgain")
-                        .disabled(loading || profileDraftBlocked)
-                        .accessibilityIdentifier("club.ops.edit.saveAgain")
+    /// CLB-r10-nat-edit-02 (MP scene-club-edit save-failed): the bar stays the plain 保存修改 button; a rejected save is
+    /// an alert with the server sentence, 重新保存 and 继续编辑 (cancel).
+    private func editSaveBar(_ value: ClubOperationsSnapshot) -> some View {
+        reviewProfileButton(value)
+            .disabled(loading || state.locksForm || profileDraftBlocked || !dirty)
+            .accessibilityIdentifier("club.ops.reviewProfile")
+            .alert("clubR8b.edit.saveFailed", isPresented: editSaveFailedPresented) {
+                Button("clubR8b.edit.saveAgain") {
+                    state = .idle
+                    saveProfile(value)
                 }
+                .disabled(loading || profileDraftBlocked)
+                .accessibilityIdentifier("club.ops.edit.saveAgain")
+                Button("club.ops.keepEditing", role: .cancel) { state = .idle }
+                    .accessibilityIdentifier("club.ops.edit.keepEditing")
+            } message: {
+                if case .rejected(let failure) = state, let message = failure.message { Text(verbatim: message) }
             }
-        } else {
-            reviewProfileButton(value)
-                .disabled(loading || state.locksForm || profileDraftBlocked || !dirty)
-                .accessibilityIdentifier("club.ops.reviewProfile")
-        }
+    }
+    private var editSaveFailedPresented: Binding<Bool> {
+        Binding(get: { editSaveFailed }, set: { presented in if !presented, editSaveFailed { state = .idle } })
+    }
+    private func saveProfile(_ value: ClubOperationsSnapshot) {
+        let command: ClubOperationsCommand
+        if let original = value.profile { command = .update(draft, original: original) }
+        else { command = .create(draft) }
+        // CLB-edit-05 (fix-r8-club): MP 保存修改 saves on the tap; the review sheet stays only when writes are unverified.
+        Task { await prepare(command, confirmsInline: target != .create) }
     }
     @ViewBuilder private func reviewProfileButton(_ value: ClubOperationsSnapshot, titleKey: LocalizedStringKey? = nil, inRow: Bool = false) -> some View {
         let button = Button {
-            let command: ClubOperationsCommand
-            if let original = value.profile { command = .update(draft, original: original) }
-            else { command = .create(draft) }
-            // CLB-edit-05 (fix-r8-club): MP 保存修改 saves on the tap; the review sheet stays only when writes are unverified.
-            Task { await prepare(command, confirmsInline: target != .create) }
+            saveProfile(value)
         } label: {
             Text(titleKey ?? LocalizedStringKey(target == .create ? "club.ops.create" : "club.ops.reviewProfile")).frame(maxWidth: inRow ? nil : .infinity)
         }
@@ -543,8 +610,8 @@ struct ClubOperationsWorkspaceView: View {
             case .rejected(let failure):
                 if target == .create {
                     // CLB-r8-create-01 (fix-r8-club): MP create wxml:134-135 创建没有完成 + the reason + 重试. A taken
-                    // name already sends the wizard back to the name step, so it carries no retry here.
-                    Text("clubR8b.create.failed").font(.headline).foregroundStyle(.red)
+                    // name shows 去改名称 instead of 重试 (MP wxml:135, js:482 refreshStep(3)); the wizard stays put until tapped.
+                    Text("clubR8b.create.failed").font(.headline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("club.ops.create.failed")
                     Text(verbatim: failure.message ?? appLocalized("clubR8b.create.failedHint", locale: locale))
                     if createNameTakenMessage == nil {
@@ -571,7 +638,10 @@ struct ClubOperationsWorkspaceView: View {
                 }
                 .disabled(loading).accessibilityIdentifier("club.ops.readBack")
             }
-            if snapshot == nil, identity != nil, access.isConfigured, !loading {
+            if snapshot == nil, identity != nil, access.isConfigured, !loading, profileDraftEnabled,
+               !draftVisit.matches(target: target, identity: identity, access: access) {
+                ClubOperationsVisitClosedRow { dismiss() }
+            } else if snapshot == nil, identity != nil, access.isConfigured, !loading {
                 Button("club.ops.retryRead") {
                     Task {
                         if profileDraftEnabled && lastSubmittedReview == nil {
@@ -796,7 +866,8 @@ struct ClubOperationsWorkspaceView: View {
         if case .outcomeUnknown = state { return true }
         return false
     }
-    /// Create rejection that names a taken club name. The wizard returns to the name step; the lock stays if the result is unknown.
+    /// Create rejection that names a taken club name. The name field shows the message and 去改名称 takes the user back to
+    /// the name step on tap (no auto-jump); the lock stays if the result is unknown.
     private var createNameTakenMessage: String? {
         guard target == .create, case .rejected(let failure) = state, ClubNameCheck.isTakenMessage(failure.message) else { return nil }
         return failure.message
@@ -1043,7 +1114,11 @@ private struct ClubOperationsProfileForm: View {
     var createNameTaken: String? = nil
     /// verify-r1 2.2: the stepped create flow publishes its 上一步 / 下一步 here; the page pins them in one bar.
     var createBar: ClubCreateStepBar? = nil
+    /// Stepped create only: the cover / logo section, shown on step 3 between the step header and the name (MP order).
+    var stepMedia: AnyView? = nil
     @Environment(\.locale) private var formLocale
+    /// Direction row icon keeps pace with the row title at large Dynamic Type sizes.
+    @ScaledMetric(relativeTo: .body) private var checkRowIconSide: CGFloat = 22
     @QuestifyReduceMotion private var reduceMotion
     @State private var createStep = 0
     @State private var createChecking = false
@@ -1103,17 +1178,18 @@ private struct ClubOperationsProfileForm: View {
                     // A Section's own onAppear does not fire inside a List; the row's does.
                     .onAppear { publishCreateBar() }
             }
+            // mp-club r3 pass 12 (OWNER RULE, MP create wxml:34-37): the intro is the title and 开始创建 only; the
+            // step checklist was a reference-app addition, so it is gone. 开始创建 stays on the pinned step bar.
         } else {
             // verify-r1 2.2 / N-08: the step header is a system progress bar, the step eyebrow and the step title,
             // and on step 2 the 已选 n / 3 count at the trailing end.
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    ProgressView(value: Double(min(max(createStep, 0), 4)), total: 4)
-                        .accessibilityHidden(true)
-                    Text(verbatim: ClubPlayerCopy.progressLabel(createStep, locale: formLocale))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("club.player.create.progress")
+                    // design-r2-play P4: the shared step header (MP 第n步，共4步 as its title, "n / 4 done" + ring)
+                    // replaces the bare progress bar; the step title and the 已选 n / 3 count below are unchanged.
+                    CYStepProgressHeader(Text(verbatim: ClubPlayerCopy.progressLabel(createStep, locale: formLocale)),
+                                         systemImage: "person.3.fill", done: min(max(createStep - 1, 0), 4), total: 4,
+                                         identifier: "club.player.create.progress")
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(verbatim: ClubPlayerCopy.createTitle(step: createStep, locale: formLocale))
                             .font(.title2.bold())
@@ -1136,7 +1212,10 @@ private struct ClubOperationsProfileForm: View {
         }
         if createStep == 1 { createTypeSection }
         if createStep == 2 { createDirectionSection }
-        if createStep == 3 { createProfileSection }
+        if createStep == 3 {
+            if let stepMedia { stepMedia }
+            createProfileSection
+        }
         if createStep == 4 { createCitySection }
         Section {
             // verify-r1 2.2 / N-08: 下一步 is pinned at the bottom of the page (the page's `ClubCreateStepBar`), so it
@@ -1195,6 +1274,8 @@ private struct ClubOperationsProfileForm: View {
             if !draft.clubType.isEmpty, !ClubOperationsCatalog.types.contains(draft.clubType) {
                 Text(verbatim: draft.clubType)
             }
+        } footer: {
+            // CLB-r10-nat-create-01: the field error is the Section footer (MP create wxml:70 field-error).
             if let createTypeError {
                 fieldError(createTypeError)
                     .accessibilityIdentifier("club.player.create.typeError")
@@ -1220,6 +1301,8 @@ private struct ClubOperationsProfileForm: View {
                 }
                 .accessibilityIdentifier("club.player.create.direction.\(index)")
             }
+        } footer: {
+            // CLB-r10-nat-create-01: the 最多选 3 个 note is the Section footer.
             if let createDirectionNote {
                 fieldError(createDirectionNote)
                     .accessibilityIdentifier("club.player.create.directionLimit")
@@ -1234,7 +1317,7 @@ private struct ClubOperationsProfileForm: View {
                 Label {
                     title.foregroundStyle(.primary)
                 } icon: {
-                    if let icon { icon.resizable().renderingMode(.template).scaledToFit().frame(width: 22, height: 22) }
+                    if let icon { icon.resizable().renderingMode(.template).scaledToFit().frame(width: checkRowIconSide, height: checkRowIconSide) }
                 }
                 Spacer(minLength: 8)
                 if isSelected {
@@ -1249,7 +1332,7 @@ private struct ClubOperationsProfileForm: View {
     private func fieldError(_ text: String) -> some View {
         Label(text, systemImage: "exclamationmark.circle.fill")
             .font(.footnote)
-            .foregroundStyle(.red)
+            .foregroundStyle(CYColor.dangerText)
             .accessibilityElement(children: .combine)
     }
     @ViewBuilder private var createProfileSection: some View {
@@ -1257,10 +1340,15 @@ private struct ClubOperationsProfileForm: View {
             field("name", text: $draft.name, focus: $createNameFocused)
             field("description", label: "club.ops.createDescription", text: $draft.description, axis: .vertical)
             if let createNameError {
-                Text(verbatim: createNameError).font(.footnote).foregroundStyle(.red)
+                Text(verbatim: createNameError).font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("club.player.create.nameError")
             }
-        } footer: { counterLabel("description", draft.description) }
+        } footer: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("club.ops.nameRequired")
+                counterLabel("description", draft.description)
+            }
+        }
     }
     @ViewBuilder private var createCitySection: some View {
         Section {
@@ -1362,16 +1450,14 @@ private struct ClubOperationsProfileForm: View {
     }
     /// Mini-program cy-scene-club-edit order: 基础信息 → 俱乐部介绍 → 定位 → 会员经营配置.
     @ViewBuilder private var editSections: some View {
-        Section("club.ops.basics") {
-            // cy-scene-club-edit admin-note: administrators may only edit display information.
-            if !isOwner { Text("club.ops.adminNote").cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("club.ops.adminNote") }
+        Section {
             // Round 4 copy (MP scene-club-edit wxml:50-72): the edit page has its own labels and placeholders
             // (名称* / 城市* / 关键词 / 风格, 俱乐部名称 / 所在城市 / 如：城市探索、解谜（选填）…), not the create wizard's.
             field("name", text: $draft.name, editCopy: true)
             field("city", text: $draft.city, editCopy: true)
             field("keywords", text: $draft.keywords, editCopy: true)
             field("style", text: $draft.style, editCopy: true)
-        }
+        } header: { Text("club.ops.basics") } footer: { Text("club.ops.requiredFooter") }
         Section {
             field("description", text: $draft.description, axis: .vertical, editCopy: true)
         } header: { Text("club.ops.introduction") } footer: { counterLabel("description", draft.description) }
@@ -1382,7 +1468,13 @@ private struct ClubOperationsProfileForm: View {
         if !isOwner {
             // Locked card instead of disabled toggles, echoing the current owner-only values.
             Section("club.ops.signupSettings") {
-                Text("club.ops.locked.title").cyText(.bodyMedium)
+                // mp-club r3 pass 18 (MP scene-club-edit wxml:121-128): the locked card alone explains the admin
+                // limit (title → 仅主理人可设置 → 当前：…); the old top-of-form admin note is not on the MP page.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("club.ops.locked.title").cyText(.bodyMedium)
+                    Text("club.ops.locked.sub").cyText(.meta).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
                 lockedCurrent.cyText(.meta).accessibilityIdentifier("club.ops.locked.current")
             }
         } else {
@@ -1438,14 +1530,13 @@ private struct ClubOperationsProfileForm: View {
     @ViewBuilder private func counterLabel(_ key: String, _ value: String) -> some View {
         if let counter = ClubOperationsPort.counter(value, field: key) {
             Text("club.ops.counter \(counter.used) \(counter.limit)")
-                .foregroundStyle(counter.used > counter.limit ? Color.red : Color.secondary)
+                .foregroundStyle(counter.used > counter.limit ? CYColor.dangerText : Color.secondary)
                 .accessibilityIdentifier("club.ops.counter." + key)
         }
     }
-    /// CLB-create-05 / CLB-edit-04 (parity r2): a persistent label (with * on required fields) above the field, and
-    /// the mini-program placeholder as the prompt, so the label does not vanish once typed.
+    /// CLB-create-05 / CLB-edit-04 (parity r2): a persistent label on the field, and the mini-program placeholder as
+    /// the prompt, so the label does not vanish once typed.
     private static let placeholderKeys: Set<String> = ["name", "description", "city", "keywords", "style"]
-    private static let requiredKeys: Set<String> = ["name", "city"]
     private func field(_ key: String, label: String? = nil, text: Binding<String>, axis: Axis = .horizontal,
                        focus: FocusState<Bool>.Binding? = nil, editCopy: Bool = false) -> some View {
         let labelKey = LocalizedStringKey(label ?? ((editCopy ? "club.ops.edit.label." : "club.ops.") + key))
@@ -1455,18 +1546,27 @@ private struct ClubOperationsProfileForm: View {
                               axis: axis)
             .accessibilityLabel(Text(labelKey))
             .accessibilityIdentifier("club.ops.field." + key)
-        return VStack(alignment: .leading, spacing: 4) {
-            // The edit page's 俱乐部介绍 is the section header (MP sec-label), so its field carries no second label.
-            if !(editCopy && key == "description") {
-                HStack(spacing: 2) {
-                    Text(labelKey)
-                    if Self.requiredKeys.contains(key) { Text(verbatim: "*").foregroundStyle(.red).accessibilityHidden(true) }
+        // CLB-r10-nat-create-05: one-line fields are system-labelled rows (label leading, field trailing); the MP `*`
+        // became the Section footer's required note (club.ops.requiredFooter / club.ops.nameRequired).
+        return Group {
+            if axis == .horizontal {
+                LabeledContent {
+                    if let focus { input.focused(focus) } else { input }
+                } label: {
+                    Text(labelKey).accessibilityHidden(true)
                 }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    // The edit page's 俱乐部介绍 is the section header (MP sec-label), so its field carries no second label.
+                    if !(editCopy && key == "description") {
+                        Text(labelKey)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    if let focus { input.focused(focus) } else { input }
+                }
             }
-            if let focus { input.focused(focus) } else { input }
         }
     }
 }
@@ -1669,5 +1769,27 @@ struct ClubCreateStepBarView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .background(.bar)
+    }
+}
+
+/// mp-club r3 (OWNER GOAL P0, dead control): leaving the app retires the edit visit on purpose (the typed draft is kept
+/// on this device), and a retired visit never reads or writes again. Retry used to stay on screen and do nothing; this
+/// row says why and closes the sheet, and reopening 编辑资料 restores the kept draft.
+struct ClubOperationsVisitClosedRow: View {
+    let close: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("club.ops.visitClosed")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: close) {
+                Text("club.ops.visitClosed.reopen").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("clubOps.visitClosed.close")
+        }
+        .accessibilityIdentifier("clubOps.visitClosed")
     }
 }

@@ -16,7 +16,7 @@ values = {
     'withdrawal.history.denied.detail': ("Check this account's viewing permission.", '请确认当前账号的查看权限'),
     'withdrawal.history.failed.title': ("Withdrawal history didn't load", '提现记录没加载出来'),
     'withdrawal.history.failed.detail': ('Reading is temporarily unavailable.', '读取暂不可用'),
-    'withdrawal.history.unavailable.detail': ('Withdrawal history isn\'t available right now.', '提现记录暂不可用'),
+    'withdrawal.history.unavailable.detail': ('Cash-out history isn\'t available.', '提现记录暂不可用'),
     # subpackageMember/tixian
     'withdrawal.apply.title': ('Withdrawal application', '提现申请'),
     'withdrawal.apply.method': ('Withdrawal method', '提现方式'),
@@ -29,7 +29,7 @@ values = {
     'couponCode.missing.detail': ('Go back to your coupon wallet and open it again.', '请返回票夹重新进入'),
     'couponCode.presentToMerchant': ('Show this to the merchant to scan and redeem', '出示给商家扫码核销'),
     'couponCode.refresh': ('Refresh QR code', '刷新二维码'),
-    'couponCode.fetchAgain': ('Fetch again', '重新获取'),
+    'couponCode.fetchAgain': ('Get a new code', '重新获取'),
     'couponCode.serviceDisabled': ('Coupon codes are unavailable', '优惠券出示码暂不可用'),
     'couponCode.serviceDisabled.detail': ('Coupon code display is currently unavailable. Contact the administrator.', '优惠券出示码暂不可用，请联系管理员'),
 }

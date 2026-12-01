@@ -78,11 +78,22 @@ extension AppSession {
 /// Shared rendering of a studio read failure. A 5xx is "unavailable", never an empty or zero state.
 struct CreatorStudioIssueView: View {
     let failure: CreatorStudioFailure?
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let retry: () -> Void
     var body: some View {
         switch failure {
         case .unauthorized?:
-            ContentUnavailableView("creatorStudio.issue.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
+            // mp-states r3: an expired creator session is the MP global 登录, not a dead end.
+            ContentUnavailableView {
+                Label("creatorStudio.issue.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
+            } actions: { CYStateActions {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("mp.common.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("creatorStudio.issue.signIn")
+                }
+            } }
         case .notFound(let code)? where code == "CREATOR_TOPICS_NOT_FOUND":
             ContentUnavailableView("creatorStudio.issue.noTopics", systemImage: "square.stack.3d.up.slash")
         case .notFound?:
@@ -101,8 +112,8 @@ struct CreatorStudioIssueView: View {
             Label(title, systemImage: systemImage)
         } description: {
             if let detail { Text(verbatim: detail) }
-        } actions: {
+        } actions: { CYStateActions {
             Button("creatorStudio.retry", action: retry).buttonStyle(.bordered)
-        }
+        } }
     }
 }

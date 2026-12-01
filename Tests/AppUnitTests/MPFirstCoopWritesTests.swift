@@ -56,7 +56,7 @@ import XCTest
 
     func testPoolDeclineAndWithdrawDispatchOnChinaProduction() {
         XCTAssertTrue(china(.decline(applyID: 6, scope: "MERCHANT")))
-        XCTAssertTrue(china(.withdraw(topicID: 4)))
+        XCTAssertTrue(china(.withdraw(topicID: 4, clubID: 7)))
     }
 
     func testCandidateConfirmAndRejectDispatchOnChinaProduction() {

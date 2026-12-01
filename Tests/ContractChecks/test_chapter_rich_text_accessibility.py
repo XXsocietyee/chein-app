@@ -29,10 +29,12 @@ class ChapterRichTextAccessibilityTests(unittest.TestCase):
         for body in (voice, thought):
             self.assertIn(".accessibilityElement(children: .combine)", body)
 
-    def test_reveal_remains_disclosure_and_dream_image_remains_interactive(self):
+    def test_reveal_lines_stay_visible_and_dream_image_remains_interactive(self):
         reveal = self.section("reveal(", "dream(")
         dream = self.section("dream(", "thought(")
-        self.assertIn("DisclosureGroup {", reveal)
+        # parity/g8-play story-finish item 7 (MP index.wxml:313-316): the reply is shown, every line, like a received
+        # bubble; it is no longer hidden behind a disclosure. Each line stays its own selectable element.
+        self.assertNotIn("DisclosureGroup {", reveal)
         self.assertIn("Array(lines.enumerated())", reveal)
         self.assertNotIn(".accessibilityElement(children: .combine)", reveal)
         self.assertIn("ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader)", dream)

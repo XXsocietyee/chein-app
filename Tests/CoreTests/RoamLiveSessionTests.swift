@@ -221,6 +221,22 @@ import FoundationNetworking
         service.shops = [shop]; await owner.start(purposeAccepted: true); await owner.visitRegisteredShop(shop)
         XCTAssertEqual(service.lastShopType, 2); XCTAssertEqual(service.lastShopID, 61); XCTAssertTrue(owner.registeredShopConfirmed(shop))
     }
+    func testLiveMerchantLayerDropsCityTopicShopsLikeMP() throws {
+        func node(_ json: String) throws -> RoamRouteNode { try JSONDecoder().decode(RoamRouteNode.self, from: Data(json.utf8)) }
+        XCTAssertTrue(try node(#"{"id":1,"latitude":31.2,"longitude":121.4}"#).isLiveMerchantLayerShop)
+        XCTAssertTrue(try node(#"{"id":2,"topicId":0,"latitude":31.2,"longitude":121.4}"#).isLiveMerchantLayerShop)
+        XCTAssertTrue(try node(#"{"id":3,"topicId":7,"productType":"2","latitude":31.2,"longitude":121.4}"#).isLiveMerchantLayerShop)
+        XCTAssertFalse(try node(#"{"id":4,"topicId":7,"productType":1,"latitude":31.2,"longitude":121.4}"#).isLiveMerchantLayerShop)
+        XCTAssertFalse(try node(#"{"id":5,"topicId":7,"latitude":31.2,"longitude":121.4}"#).isLiveMerchantLayerShop)
+    }
+    func testLiveMerchantPinKeepsMPShopPhotoAndToleratesMalformedPicUrl() throws {
+        func node(_ json: String) throws -> RoamRouteNode { try JSONDecoder().decode(RoamRouteNode.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try node(#"{"id":1,"picUrl":" https://img.example.com/a.jpg ","latitude":31.2,"longitude":121.4}"#).picUrl,
+                       "https://img.example.com/a.jpg")
+        XCTAssertNil(try node(#"{"id":2,"picUrl":"","latitude":31.2,"longitude":121.4}"#).picUrl)
+        XCTAssertNil(try node(#"{"id":3,"picUrl":{"x":1},"latitude":31.2,"longitude":121.4}"#).picUrl)
+        XCTAssertNil(try node(#"{"id":4,"latitude":31.2,"longitude":121.4}"#).picUrl)
+    }
     func testFinishUsesReadbackAndArchivesOnlyCompleteMatchingFact() async throws {
         let (owner, service, _, storage, scope) = try fixture(); await owner.start(purposeAccepted: true)
         await owner.finish(); XCTAssertEqual(service.finishes, 1); XCTAssertEqual(service.reads, 1); XCTAssertEqual(owner.phase, .finished)
@@ -1326,6 +1342,13 @@ private final class LiveTransport: HTTPTransport {
         await owner.finish()
         XCTAssertEqual(owner.phase, .finished); XCTAssertNil(owner.record); XCTAssertTrue(owner.track.isEmpty)
         XCTAssertEqual(owner.finishedRouteTrack, points)
+        let archive = try XCTUnwrap(owner.settledSessionArchive)
+        XCTAssertEqual(archive.sessionID, owner.completedHistory?.serverSessionID)
+        XCTAssertFalse(archive.records.isEmpty)
+        XCTAssertTrue(archive.records.allSatisfy { $0.collectedAt > 0 && RoamExperienceMath.isValidTile($0.tile) && $0.tile.count == 7 })
+        XCTAssertTrue(RoamPlayerExtrasService.validRecords(archive.records.map {
+            RoamPlayerExtrasService.TileRecord(tile: $0.tile, collectedAt: $0.collectedAt)
+        }))
         XCTAssertNil(try RoamLiveJournal(storage: storage).read(scope: scope))
         XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, [])
         let bytes = storage.bytes, fixes = location.calls, reads = service.base.reads, reveals = service.base.reveals
@@ -1335,6 +1358,7 @@ private final class LiveTransport: HTTPTransport {
         for data in bytes.values {
             let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             XCTAssertNil(fields["finishedRoute"]); XCTAssertNil((fields["record"] as? [String: Any])?["track"])
+            XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("collectedAt"))
         }
     }
     func testBothArchiveFailuresKeepRouteUnavailableAndRecoveryDoesNotRedispatchFinish() async throws {
@@ -1365,6 +1389,7 @@ private final class LiveTransport: HTTPTransport {
         let fixes = location.calls, writes = service.base.finishes
         await restored.recover()
         XCTAssertEqual(restored.phase, .finished); XCTAssertEqual(restored.finishedRouteTrack, [])
+        XCTAssertNil(restored.settledSessionArchive)
         XCTAssertEqual(location.calls, fixes); XCTAssertEqual(service.base.finishes, writes)
     }
     func testOwnerEpochAccountAndApprovalChangesRetireRatherThanReviveOldRoute() async throws {

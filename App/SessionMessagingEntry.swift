@@ -27,12 +27,14 @@ import SwiftUI
     @StateObject private var inviteReminder = IMInviteReminderController()
     @State private var showsFriends = false
     @State private var showsReportResults = false
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
         MessagingHomeView(reader: readerOwner.reader(for: session), mediaReader: session.socialMessageMediaReader,
             senderForConversation: { session.messageSender(for: $0) }, expanded: session.imExpandedNavigation,
-            squareDestination: { close in AnyView(SessionSquareBrowserView(session: session, onClose: close, onSignIn: close)) },
-            predictionEntry: { AnyView(SessionMerchantPredictionEntry(session: session)) },
-            merchantChrome: session.account?.role == "merchant")
+            emptyFeedAction: openDiscoverFeed,
+            // K12: 竞猜 inbox row and merchant chrome are merchant-center entries, hidden in Release.
+            predictionEntry: PlayerLaunch.merchantCenterEnabled ? { AnyView(SessionMerchantPredictionEntry(session: session)) } : nil,
+            merchantChrome: PlayerLaunch.merchantCenterEnabled && session.account?.role == "merchant")
             .id(session.messagingViewIdentity)
             .environment(\.imCoopInviteStrip, IMCoopInviteStripFactory.make(reader: session.cooperationReader))
             // Local preference plus the notification primer. No server write and no push topic.
@@ -61,6 +63,16 @@ import SwiftUI
     }
 }
 
+extension SessionMessagingHome {
+    /// MP im/list onEmptyCta (index.js:345-349, 2026-10-29): 去发现找人 = `switchTab` to `pages/talent/list/index` on the
+    /// 帖文 feed. Pop the inbox, then hand the same page link to the entry path (俱乐部 tab → 帖文 top tab).
+    func openDiscoverFeed() {
+        guard let link = MiniProgramPageLink(path: "pages/talent/list/index", query: ["tab": "feed"]) else { return }
+        dismiss()
+        session.receiveNativeIntent(.miniProgramPage(link))
+    }
+}
+
 /// 站内消息 bell with the `unread-total` badge. Design hand-off r1 PL-11: the first trailing action on every tab root (was top-left, P-13).
 /// Only for a signed-in account; the badge stays hidden unless its read is granted.
 @MainActor struct SessionMessagingToolbarEntry: ViewModifier {
@@ -70,7 +82,7 @@ import SwiftUI
             // Design hand-off r1 PL-11: 消息 is the first trailing action, in the same place on all five tab roots.
             ToolbarItem(placement: .topBarTrailing) {
                 if session.account != nil {
-                    NavigationLink { SessionMessagingHome(session: session) } label: {
+                    NavigationLink { SessionMessagingHome(session: session).cyPushedChrome() } label: {
                         HStack(spacing: 2) {
                             Image(systemName: "bell")
                             IMUnreadEntryBadge(reader: session.imUnreadTotalReader)

@@ -345,7 +345,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This coupon is not available for use yet."
+          "value": "This coupon isn't available for use yet."
         }
       },
       "zh-Hans": {
@@ -430,7 +430,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Coupon code display is not open right now. Check with the organizer or administrator."
+          "value": "Coupon code display isn't open right now. Check with the organizer or administrator."
         }
       },
       "zh-Hans": {
@@ -464,7 +464,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Redemption status hasn't updated yet"
+          "value": "Redeem status hasn't updated yet"
         }
       },
       "zh-Hans": {

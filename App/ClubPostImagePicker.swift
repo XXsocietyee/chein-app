@@ -319,6 +319,7 @@ struct ClubPostImageSectionView: View {
                 }
                 #endif
                 Text(verbatim: image).lineLimit(1)
+                    .accessibilityHidden(true)
                 Spacer()
                 if bridge.canSelectImage {
                     Button {
@@ -375,9 +376,10 @@ struct ClubPostImageSectionView: View {
                     .accessibilityIdentifier("club.community.localImagePreview.\(candidate.id.uuidString)")
                 }
                 #endif
-                Text("\(candidate.width)×\(candidate.height)")
+                Text(verbatim: "\(candidate.width)×\(candidate.height)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("a11y.label.pixelSize \(candidate.width) \(candidate.height)"))
                 Spacer()
                 if bridge.canSelectImage {
                     Button {
@@ -478,9 +480,10 @@ private struct ClubPostImagePreviewSheet: View {
                         .accessibilityIdentifier("club.community.imagePreviewSheet.image")
                 }
                 #endif
-                Text("\(candidate.width)×\(candidate.height)")
+                Text(verbatim: "\(candidate.width)×\(candidate.height)")
                     .cyText(.bodyCompact)
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("a11y.label.pixelSize \(candidate.width) \(candidate.height)"))
             }
             .padding()
             .navigationTitle(Text("club.community.imagePreview")).navigationBarTitleDisplayMode(.inline)

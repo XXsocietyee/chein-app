@@ -15,9 +15,9 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label("d7.channelInvite.channelUnavailable", systemImage: "person.badge.plus")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
-                }
+                } }
             }
         }.cyText(.body)
             .task { await open() }
@@ -47,7 +47,7 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeFriendChannelInviteView(flow: flow, conversation: conversation).id(ObjectIdentifier(flow)) }
-            else { ContentUnavailableView { Label("d7.channelInvite.unavailable", systemImage: "envelope") } }
+            else { RouteUnavailableState(identifier: "channel.invite.unavailable", title: Text("d7.channelInvite.unavailable")) }
         }.cyText(.body)
             .task { reopen() }
         .onChange(of: phase) { _, next in if next == .active { reopen() } else { close() } }
@@ -74,7 +74,7 @@ import SwiftUI
                 if !flow.name.isEmpty {
                     LabeledContent { Text(verbatim: flow.name) } label: { Text(LocalizedStringKey(flow.isTargetChannel ? "d7.channelInvite.channel" : "d7.channelInvite.inviteTo")) }
                 }
-                if flow.busy { ProgressView().frame(maxWidth: .infinity) }
+                if flow.busy { CYLoadingState() }
                 if !flow.isCurrent { Text("d7.friendInvite.expired") }
                 if let issue = flow.issue { Label { Text(nativeFriendInviteIssueKey(issue)) } icon: { Image(systemName: "info.circle").foregroundStyle(.secondary) } }
                 if flow.pending != nil {
@@ -94,8 +94,8 @@ import SwiftUI
                         } label: { Text("d7.channelInvite.batch \(index + 1)") }
                             .disabled(flow.busy)
                     }
-                    if batches.isEmpty && !flow.busy { Text("d7.channelInvite.empty").foregroundStyle(.secondary) }
-                    if flow.canMore { Button { Task { await flow.loadMine(more: true) } } label: { Text("d7.friendInvite.loadMore") } }
+                    if batches.isEmpty && !flow.busy { ContentUnavailableView("d7.channelInvite.empty", systemImage: "paperplane") }
+                    if flow.canMore { CYLoadMoreRow("d7.friendInvite.loadMore", isLoading: flow.busy) { Task { await flow.loadMine(more: true) } } }
                 } header: { Text("d7.channelInvite.sent") }
             }
             if let batch = flow.batch {
@@ -133,7 +133,7 @@ import SwiftUI
             }
             if let landing = flow.landing {
                 Section {
-                    Text(verbatim: landing.space?.name ?? "—").cyText(.sectionTitle)
+                    Text(verbatim: landing.space?.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: landing.space?.name)).cyText(.sectionTitle)
                     LabeledContent { Text(stateKey(landing.joinState)) } label: { Text(LocalizedStringKey(landing.guildKind == 3 ? "d7.channelInvite.team" : "d7.channelInvite.club")) }
                     if landing.isTargetChannel {
                         if let name = landing.channelName { LabeledContent { Text(verbatim: name) } label: { Text("d7.channelInvite.channel") } }
@@ -193,7 +193,7 @@ import SwiftUI
                     } else if review.action == "ACCEPT_RULES" { Text("d7.channelInvite.rulesSummary") }
                     else { Text("d7.channelInvite.revokeSummary") }
                     Button { Task { await flow.confirm(); message = ""; checked = [] } } label: { Text("d7.friendInvite.confirm").frame(maxWidth: .infinity) }
-                        .buttonStyle(.questifyPrimary).listRowBackground(Color.clear)
+                        .buttonStyle(.borderedProminent).listRowBackground(Color.clear)
                         .disabled(!flow.canWrite)
                     Button { flow.cancelReview() } label: { Text("d7.friendInvite.cancel").frame(maxWidth: .infinity) }.disabled(flow.busy)
                 } header: { Text("d7.friendInvite.confirmTitle") }
@@ -211,7 +211,7 @@ import SwiftUI
         .cySheet(item: $selectedChannel) { target in
             NavigationStack {
                 if flow.isCurrent, let destination = conversation?(target.kind, target.channel, target.space) { destination }
-                else { ContentUnavailableView { Label("d7.channelInvite.channelClosed", systemImage: "number") } }
+                else { RouteUnavailableState(identifier: "channel.invite.closed", title: Text("d7.channelInvite.channelClosed")) }
             }
             .presentationDragIndicator(.visible)
         }

@@ -263,7 +263,13 @@ class ReleasePaymentGatingTests(unittest.TestCase):
         # sessionDependencies moved to the player-write lease file; the money switches stay closed there.
         deps = func_body(read("App/ReviewedPlayerWriteLeases.swift"), "sessionDependencies(")
         self.assertIn("externalCheckoutApproved: false", deps)
-        self.assertIn("devicePaymentApproved: false", deps)
+        # Gap #9 (1128 plan, fix/1128b-team-reg): device payment is approved in Release; the WeChat SDK path keeps its
+        # own build flag and the pay route stays behind ReleaseMoneyWriteSwitch in the firewall. External checkout stays closed.
+        # Owner 2026-12-01 (v1 without IAP) supersedes Gap #9: device payment follows `ReleaseCommerce`, so it is off on the
+        # production host and in every Release build.
+        self.assertIn("devicePaymentApproved: devicePaymentOpen", deps)
+        self.assertIn("let devicePaymentOpen = !ReleaseCommerce.closes(.payment, host: context.baseURL.host)", deps)
+        self.assertIn("weChatPaymentConfiguration: WeChatPaymentBuildSettings.current", deps)
         self.assertNotIn("bankCreate", deps)
         self.assertNotIn("bankPrepare", deps)
         self.assertNotIn("topicSelfPlayPay", deps)

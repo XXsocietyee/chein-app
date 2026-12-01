@@ -30,7 +30,8 @@ extension AppSession {
                 AnyView(CooperationBrowserView(reader: session.cooperationReader, onClose: close, peerReader: session.cooperationFlowReader, topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
                     .id(session.cooperationReader.scope))
             },
-            messagesDestination: { AnyView(SessionMessagingHome(session: session).cyPushedChrome()) })
+            messagesDestination: { AnyView(SessionMessagingHome(session: session).cyPushedChrome()) },
+            routesLoadMore: session.regionalConfiguration?.showsRoute("/" + MerchantCoopCoverageA.recruitRoutesPath) == true)
             .id(official.scope)
             .onChange(of: scenePhase) { _, phase in official.setActive(phase == .active) }
             .onAppear { official.setActive(scenePhase == .active) }

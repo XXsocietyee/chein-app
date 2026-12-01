@@ -111,7 +111,7 @@ private indirect enum PublisherSourceProjection {
     static let activityTicket: Self = fields(["id", "name", "price", "startTime", "endTime", "description"])
     static let activityNode: Self = fields(["id", "title", "imgUrl", "players", "duration"])
     static let category: Self = fields(["categoryName"])
-    static let collaborator: Self = fields(["memberId", "memberRealName", "memberAvatar", "nickname", "avatar"])
+    static let collaborator: Self = fields(["memberId", "memberNickname", "memberRealName", "memberAvatar", "nickname", "avatar"])
     static let topic: Self = fields([
         "id", "name", "isOwner", "betaFlag", "productType", "lifecycle", "selfPlay", "selfPlayPrice",
         "description", "subtitle", "introduction", "imgUrl", "picUrl", "imgArr", "clubName",

@@ -20,7 +20,7 @@ import SwiftUI
     var body: some View {
         Group {
             if originatingReadKey != readKey { SearchMapIssue(key: "searchMap.notConfigured") }
-            else if loading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text("searchMap.loading")) }
+            else if loading { CYSkeleton(variant: .detail, label: "searchMap.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).accessibilityIdentifier("searchMap.loading") }
             else if let issue { SearchMapIssue(key: issue) { startLoad() } }
             else if let detail {
                 List {
@@ -35,10 +35,10 @@ import SwiftUI
                     }
                     Section("searchMap.nodeDetails") {
                         if let radius = detail.radiusM, radius > 0 {
-                            LabeledContent("searchMap.radius") { Text(Measurement(value: Double(radius), unit: UnitLength.meters), format: .measurement(width: .abbreviated)) }
+                            LabeledContent("searchMap.radius") { Text(Measurement(value: Double(radius), unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road)) }
                         }
                         if let distance = detail.distance, distance >= 0 {
-                            LabeledContent("searchMap.distance") { Text(Measurement(value: distance, unit: UnitLength.meters), format: .measurement(width: .abbreviated)) }
+                            LabeledContent("searchMap.distance") { Text(Measurement(value: distance, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road)) }
                         }
                         if let method = detail.validationMethod {
                             Text(LocalizedStringKey((0...7).contains(method) ? "searchMap.validation.\(method)" : "searchMap.validation.unknown"))
@@ -98,7 +98,7 @@ import SwiftUI
     @State private var gate = SearchMapQueryGate()
     var body: some View {
         Group {
-            if loading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text("searchMap.loading")) }
+            if loading { CYSkeleton(variant: .detail, label: "searchMap.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).accessibilityIdentifier("searchMap.loading") }
             else if let issue { SearchMapIssue(key: issue) { Task { await load() } } }
             else if let detail {
                 List {

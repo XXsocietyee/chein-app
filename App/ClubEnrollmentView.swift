@@ -86,6 +86,17 @@ extension EnvironmentValues {
     }
     var body: some View {
         List {
+            // mp-club r3 (MP enroll wxml:17-20): the sub line comes first, then 正在更新报名名册…, then the stale error.
+            if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
+                // Mini-program sub line: 「俱乐部名 · N 个团」 (俱乐部名 falls back to 我的俱乐部); MP enroll wxml:17 has no escrow note.
+                // Plain page sub line under the title (MP `.sub`), not a card row that reads like a disabled field.
+                Section {
+                    subLine.accessibilityIdentifier("club.enroll.headerLine")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                }
+            }
             if reader.loading, reader.hasLoaded {
                 // CLB-r9-enroll-01 (MP enroll wxml:18): a refresh over a loaded roster says 正在更新报名名册… and keeps it.
                 HStack {
@@ -95,73 +106,23 @@ extension EnvironmentValues {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.enroll.refreshing")
             } else if reader.loading {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("club.enroll.loading")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.enroll.loading")
+                CYSkeleton(variant: .row, label: "club.enroll.loading")
+                    .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
             }
-            if let issue = reader.failure {
-                Section {
-                    if reader.hasLoaded {
-                        Label {
-                            Text("club.enroll.stale")
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                        }
-                        .accessibilityIdentifier("club.enroll.stale")
-                    }
-                    // Core's denied title is a Chinese literal; show the localized equivalent.
-                    if ClubEnrollmentReader.failureTitle(for: issue) != nil {
-                        Text("club.enroll.denied")
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("club.enroll.deniedTitle")
-                    }
-                    Label {
-                        Text(LocalizedStringKey(issue.localizationKey))
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle").foregroundStyle(.red)
-                    }
-                    if let message = issue.message {
-                        Text(verbatim: message)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // A Settings-style row action.
-                    Button {
-                        Task { await refreshVisible() }
-                    } label: {
-                        Label("club.enroll.retry", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(reader.loading)
-                }
-            }
+            if let issue = reader.failure { failureSection(issue) }
             if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
-                // Mini-program sub line: 「俱乐部名 · N 个团」 (俱乐部名 falls back to 我的俱乐部), then the escrow note.
-                Section {
-                    subLine.accessibilityIdentifier("club.enroll.headerLine")
-                    Label("club.enroll.escrow", systemImage: "lock.shield")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("club.enroll.escrow")
-                }
                 if reader.teams.isEmpty {
                     ContentUnavailableView {
                         Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 ForEach(reader.teams) { team in
                     Section {
                         Button { Task { if canRead { await reader.toggle(topicID: team.id) } } } label: {
                             teamHeader(team)
                         }
+                        // Sweep 1300a48db d4-enroll: the row read as tint-blue text; titles stay primary, meta secondary.
+                        .tint(.primary)
                         .disabled(reader.loading)
                         .accessibilityValue(Text(reader.expanded.contains(team.id) ? "club.enroll.expanded" : "club.enroll.collapsed"))
                         .accessibilityIdentifier("club.enroll.team.\(team.id)")
@@ -170,6 +131,9 @@ extension EnvironmentValues {
                 }
             }
         }
+        // Sweep 13:15 (P2): the sub line and the first team start right under the title (no empty band).
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, CYSpacing.sm, for: .scrollContent)
         // The enrollment UI test addresses navigationBars["Enrollment roster"].
         // That bar title is the one screen title; a second hero would duplicate it.
         .navigationTitle("club.enroll.title").navigationBarTitleDisplayMode(.inline)
@@ -183,6 +147,7 @@ extension EnvironmentValues {
                 ClubEnrollmentDestinationOwner(item: item, owner: navigation,
                     source: { currentSource(item.source) }, didClose: { closed(item) }) {
                         destination(item)
+                            .cyPushedChrome()
                     }.id(item.id)
             }
         }
@@ -281,7 +246,7 @@ extension EnvironmentValues {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
     private func cover(_ team: ClubEnrollmentTeam) -> some View {
@@ -291,7 +256,7 @@ extension EnvironmentValues {
             else { MPAsset.BannerCover.routeCityCover.resizable().scaledToFill() }
         }
         .frame(width: coverSide, height: coverSide)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
+        .clipped()
         .accessibilityHidden(true)
     }
     private func signupLine(_ team: ClubEnrollmentTeam) -> some View {
@@ -307,17 +272,94 @@ extension EnvironmentValues {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
+    /// MP enroll wxml:26 cy-error 报名名册加载失败 · 重新加载 on a first read that failed; a failure over a
+    /// loaded roster keeps the wxml:19 inline 报名名册暂未更新 · 重试更新 form below.
+    @ViewBuilder private func failureSection(_ issue: ClubGovernanceFailure) -> some View {
+        if !reader.hasLoaded, ClubEnrollmentReader.failureTitle(for: issue) != nil {
+            // mp-states r3: MP enroll wxml:12-13 cy-error denied (fill, size lg, retry="" → back only): one full state,
+            // no retry row; the system back button leaves the page.
+            ContentUnavailableView {
+                Label("club.enroll.denied", systemImage: "lock")
+                    .accessibilityIdentifier("club.enroll.deniedTitle")
+            } description: {
+                Text(LocalizedStringKey(issue.localizationKey))
+            }
+            .accessibilityIdentifier("club.enroll.denied")
+        } else if !reader.hasLoaded, Self.isLoadFailure(issue) {
+            ContentUnavailableView {
+                Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
+            } description: {
+                if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
+            } actions: { CYStateActions {
+                Button("club.enroll.retry") { Task { await refreshVisible() } }
+                    .buttonStyle(.bordered)
+                    .disabled(reader.loading)
+                    .accessibilityIdentifier("club.enroll.loadRetry")
+            } }
+            .accessibilityIdentifier("club.enroll.loadFailed")
+        } else {
+            Section {
+                if reader.hasLoaded {
+                    Label {
+                        Text("club.enroll.stale")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)
+                    }
+                    .accessibilityIdentifier("club.enroll.stale")
+                }
+                // Core's denied title is a Chinese literal; show the localized equivalent.
+                if ClubEnrollmentReader.failureTitle(for: issue) != nil {
+                    Text("club.enroll.denied")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("club.enroll.deniedTitle")
+                }
+                Label {
+                    Text(LocalizedStringKey(issue.localizationKey))
+                } icon: {
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
+                }
+                if let message = issue.message {
+                    Text(verbatim: message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // A Settings-style row action.
+                Button {
+                    Task { await refreshVisible() }
+                } label: {
+                    // mp-club r3 (MP enroll wxml:20): over a loaded roster the inline error's action is 重试更新.
+                    Label(reader.hasLoaded ? "club.enroll.retryUpdate" : "club.enroll.retry", systemImage: "arrow.clockwise")
+                }
+                .disabled(reader.loading)
+            }
+        }
+    }
+    /// Server, decoding and unknown read failures; sign-in, permission and stale-target issues keep their own copy.
+    private static func isLoadFailure(_ issue: ClubGovernanceFailure) -> Bool {
+        switch issue {
+        case .rejected, .unknown, .malformed, .conflict: return true
+        default: return false
+        }
+    }
     @ViewBuilder private func detail(_ team: ClubEnrollmentTeam) -> some View {
         if reader.detailLoading.contains(team.id) {
-            HStack(spacing: CYSpacing.sm) {
-                ProgressView()
-                Text("club.enroll.detailLoading")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            CYSkeleton(variant: .row, label: "club.enroll.detailLoading")
         }
-        if let issue = reader.detailFailures[team.id] {
+        if let issue = reader.detailFailures[team.id], reader.rosters[team.id] == nil, Self.isLoadFailure(issue) {
+            // MP enroll wxml:48 cy-error 报名详情加载失败 · 重试 inside the expanded team.
+            ContentUnavailableView {
+                Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
+            } description: {
+                if let message = issue.message { Text(verbatim: message) }
+            } actions: { CYStateActions {
+                Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
+                    .buttonStyle(.bordered)
+                    .disabled(reader.detailLoading.contains(team.id))
+                    .accessibilityIdentifier("club.enroll.retry.\(team.id)")
+            } }
+        } else if let issue = reader.detailFailures[team.id] {
             if reader.rosters[team.id] != nil {
                 Text("club.enroll.stale").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -336,7 +378,7 @@ extension EnvironmentValues {
                 fact("club.enroll.paid", value: Text(roster.paidCount, format: .number))
                     .accessibilityIdentifier("club.enroll.paidRefundSummary.\(team.id)")
                 fact("club.enroll.refundable", value: number(roster.refundableCount))
-                if let deadline = roster.deadline { fact("club.enroll.deadline", value: Text(verbatim: deadline)) }
+                if let deadline = roster.deadline { fact("club.enroll.deadline", value: Text(verbatim: LocaleDisplay.civil(deadline, locale: locale))) }
                 // CLB-enroll-05: the MP removed the 团状态 row (enroll/index.js teamStatusText is gone).
             }
             .accessibilityIdentifier("club.enroll.summary.\(team.id)")
@@ -346,7 +388,7 @@ extension EnvironmentValues {
                     ForEach(roster.sessionMoney) { money in
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             HStack(spacing: CYSpacing.xs) {
-                                if let label = money.label { Text(verbatim: label).lineLimit(1) } else { Text("club.enroll.money.session") }
+                                if let label = money.label { Text(verbatim: label).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1) } else { Text("club.enroll.money.session") }
                                 if money.cancelled { Text("club.enroll.money.cancelled").font(.caption).foregroundStyle(.secondary) }
                             }
                             Text("club.enroll.money.line \(ClubMoneyText.twoDecimals(money.paidText)) \(ClubMoneyText.twoDecimals(money.refundedText)) \(ClubMoneyText.twoDecimals(money.netText))")
@@ -363,7 +405,8 @@ extension EnvironmentValues {
             if roster.tickets.isEmpty {
                 Text("club.enroll.emptyTickets").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(roster.tickets) { ticket in
+            // MP enroll js:421-422 (hideEmpty): once any ticket has signups, tickets with none are not listed.
+            ForEach(visibleTickets(roster.tickets)) { ticket in
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     // Mini-program ticket row: name left, 「已报名 / 上限」 as one right-aligned fraction.
                     ViewThatFits(in: .horizontal) {
@@ -386,6 +429,10 @@ extension EnvironmentValues {
             }
         }
     }
+    private func visibleTickets(_ tickets: [ClubEnrollmentTicket]) -> [ClubEnrollmentTicket] {
+        let anySignup = tickets.contains { !$0.registrants.isEmpty }
+        return anySignup ? tickets.filter { !$0.registrants.isEmpty } : tickets
+    }
     private func ticketTitle(_ ticket: ClubEnrollmentTicket) -> some View {
         title(ticket.name, fallback: "club.enroll.unnamedTicket")
             .font(.headline)
@@ -407,6 +454,9 @@ extension EnvironmentValues {
         .foregroundStyle(.secondary)
         .monospacedDigit()
         .fixedSize(horizontal: false, vertical: true)
+        // a11y-dt r3 run 41: 「n / 上限」 was read "n slash m" in three pieces; one element "n of m" / "n，共 m".
+        .accessibilityElement(children: .combine)
+        .modifier(EnrollmentCapacitySpoken(count: ticket.registrants.count, capacity: ticket.capacity))
         .accessibilityIdentifier("club.enroll.capacity.\(ticket.id)")
     }
     @ViewBuilder private func teamStatusText(_ status: Int) -> some View {
@@ -414,7 +464,7 @@ extension EnvironmentValues {
         case 0: Text("club.enroll.teamStatus.0")
         case 1: Text("club.enroll.teamStatus.1")
         case 2: Text("club.enroll.teamStatus.2")
-        default: Text(verbatim: "—")
+        default: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
     private func fact(_ title: LocalizedStringKey, value: some View) -> some View {
@@ -452,22 +502,31 @@ extension EnvironmentValues {
     @ViewBuilder private func profileControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { attendee(registrant) }
             .buttonStyle(.borderless)
-            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            // G6-a11y: one VoiceOver stop per person; the check-in status chip (same destination) is read as this value.
+            .accessibilityValue(Text(checkinKey(registrant)))
             .accessibilityIdentifier("club.enroll.profile.\(registrant.id)")
     }
     private func checkinControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { checkinChip(registrant) }
             .buttonStyle(.borderless)
-            .frame(minHeight: CYSpacing.minTouchTarget)
+            .accessibilityHidden(true)  // G6-a11y: duplicate of the person button, which speaks this status as its value
             .accessibilityIdentifier("club.enroll.checkin.\(registrant.id)")
+    }
+    private func checkinKey(_ registrant: ClubEnrollmentRegistrant) -> LocalizedStringKey {
+        switch registrant.checkin {
+        case .done: return "club.enroll.checkin.done"
+        case .pending: return "club.enroll.checkin.pending"
+        case .unknown: return "club.enroll.checkin.unknown"
+        }
     }
     private func checkinChip(_ registrant: ClubEnrollmentRegistrant) -> some View {
         let key: LocalizedStringKey
         let tint: Color
         let symbol: String
         switch registrant.checkin {
-        case .done: key = "club.enroll.checkin.done"; tint = .green; symbol = "checkmark.circle"
-        case .pending: key = "club.enroll.checkin.pending"; tint = .orange; symbol = "ticket"
+        // a11y-dt r3 run 41: system .green / .orange text measured ~2:1 on white; the CY text tokens keep ≥ 4.5:1.
+        case .done: key = "club.enroll.checkin.done"; tint = CYColor.successText; symbol = "checkmark.circle"
+        case .pending: key = "club.enroll.checkin.pending"; tint = CYColor.warningText; symbol = "ticket"
         case .unknown: key = "club.enroll.checkin.unknown"; tint = .secondary; symbol = "questionmark.circle"
         }
         return Label(key, systemImage: symbol)
@@ -506,6 +565,19 @@ extension EnvironmentValues {
     /// Nil is the catalog em dash. A real count, including 0, keeps its digits.
     @ViewBuilder private func number(_ count: Int?) -> some View {
         if let count, count >= 0 { Text(count, format: .number).monospacedDigit() } else { Text("club.enroll.unknown") }
+    }
+}
+
+/// Speaks a positive-capacity ticket as "n of m"; without a capacity the visible 「n 人」 already reads well.
+private struct EnrollmentCapacitySpoken: ViewModifier {
+    let count: Int
+    let capacity: Int?
+    func body(content: Content) -> some View {
+        if let capacity, capacity > 0 {
+            content.accessibilityLabel(Text("a11y.value.ofTotal \(count) \(capacity)"))
+        } else {
+            content
+        }
     }
 }
 

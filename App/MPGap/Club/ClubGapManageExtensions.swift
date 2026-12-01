@@ -75,13 +75,19 @@ public struct ClubGapCoopPoolSection: View {
     private var content: some View {
         switch state {
         case .idle, .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
         case .permission(let reason):
-            ContentUnavailableView("暂不能看可对接的活动", systemImage: "lock", description: Text(verbatim: reason))
+            ContentUnavailableView("club.coopPool.permissionTitle", systemImage: "lock", description: Text(verbatim: reason))
         case .error(let reason):
-            // The former empty state took `onRetry` without an action title, so it drew no button; pull to refresh retries.
-            ContentUnavailableView(ClubCoopPoolCopy.loadFailed, systemImage: "exclamationmark.triangle", description: Text(verbatim: reason))
+            ContentUnavailableView {
+                Label { Text(verbatim: ClubCoopPoolCopy.loadFailed) } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                Text(verbatim: reason)
+            } actions: { CYStateActions {
+                Button(action: onRetry) { Text("messaging.retry") }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("club.coopPool.retry")
+            } }
         case .ready(let items):
             if items.isEmpty {
                 ContentUnavailableView(ClubCoopPoolCopy.emptyTitle, systemImage: "tray")
@@ -94,10 +100,10 @@ public struct ClubGapCoopPoolSection: View {
                             Spacer()
                             Text(verbatim: item.stateText)
                                 .font(.subheadline)
-                                .foregroundStyle(item.isTaken ? Color.secondary : Color.accentColor)
+                                .foregroundStyle(item.isTaken ? Color.secondary : CYColor.brand)
                         }
                         if let nick = item.merchantNick, !nick.isEmpty {
-                            Text(verbatim: "\(nick) 发布")
+                            Text("club.coopPool.publishedBy \(nick)")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -131,7 +137,7 @@ public struct ClubGapCoopPoolSection: View {
                             }
                         }
                     }
-                    .opacity(item.isTaken ? 0.65 : 1.0)
+                    // a11y-dt r3 run 108: no whole-row fade (text fell below 4.5:1); the state text already says taken.
                 }
             }
         }
@@ -163,6 +169,7 @@ public struct ClubGapMemberAvatarStrip: View {
     public let onTapAll: () -> Void
     /// CLB-r9-detail-01 (MP detail wxml:266-277 `goMemberProfile`): nil sends every tap to 查看全部成员.
     public var onTapMember: ((Int) -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(avatars: [AvatarItem], totalCount: Int, onTapAll: @escaping () -> Void) {
         self.avatars = avatars
@@ -189,7 +196,7 @@ public struct ClubGapMemberAvatarStrip: View {
                         Text(verbatim: item.name.isEmpty ? "—" : item.name)
                             .font(.caption)
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                         if let roleKey = item.roleKey {
                             Text(LocalizedStringKey(roleKey))
                                 .font(.caption)
@@ -237,8 +244,17 @@ public struct ClubGapSettingsSheet: View {
     public var customerCountText: String? = nil
     public var topicCount: Int? = nil
     public var delegatedRoleCount: Int = 0
+    /// CLB-r11-detail-01 (MP detail wxml:863-871): owner-only 经营 · 俱乐部分润; nil hides the section.
+    public var onClubFinance: (() -> Void)? = nil
+    public var settledAmountText: String? = nil
+    /// G2 pages-ops (MP detail wxml:725-760): 项目工具 (owner: 发布主题 · AI 策划) and 成员与权限 (入会申请 · 成员管理).
+    public var onPublishTopic: (() -> Void)? = nil
+    public var onAIDesign: (() -> Void)? = nil
+    public var onMembers: (() -> Void)? = nil
+    public var pendingJoinRequests: Int = 0
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     public init(
         clubName: String,
@@ -266,6 +282,44 @@ public struct ClubGapSettingsSheet: View {
                         settingsRow("club.settings.roles", onRoles, count: delegatedRoleCount > 0 ? Text("club.settings.delegated \(delegatedRoleCount)") : nil)
                     } header: {
                         Text("club.settings.customersSection")
+                    }
+                }
+                if onPublishTopic != nil || onAIDesign != nil {
+                    Section {
+                        settingsRow("club.settings.publishTopic", onPublishTopic)
+                        settingsRow("club.settings.aiDesign", onAIDesign)
+                    } header: {
+                        Text("club.settings.toolsSection")
+                    }
+                }
+                if let onMembers {
+                    Section {
+                        Button {
+                            dismiss()
+                            onMembers()
+                        } label: {
+                            LabeledContent("club.settings.members") {
+                                if pendingJoinRequests > 0 { Text("club.settings.pendingJoin \(pendingJoinRequests)") }
+                            }
+                        }
+                        .accessibilityIdentifier("club.settings.members")
+                    } header: {
+                        Text("club.settings.membersSection")
+                    }
+                }
+                if let onClubFinance {
+                    Section {
+                        Button {
+                            dismiss()
+                            onClubFinance()
+                        } label: {
+                            LabeledContent("club.settings.clubFinance") {
+                                if let settledAmountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: settledAmountText, locale: locale)) }
+                            }
+                        }
+                        .accessibilityIdentifier("club.settings.clubFinance")
+                    } header: {
+                        Text("club.settings.businessSection")
                     }
                 }
                 if canGovern {
@@ -313,6 +367,20 @@ public struct ClubGapSettingsSheet: View {
     public func clubToolCounts(customers: String?, topics: Int?, delegatedRoles: Int) -> Self {
         var copy = self
         copy.customerCountText = customers; copy.topicCount = topics; copy.delegatedRoleCount = delegatedRoles
+        return copy
+    }
+
+    /// CLB-r11-detail-01: 经营 · 俱乐部分润 and its amount text (MP loadSettingsCounts js:3587-3604).
+    public func clubMoreTools(publishTopic: (() -> Void)?, aiDesign: (() -> Void)?, members: (() -> Void)?, pendingJoinRequests: Int) -> Self {
+        var copy = self
+        copy.onPublishTopic = publishTopic; copy.onAIDesign = aiDesign; copy.onMembers = members
+        copy.pendingJoinRequests = max(0, pendingJoinRequests)
+        return copy
+    }
+
+    public func clubFinance(_ action: (() -> Void)?, amount: String?) -> Self {
+        var copy = self
+        copy.onClubFinance = action; copy.settledAmountText = amount
         return copy
     }
 

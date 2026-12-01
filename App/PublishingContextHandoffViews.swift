@@ -24,7 +24,7 @@ struct QuickPublishingInterest: Identifiable {
 
 enum QuickPublishingPalette {
     /// Native r2: selection uses the system accent.
-    static func selection(in domain: ThemeDomain) -> Color { .accentColor }
+    static func selection(in domain: ThemeDomain) -> Color { CYColor.brand }
 }
 
 /// Native r2: the MP interest bubbles have no Apple equivalent; the closest system control is a
@@ -69,7 +69,6 @@ struct PublishingField<Content: View>: View {
     let title: Text
     let content: Content
     var required = false
-    @Environment(\.locale) private var locale
     init(_ key: LocalizedStringKey, required: Bool = false, @ViewBuilder content: () -> Content) {
         title = Text(key); self.required = required; self.content = content()
     }
@@ -81,7 +80,7 @@ struct PublishingField<Content: View>: View {
             content
         } label: {
             title
-                .accessibilityLabel(title + Text(verbatim: required ? (locale.language.languageCode?.identifier == "zh" ? "，必填" : ", required") : ""))
+                .accessibilityLabel(required ? title + Text("publishing.field.requiredSuffix") : title)
         }
     }
 }
@@ -168,7 +167,7 @@ struct PublishingFormSurface: ViewModifier {
                 Section {
                     Label("contextPublish.result.acknowledged", systemImage: "checkmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(CYColor.successText)
                         .accessibilityAddTraits(.isHeader)
                     Text(verbatim: receipt.title)
                 }
@@ -203,7 +202,7 @@ struct PublishingFormSurface: ViewModifier {
             Section {
                 Label("contextPublish.result.acknowledged", systemImage: "checkmark.circle.fill")
                     .font(.headline)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(CYColor.successText)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: receipt.title)
                 LabeledContent("contextPublish.result.chapters") {

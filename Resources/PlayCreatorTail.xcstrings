@@ -272,8 +272,8 @@
     "audit.attach.uploading": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Submitting" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "提交中" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Uploading…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在上传…" } }
       }
     },
     "audit.appeal.open": {
@@ -537,7 +537,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The review record could not be loaded."
+            "value": "The review record couldn't be loaded."
           }
         },
         "zh-Hans": {
@@ -979,7 +979,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The reason cannot be confirmed right now"
+            "value": "The reason can't be confirmed right now"
           }
         },
         "zh-Hans": {
@@ -1030,13 +1030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appealed"
+            "value": "Appeal submitted, awaiting review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已申诉"
+            "value": "申诉已提交，等待处理"
           }
         }
       }
@@ -1115,13 +1115,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This arrival was not recorded."
+            "value": "You can submit a guard appeal for this run"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次到达未记录"
+            "value": "可提交原局守卫申诉"
           }
         }
       }
@@ -1132,7 +1132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original run reference does not match."
+            "value": "The original run reference doesn't match."
           }
         },
         "zh-Hans": {
@@ -1149,7 +1149,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original run cannot take a new appeal; the result can still be checked."
+            "value": "The original run can't take a new appeal; the result can still be checked."
           }
         },
         "zh-Hans": {
@@ -1200,7 +1200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The appeal record could not be saved on this device, so nothing can be submitted."
+            "value": "The appeal record couldn't be saved on this device, so nothing can be submitted."
           }
         },
         "zh-Hans": {
@@ -1251,13 +1251,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The appeal submission result is not confirmed."
+            "value": "The original request's result isn't back yet. The same request is kept and won't be resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申诉提交结果未确认"
+            "value": "尚未取得原请求结果，保留原号，不重新提交"
           }
         }
       }
@@ -1268,7 +1268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is no next chapter to release in this session."
+            "value": "There's no next chapter to release in this session."
           }
         },
         "zh-Hans": {
@@ -1370,7 +1370,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chapter release result is not confirmed. Tapping again only checks the original request."
+            "value": "The chapter release result isn't confirmed. Tapping again only checks the original request."
           }
         },
         "zh-Hans": {

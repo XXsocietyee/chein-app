@@ -18,13 +18,16 @@ final class HomeSearchTabParityTests: XCTestCase {
             HomeIndexParityPresentation.shelfHeaders,
             ["精选路线", "近期活动", "热门主题", "现成玩法"]
         )
-        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: nil), "旅人，今天去哪")
-        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "  "), "旅人，今天去哪")
-        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "阿明"), "阿明，今天去哪")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: nil), "你好")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "  "), "你好")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "微信用户"), "你好")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "用户123"), "你好")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "用户小明"), "你好，用户小明")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "阿明"), "你好，阿明")
         XCTAssertEqual(HomeIndexParityPresentation.fixedActionBanners.count, 3)
         XCTAssertEqual(
             HomeIndexParityPresentation.fixedActionBanners.map(\.routePath),
-            ["pages/club/apply", "pages/merchant/apply", "pages/activity/list"]
+            ["pages/activity/list", "pages/club/apply", "pages/merchant/apply"]
         )
         XCTAssertEqual(HomeIndexParityPresentation.recommendedTopicsTitle, "推荐主题")
         XCTAssertEqual(HomeIndexParityPresentation.nearbyActivitiesTitle, "附近活动")
@@ -81,19 +84,22 @@ final class HomeSearchTabParityTests: XCTestCase {
         XCTAssertNil(HomeIndexParityPresentation.upcomingCountdownText(start: now.addingTimeInterval(-60), now: now))
 
         let enLocale = Locale(identifier: "en_US")
-        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: nil, locale: enLocale), "Where to today, Traveler?")
-        XCTAssertEqual(HomeIndexParityPresentation.citySelectorLabel(selectedCity: nil, locale: enLocale), "Select City")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: nil, locale: enLocale), "Hi")
+        XCTAssertEqual(HomeIndexParityPresentation.greetingText(nickname: "Mia", locale: enLocale), "Hi, Mia")
+        XCTAssertEqual(HomeIndexParityPresentation.citySelectorLabel(selectedCity: nil, locale: enLocale), "Select city")
         XCTAssertEqual(HomeIndexParityPresentation.citySelectorLabel(selectedCity: "上海", isNationwide: true, locale: enLocale), "Nationwide")
         XCTAssertEqual(
             HomeIndexParityPresentation.fixedActionBanners.map { $0.title(locale: enLocale) },
-            ["Become a Club", "Become a Merchant", "Join Activities with Friends"]
+            ["Join events with friends", "Become a club host", "Become a merchant"]
         )
+        XCTAssertEqual(HomeIndexParityPresentation.fixedActionBanners[0].actionTitle(locale: enLocale), "Find events")
+        XCTAssertEqual(HomeIndexParityPresentation.fixedActionBanners[0].actionTitle(locale: Locale(identifier: "zh-Hans")), "去报名")
         XCTAssertEqual(HomeIndexParityPresentation.noMoreFooterCopy(locale: enLocale), "· No more items ·")
-        XCTAssertEqual(HomeIndexParityPresentation.continuationSectionTitle(locale: enLocale), "Continue Game / Continue Exploration")
-        XCTAssertEqual(cards[0].kind.badgeTitle(locale: enLocale), "Continue Game")
+        XCTAssertEqual(HomeIndexParityPresentation.continuationSectionTitle(locale: enLocale), "Continue")
+        XCTAssertEqual(cards[0].kind.badgeTitle(locale: enLocale), "Game")
         XCTAssertEqual(cards[0].localizedSubtitle(locale: enLocale), "5 min elapsed")
         XCTAssertEqual(cards[1].localizedTitle(locale: enLocale), "Route in progress #55")
-        XCTAssertEqual(cards[2].kind.badgeTitle(locale: enLocale), "Continue Exploration")
+        XCTAssertEqual(cards[2].kind.badgeTitle(locale: enLocale), "Exploration")
         XCTAssertEqual(HomeIndexParityPresentation.upcomingCountdownText(start: futureDays, now: now, locale: enLocale), "Starts in 2d 3h")
         XCTAssertEqual(HomeIndexParityPresentation.upcomingCountdownText(start: exactOneHour, now: now, locale: enLocale), "Starts in 1h 0m")
         XCTAssertEqual(HomeIndexParityPresentation.upcomingCountdownText(start: subSecond, now: now, locale: enLocale), "Starts in 1m")
@@ -474,5 +480,15 @@ final class HomeSearchTabParityTests: XCTestCase {
         XCTAssertNil(citySwitch.selectedCity)
         XCTAssertTrue(citySwitch.isNationwide)
         XCTAssertEqual(citySwitch.displayLabel(), "全国")
+    }
+
+    /// Sweep 11-29 00:30 (`d2-home`): the 去报名 action opens the activity list, so English never says "Sign up"
+    /// (which reads as account sign-up to a signed-in player).
+    func testActivityBannerActionReadsAsBrowsingEventsInEnglish() {
+        let banner = HomeIndexParityPresentation.fixedActionBanners[0]
+        XCTAssertEqual(banner.id, "activity_list")
+        XCTAssertEqual(banner.actionTitle(locale: Locale(identifier: "en")), "Find events")
+        XCTAssertEqual(banner.actionTitle(locale: Locale(identifier: "zh-Hans")), "去报名")
+        XCTAssertEqual(banner.title(locale: Locale(identifier: "en")), "Join events with friends")
     }
 }

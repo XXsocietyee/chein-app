@@ -36,7 +36,7 @@ enum PublishClarityText {
         case .danger: return .red
         case .warning: return .orange
         case .success: return .green
-        case .info, .rare: return .accentColor
+        case .info, .rare: return CYColor.brand
         case .neutral: return .secondary
         }
     }
@@ -185,7 +185,7 @@ enum PublishClarityText {
                 line("fact.onSale", value: value, id: "onSale")
                 if awaitingReview == .yes {
                     Text("fact.commercialReview", tableName: PublishClarityText.table)
-                        .font(.subheadline).foregroundStyle(.orange)
+                        .font(.subheadline).foregroundStyle(CYColor.warningText)
                 }
                 if value == .no { reasonText(blockReason, fallback: nil) }
                 if let nextStep, !nextStep.isEmpty {
@@ -293,7 +293,7 @@ enum PublishClarityText {
                     let state = TopicVerificationSummary.state(stage, report: report)
                     LabeledContent {
                         Text(LocalizedStringKey("verify.state." + state.rawValue), tableName: PublishClarityText.table)
-                            .foregroundStyle(state == .blocked ? Color.red : state == .passed ? Color.green : Color.secondary)
+                            .foregroundStyle(state == .blocked ? CYColor.dangerText : state == .passed ? CYColor.successText : Color.secondary)
                     } label: { Text(LocalizedStringKey("verify.stage." + stage.rawValue), tableName: PublishClarityText.table) }
                         .accessibilityIdentifier("publishClarity.verify." + stage.rawValue)
                 }
@@ -340,7 +340,7 @@ enum PublishClarityText {
     private func notice(_ key: String) -> some View {
         Label { Text(LocalizedStringKey(key), tableName: PublishClarityText.table).fixedSize(horizontal: false, vertical: true) }
             icon: { Image(systemName: "arrow.triangle.2.circlepath") }
-            .font(.subheadline).foregroundStyle(.orange)
+            .font(.subheadline).foregroundStyle(CYColor.warningText)
             .accessibilityIdentifier("publishClarity.check.agreement")
     }
     @ViewBuilder private func issueRow(_ issue: TopicPublishCheckIssue) -> some View {
@@ -370,7 +370,7 @@ enum PublishClarityText {
             }
             Label { Text(verbatim: issue.message).fixedSize(horizontal: false, vertical: true) }
                 icon: { Image(systemName: issue.blocks ? "exclamationmark.circle" : "info.circle") }
-                .foregroundStyle(issue.blocks ? Color.red : Color.primary)
+                .foregroundStyle(issue.blocks ? CYColor.dangerText : Color.primary)
             Text(LocalizedStringKey(issue.blocks ? "check.level.error" : "check.level.warn"), tableName: PublishClarityText.table)
                 .font(.footnote).foregroundStyle(.secondary)
         }

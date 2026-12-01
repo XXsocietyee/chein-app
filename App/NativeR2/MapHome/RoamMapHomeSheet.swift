@@ -19,7 +19,10 @@ import QuestifyCore
         .cyFullScreenCover(isPresented: $model.showsLive) {
             NavigationStack {
                 if let live = dependencies.liveDestination {
+                    // MP P-32 live strip: the same entry read (activity cards + nearby teams) rides into the live map.
                     live()
+                        .environment(\.roamLiveCards, RoamLiveCardsFeed(cards: model.cards(reader: dependencies.entryReader), teams: model.teams,
+                                                                        event: dependencies.eventDestination, team: dependencies.nearbyTeamDestination))
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button { model.showsLive = false } label: { Label("action.close", systemImage: "xmark") }
@@ -45,19 +48,6 @@ import QuestifyCore
         }
         .cySheet(isPresented: $model.showsPassport) {
             dependencies.passportDestination?()
-                .presentationDragIndicator(.visible)
-        }
-        // The team pages are push destinations elsewhere, so each sheet gives them a stack.
-        .cySheet(isPresented: $model.showsMyTeams) {
-            NavigationStack { dependencies.myTeamsDestination?() }
-                .presentationDragIndicator(.visible)
-        }
-        .cySheet(isPresented: $model.showsNearbyTeams) {
-            NavigationStack { dependencies.nearbyTeamsDestination?() }
-                .presentationDragIndicator(.visible)
-        }
-        .cySheet(item: $model.teamSheet) { team in
-            NavigationStack { dependencies.nearbyTeamDestination?(team.teamID) }
                 .presentationDragIndicator(.visible)
         }
     }
@@ -95,6 +85,12 @@ import QuestifyCore
             if let reader = dependencies.officialRouteReader {
                 RoamMapHomeRouteCard(reader: reader, routeID: id, model: model)
             }
+        case .nearbyTeams:
+            dependencies.nearbyTeamsDestination?()
+        case .myTeams:
+            dependencies.myTeamsDestination?()
+        case .team(let teamID):
+            dependencies.nearbyTeamDestination?(teamID)
         }
     }
 }
@@ -104,12 +100,27 @@ import QuestifyCore
     @Bindable var model: RoamMapHomeModel
     let dependencies: RoamMapHomeDependencies
     @State private var location: RoamLocationSettingsSnapshot?
+    /// MP `_entryLocating` / the 开启定位 fail branch: one locate at a time; a non-denied failure shows a retry line.
+    @State private var locating = false
+    @State private var locateFailed = false
+    /// MP `unfinishedRoam` / `recoveryError`: the same local journal read the roam browser's 走起 tab uses.
+    @State private var recoveryEntry = RoamHomeRecoveryEntry()
+    /// MP `entryStripTab` ('near' | 'city'): the entry-peek tabs 附近活动 / 本城推荐.
+    @State private var showsCityTab = false
+    /// MP `onEntryCityPlaceTap` toast when the card's seeded place is not in the loaded read.
+    @State private var cityOpenFailed = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    private var recoveryBanner: RoamHomeRecoveryBanner? { recoveryEntry.banner(reader: dependencies.experienceReader) }
+    private var hasLiveDestination: Bool { dependencies.liveDestination != nil }
 
     private var area: RoamSearchArea? { dependencies.entryReader?.searchArea ?? dependencies.roamReader.searchArea }
     private var entryState: RoamEntryPeekState? { dependencies.entryReader.map { model.entry.visibleState(reader: $0) } }
     private var pins: [RoamMapHomePin] {
-        model.listPins(from: model.allPins(reader: dependencies.entryReader, center: area?.coordinate))
+        let rows = model.listPins(from: model.allPins(reader: dependencies.entryReader, center: area?.coordinate))
+        // MP 附近活动 strip lists the entry read's activities and places; teams live on the nearby page (ticket NO.02).
+        guard model.category == .all else { return rows }
+        return rows.filter { $0.category == .activities || $0.category == .places }
     }
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var locationDenied: Bool {
@@ -128,15 +139,20 @@ import QuestifyCore
             if isSearching {
                 searchSections
             } else {
-                if area == nil { areaSection }
+                // MP pages/roam/index order: location permission (需要定位才能开始漫游 · 去设置) and the
+                // 上次漫游需要确认 card sit above the intro tickets; then the tickets; then 附近活动.
+                if area == nil {
+                    if locationDenied { locationSection } else { areaSection }
+                }
+                recoverySection
                 roamSection
                 nearbySection
                 moreSection
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Text("tabBar.roam"))
-        .navigationBarTitleDisplayMode(.inline)
+        // mp-nav r3 (OWNER RULE 2): the 漫游 tab root carries the same large top-left title as the other four roots.
+        .cyRootHeader(.roam)
         .searchable(text: $model.query, isPresented: $model.searchActive,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("nativeR2.mapHome.search.prompt"))
@@ -151,122 +167,315 @@ import QuestifyCore
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { mapMenu }
         }
-        .task { location = try? await dependencies.locationSettings?.readStatus() }
+        .task { await syncLocation(automatic: true) }
+        .onAppear {
+            recoveryEntry.appear(reader: dependencies.experienceReader, foreground: scenePhase == .active, hasDestination: hasLiveDestination)
+        }
+        .onDisappear { recoveryEntry.disappear() }
+        .onChange(of: scenePhase) { _, phase in
+            recoveryEntry.setForeground(phase == .active, reader: dependencies.experienceReader, hasDestination: hasLiveDestination)
+            // MP `_syncRoamPermission` on onShow: back from Settings, re-read the status (and locate if now allowed).
+            if phase == .active { Task { await syncLocation(automatic: true) } }
+        }
+        // Closing the live cover can finish or leave a walk: re-read so 继续漫游 / 走起 is current.
+        .onChange(of: model.showsLive) { _, showing in
+            if !showing { recoveryEntry.reload(reader: dependencies.experienceReader, hasDestination: hasLiveDestination) }
+        }
         .accessibilityIdentifier("roam.mapHome.sheet")
     }
 
     // MARK: Sections
 
+    /// MP entry-peek 开启定位 (`enableEntryLocation`), shown on the first roam open and never at launch. P40 priming
+    /// when this host can locate: symbol + a title naming the gain, one sentence of what appears, a privacy line, one
+    /// `.borderedProminent` 开启定位 and the quiet 选择搜索区域 as the honest "not now". Hosts that cannot locate keep
+    /// the plain 先选择漫游区域 state with the area picker as the action.
+    private var canLocate: Bool { dependencies.locateArea != nil }
+
     @ViewBuilder private var areaSection: some View {
         Section {
             ContentUnavailableView {
-                Label("nativeR2.mapHome.area.required", systemImage: "mappin.and.ellipse")
-            } description: {
-                Text("nativeR2.mapHome.area.required.detail")
-            } actions: {
-                if let onChooseArea = dependencies.onChooseArea {
-                    Button("roam.area.title", action: onChooseArea)
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("roam.mapHome.area")
+                if canLocate {
+                    Label("nativeR2.mapHome.location.prime.title", systemImage: "location.circle")
+                } else {
+                    Label("nativeR2.mapHome.area.required", systemImage: "mappin.and.ellipse")
                 }
+            } description: {
+                if canLocate {
+                    VStack(spacing: CYSpacing.sm) {
+                        Text("nativeR2.mapHome.location.prime.detail")
+                        Label("nativeR2.mapHome.location.privacy", systemImage: "lock.fill")
+                            .font(.footnote)
+                            .accessibilityIdentifier("roam.mapHome.locate.privacy")
+                    }
+                } else {
+                    Text("nativeR2.mapHome.area.required.detail")
+                }
+            } actions: { CYStateActions {
+                if canLocate {
+                    Button { Task { await locate(automatic: false) } } label: {
+                        CYBusyLabel(busy: locating) { Text("nativeR2.city.enableLocation") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(locating)
+                    .accessibilityIdentifier("roam.mapHome.locate")
+                }
+                if let onChooseArea = dependencies.onChooseArea {
+                    if canLocate {
+                        Button("roam.area.title", action: onChooseArea)
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("roam.mapHome.area")
+                    } else {
+                        Button("roam.area.title", action: onChooseArea)
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("roam.mapHome.area")
+                    }
+                }
+            } }
+            if locateFailed {
+                Text("nearby.locationFailed")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("roam.mapHome.locate.failed")
             }
         }
     }
 
+    /// MP `goStart`: a guest signs in first (登录后继续) and the walk starts after sign-in; 暂不登录 leaves the page as is.
+    private func startRoam() {
+        let model = model
+        if let gate = dependencies.signInToStart { gate { model.showsLive = true } } else { model.showsLive = true }
+    }
+
+    /// MP `_syncRoamPermission`: read the system status; when location is already allowed and no area is set yet,
+    /// locate silently (MP `enableEntryLocation(true)`: no prompt, no error on failure).
+    private func syncLocation(automatic: Bool) async {
+        guard let settings = dependencies.locationSettings else { return }
+        location = try? await settings.readStatus()
+        guard area == nil, let status = location, status.servicesEnabled,
+              status.authorization == .whenInUse || status.authorization == .always else { return }
+        await locate(automatic: automatic)
+    }
+
+    /// MP `enableEntryLocation`: one fix becomes the search area; the map recentres and the entry read reloads
+    /// through the area change. A tap that fails shows 没有取到定位，请重试; denied re-reads the status so the
+    /// 需要定位 · 去设置 section replaces this one.
+    private func locate(automatic: Bool) async {
+        guard let locateArea = dependencies.locateArea, !locating else { return }
+        locating = true
+        defer { locating = false }
+        do {
+            _ = try await locateArea()
+            locateFailed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            if let settings = dependencies.locationSettings { location = try? await settings.readStatus() }
+            if !automatic && !locationDenied { locateFailed = true }
+        }
+    }
+
+    /// MP `cy-state-shell kind="no-permission"`: 需要定位才能开始漫游 + 去设置, at the top of the page.
+    @ViewBuilder private var locationSection: some View {
+        Section {
+            ContentUnavailableView {
+                Label("nativeR2.mapHome.location.denied", systemImage: "location.slash")
+            } description: {
+                Text("nativeR2.mapHome.location.privacy")
+            } actions: { CYStateActions {
+                if let settings = dependencies.locationSettings {
+                    Button("nativeR2.mapHome.location.openSettings") { Task { _ = await settings.openAppSettings() } }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("roam.mapHome.location.openSettings")
+                }
+                if let onChooseArea = dependencies.onChooseArea {
+                    Button("roam.area.title", action: onChooseArea)
+                        .accessibilityIdentifier("roam.mapHome.area")
+                }
+            } }
+        }
+    }
+
+    /// MP `cy-error` 上次漫游需要确认 · 确认漫游记录 (`recoverRoam`), above the tickets.
+    @ViewBuilder private var recoverySection: some View {
+        if recoveryBanner == .needsCheck, let reader = dependencies.experienceReader {
+            Section {
+                Label(LocalizedStringKey(RoamHomeRecoveryBanner.needsCheck.titleKey), systemImage: "exclamationmark.circle")
+                    .accessibilityIdentifier(RoamHomeRecoveryBanner.needsCheck.accessibilityID)
+                NavigationLink { RoamRecoveryView(reader: reader) } label: { Text("roam.w208.recovery.check") }
+                    .accessibilityIdentifier("roam.home.recovery.check")
+            }
+        }
+    }
+
+    /// The 开始漫游 tickets this host can open; a host with none shows no empty 开始漫游 header (sweep 11-28 22:13).
+    private var hasRoamTickets: Bool {
+        dependencies.liveDestination != nil || dependencies.nearbyTeamsDestination != nil || dependencies.myTeamsDestination != nil
+    }
+
     @ViewBuilder private var roamSection: some View {
+        if hasRoamTickets { roamTickets }
+    }
+
+    @ViewBuilder private var roamTickets: some View {
         Section {
             if dependencies.liveDestination != nil {
+                // MP ticket NO.01: 继续漫游 when a walk is unfinished, else 开始漫游. No sub line: the MP removed
+                // 走到哪，雾散到哪 (round11-g2 F9, `introCards[0].sub: ''`).
+                let resumes = recoveryBanner == .recovered
                 LabeledContent {
-                    Button("nativeR2.mapHome.start.action") { model.showsLive = true }
+                    Button("nativeR2.mapHome.start.action", action: startRoam)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("roam.go")
                 } label: {
-                    Label("nativeR2.mapHome.start", systemImage: "figure.walk")
+                    Label {
+                        Text(LocalizedStringKey(resumes ? "roam.w208.recovery.continue" : "nativeR2.mapHome.start"))
+                    } icon: {
+                        Image(systemName: "figure.walk")
+                    }
                 }
             }
-            Button {
-                model.category = .teams
-                model.detent = .medium
-            } label: {
-                LabeledContent {
-                    if !model.teams.isEmpty { Text(model.teams.count, format: .number) }
-                } label: {
-                    Label("nativeR2.mapHome.findTeams", systemImage: "person.2")
-                }
-            }
-            .accessibilityIdentifier("roam.home.intro.teams")
             if dependencies.nearbyTeamsDestination != nil {
-                Button { model.showsNearbyTeams = true } label: {
-                    Label("nativeR2.mapHome.teamsMap", systemImage: "map")
+                // MP ticket NO.02 (`openNearbyMap`): 打开地图 · 寻找组队 → subpackageRoam/nearby, with the live line
+                // 附近 N 支队伍在组队 (`introTeamsLive`) only from a team read that returned rows. The native-only
+                // 找队伍 filter row is gone: MP has three tickets, and the nearby page is where teams are found.
+                Button { model.push(.nearbyTeams) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("roam.w208.intro.map")
+                            Text("roam.w208.intro.map.sub").font(.footnote).foregroundStyle(.secondary)
+                            if !model.teams.isEmpty {
+                                Text("roam.w208.intro.live \(model.teams.count)")
+                                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("roam.home.intro.live")
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "map")
+                    }
                 }
                 .accessibilityIdentifier("roam.home.intro.map")
             }
             if dependencies.myTeamsDestination != nil {
-                Button { model.showsMyTeams = true } label: {
-                    Label("nativeR2.mapHome.myTeams", systemImage: "person.crop.circle.badge.checkmark")
+                // MP ticket NO.03: 我的队伍, no sub line (MP `introCards[2].sub: ''`; F9 dropped 已加入 · 申请中).
+                Button { model.push(.myTeams) } label: {
+                    Label {
+                        Text("nativeR2.mapHome.myTeams")
+                    } icon: {
+                        Image(systemName: "person.crop.circle.badge.checkmark")
+                    }
                 }
                 .accessibilityIdentifier("roam.mapHome.myTeams")
             }
         } header: {
+            // MP `introTabs[0]` 开始漫游: the tickets group is named after the MP tab, not the 漫游 title it sits under.
             Text("nativeR2.mapHome.section.roam")
         }
     }
 
     @ViewBuilder private var nearbySection: some View {
         Section {
-            if !pins.isEmpty {
-                ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
-            } else if isLoading {
-                ForEach(0..<4, id: \.self) { _ in
-                    Label("nativeR2.mapHome.loading", systemImage: "mappin")
-                        .redacted(reason: .placeholder)
+            if showsCityTab, let strip = cityStrip {
+                // MP entry-peek city tab: the 本城推荐 cards (cy-roam-city-strip), same cards as the roam browser.
+                RoamCityGuideCards(strip: strip, places: model.places, onOpen: openCityPlace)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                if cityOpenFailed {
+                    Label("roam.cityGuide.openFailed", systemImage: "exclamationmark.triangle")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-            } else if locationDenied && area == nil {
-                ContentUnavailableView {
-                    Label("nativeR2.mapHome.location.denied", systemImage: "location.slash")
-                } actions: {
-                    if let settings = dependencies.locationSettings {
-                        Button("nativeR2.mapHome.location.openSettings") { Task { _ = await settings.openAppSettings() } }
-                            .buttonStyle(.bordered)
-                    }
-                }
-            } else if entryState == .login, model.places.isEmpty {
-                ContentUnavailableView {
-                    Label("nativeR2.mapHome.signIn.title", systemImage: "person.crop.circle")
-                } actions: {
-                    if let onOpenAccount = dependencies.onOpenAccount {
-                        Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.bordered)
-                    }
-                }
-            } else if entryState == .denied, model.places.isEmpty {
-                ContentUnavailableView("nativeR2.mapHome.denied", systemImage: "lock")
-            } else if readFailed {
-                ContentUnavailableView {
-                    Label("nativeR2.mapHome.nearby.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button("action.retry") { model.reloadGeneration += 1 }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("roam.home.peek.refresh")
-                }
-            } else if area != nil {
-                ContentUnavailableView("nativeR2.mapHome.nearby.empty", systemImage: "mappin.slash",
-                                       description: Text("nativeR2.mapHome.nearby.empty.detail"))
+            } else {
+                nearbyRows
             }
         } header: {
-            Picker("nativeR2.mapHome.section.nearby", selection: $model.category) {
-                ForEach(RoamMapHomeCategory.allCases) { category in
-                    Text(category.titleKey).tag(category)
+            // MP entry-peek head: 附近活动 tab, then the 本城推荐 / `<城市> · N 处推荐` tab when a city strip exists.
+            // This replaces the native r2 all/activities/places/routes/teams picker (MP structure wins).
+            if let strip = cityStrip {
+                Picker(selection: $showsCityTab) {
+                    Text("roam.w208.entry.title").tag(false)
+                    cityTabLabel(strip).tag(true)
+                } label: { Text("roam.w208.entry.title") }
+                .cyAdaptiveSegmented()
+                .textCase(nil)
+                .accessibilityIdentifier("city.roam.nearby")
+            } else {
+                // P29: the 附近活动 header states how many places / activities are nearby (OpenTable "331 restaurants").
+                HStack {
+                    Text("roam.w208.entry.title")
+                    Spacer()
+                    if !pins.isEmpty {
+                        Text(pins.count, format: .number).monospacedDigit()
+                            .accessibilityIdentifier("roam.mapHome.nearby.count")
+                    }
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("city.roam.nearby")
             }
-            .pickerStyle(.segmented)
-            .textCase(nil)
-            .accessibilityIdentifier("city.roam.nearby")
         } footer: {
             if dependencies.roamReader.isOfflineExample {
                 Label("nativeR2.mapHome.offline", systemImage: "wifi.slash")
             } else if !pins.isEmpty, readFailed {
                 Label("nativeR2.mapHome.partialFailure", systemImage: "exclamationmark.triangle")
             }
+        }
+    }
+
+    /// MP 附近活动 tab body: loaded rows, skeleton, sign-in / denied / cy-error / empty states.
+    @ViewBuilder private var nearbyRows: some View {
+        if !pins.isEmpty {
+            ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
+        } else if isLoading {
+            CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
+        } else if entryState == .login, model.places.isEmpty {
+            ContentUnavailableView {
+                Label("nativeR2.mapHome.signIn.title", systemImage: "person.crop.circle")
+            } actions: { CYStateActions {
+                if let onOpenAccount = dependencies.onOpenAccount {
+                    Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.bordered)
+                }
+            } }
+        } else if entryState == .denied, model.places.isEmpty {
+            ContentUnavailableView("nativeR2.mapHome.denied", systemImage: "lock")
+        } else if readFailed {
+            ContentUnavailableView {
+                Label("nativeR2.mapHome.nearby.failed", systemImage: "exclamationmark.triangle")
+            } actions: { CYStateActions {
+                Button("action.retry") { model.reloadGeneration += 1 }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("roam.home.peek.refresh")
+            } }
+        } else if area != nil {
+            // MP entry-peek__state: 附近暂无活动 · 打开地图寻找附近活动, the tap opens subpackageRoam/nearby.
+            ContentUnavailableView {
+                Label("roam.w208.entry.empty", systemImage: "mappin.slash")
+            } actions: { CYStateActions {
+                if dependencies.nearbyTeamsDestination != nil {
+                    Button("roam.w208.entry.emptyHint") { model.push(.nearbyTeams) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("roam.mapHome.nearby.openMap")
+                }
+            } }
+        }
+    }
+
+    /// MP `stripFor(nearestCity || defaultCity())` at the sheet's area.
+    private var cityStrip: RoamCityGuideStrip? {
+        RoamCityGuideStrip.resolve(latitude: area?.coordinate.latitude, longitude: area?.coordinate.longitude)
+    }
+
+    /// MP `entryCityLabel`: `<城市> · N 处推荐` when the map faces a catalog city, else 本城推荐.
+    private func cityTabLabel(_ strip: RoamCityGuideStrip) -> Text {
+        strip.inCity ? Text("roam.cityGuide.tab.inCity \(appLocalized(String.LocalizationValue(strip.city.name), locale: locale)) \(strip.items.count)") : Text("roam.cityGuide.tab.default")
+    }
+
+    /// MP `onEntryCityPlaceTap`: open the loaded place that carries the card's seed tag (never matched by name).
+    private func openCityPlace(_ item: RoamCityGuidePlace) {
+        if let row = model.places.first(where: { $0.carriesCityGuideSeed(item.seed) }) {
+            cityOpenFailed = false
+            model.open(pinID: "place-" + String(row.id))
+        } else {
+            cityOpenFailed = true
         }
     }
 
@@ -322,17 +531,22 @@ import QuestifyCore
     @ViewBuilder private var searchSections: some View {
         Section {
             if pins.isEmpty, model.searchPhase == .loading {
-                ForEach(0..<3, id: \.self) { _ in
-                    Label("nativeR2.mapHome.loading", systemImage: "mappin")
-                        .redacted(reason: .placeholder)
-                }
+                CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
+            } else if pins.isEmpty, model.hasSubmittedSearch, model.searchPhase == .failed {
+                ContentUnavailableView {
+                    Label("nativeR2.mapHome.search.failed", systemImage: "wifi.slash")
+                } actions: { CYStateActions {
+                    Button("action.retry") { submitSearch() }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("roam.mapHome.search.retry")
+                } }
             } else if pins.isEmpty {
                 ContentUnavailableView.search(text: model.query)
             } else {
                 ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
             }
         } footer: {
-            if model.hasSubmittedSearch, model.searchPhase == .failed {
+            if model.hasSubmittedSearch, model.searchPhase == .failed, !pins.isEmpty {
                 Label("nativeR2.mapHome.search.failed", systemImage: "exclamationmark.triangle")
             }
         }
@@ -395,21 +609,38 @@ import QuestifyCore
 /// One 附近 row: kind symbol, title, kind · distance (Maps' search result row).
 @MainActor struct RoamMapHomePinRow: View {
     let pin: RoamMapHomePin
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// a11y-dt r3: one line each at normal sizes (Maps row); at AX sizes the title wraps to 2 lines and kind · distance stacks.
+    private var lines: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
+    private var metaLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
+    }
+    /// Walking minutes at about 80 m a minute (4.8 km/h), rounded up; nil past 3 km, where walking is not the hint.
+    nonisolated static func walkMinutes(_ meters: Double) -> Int? {
+        guard meters >= 0, meters <= 3000 else { return nil }
+        return max(1, Int((meters / 80).rounded(.up)))
+    }
+
     var body: some View {
         NavigationLink(value: RoamMapHomeRoute.pin(pin.id)) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: pin.title).lineLimit(1)
-                    HStack(spacing: 4) {
+                    Text(verbatim: pin.title).lineLimit(lines)
+                    metaLayout {
                         Text(pin.kindKey)
                         if let meters = pin.distanceMeters {
-                            Text(verbatim: "·")
+                            if !dynamicTypeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
                             Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
+                            // P29: walk time next to the distance (about 80 m a minute), only within walking range.
+                            if let minutes = RoamMapHomePinRow.walkMinutes(meters) {
+                                if !dynamicTypeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
+                                Text("nativeR2.mapHome.walkMinutes \(minutes)")
+                            }
                         }
                     }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 }
             } icon: {
                 Image(systemName: pin.systemImage).foregroundStyle(pin.tint)

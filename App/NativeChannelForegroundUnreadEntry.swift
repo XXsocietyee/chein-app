@@ -4,6 +4,8 @@ import SwiftUI
 @MainActor struct NativeChannelUnreadSummaryContent: View {
     @Environment(\.themeDomain) private var domain
     @Bindable var model: NativeChannelNotificationCoordinator
+    /// k60 #358: the failed read offers one Retry (the host's own refresh), P41/P42.
+    var onRetry: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s1) {
             if let unread = model.unread {
@@ -13,9 +15,11 @@ import SwiftUI
                 LabeledContent { Text(verbatim: String(unread.byTab.sys)) } label: { Text("d7.channelUnread.system") }
                 LabeledContent { Text(verbatim: String(unread.byTab.channel)) } label: { Text("d7.channelUnread.channels") }
                 if unread.hasMention == 1 { LabeledContent { Text(verbatim: String(unread.mentionCount)) } label: { Text("d7.channelUnread.mentions") } }
-            } else if model.isBusy { ProgressView { Text("d7.channelUnread.loading") } }
-            else if model.unreadIssue { Text("d7.channelUnread.failed") }
-            else { LabeledContent { Text(verbatim: "—") } label: { Text("d7.channelUnread.total") } }
+            } else if model.isBusy {
+                CYSkeleton(variant: .row, label: "d7.channelUnread.loading")
+            } else if model.unreadIssue {
+                CYInlineError("d7.channelUnread.failed", retryTitle: "action.retry", onRetry: onRetry)
+            } else { LabeledContent { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) } label: { Text("d7.channelUnread.total") } }
         }.cyText(.body)
             .privacySensitive()
         .tint(Theme.Color.accent(in: domain))
@@ -52,7 +56,7 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if current, let model {
-                NativeChannelUnreadSummaryContent(model: model)
+                NativeChannelUnreadSummaryContent(model: model, onRetry: { Task { await refresh() } })
                 if let snapshot = permission.snapshot {
                     LabeledContent { Text(permissionKey(snapshot.authorization)) } label: { Text("d7.channelUnread.systemNotifications") }
                 }

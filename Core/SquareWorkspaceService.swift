@@ -14,7 +14,7 @@ import FoundationNetworking
     public func scoped(authorize: @escaping () throws -> Void) -> Self { var copy = self; copy.authorize = authorize; return copy }
     private func request(_ method: String, _ path: String, token: String, body: [String: Any]? = nil, query: [String: String] = [:]) throws -> URLRequest {
         guard AuthRequestBuilder.isValidToken(token) else { throw SquareWorkspaceFailure.invalid }
-        var components = URLComponents(url: configuration.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: configuration.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
         if !query.isEmpty { components.queryItems = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) } }
         guard let url = components.url else { throw SquareWorkspaceFailure.invalid }
         var r = URLRequest(url: url); r.httpMethod = method; r.httpShouldHandleCookies = false
@@ -89,6 +89,12 @@ import FoundationNetworking
     public func legacyPublish(draft: SquareWorkspaceDraft, token: String) async throws {
         _ = try await send(legacyRequest(draft: draft, token: token), mutation: true)
         // Legacy acknowledgment contains no guaranteed post ID or publication state.
+    }
+    /// ROAM-r11-9: same legacy publish, returning `data.lifecycle` when the server sends one
+    /// (MP pages/roam/index.js:5196 picks 已发到广场 for PUBLISHED, otherwise 已提交审核).
+    public func legacyPublishLifecycle(draft: SquareWorkspaceDraft, token: String) async throws -> String? {
+        let root = try await send(legacyRequest(draft: draft, token: token), mutation: true)
+        return (root["data"] as? [String: Any])?["lifecycle"] as? String
     }
     public func uploadRequest(bytes: Data, mimeType: String, communityProof: Bool, token: String) throws -> URLRequest {
         guard !bytes.isEmpty, bytes.count <= Self.maximumUploadImageBytes, ["image/jpeg", "image/png"].contains(mimeType) else { throw SquareWorkspaceFailure.invalid }

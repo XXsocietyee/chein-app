@@ -39,6 +39,21 @@ import XCTest
         }
     }
 
+    /// US launch r1: a shipped US build on the reviewed host composes the same backend deployment (backend market CN,
+    /// same realm). Any other US host stays unconfigured.
+    func testShippedUnitedStatesBuildSharesTheReviewedBackend() throws {
+        let admitted = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "US", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm))
+        guard case .reviewed(let shipped) = admitted.deployment else {
+            return XCTFail("a US build on the reviewed host selects the shared backend deployment")
+        }
+        XCTAssertEqual(shipped.regional.market, .china)
+        XCTAssertTrue(shipped.playerWritesEnabled)
+        let other = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "US", baseURL: "https://api.example.com/", bundleIdentifier: bundle, realm: realm))
+        XCTAssertNil(other.reviewed)
+    }
+
     func testCrossMarketURLIsRejected() {
         let china = RegionalLaunchConfiguration.reviewedMarketComposition(
             market: .china,
@@ -140,6 +155,29 @@ import XCTest
         XCTAssertTrue(grant.clubAdmission.allowsWrites)
         XCTAssertTrue(grant.clubCommunity.paths.contains("api/club/post/create"))
         XCTAssertTrue(grant.clubCommunity.paths.contains("api/club/post/repost"))
+        // P1-10: 置顶/取消置顶 (MP pages/club/detail js:2099 `{id, pinned, version, requestId}`) rides the club community grant.
+        XCTAssertTrue(grant.clubCommunity.paths.contains("api/club/post/pin"))
+        // J-15: the director recap export (GET `activityId`) rides the play grant as a runtime read, never as a POST.
+        XCTAssertTrue(grant.play.paths.contains("api/game/session/recap/export"))
+        XCTAssertTrue(ReviewedProductionGateLeases.playRuntimeReadPaths.contains("api/game/session/recap/export"))
+        XCTAssertTrue(ReviewedProductionGateLeases.isPlayGrantPath("api/game/session/recap/export"))
+        // J-18 / P2-4: the club-lead bar (team read, chapter receipt) and the lead tools ride the play grant.
+        for read in ["api/club/lead/team-progress", "api/club/lead/unlock-chapter-receipt"] {
+            XCTAssertTrue(grant.play.paths.contains(read), read)
+            XCTAssertTrue(ReviewedProductionGateLeases.playRuntimeReadPaths.contains(read), read)
+        }
+        for write in ["api/club/lead/start", "api/club/lead/unlock-chapter", "api/club/lead/release-station",
+                      "api/club/lead/edit-ops", "api/club/lead/settle"] {
+            XCTAssertTrue(grant.play.paths.contains(write), write)
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + write), write)
+        }
+        XCTAssertTrue(ReviewedProductionGateLeases.playCapabilities.contains(.leader))
+        // P1-13: the club post image upload (uploadOSS bizType=COMMUNITY_POST) is issued per club, stable, picker on.
+        let image = try XCTUnwrap(admitted.clubPostImageUploadApproval(player, 3))
+        XCTAssertTrue(image.nativePicker)
+        XCTAssertEqual(image.clubID, 3)
+        XCTAssertEqual(admitted.clubPostImageUploadApproval(player, 3), image)
+        XCTAssertNil(admitted.clubPostImageUploadApproval(player, 0))
         XCTAssertFalse(grant.clubCommunity.paths.contains("api/club/roles/assign"))
         XCTAssertTrue(grant.square.paths.contains("api/v1/community/posts"))
         XCTAssertTrue(grant.square.paths.contains("api/v1/community/guidelines/ack"))
@@ -168,8 +206,10 @@ import XCTest
         XCTAssertEqual(grant.channelTextReceipt.operation, .receipt)
         XCTAssertNotNil(admitted.clubCommunityWriteService(baseURL: player.baseURL, transport: PlayerWriteRecorder()))
         XCTAssertNotNil(admitted.teamCommandWriter(context: player, transport: PlayerWriteRecorder()))
+        // fix-1128b #5/#19 (planning audit gaps J-06d, J-06f/J-09d/J-09e): photo upload, preference and tag writes join the grant.
         XCTAssertEqual(try XCTUnwrap(admitted.sessionDependencies(player).configuration).play, [
-            .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding
+            .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding,
+            .mediaUpload, .preference, .tags
         ])
         XCTAssertEqual(try XCTUnwrap(admitted.roamLiveApproval(player)).presence, false)
         let roleAssign = try XCTUnwrap(admitted.clubRoleAssignmentApproval(player))
@@ -182,6 +222,37 @@ import XCTest
         XCTAssertTrue(governance.liveOperations.contains(.dissolve))
         XCTAssertFalse(governance.liveOperations.contains(.reportHours))
         XCTAssertFalse(governance.liveOperations.contains(.assignRole))
+        // CLB-r10-gate-05: the other non-money club writes the MP sends are live.
+        XCTAssertTrue(ClubMPFirstGovernance.clubOps.isSubset(of: governance.liveOperations))
+        // CLB-r11-money-01 (owner 11-26, money on; MP event-ops/index.js:1106-1115, topic-detail/index.js:1145-1148).
+        XCTAssertTrue(governance.liveOperations.contains(.cancelOccurrence))
+        XCTAssertTrue(governance.liveOperations.contains(.endTopic))
+        do {
+            let savedMoney = ReleaseMoneyWriteSwitch.testDerivation
+            defer { ReleaseMoneyWriteSwitch.testDerivation = savedMoney }
+            ReviewedAreaSwitch.installReleaseMoneyDerivation(host: ReviewedAreaSwitch.productionAPIHost)
+            let cancel = try ClubGovernanceCommand(operation: .cancelOccurrence, scope: .init(clubID: 9, activityID: 55),
+                                                   values: ["reason": .string("场地关闭"), "requestId": .string("event-cancel-1")])
+            let end = try ClubGovernanceCommand(operation: .endTopic, scope: .init(clubID: 9, topicID: 3), values: ["cancellationEpoch": .string("0")])
+            XCTAssertTrue(governance.permits(cancel, context: player))
+            XCTAssertTrue(governance.permits(end, context: player))
+            // CLB-r11-checkin-detail-01 (MP checkin-detail/index.js:143-200): the owner refund is composed while refund is on.
+            let refund = try XCTUnwrap(admitted.sessionDependencies(player).ownerRefundApproval)
+            XCTAssertTrue(refund.matches(player))
+            let form = try AuthRequestBuilder.makeFormRequest(url: player.baseURL.appendingPathComponent("api/registration/cancel-by-owner"),
+                                                              fields: ["id": "121"], token: player.session.token)
+            XCTAssertTrue(MPFirstClubWriteRoute.accepts(form, baseURL: player.baseURL, token: player.session.token))
+            let extra = try AuthRequestBuilder.makeFormRequest(url: player.baseURL.appendingPathComponent("api/registration/cancel-by-owner"),
+                                                               fields: ["id": "121", "refundId": "1"], token: player.session.token)
+            XCTAssertFalse(MPFirstClubWriteRoute.accepts(extra, baseURL: player.baseURL, token: player.session.token))
+            ReleaseMoneyWriteSwitch.testDerivation = nil
+            XCTAssertNil(admitted.sessionDependencies(player).ownerRefundApproval)
+            XCTAssertFalse(MPFirstClubWriteRoute.accepts(form, baseURL: player.baseURL, token: player.session.token))
+        }
+        // CLB-r10-badges-01: MP pages/club/badges/index.js reads, creates and grants for any club.
+        let badges = try XCTUnwrap(admitted.clubBadgeManagementApproval(player))
+        XCTAssertTrue(badges.permits(player, clubID: 9, writing: true))
+        XCTAssertEqual(admitted.clubBadgeManagementApproval(player)?.revision, badges.revision)
         XCTAssertNotNil(admitted.clubPublicRosterApproval(player))
         XCTAssertNotNil(admitted.clubWelcomeNoteWriteApproval(player))
         XCTAssertNotNil(admitted.clubWelcomeNoteReceiptApproval(player))
@@ -224,6 +295,36 @@ import XCTest
         await assertClosed { try await transport.send(zero) }
         await assertClosed { try await transport.send(self.jsonRequest(url, #"{"registrationId":75}"#, token: player.session.token)) }
         XCTAssertEqual(recorder.paths, ["api/verify/dyncode/issue"])
+    }
+
+    /// CLB-r11-detail-04 (MP club detail/index.js:971-1010 onClubScan) and CLB-r11-detail-05 (detail/index.js:3813-3847
+    /// applyCoopPool): the club scan-verify POSTs and 申请带队 pass the Release China composition firewall on their MP bodies.
+    func testShippedChinaAdmitsClubScanVerifyAndCoopPoolApply() async throws {
+        let recorder = PlayerWriteRecorder()
+        let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
+            makeTransport: { recorder })
+        let player = try playerContext(composition)
+        let transport = composition.transport()
+        transport.current = {
+            .init(epoch: player.session.epoch, accountID: player.session.accountID, role: player.role, token: player.session.token)
+        }
+        let base = player.baseURL, token = player.session.token
+        let admitted: [(String, String)] = [
+            ("api/verify/groupcode/redeem", #"{"code":"v1.a.b.c"}"#),
+            ("api/registration/scan_dynamic_code", #"{"code":"dyn-1"}"#),
+            ("api/coupon/verification", #"{"code":"cq1.a.b.c"}"#),
+            ("api/registration/scan_qr_code", #"{"code":"t-1","type":"activity"}"#),
+            ("api/coop/pool/apply", #"{"clubId":9,"message":"想带这条线","topicId":3}"#)
+        ]
+        for (path, body) in admitted {
+            _ = try await transport.send(jsonRequest(base.appendingPathComponent(path), body, token: token))
+        }
+        XCTAssertEqual(recorder.paths, admitted.map(\.0))
+        await assertClosed { try await transport.send(self.jsonRequest(base.appendingPathComponent("api/verify/groupcode/redeem"), #"{"code":"x","payAmount":1}"#, token: token)) }
+        await assertClosed { try await transport.send(self.jsonRequest(base.appendingPathComponent("api/registration/scan_qr_code"), #"{"code":"x","type":"merchant"}"#, token: token)) }
+        await assertClosed { try await transport.send(self.jsonRequest(base.appendingPathComponent("api/coop/pool/apply"), #"{"clubId":9,"topicId":3}"#, token: token)) }
+        XCTAssertEqual(recorder.paths, admitted.map(\.0))
     }
 
     func testShippedChinaAdmitsFreePlayerWritesAndKeepsMoneyClosed() async throws {
@@ -665,9 +766,9 @@ import XCTest
             catch {}
             XCTAssertEqual(recorder.paths.count, before, closed)
         }
-        // (3) publish-status and the edit-request receipts are not served by production: not granted, so the UI hides them.
-        XCTAssertFalse(granted.contains(TopicPublicationPath.status))
-        XCTAssertFalse(granted.contains(ProjectEditRequestContract.submitPath))
+        // (3) P2-6 (11-28): r3 production serves publish-status and the edit-request receipts, so they are granted.
+        XCTAssertTrue(granted.contains(TopicPublicationPath.status))
+        XCTAssertTrue(granted.contains(ProjectEditRequestContract.submitPath))
         let test = ReviewedProductionGateLeases.projectEditorRoutes(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:8120/test-api")))
         XCTAssertTrue(test[.projectPublicationRead]?.contains(where: { $0.path == TopicPublicationPath.status }) == true)
         XCTAssertTrue(test[.projectWrite]?.contains(where: { $0.path == ProjectEditRequestContract.submitPath }) == true)
@@ -881,14 +982,13 @@ import XCTest
         _ = await service.playerCode(); sent("api/user/player-code")
         let before = recorder.paths.count
         let base = player.baseURL
-        // Moderator pin and the leader tools are host-only; the player grant does not name them.
-        for host in ["api/club/post/pin", "api/club/lead/start", "api/club/lead/settle", "api/club/lead/unlock-chapter"] {
-            XCTAssertFalse(grant.play.paths.contains(host), host)
-        }
+        // Moderator pin rides the club community grant (P1-10), not the play grant. The club-lead tools moved to the
+        // play grant in mp-club r3 J-18 (MP pages/play/index.js lead tools); the server admits only the activity's lead.
+        XCTAssertFalse(grant.play.paths.contains("api/club/post/pin"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/settlement/mine"))
         for money in ["api/registration/payment-readiness", "api/club/personal-receiver/bind", "api/club/personal-receiver/unbind",
                       "api/club/settlement/withdraw", "api/wallet/withdraw", "api/registration/pay",
-                      "api/club-compensation/editions/empty-reason", "api/club/lead/release-station", "api/merchant/payout-account/save"] {
+                      "api/club-compensation/editions/empty-reason", "api/merchant/payout-account/save"] {
             XCTAssertFalse(grant.play.paths.contains(money), money)
             await assertClosed { try await transport.send(self.jsonRequest(base.appendingPathComponent(money), #"{"activityId":3}"#, token: player.session.token)) }
         }
@@ -938,13 +1038,32 @@ import XCTest
         _ = await service.postAnalyticsBatch([analytics]); sent("api/analytics/events/batch")
         let before = recorder.paths.count
         let base = player.baseURL
-        // Money, and the merchant-scope supply review, stay closed.
+        // The money-write switch is process-global and the host app installs it at launch. Pin "no host
+        // derivation" so this measures the parity-B grant: it carries no money route of its own.
+        let savedDerivation = ReleaseMoneyWriteSwitch.testDerivation
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        defer { ReleaseMoneyWriteSwitch.testDerivation = savedDerivation }
+        // Money stays closed, and the parity-B grant does not carry it.
         for closed in ["api/registration/pay", "api/registration/payment-readiness", "api/wallet/withdraw",
-                       "api/club/settlement/withdraw", "api/circle-theme/instance/review"] {
+                       "api/club/settlement/withdraw"] {
             XCTAssertFalse(grant.play.paths.contains(closed), closed)
             await assertClosed { try await transport.send(self.jsonRequest(base.appendingPathComponent(closed), #"{"activityId":3}"#, token: player.session.token)) }
         }
         XCTAssertEqual(recorder.paths.count, before)
+        // 4b9037eb1 (MP-first, owner 2026-11-25): the merchant-content supply review is admitted by
+        // `MerchantContentMPWriteRoute` (the server's permission check decides), not by the parity-B play grant.
+        let review = "api/circle-theme/instance/review"
+        XCTAssertFalse(grant.play.paths.contains(review))
+        XCTAssertTrue(MerchantContentMPWriteRoute.paths.contains(review))
+        XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/" + review))
+        // Owner 2026-12-01 (v1 without IAP, supersedes 139e06853): with the shipped host derivation installed,
+        // payment stays off on the production host. Virtual goods stay off.
+        ReviewedAreaSwitch.installReleaseMoneyDerivation(host: base.host)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.paymentEnabled)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/registration/pay"))
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/cart/add"))
+        XCTAssertFalse(grant.play.paths.contains("api/registration/pay"))
     }
 
     /// G1 play runtime: every owner-approved player read/write the play page needs reaches the network
@@ -993,6 +1112,8 @@ import XCTest
             ("api/play/encounter", ["topicId": "12", "nodeId": "34"]),
             ("api/play/check/receipt", ["sessionId": "41", "nodeId": "34", "checkId": "c_1", "action": "roll"]),
             ("api/play/advanced/receipt", ["sessionId": "9", "idempotencyKey": "k-1"]),
+            ("api/play/advanced/state", ["sessionId": "41"]),
+            ("api/play/advanced/leaderboard", ["activityId": "3", "topicId": "12", "nodeId": "34"]),
             ("api/play/history", ["activityId": "0", "topicId": "12", "routeSessionId": "41"]),
             ("api/play/setup", ["topicId": "12"]),
             ("api/play/contact", ["topicId": "12", "nodeId": "34"])
@@ -1040,7 +1161,9 @@ import XCTest
 
     /// U06 / U08-03 / U08-04: the creator's feedback, maintenance tickets and post-game outcome report are owner-approved
     /// non-money reads and writes for a signed-in China player or creator; money stays closed.
-    func testShippedChinaAdmitsCreatorStudioAndKeepsMoneyClosed() async throws {
+    /// G7-routes: no backend serves `api/creator/*` (chengyin master and wave2-1130), so the shipped China
+    /// composition keeps the lease but the production transport sends none of it.
+    func testShippedChinaRefusesCreatorStudioWithoutABackendAndKeepsMoneyClosed() async throws {
         let recorder = PlayerWriteRecorder()
         let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
@@ -1054,28 +1177,27 @@ import XCTest
         for path in ["api/creator/feedback", "api/creator/maintenance/tickets", "api/creator/maintenance/tickets/{}",
                      "api/creator/maintenance/tickets/{}/close", "api/creator/maintenance/requests/{}",
                      "api/creator/analytics/post-game-outcome"] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
             XCTAssertTrue(grant.play.paths.contains(path), path)
         }
         let token = player.session.token
         let service = CreatorStudioService(configuration: try APIConfiguration(baseURL: player.baseURL),
             transport: transport, token: { token })
         _ = try? await service.feedback(topicID: 992001)
-        XCTAssertEqual(recorder.paths.last, "api/creator/feedback")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.tickets(limit: 1)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.ticket(id: 2)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets/2")
+        XCTAssertTrue(recorder.paths.isEmpty)
         let open = CreatorTicketOpenRequest(topicId: 992001, title: "Entrance sign", note: nil, feedbackIds: [2])
         _ = await service.openTicket(open)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.openRequest(open.requestId)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/requests/" + open.requestId)
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = await service.closeTicket(id: 2, .init(expectedVersion: 1, resolution: .noChange, reason: "verified"))
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets/2/close")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.postGameOutcome(cohortDate: "2026-11-13", windowDays: 30)
-        XCTAssertEqual(recorder.paths.last, "api/creator/analytics/post-game-outcome")
-        XCTAssertEqual(recorder.paths.count, 7)
+        XCTAssertTrue(recorder.paths.isEmpty)
         // A ticket write carrying a money field is not this write.
         var priced = jsonRequest(player.baseURL.appendingPathComponent("api/creator/maintenance/tickets"),
             #"{"requestId":"0123456789abcdef0123456789abcdef","topicId":1,"title":"t","feedbackIds":[1],"amount":1}"#, token: token)
@@ -1085,7 +1207,7 @@ import XCTest
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(money), money)
         }
         await assertClosed { try await transport.send(self.jsonRequest(player.baseURL.appendingPathComponent("api/pay/create"), #"{"amount":1}"#, token: token)) }
-        XCTAssertEqual(recorder.paths.count, 7)
+        XCTAssertTrue(recorder.paths.isEmpty)
     }
 
     func testShippedChinaAdmitsAFreeQuoteAndSignupConsentAndRefusesAPaidQuote() async throws {

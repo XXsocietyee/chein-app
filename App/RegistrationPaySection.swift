@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// RM-02 payment bridge behind `ReviewedAreaSwitch.moneyPayments` (ON in TEST/DEBUG off `www.chengyinhub.com`,
-/// OFF in Release & production) and `ReleaseMoneyWriteSwitch`. Single-shot only; never auto-retries.
+/// RM-02 payment bridge behind `ReviewedAreaSwitch.moneyPayments` and `ReleaseMoneyWriteSwitch` (owner 2026-11-25: on for
+/// any installed host, production included; off with no host). Single-shot only; never auto-retries.
 @MainActor enum RegistrationPayBridge {
     static func paymentsOpen(_ session: AppSession) -> Bool {
         ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host)
@@ -9,7 +9,7 @@ import SwiftUI
 
     static func pay(_ session: AppSession,
                     registrationID: Int,
-                    channel: RegistrationPayChannel = .standard,
+                    channel: RegistrationPayChannel = RegistrationAppPayResolver.inAppChannel,
                     readiness: RegistrationPaymentReadiness,
                     quoteUsable: Bool,
                     quoteFresh: Bool,
@@ -53,10 +53,10 @@ import SwiftUI
                   let channel = [RegistrationPayChannel.standard, .app].first(where: { url.path.hasSuffix("/" + $0.rawValue) }),
                   ReviewedAreaSwitch.moneyPayments(apiHost: url.host ?? expectedHost),
                   !ReleaseMoneyWriteSwitch.blocks(channel.routePath),
-                  let body = request.httpBody,
-                  let text = String(data: body, encoding: .utf8),
-                  let idValue = URLComponents(string: "?" + text)?.queryItems?.first(where: { $0.name == "id" })?.value,
-                  let registrationID = Int(idValue), registrationID > 0 else {
+                  let token = request.value(forHTTPHeaderField: "Authorization"),
+                  // fix/1128-cn-pay P0-2: `RegistrationPayService` sends the canonical multipart form (`id` only);
+                  // the old URL-encoded parse never matched it, so every pay was refused here.
+                  ReviewedProductionFormMutationRoute.singlePositiveFormField(request, url: url, key: "id", token: token) else {
                 throw APIError.notConfigured
             }
             return try await underlying.send(request)
@@ -92,6 +92,13 @@ extension EnvironmentValues {
     @Environment(\.locale) private var locale
     @Environment(\.registrationPaymentReadiness) private var readinessReader
     @Environment(\.registrationPayExecutor) private var payExecutor
+    /// US launch r1 / fix 11-28 P1-3: non-nil while payments are open; used only for a USD quote / order. Nil keeps the China flow.
+    @Environment(\.stripePayContext) private var stripePay
+    /// Owner check 11-28 05:35: the WeChat SDK hand-off for APP pay params. Nil keeps the status chip only.
+    @Environment(\.registrationAppPay) private var appPay
+    /// fix-1128-alipay (P0-4 / P32): the sheet's "Pay with" choice and the Alipay hand-off. Nil keeps WeChat Pay.
+    @Environment(\.registrationPayMethodChoice) private var payMethodChoice
+    @Environment(\.registrationAlipayPay) private var alipayPay
 
     let registrationID: Int
     let payableAmount: Decimal?
@@ -101,9 +108,23 @@ extension EnvironmentValues {
     let requiresFreshQuote: Bool
     let channel: RegistrationPayChannel
     let onExpiredRebuild: (() -> Void)?
+    /// US r2: the order's own `currency` / `paymentChannels` (order detail has no quote). A quote wins when present.
+    let orderCurrency: String?
+    let orderPaymentChannels: [String]?
+    /// P32: the sheet's 支付方式 choice; the pay button then reads 微信支付 ¥12.50. Nil (order detail) is WeChat Pay,
+    /// the only China in-app method until Alipay is ready (fix/1128-cn-pay).
+    let payMethod: RegistrationPayMethod?
+    /// fix/1128-cn-pay P0-2: APP pay params the create already returned (MP baoming: create → requestPayment).
+    /// Non-empty params open WeChat at once; no second `pay/app` call is made for them.
+    let initialPayParams: [String: String]?
+    /// fix/1128-cn-pay P1-2: the server read said paid; the host refreshes its order / registration status.
+    let onSettled: (() -> Void)?
+    /// fix/1128-us-pay: called once the server confirms a US order paid, so the host can read the order again.
+    let onPaid: (() -> Void)?
 
     @StateObject private var viewModel = RegistrationPayViewModel()
     @State private var readiness: RegistrationPaymentReadiness?
+    @State private var payStepMethod: RegistrationPayMethod?
 
     init(registrationID: Int,
          payableAmount: Decimal?,
@@ -111,8 +132,14 @@ extension EnvironmentValues {
          quoteReceivedAt: Date? = nil,
          consented: Bool,
          requiresFreshQuote: Bool = true,
-         channel: RegistrationPayChannel = .standard,
-         onExpiredRebuild: (() -> Void)? = nil) {
+         channel: RegistrationPayChannel = RegistrationAppPayResolver.inAppChannel,
+         onExpiredRebuild: (() -> Void)? = nil,
+         orderCurrency: String? = nil,
+         orderPaymentChannels: [String]? = nil,
+         payMethod: RegistrationPayMethod? = nil,
+         initialPayParams: [String: String]? = nil,
+         onSettled: (() -> Void)? = nil,
+         onPaid: (() -> Void)? = nil) {
         self.registrationID = registrationID
         self.payableAmount = payableAmount
         self.quote = quote
@@ -121,9 +148,24 @@ extension EnvironmentValues {
         self.requiresFreshQuote = requiresFreshQuote
         self.channel = channel
         self.onExpiredRebuild = onExpiredRebuild
+        self.orderCurrency = orderCurrency
+        self.orderPaymentChannels = orderPaymentChannels
+        self.payMethod = payMethod
+        self.initialPayParams = initialPayParams
+        self.onSettled = onSettled
+        self.onPaid = onPaid
     }
 
+    /// Quote first (registration sheet), else the order detail's own fields; nil on a China order.
+    private var payCurrency: String? { quote?.currency ?? orderCurrency }
+    private var payChannels: [String]? { quote?.paymentChannels ?? orderPaymentChannels }
+
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+
+    /// Player copy from `Localizable` (`registration.pay.r3.*`), worded as the MP baoming page says it.
+    private func s(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+    }
 
     var body: some View {
         let _ = viewModel.revision
@@ -138,72 +180,200 @@ extension EnvironmentValues {
                     .foregroundStyle(CYColor.textSecondary)
                     .accessibilityIdentifier("registration.pay.closed")
                     .accessibilityLabel(Text("paymentReadiness.closed", tableName: "PayoutReceiver"))
-                    .accessibilityHint(Text(verbatim: c.t("支付开关未开启", "Payment switch is closed")))
+                    .accessibilityHint(Text(verbatim: s("registration.pay.r3.closed")))
                 } else {
-                    LabeledContent(c.t("待支付金额", "Amount due")) {
+                    LabeledContent(s("registration.pay.r3.amountDue")) {
                         Text(verbatim: amountText)
                             .monospacedDigit()
                             .foregroundStyle(CYColor.textPrimary)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(verbatim: c.t("待支付金额", "Amount due")))
-                    .accessibilityValue(Text(verbatim: amountText))
+                    .accessibilityLabel(Text(verbatim: s("registration.pay.r3.amountDue")))
+                    .accessibilityValue(amountSpoken)
                     .accessibilityHint(Text(verbatim: payOnceHint))
+                    // One "Pay with" row: the picker when Alipay is offered (below), otherwise this read-only row.
+                    if !usesStripePay, !alipayOffered {
+                        payWithRow
+                    }
                     statusView
-                    if canTapPay {
-                        CYPillButton(verbatim: c.t("立即支付", "Pay now"), style: .primary) {
-                            Task {
-                                await viewModel.model.pay(
-                                    registrationID: registrationID,
-                                    paymentsOpen: true,
-                                    readiness: readiness,
-                                    readinessReader: {
-                                        let r = await readinessReader?()
-                                        readiness = r
-                                        return r
-                                    },
-                                    quote: quote,
-                                    quoteReceivedAt: quoteReceivedAt,
-                                    consented: consented,
-                                    requiresFreshQuote: requiresFreshQuote,
-                                    channel: channel,
-                                    executor: payExecutor
-                                )
-                            }
+                    if let stripePay, usesStripe(stripePay) {
+                        RegistrationStripePayRows(context: stripePay, registrationID: registrationID,
+                                                  paymentChannels: payChannels,
+                                                  amountText: payableAmount == nil ? nil : amountText,
+                                                  consented: consented,
+                                                  preferredMethod: payMethod, onPaid: onPaid)
+                    } else if isUSDOrder {
+                        // A USD order never goes to the China route (backend 409 STRIPE_CHANNEL_REQUIRED).
+                        Text("registration.stripe.unavailable")
+                            .cyText(.body)
+                            .foregroundStyle(CYColor.warningText)
+                            .accessibilityIdentifier("registration.pay.stripe.unavailable")
+                    } else if canTapPay, chosenPayMethod == .alipay, let alipayPay {
+                        RegistrationPayStepMethodRow(selection: payStepMethodBinding, enabled: !alipayPay.isWaiting())
+                        RegistrationAlipayPayRows(context: alipayPay, registrationID: registrationID,
+                                                  amountText: amountText, onExpiredRebuild: onExpiredRebuild)
+                    } else if let params = pendingInitialParams {
+                        RegistrationAppPayRows(context: appPay, registrationID: registrationID,
+                                               parameters: params, onSettled: onSettled)
+                    } else if canTapPay {
+                        if alipayOffered {
+                            RegistrationPayStepMethodRow(selection: payStepMethodBinding, enabled: true)
                         }
-                        .accessibilityIdentifier("registration.pay.submit")
-                        .accessibilityLabel(Text(verbatim: c.t("立即支付", "Pay now")))
-                        .accessibilityHint(Text(verbatim: payOnceHint))
+                        if weChatCanOpen {
+                            CYPillButton(verbatim: weChatPayTitle, style: .primary) {
+                                startPay()
+                            }
+                            .accessibilityIdentifier("registration.pay.submit")
+                            .accessibilityLabel(Text(verbatim: weChatPayTitle))
+                            .accessibilityHint(Text(verbatim: payOnceHint))
+                        } else {
+                            // P32: the reason is a footnote, never a disabled button used as a message.
+                            Text("registration.pay.weChatNotReady")
+                                .font(.footnote)
+                                .foregroundStyle(CYColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("registration.pay.weChatNotReady")
+                        }
                     }
                 }
             } header: {
-                Text(c.t("订单支付", "Order payment"))
+                Text(verbatim: s("registration.pay.r3.header"))
             } footer: {
-                Text(c.t("单次发起支付，不自动重试；如需重建订单请重新确认报名。",
-                         "Payment runs once with no automatic retry. Rebuild the order manually if it expires."))
+                Text(verbatim: s("registration.pay.r3.footer"))
             }
             .task(id: registrationID) {
-                if readiness == nil, let readinessReader {
+                if readiness == nil, !isUSDOrder, let readinessReader {
                     readiness = await readinessReader()
                 }
             }
         }
     }
 
+    /// fix-1128-alipay: Alipay is a choice for this CNY order (backend `APP_ALIPAY` + the app can open Alipay).
+    private var alipayOffered: Bool {
+        RegistrationAlipayBridge.offered(alipayPay, paymentChannels: payChannels)
+    }
+
+    private var chosenPayMethod: RegistrationPayMethod {
+        RegistrationPayMethod.effective(selection: payStepMethod ?? payMethodChoice, market: .china,
+                                        applePayAvailable: false, alipayOffered: alipayOffered,
+                                        paymentChannels: payChannels)
+    }
+
+    private var payStepMethodBinding: Binding<RegistrationPayMethod> {
+        Binding(get: { chosenPayMethod }, set: { payStepMethod = $0 })
+    }
+
+    /// P32: the button names the method ("Pay ¥12.50 with WeChat Pay").
+    private var weChatPayTitle: String {
+        RegistrationAlipayBridge.payButtonTitle(.wechatPay, amountText: amountText, locale: locale)
+    }
+
+    /// Fix 11-28 P1-3: a USD quote / order listing `APPLE_PAY` / `APP_STRIPE`, whatever the storefront market.
+    /// China (CNY) quotes never match and keep WeChat Pay / Alipay.
+    private func usesStripe(_ context: StripePayContext) -> Bool {
+        StripePayEligibility.applies(currency: payCurrency, paymentChannels: payChannels)
+    }
+
+    /// The quote / order is USD: Stripe only, readiness from its channels (the WeChat probe does not apply).
+    private var isUSDOrder: Bool {
+        StripePayEligibility.isUSDOrder(currency: payCurrency, paymentChannels: payChannels)
+    }
+
+    /// The readiness shown above the button: the order's Stripe channels for USD, else the WeChat probe.
+    private var shownReadiness: RegistrationPaymentReadiness? {
+        StripePayEligibility.readiness(currency: payCurrency, paymentChannels: payChannels) ?? readiness
+    }
+
+    private var usesStripePay: Bool {
+        guard let stripePay else { return false }
+        return usesStripe(stripePay)
+    }
+
+    /// The China in-app method shown on the row and the button: the sheet's choice, else WeChat Pay.
+    private var shownPayMethod: RegistrationPayMethod { payMethod ?? .wechatPay }
+
+    /// P32: ONE "Pay with" row showing the chosen method, plain text as in `RegistrationPayMethodSection`.
+    private var payWithRow: some View {
+        LabeledContent {
+            Text(verbatim: c.t(shownPayMethod.names.zh, shownPayMethod.names.en))
+                .foregroundStyle(CYColor.textPrimary)
+        } label: {
+            Text("registration.pay.payWith")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("registration.pay.payWith")
+    }
+
+    /// Create-returned params open WeChat once, until this section has made its own `pay/app` attempt.
+    private var pendingInitialParams: [String: String]? {
+        guard let initialPayParams, !initialPayParams.isEmpty,
+              !viewModel.model.isLocked(registrationID: registrationID) else { return nil }
+        return initialPayParams
+    }
+
+    /// A host without the WeChat hand-off (design fixtures) keeps the button; a session says whether WeChat opens.
+    private var weChatCanOpen: Bool {
+        guard let appPay else { return true }
+        return appPay.isAvailable()
+    }
+
+    private func startPay() {
+        Task { @MainActor in
+            await viewModel.model.pay(
+                registrationID: registrationID,
+                paymentsOpen: true,
+                readiness: readiness,
+                readinessReader: { await readAndStoreReadiness() },
+                quote: quote,
+                quoteReceivedAt: quoteReceivedAt,
+                consented: consented,
+                requiresFreshQuote: requiresFreshQuote,
+                channel: channel,
+                executor: payExecutor
+            )
+        }
+    }
+
+    private func readAndStoreReadiness() async -> RegistrationPaymentReadiness? {
+        let value = await readinessReader?()
+        readiness = value
+        return value
+    }
+
     /// A missing amount stays on screen as an em dash. A decoded zero stays off this section.
     private var showsPaySection: Bool {
+        // Owner 2026-12-01 (v1 without IAP): no pay step is built while payment is closed, not even a locked one.
+        guard ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
         guard registrationID > 0 else { return false }
         guard let payableAmount else { return true }
         return payableAmount > .zero
     }
 
     private var amountText: String {
-        RegistrationUIMoney.display(payableAmount, locale: locale) ?? "—"
+        // US r2: the order currency picks the symbol; a backend without `currency` is the China one (MP shows ¥).
+        RegistrationUIMoney.display(payableAmount, locale: locale,
+                                    currencyCode: payCurrency ?? RegistrationUIMoney.yuanCurrencyCode) ?? "—"
+    }
+
+    /// A missing amount is drawn as "—"; VoiceOver says "Unknown" / "未知", not "dash".
+    private var amountSpoken: Text {
+        payableAmount == nil ? Text("growth.unknownValue") : Text(verbatim: amountText)
+    }
+
+    /// P32: the button is the payment method plus the total; without a known amount it stays 立即支付.
+    private var payButtonTitle: String {
+        let method = shownPayMethod
+        guard let total = RegistrationUIMoney.display(payableAmount, locale: locale,
+                                                      currencyCode: payCurrency ?? RegistrationUIMoney.yuanCurrencyCode) else {
+            return s("registration.pay.r3.payNow")
+        }
+        let title = method.payTitle(amount: total)
+        return c.t(title.zh, title.en)
     }
 
     private var payOnceHint: String {
-        c.t("单次发起支付，不自动重试；如需重建订单请重新确认报名。",
-            "Payment runs once with no automatic retry. Rebuild the order manually if it expires.")
+        s("registration.pay.r3.hint")
     }
 
     private var canTapPay: Bool {
@@ -219,8 +389,8 @@ extension EnvironmentValues {
     @ViewBuilder private var statusView: some View {
         switch viewModel.model.outcome {
         case .idle:
-            if let readiness, !readiness.ready {
-                Text(verbatim: readiness.message ?? c.t("支付服务暂不可用", "Payment service unavailable"))
+            if let readiness = shownReadiness, !readiness.ready, !isUSDOrder {
+                Text(verbatim: readiness.message ?? s("registration.pay.r3.unavailable"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.notReady")
@@ -230,12 +400,14 @@ extension EnvironmentValues {
                 ProgressView()
                 Text("paymentReadiness.checking", tableName: "PayoutReceiver")
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.checking")
         case .paying:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text(c.t("正在请求支付参数…", "Requesting payment…"))
+                Text(verbatim: s("registration.pay.r3.starting"))
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
         case .blocked(let reason, let message):
             Text(verbatim: message ?? blockedCopy(reason))
@@ -243,22 +415,9 @@ extension EnvironmentValues {
                 .foregroundStyle(CYColor.warningText)
                 .accessibilityIdentifier("registration.pay.blocked")
         case .paidOrParametersReceived(let response):
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                CYStatusChip(
-                    verbatim: response.message ?? (response.hasPaymentParameters
-                        ? c.t("订单已创建，请完成支付", "Order created. Complete the payment.")
-                        : c.t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")),
-                    tone: .success
-                )
-                .accessibilityIdentifier("registration.pay.succeeded")
-                #if DEBUG
-                if let params = response.payParams, !params.isEmpty {
-                    Text(c.t("支付通道参数已就绪 (\(params.count) 项)", "Payment channel ready (\(params.count) fields)"))
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                }
-                #endif
-            }
+            // P1-2: with or without provider params, the stage comes from one `api/registration/info` read.
+            RegistrationAppPayRows(context: appPay, registrationID: response.registrationID,
+                                   parameters: response.payParams ?? [:], onSettled: onSettled)
         case .expiredNeedsRebuild(let message):
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 Text(verbatim: message)
@@ -266,7 +425,7 @@ extension EnvironmentValues {
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.expired")
                 if let onExpiredRebuild {
-                    CYPillButton(verbatim: c.t("重新确认并下单", "Rebuild order"), style: .secondary) {
+                    CYPillButton(verbatim: s("registration.pay.r3.newOrder"), style: .secondary) {
                         onExpiredRebuild()
                     }
                     .accessibilityIdentifier("registration.pay.rebuild")
@@ -281,13 +440,12 @@ extension EnvironmentValues {
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/pay") { row }
             }
         case .unauthorized:
-            Text(c.t("登录状态已过期，请重新登录", "Session expired, sign in again"))
+            Text(verbatim: s("registration.pay.r3.sessionExpired"))
                 .cyText(.body)
                 .foregroundStyle(CYColor.warningText)
         case .outcomeUnknown(let message):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message ?? c.t("支付结果未明，已锁定不自动重试，请查单确认。",
-                                          "Payment outcome unknown. Auto-retry is disabled; check order status."))
+                Text(verbatim: message ?? s("registration.pay.r3.unknown"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.unknown")
@@ -298,14 +456,14 @@ extension EnvironmentValues {
 
     private func blockedCopy(_ reason: RegistrationPayBlockReason) -> String {
         switch reason {
-        case .moneyPaymentsClosed: return c.t("支付开关未开启", "Payment switch is closed")
-        case .signedOut: return c.t("请先登录后再支付", "Sign in before paying")
-        case .notReady: return c.t("支付服务未就绪，请先检查支付准备度", "Payment service is not ready")
-        case .quoteUnavailable: return c.t("请先获取最新价格明细", "Refresh quote before paying")
-        case .quoteStale: return c.t("报价已过期，请刷新价格后重试", "Quote expired; refresh price")
-        case .missingConsent: return c.t("请先勾选并记录报名信息提供同意", "Confirm data-sharing consent first")
-        case .invalidRegistrationID: return c.t("报名单号无效", "Invalid registration ID")
-        case .alreadyAttempted: return c.t("本单已发起过支付，禁止自动重试", "Already attempted; auto-retry blocked")
+        case .moneyPaymentsClosed: return s("registration.pay.r3.closed")
+        case .signedOut: return s("registration.pay.r3.signedOut")
+        case .notReady: return s("registration.pay.r3.unavailable")
+        case .quoteUnavailable: return s("registration.pay.r3.quoteUnavailable")
+        case .quoteStale: return s("registration.pay.r3.quoteStale")
+        case .missingConsent: return s("registration.pay.r3.consent")
+        case .invalidRegistrationID: return s("registration.pay.r3.invalidRegistration")
+        case .alreadyAttempted: return s("registration.pay.r3.pending")
         }
     }
 }

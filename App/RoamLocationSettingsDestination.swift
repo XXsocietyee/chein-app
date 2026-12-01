@@ -107,10 +107,13 @@ import UIKit
             }
             Section("roam.locationSettings.status") {
                 switch model.state.phase {
-                case .idle, .loading: ProgressView("roam.loading").accessibilityIdentifier("roam.locationSettings.loading")
+                case .idle, .loading: CYSkeleton(variant: .row, label: "roam.locationSettings.loading").listRowBackground(Color.clear).accessibilityIdentifier("roam.locationSettings.loading")
                 case .failed:
-                    Text("roam.locationSettings.readFailed").accessibilityIdentifier("roam.locationSettings.readFailed")
-                    Button("roam.locationSettings.retry") { model.refresh() }.accessibilityIdentifier("roam.locationSettings.retry")
+                    CYSectionFailure {
+                        Text("roam.locationSettings.readFailed").accessibilityIdentifier("roam.locationSettings.readFailed")
+                    } actions: {
+                        Button("roam.locationSettings.retry") { model.refresh() }.accessibilityIdentifier("roam.locationSettings.retry")
+                    }
                 case .loaded(let snapshot):
                     LabeledContent("roam.locationSettings.authorization") {
                         Text(LocalizedStringKey("roam.locationSettings.authorization." + snapshot.authorization.rawValue))

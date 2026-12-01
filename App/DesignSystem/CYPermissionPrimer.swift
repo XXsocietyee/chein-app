@@ -29,11 +29,11 @@ struct CYPermissionPrimerContent: Equatable {
         return CYPermissionPrimerContent(
             glyph: "location.fill",
             title: c("Light up where you walk", "点亮你走过的地方"),
-            body: c("Use your location only while the app is open and when you choose to roam, play a location-based activity, find nearby places, or explicitly start personal location sharing with a selected person. Personal sharing uploads your location to the service for that person until you stop or the approved sharing period ends. Location is never used in the background.",
-                    "仅在应用使用期间，且你主动选择漫游、参与基于位置的玩法、查找附近地点或明确向指定对象开启个人位置分享时使用你的位置。个人分享会将位置上传至服务端并展示给该对象，直到你停止或获准的分享期限结束。不会在后台使用位置。"),
+            body: c("Used to set your home city, confirm check-ins when you arrive at a spot, and record your roam route. Your location is used only when you choose to roam, play a location-based activity or find nearby places. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on nearby sharing during a roam: nearby players then see your rough location until you pause or leave.",
+                    "用于确定首页城市、到点打卡判定与漫游足迹记录。仅在你主动选择漫游、参与基于位置的玩法或查找附近地点时使用你的位置。点「我已到达」时只读取一次位置，用来确认你在起点或要到访的地点附近。你开启的漫游进行中，锁屏后仍会记录轨迹，系统会显示定位指示；暂停或结束漫游、退出登录或在隐私页撤回漫游定位后即停止。你开始的城市定向赛进行中，锁屏后仍会累计步行距离，系统会显示定位指示；比赛结束即停止。只有在漫游中你开启附近可见后，附近玩家才会看到你的大致位置；暂停或离开即停止分享。"),
             points: [
-                c("Only while the app is open", "仅在使用 App 时"),
-                c("Never in the background", "不会在后台定位"),
+                c("Only when you start something", "仅在你主动开始时使用"),
+                c("A roam keeps recording in the background until you pause or finish", "漫游进行中会在后台记录，暂停或结束即停止"),
                 c("You can turn it off anytime in Settings", "随时可在设置里关闭"),
             ],
             primaryTitle: c("Continue", "继续"),
@@ -60,8 +60,8 @@ struct CYPermissionPrimerContent: Equatable {
         return CYPermissionPrimerContent(
             glyph: "camera.fill",
             title: c("Camera for this moment", "相机只用于这一刻"),
-            body: c("Use the camera only when you choose to scan a QR code, take a photo for a play task, a city stamp, a post or your profile, or view an augmented-reality scene. Merchants also use it to photograph aftercare evidence. Nothing is captured in the background.",
-                    "仅在你主动选择时使用相机：扫描二维码，为玩法任务、城市印章、动态或个人资料拍照，或查看 AR 场景；商家也会用它拍摄售后凭证照片。相机不会在后台拍摄。"),
+            body: c("Use the camera only when you choose to scan a QR code, take a photo for a play task, a city stamp, a post, your profile or a place you are claiming, or view an augmented-reality scene. Merchants also use it to photograph aftercare evidence. Nothing is captured in the background.",
+                    "仅在你主动选择时使用相机：扫描二维码，为玩法任务、城市印章、动态、个人资料或正在认领的地点拍照，或查看 AR 场景；商家也会用它拍摄售后凭证照片。相机不会在后台拍摄。"),
             points: [
                 c("Only when you choose to capture", "仅在你选择拍摄或扫码时"),
                 c("Nothing is recorded in the background", "不会在后台录制"),
@@ -90,7 +90,7 @@ struct CYPermissionPrimerContent: Equatable {
         return CYPermissionPrimerContent(
             glyph: "bell.badge",
             title: c("Reminders you turn on", "只提醒你打开的事项"),
-            body: c("Chengyin asks to send alerts and sounds for reminders you turn on, such as a play window. It does not send marketing alerts.",
+            body: c("Chein asks to send alerts and sounds for reminders you turn on, such as a play window. It does not send marketing alerts.",
                     "城瘾会申请发送提醒和声音，用于你打开的事项，例如玩法时间窗。不会发送营销通知。"),
             points: [
                 c("Only for reminders you turn on", "仅用于你打开的提醒"),
@@ -221,11 +221,15 @@ struct CYPermissionPrimer: View {
                     .accessibilityLabel(Text(verbatim: content.primaryTitle))
                     .accessibilityValue(Text(verbatim: content.title))
                     .accessibilityHint(Text(verbatim: content.body))
-                CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
-                    .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
-                    .accessibilityLabel(Text(verbatim: content.secondaryTitle))
-                    .accessibilityValue(Text(verbatim: content.title))
-                    .accessibilityHint(Text(verbatim: content.body))
+                // 5.1.1(iv): before the system prompt the only action is Continue (no "Not now" that skips the OS
+                // request); the person declines in the system alert. The denied card keeps Not now beside Open Settings.
+                if step == .denied {
+                    CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
+                        .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
+                        .accessibilityLabel(Text(verbatim: content.secondaryTitle))
+                        .accessibilityValue(Text(verbatim: content.title))
+                        .accessibilityHint(Text(verbatim: content.body))
+                }
             }
             .padding(.top, CYSpacing.sm)
         }
@@ -237,7 +241,7 @@ struct CYPermissionPrimer: View {
     }
 }
 
-/// Full-screen primer. Dark player ground, one card, Continue or Not now.
+/// Full-screen primer. Dark player ground, one card, Continue (then the system prompt).
 struct CYPermissionPrimerScreen: View {
     let kind: CYPermissionPromptKind
     var onPrimary: () -> Void
@@ -320,14 +324,17 @@ final class CYPermissionPrimerWindow {
         }
         current = next.1
         let screen = CYPermissionPrimerScreen(kind: next.0, onPrimary: { [weak self] in self?.finish(true) }, onSecondary: { [weak self] in self?.finish(false) })
-        let controller = UIHostingController(rootView: AnyView(screen))
-        controller.view.backgroundColor = .black
+        // Motion r2 R7: the same primer inside one sheet that resizes from a welcome card to the full explanation.
+        let sheet = MotionR2PermissionSheetHost(kind: next.0, onPrimary: { [weak self] in self?.finish(true) }, onSecondary: { [weak self] in self?.finish(false) })
+        let controller = UIHostingController(rootView: NativeR2Flags.motion2 ? AnyView(sheet) : AnyView(screen))
+        // Motion r2: the sheet floats over the app (dimmed by the host view); the plain primer keeps its black page.
+        controller.view.backgroundColor = NativeR2Flags.motion2 ? .clear : .black
         controller.overrideUserInterfaceStyle = .dark
         controller.view.accessibilityViewIsModal = true
         let window = UIWindow(windowScene: scene)
         window.rootViewController = controller
         window.windowLevel = .alert + 1
-        window.backgroundColor = .black
+        window.backgroundColor = NativeR2Flags.motion2 ? .clear : .black
         // No transition. Reduce Motion and the ordinary path both appear at once.
         window.isHidden = false
         self.window = window

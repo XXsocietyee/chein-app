@@ -27,7 +27,9 @@ enum BundlePayResultPresentation: Equatable {
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     @State private var landed = false
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    private func l(_ key: String.LocalizationValue) -> String {
+        String(localized: LocalizedStringResource(key, table: "BundleCommerce", locale: locale))
+    }
 
     private var markSymbol: String {
         switch presentation {
@@ -45,30 +47,30 @@ enum BundlePayResultPresentation: Equatable {
     }
     private var title: String {
         switch presentation {
-        case .processing: return copy.t("正在确认支付", "Confirming payment")
-        case .success: return copy.t("支付成功", "Payment complete")
-        case .failed: return copy.t("支付未完成", "Payment not completed")
+        case .processing: return l("payResult.processing.title")
+        case .success: return l("payResult.success.title")
+        case .failed: return l("payResult.failed.title")
         }
     }
     private var message: String {
         switch presentation {
-        case .processing: return copy.t("正在等待支付渠道回执，通常只需几秒。", "Waiting for the payment provider. This usually takes a few seconds.")
-        case .success: return copy.t("套餐已加入你的票夹。", "The bundle is in your ticket wallet.")
+        case .processing: return l("payResult.processing.message")
+        case .success: return l("payResult.success.message")
         case .failed: return reason.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
-            ?? copy.t("未扣款。你可以重试，或返回套餐页。", "You were not charged. Try again or go back to the bundle.")
+            ?? l("payResult.failed.message")
         }
     }
     private var resolvedPrimary: String {
         if let primaryTitle { return primaryTitle }
         switch presentation {
-        case .processing: return copy.t("返回", "Back")
-        case .success: return copy.t("查看订单", "View order")
-        case .failed: return copy.t("重试", "Try again")
+        case .processing: return l("payResult.back")
+        case .success: return l("payResult.viewOrder")
+        case .failed: return l("payResult.retry")
         }
     }
     private var resolvedSecondary: String? {
         if let secondaryTitle { return secondaryTitle }
-        return presentation == .failed && onSecondary != nil ? copy.t("返回套餐", "Back to bundle") : nil
+        return presentation == .failed && onSecondary != nil ? l("payResult.backToBundle") : nil
     }
 
     var body: some View {
@@ -114,8 +116,8 @@ enum BundlePayResultPresentation: Equatable {
         .listStyle(.insetGrouped)
         .cyHeroScreen()
         .themeDomain(.player)
-        .cyHaptic(.success, trigger: landed) { _, new in new && presentation == .success }
-        .cyHaptic(.warning, trigger: landed) { _, new in new && presentation == .failed }
+        .cyHaptic(.success, trigger: landed && presentation == .success, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.warning, trigger: landed && presentation == .failed, where: CYHapticTransition.turnedOn)
         .onAppear { land() }
         .onChange(of: presentation) { _, _ in landed = false; land() }
     }
@@ -124,16 +126,16 @@ enum BundlePayResultPresentation: Equatable {
     @ViewBuilder private var details: some View {
         if presentation == .processing {
             Section {
-                ProgressView().frame(maxWidth: .infinity)
+                CYLoadingState()
             }
         } else {
             Section {
-                detailRow(copy.t("套餐", "Bundle"), value: bundleName, icon: "shippingbox")
+                detailRow(l("payResult.bundle"), value: bundleName, icon: "shippingbox")
                 if let amountText {
-                    detailRow(copy.t("金额", "Amount"), value: amountText, icon: "yensign.circle", numeric: true)
+                    detailRow(l("payResult.amount"), value: amountText, icon: "yensign.circle", numeric: true)
                 }
                 if let orderNumber, !orderNumber.isEmpty {
-                    detailRow(copy.t("订单号", "Order number"), value: orderNumber, icon: "number", numeric: true)
+                    detailRow(l("payResult.orderNumber"), value: orderNumber, icon: "number", numeric: true)
                 }
             }
         }

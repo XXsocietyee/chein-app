@@ -7,9 +7,15 @@ import CoreFoundation
 public struct TeamOrientTask: Equatable, Identifiable {
     public let id: Int
     public let title: String
-    public init(id: Int, title: String) {
+    /// MP `tasks[].completedCount` (members who finished this node). Nil when the server omitted it.
+    public let completedCount: Int?
+    /// MP `tasks[].teamDone`: the server's own call that the team cleared this node. Nil when omitted.
+    public let teamDone: Bool?
+    public init(id: Int, title: String, completedCount: Int? = nil, teamDone: Bool? = nil) {
         self.id = id
         self.title = title
+        self.completedCount = completedCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.teamDone = teamDone
     }
 }
 
@@ -33,12 +39,30 @@ public struct TeamOrientBoardDetail: Equatable {
     public let completedCount: Int
     /// Server `completedCount` / `teamCompletedCount` only. Nil when omitted or negative.
     public let reportedCompletedCount: Int?
+    /// MP `summary.totalTasks`. Nil when omitted; the task list length is used then.
+    public let reportedTotalTasks: Int?
+    /// MP `threshold.required`: members needed for a node to count for the team. Nil when omitted.
+    public let requiredPerTask: Int?
 
-    public init(tasks: [TeamOrientTask], members: [TeamOrientMemberProgress], completedCount: Int, reportedCompletedCount: Int? = nil) {
+    public init(tasks: [TeamOrientTask], members: [TeamOrientMemberProgress], completedCount: Int, reportedCompletedCount: Int? = nil,
+                reportedTotalTasks: Int? = nil, requiredPerTask: Int? = nil) {
         self.tasks = tasks
         self.members = members
         self.completedCount = max(0, completedCount)
         self.reportedCompletedCount = reportedCompletedCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.reportedTotalTasks = reportedTotalTasks.flatMap { $0 >= 0 ? $0 : nil }
+        self.requiredPerTask = requiredPerTask.flatMap { $0 >= 0 ? $0 : nil }
+    }
+
+    /// MP summary denominator: `summary.totalTasks`, else the number of listed tasks.
+    public var totalTaskCount: Int { reportedTotalTasks ?? tasks.count }
+    /// MP wxml:130 `.tm-mx-foot` (全队 row) renders only from server facts: shown when any task carries `teamDone`.
+    public var hasTeamFooter: Bool { tasks.contains { $0.teamDone != nil } }
+    /// MP wxml:130 footer cell: 完成 when `teamDone`, else `completedCount/threshold.required` (missing numbers read 0, as the MP).
+    /// Returns nil for the 完成 case so the view shows its localized word.
+    public func footerFraction(for task: TeamOrientTask) -> String? {
+        if task.teamDone == true { return nil }
+        return "\(task.completedCount ?? 0)/\(requiredPerTask ?? 0)"
     }
 
     public var isEmpty: Bool { tasks.isEmpty }
@@ -50,7 +74,7 @@ public struct TeamOrientBoardDetail: Equatable {
     }
     public var summaryText: String {
         guard !tasks.isEmpty else { return "当前场次暂无定向任务" }
-        return "全队已完成 \(completedCount) / \(tasks.count) 个节点"
+        return "全队已完成 \(completedCount) / \(totalTaskCount) 个节点"
     }
 }
 
@@ -66,8 +90,10 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
     public let reportedRank: Int?
     public let reportedCompletedCount: Int?
     public let reportedTotalTasks: Int?
+    /// MP team/detail ranking row `teamDoneCount` (`本场队伍排名` list field). Nil when the row omitted it or it is negative.
+    public let teamDoneCount: Int?
 
-    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil) {
+    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil, teamDoneCount: Int? = nil) {
         self.id = teamID > 0 ? teamID : rank
         self.rank = rank
         self.teamID = teamID
@@ -78,6 +104,7 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
         self.reportedRank = reportedRank.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedCompletedCount = reportedCompletedCount.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedTotalTasks = reportedTotalTasks.flatMap { $0 >= 0 ? $0 : nil }
+        self.teamDoneCount = teamDoneCount.flatMap { $0 >= 0 ? $0 : nil }
     }
 
     public var rankText: String { TeamOrientBoardRules.metricText(reportedRank) }
@@ -140,21 +167,28 @@ public enum TeamOrientBoardRules {
             guard id > 0 else { return nil }
             let rawTitle = (item["name"] as? String) ?? (item["title"] as? String) ?? ""
             let trimmed = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-            return TeamOrientTask(id: id, title: trimmed.isEmpty ? "#\(idx + 1)" : trimmed)
+            let teamDone = item["teamDone"] as? Bool
+            return TeamOrientTask(id: id, title: trimmed.isEmpty ? "#\(idx + 1)" : trimmed,
+                                  completedCount: intValue(item["completedCount"]), teamDone: teamDone)
         }
         let rawMembers = (map["members"] as? [[String: Any]]) ?? []
         let members: [TeamOrientMemberProgress] = rawMembers.enumerated().compactMap { idx, item in
             let id = intValue(item["memberId"]) ?? intValue(item["id"]) ?? (idx + 1)
             guard id > 0 else { return nil }
             let rawName = (item["nickname"] as? String) ?? (item["memberName"] as? String) ?? (item["name"] as? String) ?? ""
-            let idsArray = (item["completedTaskIds"] as? [Any]) ?? (item["completedNodeIds"] as? [Any]) ?? []
+            // MP team/detail js:308 reads `doneTaskIds`; the older native names stay accepted.
+            let idsArray = (item["doneTaskIds"] as? [Any]) ?? (item["completedTaskIds"] as? [Any]) ?? (item["completedNodeIds"] as? [Any]) ?? []
             let completed = Set(idsArray.compactMap(intValue))
             return TeamOrientMemberProgress(id: id, name: rawName.trimmingCharacters(in: .whitespacesAndNewlines), completedTaskIDs: completed)
         }
         let allCompletedTaskIDs = members.reduce(into: Set<Int>()) { $0.formUnion($1.completedTaskIDs) }
-        let explicitCompleted = intValue(map["completedCount"]) ?? intValue(map["teamCompletedCount"])
+        // MP team/detail js:305 `summary.teamDoneCount` / `summary.totalTasks`, js:302 `threshold.required`.
+        let summary = map["summary"] as? [String: Any]
+        let threshold = map["threshold"] as? [String: Any]
+        let explicitCompleted = intValue(summary?["teamDoneCount"]) ?? intValue(map["completedCount"]) ?? intValue(map["teamCompletedCount"])
         let completedCount = explicitCompleted ?? tasks.filter { allCompletedTaskIDs.contains($0.id) }.count
-        return TeamOrientBoardDetail(tasks: tasks, members: members, completedCount: completedCount, reportedCompletedCount: explicitCompleted)
+        return TeamOrientBoardDetail(tasks: tasks, members: members, completedCount: completedCount, reportedCompletedCount: explicitCompleted,
+                                     reportedTotalTasks: intValue(summary?["totalTasks"]), requiredPerTask: intValue(threshold?["required"]))
     }
 
     public static func decodeRanking(_ data: Any?) -> [TeamOrientRankingRow] {
@@ -186,7 +220,8 @@ public enum TeamOrientBoardRules {
                 durationText: duration?.isEmpty == true ? nil : duration,
                 reportedRank: explicitRank,
                 reportedCompletedCount: explicitCompleted,
-                reportedTotalTasks: explicitTotal
+                reportedTotalTasks: explicitTotal,
+                teamDoneCount: intValue(item["teamDoneCount"])
             )
         }
     }
@@ -254,6 +289,23 @@ public enum TeamReportRules {
     public static func trimmedReason(_ raw: String) -> String { raw.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
+/// A refused or unreadable orient read. MP `_boardFailure`: ORIENT_DISABLED / ORIENT_NOT_ORIENTEERING /
+/// ORIENT_TEAM_NOT_MEMBER hide the board; ORIENT_LOGIN_REQUIRED or a 401 asks to sign in again; anything else is an error.
+public struct TeamOrientBoardRefusal: Error, Equatable, Sendable {
+    public enum Kind: Equatable, Sendable { case notApplicable, login, error }
+    public let errorCode: String?
+    public let status: Int
+    public let code: Int?
+    public init(errorCode: String?, status: Int, code: Int?) { self.errorCode = errorCode; self.status = status; self.code = code }
+    public var kind: Kind {
+        switch errorCode {
+        case "ORIENT_DISABLED", "ORIENT_NOT_ORIENTEERING", "ORIENT_TEAM_NOT_MEMBER": return .notApplicable
+        case "ORIENT_LOGIN_REQUIRED": return .login
+        default: return status == 401 || code == 401 ? .login : .error
+        }
+    }
+}
+
 @MainActor public final class TeamOrientBoardHTTPAccess: TeamOrientBoardAccess {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
@@ -286,11 +338,11 @@ public enum TeamReportRules {
         request.setValue(token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, status) = try await transport.send(request)
-        guard (200..<300).contains(status),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let code = obj["code"] as? NSNumber,
-              code.intValue == 200 else {
-            return nil
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let code = (obj?["code"] as? NSNumber)?.intValue ?? (obj?["code"] as? String).flatMap(Int.init)
+        guard (200..<300).contains(status), let obj, code == 200 else {
+            // MP team/detail `_boardFailure` reads `errorCode` (and the login state) from a refused read.
+            throw TeamOrientBoardRefusal(errorCode: obj?["errorCode"] as? String, status: status, code: code)
         }
         return obj["data"]
     }

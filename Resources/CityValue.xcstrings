@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind this service visit"
+            "value": "Start this visit"
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind this visit to the current CITY publication? This records only necessary service facts; it does not complete a challenge or grant a reward."
+            "value": "Start a visit at this spot? Only what’s needed for the visit is recorded. It doesn’t complete a task or claim a reward."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This visit is closed"
+            "value": "This visit has ended"
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm binding"
+            "value": "Start visit"
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY value access is not enabled for this region. Missing collection is not zero."
+            "value": "Store visits aren’t available in this city yet."
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entry is recorded only after you explicitly bind a published location. Browsing, walking and login are not meaningful actions."
+            "value": "Your visit counts only after you pick a spot and confirm. Browsing, walking or signing in doesn’t count."
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Binding outcome is unknown. Read back or retry the same binding; no success is assumed."
+            "value": "We couldn’t confirm your visit started. Refresh, or try again; it won’t be started twice."
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Feedback outcome is unknown. Retry only the same feedback."
+            "value": "We couldn’t confirm your feedback was sent. Send the same feedback again."
           }
         },
         "zh-Hans": {
@@ -598,7 +598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approval is absent or expired. Reads are stopped."
+            "value": "This isn’t available right now."
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read failed; this is not zero. Retry the same request."
+            "value": "This didn’t load. Try again."
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "First meaningful action"
+            "value": "First action at the spot"
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public/cooperative goals, visit net points and budget costs lack complete sources. Newcomer/veteran definitions are not established. These remain unknown."
+            "value": "Some numbers (shared goals, visit points, costs, new vs. returning players) aren’t available yet, so they’re shown as unknown."
           }
         },
         "zh-Hans": {
@@ -774,7 +774,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No supported services are available on this map page. Other pages and areas are not included."
+            "value": "No services you can visit on this part of the map."
           }
         },
         "zh-Hans": {
@@ -790,7 +790,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No fact observed yet; not a failure or zero"
+            "value": "Not yet"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No CITY board is published for this region"
+            "value": "There’s no city board here yet"
           }
         },
         "zh-Hans": {
@@ -822,7 +822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmed by a source fact"
+            "value": "Confirmed"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Service benefit rating"
+            "value": "How was the service?"
           }
         },
         "zh-Hans": {
@@ -902,7 +902,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voluntary reason"
+            "value": "Reason (optional)"
           }
         },
         "zh-Hans": {
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recover from the original location record"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
@@ -998,13 +998,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reload"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取"
+            "value": "刷新"
           }
         }
       }
@@ -1014,7 +1014,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read source-backed visit status"
+            "value": "Refresh visit"
           }
         },
         "zh-Hans": {
@@ -1030,13 +1030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact feedback"
+            "value": "Send feedback again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试相同反馈"
+            "value": "重新发送反馈"
           }
         }
       }
@@ -1062,7 +1062,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit rating (first submission is final)"
+            "value": "Submit rating (can’t be changed later)"
           }
         },
         "zh-Hans": {
@@ -1078,7 +1078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voluntary skip"
+            "value": "Skip"
           }
         },
         "zh-Hans": {
@@ -1094,7 +1094,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open existing location interaction"
+            "value": "Go to the spot"
           }
         },
         "zh-Hans": {
@@ -1110,7 +1110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source actions lack independent approval. Location, camera and completion requests remain disabled."
+            "value": "This spot isn’t available yet. Location and camera stay off."
           }
         },
         "zh-Hans": {
@@ -1126,7 +1126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completing an interaction does not prove a service benefit. Present the actual dynamic code if redemption is pending; reports use committed source facts only."
+            "value": "Finishing the activity doesn’t mean the service is done. If staff still need to confirm, show them your live code."
           }
         },
         "zh-Hans": {
@@ -1142,7 +1142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source state could not be confirmed. The outcome stays unknown; no automatic retry."
+            "value": "We couldn’t check this spot. Nothing was redone."
           }
         },
         "zh-Hans": {
@@ -1158,7 +1158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmed service success"
+            "value": "Service received"
           }
         },
         "zh-Hans": {
@@ -1174,7 +1174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY service visits"
+            "value": "City store visits"
           }
         },
         "zh-Hans": {
@@ -1238,7 +1238,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Services on this map page only. Other pages or areas are not included."
+            "value": "Shows services on this part of the map only."
           }
         },
         "zh-Hans": {

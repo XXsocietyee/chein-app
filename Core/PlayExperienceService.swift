@@ -112,7 +112,7 @@ public struct PlayExperienceService {
             try persist()
         })
     }
-    func completionRequest(scope: PlaySessionScope, nodeID: Int, evidence: PlayCompletionEvidence, advance: PlayRouteAdvance?, token: String, boundary: String) throws -> URLRequest {
+    func completionRequest(scope: PlaySessionScope, nodeID: Int, evidence: PlayCompletionEvidence, advance: PlayRouteAdvance?, token: String, boundary: String, start: [String: String]? = nil) throws -> URLRequest {
         guard nodeID > 0 else { throw APIError.invalidRequest }
         var fields = try scopeFields(scope)
         fields["nodeId"] = String(nodeID)
@@ -157,6 +157,10 @@ public struct PlayExperienceService {
             return try makeRequest("api/play/sensor-result", json: json, token: token)
         }
         fields.merge(advance?.fields ?? [:]) { _, new in new }
+        // START-r11-1: only the first arrive carries startMode / altStationId (MP pages/play/index.js:6371).
+        if let start, evidence.path == "arrive" {
+            for key in ["startMode", "altStationId"] { if let value = start[key] { fields[key] = value } }
+        }
         return try makeRequest("api/play/" + evidence.path, form: fields, token: token, boundary: boundary)
     }
     public func hint(scope: PlaySessionScope, nodeID: Int, level: Int?, token: String) async throws -> PlayHintReceipt {
@@ -282,11 +286,12 @@ public struct PlayExperienceService {
         request.timeoutInterval = 20; request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue(token, forHTTPHeaderField: "Authorization"); request.setValue("application/json", forHTTPHeaderField: "Accept")
         if !query.isEmpty {
-            var components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
+            guard let requestURL = request.url, var components = URLComponents(url: requestURL, resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
             components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }; request.url = components.url
         }
         if let form {
-            request = try AuthRequestBuilder.makeFormRequest(url: request.url!, fields: form, token: token, boundary: boundary)
+            guard let releaseURL = request.url else { throw APIError.invalidConfiguration }
+            request = try AuthRequestBuilder.makeFormRequest(url: releaseURL, fields: form, token: token, boundary: boundary)
         } else if let json {
             request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             // Re-encoding an exact reviewed retry must not reorder dictionary keys.
@@ -308,9 +313,9 @@ public struct PlayExperienceService {
             ("check/settle", .journeyChecks), ("egg/collect", .journeyEggCollection),
             ("journey/ask", .journeyAsks), ("journey/opening/complete", .journeyOpening)
         ]
-        // NPC dialogue is a journey ask that lives under the AI namespace (h-sys-ainpc); same binding rules.
+        // NPC dialogue is a journey ask on the MP chat route (`cy-npc-chat` roam track); same binding rules.
         let journeyRoutes: [(String, PlayExperienceCapability)] = playJourneyRoutes.map { ("api/play/" + $0.0, $0.1) }
-            + [("api/ai/npc/dialogue", PlayExperienceCapability.journeyAsks)]
+            + [("api/ai/npc/chat", PlayExperienceCapability.journeyAsks)]
         let journeyCapability = journeyRoutes.first {
             configuration.baseURL.appendingPathComponent($0.0) == route.url
         }?.1
@@ -407,13 +412,14 @@ extension PlayExperienceService {
         receipt: Bool = false, finalCheck: () throws -> Void) async throws -> PlayWireValue {
         guard activityID > 0, !receipt || command != nil else { throw APIError.invalidRequest }
         let kind = receipt ? "receipt" : command == nil ? "view" : "command"
-        var parts = URLComponents(url: configuration.baseURL.appendingPathComponent("api/game/session/" + kind), resolvingAgainstBaseURL: false)!
+        guard var parts = URLComponents(url: configuration.baseURL.appendingPathComponent("api/game/session/" + kind), resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
         if let command { try command.validate(); guard command.activityID == activityID else { throw APIError.invalidRequest } }
         if kind != "command" {
             parts.queryItems = [.init(name: "activityId", value: String(activityID)), .init(name: "perspective", value: "PLAYER")]
             if let command { parts.queryItems?.append(.init(name: "requestId", value: command.requestID)) }
         }
-        var request = URLRequest(url: parts.url!); request.httpMethod = kind == "command" ? "POST" : "GET"
+        guard let releaseURL = parts.url else { throw APIError.invalidConfiguration }
+        var request = URLRequest(url: releaseURL); request.httpMethod = kind == "command" ? "POST" : "GET"
         request.cachePolicy = .reloadIgnoringLocalCacheData; request.timeoutInterval = 20
         request.setValue(token, forHTTPHeaderField: "Authorization"); request.setValue("application/json", forHTTPHeaderField: "Accept")
         if kind == "command", let command {

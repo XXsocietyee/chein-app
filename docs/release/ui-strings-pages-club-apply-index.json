@@ -137,7 +137,7 @@
     },
     {
       "key": "club.host.contactPrivate",
-      "en": "Your contact details are not shown publicly.",
+      "en": "Your contact details aren't shown publicly.",
       "zh-Hans": "联系方式不对外展示",
       "accessibilityIdentifier": "club.gov.input.phone"
     },

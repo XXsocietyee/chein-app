@@ -101,7 +101,8 @@ public enum RegistrationCoordinatorBlock: Equatable {
     case quoteNotUsable
     case intentAlreadySubmitted
     case invalidRequest
-    /// Quote price is above zero. Payment stays off, so this confirm does not send.
+    /// Quote price is above zero while the Release payment switch is off, so this confirm does not send.
+    /// fix/1128-cn-pay P0-1: with payment on, a paid quote creates the order with `payChannel=APP`.
     case paymentRequired
     case cancelledBeforeDispatch
     case noKnownRegistrationID
@@ -118,9 +119,14 @@ public final class RegistrationCoordinator {
     public private(set) var selection: RegistrationQuoteRequest?
     public private(set) var quoteState: RegistrationQuoteState = .idle
     public private(set) var readbackState: RegistrationReadbackState = .idle
+    /// R11-PC-C-2: MP baoming.js:1492-1498 — a create 409 that is a quote/promotion conflict is a definite
+    /// server refusal (no order was made). The lock is dropped, the copy below is shown, and a new quote is asked for.
+    public private(set) var createConflictMessage: String?
 
     private let service: any RegistrationCoordinatingService
     private let makeRequestID: () -> String
+    /// fix/1128-cn-pay P0-1: paid orders are sent only while the payment switch is on (`ReleaseMoneyWriteSwitch`).
+    private let paymentsOpen: () -> Bool
     private var token: String?
     private var accountGeneration: UInt64 = 0
     private var quoteGeneration: UInt64 = 0
@@ -133,9 +139,21 @@ public final class RegistrationCoordinator {
     }
 
     public init(service: any RegistrationCoordinatingService,
-                makeRequestID: @escaping () -> String = { "app-\(UUID().uuidString)" }) {
+                makeRequestID: @escaping () -> String = { "app-\(UUID().uuidString)" },
+                paymentsOpen: @escaping () -> Bool = { ReleaseMoneyWriteSwitch.paymentEnabled }) {
         self.service = service
         self.makeRequestID = makeRequestID
+        self.paymentsOpen = paymentsOpen
+    }
+
+    /// fix/1128-cn-pay P0-1: true when a quote above zero may be confirmed (payment switch on).
+    public var acceptsPaidOrders: Bool { paymentsOpen() }
+
+    /// A paid quote creates with the in-app channel (MP baoming.js create → `payChannel`; backend
+    /// `RegistrationCheckoutServiceImpl.isAppChannel` → `trade_type=APP` pay params). A free quote sends no channel.
+    nonisolated static func sendsAppPaymentChannel(quote: RegistrationQuote, participant: RegistrationParticipantDetails) -> Bool {
+        guard let amount = quote.payAmount, amount > .zero else { return false }
+        return participant.usesAppPaymentChannel
     }
 
     /// Only the current account's record is exposed. Credentials never appear in state.
@@ -179,6 +197,7 @@ public final class RegistrationCoordinator {
         selection = nil
         quoteState = .idle
         readbackState = .idle
+        createConflictMessage = nil
     }
 
     /// A submitted intent locks selection. It cannot be silently replaced after a timeout.
@@ -190,6 +209,7 @@ public final class RegistrationCoordinator {
         quoteGeneration &+= 1
         self.selection = selection
         quoteState = .idle
+        createConflictMessage = nil
         return .applied
     }
 
@@ -248,18 +268,19 @@ public final class RegistrationCoordinator {
               !participant.phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .blocked(.invalidRequest)
         }
-        guard quote.payAmount == .zero else { return .blocked(.paymentRequired) }
+        if let amount = quote.payAmount, amount > .zero, !paymentsOpen() { return .blocked(.paymentRequired) }
         let intent: RegistrationCreateIntent
         do {
             intent = try RegistrationCreateIntent(
                 selection: selection, quote: quote, realName: participant.realName,
                 phone: participant.phone, email: participant.email,
                 participateDate: participant.participateDate,
-                usesAppPaymentChannel: false,
+                usesAppPaymentChannel: Self.sendsAppPaymentChannel(quote: quote, participant: participant),
                 requestID: makeRequestID(), waitlistOffer: participant.waitlistOffer
             )
         } catch { return .blocked(.invalidRequest) }
         let accountStamp = accountGeneration
+        createConflictMessage = nil
         records[id] = SubmittedRecord(intent: intent, state: .submitting(requestID: intent.requestID))
         do {
             let result = try await service.create(intent, token: token)
@@ -269,6 +290,15 @@ public final class RegistrationCoordinator {
         } catch {
             guard isCurrentSubmission(id, accountStamp, intent.requestID) else { return .ignoredStale }
             let issue = RegistrationCoordinatorIssue(error)
+            if let message = Self.quoteConflictMessage(issue) {
+                // MP baoming.js:1492-1498: tips(CONFLICT_TEXT[conflict]) then refreshQuote(). The server built no
+                // order for this request id, so the intent is released; the next confirm uses a fresh request id.
+                records[id] = nil
+                createConflictMessage = message
+                quoteState = .idle
+                _ = await requestQuote()
+                return .applied
+            }
             records[id]?.state = .outcomeUnknown(
                 requestID: intent.requestID,
                 reason: issue == .cancelled ? .cancelledLocally : .requestDidNotProduceUsableResponse(issue)
@@ -319,6 +349,22 @@ public final class RegistrationCoordinator {
             record.state = .outcomeUnknown(requestID: record.intent.requestID, reason: .cancelledLocally)
             records[id] = record
         }
+    }
+
+    /// R11-PC-C-2: only a code-409 refusal that `CheckoutOrderRebuildRule` maps to a re-quote
+    /// (MP utils/checkout/checkout-workflow.js:42-50, quote-view.js:130-140). Anything else stays unknown.
+    static func quoteConflictMessage(_ issue: RegistrationCoordinatorIssue) -> String? {
+        let code: Int?, message: String?
+        switch issue {
+        case .business(let value): code = value.code; message = value.message
+        case .http(let value): code = value.response?.code ?? value.statusCode; message = value.response?.message
+        default: return nil
+        }
+        guard code == 409 else { return nil }
+        if case .refreshQuoteAndReconfirm(let copy) = CheckoutOrderRebuildRule.classifyCreateFailure(code: code, message: message) {
+            return copy
+        }
+        return nil
     }
 
     private func isCurrent(_ id: Int, _ stamp: UInt64) -> Bool {

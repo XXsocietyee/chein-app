@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read-only records for this account’s app-launch purpose. A recorded event is not proof of current permission and does not authorize AI, photos, location, or other processing."
+            "value": "A read-only history of the consent choices this account made when opening the app. A past record isn't your current permission and doesn't allow AI, photo, location or any other use."
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Record ID"
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original record"
+            "value": "Look up record"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No app-launch records were found for this account. Local choices are not server receipts."
+            "value": "No consent records for this account yet. Choices saved only on this device don't appear here."
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with a configured service to read your records. This does not accept or revoke anything."
+            "value": "Sign in to see your consent records. Viewing them doesn't accept or withdraw anything."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request evidence"
+            "value": "Record details"
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Latest recorded event for this exact document type, not a current permission decision."
+            "value": "Your most recent record for this document. It isn't a current permission decision."
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Historical event. Other events may supersede it; it does not grant permission."
+            "value": "An earlier record. Later records may replace it, and it doesn't grant permission."
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved native-app and market binding is not available. This is the currently stored source for the recorded type and version, not proof of the text originally shown. Acceptance and revocation are not offered here. Existing audit records are not deleted."
+            "value": "The text shown is the version currently stored for this document, which may differ from what you saw at the time. You can't accept or withdraw consent here, and nothing is deleted."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exact published source available"
+            "value": "Document text available"
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No source exists for this exact type and version. No other version is substituted."
+            "value": "The text of this document version isn't available. No other version is shown instead."
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Source identity mismatch; text unavailable."
+            "value": "This document doesn't match the record, so its text can't be shown."
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The exact source is not published; text unavailable."
+            "value": "This document version hasn't been published, so its text can't be shown."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The exact source is incomplete; text unavailable."
+            "value": "This document version is incomplete, so its text can't be shown."
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read endpoint has not been independently approved. No consent was changed."
+            "value": "Consent records aren't available right now. Nothing was changed."
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No record matches this request for the current account and purpose."
+            "value": "No record with this ID for your account."
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to read records. Check the connection and retry the read. No change was sent."
+            "value": "Couldn't load your records. Check your connection and try again. Nothing was changed."
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Record proof is incomplete or inconsistent. It cannot be shown as a confirmed result."
+            "value": "This record is incomplete, so it can't be shown."
           }
         },
         "zh-Hans": {
@@ -406,13 +406,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account or read authorization changed. Reopen this page to read current records."
+            "value": "Your account or sign-in changed. Reopen this page to see your current records."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "账号或读取授权已变化，请重新打开此页读取。"
+          }
+        }
+      }
+    },
+    "usageEvidence.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading records…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载记录…"
           }
         }
       }

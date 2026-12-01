@@ -9,12 +9,12 @@
     },
     {
       "key": "settingsNative.legal.user_agreement",
-      "en": "User service agreement",
+      "en": "Terms of Service",
       "zh-Hans": "用户服务协议"
     },
     {
       "key": "settingsNative.legal.privacy_policy",
-      "en": "Privacy policy",
+      "en": "Privacy Policy",
       "zh-Hans": "隐私政策"
     },
     {
@@ -45,7 +45,7 @@
     {
       "key": "settingsNative.loading",
       "en": "Loading…",
-      "zh-Hans": "正在读取…"
+      "zh-Hans": "加载中…"
     },
     {
       "key": "settingsNative.retry",
@@ -54,7 +54,7 @@
     },
     {
       "key": "settingsNative.legal.loadFailed",
-      "en": "This document could not be loaded",
+      "en": "This document couldn't be loaded",
       "zh-Hans": "文档读取失败"
     },
     {
@@ -82,7 +82,7 @@
     {
       "id": "settingsNative.legal.loading",
       "en": "Loading…",
-      "zh-Hans": "正在读取…"
+      "zh-Hans": "加载中…"
     },
     {
       "id": "settingsNative.legal.error",

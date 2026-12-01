@@ -40,6 +40,8 @@ import SwiftUI
     @State private var categoryPresentationID = UUID()
     @State private var filterPresentationID = UUID()
     @State private var filterSheetVisible = false
+    /// MP wave2 4bbf1363: a filtered search ran; the next search from the field drops category/date/price.
+    @State private var filtersConsumed = false
     @State private var retainedResults = GlobalSearchRetainedResults()
     @State private var isVisible = false
     /// Search lifecycle (docs/release/state-machines/views.md); results live in `retainedResults`.
@@ -71,6 +73,11 @@ import SwiftUI
         .init(readerID: ObjectIdentifier(reader), scope: reader.scope, isAuthenticated: reader.isAuthenticated,
               isConfigured: reader.isConfigured, query: filter)
     }
+    /// Design fixtures (`d2-search`, `d2-search-results`) render the real page: the 示例内容 note is hidden there,
+    /// while `isOfflineExample` still keeps every write offline (same rule as Square).
+    private var showsOfflineExampleNote: Bool {
+        reader.isOfflineExample && (reader as? any SearchMapOfflineNoteHiding)?.hidesOfflineExampleNote != true
+    }
     /// Mini-program `pages/search2`: search field with 筛选, then 搜索历史, 推荐搜索 and 类别, then the map entry.
     /// Results replace the suggestions in place (the mini-program pushes `search2/result`).
     var body: some View {
@@ -90,11 +97,12 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.emptySearchNotice")
                 }
                 if historyFailure { Text("searchMap.historyUnavailable").font(.footnote).foregroundStyle(.secondary) }
-                if reader.isOfflineExample { Label("searchMap.offline", systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
+                if showsOfflineExampleNote { Label("searchMap.offline", systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
             }
             // The primary action appears once a keyword or category can search. An empty Search key
-            // shows the prompt and does not start a request.
-            if filter.canSearch {
+            // shows the prompt and does not start a request. MP `search2/result` has no search button:
+            // once this query's results (or its request) are on screen, the button steps away.
+            if filter.canSearch && !loading && retainedResults.snapshot(in: resultContext) == nil {
                 Section {
                     Button { submitSearch() } label: {
                         Text("searchMap.search").frame(maxWidth: .infinity)
@@ -107,20 +115,21 @@ import SwiftUI
             if !reader.isConfigured {
                 Section { SearchMapIssue(key: "searchMap.notConfigured").questifyCardListRow() }
             } else {
-                if loading {
+                if loading, retainedResults.snapshot(in: resultContext)?.results.rows.isEmpty ?? true {
                     Section {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel(Text("searchMap.loading"))
-                            .accessibilityIdentifier("searchMap.loading")
+                        // MP search2/result wxml:20 `showSearchSkeleton && !visibleResults.length`; P42: the first load draws the result rows' own shape (name · meta, P18 text rows);
+                        // VoiceOver reads the P10 loading words once.
+                        GlobalSearchLoadingSkeleton()
                     }
                 }
-                if let issue { Section { SearchMapIssue(key: issue) { Task { await search() } }.questifyCardListRow() } }
+                // mp-states r3 (MP search2/result wxml:23 cy-error): a failed search reads 没能完成搜索 with 重试.
+                if let issue { Section { SearchMapIssue(key: issue == "searchMap.failed" ? "globalSearch.failed" : issue) { Task { await search() } }.questifyCardListRow() } }
                 if let snapshot = retainedResults.snapshot(in: resultContext) {
                     results(snapshot.results, retainedKinds: snapshot.retainedKinds)
                 } else if !loading && issue == nil { suggestions }
             }
-            mapSection
+            // MP order: `search-actions__map` (在地图上找) is the last block of search2; `search2/result` has no map entry.
+            if showsSuggestions { mapSection }
         }
         .listStyle(.insetGrouped)
         .globalSearchPageChrome(hostsField ? ownSearchSession : nil)
@@ -129,7 +138,6 @@ import SwiftUI
             switch route {
             case .city: SearchMapExplorerView(reader: reader, mode: .city, initialFilter: filter, onSignIn: onSignIn, destination: destination)
             case .nearby: SearchMapExplorerView(reader: reader, mode: .nearby, onSignIn: onSignIn, destination: destination)
-            case .layers: if let publicLayers { MapPublicLayerCallerView(caller: publicLayers) }
             case .shops: MerchantDiscoverView(reader: reader, publicMerchant: publicMerchant)
             }
         }
@@ -209,6 +217,10 @@ import SwiftUI
         .onChange(of: filter.keyword) { _, _ in emptySearchNotice = nil }
     }
     private var categoryOwner: SearchMapCategoryRecovery.Owner { .init(reader: reader) }
+    /// The search2 page itself (no results, not loading, no failure): suggestions instead of results.
+    private var showsSuggestions: Bool {
+        reader.isConfigured && !loading && issue == nil && retainedResults.snapshot(in: resultContext) == nil
+    }
     private func showsRow(_ row: GlobalSearchRow) -> Bool {
         if hidesMerchants && row.kind == .merchant { return false }
         if let kind = selectedKind { return row.kind == kind }
@@ -223,6 +235,12 @@ import SwiftUI
     private var categoryFailed: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .failed }
     private var categoryLoading: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loading }
     private var categoryLoaded: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loaded }
+    /// mp-home r3 (continue 64, sweep d70797fe2 zh `d2-search`): before the scene is active the directory read has not
+    /// started (`.idle`), so 类别 was missing and popped in later. A configured reader always reads it once active, so
+    /// the page shows the MP §3.12 skeleton until the directory settles (an empty directory still hides the section).
+    private var categoryPending: Bool {
+        categoryLoading || (categoryOwner.configured && categoryRecovery.phase == .idle && categories.isEmpty)
+    }
     private func openFilters() {
         filterPresentationID = UUID(); filterSheetVisible = false; showsFilters = true
         updateCategoryPresentation()
@@ -240,18 +258,27 @@ import SwiftUI
     @ViewBuilder private var suggestions: some View {
         let context = categoryRecovery.context(for: categoryOwner)
         // Mini-program 搜索历史: recent keywords as system rows with 清空 on the header line (App Store "Recent" pattern).
+        // Additive to MP: a trailing swipe removes one keyword, so one wrong search never forces Clear all.
         if !history.isEmpty {
             Section {
                 ForEach(history, id: \.self) { keyword in
                     Button { setKeyword(keyword); Task { await search() } } label: {
                         Label { Text(verbatim: keyword).foregroundStyle(.primary) } icon: { Image(systemName: "clock.arrow.circlepath") }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAction(named: Text("search.r3.history.remove.a11y \(keyword)")) { removeHistory(keyword) }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) { removeHistory(keyword) } label: {
+                            Label("search.r3.history.remove", systemImage: "trash")
+                        }
                     }
                 }
             } header: {
                 HStack {
-                    sectionTitle("searchMap.history")
+                    sectionTitle("search.r3.recent")
                     Spacer()
-                    Button("searchMap.clearHistory") { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed }
+                    Button("search.r3.history.clearAll") { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed }
                         .textCase(nil).buttonStyle(.borderless)
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
@@ -260,20 +287,27 @@ import SwiftUI
         }
         if !recommendedKeywords.isEmpty {
             Section {
-                ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
-                    Button { setKeyword(keyword); Task { await search() } } label: {
-                        Label { Text(verbatim: keyword).foregroundStyle(.primary) } icon: { Image(systemName: "magnifyingglass") }
+                // MP `hot-keys .li` chips: one wrapping row of capsules (a column at accessibility sizes).
+                capsuleLayout {
+                    ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
+                        Button { setKeyword(keyword); Task { await search() } } label: {
+                            Text(verbatim: keyword)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .disabled(!reader.isConfigured)
+                        .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
-                    .disabled(!reader.isConfigured)
-                    .accessibilityIdentifier("searchMap.recommended.\(index)")
                 }
+                .padding(.vertical, 4)
             } header: { sectionTitle("searchMap.recommended") }
         }
         // 类别 hides once the directory is known to be empty; loading and failure still show.
-        if categoryLoading || categoryFailed || !categories.isEmpty {
+        if categoryPending || categoryFailed || !categories.isEmpty {
             Section {
-                if categoryLoading {
-                    ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("globalSearch.category.loading")
+                if categoryPending {
+                    // MP search2 §3.12: the 类别 first load draws the capsules' own shape (skeleton), not loading text.
+                    categorySkeleton
                 } else if categoryFailed {
                     SearchMapIssue(key: "searchMap.categoryFailed") {
                         guard !showsFilters, let context else { return }
@@ -282,19 +316,30 @@ import SwiftUI
                     .questifyCardListRow()
                 }
                 if !categories.isEmpty {
-                    // Category shortcuts as system bordered buttons in an adaptive grid (no cover art or scrim).
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 125))], spacing: CYSpacing.sm) {
+                    // P18: category shortcuts as system capsules in one wrapping row (no cover art or scrim).
+                    capsuleLayout {
                         ForEach(categories) { category in
                             Button {
                                 guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }
                                 var next = filter; next.categoryID = category.id; applyFilter(next)
                             } label: {
-                                Text(verbatim: category.name)
-                                    .multilineTextAlignment(.center)
-                                    .frame(maxWidth: .infinity)
+                                // MP 类别 tiles carry an icon beside the name (utils/category-icon.js).
+                                Label {
+                                    Text(verbatim: category.name)
+                                } icon: {
+                                    Image(systemName: SearchCategorySymbol.name(for: category.name)).accessibilityHidden(true)
+                                }
+                                // 16:37 sweep: the capsule rendered as one tall narrow icon pill. Always icon + name on
+                                // one line at its natural width (the flow wraps whole capsules, never the name).
+                                // At accessibility sizes the capsules sit in a column, so a long name wraps inside
+                                // its capsule instead of running past the screen edge.
+                                .labelStyle(.titleAndIcon)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                             }
                             .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonBorderShape(.capsule)
+                            .accessibilityAddTraits(filter.categoryID == category.id ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
                     }
@@ -303,7 +348,7 @@ import SwiftUI
             } header: { sectionTitle("searchMap.categories") }
         }
     }
-    private enum MapRoute: String, Hashable, Identifiable { case city, nearby, layers, shops
+    private enum MapRoute: String, Hashable, Identifiable { case city, nearby, shops
         var id: Self { self }
     }
     private func recordRoute(_ route: MapRoute) {
@@ -311,7 +356,7 @@ import SwiftUI
         list.insert(route.rawValue, at: 0)
         UserDefaults.standard.set(Array(list.prefix(4)), forKey: globalSearchRecentRoutesKey)
     }
-    /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby, layers and
+    /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby and
     /// shop entries are demoted into a single menu row and stay reachable.
     private var mapSection: some View {
         Section {
@@ -320,37 +365,82 @@ import SwiftUI
             }
             .pageTemplateControl(label: Text("searchMap.citySearch"), traits: .isButton)
             .accessibilityIdentifier("searchMap.citySearch")
-            Menu {
-                Button { mapRoute = .nearby } label: { Label("searchMap.nearby", systemImage: "location") }
-                if publicLayers != nil {
-                    Button { mapRoute = .layers } label: { Label("searchMap.publicLayers", systemImage: "square.3.layers.3d") }
-                        .accessibilityIdentifier("mapPublic.entry")
-                }
-                if !hidesMerchants {
-                    Button { mapRoute = .shops } label: { Label("merchant.discover.title", systemImage: "storefront") }
-                        .accessibilityIdentifier("merchant.discover.entry")
-                }
-            } label: {
-                Label {
-                    Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find"))
-                } icon: {
-                    Image(systemName: "ellipsis.circle")
-                }
-            }
-            .pageTemplateControl(
-                label: Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find")),
-                traits: .isButton
-            )
-            .accessibilityIdentifier("searchMap.more")
+            moreWaysMenu(includesNearby: true)
         }
+    }
+    private func moreWaysMenu(includesNearby: Bool) -> some View {
+        Menu {
+            if includesNearby {
+                Button { mapRoute = .nearby } label: { Label("searchMap.nearby", systemImage: "location") }
+            }
+            if !hidesMerchants {
+                Button { mapRoute = .shops } label: { Label("merchant.discover.title", systemImage: "storefront") }
+                    .accessibilityIdentifier("merchant.discover.entry")
+            }
+        } label: {
+            Label {
+                Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find"))
+            } icon: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        .pageTemplateControl(
+            label: Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find")),
+            traits: .isButton
+        )
+        .accessibilityIdentifier("searchMap.more")
+    }
+    /// P42: redacted capsules in the same wrapping row as the loaded 类别, no shimmer, not hittable.
+    private var categorySkeleton: some View {
+        capsuleLayout {
+            ForEach(0..<4, id: \.self) { _ in
+                Label {
+                    Text(verbatim: "Category")
+                } icon: {
+                    Image(systemName: "square.grid.2x2")
+                }
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CYSpacing.md)
+                .padding(.vertical, CYSpacing.sm)
+                .background(.fill.tertiary, in: Capsule())
+            }
+        }
+        .padding(.vertical, 4)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.categories"))
+        .accessibilityIdentifier("globalSearch.category.loading")
+    }
+    /// Wrapping capsule row; a plain column at accessibility sizes so no capsule is clipped (P12).
+    private var capsuleLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(TemplateChipFlow(spacing: CYSpacing.sm))
+    }
+    private func removeHistory(_ keyword: String) {
+        history = historyStore.remove(keyword, namespace: historyNamespace, current: history)
+        historyFailure = historyStore.failed
     }
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key).accessibilityAddTraits(.isHeader)
     }
     @ViewBuilder private func results(_ value: GlobalSearchResults, retainedKinds: [GlobalSearchKind]) -> some View {
         // Mini-program `pages/search2/result` tabs are the system scope bar (`.searchScopes` in `globalSearchField`);
-        // counts reach it through the search model once a search settles.
-        if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.failedKinds.isEmpty {
+        // counts reach it through the search model once a search settles. The system scope bar only shows while the
+        // field is active, and the MP result tabs are always on the page, so the same scopes sit above the results as
+        // filter chips whenever the field is not presented (one selection, `searchModel.scope`).
+        if !searchModel.isPresented, searchModel.kinds.count > 1 {
+            // mp-home r3 (sweep 23:19 en-d2-search-results): the chip strip has no card, so the default inset-grouped
+            // gaps left it floating between 筛选 and the rows; compact spacing keeps the MP tabs right above the results.
+            Section { resultScopeChips }
+                .listRowInsets(EdgeInsets(top: 0, leading: CYSpacing.md, bottom: 0, trailing: CYSpacing.md))
+                .listRowBackground(Color.clear)
+                .listSectionSpacing(.compact)
+        }
+        if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.deniedKinds.isEmpty || !value.failedKinds.isEmpty {
             Section {
                 if loading && !value.rows.isEmpty {
                     Text("globalSearchRetention.refreshing").font(.footnote).foregroundStyle(.secondary)
@@ -367,6 +457,12 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.guestGate")
                     if let onSignIn { Button("searchMap.signIn", action: onSignIn) }
                 }
+                if value.deniedKinds.contains(.club) {
+                    // MP search2/result cy-inline-error 当前身份不能搜索俱乐部 (club/list 403); the other lanes stay listed.
+                    Label("globalSearch.clubDenied", systemImage: "person.crop.circle.badge.xmark").font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("globalSearch.clubDenied")
+                }
                 if !value.failedKinds.isEmpty {
                     // Mini-program info banner: one line of copy with 重试本页 trailing, stacking vertically at >= .xxLarge.
                     Group {
@@ -374,7 +470,7 @@ import SwiftUI
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                                 HStack(alignment: .top, spacing: CYSpacing.md) {
                                     Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                                    Text(LocalizedStringKey(value.allFailed ? "searchMap.allFailed" : "searchMap.partialFailure"))
+                                    Text(LocalizedStringKey(Self.failureKey(value)))
                                         .foregroundStyle(.primary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -384,7 +480,7 @@ import SwiftUI
                         } else {
                             HStack(spacing: CYSpacing.md) {
                                 Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                                Text(LocalizedStringKey(value.allFailed ? "searchMap.allFailed" : "searchMap.partialFailure"))
+                                Text(LocalizedStringKey(Self.failureKey(value)))
                                     .foregroundStyle(.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CYSpacing.sm)
@@ -414,12 +510,32 @@ import SwiftUI
                         Image(systemName: "magnifyingglass")
                     }
                 } description: {
+                    // G8-pages home-search: MP search2/result cy-empty is 没有找到 with `sub=""` (no tip line).
                     EmptyView()
-                }
+                } actions: { CYStateActions {
+                    // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
+                    Button("searchMap.refreshResults") { Task { await search() } }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("searchMap.refreshResults")
+                } }
             }
             ForEach(visible) { row in
                 NavigationLink { destination(row.destination) } label: { SearchMapCard(row: row, offline: reader.isOfflineExample) }
                     .accessibilityIdentifier("searchMap.result.\(row.id)")
+            }
+        }
+        // MP wave2 a13a2980 (discover-search.js PLAYER_TAB_KEY): for players a topic template is a 主题, so it also
+        // lists under the 主题 tab. Merchants keep templates on the all-results page only.
+        if selectedKind == .topic, themeDomain != .merchant, let templateResults {
+            let topicTemplates = templateResults.rows.filter { $0.kind == .topicTemplate }
+            if !topicTemplates.isEmpty {
+                Section {
+                    ForEach(topicTemplates) { row in
+                        NavigationLink { templateLanes?.destination(row) } label: { GlobalTemplateResultRow(row: row) }
+                            .disabled(row.previewOnly)
+                            .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
+                    }
+                }
             }
         }
         if selectedKind == nil, let templateResults, !templateResults.rows.isEmpty {
@@ -430,7 +546,7 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
                 }
             } header: {
-                Text("searchMap.templates")
+                sectionTitle("searchMap.templates")
             }
         }
         if !loading, selectedKind == nil {
@@ -438,11 +554,11 @@ import SwiftUI
                                onRows: { unifiedReplacesLanes = $0 }, destination: destination)
         }
         // Mini-program result footer: "内容已加载完" under results; "刷新搜索结果" also stays on an empty or failed page.
-        if !loading {
+        if !loading, !value.showsEmptyState(for: selectedKind, isLoading: loading) {
             Section {
                 VStack(spacing: CYSpacing.xs) {
                     if !visible.isEmpty {
-                        Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.tertiary)
+                        Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("searchMap.refreshResults") { Task { await search() } }
                         .buttonStyle(.borderless)
@@ -453,11 +569,36 @@ import SwiftUI
         }
     }
     /// Player lanes read the page model (em dash when failed or gated); merchant keeps its own count.
+    /// MP `search2/result` `cy-tabs variant="chip"`: 全部 then each kind with its settled count.
+    private var resultScopeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYSpacing.sm) {
+                CYFilterChip("searchMap.all", isSelected: searchModel.scope == nil) { searchModel.scope = nil }
+                ForEach(searchModel.kinds, id: \.self) { kind in
+                    CYFilterChip(kind.titleKey, count: Int(searchModel.scopeCounts[kind] ?? ""),
+                                 isSelected: searchModel.scope == kind) { searchModel.scope = kind }
+                }
+            }
+        }
+        // mp-home r3 (continue 38, ADA d2-search-results zh): the last chip was cut flat at the row inset ("商"), so
+        // the row did not read as scrollable. Chips now run on to the screen edge, like the 首页 city rail.
+        .scrollClipDisabled()
+        // Next round (motion): switching the result scope ticks like a segmented control.
+        .sensoryFeedback(.selection, trigger: searchModel.scope)
+        .accessibilityIdentifier("searchMap.resultScopes")
+    }
+    /// MP search2/result `publish()` (index.js:178-184): every lane failed → 搜索服务暂不可用，请重试; some failed with no
+    /// rows → 部分搜索没有完成，请重试后再确认结果; some failed beside rows → 部分搜索没有完成，结果可能不全.
+    static func failureKey(_ value: GlobalSearchResults) -> String {
+        if value.allFailed { return "searchMap.allFailed" }
+        return value.rows.isEmpty ? "searchMap.partialFailureNoResults" : "searchMap.partialFailure"
+    }
     private func countText(_ value: GlobalSearchResults, _ kind: GlobalSearchKind) -> String {
         GlobalSearchEntryReadiness.countText(value, kind: kind) ?? String(value.count(kind))
     }
     private func applyFilter(_ next: GlobalSearchQuery) {
         // Invalidate synchronously, including category-only searches cleared to an empty query.
+        filtersConsumed = next.isNarrowed
         filter = next; invalidate(); Task { await search() }
     }
     private func setKeyword(_ value: String) {
@@ -479,6 +620,7 @@ import SwiftUI
     }
     /// Keyboard Search and the search button. No keyword and no category is a prompt, not a request.
     private func submitSearch() {
+        if filtersConsumed, filter.isNarrowed { filtersConsumed = false; filter = filter.keywordOnly(); invalidate() }
         guard filter.canSearch else {
             emptySearchNotice = LocalizedStringKey("searchMap.needKeywordOrCategory")
             return
@@ -534,5 +676,52 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// mp-home r3 (00:10 sweep d2-search / d2-search-results): demo wording must not appear in a rendered fixture.
+@MainActor protocol SearchMapOfflineNoteHiding { var hidesOfflineExampleNote: Bool { get } }
+
+/// mp-home r3 (P41): the MP `search2/result` empty state is 没有找到 with no sub line; the description now quotes the
+/// query and gives one tip, so no-results reads as a turn, not a wall. Category-only searches show the tip alone.
+struct GlobalSearchEmptyDescription: View {
+    let keyword: String
+
+    private var trimmed: String { keyword.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(spacing: CYSpacing.xs) {
+            if !trimmed.isEmpty {
+                Text("globalSearch.emptyQuery \(trimmed)")
+            }
+            Text("searchMap.emptyHint")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("globalSearch.emptyDescription")
+    }
+}
+
+/// mp-home r3 (P42; MP `search2/result` loading): three redacted result rows in place of a centred spinner.
+/// The scope chips, field and title stay live; nothing shimmers (Reduce Motion safe).
+struct GlobalSearchLoadingSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
+            ForEach(0..<3, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "Placeholder result name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder distance and area line")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.vertical, 2)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.results"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("searchMap.loading")
     }
 }

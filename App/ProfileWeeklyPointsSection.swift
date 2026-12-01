@@ -90,6 +90,10 @@ import Observation
 
 @MainActor struct ProfileWeeklyPointsSection: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// Signed out 登录: the sign-in sheet over the page (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @State private var model: ProfileWeeklyPointsScreenModel
     init(reader: any ProfileWeeklyPointsReading, isCurrent: @escaping @MainActor () -> Bool) {
         _model = State(initialValue: .init(reader: reader, isCurrent: isCurrent))
@@ -100,15 +104,23 @@ import Observation
             VStack(alignment: .leading, spacing: 10) {
                 switch model.state {
                 case .loading:
-                    ProgressView { Text("profile.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "profile.loading")
                         .accessibilityIdentifier("profile.weekly.loading")
                 case .unavailable:
-                    ContentUnavailableView("profile.weekly.unavailable", systemImage: "wifi.slash")
+                    ContentUnavailableView("profile.weekly.unavailable", systemImage: "exclamationmark.circle")
                         .accessibilityIdentifier("profile.weekly.unavailable")
                 case .signIn:
-                    ContentUnavailableView("profile.signInRequired", systemImage: "person.crop.circle")
-                        .accessibilityIdentifier("profile.weekly.signIn")
+                    // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录): the sign-in sheet over the profile.
+                    ContentUnavailableView {
+                        Label("profile.signInRequired", systemImage: "person.crop.circle")
+                    } actions: { CYStateActions {
+                        if let signIn = signInAction {
+                            Button("mp.common.signIn", action: signIn)
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("profile.weekly.signIn.action")
+                        }
+                    } }
+                    .accessibilityIdentifier("profile.weekly.signIn")
                 case .changed:
                     ContentUnavailableView("social.changed", systemImage: "arrow.triangle.2.circlepath")
                         .accessibilityIdentifier("profile.weekly.changed")
@@ -118,17 +130,22 @@ import Observation
                             .accessibilityIdentifier("profile.weekly.error")
                     } description: {
                         EmptyView()
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.retry") { model.refresh() }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("profile.weekly.retry")
-                    }
+                    } }
                 case .content(let value):
                     LabeledContent("profile.weekly.points", value: String(value.weekPoints))
                         .accessibilityIdentifier("profile.weekly.points")
                     LabeledContent("profile.weekly.rank", value: value.rankPercentage)
                         .accessibilityIdentifier("profile.weekly.rank")
-                    Button("profile.refresh") { model.refresh() }
+                    // a11y-dt r3: the text-only borderless button was ~22 pt tall; 44 pt hit area inside the label.
+                    Button { model.refresh() } label: {
+                        Text("profile.refresh")
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("profile.weekly.refresh")
                 }

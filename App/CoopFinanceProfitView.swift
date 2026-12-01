@@ -133,7 +133,7 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("coopflow.settlement.finance.\(id)")
                     } else { row(topic).accessibilityIdentifier("cooperation.finance.topic.unavailable.\(index)") }
                 }
-            } header: { CYSectionHeader("cooperation.finance.topics") } footer: { Text("cooperation.finance.explainer") }
+            } header: { Text("cooperation.finance.topics").accessibilityAddTraits(.isHeader) } footer: { Text("cooperation.finance.explainer") }
     }
 
     private func row(_ topic: CoopFinanceProfit.Topic) -> some View {
@@ -159,9 +159,11 @@ extension EnvironmentValues {
             }
         }
         .padding(.vertical, CYSpacing.sm)
+        // One stop per topic (name, status, amount, badge), also when the row is not a link.
+        .accessibilityElement(children: .combine)
     }
     private func topicAmount(_ topic: CoopFinanceProfit.Topic) -> some View {
-        Text(verbatim: topic.status != .unsettled && topic.status != .settlementUnknown ? topic.income.map { "¥" + CoopFinanceProfit.plainText($0) } ?? "—" : "—")
+        Text(verbatim: topic.status != .unsettled && topic.status != .settlementUnknown ? topic.income.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? "—" : "—")
             .cyText(.numericBody).monospacedDigit().foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
     }
     private func topicStatus(_ topic: CoopFinanceProfit.Topic) -> some View {
@@ -183,7 +185,7 @@ extension EnvironmentValues {
                     LocalizedStringKey("cooperation.finance.issue." + key + ".title"),
                     detail: LocalizedStringKey("cooperation.finance.issue." + key + ".detail"),
                     messageIdentifier: "cooperation.finance.issue.\(key)",
-                    actionTitle: "cooperation.refresh",
+                    actionTitle: "action.retry",
                     actionIdentifier: "cooperation.finance.retry",
                     actionStyle: .primary,
                     kind: .failure
@@ -207,7 +209,7 @@ extension EnvironmentValues {
     }
     private func statText(_ stat: CoopFinanceProfit.Stat) -> String {
         guard let amount = stat.amount else { return "—" }
-        return (stat.key == .adjustExecuted ? "−¥" : "¥") + CoopFinanceProfit.plainText(amount)
+        return LocaleDisplay.money(amount, negative: stat.key == .adjustExecuted, locale: locale)
     }
     private func withdrawAccessibilityKey(_ state: CoopFinanceProfit.WithdrawState) -> String {
         switch state { case .positive: return "cooperation.finance.withdraw"; case .unknown: return "cooperation.finance.withdraw.a11y.unknown"; case .zero: return "cooperation.finance.withdraw.a11y.zero" }

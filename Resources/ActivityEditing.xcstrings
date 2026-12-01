@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load the current activity before editing."
+            "value": "Load the activity to start editing."
           }
         },
         "zh-Hans": {
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前活动…"
+            "value": "正在加载当前活动…"
           }
         }
       }
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current activity"
+            "value": "Load activity"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes are local until reviewed and explicitly saved."
+            "value": "Your changes stay on this device until you review and save them."
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the exact update below."
+            "value": "Check the changes below before saving."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving the reviewed update…"
+            "value": "Saving your changes…"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update acknowledged. Read current activity to begin another edit."
+            "value": "Changes saved. Load the activity again to make more edits."
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update was not sent. Review the current activity again."
+            "value": "Your changes weren't sent. Load the activity and review them again."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. The original request remains locked."
+            "value": "We couldn't confirm whether your changes were saved. Editing is locked until we know."
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review update"
+            "value": "Review changes"
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the displayed activity content will be updated. No ticket, payment, collaborator or publication-status change is included."
+            "value": "Only the content shown will change. Tickets, payment, collaborators and publishing status stay as they are."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save reviewed update"
+            "value": "Save changes"
           }
         },
         "zh-Hans": {

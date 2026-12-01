@@ -147,6 +147,9 @@ import XCTest
     func testCreditShowsAttributionOnly() {
         XCTAssertNil(MediaAttributionCredit.text(attribution: "  "))
         XCTAssertEqual(MediaAttributionCredit.text(attribution: String(repeating: "a", count: 50))?.count, 40)
+        // MP wave2 d83ff472: aiGenerated true appends 「AI 生成」; alone it is still a credit.
+        XCTAssertEqual(MediaAttributionCredit.text(attribution: "摄影 小林", aiGenerated: true), "摄影 小林 · AI 生成")
+        XCTAssertEqual(MediaAttributionCredit.text(attribution: nil, aiGenerated: true), "AI 生成")
     }
 }
 #endif

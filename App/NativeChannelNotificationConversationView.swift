@@ -17,15 +17,13 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
         let ticket = screenGeneration
         Form {
             NativeChannelNotificationStatusSection(model: model, perform: { perform($0, expected: ticket) })
-            Section { NativeChannelUnreadSummaryContent(model: model) }
+            Section { NativeChannelUnreadSummaryContent(model: model, onRetry: { retryUnread(expected: ticket) }) }
             if let row = model.preference {
                 NativeChannelNotificationEditor(model: model, preference: row,
                     perform: { perform($0, expected: ticket) }).id(row.version)
             } else if model.isBusy {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("d7.channelNotify.state.loading", tableName: "NativeChannelNotification"))
+                CYSkeleton(variant: .formSection, labelText: Text("d7.channelNotify.state.loading", tableName: "NativeChannelNotification"))
+                    .listRowBackground(Color.clear)
             }
             Section {
                 NativeChannelNotificationPermissionRow(permission: permission)
@@ -33,6 +31,7 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
         }
         .formStyle(.grouped)
         .navigationTitle(Text(verbatim: model.scope?.isAccountDefault == true ? c("accountDefault.title") : NativeChannelNotificationPresentation.localized("notification.channel.title", locale: locale)))
+        .navigationBarTitleDisplayMode(.inline)
         .nativeChannelScreen()
         .accessibilityIdentifier("notification.conversation.screen")
         .refreshable { await pullToRefresh(expected: ticket) }
@@ -42,6 +41,10 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
             if phase == .active { reopen() } else { suspend() }
         }
         .tint(Theme.Color.accent(in: domain))
+    }
+    private func retryUnread(expected: UInt64) {
+        guard !model.isBusy else { return }
+        perform({ await $0.refresh() }, expected: expected)
     }
     private func pullToRefresh(expected: UInt64) async {
         guard !model.isBusy else { return }
@@ -267,7 +270,7 @@ enum NativeChannelNotificationCopy {
         Section {
             if let localIssue {
                 Label { Text(verbatim: c(localIssue)) } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
@@ -293,9 +296,14 @@ enum NativeChannelNotificationCopy {
             localIssue = nil; saveConfirmation = true
         } catch { localIssue = "editor.invalid" }
     }
+    /// Quiet hours from the server are not a clock the device built. A bad pair falls back to 23:00
+    /// instead of crashing the notification screen.
     private static func clock(_ value: String) -> Date {
         let parts = value.split(separator: ":").compactMap { Int($0) }
-        return Calendar.current.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: parts[0], minute: parts[1]))!
+        let hour = parts.count > 0 ? parts[0] : 23
+        let minute = parts.count > 1 ? parts[1] : 0
+        return Calendar.current.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute))
+            ?? Date(timeIntervalSinceReferenceDate: 23 * 3600)
     }
     private static func time(_ value: Date) -> String {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: value)

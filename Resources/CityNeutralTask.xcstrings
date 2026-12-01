@@ -13,7 +13,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free neutral quiz"
+            "value": "Free quiz"
           }
         }
       }
@@ -30,7 +30,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY neutral quiz"
+            "value": "City quiz"
           }
         }
       }
@@ -47,7 +47,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free neutral quiz. It does not prove arrival or grant operating rights or points. Only explicitly approved remote tasks are supported; on-site and operating tasks are not replaced."
+            "value": "A free quiz for your team. It doesn’t count as a check-in and doesn’t earn points or control of a spot. Only quizzes you can answer from anywhere appear here."
           }
         }
       }
@@ -81,7 +81,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return to CITY team participation on this board, create or join a team, and complete every member’s confirmation."
+            "value": "Join or create a city team on this board, and make sure every member has confirmed, to take the quiz."
           }
         }
       }
@@ -98,7 +98,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original team is not ready, or a member has exited or is no longer eligible. Return to team participation first."
+            "value": "Your team isn’t ready: a member left or can no longer take part. Check your team first."
           }
         }
       }
@@ -115,7 +115,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen rules release"
+            "value": "Rules version"
           }
         }
       }
@@ -132,7 +132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original round"
+            "value": "Round"
           }
         }
       }
@@ -149,7 +149,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original team"
+            "value": "Team"
           }
         }
       }
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original session"
+            "value": "Session"
           }
         }
       }
@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen eligibility and configuration"
+            "value": "Rules for this round"
           }
         }
       }
@@ -200,7 +200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All team members share the attempt limit. Exiting, returning, changing devices or retrying requests does not reset it."
+            "value": "Your whole team shares these attempts. Leaving, coming back, switching devices or retrying won’t reset them."
           }
         }
       }
@@ -217,7 +217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This frozen release has no supported free remote neutral tasks. On-site tasks are never converted automatically."
+            "value": "No quizzes in this round yet. Spot tasks still need you to be there in person."
           }
         }
       }
@@ -234,7 +234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task ID"
+            "value": "Quiz ID"
           }
         }
       }
@@ -251,7 +251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used / total attempts"
+            "value": "Attempts used"
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accept this free task"
+            "value": "Start this quiz"
           }
         }
       }
@@ -302,7 +302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answer for this attempt"
+            "value": "Your answer"
           }
         }
       }
@@ -319,7 +319,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit one team attempt"
+            "value": "Submit team answer"
           }
         }
       }
@@ -336,7 +336,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unique result ID"
+            "value": "Result ID"
           }
         }
       }
@@ -353,7 +353,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         }
       }
@@ -387,7 +387,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This result records the quiz verdict only. It does not prove arrival, claim ownership, charge points, award rewards or advance operating tasks."
+            "value": "This only records whether the answer was right. It doesn’t count as a check-in, claim a spot, cost or earn points, or move other tasks forward."
           }
         }
       }
@@ -404,7 +404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request outcome is not yet confirmed. Read the same original receipt; do not resend or create another attempt."
+            "value": "We haven’t confirmed this answer yet. Check its status instead of sending it again, so no extra attempt is used."
           }
         }
       }
@@ -421,7 +421,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original receipt"
+            "value": "Check status"
           }
         }
       }
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was recorded. Check the task result for the quiz verdict."
+            "value": "Answer received. Open the result to see if it was right."
           }
         }
       }
@@ -455,7 +455,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was rejected. This change was not executed."
+            "value": "This request was declined. Nothing changed."
           }
         }
       }
@@ -472,7 +472,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cost 0, point reward 0, action consumption 0. Accepting uses no quiz attempts; submitting consumes one shared team attempt. Completion grants no operating rights or arrival evidence."
+            "value": "Free: no cost, no points, no actions used. Starting doesn’t use an attempt; submitting uses one of your team’s shared attempts. Finishing doesn’t count as a check-in or earn control of a spot."
           }
         }
       }
@@ -483,13 +483,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认这一次请求"
+            "value": "确认"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm this request"
+            "value": "Confirm"
           }
         }
       }
@@ -517,13 +517,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认无费用任务操作"
+            "value": "确认"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm free task operation"
+            "value": "Confirm"
           }
         }
       }
@@ -540,7 +540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not accepted"
+            "value": "Not started"
           }
         }
       }
@@ -557,7 +557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting answer"
+            "value": "Waiting for your answer"
           }
         }
       }
@@ -591,7 +591,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team attempts exhausted"
+            "value": "No attempts left"
           }
         }
       }
@@ -602,13 +602,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未读取任务。"
+            "value": "正在加载题目…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasks have not been read."
+            "value": "Loading quizzes…"
           }
         }
       }
@@ -625,7 +625,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account or approval context changed. Previous content was cleared."
+            "value": "Your account changed, so this page was cleared."
           }
         }
       }
@@ -642,7 +642,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This entry has no independent deployment approval and is unavailable."
+            "value": "Quizzes aren’t available right now."
           }
         }
       }
@@ -659,7 +659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen tasks and actual team state were read."
+            "value": "Quizzes and your team are up to date."
           }
         }
       }
@@ -676,7 +676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unknown. Keep the original request and read its receipt only."
+            "value": "We couldn’t confirm your last answer. Check its status before trying again."
           }
         }
       }
@@ -693,7 +693,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resolve the pending original request first."
+            "value": "Check the status of your last answer first."
           }
         }
       }
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was recorded and task state was read again."
+            "value": "Done. Quizzes refreshed."
           }
         }
       }
@@ -727,7 +727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was rejected and state was read again."
+            "value": "Your request was declined. Quizzes refreshed."
           }
         }
       }
@@ -761,7 +761,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read access was withdrawn. Previous content was cleared."
+            "value": "You no longer have access, so this page was cleared."
           }
         }
       }
@@ -778,7 +778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actual task state is unavailable. Success has not been assumed."
+            "value": "Couldn’t load quizzes. Try again."
           }
         }
       }

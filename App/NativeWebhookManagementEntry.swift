@@ -243,7 +243,7 @@ enum NativeWebhookSheet: String, Identifiable {
         NavigationStack(path: $model.path) {
             NativeWebhookManagementView(model: model)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button(nativeWebhookLocalized("d7.webhook.done")) { model.leave(); dismiss() }
                             .accessibilityIdentifier("webhook.channel.return")
                     }
@@ -284,7 +284,7 @@ enum NativeWebhookSheet: String, Identifiable {
     @ObservedObject var model: NativeWebhookViewModel
     var body: some View {
         if let text = model.issueText {
-            Section { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(.orange).accessibilityIdentifier("webhook.issue") }
+            Section { Label(text, systemImage: "exclamationmark.circle").foregroundStyle(CYColor.warningText).accessibilityIdentifier("webhook.issue") }
         }
         if let notice = model.coordinator?.notice {
             Section {
@@ -294,8 +294,14 @@ enum NativeWebhookSheet: String, Identifiable {
                 } else { Text(nativeWebhookNoticeText(notice)).accessibilityIdentifier("webhook.notice") }
             }
         }
-        if model.coordinator?.busy == true {
-            Section { ProgressView(nativeWebhookLocalized("d7.webhook.loading")).accessibilityIdentifier("webhook.loading") }
+        if let coordinator = model.coordinator, coordinator.busy {
+            if coordinator.resources.isEmpty {
+                CYSkeleton(variant: .row, labelText: Text(nativeWebhookLocalized("d7.webhook.loading")))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("webhook.loading")
+            } else {
+                Section { ProgressView(nativeWebhookLocalized("d7.webhook.loading")).accessibilityIdentifier("webhook.loading") }
+            }
         }
     }
 }
@@ -317,7 +323,7 @@ enum NativeWebhookSheet: String, Identifiable {
                 }
                 NativeWebhookStatusSection(model: model)
             } else {
-                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.confirm.expired"), systemImage: "clock.arrow.circlepath")
+                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.confirm.expired"), systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()
@@ -363,7 +369,7 @@ enum NativeWebhookSheet: String, Identifiable {
                         || (pending.redactedFields.contains("avatar_url") && originalAvatarURL.isEmpty))
                     .accessibilityIdentifier("webhook.recovery.prepare")
                 }
-            } else { ContentUnavailableView(nativeWebhookLocalized("d7.webhook.resume.none"), systemImage: "tray") }
+            } else { ContentUnavailableView(nativeWebhookLocalized("d7.webhook.resume.none"), systemImage: "tray").listRowBackground(Color.clear) }
         }
         .nativeChannelFlowPage()
         .navigationTitle(nativeWebhookLocalized("d7.webhook.resume.title")).navigationBarTitleDisplayMode(.inline)

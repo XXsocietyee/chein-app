@@ -145,6 +145,9 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
     public var registrationState: ProfileRegistrationState { .init(code: registrationStatus) }
     /// Source resolveActualPaidAmount: cash (WeChat) paid first, then the payable amount.
     public var actualPaidAmount: Decimal? { wechatPaymentAmount ?? payableAmount }
+    /// MP scene-member-order-history: `pendingPayAmount = payableAmount` (missing stays nil, no amount drawn).
+    /// Only pending-payment rows (`registrationStatus == 1`) carry one.
+    public var pendingPayAmount: Decimal? { registrationStatus == 1 ? payableAmount : nil }
 
     private enum CodingKeys: String, CodingKey {
         case id, memberId, ticketId, ownerType, ownerId, registrationNo, registrationStatus, verificationStatus, paymentStatus, purchaseKind
@@ -347,6 +350,18 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
         ownerType == 2 && registrationStatus == 2 && historyState() != .completed
             && (teamMode == 1 || teamMode == 2)
     }
+
+    /// MP `info.teamStarted = info.teamOpen && !(startMs > Date.now())` (scene-member-order-detail index.js:1125):
+    /// once the session has started (or has no readable start), only an invite-only team can be created.
+    public func teamStarted(nowMilliseconds: Int64) -> Bool {
+        guard teamOpen else { return false }
+        guard let start = MoneyParityTime.timestamp(startDate) else { return true }
+        return !(start > nowMilliseconds)
+    }
+
+    public var teamStartedNow: Bool {
+        teamStarted(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000))
+    }
 }
 
 /// FIN-17-3: the MP order detail 发票 block (scene-member-order-detail index.js:431-437).
@@ -405,11 +420,13 @@ public struct ProfileMedal: Decodable, Equatable {
     public let condition: String
     public let kind: String
     public let badgeCode: String
+    /// Backend wave2 898094d2: topic-finish medals carry `medalId: "topic:<id>"` and no templateId / badgeCode.
+    public let medalID: String?
     public var isAchievement: Bool { kind == "achievement" }
     /// Achievement rows do not supply a condition; do not borrow city-node conditions.
     public var displayCondition: String { isAchievement ? "" : condition }
     private enum CodingKeys: String, CodingKey {
-        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode
+        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode, medalId
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -418,10 +435,14 @@ public struct ProfileMedal: Decodable, Equatable {
         medalName = try c.profileText(.medalName)
         style = try c.profileText(.style)
         topicID = try c.decodeIfPresent(ProfileWireInteger.self, forKey: .topicId)?.value
-        getTime = try c.decodeIfPresent(String.self, forKey: .getTime)
+        // A Java Date may arrive as epoch milliseconds; that is unknown text, not a failed medal wall.
+        getTime = (try? c.decodeIfPresent(String.self, forKey: .getTime)) ?? nil
         condition = try c.profileText(.condition)
         kind = try c.profileText(.kind)
         badgeCode = try c.profileText(.badgeCode)
+        if let text = (try? c.decodeIfPresent(String.self, forKey: .medalId)) ?? nil, !text.isEmpty { medalID = text }
+        else if let number = ((try? c.decodeIfPresent(ProfileWireInteger.self, forKey: .medalId)) ?? nil)?.value { medalID = String(number) }
+        else { medalID = nil }
     }
 }
 
@@ -623,9 +644,13 @@ private struct ProfileOrderSettlementSummary: Decodable {
         let stageText = Self.stageText[refundStage] ?? Self.stageText["UNKNOWN"]!
         let tone = refundStage == "COMPLETED" ? "done" : (refundStage == "REJECTED" ? "muted" : "pending")
         var rows: [ProfileOrderSettlementView.Row] = []
+        // The 金额待确认 placeholder belongs to the row of the current stage only; other stages' unknown amounts stay
+        // hidden (core-green 11-29: an under-review refund showed 金额待确认 twice).
+        let stageKey = ["UNDER_REVIEW": "pending", "PAYOUT_PENDING": "processing", "MANUAL_PAYOUT": "processing",
+                        "COMPLETED": "completed"][refundStage]
         func amountRow(_ key: String, _ label: String, _ value: Decimal?) {
             if let value, value == 0 { return }
-            if value == nil, amountsComplete { return }
+            if value == nil, amountsComplete || key != stageKey { return }
             let text = value.map { MoneyDisplay.yuan($0) } ?? "金额待确认"
             rows.append(.init(key: key, label: label, value: text))
         }

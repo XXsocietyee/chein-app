@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct PlayGameStageKey: EnvironmentKey { static let defaultValue: PlayGameStage? = nil }
+private struct PlayObjectCardPlaceKey: EnvironmentKey { static let defaultValue: String? = nil }
 
 extension EnvironmentValues {
     /// The station a game is played at. The play host sets this once it knows the route.
@@ -8,6 +9,11 @@ extension EnvironmentValues {
     var playGameStage: PlayGameStage? {
         get { self[PlayGameStageKey.self] }
         set { self[PlayGameStageKey.self] = newValue }
+    }
+    /// MP `placeName` for the object card's 地点 row: 「主题名 · 节点名」 from the play page (pages/play/index.js).
+    var playObjectCardPlace: String? {
+        get { self[PlayObjectCardPlaceKey.self] }
+        set { self[PlayObjectCardPlaceKey.self] = newValue }
     }
 }
 
@@ -19,7 +25,7 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 10) {
                 if stage.ordinal != nil || stage.stationName != nil || stage.chapterTitle != nil {
                     VStack(alignment: .leading, spacing: 2) {
-                        stationLine.font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                        stationLine.font(.subheadline.weight(.semibold)).foregroundStyle(.primary) // MP `.st__head-s` ink, not the accent
                         if let chapter = stage.chapterTitle {
                             Text(verbatim: chapter).font(.footnote).foregroundStyle(.secondary)
                         }
@@ -39,8 +45,8 @@ extension EnvironmentValues {
     }
     @ViewBuilder private var stationLine: some View {
         switch (stage.ordinal, stage.stationName) {
-        case let (ordinal?, name?): Text("playGame.stage.station \(ordinal) \(name)")
-        case let (ordinal?, nil): Text("playGame.stage.stationNumber \(ordinal)")
+        // MP play-stage `head.station`: only 第N站 — the station name is not repeated beside the number.
+        case let (ordinal?, _): Text("playGame.stage.stationNumber \(ordinal)")
         case let (nil, name?): Text(verbatim: name)
         case (nil, nil): EmptyView()
         }
@@ -76,7 +82,7 @@ extension EnvironmentValues {
     var systemImage = "photo"
     var loading = false
     var body: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.quaternary)
+        RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(.quaternary)
             .aspectRatio(4.0 / 3.0, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay {
@@ -120,9 +126,11 @@ extension EnvironmentValues {
     var approvedHosts: Set<String> = []
     var nodeID: Int? = nil
     var kit: String? = nil
+    /// MP hangman / qa read 看不清？查看资料图.
+    var title: LocalizedStringKey = "playkit.reference.open"
     @State private var open = false
     var body: some View {
-        Button { open = true } label: { Label("playkit.reference.open", systemImage: "photo") }
+        Button { open = true } label: { Label(title, systemImage: "photo") }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("playkit.reference.open")
             .cySheet(isPresented: $open) {
@@ -160,16 +168,20 @@ extension EnvironmentValues {
     var nodeID: Int? = nil
     var kit: String? = nil
     @Environment(\.analyticsEventClient) private var analytics
+    /// PLAY-r11-3: MP toast 已记录 after a report (pages/play/utils/stage-events.js:36-50).
+    @State private var recorded: LocalizedStringKey?
     var body: some View {
         if PlayStageAnalyticsGate.enabled {
             Menu("playkit.issue.open") {
                 ForEach(PlayStageIssueKind.allCases, id: \.self) { kind in
                     Button(LocalizedStringKey(kind.labelKey)) {
                         PlayStageAnalytics.track(analytics, .stageIssueReport, nodeID: nodeID, kit: kit, issueKind: kind)
+                        recorded = "playkit.issue.recorded"
                     }
                 }
             }
             .accessibilityIdentifier("playkit.issue.open")
+            .cyToast(message: $recorded)
         }
     }
 }

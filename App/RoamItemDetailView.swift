@@ -6,6 +6,8 @@ struct RoamItemDetailView: View {
     let reader: any RoamReading
     let mediaScope: UUID
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    /// mp-nav r3: false when pushed (a poi-detail link landed on 首页): no nested stack, system back instead of 关闭.
+    private let embedsNavigationStack: Bool
     @State private var originatingIdentity: RoamReadIdentity?
     private let stampDestination: (() -> AnyView)?
     private let posterDestination: ((RoamNodeDetail) -> AnyView)?
@@ -40,7 +42,8 @@ struct RoamItemDetailView: View {
     @State private var generation = 0
     @StateObject private var poiActionModel = RoamPOIActionModel()
     @Environment(\.roamPOIActions) private var poiActions
-    init(item: RoamMapItem, reader: any RoamReading, mediaScope: UUID = UUID(), makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil, stampDestination: (() -> AnyView)? = nil, posterDestination: ((RoamNodeDetail) -> AnyView)? = nil, eventDestination: ((RoamEventDestination) -> AnyView)? = nil, playerProfileDestination: ((Int) -> AnyView)? = nil, couponWalletDestination: (() -> AnyView)? = nil) {
+    init(item: RoamMapItem, reader: any RoamReading, mediaScope: UUID = UUID(), makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil, stampDestination: (() -> AnyView)? = nil, posterDestination: ((RoamNodeDetail) -> AnyView)? = nil, eventDestination: ((RoamEventDestination) -> AnyView)? = nil, playerProfileDestination: ((Int) -> AnyView)? = nil, couponWalletDestination: (() -> AnyView)? = nil, embedsNavigationStack: Bool = true) {
+        self.embedsNavigationStack = embedsNavigationStack
         self.stampDestination = stampDestination; self.posterDestination = posterDestination; self.eventDestination = eventDestination; self.playerProfileDestination = playerProfileDestination
         self.couponWalletDestination = couponWalletDestination
         _originatingReaderID = State(initialValue: ObjectIdentifier(reader)); _originatingArea = State(initialValue: reader.searchArea)
@@ -54,6 +57,14 @@ struct RoamItemDetailView: View {
         let identity: RoamReadIdentity?
         let active: Bool
         let visit: UUID
+    }
+    /// RPOI-4: only once the node read succeeded and the place is open; nil link → copyable MP path (R9PublicShareButton).
+    @ViewBuilder private var poiShareButton: some View {
+        if let node, !nodeUnavailable {
+            R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
+                                copyText: PublicContentShareLink.poiCopyText(id: node.id),
+                                identifier: "roam.detail.share")
+        }
     }
     private var readsActive: Bool { eventIsVisible && readsInForeground && scenePhase == .active && reader.isConfigured && isCurrent }
     private var readKey: ReadKey { .init(identity: reader.identity, active: readsActive, visit: eventPresentationID) }
@@ -81,14 +92,18 @@ struct RoamItemDetailView: View {
     }
     var body: some View {
         let offeredReadVisit = eventPresentationID, offeredReadKey = readKey
-        NavigationStack {
+        RoamItemDetailStack(embedded: embedsNavigationStack) {
             ZStack {
                 if scenePhase != .active { Color.clear }
                 else if !reader.isConfigured { RoamStatusView(issue: .notConfigured) }
                 else if !isCurrent { RoamStatusView(issue: .unauthorized) }
-                else if loading { ProgressView("roam.loading") }
+                // MP cy-skeleton while the node reads; P10 says it in words.
+                else if loading { CYSkeleton(variant: .detail, label: "roam.place.loading") }
                 else if nodeUnavailable { RoamPOIUnavailableView { merchantRetry.cancel(); dismiss() } }
-                else if let issue { RoamStatusView(issue: issue) { startLoad(visit: offeredReadVisit) } }
+                // mp-states r3 (MP scene-roam-poi-detail wxml:4): a missing node is 找不到这个节点 · 返回地图, not a retry.
+                else if issue == .notFound { RoamPOIMissingView { merchantRetry.cancel(); dismiss() } }
+                // mp-states r3 (MP scene-roam-poi-detail wxml:2): a failed read is 节点无法打开 · 重试.
+                else if let issue { RoamStatusView(issue: issue, retry: { startLoad(visit: offeredReadVisit) }, failureTitle: "roam.place.openFailed") }
                 else { content }
             }
             .disabled(scenePhase != .active)
@@ -99,8 +114,7 @@ struct RoamItemDetailView: View {
                 if selection.mayRemainOpen(in: eventScope), let eventDestination {
                     eventDestination(selection.destination)
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamEvent.stale")
+                    RouteUnavailableState(identifier: "roamEvent.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $routeTopicNavigation) { selection in
@@ -108,35 +122,38 @@ struct RoamItemDetailView: View {
                     // Reuse the existing full-topic factory, not the map-node ID.
                     eventDestination(.topic(selection.destination.topicID))
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamRouteTopic.stale")
+                    RouteUnavailableState(identifier: "roamRouteTopic.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $playerProfileNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope), let playerProfileDestination {
                     playerProfileDestination(selection.memberID)
                 } else {
-                    CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roamEvent.changed")
-                        .accessibilityIdentifier("roamPlayerProfile.stale")
+                    RouteUnavailableState(identifier: "roamPlayerProfile.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $featuredActivityNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope, snapshotID: merchantReadSnapshot), let eventDestination {
                     eventDestination(.activity(selection.target.activityID))
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamFeaturedActivity.stale")
+                    RouteUnavailableState(identifier: "roamFeaturedActivity.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $featuredCouponWalletNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope, snapshotID: merchantReadSnapshot), let couponWalletDestination {
                     couponWalletDestination()
                 } else {
-                    CYEmptyState(systemImage: "ticket", "roamEvent.changed")
-                        .accessibilityIdentifier("roamFeaturedCouponWallet.stale")
+                    RouteUnavailableState(identifier: "roamFeaturedCouponWallet.stale", title: Text("roamEvent.changed"))
                 }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("roam.close") { merchantRetry.cancel(); dismiss() } } }
+            .toolbar {
+                if embedsNavigationStack {
+                    ToolbarItem(placement: .confirmationAction) { Button("roam.close") { merchantRetry.cancel(); dismiss() } }
+                }
+                // RPOI-4 (r10; MP subpackageRoam/poi-detail/index.js:52-66 onShareAppMessage): share the loaded place
+                // as the reviewed universal link (docs/release/aasa.json lists /subpackageRoam/poi-detail/index).
+                // design-r2-roam (P15): the share now sits in the place header's pill row (`placeHeader`).
+            }
             .task(id: offeredReadKey) {
                 guard !Task.isCancelled, offeredReadKey.active, offeredReadKey == readKey, readsActive else { return }
                 readOwner.activate(); await load()
@@ -175,9 +192,18 @@ struct RoamItemDetailView: View {
     }
     private var content: some View {
         List {
-            Section {
-                Label(item.kindLabel, systemImage: item.symbol)
-                if reader.isOfflineExample { Text("roam.offlineExample").cyText(.meta) }
+            // design-r2-roam (P15): a loaded place reads name → category · area → live status, then the pill row.
+            if let place = currentPlace, let node, !nodeUnavailable {
+                Section {
+                    placeHeader(place: place, node: node)
+                    if reader.isOfflineExample { Text("roam.offlineExample").cyText(.meta) }
+                }
+                .accessibilityIdentifier("roam.place.header")
+            } else {
+                Section {
+                    Label(item.kindLabel, systemImage: item.symbol)
+                    if reader.isOfflineExample { Text("roam.offlineExample").cyText(.meta) }
+                }
             }
             switch item {
             case .place(let place): placeContent(place)
@@ -194,17 +220,12 @@ struct RoamItemDetailView: View {
             }.accessibilityIdentifier("roamPlaceRead.detail")
         }
         if let node {
-            if !node.isPublished {
-                Section { Label("roam.notPublished", systemImage: "eye.slash") }
-            }
             // Mini-program order: merchant hero and 招牌主推, the node card, then 地点详情.
             if let merchant { merchantContent(merchant) }
             else if merchantFailed {
                 merchantRetrySection(node: node)
             }
             Section { RoamPOINodeParityCard(node: node, stampDestination: stampDestination, showsFavorite: poiActions == nil) }
-            // Official place extras (play, Xiaohongshu, quotes, player reviews, photo credit); hidden without a binding.
-            RoamPlaceExtrasMount(poiID: node.poiId)
             Section("roam.yourStatus") {
                 let isCompleted = poiActionModel.completedOverride ?? node.completed
                 Label(LocalizedStringKey(isCompleted ? "roam.completed" : "roam.notCompleted"), systemImage: isCompleted ? "checkmark.circle" : "circle")
@@ -214,13 +235,6 @@ struct RoamItemDetailView: View {
                         startLoad(visit: eventPresentationID)
                     }
                 }
-                NavigationLink { if let posterDestination { posterDestination(node) } else { AnyView(RoamPosterScanView(node: node)) } } label: { Label("media.poster.title", systemImage: "qrcode.viewfinder") }
-                    .accessibilityIdentifier("media.poster.open")
-                if node.isPublished && !node.completed {
-                    NavigationLink { ChallengePOIHostView(node: node, reader: reader) } label: { Label("playx.poi.title", systemImage: "flag.checkered") }
-                        .accessibilityIdentifier("roam.poiChallenge.open")
-                }
-                NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: { Label("media.stamp.title", systemImage: "camera") }
                 // ROAM-2 / RSTAMP-1: the citystamp 投一张换一张 flow (城市贴纸 / 今日城市签) for this place.
                 RoamCheckinStampRows(place: node.name.isEmpty ? nil : node.name)
             }
@@ -230,26 +244,63 @@ struct RoamItemDetailView: View {
                 if let tags = node.tags { LabeledContent("roam.tags", value: tags) }
                 if let template = node.templateTitle { LabeledContent("roam.template", value: template) }
                 if let radius = node.radiusM, radius > 0 {
-                    LabeledContent("roam.checkInRadius") { Text(verbatim: "\(radius) m") }
+                    LabeledContent("roam.checkInRadius") {
+                        // G6-a11y: "50 m" is spoken as the letter "m" in Chinese; VoiceOver hears the full unit.
+                        Text(verbatim: "\(radius) m")
+                            .accessibilityLabel(Text(Measurement(value: Double(radius), unit: UnitLength.meters).formatted(.measurement(width: .wide, usage: .asProvided))))
+                    }
                 }
                 if let xp = place.xp, xp >= 0 { LabeledContent("roam.potentialXP") { Text(xp, format: .number) } }
                 PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
+            // Official place extras (play, Xiaohongshu, quotes, player reviews, photo credit); hidden without a binding.
+            // MP scene-roam-poi-detail order: node card + 收藏/导航/投一张, 地点详情, then 玩家评价 — so the
+            // extras (which carry the reviews) follow 地点详情.
+            RoamPlaceExtrasMount(poiID: node.poiId)
+        }
+    }
+    /// P15 header. The challenge is the one prominent capsule (P3) while it is open; stamp camera and share follow
+    /// as bordered capsules. Function audit P1-19: no 扫海报码 — the MP poi-detail actions are 收藏 / 导航 / 投一张 only,
+    /// and the poster scan had no working camera (`cameraEnabled: false`). Same destinations and identifiers as the rows they replace.
+    private func placeHeader(place: RoamPlace, node: RoamNodeDetail) -> some View {
+        let isCompleted = poiActionModel.completedOverride ?? node.completed
+        let name = node.name.isEmpty ? place.name : node.name
+        let status: RoamPlaceLiveStatus = !node.isPublished ? .unpublished : (isCompleted ? .completed : .open)
+        return RoamPlaceHeaderView(name: name, kind: item.kindLabel, symbol: item.symbol,
+                                   area: node.merchantAddress ?? place.address, status: status) {
+            if node.isPublished && !node.completed {
+                NavigationLink { ChallengePOIHostView(node: node, reader: reader) } label: {
+                    Label("design.roam.place.action.challenge", systemImage: "flag.checkered")
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .accessibilityIdentifier("roam.poiChallenge.open")
+            }
+            NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: {
+                Label("design.roam.place.action.stamp", systemImage: "camera")
+            }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .accessibilityIdentifier("media.stamp.open")
+            poiShareButton.buttonStyle(.bordered).buttonBorderShape(.capsule)
         }
     }
     private func merchantRetrySection(node: RoamNodeDetail) -> some View {
         let renderedScope = eventScope
         let renderedSnapshot = merchantReadSnapshot
+        // mp-states r3: MP scene-roam-poi-detail wxml:55 cy-error 商家信息无法打开 · 重试 — one state, retry inside.
         return Section("roam.merchant") {
-            Text("roam.merchantFailed").foregroundStyle(.secondary)
             if merchantRetry.isLoading {
-                ProgressView("roam.loading").accessibilityIdentifier("roam.merchant.retry.loading")
+                CYSkeleton(variant: .row, label: "roam.merchant.loading").accessibilityIdentifier("roam.merchant.retry.loading")
             }
-            Button("action.retry", systemImage: "arrow.clockwise") {
-                retryMerchant(node: node, rendered: renderedScope, snapshot: renderedSnapshot)
-            }
-            .disabled(merchantRetry.isLoading || loading || !eventIsVisible || renderedScope == nil)
-            .accessibilityIdentifier("roam.merchant.retry")
+            ContentUnavailableView {
+                Label("roam.merchantFailed", systemImage: "exclamationmark.triangle")
+            } actions: { CYStateActions {
+                Button("action.retry", systemImage: "arrow.clockwise") {
+                    retryMerchant(node: node, rendered: renderedScope, snapshot: renderedSnapshot)
+                }
+                .buttonStyle(.bordered)
+                .disabled(merchantRetry.isLoading || loading || !eventIsVisible || renderedScope == nil)
+                .accessibilityIdentifier("roam.merchant.retry")
+            } }
         }
     }
     private func retryMerchant(node capturedNode: RoamNodeDetail, rendered: RoamEventNavigationScope?, snapshot: UUID) {
@@ -279,12 +330,15 @@ struct RoamItemDetailView: View {
     }
     @ViewBuilder private func merchantContent(_ detail: RoamMerchantDetail) -> some View {
         let merchant = detail.merchant
-        Section("roam.merchant") {
-            if let name = merchant.name { Text(verbatim: name).cyText(.cardTitle) }
+        // G8-journey S: MP scene-roam-poi-detail wxml:58 `基本信息` group, first row 商家名称.
+        Section {
+            if let name = merchant.name { LabeledContent { Text(verbatim: name) } label: { G8JS.text("g8js.poi.merchantName") } }
             if let role = merchant.cityRole { Text(verbatim: role).cyText(.bodyCompact).foregroundStyle(.secondary) }
             LabeledContent("roamSub.w208.poi.chargeLabel") { Text(LocalizedStringKey(RoamPOINodePresentation.chargeKey(merchant.chargeType))) }
                 .accessibilityIdentifier("roamSub.w208.poi.charge")
+            // MP wxml:57: `storyTitle || '品牌故事'` above the description.
             if let title = merchant.storyTitle { Text(verbatim: title) }
+            else if merchant.description != nil { G8JS.text("g8js.poi.brandStory") }
             if let description = merchant.description { Text(verbatim: description) }
             if let address = merchant.address { LabeledContent("roam.address", value: address) }
             RoamMerchantBusinessStatusLabel(state: merchant.businessState)
@@ -294,7 +348,7 @@ struct RoamItemDetailView: View {
             if !merchant.gallery.isEmpty {
                 NativeMediaGalleryEntry(sources: merchant.gallery, scope: mediaScope, titleKey: "media.destination.poiGallery")
             }
-        }
+        } header: { G8JS.text("g8js.poi.basicInfo") }
         if let featured = detail.featured {
             Section("roam.featured") {
                 Text(verbatim: featured.name)
@@ -535,6 +589,16 @@ struct RoamMerchantBusinessStatusLabel: View {
 private struct RoamItemDetailTitle: ViewModifier {
     let name: String?
     @ViewBuilder func body(content: Content) -> some View {
-        if let name { content.cyPageTitle(verbatim: name) } else { content.cyPageTitle("roam.detail") }
+        // RPOI-r11-1: pre-load title is 据点详情 (MP subpackageRoam/poi-detail/index.json:3).
+        if let name { content.cyPageTitle(verbatim: name) } else { content.cyPageTitle("roam.detail.title") }
+    }
+}
+
+/// Own stack when shown as the map's place sheet; none when pushed onto a tab stack.
+private struct RoamItemDetailStack<Content: View>: View {
+    let embedded: Bool
+    @ViewBuilder var content: Content
+    var body: some View {
+        if embedded { NavigationStack { content } } else { content }
     }
 }

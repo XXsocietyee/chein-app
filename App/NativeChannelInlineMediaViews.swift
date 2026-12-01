@@ -107,7 +107,10 @@ import ImageIO
               let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
               let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
               width.doubleValue > 0, height.doubleValue > 0, width.doubleValue * height.doubleValue <= 32_000_000,
-              let decoded = UIImage(data: data) else { image = nil; flow.unsupportedBytes(); return }
+              // G6-perf: the bubble is at most 360 pt tall, so a 1200 px thumbnail is sharp. `UIImage(data:)` kept the
+              // full bitmap (up to 32 MP, about 128 MB) per bubble and decoded it lazily on the main thread at draw.
+              // Not cached on purpose: private chat images are dropped on disappear and in the background.
+              let decoded = CYImageDownsampler.downsample(data, maxPixel: 1200) else { image = nil; flow.unsupportedBytes(); return }
         image = decoded
     }
 
@@ -130,8 +133,18 @@ import ImageIO
     @State private var playing = false
     @State private var failed = false
     @State private var monitor: Task<Void, Never>?
+    @State private var playStart: Date?
     private var available: Bool {
         current() && owner.isCurrent && message.conversationID == owner.scope.conversationID && IMVoiceReference.read(message) != nil
+    }
+    /// Idle: the clip length. Playing: the time left, counting down (system timer text, no per-second state).
+    @ViewBuilder private func remaining(_ voice: IMVoiceReference) -> some View {
+        if playing, let playStart {
+            Text(timerInterval: playStart...playStart.addingTimeInterval(Double(voice.durationMS) / 1000), countsDown: true)
+                .monospacedDigit()
+        } else {
+            IMDurationText(milliseconds: voice.durationMS)
+        }
     }
     private var canPlay: Bool { owner.service.playbackEnabled && owner.service.playbackStatusEnabled }
     private var toggleSymbol: String {
@@ -149,30 +162,31 @@ import ImageIO
                             .symbolVariant(.circle.fill)
                             .font(.largeTitle)
                             .contentTransition(.symbolEffect(.replace))
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .disabled(!canPlay)
                     .accessibilityLabel(Text(LocalizedStringKey(playing || loading ? "d7.imVoice.stop" : "d7.imVoice.play")))
                     .accessibilityIdentifier("channel.voice.toggle")
-                    Image(systemName: "waveform")
-                        .font(.title2)
-                        .foregroundStyle(playing ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
-                        .symbolEffect(.variableColor.iterative, isActive: playing && !reduceMotion)
-                        .accessibilityHidden(true)
+                    // C5 social: bar waveform fills as the clip plays (1 s steps under Reduce Motion).
+                    TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 15, paused: !playing)) { context in
+                        CYSocialVoiceWaveform(seed: message.id, samples: Data(base64Encoded: voice.waveform),
+                            progress: playing ? CYSocialVoiceProgress.fraction(start: playStart, durationMS: voice.durationMS, at: context.date) : 0)
+                    }
                     if loading { ProgressView().accessibilityHidden(true) }
-                    IMDurationText(milliseconds: voice.durationMS)
+                    remaining(voice)
                         .foregroundStyle(.secondary)
                         .accessibilityLabel(Text("d7.imVoice.message"))
                 }
                 if failed {
                     Label("d7.imVoice.playFailed", systemImage: "exclamationmark.circle")
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(CYColor.dangerText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .sensoryFeedback(.start, trigger: playing) { _, now in now }
-            .sensoryFeedback(.error, trigger: failed) { _, now in now }
+            .sensoryFeedback(.start, trigger: playing, condition: CYHapticTransition.isOn)
+            .sensoryFeedback(.error, trigger: failed, condition: CYHapticTransition.isOn)
             .onReceive(NotificationCenter.default.publisher(for: IMVoiceCoordinator.consumptionRetiredNotification)) { event in
                 if let retired = event.object as? IMVoiceCoordinator, retired === owner { stop() }
             }
@@ -198,7 +212,7 @@ import ImageIO
                 try await owner.service.authorizePlayback(message: message, scope: owner.scope)
                 guard available, generation == stamp, !Task.isCancelled else { return }
                 try device?.play(bytes, interrupted: { stop() })
-                loading = false; playing = true
+                loading = false; playStart = Date(); playing = true
                 watch(stamp: stamp, durationMS: voice.durationMS)
             } catch { if generation == stamp { fail(error) } }
         }
@@ -234,6 +248,6 @@ import ImageIO
 
     private func stop() {
         generation = UUID(); monitor?.cancel(); monitor = nil
-        device?.cancel(); loading = false; playing = false
+        device?.cancel(); loading = false; playing = false; playStart = nil
     }
 }

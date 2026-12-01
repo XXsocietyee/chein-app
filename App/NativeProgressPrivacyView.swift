@@ -52,7 +52,14 @@ import SwiftUI
                 }
             }
             Section {
-                if flow.phase == .loading || flow.phase == .saving { ProgressView().accessibilityLabel(Text("objects.loading")) }
+                if flow.phase == .loading && flow.snapshot == nil {
+                    CYSkeleton(variant: .formSection, label: "objects.loading")
+                        .listRowBackground(Color.clear)
+                } else if flow.phase == .loading {
+                    ProgressView { Text("objects.loading") }
+                } else if flow.phase == .saving {
+                    ProgressView { Text("participant.form.saving") }
+                }
                 if flow.phase == .closed { Text(copy.text("p31.closed")) }
                 if flow.phase == .unknown { Text(copy.text("p31.unknown")) }
                 if flow.phase == .unavailable { Text(copy.text("p31.unavailable")) }
@@ -82,10 +89,10 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label(copy.text("p31.channel.unavailable"), systemImage: "lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(copy.text("p31.channel.refresh")) { Task { await open() } }
                         .buttonStyle(.bordered)
-                }
+                } }
             }
         }
         .task { await open() }

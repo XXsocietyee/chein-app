@@ -3,6 +3,7 @@ import SwiftUI
 /// Renders only the validated encounter projection. There is no role picker,
 /// team-order inference or fallback to author configuration in player UI.
 @MainActor struct JourneyRoleViewSection: View {
+    @Environment(\.locale) private var locale
     @Bindable var model: JourneyRoleViewCoordinator
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -13,19 +14,14 @@ import SwiftUI
                 Section {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         CYSectionHeader("roleView.title")
-                        Text("roleView.loading")
-                            .cyText(.body)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        CYSkeleton()
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("roleView.loading"))
+                        CYSkeleton(label: "roleView.loading")
                     }
                     .listRowInsets(Self.gutter)
                 }
             case .closed:
-                Button("roleView.open") { Task { await model.refresh() } }
-                    .buttonStyle(CYPillButtonStyle())
+                Button { Task { await model.refresh() } } label: { Text("roleView.open").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .accessibilityIdentifier("roleView.reopen")
                     .listRowInsets(Self.gutter)
                     .listRowBackground(Color.clear)
@@ -40,8 +36,9 @@ import SwiftUI
                             .accessibilityIdentifier("roleView.unavailable")
                     }
                     .listRowInsets(Self.gutter)
-                    Button("roleView.refresh") { Task { await model.refresh() } }
-                        .buttonStyle(CYPillButtonStyle())
+                    Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                         .accessibilityIdentifier("roleView.refresh")
                         .e1ActionRow()
                 }
@@ -53,12 +50,14 @@ import SwiftUI
                             readyBody(projection)
                         }
                         .listRowInsets(Self.gutter)
-                        Button("roleView.refresh") { Task { await model.refresh() } }
-                            .buttonStyle(CYPillButtonStyle())
+                        Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
                             .accessibilityIdentifier("roleView.refresh")
                             .e1ActionRow()
                         Button("roleView.close") { model.dismiss() }
-                            .buttonStyle(CYPillButtonStyle(style: .tertiary))
+                            .buttonStyle(.borderless)
+                            .controlSize(.large)
                             .accessibilityIdentifier("roleView.close")
                             .e1ActionRow()
                     }
@@ -88,7 +87,7 @@ import SwiftUI
             .accessibilityIdentifier("roleView.assignment")
             if !projection.otherRoleLabels.isEmpty {
                 LabeledContent("roleView.otherRole") {
-                    Text(verbatim: projection.otherRoleLabels.joined(separator: "、"))
+                    Text(verbatim: LocaleDisplay.list(projection.otherRoleLabels, locale: locale))
                 }
                 .font(.body)
                 .foregroundStyle(CYColor.textPrimary)
@@ -141,7 +140,7 @@ import SwiftUI
             ForEach(view.items) { item in
                 CYListRow(
                     verbatim: item.label.trimmingCharacters(in: .whitespacesAndNewlines),
-                    meta: item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : item.text,
+                    meta: Self.itemMeta(item.text),
                     trailing: .none
                 ) {
                     CYRowIcon(systemImage: "text.alignleft")
@@ -155,6 +154,11 @@ import SwiftUI
 
     private static var gutter: EdgeInsets {
         EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal)
+    }
+
+    /// An item without text keeps its label only; no "—" meta line.
+    static func itemMeta(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 }
 

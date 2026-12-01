@@ -8,7 +8,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This check-in record is not visible"
+            "value": "This check-in record isn't visible"
           }
         },
         "zh-Hans": {
@@ -348,7 +348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Saving Again"
+            "value": "Try saving again"
           }
         },
         "zh-Hans": {
@@ -635,9 +635,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send to %lld people"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send to %lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send to %lld people"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {

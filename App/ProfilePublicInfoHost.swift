@@ -18,7 +18,13 @@ import SwiftUI
                     content(reader)
                         .onAppear { reader.appear(foreground: pageIsForeground) }
                         .onDisappear { reader.disappear() }
-                } else { ProgressView() }
+                } else {
+                    // k60-states r3 F16: the shared public-profile host loads with the P42 detail skeleton, not a spinner.
+                    CYSkeleton(variant: .detail, label: "social.loading")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("profile.publicInfo.loading")
+                }
             } else { SocialIssueView(error: APIError.unauthorized) }
         }
         .task { reader?.appear(foreground: pageIsForeground) }

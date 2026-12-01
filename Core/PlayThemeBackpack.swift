@@ -58,6 +58,20 @@ public struct PlayThemeBackpack: Equatable, Sendable {
         public let progress: Int?
         public let required: Int?
         public let message: String?
+        /// ZEROHP-r11-1: 同步恢复状态 is offered while AWAITING_BASELINE / RECOVERING and `allowedActions` has
+        /// ZERO_HP_SYNC (MP pages/play/utils/theme-backpack.js:32). `deadlineAt` / `serverNow` are epoch ms;
+        /// `receivedAt` is when this read landed, so the countdown is an estimate (MP :85-86, :104).
+        public var canSync: Bool = false
+        public var deadlineAt: Int64? = nil
+        public var serverNow: Int64? = nil
+        public var receivedAt: Date = Date()
+        /// Seconds left on the recovery countdown at `now`, or nil without a deadline.
+        public func secondsLeft(now: Date = Date()) -> Int? {
+            guard let deadlineAt, let serverNow else { return nil }
+            let elapsed = now.timeIntervalSince(receivedAt) * 1000
+            let remaining = (Double(deadlineAt - serverNow) - elapsed) / 1000
+            return remaining.isFinite ? max(0, Int(remaining.rounded(.up))) : 0
+        }
     }
 
     public let sessionID: Int?
@@ -133,9 +147,15 @@ public struct PlayThemeBackpack: Equatable, Sendable {
         self.clues = clues
         if let phase = zeroPhase, phase != "HEALTHY" {
             let zero = view["zeroHp"]
-            zeroHP = ZeroHP(policy: zero["effectivePolicy"].text ?? zero["policy"].text, phase: phase,
-                            progress: zero["progress"].integer, required: zero["required"].integer.flatMap { $0 > 0 ? $0 : nil },
-                            message: PlayThemeText.clean(zero["message"].text))
+            var parsed = ZeroHP(policy: zero["effectivePolicy"].text ?? zero["policy"].text, phase: phase,
+                                progress: zero["progress"].integer, required: zero["required"].integer.flatMap { $0 > 0 ? $0 : nil },
+                                message: PlayThemeText.clean(zero["message"].text))
+            let allowed = (zero["allowedActions"].array ?? []).compactMap(\.text)
+            parsed.canSync = ["AWAITING_BASELINE", "RECOVERING"].contains(phase) && allowed.contains("ZERO_HP_SYNC")
+            if phase == "RECOVERING", let deadline = zero["deadlineAt"].integer, let now = zero["serverNow"].integer {
+                parsed.deadlineAt = Int64(deadline); parsed.serverNow = Int64(now)
+            }
+            zeroHP = parsed
         } else { zeroHP = nil }
     }
 
@@ -154,6 +174,15 @@ public struct PlayThemeBackpack: Equatable, Sendable {
         let catalog = view["itemCatalog"].array ?? view["world"]["itemCatalog"].array ?? []
         if let name = (catalog + (view["contents"].array ?? [])).first(where: { $0["id"].text == key }).flatMap({ PlayThemeText.clean($0["name"].text) }) { return .server(name) }
         return key.hasPrefix("counter.") ? .genericNumber : .genericSupply
+    }
+
+    /// MP theme-backpack.js:160 `_applyThemeView`: within the same session, the first event the previous read did not
+    /// have becomes a toast with its name, or 获得新线索. A first read or a new session shows nothing.
+    public static func newEventToast(previous: PlayThemeBackpack?, next: PlayThemeBackpack?) -> String? {
+        guard let previous, let next, let session = next.sessionID, previous.sessionID == session else { return nil }
+        let known = Set(previous.clues.map(\.id))
+        guard let added = next.clues.first(where: { $0.id.hasPrefix("event:") && !known.contains($0.id) }) else { return nil }
+        return added.name ?? W8Text.t("获得新线索", "New clue found")
     }
 }
 

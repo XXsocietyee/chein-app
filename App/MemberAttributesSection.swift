@@ -15,13 +15,22 @@ import SwiftUI
     private var chinese: Bool { ChannelCopy.isChinese(locale) }
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
+    /// mp-mine r3: an archetype the server has not assigned yet hides the row (P-states), never "—" as data.
+    static func archetypeName(_ label: CityMonopolyLabel?, chinese: Bool) -> String? {
+        guard let label else { return nil }
+        let name = label.display(chinese: chinese).trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == "—" ? nil : name
+    }
+
     var body: some View {
         Section {
             if let attributes = model.attributes {
-                LabeledContent {
-                    Text(verbatim: attributes.archetype?.display(chinese: chinese) ?? "—")
-                } label: {
-                    Text(verbatim: copy("原型", "Archetype"))
+                if let archetype = Self.archetypeName(attributes.archetype, chinese: chinese) {
+                    LabeledContent {
+                        Text(verbatim: archetype)
+                    } label: {
+                        Text(verbatim: copy("原型", "Archetype"))
+                    }
                 }
                 LabeledContent {
                     Text(verbatim: attributes.equippedTitle?.display(chinese: chinese) ?? copy("未佩戴", "None"))
@@ -33,10 +42,14 @@ import SwiftUI
                 }
                 titlesRows
             } else if model.loading {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
+            } else if model.issueCode == nil {
+                Text(verbatim: copy("六维暂未生成", "No attributes yet"))
+                    .foregroundStyle(.secondary)
             }
             if let issue = model.issueCode {
-                Label { Text(verbatim: copy("六维暂不可用：", "Attributes unavailable: ") + issue) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                Label { Text(verbatim: copy("六维暂不可用：", "Attributes unavailable: ") + issue) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
             }
             Button {
                 Task { await model.load() }
@@ -56,7 +69,7 @@ import SwiftUI
         let progress = row.levelProgress
         VStack(alignment: .leading, spacing: 6) {
             LabeledContent {
-                Text(verbatim: "Lv\(row.level)" + (seasonDelta.map { $0 > 0 ? copy("（本赛季 +\(Int($0))）", " (+\(Int($0)) this season)") : "" } ?? ""))
+                Text(verbatim: CYLevelText.text(row.level) + (seasonDelta.map { $0 > 0 ? copy("（本赛季 +\(Int($0))）", " (+\(Int($0)) this season)") : "" } ?? ""))
             } label: {
                 Text(verbatim: name)
             }
@@ -65,20 +78,20 @@ import SwiftUI
                 ProgressView(value: Double(min(max(Int(progress.current), 0), need)), total: Double(need)) {
                     Text(verbatim: copy("AXP 进度", "AXP progress")).font(.subheadline).foregroundStyle(.secondary)
                 } currentValueLabel: {
-                    Text(verbatim: "\(Int(progress.current)) / \(Int(progress.need))").monospacedDigit()
+                    Text(verbatim: "\(Int(progress.current)) / \(Int(progress.need))").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(Int(progress.current)) \(Int(progress.need))"))
                 }
             }
             if let today = row.todayAxp {
                 let cap = row.softCap ?? Int64(row.attribute?.dailySoftCap ?? 0)
                 LabeledContent {
-                    Text(verbatim: "\(today) / \(cap)")
+                    Text(verbatim: "\(today) / \(cap)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(today)) \(Int(cap))"))
                 } label: {
                     Text(verbatim: copy("今日 AXP / 软上限", "Today AXP / soft cap"))
                 }
             }
             if let unlock = row.nextUnlock {
                 LabeledContent {
-                    Text(verbatim: (unlock.level.map { "Lv\($0) " } ?? "") + unlock.display(chinese: chinese))
+                    Text(verbatim: (unlock.level.map { CYLevelText.text($0) + " " } ?? "") + unlock.display(chinese: chinese))
                 } label: {
                     Text(verbatim: copy("下一个解锁", "Next unlock"))
                 }
@@ -105,14 +118,21 @@ import SwiftUI
                 if equipped {
                     Button {
                         Task { await model.equip(titleCode: nil) }
-                    } label: { Text(verbatim: copy("卸下", "Unequip")) }
+                    } label: {
+                        // a11y-dt r3: borderless text was ~22 pt tall; 44 pt hit area, and VoiceOver names the title.
+                        Text(verbatim: copy("卸下", "Unequip"))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                     .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(verbatim: copy("卸下称号：", "Unequip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 } else {
                     Button {
                         Task { await model.equip(titleCode: title.code) }
                     } label: { Text(verbatim: copy("佩戴", "Equip")) }
                     .buttonStyle(.bordered)
+                    .accessibilityLabel(Text(verbatim: copy("佩戴称号：", "Equip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 }
             } label: {

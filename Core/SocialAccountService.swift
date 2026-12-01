@@ -43,9 +43,32 @@ public struct SocialAccountService {
         let result: Rows<SocialInvitedMember> = try await read("api/user/invite_list", fields: ["pageNum": String(page), "pageSize": "100"], token: token)
         return .init(members: result.rows, total: result.total, pageNumber: page, pageSize: 100)
     }
+    /// MP wave2 f13cebaa: up to 8 ledger pages of 200, stopping on a short page or once page 1's total is covered.
+    public static let rewardPageSize = 200, rewardPageCap = 8
     public func rewards(token: String) async throws -> SocialRewardScan {
         guard AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
-        return try await read("api/user/points/list", fields: ["pageNum": "1", "pageSize": "200"], token: token)
+        var pages: [SocialRewardScan] = []
+        for page in 1...Self.rewardPageCap {
+            let scan: SocialRewardScan
+            do {
+                scan = try await read("api/user/points/list", fields: ["pageNum": String(page), "pageSize": String(Self.rewardPageSize)], token: token)
+            } catch {
+                // Page 1 failing is the ledger failing; a later page failing leaves the rows read so far, unfinished.
+                if page == 1 || error is CancellationError { throw error }
+                try Task.checkCancellation()
+                return SocialRewardScan(merging: pages, partial: true)
+            }
+            if let first = pages.first {
+                let seen = Set(pages.map { $0.rowSignature })
+                if scan.total != first.total || (!scan.rowSignature.isEmpty && seen.contains(scan.rowSignature)) {
+                    return SocialRewardScan(merging: pages, partial: true)
+                }
+            }
+            pages.append(scan)
+            let fetched = pages.reduce(0) { $0 + $1.fetchedCount }
+            if scan.fetchedCount < Self.rewardPageSize || (pages[0].total.map { fetched >= $0 } ?? false) { break }
+        }
+        return SocialRewardScan(merging: pages, partial: false)
     }
     public func invitationHistory(page: Int, token: String) async throws -> SocialInviteHistory {
         let invites = try await invitations(page: page, token: token)

@@ -14,12 +14,12 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { reopen() } label: { Text("messaging.retry") }
                         .buttonStyle(.bordered)
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("channel.reportRecovery.reopen")
-                }
+                } }
             }
         }
         .cyText(.body)
@@ -78,7 +78,7 @@ import SwiftUI
                 if directory.state == .ready {
                     if directory.visibleEntries.isEmpty && !directory.hasUnreadableRecords {
                         ContentUnavailableView { Label { Text("directory.empty", tableName: "NativeChannelReport") } icon: { Image(systemName: "flag") } }
-                            .accessibilityIdentifier("channel.reportRecovery.empty")
+                            .accessibilityIdentifier("channel.reportRecovery.empty").listRowBackground(Color.clear)
                     }
                     if !directory.visibleEntries.isEmpty {
                         Section {
@@ -131,7 +131,8 @@ import SwiftUI
                 Section {
                     switch owner.state {
                     case .reading:
-                        ProgressView { Text("recovery.reading", tableName: "NativeChannelReport") }
+                        CYSkeleton(variant: .row, labelText: Text("recovery.reading", tableName: "NativeChannelReport"))
+                            .listRowBackground(Color.clear)
                     case .acknowledged(_, let status):
                         Label { Text("recovery.confirmed", tableName: "NativeChannelReport") } icon: { Image(systemName: "checkmark.circle") }
                         LabeledContent {
@@ -159,7 +160,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }
+                ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }.listRowBackground(Color.clear)
             }
         }
         .formStyle(.grouped)

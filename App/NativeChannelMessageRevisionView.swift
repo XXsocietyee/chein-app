@@ -22,7 +22,7 @@ import SwiftUI
         List {
             if canRead {
                 if rows.isEmpty && !loading && !failed && !hasMore {
-                    ContentUnavailableView("d7.channelRevisions.empty", systemImage: "clock.arrow.circlepath")
+                    ContentUnavailableView("d7.channelRevisions.empty", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
                 } else {
                     ForEach(rows) { row in
                         Section { revisionRow(row) }
@@ -35,23 +35,24 @@ import SwiftUI
                 }
             }
             if loading {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             }
             if failed {
                 ContentUnavailableView {
                     Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("ncm47.revisions.retry")
-                }
-                .disabled(retryBlocked)
+                } }
+                .disabled(retryBlocked).listRowBackground(Color.clear)
             }
         }
         .nativeChannelScreen()
         .listStyle(.insetGrouped)
         .navigationTitle(Text("revisions.title", tableName: "NativeChannelMessage"))
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.done") { dismiss() } } }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
         .task(id: phase) {
             clear()
             guard phase == .active else { return }

@@ -27,12 +27,7 @@ import SwiftUI
                 Section { invoiceText(key).foregroundStyle(.secondary) }
                     .accessibilityIdentifier(facts.readOnlyIdentifier ?? "invoice.titlesReadOnly")
             }
-            if facts.phase == .empty, model.overview != nil {
-                ContentUnavailableView {
-                    Label { Text("noTitles", tableName: "InvoiceLaunchUI") } icon: { Image(systemName: "tray") }
-                }
-                .listRowBackground(Color.clear)
-            }
+            // K50 (MP invoice-titles wxml:13): the unconfirmed-save warning sits above the loading / error / empty states.
             // R7-MEM-14-1: the shared state section already states an unresolved save with its 查询结果 row.
             if facts.showsPendingSave, !model.unresolved {
                 // Source 上次保存结果未确认 · 确认前请勿修改抬头. Request numbers are never shown or spoken (FIN-14-2).
@@ -44,6 +39,12 @@ import SwiftUI
                     .accessibilityElement(children: .combine)
                 }
                     .accessibilityIdentifier("invoice.titles.unknown")
+            }
+            if facts.phase == .empty, model.overview != nil {
+                ContentUnavailableView {
+                    Label { Text("noTitles", tableName: "InvoiceLaunchUI") } icon: { Image(systemName: "tray") }
+                }
+                .listRowBackground(Color.clear)
             }
             if !facts.rows.isEmpty {
                 // One row per title: name + 单位/个人 · 部分税号 · 默认, tap to edit, delete as a labelled trailing action (FIN-14-3).
@@ -57,7 +58,8 @@ import SwiftUI
         .listStyle(.insetGrouped)
         // Source footer primary 新增发票抬头 (FIN-14-5).
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if facts.canAdd {
+            // MP keeps 新增发票抬头 visible once loaded and only disables it while a save is pending or writing.
+            if facts.showsAdd {
                 VStack(spacing: 0) {
                     Divider()
                     Button { adding = true } label: {
@@ -65,6 +67,7 @@ import SwiftUI
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                    .disabled(!facts.canAdd)
                     .accessibilityIdentifier("invoice.title.add")
                     .padding()
                 }
@@ -108,7 +111,8 @@ import SwiftUI
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: invoiceString("delete") + name))
+                // a11y-dt r3: a space between the verb and the title, so English reads "Delete Acme Ltd", not "DeleteAcme Ltd".
+                .accessibilityLabel(Text(verbatim: invoiceString("delete") + " " + name))
                 .accessibilityIdentifier("invoice.title.delete.\(title.id)")
             }
         }
@@ -131,5 +135,21 @@ import SwiftUI
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// `invoice-title-edit/index?id=` (MP index.js:45-51): reads the saved titles, then edits the matching one.
+/// Until the titles arrive, or when the id is not one of them, the title list stays on screen so a save
+/// never creates a duplicate title.
+@MainActor struct InvoiceLaunchTitleEditLink: View {
+    @ObservedObject var model: InvoiceLaunchPresentation
+    let titleID: Int64
+    var onSignIn: (() -> Void)? = nil
+    var body: some View {
+        if let title = model.overview?.titles.first(where: { $0.id == titleID }) {
+            InvoiceLaunchTitleEditor(model: model, title: title, onSignIn: onSignIn).id(title.id)
+        } else {
+            InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn)
+        }
     }
 }

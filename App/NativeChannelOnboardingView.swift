@@ -15,11 +15,11 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("d7.channelOnboarding.unavailable", systemImage: "list.bullet.clipboard")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelOnboarding.skip") { welcomeVisit.wrappedValue = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(!parentRouteIsActive() || !channels.isCurrent)
-                }
+                } }
             }
         }
         .task { reopen() }
@@ -28,6 +28,7 @@ import SwiftUI
         .onChange(of: channels.isCurrent) { _, current in if !current { close() } }
         .nativeChannelFlowPage()
         .navigationTitle(Text("d7.channelOnboarding.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: parentRouteIsActive()) { _, current in if !current { welcomeRoute.isPresented = false; close() } }
         .navigationDestination(isPresented: welcomeVisit) {
             NativeChannelWelcomeEntry(session: session, channels: channels, parentRouteIsActive: { welcomeVisit.wrappedValue }).id(welcomeRoute.visitID)
@@ -53,7 +54,7 @@ import SwiftUI
                     Section {
                         if let confirmed = flow.confirmed { notice(confirmed, symbol: "checkmark.circle.fill", tone: .green) }
                         if let issue = flow.issue { notice(issue, symbol: "exclamationmark.circle", tone: .red) }
-                        if flow.busy { ProgressView().frame(maxWidth: .infinity) }
+                        if flow.busy { CYLoadingState() }
                     }
                 }
                 if flow.pending != nil {
@@ -115,12 +116,22 @@ import SwiftUI
                         .accessibilityLabel(Text("d7.channelOnboarding.skip"))
                 }
             } else {
-                Section { ContentUnavailableView("d7.channelOnboarding.expired", systemImage: "lock.shield") }
+                Section {
+                    ContentUnavailableView {
+                        Label("d7.channelOnboarding.expired", systemImage: "lock.shield")
+                    } actions: { CYStateActions {
+                        Button("messaging.refresh") { Task { await flow.refresh() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("channelOnboarding.expired.refresh")
+                    } }
+                }
+                .listRowBackground(Color.clear)
             }
         }
         .refreshable { selections = [:]; await flow.refresh() }
         .nativeChannelFlowPage()
         .navigationTitle(Text("d7.channelOnboarding.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .task { await flow.activate() }
         .onDisappear { selections = [:]; flow.deactivate() }
@@ -178,7 +189,7 @@ import SwiftUI
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if prompt.required {
-                Text("d7.channelOnboarding.required").foregroundStyle(.orange)
+                Text("d7.channelOnboarding.required").foregroundStyle(CYColor.warningText)
             }
         }
     }

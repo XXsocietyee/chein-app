@@ -654,13 +654,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result will appear shortly"
+            "value": "Flipping…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "稍后显示结果"
+            "value": "翻着…"
           }
         }
       }
@@ -671,13 +671,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow compass check and begin"
+            "value": "Start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查罗盘权限并开始"
+            "value": "开始"
           }
         }
       }
@@ -739,13 +739,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heading accuracy is too low. Move away from magnetic interference."
+            "value": "The direction is drifting. Move away from metal and trace a figure 8 with your phone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "方位精度不足，请远离磁场干扰。"
+            "value": "方向有点飘，离金属远一点，拿手机画个「8」"
           }
         }
       }
@@ -779,7 +779,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向左转"
+            "value": "往左转"
           }
         }
       }
@@ -796,7 +796,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向右转"
+            "value": "往右转"
           }
         }
       }
@@ -3323,13 +3323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type the target text"
+            "value": "Type here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入目标文字"
+            "value": "在这里打"
           }
         }
       }
@@ -4213,7 +4213,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算确认中"
+            "value": "结果确认中"
           }
         }
       }
@@ -4377,13 +4377,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Album. Swipe to switch photos."
+            "value": "Album. Swipe or tap either side to switch photos."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相册，左右滑动切换"
+            "value": "相册，左右滑动或轻点两侧切换"
           }
         }
       }
@@ -4853,13 +4853,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shout together, let this place hear you"
+            "value": "Shout it out"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一起喊，让这儿听见"
+            "value": "喊出来"
           }
         }
       }

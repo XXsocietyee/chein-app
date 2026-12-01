@@ -138,10 +138,10 @@ final class InGameChannelsTests: XCTestCase {
     }
 
     func testReviewedRouteAndRuntimeFeatureContainInGameRoutes() throws {
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/ingame/resolve"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/ingame/summary"))
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/im/ingame/resolve"), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/im/ingame/summary"), .liveInProduction)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/ingame/resolve"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/ingame/summary"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/im/ingame/resolve"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/im/ingame/summary"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(try BusinessRuntimeFeature.inGameChannels.accepts(BusinessRuntimeRoute(method: "POST", path: "api/im/ingame/resolve")))
         XCTAssertTrue(try BusinessRuntimeFeature.inGameChannels.accepts(BusinessRuntimeRoute(method: "GET", path: "api/im/ingame/summary")))
     }

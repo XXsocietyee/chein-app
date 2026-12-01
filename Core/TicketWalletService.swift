@@ -20,6 +20,7 @@ public struct TicketWalletService {
     public func list(lane: TicketWalletLane, token: String) async throws -> [TicketWalletTicket] {
         var page = 1
         var collected: [TicketWalletTicket] = []
+        var seen = Set<Int>()
         while page <= Self.maximumPages {
             let data = try await post("api/registration/list", fields: [
                 "owner_type": String(lane.rawValue),
@@ -27,7 +28,11 @@ public struct TicketWalletService {
                 "pageSize": String(Self.pageSize)
             ], token: token)
             let envelope = try decode(RouteEnvelope.self, data)
-            collected.append(contentsOf: envelope.rows)
+            // The backend list is unpaged (`//startPage()`): every pageNum returns the whole table with the full
+            // total. Keep the first row per registration id, as the MP wallet does, and stop once a page adds none.
+            let fresh = envelope.rows.filter { seen.insert($0.id).inserted }
+            collected.append(contentsOf: fresh)
+            guard page == 1 || !fresh.isEmpty else { break }
             guard envelope.hasMore(after: page, pageSize: Self.pageSize, cap: Self.maximumPages) else { break }
             page += 1
         }
@@ -123,7 +128,7 @@ public struct TicketWalletService {
             }
         }
         func hasMore(after page: Int, pageSize: Int, cap: Int) -> Bool {
-            guard paged, rows.count >= pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
+            guard paged, rows.count == pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
             let pages = (total + pageSize - 1) / pageSize
             return pages > page
         }
@@ -152,7 +157,7 @@ public struct WalletSeatInvitation: Equatable, Sendable {
     }
 }
 
-public struct WalletSeatInvitationSource: Sendable {
+public struct WalletSeatInvitationSource {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
     public init(configuration: APIConfiguration, transport: any HTTPTransport) {

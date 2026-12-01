@@ -10,7 +10,7 @@ class ClubStoryNavigationContractTests(unittest.TestCase):
     def test_route_play_and_chapter_content_is_typed_and_separate(self):
         view = self.text('App/ClubGovernanceViews.swift')
         story = view.split('@MainActor struct ClubGovernanceStoryView:', 1)[1].split('struct ClubGovernanceFactRows:', 1)[0]
-        for text in ['ClubStoryPresentation(snapshot:', '.pickerStyle(.segmented)', 'tab == .route',
+        for text in ['ClubStoryPresentation(snapshot:', '.cyAdaptiveSegmented()', 'tab == .route',
                      'chapterPicker(presentation.chapters)', 'playContent(chapter)', 'ClubStoryStopCard(',
                      'ClubStoryGameplayCard(', 'storyExpanded ? nil : 4', 'guard presentation?.chapters.contains(chapter) == true']:
             self.assertIn(text, story)
@@ -87,9 +87,11 @@ class ClubStoryNavigationContractTests(unittest.TestCase):
         cards = self.text('App/ClubStoryViews.swift')
         for text in ['stop.sequence', 'stop.name', 'stop.businessTime', 'stop.address', 'stop.imgUrl',
                      'chapter.totalTime', 'chapter.stops.count', 'play.validationMethod', 'play.players',
-                     'play.duration', 'play.difficulty', 'play.nodeName', 'club.story.hoursUnavailable',
+                     'play.duration', 'play.difficulty', 'play.nodeName',
                      'club.story.addressUnavailable', 'if let raw = stop.imgUrl', 'if let raw = play.imgUrl']:
             self.assertIn(text, cards)
+        # parity/g1-template (MP topic-story index.js:74-75): a blank business time stays blank, no invented copy.
+        self.assertNotIn('club.story.hoursUnavailable', cards)
     def test_fragment_is_bilingual_and_covers_all_display_keys(self):
         fragment = json.loads(self.text('Resources/ClubStoryLocalizations.fragment.json'))['strings']
         self.assertGreaterEqual(len(fragment), 25)
@@ -99,7 +101,9 @@ class ClubStoryNavigationContractTests(unittest.TestCase):
             self.assertIn(key, fragment)
         for key, item in fragment.items():
             for language in ['en', 'zh-Hans']:
-                self.assertTrue(item['localizations'][language]['stringUnit']['value'], key)
+                # en-layout r3: count strings vary by plural (club.story.stopCount); read the `other` form.
+                unit = item['localizations'][language].get('stringUnit') or item['localizations'][language]['variations']['plural']['other']['stringUnit']
+                self.assertTrue(unit['value'], key)
     def test_fixtures_do_not_construct_real_session_or_grants(self):
         fixture = self.text('App/ClubStoryFixtureHost.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))

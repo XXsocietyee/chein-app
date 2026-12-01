@@ -12,12 +12,12 @@
     "zh-Hans": "示例内容"
   },
   "creatorContent.retry": {
-    "en": "Try again",
+    "en": "Retry",
     "zh-Hans": "重试"
   },
   "creatorContent.loading": {
-    "en": "Loading",
-    "zh-Hans": "正在加载"
+    "en": "Loading…",
+    "zh-Hans": "加载中…"
   },
   "creatorContent.empty": {
     "en": "No published content",
@@ -84,7 +84,7 @@
     "zh-Hans": "未说明驳回原因"
   },
   "creatorContent.reapplyBlocked": {
-    "en": "The current service does not accept repeat applications after rejection.",
+    "en": "The current service doesn't accept repeat applications after rejection.",
     "zh-Hans": "当前服务不支持驳回后重新申请。"
   },
   "creatorContent.signInRequired": {

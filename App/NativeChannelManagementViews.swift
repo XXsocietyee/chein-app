@@ -42,10 +42,8 @@ private func ncmChevron() -> some View {
 }
 
 private func ncmLoading() -> some View {
-    ProgressView()
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("cy.state.loading"))
+    CYSkeleton(variant: .row, label: "cy.state.loading")
+        .listRowBackground(Color.clear)
 }
 
 /// Optional destinations reuse the host's existing message consumer and original 8's Webhook UI.
@@ -94,7 +92,19 @@ private func ncmLoading() -> some View {
                     NativeChannelManagementOutcomeView(outcome: model.outcome)
                     if let directory = model.directory {
                         if directory.channels.isEmpty {
-                            Section { ContentUnavailableView { Label { ncmText("empty") } icon: { Image(systemName: "number.square") } } }
+                            Section {
+                                ContentUnavailableView {
+                                    Label { ncmText("empty") } icon: { Image(systemName: "number.square") }
+                                } actions: {
+                                    if model.canCreate {
+                                        CYStateActions {
+                                            Button { creates = true } label: { ncmText("create") }
+                                                .buttonStyle(.borderedProminent)
+                                                .accessibilityIdentifier("ncm.empty.create")
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if !directory.ungrouped.isEmpty {
                             Section { ForEach(directory.ungrouped) { row in channelRow(row) } }
@@ -106,11 +116,11 @@ private func ncmLoading() -> some View {
                         Section {
                             ContentUnavailableView {
                                 Label { ncmText("d7.channelManage.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            } actions: {
+                            } actions: { CYStateActions {
                                 Button { Task { await model.loadDirectory() } } label: { ncmText("refresh") }
                                     .buttonStyle(.bordered)
                                     .accessibilityLabel(ncmText("refresh"))
-                            }
+                            } }
                         }
                     }
                     if destinations.onboarding != nil || destinations.welcome != nil {
@@ -183,6 +193,7 @@ private func ncmLoading() -> some View {
         }
         .nativeChannelFlowPage()
         .navigationTitle(ncmText("directory"))
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: selection.binding) { id in
             let visit = selection.route(for: id, parentCurrent: parentRouteIsActive)
             let owner = model
@@ -427,11 +438,11 @@ private func ncmLoading() -> some View {
                         Section {
                             ContentUnavailableView {
                                 Label { ncmText("d7.channelManage.channelLoadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            } actions: {
+                            } actions: { CYStateActions {
                                 Button { Task { await model.loadDetail(channelID) } } label: { ncmText("refresh") }
                                     .buttonStyle(.bordered)
                                     .accessibilityLabel(ncmText("refresh"))
-                            }
+                            } }
                         }
                     }
                 }
@@ -444,6 +455,7 @@ private func ncmLoading() -> some View {
         }
         .nativeChannelFlowPage()
         .navigationTitle(detailTitle)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: channelID) { await model.loadDetail(channelID) }
         .cySheet(isPresented: progressVisit) {
             Group {
@@ -475,7 +487,7 @@ private func ncmLoading() -> some View {
                 Text(verbatim: ncmString(key, locale: locale))
             } icon: {
                 Image(systemName: row.status == 1 ? "archivebox" : "checkmark.circle.fill")
-                    .foregroundStyle(row.status == 1 ? Color.orange : Color.green)
+                    .foregroundStyle(row.status == 1 ? CYColor.warningText : CYColor.successText)
             }
         } label: { ncmText("status") }
         .accessibilityElement(children: .combine)
@@ -573,6 +585,7 @@ private func ncmLoading() -> some View {
         }
         .nativeChannelFlowPage()
         .navigationTitle(ncmText(channel == nil ? "create" : "settings"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { ncmText("close") } } }
         .cySheet(isPresented: $reviews) {
             NavigationStack { NativeChannelManagementReviewView(model: model) }
@@ -669,6 +682,7 @@ private func ncmLoading() -> some View {
         .formStyle(.grouped)
         .nativeChannelFlowPage()
         .navigationTitle(ncmText("review"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button { model.cancelPreparation(); dismiss() } label: { ncmText("cancel") } } }
         .interactiveDismissDisabled(model.busy)
         .onDisappear { if !model.busy { model.cancelPreparation() } }
@@ -704,7 +718,7 @@ private func ncmLoading() -> some View {
     var body: some View {
         if model.isCurrent, model.pending != nil {
             Section {
-                Label { ncmText("originalPending") } icon: { Image(systemName: "clock.arrow.circlepath").foregroundStyle(.orange) }
+                Label { ncmText("originalPending") } icon: { Image(systemName: "clock.arrow.circlepath").foregroundStyle(CYColor.warningText) }
                 Button { Task { await model.recoverOriginal() } } label: { ncmText("queryOriginal") }
                     .disabled(model.busy)
                     .accessibilityLabel(ncmText("queryOriginal"))
@@ -747,13 +761,25 @@ private func ncmLoading() -> some View {
     }
 }
 
+/// k60-states F31: every channel-management page (directory, detail, permissions, webhook, team channel routes) falls
+/// back here when its context is gone. It was a bare `ContentUnavailableView` on a pushed page, a dead end (F11 cause);
+/// now 返回 / Back whenever the page was pushed or presented, same words and icon, no button on a root.
 @MainActor struct NativeChannelManagementUnavailableView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
     var body: some View {
         ContentUnavailableView {
             Label { Text("unavailable", tableName: "NativeChannelManagement") } icon: { Image(systemName: "lock.shield") }
         } description: {
             Text("entryUnavailable", tableName: "NativeChannelManagement")
+        } actions: {
+            if isPresented {
+                CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.back") }
+                    .accessibilityIdentifier("ncm.unavailable.back")
+            }
         }
+        .accessibilityIdentifier("ncm.unavailable")
     }
 }
 
@@ -761,7 +787,7 @@ private func ncmLoading() -> some View {
     let issue: NativeChannelManagementError?
     var body: some View {
         if let issue {
-            Label { ncmText(key(issue)) } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+            Label { ncmText(key(issue)) } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("ncm.issue")
         }

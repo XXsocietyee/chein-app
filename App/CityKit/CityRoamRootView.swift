@@ -155,7 +155,10 @@ struct CityRoamRootView: View {
                 await openDeepLink()
             }
             .onChange(of: links.pendingProperty) { _, id in if id != nil, store.phase != .idle { Task { await openDeepLink() } } }
-            .onChange(of: store.places) { _, _ in Task { await CityNotifications.sync(store: store, locale: locale) } }
+            .onChange(of: store.places) { _, places in
+                QuestWidgetBoardPublisher.cityPlaces(places)
+                Task { await CityNotifications.sync(store: store, locale: locale) }
+            }
             .onChange(of: store.lost) { _, lost in
                 guard let first = lost.first else { return }
                 store.acknowledgeLost()
@@ -251,7 +254,7 @@ struct CityRoamRootView: View {
                             Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                         }
                         .foregroundStyle(palette.textSecondary)
-                        .frame(minHeight: 32)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -293,7 +296,8 @@ struct CityRoamRootView: View {
                 .foregroundStyle(selected ? palette.actionPrimaryFg : palette.textPrimary)
                 .padding(.horizontal, CYSpacing.lg).frame(minHeight: 36)
                 .background(selected ? AnyShapeStyle(palette.actionPrimaryBg) : AnyShapeStyle(.ultraThinMaterial), in: Capsule())
-                .contentShape(Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(minHeight: 44)
@@ -328,11 +332,12 @@ struct CityRoamRootView: View {
     /// sheet over the SAME map. A place outside the loaded window is located through its property read first.
     private func openDeepLink() async {
         guard let id = links.consume() else { return }
+        let shield = links.consumeShield()
         path = NavigationPath()
         moment = nil
         route = nil
         guard let place = await store.locate(territoryId: id) else { return }
-        open(place.id)
+        if shield { route = .shield(place.id) } else { open(place.id) }
     }
 
     private func locateAndLoad(recenter: Bool = false) async {
@@ -405,7 +410,7 @@ struct CityNearbyDrawer: View {
                         Spacer()
                         if detent != .large {
                             Button { set(.large) } label: {
-                                HStack(spacing: 2) { Text(verbatim: copy("全部", "All")); Image(systemName: "chevron.right").imageScale(.small) }
+                                HStack(spacing: 2) { Text(verbatim: copy("全部", "All")); Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
                                     .cyText(.meta).foregroundStyle(palette.textSecondary).frame(minHeight: 44)
                             }
                             .buttonStyle(.plain)
@@ -447,9 +452,29 @@ struct CityNearbyDrawer: View {
             .onTapGesture { set(detent == .peek ? .medium : .peek) }
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: copy("附近列表", "Nearby list")))
-            .accessibilityValue(Text(verbatim: detent == .peek ? copy("已收起", "Collapsed") : copy("已展开", "Expanded")))
+            .accessibilityValue(Text(verbatim: detentValue))
+            .accessibilityHint(Text(verbatim: copy("向上或向下轻扫以调整高度", "Swipe up or down to resize")))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { set(detent == .peek ? .medium : .peek) }
+            .accessibilityAdjustableAction { direction in
+                if direction == .increment { step(by: 1) } else if direction == .decrement { step(by: -1) }
+            }
+    }
+
+    /// a11y-dt r3: VoiceOver hears all three heights (Roam map panel pattern), not "Expanded" for both medium and large.
+    private var detentValue: String {
+        switch detent {
+        case .peek: return copy("已收起", "Collapsed")
+        case .medium: return copy("半屏", "Half height")
+        case .large: return copy("全屏", "Full height")
+        }
+    }
+
+    private func step(by delta: Int) {
+        let order: [CityDrawerDetent] = [.peek, .medium, .large]
+        let index = order.firstIndex(of: detent) ?? 0
+        let next = min(max(index + delta, 0), order.count - 1)
+        if next != index { set(order[next]) }
     }
 
     @ViewBuilder private var content: some View {
@@ -457,20 +482,16 @@ struct CityNearbyDrawer: View {
         case .unavailable:
             CityEmptyLine(symbol: "map", text: copy("城市大富翁在这个版本里没有开放。", "City Monopoly is not open in this build."))
         case .failed(let code):
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                CityEmptyLine(symbol: "wifi.exclamationmark", text: CityReasonCopy.text(code, chinese: copy.chinese))
-                CYPillButton(verbatim: copy("重试", "Retry"), style: .secondary, fullWidth: false, action: onRetry)
-            }
+            CityEmptyLine(symbol: "wifi.exclamationmark", text: CityReasonCopy.text(code, chinese: copy.chinese),
+                          actionTitle: copy("重试", "Retry"), action: onRetry)
         case .idle:
-            VStack(spacing: CYSpacing.sm) { ForEach(0..<3, id: \.self) { _ in CYSkeleton().frame(height: 72) } }
+            CYSkeleton()
         case .loading where visible.isEmpty:
-            VStack(spacing: CYSpacing.sm) { ForEach(0..<3, id: \.self) { _ in CYSkeleton().frame(height: 72) } }
+            CYSkeleton()
         default:
             if visible.isEmpty {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    CityEmptyLine(symbol: "mappin.slash", text: copy("附近 3 公里内还没有棋盘地点。换个街区看看。", "No board places within 3 km. Try another area."))
-                    if let onChooseArea { CYPillButton(verbatim: copy("选择区域", "Choose area"), style: .secondary, fullWidth: false, action: onChooseArea) }
-                }
+                CityEmptyLine(symbol: "mappin.slash", text: copy("附近 3 公里内还没有棋盘地点。换个街区看看。", "No board places within 3 km. Try another area."),
+                              actionTitle: onChooseArea == nil ? copy("刷新", "Refresh") : copy("选择区域", "Choose area"), action: onChooseArea ?? onRetry)
             } else {
                 ScrollView {
                     LazyVStack(spacing: CYSpacing.sm) {
@@ -509,18 +530,38 @@ struct CityNearbyDrawer: View {
     }
 }
 
+/// mp-states r3: the one empty pattern — a system ContentUnavailableView (symbol + the sentence), not a raised card.
 struct CityEmptyLine: View {
     let symbol: String
     let text: String
-    @Environment(\.cyPalette) private var palette
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.sm) {
-            Image(systemName: symbol).foregroundStyle(palette.textTertiary).accessibilityHidden(true)
-            Text(verbatim: text).cyText(.body).foregroundStyle(palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+        if let actionTitle, let action {
+            ContentUnavailableView {
+                Image(systemName: symbol)
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            } description: {
+                Text(verbatim: text)
+            } actions: { CYStateActions {
+                Button(action: action) {
+                    Text(verbatim: actionTitle)
+                }
+                .buttonStyle(.bordered)
+            } }
+            .accessibilityElement(children: .contain)
+        } else {
+            ContentUnavailableView {
+                Image(systemName: symbol)
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            } description: {
+                Text(verbatim: text)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CYSpacing.md)
-        .background(palette.bgRaised, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }

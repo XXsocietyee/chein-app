@@ -60,7 +60,8 @@ class PlayExperienceSourceChecks(unittest.TestCase):
         target_actions=set(re.findall(r'"([A-Z][A-Z0-9_]+)"',target))
         # Native also covers five server-backed mini-program kinds that Flutter lacks.
         # Keep exact legacy coverage and an explicit bounded delta, not an unrestricted superset.
-        self.assertEqual(target_actions - source_actions, {'SUBMIT_SORT', 'SUBMIT_MATCH', 'SUBMIT_CLASSIFY', 'SUBMIT_COMPASS', 'SUBMIT_SHOUT'})
+        # G1-playkit-a adds the mini-program barter / mixer kits (playkit-view.js barter:submit / mixer:submit).
+        self.assertEqual(target_actions - source_actions, {'SUBMIT_SORT', 'SUBMIT_MATCH', 'SUBMIT_CLASSIFY', 'SUBMIT_COMPASS', 'SUBMIT_SHOUT', 'SUBMIT_BARTER', 'SUBMIT_MIXER'})
         self.assertTrue(source_actions <= target_actions)
     def test_advanced_unit_and_units_match_source(self):
         text=self.core('PlayAdvancedRuntime.swift')
@@ -107,7 +108,8 @@ class PlayExperienceSourceChecks(unittest.TestCase):
         shared=json.loads((ROOT/'Resources/Localizable.xcstrings').read_text())['strings']
         for key,entry in shared.items():
             if key.startswith('playx.') and key not in strings:
-                units={lang:entry['localizations'][lang]['stringUnit']['value'] for lang in ('en','zh-Hans')}
+                # en-layout r3: English count strings carry plural variations; read the `other` form.
+                units={lang:(entry['localizations'][lang].get('stringUnit') or entry['localizations'][lang]['variations']['plural']['other']['stringUnit'])['value'] for lang in ('en','zh-Hans')}
                 strings[key]=units
         for file in [*(ROOT/'App').glob('Play*.swift'), ROOT/'App/FreeExplorationViews.swift']:
             text=file.read_text()
@@ -115,6 +117,29 @@ class PlayExperienceSourceChecks(unittest.TestCase):
             for key in keys:
                 self.assertIn(key,strings,(file.name,key))
                 self.assertTrue(strings[key]['en']); self.assertTrue(strings[key]['zh-Hans'])
+    def test_release_play_reads_admit_advanced_state_and_legacy_reveal(self):
+        leases = (ROOT / 'App/ReviewedPlayerWriteLeases.swift').read_text()
+        block = leases.split('static let playRuntimeReadPaths', 1)[1].split('static let clubLeadWritePaths', 1)[0]
+        for path in ['api/play/advanced/state', 'api/play/advanced/leaderboard']:
+            self.assertIn('"' + path + '"', block)
+        # Init order the release configuration must keep: devices, then sensors, then artwork hosts.
+        init_line = leases.split('RuntimeDependencyConfiguration(market: .china', 1)[1].split('playConfigurationByContext', 1)[0]
+        self.assertLess(init_line.index('devices:'), init_line.index('sensors:'))
+        self.assertLess(init_line.index('sensors:'), init_line.index('artworkHosts:'))
+        coordinator = self.core('PlayExperienceCoordinator.swift')
+        self.assertIn('public func requestReveal(nodeID: Int', coordinator)
+        self.assertIn('service.reveal(scope: scope, nodeID: nodeID, advance: nil', coordinator)
+        self.assertIn('gameplayMode == .cityOrientation', coordinator.split('public func requestReveal', 1)[1].split('public func makeCastCoordinator', 1)[0])
+        view = (ROOT / 'App/PlayExperienceView.swift').read_text()
+        self.assertIn('model.requestReveal(nodeID: nodeID, context: context)', view)
+        # parity g8: the button reads 实在解不出，揭示答案 (MP index.wxml:1395); 揭晓答案 stays the confirm title.
+        self.assertIn('Text("playx.hints.revealGiveUp")', view)
+        self.assertIn('appLocalized("playx.hints.reveal", locale: .current)', view)
+        catalog = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']
+        for key in ['playx.hints.reveal', 'playx.hints.revealDetail', 'playx.hints.revealGiveUp']:
+            for language in ('en', 'zh-Hans'):
+                self.assertTrue(catalog[key]['localizations'][language]['stringUnit']['value'].strip())
+
     def test_runtime_verification_is_explicitly_not_run(self):
         verification=json.loads((ROOT/'docs/play-experience-verification.json').read_text())
         for key in ['swift_tests','ios_build','ui_tests','device_acceptance','backend_acceptance']:

@@ -5,6 +5,8 @@ struct ProfileParticipantsView: View {
     let reader: any ProfileReading
     let coordinator: ParticipantMutationCoordinator?
     @State private var showsCreate = false
+    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 40 pt circle.
+    @ScaledMetric(relativeTo: .headline) private var initialSide: CGFloat = 40
     @State private var refreshID = UUID()
     @State private var snapshotIdentity: ProfileReadIdentity?
     @State private var editing: ParticipantRowTarget?
@@ -28,7 +30,7 @@ struct ProfileParticipantsView: View {
         let _ = recoveryRevision
         Group {
         if reader.identity == nil {
-            ContentUnavailableView("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark", description: Text("auth.expired"))
+            ProfileParticipantsSignInState(identifier: "profile.participants.signedOut")
         } else if let coordinator, reader.identity == coordinator.identity,
                   case .outcomeUnknown = coordinator.state {
             Form {
@@ -57,7 +59,7 @@ struct ProfileParticipantsView: View {
                             Label {
                                 Text("participant.list.deletedTitle").font(.headline)
                             } icon: {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
                             }
                             Text("participant.list.deletedDetail").font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -72,7 +74,7 @@ struct ProfileParticipantsView: View {
                         let rowLabel = HStack(spacing: 12) {
                             Text(verbatim: String(name.prefix(1)).uppercased())
                                 .font(.headline).foregroundStyle(.secondary)
-                                .frame(width: 40, height: 40)
+                                .frame(width: initialSide, height: initialSide)
                                 .background(.quaternary, in: Circle())
                                 .overlay { if name.isEmpty { Image(systemName: "person.fill").foregroundStyle(.secondary) } }
                                 .accessibilityHidden(true)
@@ -99,6 +101,7 @@ struct ProfileParticipantsView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .pageTemplateControl(label: Text("participant.list.editShort"), traits: .isButton)
+                                .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
                                 Button { deleting = ParticipantRowTarget(id: card.id) } label: {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
@@ -106,6 +109,7 @@ struct ProfileParticipantsView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .pageTemplateControl(label: Text("participant.form.delete"), traits: .isButton)
+                                .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.deleteInline.\(card.id)")
                             }
                         }
@@ -140,7 +144,7 @@ struct ProfileParticipantsView: View {
         // Mini-program pages/address pins 新增参与人信息 as the page's primary action.
         .questifyBottomAction {
             if let coordinator, coordinator.canPrepare, reader.identity != nil {
-                Button { showsCreate = true } label: { Text("participant.form.add").frame(maxWidth: .infinity) }
+                Button { showsCreate = true } label: { Text("mpr3.baoming.addParticipant").frame(maxWidth: .infinity) } // MP address.wxml:44 新增参与人信息
                     .disabled(snapshotIdentity == nil || snapshotIdentity != reader.identity)
                     .accessibilityIdentifier("participant.list.add")
             }
@@ -194,6 +198,27 @@ enum ProfileParticipantDisplay {
     }
 }
 
+/// Signed out / expired on pages/address: one state with the 登录 action inside it (MP cy-empty no-permission + 登录).
+@MainActor struct ProfileParticipantsSignInState: View {
+    let identifier: String
+    @Environment(\.rootSignIn) private var rootSignIn
+    var body: some View {
+        ContentUnavailableView {
+            Label("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
+        } description: {
+            Text("auth.expired")
+        } actions: {
+            if rootSignIn.isAvailable {
+                Button("mp.common.signIn") { rootSignIn() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier(identifier + ".action")
+            }
+        }
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// pages/address list body. Reads `ProfileParticipantListCoordinator` so a refresh keeps the retained list
 /// (source `refreshing` float), a first-load failure is an error (not an empty list), and malformed is unknown.
 @MainActor private struct ProfileParticipantListBody<Ready: View>: View {
@@ -220,9 +245,11 @@ enum ProfileParticipantDisplay {
         let page = page
         Group {
             if reader.isConfigured && page.phase == .loading {
-                ProgressView("profile.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("profile.participants.loading")
+                List {
+                    CYSkeleton(variant: .row, label: "participant.form.loadingFirst") // k60 #95, P42; label says what loads (参与人信息)
+                        .listRowBackground(Color.clear)
+                }
+                .accessibilityIdentifier("profile.participants.loading")
             } else {
             VStack(spacing: 0) {
                 if page.isRefreshing {
@@ -278,8 +305,7 @@ enum ProfileParticipantDisplay {
 
     @ViewBuilder private var failure: some View {
         if case .failure(let error)? = result, Self.isSignIn(error) {
-            ContentUnavailableView("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark", description: Text("auth.expired"))
-                .accessibilityIdentifier("profile.participants.signIn")
+            ProfileParticipantsSignInState(identifier: "profile.participants.signIn")
         } else {
             ContentUnavailableView {
                 Label("profile.participants.loadFailed", systemImage: "exclamationmark.triangle")
@@ -354,7 +380,10 @@ struct ParticipantListDeleteView: View {
             if model.showsOwnedUnknown {
                 Form { ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } } }
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
-                ProgressView()
+                Form {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading") // k60 #95 detail, P42
+                        .listRowBackground(Color.clear)
+                }
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {

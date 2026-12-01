@@ -37,7 +37,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
     var body:some View {
         List {
             if !model.isCurrent {
-                stateRow { ContentUnavailableView("d7.channelContext.unavailable", systemImage: "lock") }
+                stateRow { ContentUnavailableView("d7.channelContext.unavailable", systemImage: "lock").listRowBackground(Color.clear) }
             }
             else if let page=model.page {
                 if page.older.has_more,let cursor=page.older.next_cursor,let id=NativeChannelMessageID(rawValue:cursor) {
@@ -59,30 +59,29 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
                 stateRow {
                     ContentUnavailableView {
                         Label("d7.channelContext.failed", systemImage: "exclamationmark.bubble")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("messaging.retry") { open() }
                             .buttonStyle(.bordered)
                             .disabled(model.loading || phase != .active)
-                    }
+                    } }.listRowBackground(Color.clear)
                 }
             }
             if model.loading { stateRow { loading } }
         }
         .navigationTitle(Text("d7.channelContext.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .nativeChannelScreen()
         .privacySensitive()
         .refreshable { open(); await readTask?.value }
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.done") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
         // The enclosing sheet continues its current-source reads while a preview is pushed.
         // Only this view's explicit read task ends here; sheet departure retires the model.
         .onDisappear{readTask?.cancel();readTask=nil}
         .onChange(of:phase){_,value in if value != .active {readTask?.cancel();readTask=nil}}
     }
     private var loading: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("cy.state.loading"))
+        CYSkeleton(variant: .conversation, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
     private func stateRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()

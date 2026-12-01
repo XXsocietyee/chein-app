@@ -1,8 +1,9 @@
 import XCTest
 @testable import Questify
 
-/// WP-01 / WP-05. The app's area switch decides the Core money switch. Owner 2026-11-25: www.chengyinhub.com
-/// and a non-production test host open payout and payment. A missing host stays closed. Virtual goods never open.
+/// WP-01 / WP-05. The app's area switch decides the Core money switch. Owner 2026-12-01 (v1 without IAP):
+/// www.chengyinhub.com keeps payout, payment and withdrawal closed; refund stays on. A non-production test host
+/// (DEBUG/TEST only) opens payout and payment. A missing host stays closed. Virtual goods never open.
 @MainActor final class PayoutReceiverAppTests: XCTestCase {
     override func tearDown() { ReleaseMoneyWriteSwitch.testDerivation = nil; super.tearDown() }
 
@@ -16,13 +17,13 @@ import XCTest
 
     func testProductionHostKeepsEveryMoneyRouteClosed() {
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: ReviewedAreaSwitch.productionAPIHost)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.payoutEnabled)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.paymentEnabled)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.withdrawalEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.paymentEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertTrue(ReleaseMoneyWriteSwitch.refundEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         for path in payoutPaths + moneyWrites + ["/api/registration/payment-readiness"] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/cart/add"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/login"))

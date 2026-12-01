@@ -21,8 +21,8 @@
       "zh-Hans": "相机未开启"
     },
     "media.stamp.cameraIssue": {
-      "en": "Camera access is off. Turn it on in Settings, then try again.",
-      "zh-Hans": "相机权限未开启，请在设置中开启后重试。"
+      "en": "The camera couldn't start",
+      "zh-Hans": "相机没能启动"
     },
     "media.stamp.capture": {
       "en": "Take photo",
@@ -135,6 +135,10 @@
     "roamSub.w208.stamp.defaultPlace": {
       "en": "This stop",
       "zh-Hans": "这一站"
+    },
+    "roam.createdStamp.filed": {
+      "en": "Added to your album",
+      "zh-Hans": "已入册"
     }
   },
   "accessibilityIdentifiers": [

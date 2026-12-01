@@ -35,7 +35,7 @@
     },
     {
       "key": "official.failed",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载"
     },
     {
@@ -95,7 +95,7 @@
     },
     {
       "key": "official.inbox.role.merchant",
-      "en": "Merchant fulfillment",
+      "en": "Shop fulfillment",
       "zh-Hans": "商家履约"
     },
     {
@@ -121,7 +121,7 @@
     {
       "key": "official.inbox.scope.node",
       "en": "Specific stop duty",
-      "zh-Hans": "指定站点职责"
+      "zh-Hans": "指定节点职责"
     },
     {
       "key": "official.inbox.scope.route",

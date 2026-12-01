@@ -19,13 +19,14 @@ class I03NotificationBlacklistCloseoutTests(unittest.TestCase):
         self.assertIn('.accessibilityIdentifier("notification.permission.entry")',source)
         for value in ['AppSession','makeFlow','coordinator','@EnvironmentObject','.task','onAppear','requestFromUserAction()','openSettingsFromUserAction()','refresh()']:self.assertNotIn(value,source)
     def testExistingUnavailableServiceDestinationCannotHideIndependentEntry(self):
-        self.contains('NativeChannelNotificationEntry',['if let model { NativeChannelNotificationGlobalView(model: model','else if attempted { ContentUnavailableView(NativeChannelNotificationCopy.text("entry.unavailable", locale: locale)','model = makeFlow(nil)'])
+        # mp-club pass 89 (k60-states #357 F11): unavailable state gained 返回 via RouteUnavailableState, same words.
+        self.contains('NativeChannelNotificationEntry',['if let model { NativeChannelNotificationGlobalView(model: model','else if attempted { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: NativeChannelNotificationCopy.text("entry.unavailable", locale: locale)))','model = makeFlow(nil)'])
         self.contains('SettingsView',['NativeNotificationPermissionEntry()'])
     def testNudgeReadOnlyAppearanceAndExplicitActionsRemainSeparate(self):
         # native r2: CYPillButton(...) became a system Button with the same action closure and title key.
         self.contains('NativeNotificationPermissionNudgeView',['.task { await model.refresh(expectedRevision: model.revision) }','if phase == .active { let revision = model.revision; Task { await model.refresh(expectedRevision: revision) } }','if snapshot.authorization == .notDetermined','Button { let revision = model.revision; Task { await model.requestFromUserAction(expectedRevision: revision) } } label: { Text("d7.notifyPermission.request") }','Button { let revision = model.revision; Task { await model.openSettingsFromUserAction(expectedRevision: revision) } } label: { Text("d7.notifyPermission.settings") }','.disabled(model.busy)'])
     def testAdapterRereadsCurrentOSStatusBeforePrompt(self):
-        self.contains('NativeNotificationPermissionAdapter',['guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }','center.requestAuthorization(options: [.alert, .sound, .badge])','UIApplication.openNotificationSettingsURLString'])
+        self.contains('NativeNotificationPermissionAdapter',['guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }','center.requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings])','UIApplication.openNotificationSettingsURLString'])
         entry=self.source('NativeNotificationPermissionEntry');self.assertNotIn('registerForRemoteNotifications',entry);self.assertNotIn('setBadgeCount',entry)
     def testUnknownAndFailureNeverBecomeAuthorized(self):
         self.contains('NativeNotificationPermissionStatusPresentation',['if let authorization { return .known(authorization) }','if busy { return .loading }','if hasIssue { return .unavailable }','return .waiting'])
@@ -50,5 +51,6 @@ class I03NotificationBlacklistCloseoutTests(unittest.TestCase):
             for language in ['en','zh-Hans']:
                 unit=entry['localizations'][language]['stringUnit'];self.assertEqual(unit['state'],'translated');self.assertTrue(unit['value'].strip())
     def testExistingSettingsOwnersAndLocaleLifecycleRemain(self):
-        self.contains('SettingsView',['profileOwner.route(.current(session))','ProfileSettingsProfileNavigation(session: session, owner: profileOwner)','ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner)','profileOwner.appear()','.onDisappear { profileOwner.retire() }','.modifier(ProfileSettingsFavoritesLifecycle(session: session, owner: favoritesOwner))','.modifier(AppLanguageEnvironment(stored: storedLanguage))'])
+        # mp-nav r3: the sheet form still retires on disappear; a pushed Settings (landed link) leaves the owner with the popped page.
+        self.contains('SettingsView',['profileOwner.route(.current(session))','ProfileSettingsProfileNavigation(session: session, owner: profileOwner)','ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner)','profileOwner.appear()','if !isPushed { profileOwner.retire() }','.modifier(ProfileSettingsFavoritesLifecycle(session: session, owner: favoritesOwner))','.modifier(AppLanguageEnvironment(stored: storedLanguage))'])
 if __name__=='__main__':unittest.main()

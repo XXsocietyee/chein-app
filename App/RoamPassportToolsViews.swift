@@ -1,5 +1,7 @@
+import Charts
 import SwiftUI
 import UIKit
+import Charts
 
 /// Mini-program subpackageTools/anniversary and monthly-recap. Read-only; identity changes reset all private rows.
 @MainActor struct RoamPassportToolsSection: View {
@@ -179,11 +181,13 @@ struct RoamAnniversaryReadIntent {
     let reader: (any RoamPassportToolsReading)?
     let routeDestination: ((String) -> AnyView)?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isVisible = false
     @State private var visit = UUID()
     @State private var pickerDate = Date()
     @State private var state = RoamAnniversaryListState()
     @State private var navigation = RoamAnniversaryNavigationState()
+    @State private var coverReturnQueued = false
     init(reader: (any RoamPassportToolsReading)?, routeDestination: ((String) -> AnyView)?,
          pageOwner: RoamPassportToolsPageOwner) {
         self.reader = reader; self.routeDestination = routeDestination; self.pageOwner = pageOwner
@@ -191,6 +195,18 @@ struct RoamAnniversaryReadIntent {
     private static let shanghai: Calendar = {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: RoamShanghaiCalendar.offsetSeconds)!; return calendar
     }()
+    /// a11y-dt r3: "11.28" was read "eleven point two eight"; VoiceOver says the month and day ("November 28" / "11月28日").
+    private var dateSpoken: String {
+        let month: Int, day: Int
+        if let shown = state.displayedDay { month = shown.month; day = shown.day } else {
+            let today = RoamShanghaiCalendar.today(); month = today.month; day = today.day
+        }
+        // Year 2000 is a leap year, so 2.29 still makes a date.
+        guard let date = Self.shanghai.date(from: DateComponents(year: 2000, month: month, day: day)) else { return dateLabel }
+        var style = Date.FormatStyle.dateTime.month(.wide).day()
+        style.timeZone = Self.shanghai.timeZone
+        return date.formatted(style)
+    }
     private var dateLabel: String {
         if let day = state.displayedDay { return "\(day.month)." + String(format: "%02d", day.day) }
         let today = RoamShanghaiCalendar.today()
@@ -206,10 +222,15 @@ struct RoamAnniversaryReadIntent {
         List {
             // TANNIV-1: no second 那年今日 under the bar title (the cover header drew the page-type title again).
             Section {
-                HStack(alignment: .firstTextBaseline) {
+                // a11y-dt r3: at accessibility sizes the date picker goes under the big date instead of squeezing it.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                     Text(verbatim: dateLabel).cyText(.pageTitle).monospacedDigit()
+                        .accessibilityLabel(Text(verbatim: dateSpoken))
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.anniversary.date")
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     DatePicker("roam.tools.anniversary.change", selection: $pickerDate, displayedComponents: .date)
                         .environment(\.timeZone, Self.shanghai.timeZone)
                         .environment(\.calendar, Self.shanghai)
@@ -233,19 +254,11 @@ struct RoamAnniversaryReadIntent {
                 .accessibilityIdentifier("roam.tools.anniversary.error")
             }
             if state.isLoading {
-                // TANNIV-5: two card-shaped skeletons (MP wxml:13), layout-stable; VoiceOver hears the loading copy once.
-                ForEach(0..<2, id: \.self) { index in
-                    Section {
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            CYSkeletonBlock(height: 18).frame(maxWidth: 120)
-                            CYSkeletonBlock(height: 14)
-                            CYSkeletonBlock(height: 14).frame(maxWidth: 200)
-                        }
-                        .padding(.vertical, CYSpacing.xs)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("roam.tools.anniversary.loading"))
-                        .accessibilityHidden(index > 0)
-                    }
+                // mp-roam-b r3 (k60-states #92): MP wxml:13 `cy-skeleton type="feed-card" count="2"` → the P42 feed-card skeleton; the loading words stay as the VoiceOver label.
+                Section {
+                    CYSkeleton(variant: .feedCard, label: "roam.tools.anniversary.loading")
+                        .accessibilityIdentifier("roam.tools.anniversary.loading")
+                        .listRowBackground(Color.clear)
                 }
             }
             ForEach(unavailableError == nil ? state.rows : []) { item in
@@ -264,7 +277,7 @@ struct RoamAnniversaryReadIntent {
                     case .available(let target):
                         if routeDestination != nil {
                             Button {
-                                guard isVisible, scenePhase == .active, unavailableError == nil else { return }
+                                guard isVisible, scenePhase != .background, unavailableError == nil else { return }
                                 _ = navigation.open(target, memory: item, currentRows: state.rows, owner: reader?.identity)
                             } label: { Text("roam.tools.anniversary.openRoute") }
                                 .disabled(state.isLoading)
@@ -280,11 +293,11 @@ struct RoamAnniversaryReadIntent {
                 }
             }
             if unavailableError == nil && state.page != nil && !state.isLoading && state.rows.isEmpty && state.error == nil {
-                Section { Text("roam.tools.anniversary.empty").foregroundStyle(.secondary) }
+                Section { ContentUnavailableView("roam.tools.anniversary.empty", systemImage: "calendar") }
                     .accessibilityIdentifier("roam.tools.anniversary.empty")
             }
             if unavailableError == nil, let page = state.page, page.hasMore, !state.isLoading, state.error == nil {
-                Button("roam.tools.loadMore") { enqueue(more) }
+                CYLoadMoreRow("roam.tools.loadMore") { enqueue(more) }
                     .accessibilityLabel(Text("roam.tools.anniversary.more.a11y"))
                     .accessibilityIdentifier("roam.tools.anniversary.more")
             }
@@ -296,11 +309,16 @@ struct RoamAnniversaryReadIntent {
             }
         }
         .onAppear {
-            isVisible = true; visit = UUID()
+            isVisible = true
+            let coverAlreadyRefreshing = coverReturnQueued
+            coverReturnQueued = false
+            if !coverAlreadyRefreshing { visit = UUID() }
             navigation.bind(to: reader?.identity)
             state.bind(to: reader?.identity)
-            if state.page == nil, navigation.openedPresentation == nil { state.requestRefresh() }
-            enqueueRefreshIfNeeded()
+            if !coverAlreadyRefreshing {
+                if state.page == nil, navigation.openedPresentation == nil { state.requestRefresh() }
+                enqueueRefreshIfNeeded()
+            }
         }
         .onChange(of: pageOwner) { _, _ in
             navigation.invalidate()
@@ -333,11 +351,13 @@ struct RoamAnniversaryReadIntent {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
+            // Inactive is the navigation transition, not a leave. Suspending here clears the
+            // archive while the passport or hub push is still opening.
+            if phase == .background {
                 visit = UUID()
                 state.requestRefresh()
                 state.suspend()
-            } else {
+            } else if phase == .active {
                 enqueueRefreshIfNeeded()
             }
         }
@@ -350,11 +370,16 @@ struct RoamAnniversaryReadIntent {
             let parts = Self.shanghai.dateComponents([.month, .day], from: value)
             guard let month = parts.month, let day = parts.day else { return }
             guard let selected = RoamAnniversaryListState.Day(month: month, day: day), state.select(selected) else { return }
+            HapticsService.shared.play(.selection)
             navigation.invalidate()
             enqueue(readIntent(.refresh))
         }
         .refreshable { await load(refresh) }
         .onDisappear { isVisible = false; visit = UUID(); state.suspend() }
+        .background {
+            RoamAnniversaryCoverReturn(onCover: noteCoveredByPush, onReturn: noteReturnedFromCover)
+                .frame(width: 0, height: 0)
+        }
         .background { RoamHostedAccessibilityGroup(items: anniversaryAccessibilityItems(more: more)) }
         .accessibilityIdentifier("roam.tools.anniversary")
     }
@@ -373,7 +398,7 @@ struct RoamAnniversaryReadIntent {
                         RoamHostedAccessibilityItem(
                             identifier: "roam.tools.anniversary.openRoute",
                             action: {
-                                guard isVisible, scenePhase == .active, unavailableError == nil else { return }
+                                guard isVisible, scenePhase != .background, unavailableError == nil else { return }
                                 _ = navigation.open(target, memory: item, currentRows: state.rows, owner: reader?.identity)
                             }
                         )
@@ -385,6 +410,10 @@ struct RoamAnniversaryReadIntent {
         }
         if unavailableError == nil && state.page != nil && !state.isLoading && state.rows.isEmpty && state.error == nil {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.anniversary.empty"))
+        }
+        if unavailableError == nil, state.error != nil, !state.isLoading {
+            let retry = readIntent(state.retryIntent)
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.retry", action: { enqueue(retry) }))
         }
         if unavailableError == nil, let page = state.page, page.hasMore, !state.isLoading, state.error == nil {
             items.append(
@@ -423,6 +452,16 @@ struct RoamAnniversaryReadIntent {
         guard let title = anniversaryField(title) else { return Text("roam.tools.anniversary.openRoute") }
         return Text("roam.tools.anniversary.openRoute.a11y \(title)")
     }
+    /// A push covers the list before SwiftUI `onDisappear`. Drop the in-flight read now so a held response cannot land.
+    private func noteCoveredByPush() { state.suspend() }
+    /// Non-animated return does not always re-fire `onAppear`. Restart only while the page is still empty.
+    private func noteReturnedFromCover() {
+        isVisible = true
+        guard state.page == nil, navigation.openedPresentation == nil, !state.needsRefresh, !state.isLoading else { return }
+        coverReturnQueued = true
+        state.requestRefresh()
+        enqueueRefreshIfNeeded()
+    }
     private func enqueue(_ offered: RoamAnniversaryReadIntent) {
         Task { await load(offered) }
     }
@@ -431,7 +470,7 @@ struct RoamAnniversaryReadIntent {
         enqueue(readIntent(.refresh))
     }
     private func load(_ offered: RoamAnniversaryReadIntent) async {
-        guard !Task.isCancelled, isVisible, scenePhase == .active, navigation.openedPresentation == nil,
+        guard !Task.isCancelled, isVisible, scenePhase != .background, navigation.openedPresentation == nil,
               pageOwner.matches(reader), offered.matches(reader: reader, state: state, navigation: navigation, visit: visit) else { return }
         guard unavailableError == nil else {
             state.revokeAccess(unavailableError ?? APIError.notConfigured)
@@ -461,6 +500,55 @@ struct RoamAnniversaryReadIntent {
         } catch {
             guard pageOwner.matches(reader) else { return }
             state.fail(error, for: request, owner: reader.identity, isConfigured: reader.isConfigured)
+        }
+    }
+}
+
+/// UIKit sees the cover in `viewWillDisappear`, before SwiftUI `onDisappear` and before a held read can be accepted.
+@MainActor private struct RoamAnniversaryCoverReturn: UIViewControllerRepresentable {
+    let onCover: () -> Void
+    let onReturn: () -> Void
+    func makeUIViewController(context: Context) -> Controller { Controller(onCover: onCover, onReturn: onReturn) }
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onCover = onCover; controller.onReturn = onReturn
+    }
+    @MainActor final class Controller: UIViewController {
+        var onCover: () -> Void
+        var onReturn: () -> Void
+        private var appeared = false
+        private var covered = false
+        init(onCover: @escaping () -> Void, onReturn: @escaping () -> Void) {
+            self.onCover = onCover; self.onReturn = onReturn; super.init(nibName: nil, bundle: nil)
+        }
+        required init?(coder: NSCoder) { return nil }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            let returning = covered && transitionCoordinator?.isCancelled != true
+            covered = false; appeared = true
+            if returning { onReturn() }
+        }
+        override func viewWillDisappear(_ animated: Bool) { super.viewWillDisappear(animated); noteCover() }
+        override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); noteCover() }
+        private func noteCover() {
+            guard appeared, transitionCoordinator?.isCancelled != true, coveredByPush, !covered else { return }
+            covered = true
+            onCover()
+        }
+        private var coveredByPush: Bool {
+            var current: UIViewController? = self
+            while let value = current {
+                if let navigation = value.navigationController {
+                    var node: UIViewController? = value
+                    while let item = node {
+                        if navigation.viewControllers.contains(where: { $0 === item }) {
+                            return navigation.topViewController !== item
+                        }
+                        node = item.parent
+                    }
+                }
+                current = value.parent
+            }
+            return false
         }
     }
 }
@@ -541,6 +629,8 @@ struct RoamAnniversaryReadIntent {
     private var model: RoamMonthlyRecapCoordinator { lifetime.model }
     private var readerID: ObjectIdentifier? { reader.map { ObjectIdentifier($0) } }
     @State private var pickedWeek: Int?
+    /// The detail whose route link was activated through the hosted accessibility path (same push as tapping it).
+    @State private var openedRouteDetail: UUID?
     init(reader: (any RoamPassportToolsReading)?, routeDestination: ((String) -> AnyView)?) {
         self.reader = reader; self.routeDestination = routeDestination
         _lifetime = StateObject(wrappedValue: Lifetime(reader: reader))
@@ -673,6 +763,7 @@ struct RoamAnniversaryReadIntent {
                         .accessibilityIdentifier("roam.tools.recap.previous")
                     Spacer()
                     Text(monthDate, format: .dateTime.year().month(.wide)).cyText(.cardTitle)
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.recap.month")
                     Spacer()
                     // TRECAP-4: MP 88rpx round month buttons → a 44 pt circle hit target.
@@ -687,10 +778,17 @@ struct RoamAnniversaryReadIntent {
             }
             if let reader, reader.isOfflineExample { Section { RoamExperienceNotice(offline: true) } }
             if let error {
-                Section { RoamExperienceIssue(error: error) { lifetime.run(reader) { await $0.retry() } } }
+                Section { RoamExperienceIssue(error: error, retry: { lifetime.run(reader) { await $0.retry() } }, failureTitle: "roam.tools.recap.failed") }
                     .accessibilityIdentifier("roam.tools.recap.error")
             }
-            if (loading || !lifetime.ready) && page == nil { Section { ProgressView("roam.tools.recap.loading") } }
+            if (loading || !lifetime.ready) && page == nil {
+                // mp-roam-b r3 (k60-states #93): MP `tu-loading` 正在读取当月记录… → P42 metric skeleton (routes · places · stamps), same words for VoiceOver.
+                Section {
+                    CYSkeleton(variant: .merchantMetric, label: "roam.tools.recap.loading")
+                        .accessibilityIdentifier("roam.tools.recap.loading")
+                        .listRowBackground(Color.clear)
+                }
+            }
             // TRECAP-2: an all-zero month shows no share hero (MP R11 p1 F-5).
             if let page, page.counts.routes + page.counts.places + page.counts.stamps > 0 {
                 Section {
@@ -701,17 +799,18 @@ struct RoamAnniversaryReadIntent {
             Section {
                 Picker("roam.tools.recap.kind", selection: Binding(get: { model.kind }, set: { value in lifetime.run(reader) { await $0.select(kind: value) } })) {
                     ForEach(RoamRecapKind.allCases) { value in Text(kindKey(value)).tag(value) }
-                }.pickerStyle(.segmented).disabled(loading)
+                }.cyAdaptiveSegmented().disabled(loading)
                     .accessibilityIdentifier("roam.tools.recap.kindPicker")
             }
-            if let page, !page.weeks.isEmpty {
+            // MP 6b0b4bbb: bars counted across all pages read (Core dedupes by id), shown once the last page is in.
+            if page != nil, !model.weeks.isEmpty {
                 Section(header: Text(weeklyKey(kind)).textCase(nil)) {
-                    RoamRecapWeekChart(weeks: page.weeks, picked: $pickedWeek)
+                    RoamRecapWeekChart(weeks: model.weeks, picked: $pickedWeek)
                 }
             }
             if let page {
                 if page.items.isEmpty && !loading && error == nil {
-                    Section { Text("roam.tools.recap.empty").foregroundStyle(.secondary) }
+                    Section { ContentUnavailableView("roam.tools.recap.empty", systemImage: "chart.bar") }
                         .accessibilityIdentifier("roam.tools.recap.empty")
                 } else {
                     Section {
@@ -741,19 +840,25 @@ struct RoamAnniversaryReadIntent {
         .privacySensitive()
         .background(LifetimeAttachment(lifetime: lifetime).frame(width: 0, height: 0))
         .cySheet(item: detailBinding(model.presentation)) { presentation in Group {
-            RoamMonthlyRecapDetailView(model: model, presentation: presentation, routeDestination: routeDestination)
+            RoamMonthlyRecapDetailView(model: model, presentation: presentation, routeDestination: routeDestination,
+                routeOpened: Binding(get: { openedRouteDetail == presentation.id },
+                                     set: { openedRouteDetail = $0 ? presentation.id : nil }))
         }.cySheet(detents: [.large]) }
-        .onAppear { lifetime.appear(reader, foreground: scenePhase == .active) }
+        .onAppear { lifetime.appear(reader, foreground: scenePhase != .background) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { lifetime.resume(reader, foreground: true) }
-            else { lifetime.suspend() }
+            // Inactive is the sheet/push transition. Suspending here hides the kind picker and the open row.
+            if phase == .background { lifetime.suspend() }
+            else { lifetime.resume(reader, foreground: true) }
         }
-        .onChange(of: (reader as? RoamPassportToolsSessionReader)?.readScope) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase == .active) }
-        .onChange(of: readerID) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase == .active) }
+        .onChange(of: (reader as? RoamPassportToolsSessionReader)?.readScope) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase != .background) }
+        .onChange(of: readerID) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase != .background) }
         .onChange(of: model.month) { _, _ in pickedWeek = nil }
+        // Next round (motion): a selection tick when the month or the kind changes (MP prevMonth / nextMonth / pickKind).
+        .cyHaptic(.selection, trigger: model.month)
+        .cyHaptic(.selection, trigger: model.kind)
         .onChange(of: model.kind) { _, _ in pickedWeek = nil }
-        .onChange(of: reader?.identity) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase == .active) }
-        .onChange(of: reader?.isConfigured) { _, _ in lifetime.accessChanged(reader, foreground: scenePhase == .active) }
+        .onChange(of: reader?.identity) { _, _ in lifetime.bind(reader); lifetime.resume(reader, foreground: scenePhase != .background) }
+        .onChange(of: reader?.isConfigured) { _, _ in lifetime.accessChanged(reader, foreground: scenePhase != .background) }
         .refreshable { pickedWeek = nil; await lifetime.perform(reader) { await $0.refresh() } }
         .onDisappear { lifetime.disappear() }
         .background { RoamHostedAccessibilityGroup(items: recapAccessibilityItems) }
@@ -790,7 +895,11 @@ struct RoamAnniversaryReadIntent {
         }
         if let presentation = model.presentation, model.isCurrent(presentation),
            presentation.topicID != nil, routeDestination != nil {
-            items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.recap.detail.openRoute"))
+            // Without an action this probe shadowed the detail's real route link and could never activate it.
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.recap.detail.openRoute", action: {
+                guard scenePhase != .background, model.isCurrent(presentation) else { return }
+                openedRouteDetail = presentation.id
+            }))
         }
         return items
     }
@@ -807,31 +916,56 @@ struct RoamAnniversaryReadIntent {
 private struct RoamRecapWeekChart: View {
     let weeks: [RoamRecapWeek]
     @Binding var picked: Int?
-    /// The 110pt bar stays put. The column's minimum height scales with the caption instead of locking at 170.
+    @Environment(\.locale) private var locale
+    /// G6-a11y: the summary was joined with a full-width "，" (spoken in English too) and read in the device language.
+    private var spokenSummary: String {
+        let parts = weeks.map { appLocalized("roam.tools.recap.weekCount \($0.index) \($0.count)", locale: locale) }
+        guard let first = parts.first else { return "" }
+        return parts.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
+    }
+    /// The 110pt plot stays put. The chart's minimum height scales with the caption instead of locking at 170.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 170
+    /// Categorical x value for a week (Swift Charts selection works on the plotted value).
+    private static func key(_ index: Int) -> String { String(index) }
+    /// A tick only for a picked week (the month change clears the pick silently).
+    static func weekPicked(_ was: Int?, _ now: Int?) -> Bool { now != nil && now != was }
+    /// Plain-String series names (not catalog keys; the axis and marks carry the localized text).
+    private static let xSeries: String = "week", ySeries: String = "count"
+    private var selection: Binding<String?> {
+        Binding(get: { picked.map(Self.key) },
+                set: { value in if let value, let index = Int(value) { picked = index } })
+    }
     var body: some View {
-        let top = max(weeks.map(\.count).max() ?? 0, 1)
-        HStack(alignment: .bottom, spacing: 12) {
-            ForEach(weeks) { week in
-                Button { picked = week.index } label: {
-                    VStack(spacing: 6) {
-                        Text(week.count, format: .number).cyText(.meta, weight: .bold)
-                            .opacity(week.isMax || picked == week.index ? 1 : 0)
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(week.isMax ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary.opacity(0.4)))
-                            // TRECAP-6: MP 62rpx bars.
-                            .frame(width: 28, height: max(4, CGFloat(week.count) / CGFloat(top) * 110))
-                        Text("roam.tools.recap.week \(week.index)").cyText(.caption).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity)
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(Text("roam.tools.recap.weekCount \(week.index) \(week.count)"))
-            }
-        }.frame(minHeight: chartHeight)
-        // TRECAP-6: one summary of every week first (MP `aria-label`), then each week stays its own button.
+        // N-TOOLS (r10): Swift Charts BarMark instead of hand-drawn RoundedRectangle bars
+        // (MP subpackageTools monthly-recap week bars; TRECAP-6). Tap selects a week like the MP `pickWeek`.
+        Chart(weeks) { week in
+            BarMark(x: .value(Self.xSeries, Self.key(week.index)), y: .value(Self.ySeries, week.count), width: .fixed(28))
+                // a11y-dt r3: plain .secondary (≈ 3.5:1 on the page, WCAG 1.4.11 non-text 3:1); .secondary at 0.4 was ≈ 1.6:1.
+                .foregroundStyle(week.isMax ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                // K50 monthly-recap: MP `.mr-bar` is a thin bar with rounded top corners only (8rpx 8rpx 0 0).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous))
+                .annotation(position: .top) {
+                    Text(week.count, format: .number).cyText(.meta, weight: .bold)
+                        .opacity(week.isMax || picked == week.index ? 1 : 0)
+                }
+                .accessibilityLabel(Text("roam.tools.recap.weekCount \(week.index) \(week.count)"))
+        }
+        .chartYAxis(.hidden)
+        .chartXAxis { weekAxis }
+        .chartXSelection(value: selection)
+        .cyHaptic(.selection, trigger: picked, where: Self.weekPicked)
+        .frame(minHeight: chartHeight)
+        // TRECAP-6: one summary of every week first (MP `aria-label`).
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: weeks.map { appLocalized("roam.tools.recap.weekCount \($0.index) \($0.count)", locale: .current) }
-            .joined(separator: "，")))
+        .accessibilityLabel(Text(verbatim: spokenSummary))
         .accessibilityIdentifier("roam.tools.recap.weeks")
+    }
+    private var weekAxis: some AxisContent {
+        AxisMarks { value in
+            AxisValueLabel {
+                Text("roam.tools.recap.week \(Int(value.as(String.self) ?? "") ?? 0)")
+            }
+        }
     }
 }
 
@@ -847,16 +981,8 @@ struct RoamRecapShareCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var card: some View { RoamRecapShareFace(month: month, routes: routes, places: places, stamps: stamps) }
     var body: some View {
-        VStack(spacing: CYSpacing.md) {
-            card
-            ShareLink(item: renderedImage(), preview: SharePreview(Text("roam.tools.recap"), image: renderedImage())) {
-                // TRECAP-5: catalog key, not inline copy.
-                Label { Text("roam.tools.recap.shareCard") } icon: { Image(systemName: "square.and.arrow.up") }
-                    .cyText(.body, weight: .semibold).frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(.cySecondary)
-            .accessibilityIdentifier("roam.tools.recap.share")
-        }
+        // G1-collect: MP monthly-recap shows the counts (tu-hero / tu-stats) with no share action, so no ShareLink here.
+        card
     }
     @MainActor private func renderedImage() -> (Image) {
         let renderer = ImageRenderer(content: card.frame(width: 340).environment(\.locale, locale).environment(\.colorScheme, .dark))
@@ -873,7 +999,7 @@ struct RoamRecapShareFace: View {
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text(month, format: .dateTime.year().month(.wide)).cyText(.meta, weight: .semibold).foregroundStyle(.white.opacity(0.85)).textCase(.uppercase)
+            Text(month, format: .dateTime.year().month(.wide)).cyText(.meta, weight: .semibold).foregroundStyle(.white.opacity(0.85))
             Text(routes, format: .number).cyText(.data2XL).foregroundStyle(.white)
                 .cyWrapText()
             Text("roam.tools.recap.routesDone").cyText(.bodyMedium).foregroundStyle(.white.opacity(0.9))

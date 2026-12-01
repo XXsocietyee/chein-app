@@ -6,7 +6,7 @@ import UIKit
 /// Add-only permission (existing `RoamSharePhotoLibraryWriter`); the picture is the same https URL the
 /// slip already displays. Nothing happens until the user taps the button.
 @MainActor final class RoamStampSlipPhotoSaver: ObservableObject {
-    enum Phase: Equatable { case idle, saving, saved, needsTear, noPicture, permissionDenied, restricted, unavailable, failed }
+    enum Phase: Equatable { case idle, saving, saved, needsTear, noPicture, permissionDenied, restricted, unavailable, downloadFailed, failed }
     @Published private(set) var phase: Phase = .idle
     private let writer: any RoamSharePhotoWriting
     private let fetch: @Sendable (URL) async throws -> Data
@@ -40,10 +40,12 @@ import UIKit
                 case .unavailable: self.phase = .unavailable; return
                 case .notDetermined: self.phase = .idle; return
                 }
+                // MP citystamp onSave: a failed picture download is 票图没下下来，请重试, a failed write 存进相册失败，请重试.
+                let data: Data
+                do { data = try await self.fetch(url) } catch { self.phase = Task.isCancelled ? .idle : .downloadFailed; return }
                 do {
-                    let data = try await self.fetch(url)
                     guard !Task.isCancelled else { self.phase = .idle; return }
-                    guard let image = UIImage(data: data) else { self.phase = .failed; return }
+                    guard let image = UIImage(data: data) else { self.phase = .downloadFailed; return }
                     try await self.writer.add(image)
                     self.phase = .saved
                 } catch { self.phase = Task.isCancelled ? .idle : .failed }
@@ -54,13 +56,14 @@ import UIKit
     var statusKey: String? {
         switch phase {
         case .idle, .saving: return nil
-        case .saved: return "roam.share.savedPhotos"
+        case .saved: return "roamSub.g1.stamp.saved"
         case .needsTear: return "roamSub.wire2.stamp.saveTearFirst"
         case .noPicture: return "roamSub.wire2.stamp.saveNoPicture"
         case .permissionDenied: return "roam.share.photoPermissionDenied"
         case .restricted: return "roam.share.photoPermissionRestricted"
         case .unavailable: return "roam.share.photoSaveUnavailable"
-        case .failed: return "roam.share.photoSaveFailed"
+        case .downloadFailed: return "roamSub.g1.stamp.downloadFailed"
+        case .failed: return "roamSub.g1.stamp.saveFailed"
         }
     }
 }
@@ -111,14 +114,17 @@ struct RoamStampSlipSaveRow: View {
             switch next {
             case .permissionDenied:
                 showingPermissionModal = true
+            // MP citystamp onSave toasts, verbatim.
             case .saved:
-                toastMessage = PlayCloseCopy.text("已保存到相册", "Saved to Photos", locale)
+                toastMessage = PlayCloseCopy.text("已存进相册", "Saved to Photos", locale)
             case .needsTear:
-                toastMessage = PlayCloseCopy.text("撕开邮票后可保存纪念图", "Tear the stamp first to save the image", locale)
+                toastMessage = PlayCloseCopy.text("先把小票撕下来", "Tear off the slip first", locale)
             case .noPicture:
-                toastMessage = PlayCloseCopy.text("本枚邮票暂无图片可保存", "This stamp has no image to save", locale)
+                toastMessage = PlayCloseCopy.text("这张没有图可存", "This stamp has no picture to save", locale)
+            case .downloadFailed:
+                toastMessage = PlayCloseCopy.text("票图没下下来，请重试", "The ticket picture didn't download. Try again.", locale)
             case .failed, .unavailable, .restricted:
-                toastMessage = PlayCloseCopy.text("保存失败，请重试", "Could not save photo. Try again.", locale)
+                toastMessage = PlayCloseCopy.text("存进相册失败，请重试", "Couldn't save to Photos. Try again.", locale)
             case .idle, .saving:
                 break
             }

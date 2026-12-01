@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm submission"
+            "value": "Confirm entry"
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This confirmation has expired. Refresh and confirm again."
+            "value": "This check has expired. Refresh confirm again."
           }
         },
         "zh-Hans": {

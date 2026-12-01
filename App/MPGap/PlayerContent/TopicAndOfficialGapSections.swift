@@ -36,8 +36,9 @@ public struct OfficialEventLeaderboardSection: View {
                     HStack {
                         Text("#\(row.rank)")
                             .cyText(.numericBody, monospacedDigit: true)
-                            .foregroundStyle(row.isSelf ? Color.accentColor : Color.secondary)
-                            .frame(width: 40, alignment: .leading)
+                            .foregroundStyle(row.isSelf ? CYColor.brand : Color.secondary)
+                            .fixedSize()
+                            .frame(minWidth: 40, alignment: .leading)
                         Text(row.displayName)
                             .cyText(.bodyMedium)
                             .foregroundStyle(.primary)
@@ -67,52 +68,71 @@ public struct TopicPricingGapSection: View {
     @Binding public var ticketFields: [TopicPricingPerTicketField]
     public let extraStatus: TopicPricingExtraStatus
     public let canConfirmPricing: Bool
+    /// R7-PC-B4-3: preview `platformRate` and floor, for per-ticket 平台服务费 / 预计到手 and 不能低于最低价
+    /// (MP pages/topic/pricing/index.wxml:45-56, index.js:478-495).
+    public let platformRate: Decimal?
+    public let minimum: Decimal?
+    @Environment(\.locale) private var locale
 
     public init(
         ticketFields: Binding<[TopicPricingPerTicketField]>,
         extraStatus: TopicPricingExtraStatus,
-        canConfirmPricing: Bool = false
+        canConfirmPricing: Bool = false,
+        platformRate: Decimal? = nil,
+        minimum: Decimal? = nil
     ) {
         self._ticketFields = ticketFields
         self.extraStatus = extraStatus
         self.canConfirmPricing = canConfirmPricing
+        self.platformRate = platformRate
+        self.minimum = minimum
     }
 
     public var body: some View {
         Group {
+            // MP 你的终价 card with one row per ticket (pages/topic/pricing/index.wxml:45).
             if !ticketFields.isEmpty {
-                Section("topicPricing.perTicket.title") {
+                Section("publisherPricing.yourFinalPrice") {
                     ForEach($ticketFields) { $field in
-                        HStack {
-                            Text(field.ticketName)
-                                .cyText(.bodyCompact)
-                            Spacer()
-                            TextField("0", text: $field.priceText)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .cyText(.numericBody, monospacedDigit: true)
-                                .disabled(!canConfirmPricing)
-                        }
+                        ticketRow($field)
                     }
                 }
             }
 
-            if extraStatus.saleStatusText != nil || extraStatus.settlementPendingText != nil || extraStatus.platformFeeRatePercent != nil {
-                Section("topicPricing.extra.title") {
-                    if let sale = extraStatus.saleStatusText {
-                        LabeledContent("topicPricing.saleStatus", value: sale)
-                            .cyText(.bodyCompact)
-                    }
-                    if let pending = extraStatus.settlementPendingText {
-                        LabeledContent("topicPricing.settlementPending", value: pending)
-                            .cyText(.bodyCompact)
-                    }
-                    if let fee = extraStatus.platformFeeRatePercent {
-                        LabeledContent("topicPricing.feeRate", value: String(format: "%.1f%%", fee))
-                            .cyText(.numericBody, monospacedDigit: true)
-                    }
+            // MP 结算待处理 card (index.wxml:79). The sale status is the note above the confirm button
+            // (index.wxml:104), which the page draws itself, so it is not repeated here.
+            if let pending = extraStatus.settlementPendingText {
+                Section("topicPricing.pendingSettlement.title") {
+                    Text(verbatim: pending)
+                        .cyText(.bodyCompact)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func ticketRow(_ field: Binding<TopicPricingPerTicketField>) -> some View {
+        let value = Decimal(string: field.wrappedValue.priceText.trimmingCharacters(in: .whitespaces))
+        HStack {
+            Text(field.wrappedValue.ticketName)
+                .cyText(.bodyCompact)
+            Spacer()
+            TextField("0", text: field.priceText)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .cyText(.numericBody, monospacedDigit: true)
+                .disabled(!canConfirmPricing)
+        }
+        // MP ticketPriceError (index.js:478-484): 不能低于最低价 ¥X under the ticket.
+        if let minimum, let value, value < minimum {
+            // i18n r2: the amount carries its own symbol (`¥12.00` zh, `¥12.00` en).
+            Text("topicPricing.belowFloor.amount \(LocaleDisplay.money(text: TopicPricingXcx.moneyText(decimal: minimum), locale: locale))")
+                .font(.footnote)
+                .foregroundStyle(CYColor.dangerText)
+        }
+        if let value, let texts = TopicPricingXcx.feeTexts(price: value, rate: platformRate) {
+            LabeledContent("topicPricing.platformFee") { Text(verbatim: LocaleDisplay.yuanAmounts(in: texts.fee, locale: locale)).monospacedDigit() }
+            LabeledContent("topicPricing.takeHome") { Text(verbatim: LocaleDisplay.yuanAmounts(in: texts.takeHome, locale: locale)).monospacedDigit() }
         }
     }
 }

@@ -78,9 +78,11 @@ import UIKit
         let retry = r.page.readAction(); r.official.scope = UUID(); r.official.signal.invalidate(); retry(); await settle()
         XCTAssertEqual(r.official.calls, ["all", "mine"]); XCTAssertNil(r.page.model.snapshot)
         XCTAssertFalse(r.page.model.mayRemainOpen(target)); XCTAssertTrue(r.page.model.error is OfficialReadInvalidationFailure)
+        // ROAM-r11-2 (D-73): a guest still reads 全部 (active-for-roam); 我的 is not read without a session.
         r.official.isAuthenticated = false; r.page.appear(foreground: true)
-        try await waitFor { r.page.model.error as? APIError == .unauthorized }
-        XCTAssertEqual(r.official.calls, ["all", "mine"]); XCTAssertEqual(r.roam.reads, 0)
+        try await waitFor { r.page.model.snapshot != nil }
+        XCTAssertEqual(r.official.calls, ["all", "mine", "all"]); XCTAssertEqual(r.page.model.snapshot?.mine.count, 0)
+        XCTAssertEqual(r.roam.reads, 0)
     }
     func testCurrentOwnerNotificationRecoversOnlyMountedForegroundList() async throws {
         let r = OfficialTaskLifetimeRig(); r.page.appear(foreground: true)
@@ -151,7 +153,11 @@ import UIKit
     }
     private func settle() async { for _ in 0..<20 { await Task.yield() } }
     private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<150 { if condition() { return }; try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<150 {
+            if condition() { return }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTFail("Original official task journey did not settle" + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func tap(_ id: String, in window: UIWindow) async throws {
@@ -160,7 +166,9 @@ import UIKit
                 if let control = target as? UIControl { control.sendActions(for: .touchUpInside) }
                 else { XCTAssertTrue(target.accessibilityActivate()) }; return
             }
-            scroll(window); try await Task.sleep(for: .milliseconds(30))
+            scroll(window)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            try await Task.sleep(for: .milliseconds(30))
         }
         XCTFail("Missing original action: " + id + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
@@ -233,7 +241,9 @@ import UIKit
     func events(city: String?) async throws -> [OfficialEvent] {
         XCTAssertNil(city); calls.append("all")
         if holdAll { return try await withCheckedThrowingContinuation { pendingAll.append($0) } }
-        return empty ? [] : [try Self.row(rowID)]
+        // ROAM-r11-2 (e696328d5): 我的 keeps only sign-ups inside the roam list (MP subpackageRoam/components/cy/
+        // scene-roam-task-list/index.js:51-53), so the list also carries the signed-up row (rowID + 10).
+        return empty ? [] : [try Self.row(rowID), try Self.row(rowID + 10)]
     }
     func myEvents() async throws -> [OfficialEvent] {
         calls.append("mine"); if let mineFailure { throw mineFailure }

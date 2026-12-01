@@ -40,10 +40,10 @@ import XCTest
         XCTAssertEqual(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/product/activate"), .payment)
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/group-checkout/quote"))
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 12)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         ReleaseMoneyWriteSwitch.testDerivation = nil
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"), "owner 2026-12-01: v1 without IAP")
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: nil))
     }
 
@@ -62,5 +62,15 @@ import XCTest
         XCTAssertFalse(accepts(request("api/marketing/group-checkout/quote", body: ["productId": 15, "card": "4242"])))
         XCTAssertFalse(accepts(request("api/marketing/group-checkout/create", body: ["productId": 15])))
         XCTAssertFalse(accepts(request("api/marketing/product/activate", body: ["topicId": 3])))
+    }
+
+    /// G2-wp-commerce: MP `market/pass` index.js:100-104. A refused group/school quote is a reason with no retry button.
+    func testRefusedGroupQuoteIsUnavailableWithTheReasonNotRequote() {
+        let known = MPParityPassDetailModel.refusedQuote(WP07CommerceRejection(code: 409, reasonCode: "PRODUCT_NOT_ON_SALE"))
+        guard case .unavailable(let reason) = known else { return XCTFail("expected unavailable, got \(known)") }
+        XCTAssertNotNil(reason)
+        XCTAssertNotEqual(known, .requote)
+        let generic = MPParityPassDetailModel.refusedQuote(WP07CommerceRejection(code: 500, reasonCode: nil))
+        XCTAssertEqual(generic, .unavailable(reason: nil))
     }
 }

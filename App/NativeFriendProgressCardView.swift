@@ -10,9 +10,11 @@ import SwiftUI
     var body: some View {
         Section {
             switch model.state {
-            case .awaitingIndex: channelChip("friendIndexPending", tint: .accentColor, systemImage: "clock")
+            case .awaitingIndex: channelChip("friendIndexPending", tint: CYColor.brand, systemImage: "clock")
             case .loading:
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("cy.state.loading"))
+                // k60 #146 (P42): the progress rows' own skeleton, not a spinner in the chip slot.
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .accessibilityIdentifier("friendProgress.loading")
             case .hidden: channelChip("hidden", tint: .secondary, systemImage: "eye.slash")
             case .unconfirmed: channelChip("unconfirmed", tint: .orange, systemImage: "questionmark")
             case .closed: channelChip("closed", tint: .secondary, systemImage: "xmark")
@@ -97,6 +99,7 @@ import SwiftUI
             if row.meter.done == nil && row.meter.percent == nil {
                 Text(verbatim: "—")
                     .foregroundStyle(.tertiary)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
             }
         }
     }

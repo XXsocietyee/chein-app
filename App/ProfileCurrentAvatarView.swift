@@ -56,10 +56,12 @@ import Observation
                     .overlay(alignment: .bottomTrailing) { editBadge }
                     .accessibilityLabel(Text("profile.currentAvatar.saved", tableName: "ProfileCurrentMediaUI"))
             } else if let key, failedKey == key {
-                Label { Text("profile.currentAvatar.failed", tableName: "ProfileCurrentMediaUI") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                Button("action.retry") { retry += 1 }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("profile.avatar.current.retry")
+                CYSectionFailure {
+                    Text("profile.currentAvatar.failed", tableName: "ProfileCurrentMediaUI")
+                } actions: {
+                    Button("action.retry") { retry += 1 }
+                        .accessibilityIdentifier("profile.avatar.current.retry")
+                }
             } else if key != nil {
                 ProgressView().frame(width: 112, height: 112)
                     .accessibilityElement(children: .ignore)
@@ -83,7 +85,7 @@ import Observation
                     Text("member.card.defaultName", tableName: "MemberProfile")
                 }
             }
-            .font(.title2.weight(.semibold)).foregroundStyle(.primary)
+            .font(.title2.bold()).foregroundStyle(.primary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("profile.avatar.current.name")

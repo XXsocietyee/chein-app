@@ -46,7 +46,7 @@
     "wp07.coupon.error" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Coupons did not load." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't load coupons." } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "优惠券没有加载出来。" } }
       }
     },
@@ -109,7 +109,7 @@
     "wp07.coupon.retry" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try again" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Retry" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试" } }
       }
     },
@@ -137,7 +137,7 @@
     "wp07.group.error" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The quote did not load." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't load the group price." } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "报价没有加载出来。" } }
       }
     },
@@ -172,7 +172,7 @@
     "wp07.group.retry" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try again" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Retry" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试" } }
       }
     },

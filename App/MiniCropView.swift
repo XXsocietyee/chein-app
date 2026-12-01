@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Native counterpart of mini-program pages/crop: a centered frame of the requested ratio, pinch/pan
-/// under it (clamped by `MiniCropGeometry`), and cancel / use-original / confirm for each image in turn.
+/// under it (clamped by `MiniCropGeometry`), and cancel / reset (use-original after a failure) / confirm for each image in turn.
 /// Purely local: it returns source rectangles and never uploads or writes anything.
 @MainActor struct MiniCropView: View {
     enum Result: Equatable { case original, crop(MiniCropGeometry.SourceRect) }
@@ -75,11 +75,11 @@ import UIKit
                     ContentUnavailableView {
                         Label(LocalizedStringKey(CropPageModel.Copy.error), systemImage: "photo.badge.exclamationmark")
                             .accessibilityIdentifier("miniCrop.failed")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("common.retry", action: retrySource)
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("miniCrop.retry")
-                    }
+                    } }
                 }
             }
             .overlay {
@@ -94,14 +94,21 @@ import UIKit
             controls
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.vertical, CYSpacing.sm)
-                .background(CYColor.bgPage)
-                .overlay(alignment: .top) { Rectangle().fill(CYColor.borderSubtle).frame(height: 1).accessibilityHidden(true) }
+                .background(.bar) // native-r3-b: system bar material + hairline instead of page colour + drawn line
+                .overlay(alignment: .top) { Divider().accessibilityHidden(true) }
         }
         .background(CYColor.bgPage.ignoresSafeArea())
         .modifier(MiniCropNavigationTitle(enabled: showsNavigationTitle, count: images.count, index: index))
         .transaction { transaction in
             if reduceMotion { transaction.disablesAnimations = true }
         }
+    }
+
+    /// MP `onReset` (还原): the frame returns to the initial scale and offset.
+    private func resetFrame() {
+        gestureScale = 1
+        gestureOffset = .zero
+        session.reset()
     }
 
     /// r9 A7-08b: MP `onRetrySource` re-starts the current image without advancing.
@@ -117,7 +124,7 @@ import UIKit
         Group {
             if text.isEmpty { EmptyView() }
             else if text == CropPageModel.unknownDisplay { Text(verbatim: text) }
-            else { Text("publishParity.crop.progress \(index + 1) \(images.count)") }
+            else { Text("publishParity.crop.progress \(index + 1) \(images.count)").accessibilityLabel(Text("publishParity.crop.progress.a11y \(index + 1) \(images.count)")) }
         }
     }
 
@@ -140,10 +147,18 @@ import UIKit
             .buttonStyle(.borderless)
             .accessibilityIdentifier("miniCrop.cancel")
         if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-        Button("publishParity.crop.useOriginal") { if session.useOriginal() { afterAdvance() } }
-            .buttonStyle(.bordered)
-            .disabled(!page.canUseOriginal)
-            .accessibilityIdentifier("miniCrop.useOriginal")
+        // mp-settings r3: MP crop/index.wxml:56-66 — a ready frame offers 取消 · 还原 · 选取; 使用原图 appears only when the
+        // source failed to open or the export failed (page.canUseOriginal).
+        if page.canUseOriginal {
+            Button("publishParity.crop.useOriginal") { if session.useOriginal() { afterAdvance() } }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("miniCrop.useOriginal")
+        } else if page.phase != .error {
+            Button { resetFrame() } label: { Label("fixr8.crop.reset", systemImage: "arrow.counterclockwise") }
+                .buttonStyle(.bordered)
+                .disabled(!page.canReset)
+                .accessibilityIdentifier("miniCrop.reset")
+        }
         Button(LocalizedStringKey(page.confirmKey)) { confirm() }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)

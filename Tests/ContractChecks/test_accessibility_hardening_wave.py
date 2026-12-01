@@ -71,14 +71,25 @@ class FPA3ClubChannelMessaging(unittest.TestCase):
         top = s[s.index('private var channelTopBar'):s.index('"club.channel.muteButton"')]
         self.assertIn('Text(channel.name)', top)
         self.assertNotIn('.lineLimit(1)\n                            .truncationMode(.tail)', top)
-        self.assertIn('.cyWrapText()', top)
+        # mp-club r3 pass 39: the name is the centred `.principal` title. a11y-dt r3 run 77: the nav bar has a fixed
+        # height, so the name takes two lines (one at AX sizes, capped at xxxLarge) and long-press opens the Large Content Viewer.
+        self.assertIn('.lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)', top)
+        self.assertIn('.accessibilityShowsLargeContentViewer()', top)
 
 
 class FPA4ActivityDetail(unittest.TestCase):
     def test_map_is_static_and_has_value(self):
         s = src('App/ActivityDetailView.swift')
-        self.assertIn('interactionModes:[]', s)
-        self.assertIn('.accessibilityValue(Text(verbatim:ActivityLocationAccessibility.value(', s)
+        # mp-home r3 continue: the MP detail has no embedded map (集合点 opens Maps), so no map can trap focus;
+        # the meeting-point row says what it does.
+        self.assertNotIn('Map(initialPosition', s)
+        # continue 36: the 集合点 snippet is the shared static map (no gestures, no hit testing), labelled + hinted.
+        snippet = src('App/HomeTodayMeetingPointMap.swift')
+        self.assertIn('interactionModes: []', snippet)
+        self.assertIn('.allowsHitTesting(false)', snippet)
+        self.assertIn('.accessibilityHint(', snippet)
+        self.assertIn('accessibilityHint(Text("activity.meetingPoint.openMaps"))', s)
+        self.assertIn('enum ActivityLocationAccessibility', s)
 
     def test_sheets_have_detent_and_indicator_and_labelled_close(self):
         s = src('App/ActivityDetailView.swift')
@@ -271,9 +282,11 @@ class FPM12TapTargetsTokensTraits(unittest.TestCase):
         self.assertIn('.onMapCameraChange(frequency:.onEnd)', desk)
 
     def test_turntable_is_a_button_with_action(self):
+        # fix/r10-roam-b N-B3D (play-roam.md §5; MP subpackageP3/badge-3d 2D fallback): the 3D turntable and its
+        # tap action are gone; the badge preview is a static List image row, so no button trait is claimed.
         s = src('App/ObjectBadgeViews.swift')
-        self.assertIn('.accessibilityAddTraits(.isButton)', s)
-        self.assertIn('.accessibilityAction {', s)
+        self.assertNotIn('rotation3DEffect', s)
+        self.assertIn('.accessibilityIdentifier("objects.badge.turntable")', s)
 
     def test_ticking_views_honour_reduce_motion(self):
         self.assertIn('RoamLiveTick.interval(reduceMotion: reduceMotion)', src('App/RoamLiveSessionView.swift'))

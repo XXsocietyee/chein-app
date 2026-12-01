@@ -29,7 +29,7 @@ import SwiftUI
                         Image(systemName: "\(index + 1).circle.fill")
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
-                        TextField("templateRules.prompt", text: model.ruleStep(row.id), axis: .vertical)
+                        TextField(text: model.ruleStep(row.id), prompt: Text("templateRules.stepPrompt \(index + 1)"), axis: .vertical) { Text("templateRules.prompt") }
                             .id(InputIdentity(rowID: row.id, rejectionRevision: model.ruleInputRevisions[row.id]))
                             .lineLimit(1...6)
                             .accessibilityIdentifier("templateRules.input.\(index)")
@@ -55,7 +55,7 @@ import SwiftUI
                     HStack {
                         Label("templateRules.add", systemImage: "plus.circle.fill")
                         Spacer()
-                        Text(verbatim: "\(count)/\(TemplateAuthoringRuleSteps.maximumRows)")
+                        Text(verbatim: "\(count)/\(TemplateAuthoringRuleSteps.maximumRows)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(count)) \(Int(TemplateAuthoringRuleSteps.maximumRows))"))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
@@ -64,7 +64,7 @@ import SwiftUI
                 .accessibilityIdentifier("templateRules.add")
             }
             if let key = model.ruleStepIssue {
-                Text(LocalizedStringKey(key)).font(.footnote).foregroundStyle(.red)
+                Text(LocalizedStringKey(key)).font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("templateRules.issue")
             }
         }

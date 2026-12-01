@@ -24,10 +24,7 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)
         .cyAnimation(value: model.phase)
-        .cyHaptic(.success, trigger: model.phase) { _, new in
-            if case .shown = new { return true }
-            return false
-        }
+        .cyHaptic(.success, trigger: model.phase, where: Self.transferShown)
         .confirmationDialog(Text(LocalizedStringKey("transfer.confirm.title"), tableName: table),
                             isPresented: $confirming, titleVisibility: .visible) {
             Button(role: .destructive) {
@@ -48,7 +45,11 @@ import SwiftUI
     @ViewBuilder private var phaseBody: some View {
         switch model.phase {
         case .idle, .loadingPreview:
-            Section { progressRow("transfer.loading") }
+            Section {
+                CYSkeleton(variant: .formSection, labelText: text("transfer.loading"))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("bundleTransfer.loading")
+            }
         case .unavailable:
             Section { unavailable("arrow.triangle.2.circlepath", "transfer.unavailable", identifier: "bundleTransfer.unavailable") }
         case .ineligible:
@@ -73,7 +74,7 @@ import SwiftUI
             Section {
                 unavailable("exclamationmark.triangle", "transfer.error", identifier: "bundleTransfer.error")
             } footer: {
-                if let code { Text(verbatim: Cloud05Copy.server(code)) }
+                if let message = code.flatMap(Cloud05Copy.readable) { Text(verbatim: message) }
             }
         }
     }
@@ -100,18 +101,16 @@ import SwiftUI
     }
 
     @ViewBuilder private func readyBody(_ preview: BundleTransferPreview) -> some View {
-        Section {
-            if preview.impactLines.isEmpty {
-                Text(verbatim: "—")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(Array(preview.impactLines.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: Cloud05Copy.server(line))
+        let impact = preview.impactLines.compactMap(Cloud05Copy.readable)
+        if !impact.isEmpty {
+            Section {
+                ForEach(Array(impact.enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            } header: {
+                text("transfer.impact")
             }
-        } header: {
-            text("transfer.impact")
         }
         Section {
             TextField(text: $phone) { text("transfer.phone") }
@@ -127,7 +126,7 @@ import SwiftUI
                     text("transfer.channel.inApp").tag(BundleTransferChannel.inApp)
                     text("transfer.channel.sms").tag(BundleTransferChannel.sms)
                 } label: { text("transfer.channel") }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .accessibilityLabel(text("transfer.channel"))
             } header: {
                 text("transfer.channel")
@@ -139,8 +138,7 @@ import SwiftUI
         Section {
             if let code = model.oneTimeCode {
                 Text(verbatim: code.reveal())
-                    .font(.largeTitle.weight(.semibold))
-                    .monospacedDigit()
+                    .cyText(.dataXL)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("bundleTransfer.code")
@@ -148,9 +146,9 @@ import SwiftUI
                     .accessibilityValue(Text(verbatim: code.reveal()))
                     .privacySensitive()
             } else {
-                Text(verbatim: "—")
-                    .font(.largeTitle.weight(.semibold))
+                text("transfer.code.unavailable")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("bundleTransfer.code")
             }
             if let state = model.display { stateChip(state) }
@@ -245,12 +243,23 @@ private enum Cloud05Copy {
         return resolved
     }
 
-    static func server(_ raw: String) -> String {
+    /// Server text a player can read, or nil: blank text, dotted catalog keys and bare
+    /// SCREAMING_CASE outcome codes are dropped instead of printing a dash or the raw code.
+    static func readable(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return "—" }
+        if trimmed.isEmpty { return nil }
         if trimmed.range(of: #"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$"#, options: .regularExpression) != nil {
-            return "—"
+            return nil
         }
+        if trimmed.range(of: #"^[A-Z0-9_]+$"#, options: .regularExpression) != nil { return nil }
         return trimmed
+    }
+}
+
+/// Typed haptic condition (design consistency `untyped haptic`): fires when the state lands on `.shown`.
+private extension BundleTransferSendView {
+    static func transferShown(_ old: BundleTransferSendPhase, _ new: BundleTransferSendPhase) -> Bool {
+        if case .shown = new { return true }
+        return false
     }
 }

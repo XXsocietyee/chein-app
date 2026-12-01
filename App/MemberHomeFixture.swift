@@ -51,7 +51,9 @@ enum MemberParityFixture {
     func identity() async throws -> MemberIdentitySnapshot {
         identityReads += 1
         if scenario == "failure", identityReads == 1 { throw APIError.httpStatus(503) }
-        return try JSONDecoder().decode(MemberIdentitySnapshot.self, from: Data(#"{"nickname":"Synthetic member","city":"Synthetic City","levelId":2,"friendNum":3,"followNum":12,"fansNum":8,"topicNum":1,"activityNum":2,"likeNum":0,"createTime":"2026-01-02 08:00:00"}"#.utf8))
+        // mp-mine r3: fixture data follows the UI language; ADA fixture hygiene: a real-length name, and the city the passes use.
+        let name = iaFixtureText("Lin Yu", "林雨"), city = iaFixtureText("Hangzhou", "杭州")
+        return try JSONDecoder().decode(MemberIdentitySnapshot.self, from: Data(#"{"nickname":"\#(name)","city":"\#(city)","levelId":2,"friendNum":3,"followNum":12,"fansNum":8,"topicNum":1,"activityNum":2,"likeNum":0,"createTime":"2026-01-02 08:00:00"}"#.utf8))
     }
     func roleInfo() async throws -> MemberRoleInfo {
         if scenario == "failure" { throw APIError.httpStatus(503) }
@@ -75,8 +77,8 @@ enum MemberParityFixture {
                 MemberIdentityCardSection(account: account, reader: reader, onOpenTickets: { showsTickets = true })
                 MemberBenefitsSection(reader: reader, earningsDestination: { AnyView(Text(verbatim: "Synthetic earnings").accessibilityIdentifier("member.fixture.earnings")) })
             }
-            .navigationTitle(Text(verbatim: "Member fixture"))
-            .navigationBarTitleDisplayMode(.inline)
+            // mp-mine r3 (18:54 sweep): the 我的 tab root header, not an English "Member fixture" title in zh-Hans.
+            .cyRootHeader(.mine)
             .alert(Text(verbatim: "Synthetic ticket wallet"), isPresented: $showsTickets) { Button { } label: { Text(verbatim: "OK") } }
         }
     }

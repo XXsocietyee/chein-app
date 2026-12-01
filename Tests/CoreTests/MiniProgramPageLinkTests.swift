@@ -175,7 +175,6 @@ final class MiniProgramPageLinkTests: XCTestCase {
         let rejected = [
             "/subpackageMember/market/checkout/index?id=1",                 // no native screen
             "/pages/index/index?id=1",                                      // open pages take no query
-            "/pages/club/governance/index",                                  // clubId required (MP governance onLoad)
             "/pages/club/roles/index?clubId=abc",                            // non-canonical id
             "/pages/club/customer-detail/index?clubId=7",                    // memberId required
             "/pages/club/topic-detail/index?topicId=1&foo=2",                // unknown key
@@ -240,6 +239,8 @@ final class MiniProgramPageLinkTests: XCTestCase {
             ("pages/club/topic-detail/index", ["topicId": "3", "clubId": "7", "activityId": "4"]),
             ("pages/club/topic-story/index", ["topicId": "3", "clubId": "7", "scope": "club"]),
             ("pages/club/governance/index", ["clubId": "7", "mode": "report", "targetType": "MEMBER", "targetId": "8", "targetName": "A"]),
+            // CLB-r8-governance-01: no clubId opens the page, which shows 链接已失效 (MP governance js:204-207).
+            ("pages/club/governance/index", [:]),
             ("pages/club/roles/index", ["clubId": "7", "activityId": "4", "activityLabel": "夜跑"]),
         ]
         for (page, query) in accepted {
@@ -261,20 +262,16 @@ final class MiniProgramPageLinkTests: XCTestCase {
         XCTAssertEqual(link?.query, [:])
     }
 
-    /// The retired rewrite opened 我发布的 and dropped the query. The link now stays on the template author's 我的 page.
+    /// fix-r10 R8-MEM-26-1b: the MP removed mytemplate from app.json (xcx 910de033). Only the redirect is kept:
+    /// a mytemplate link opens 我的发布 and drops the query. The page is not a reviewed page any more.
     func testRetiredMyTemplateOpensMyPublished() {
         let link = MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["id": "3"])
-        XCTAssertEqual(link?.page, "subpackageMember/mytemplate/mytemplate")
-        XCTAssertEqual(link?.query, ["id": "3"])
-        XCTAssertNotEqual(link?.page, "pages/activity/official-mine/index")
-        XCTAssertNotEqual(link?.query, [:])
-        XCTAssertTrue(MiniProgramPageLink.reviewedPages.keys.contains("subpackageMember/mytemplate/mytemplate"))
-        XCTAssertEqual(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["id": "3", "scope": "MERCHANT"])?.query,
-                       ["id": "3", "scope": "MERCHANT"])
+        XCTAssertEqual(link?.page, "pages/activity/official-mine/index")
+        XCTAssertEqual(link?.query, [:])
+        XCTAssertFalse(MiniProgramPageLink.reviewedPages.keys.contains("subpackageMember/mytemplate/mytemplate"))
+        XCTAssertEqual(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["id": "3", "scope": "MERCHANT"])?.page,
+                       "pages/activity/official-mine/index")
         XCTAssertEqual(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: [:])?.query, [:])
-        XCTAssertNil(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["scope": "PLAYER"]))
-        XCTAssertNil(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["id": "03"]))
-        XCTAssertNil(MiniProgramPageLink(path: "subpackageMember/mytemplate/mytemplate", query: ["keyword": "x"]))
         XCTAssertEqual(MiniProgramPageLink(path: "pages/activity/official-mine/index", query: [:])?.page,
                        "pages/activity/official-mine/index")
         XCTAssertNil(MiniProgramPageLink(path: "pages/activity/official-mine/index", query: ["id": "3"]))

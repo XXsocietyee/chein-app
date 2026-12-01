@@ -47,12 +47,12 @@
   {
     "key": "social.loading",
     "en": "Loading…",
-    "zh-Hans": "正在加载…"
+    "zh-Hans": "加载中…"
   },
   {
     "key": "social.incompleteLink",
-    "en": "This link is incomplete. Go back to choose another item.",
-    "zh-Hans": "链接不完整，请返回选择其他内容。"
+    "en": "This link is no longer valid",
+    "zh-Hans": "链接已失效"
   },
   {
     "key": "social.profile",
@@ -226,8 +226,8 @@
   },
   {
     "key": "social.guide.noContent",
-    "en": "This guide does not have readable content yet.",
-    "zh-Hans": "这篇说明暂时没有正文。"
+    "en": "This how-to-play guide has no content yet",
+    "zh-Hans": "这篇玩法说明暂时没有内容"
   },
   {
     "key": "social.invites.title",
@@ -401,7 +401,7 @@
   },
   {
     "key": "social.unknown",
-    "en": "The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it.",
+    "en": "We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again.",
     "zh-Hans": "操作结果未确认，已锁定以防重复。返回页面或重新登录不会重试。"
   },
   {
@@ -501,7 +501,7 @@
   },
   {
     "key": "social.media.failed",
-    "en": "The image could not be loaded or decoded safely.",
+    "en": "Couldn't load the image.",
     "zh-Hans": "图片无法加载或安全解码。"
   },
   {

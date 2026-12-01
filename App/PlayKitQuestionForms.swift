@@ -144,9 +144,9 @@ extension PlayKitScreen {
                 }                 else if phase.error != nil {
                     ContentUnavailableView {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("playkit.imageRetry") { childReset = UUID() }
-                    }
+                    } }
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.hidden.scenePending", loading: true) }
             }
@@ -190,7 +190,7 @@ extension PlayKitScreen {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("playkit.triesLeft"))
-            .accessibilityValue(Text(verbatim: "\(left) / \(cap)"))
+            .accessibilityValue(Text("a11y.value.ofTotal \(left) \(cap)"))
             .accessibilityIdentifier("playkit.triesLeft")
         } else if let used { LabeledContent("playkit.attempts") { Text(verbatim: String(used)) } }
     }
@@ -233,7 +233,7 @@ extension PlayKitScreen {
             Button("playkit.review") {
                 guard enabled, let value = wheel.value(at: selectedIndex) else { return }
                 requestReview("SUBMIT_ESTIMATE", ["value": .number(value)], {})
-            }.buttonStyle(.questifyPrimary).disabled(!enabled || wheel.value(at: selectedIndex) == nil)
+            }.buttonStyle(.borderedProminent).disabled(!enabled || wheel.value(at: selectedIndex) == nil)
                 .accessibilityIdentifier("playkit.submit.estimate")
         }.onChange(of: selectedIndex) { _, _ in onDirty() }
     }
@@ -265,10 +265,12 @@ extension PlayKitScreen {
                 }
             }
             .offset(y: selected && !reduceMotion ? -2 : 0)
+            .animation(reduceMotion ? nil : CYMotion.standard, value: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .sensoryFeedback(.selection, trigger: selected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.qa.pictureOption \(option.key) \(option.spokenDescription)"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

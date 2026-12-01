@@ -20,40 +20,75 @@ import SwiftUI
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
     @Environment(\.orderTeamCreate) private var orderTeamCreate
+    @Environment(\.orderActivityDestination) private var orderActivityDestination
     @Environment(\.dynamicTypeSize) private var typeSize
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     init(id: Int, coordinator: OrderLifecycleCoordinator) {
         self.id = id; _model = StateObject(wrappedValue: OrderLifecycleScreenModel(coordinator: coordinator))
     }
     private var coordinator: OrderLifecycleCoordinator { model.coordinator }
+    @Environment(\.profileReadSignIn) private var signIn
+    /// A first read that failed with nothing on screen: the MP shows one cy-empty with the reason and 重试.
+    private func showsLoadFailureState(_ issue: OrderLifecycleCoordinatorIssue) -> Bool {
+        guard coordinator.detail?.id != id, !coordinator.isLoading else { return false }
+        switch issue {
+        case .network, .failure, .malformed, .unavailable: return true
+        default: return false
+        }
+    }
+    private var signedOutState: some View {
+        var layout = CYStateLayout(kind: .generic, title: Text("orderLifecycle.unavailableTitle"))
+        layout.detail = Text("orderLifecycle.issue.login")
+        if let signIn {
+            layout.primary = (title: LocalizedStringKey("auth.signIn"), action: signIn)
+            layout.primaryStyle = .primary
+        }
+        return layout.accessibilityIdentifier("orderLifecycle.signIn")
+    }
+    private func loadFailureState(_ issue: OrderLifecycleCoordinatorIssue) -> some View {
+        let title: Text
+        if let message = coordinator.serverMessage, !message.isEmpty { title = Text(verbatim: message) }
+        else { title = Text(LocalizedStringKey("orderLifecycle.issue." + issue.rawValue)) }
+        var layout = CYStateLayout(kind: issue == .network ? .offline : .failure, title: title)
+        layout.primary = (title: LocalizedStringKey("orderLifecycle.retry"), action: { Task { await model.load(id: id) } })
+        layout.primaryIdentifier = "orderLifecycle.retry"
+        return layout.accessibilityIdentifier("orderLifecycle.issue")
+    }
     var body: some View {
         List {
             if coordinator.isOfflineExample { Text("orderLifecycle.offline").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("orderLifecycle.offline") }
-            if let issue = coordinator.issue {
+            if let issue = coordinator.issue, coordinator.accountID != nil, !showsLoadFailureState(issue) {
                 Section {
                     Label {
                         if let serverMessage = coordinator.serverMessage, !serverMessage.isEmpty { Text(verbatim: serverMessage) }
-                        else if issue == .reconsentRequired { Text(verbatim: c.t("活动报名的数据共享同意已更新，需要重新同意后才能支付。", "The activity sign-up data-sharing consent has changed. Agree again before paying.")) }
+                        else if issue == .reconsentRequired { Text("orderLifecycle.reconsent.message") }
                         else { Text(LocalizedStringKey("orderLifecycle.issue." + issue.rawValue)) }
                     } icon: { Image(systemName: "exclamationmark.triangle") }
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("orderLifecycle.issue")
                     if issue == .reconsentRequired {
-                        Button(c.t("同意并继续", "Agree and continue")) { Task { await model.agreeToSignupNotice(orderID: id) } }
+                        Button("orderLifecycle.reconsent.agree") { Task { await model.agreeToSignupNotice(orderID: id) } }
                             .accessibilityIdentifier("orderLifecycle.reconsent")
                     }
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/") { row }
                 }
             }
-            if coordinator.accountID == nil { Text("orderLifecycle.issue.login") }
-            else if coordinator.isLoading {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("orderLifecycle.loading"))
+            if coordinator.accountID == nil {
+                // mp-states r3 (MP scene-member-order-detail wxml:12-13): 订单暂不可查看 · why · 登录.
+                signedOutState.listRowBackground(Color.clear)
+            } else if coordinator.isLoading {
+                CYSkeleton(variant: .detail, label: "orderLifecycle.loading")
+                    .accessibilityIdentifier("orderLifecycle.loading").listRowBackground(Color.clear)
             }
             else if let detail = coordinator.detail, detail.id == id {
                 acceptedDetail(detail)
+            } else if let issue = coordinator.issue, showsLoadFailureState(issue) {
+                // mp-states r3 (MP scene-member-order-detail wxml:11): cy-empty title = load error · 重试 inside.
+                loadFailureState(issue).listRowBackground(Color.clear)
             } else if coordinator.issue == nil {
                 // No accepted detail and no issue: unknown, never an empty order or a zero amount.
-                Text(verbatim: OrderInfoPageModel.unknownMark).font(.title3).foregroundStyle(.tertiary)
+                Text(verbatim: OrderInfoPageModel.unknownMark).font(.title3).foregroundStyle(.secondary)
                     .accessibilityLabel(Text("orderLifecycle.amount"))
+                    .accessibilityValue(Text("activity.priceUnknown"))
                     .accessibilityIdentifier(OrderInfoPageModel.unknownIdentifier)
             }
             Section {
@@ -84,7 +119,7 @@ import SwiftUI
             #if DEBUG
             // Design fixtures only: `--design-auto-review` opens the first reviewable action so the confirm sheet can be shot.
             if ProcessInfo.processInfo.arguments.contains("--design-auto-review"), let d = coordinator.detail,
-               let a = OrderLifecycleAction.allCases.first(where: { OrderLifecycleCoordinator.isReviewable($0, detail: d) }) {
+               let a = OrderLifecycleCoordinator.detailActions(detail: d).first {
                 try? await Task.sleep(nanoseconds: 800_000_000); model.prepare(a, orderID: id)
             }
             #endif
@@ -111,14 +146,16 @@ import SwiftUI
         }
         .accessibilityIdentifier("orderLifecycle.detail")
     }
-    /// The first reviewable action is the screen's one primary CTA, pinned above the home indicator.
+    /// The first working detail action (cancel / refund) is pinned above the home indicator. fix/1128-cn-pay P1-4: the
+    /// dead 审核支付 is gone; while the order awaits payment, Pay (in the pay step) is the prominent button, so the
+    /// pinned cancel is the secondary style.
     @ViewBuilder private var pinnedPrimary: some View {
         if let detail = coordinator.detail, detail.id == id,
-           let action = OrderLifecycleAction.allCases.first(where: { OrderLifecycleCoordinator.isReviewable($0, detail: detail) }) {
+           let action = OrderLifecycleCoordinator.detailActions(detail: detail).first {
             Button { model.prepare(action, orderID: id) } label: {
                 Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .modifier(OrderLifecyclePinnedStyle(prominent: detail.summary().state != .pendingPayment))
             .controlSize(.large)
             .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
             .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
@@ -127,21 +164,35 @@ import SwiftUI
             .background(.bar)
         }
     }
+    /// Fix 11-28 (US pay): once the server says paid, read the order again so status, pass and actions refresh.
+    private func reloadAfterPayment(_ orderID: Int) {
+        Task { await model.load(id: orderID) }
+    }
+
     /// The accepted order detail, split out so the list body type-checks in reasonable time.
     @ViewBuilder private func acceptedDetail(_ detail: OrderLifecycleDetail) -> some View {
             summary(detail)
             payment(detail)
-            if detail.summary().state == .pendingPayment, detail.id > 0 {
-                RegistrationPaySection(
-                    registrationID: detail.id,
-                    payableAmount: detail.payableAmount,
-                    consented: coordinator.issue != .reconsentRequired,
-                    requiresFreshQuote: false,
-                    channel: .standard
-                )
+            // Owner 2026-12-01 (v1 without IAP): no re-pay step and no payment note while payment is closed.
+            if ReleaseMoneyWriteSwitch.paymentEnabled, detail.summary().state == .pendingPayment, detail.id > 0 {
+                if OrderInAppRepayPolicy.offersInAppRepay(purchaseKind: detail.purchaseKind) {
+                    // Gap #9: the same "Pay with" choice as the sheet (OrderRepaySection). fix/1128-cn-pay P1-2: a
+                    // server-confirmed paid read reloads this order detail.
+                    OrderRepaySection(detail: detail, consented: coordinator.issue != .reconsentRequired,
+                                      onSettled: { reloadAfterPayment(detail.id) }, onPaid: { reloadAfterPayment(detail.id) })
+                } else {
+                    // G2-launch 3.1.1: a self-play pass is a digital good; no WeChat / Alipay re-pay in the app.
+                    Section {
+                        Label("profile.orders.payElsewhere", systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("orderLifecycle.repay.unavailable")
+                    }
+                }
             }
             timeline(detail)
             refund(detail)
+            reorder(detail)
             actions(detail)
             Section {
                 NavigationLink { OrderPassPreviewView(orderID: id, coordinator: coordinator) } label: {
@@ -150,7 +201,14 @@ import SwiftUI
             }
             if detail.teamOpen, let ownerID = detail.ownerID, let makeTeam = orderTeamCreate {
                 Section {
-                    NavigationLink { makeTeam(ownerID, detail.id) } label: {
+                    if detail.teamStartedNow {
+                        Text("orderDetail.team.started")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("orderLifecycle.teamStarted")
+                    }
+                    NavigationLink { makeTeam(ownerID, detail.id, detail.teamStartedNow) } label: {
                         Label("orderLifecycle.teamOpen", systemImage: "person.3")
                     }
                     .accessibilityIdentifier("orderLifecycle.teamOpen")
@@ -177,6 +235,7 @@ import SwiftUI
                     }
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 }
                 Group {
                     if let reason = state.serverReason { Text(verbatim: reason) }
@@ -189,7 +248,7 @@ import SwiftUI
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Revolut hero: unknown amount is an em dash, never 0.
-                OrderAmountHero(label: "orderLifecycle.amount", amount: detail.payableAmount)
+                OrderAmountHero(label: "orderLifecycle.amount", amount: detail.payableAmount, currencyCode: detail.currency)
             }.padding(.vertical, 4)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
@@ -208,6 +267,9 @@ import SwiftUI
             OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: detail.payExpireTime)
         }
     }
+    /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / not yet is spoken as the row value.
+    private static let stepDoneKey: LocalizedStringKey = "comp.steps.state.done"
+    private static let stepPendingKey: LocalizedStringKey = "comp.steps.state.todo"
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
         let rows = detail.timeline()
         return Section("orderLifecycle.timeline.title") {
@@ -218,18 +280,23 @@ import SwiftUI
                         Text(LocalizedStringKey(row.labelKey))
                             .foregroundStyle(row.done ? Color.primary : Color.secondary)
                         // A completed step with no server time is an em dash (OrderInfoPageModel.snapshot rule).
-                        if row.done || row.time != nil {
-                            Text(verbatim: row.time ?? OrderInfoPageModel.unknownMark)
+                        if let time = row.time {
+                            Text(verbatim: LocaleDisplay.civil(time, locale: locale))
                                 .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        } else if row.done {
+                            Text(verbatim: OrderInfoPageModel.unknownMark)
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("topic.countUnknown"))
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(row.done ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(row.done ? CYColor.brand : Color.secondary)
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(Text(row.done ? Self.stepDoneKey : Self.stepPendingKey))
                 .accessibilityIdentifier("orderLifecycle.timeline." + row.id)
             }
             Text("orderLifecycle.timeline.zone").font(.footnote).foregroundStyle(.secondary)
@@ -244,7 +311,7 @@ import SwiftUI
                     refundAmount: detail.refundApplication?.amount,
                     applicationPresent: detail.refundApplication != nil
                 ) {
-                    LabeledContent(c.t("退款进度", "Refund status")) {
+                    LabeledContent("orderLifecycle.refund.status") {
                         Text(verbatim: c.tr(payout.label))
                     }
                     Text(verbatim: c.tr(payout.hint)).font(.footnote).foregroundStyle(.secondary)
@@ -256,11 +323,23 @@ import SwiftUI
             }
         }
     }
+    /// Planning audit G-04: refunded / cancelled activity orders link back to the activity's sessions (no rebooking).
+    @ViewBuilder private func reorder(_ detail: OrderLifecycleDetail) -> some View {
+        // Owner 2026-12-01 (v1 without IAP): "buy again" is a purchase CTA; hidden while payment is closed.
+        if ReleaseMoneyWriteSwitch.paymentEnabled, let activityID = detail.reorderActivityID, let destination = orderActivityDestination {
+            Section {
+                NavigationLink { destination(activityID) } label: {
+                    Label("mpr3.order.reorder.open", systemImage: "calendar.badge.plus")
+                }
+                .accessibilityIdentifier("orderLifecycle.reorder")
+            } footer: { Text("mpr3.order.reorder.footer") }
+        }
+    }
     private func actions(_ detail: OrderLifecycleDetail) -> some View {
         Section("orderLifecycle.actions") {
-            let reviewable = OrderLifecycleAction.allCases.filter { OrderLifecycleCoordinator.isReviewable($0, detail: detail) }
-            ForEach(OrderLifecycleAction.allCases, id: \.self) { action in
-                if OrderLifecycleCoordinator.isReviewable(action, detail: detail), action != reviewable.first {
+            let reviewable = OrderLifecycleCoordinator.detailActions(detail: detail)
+            ForEach(reviewable, id: \.self) { action in
+                if action != reviewable.first {
                     Button { model.prepare(action, orderID: id) } label: { Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)) }
                         .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
                         .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
@@ -276,11 +355,15 @@ import SwiftUI
                 case .paymentObserved(_, let observation):
                     Text(LocalizedStringKey("orderLifecycle.payment." + observation.rawValue))
                 case .responseReceived(_, let observation):
-                    if let message = coordinator.serverMessage { Text(verbatim: message) }
-                    Text("orderLifecycle.attempt.received").accessibilityIdentifier("orderLifecycle.attempt.received")
-                    OrderLifecycleField(label: "orderLifecycle.attempt.cancellation", value: observation.cancellationStatus)
-                    OrderLifecycleField(label: "orderLifecycle.attempt.cash", value: observation.cashRefundStatus)
-                    OrderLifecycleField(label: "orderLifecycle.attempt.points", value: observation.pointsRefundStatus)
+                    // MP cancellation-feedback.js: the server sentence, else the refresh hint; never raw status codes.
+                    Group {
+                        if let sentence = OrderCancellationFeedback.serverSentence(coordinator.serverMessage, observation: observation) {
+                            Text(verbatim: sentence)
+                        } else {
+                            Text(LocalizedStringKey(OrderCancellationFeedback.fallbackKey))
+                        }
+                    }
+                    .accessibilityIdentifier("orderLifecycle.attempt.received")
                 }
             }
         }
@@ -327,6 +410,11 @@ struct OrderLifecycleField: View {
                 Section {
                     OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
                     LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
+                    if review.action != .payment, let refund = review.detail.cancelRefundAmount {
+                        // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
+                        LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
+                            .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
+                    }
                     OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                     OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
                 }
@@ -370,5 +458,17 @@ struct OrderLifecycleField: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .cyDomainScreen(.player)
+    }
+}
+
+/// fix/1128-cn-pay P1-4: the pinned detail action is prominent unless the order's Pay button is on screen.
+private struct OrderLifecyclePinnedStyle: ViewModifier {
+    let prominent: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if prominent {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
     }
 }

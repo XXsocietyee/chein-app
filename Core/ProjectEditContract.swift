@@ -42,6 +42,8 @@ public enum ProjectEditContract {
         if let clubID = draft.clubID { payload["clubId"] = .number(Decimal(clubID)) }
         if draft.product == .freeExplore, let deadline = ProjectEditValidation.dateTime(draft.recruitDeadline, endOfDay: true) { payload["recruitDeadline"] = .string(deadline) }
         for key in topicCarryOver { if let value = draft.preserved[key] { payload[key] = value } }
+        // MP theme-cast payloadOf: stale cast clues are checked when sending, not only when the 角色 sheet closes.
+        if draft.preserved[ProjectEditCastClues.key] != nil { payload[ProjectEditCastClues.key] = ProjectEditCastClues.withoutStaleClues(draft) }
         for key in ["castConfig", "look"] {
             if let wired = try carriedJSONString(payload[key]) { payload[key] = wired } else { payload.removeValue(forKey: key) }
         }
@@ -59,16 +61,19 @@ public enum ProjectEditContract {
             // Unknown ("") is not sent: the server keeps its own value rather than receiving an invented 0.
             guard ticket.teamSize.isEmpty || Int(ticket.teamSize) != nil else { throw ProjectEditError.invalidDraft }
             let schedule = ticket.schedule(in: draft)
+            guard let startTime = ProjectEditValidation.dateTime(schedule.start),
+                  let endTime = ProjectEditValidation.dateTime(schedule.end, endOfDay: true) else { throw ProjectEditError.invalidDraft }
             var p: [String: ProjectEditJSON] = [
                 "name": .string(ticket.name), "price": .number(price), "mode": .number(Decimal(draft.product.rawValue)),
                 "totalStock": .number(Decimal(stock)),
-                "startTime": .string(ProjectEditValidation.dateTime(schedule.start)!),
-                "endTime": .string(ProjectEditValidation.dateTime(schedule.end, endOfDay: true)!)
+                "startTime": .string(startTime),
+                "endTime": .string(endTime)
             ]
             if let team = Int(ticket.teamSize) { p["teamSize"] = .number(Decimal(team)) }
             if !ticket.description.isEmpty { p["description"] = .string(ticket.description) }
             p.merge(try ProjectTicketMeetingPoint.wireFields(ticket)) { _, edited in edited }
             p.merge(try ticket.saleTimePayloads()) { _, edited in edited }
+            p.merge(try ticket.familyPayload()) { _, edited in edited }
             // Exact stored preference, including an untouched legacy value. The
             // server does not resolve date sync; start/end above already do so.
             if let sync = ticket.localMetadata["syncWithTheme"] { p["syncWithTheme"] = sync }

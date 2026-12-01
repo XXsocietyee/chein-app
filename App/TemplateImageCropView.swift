@@ -24,23 +24,24 @@ import SwiftUI
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text("template.imageCrop.title").font(.headline)
+            Text("template.imageCrop.title").font(.headline).accessibilityAddTraits(.isHeader)
             if let rect, let preview = try? TemplateImageCropRenderer.preview(draft.source, rect: rect) {
                 Image(uiImage: preview).resizable()
                     .aspectRatio(CGFloat(draft.source.width) / CGFloat(draft.source.height), contentMode: .fit)
                     .frame(maxHeight: 240)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("image.crop.preview")
-                Text("image.crop.horizontal").font(.subheadline).foregroundStyle(.secondary)
+                Text("image.crop.horizontal").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
                 Slider(value: $horizontal, in: 0...1).disabled(zoom == 1)
                     .accessibilityLabel("image.crop.horizontal")
                     .accessibilityIdentifier("template.imageCrop.horizontal")
-                Text("image.crop.vertical").font(.subheadline).foregroundStyle(.secondary)
+                Text("image.crop.vertical").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
                 Slider(value: $vertical, in: 0...1).disabled(zoom == 1)
                     .accessibilityLabel("image.crop.vertical")
                     .accessibilityIdentifier("template.imageCrop.vertical")
-                Text("image.crop.zoom").font(.subheadline).foregroundStyle(.secondary)
+                Text("image.crop.zoom").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
+                    .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                     .accessibilityIdentifier("template.imageCrop.zoom")
                 // One solid action (mini 选取); reset / use-original / cancel stay quiet.
                 Button { confirm(draft.id, rect) } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }

@@ -20,13 +20,15 @@ import SwiftUI
             }
             SocialGuideTemplateSection(reader: templateReader)
             Section {
-                SocialReadScreen(reader: reader, requestKey: "information-list", load: { try await reader.informationList() }) { decoded in
+                // mp-states r3 (MP infomation wxml:63): a failed docs read is 玩法文档加载失败 · 重试.
+                SocialReadScreen(reader: reader, requestKey: "information-list", failureTitle: "guideXcx.docsFailed", load: { try await reader.informationList() }) { decoded in
                     // PlayGuideInformationListPage keeps only usable rows; an all-unusable list is the empty phase.
                     let rows = decoded.filter(\.isUsable)
                     if rows.isEmpty {
                         ContentUnavailableView {
                             Label { Text("guideXcx.docsEmpty").accessibilityIdentifier("social.guide.docsEmpty") } icon: { Image(systemName: "tray") }
                         }
+                        .listRowBackground(Color.clear)
                     }
                     ForEach(rows) { row in
                         Button { openedDoc = row } label: {
@@ -79,12 +81,13 @@ import SwiftUI
             if id <= 0 {
                 ContentUnavailableView {
                     Label("mp.common.linkExpired", systemImage: "info.circle")
-                } actions: {
-                    Button("roamSub.w208.voucher.back") { dismiss() }.buttonStyle(.bordered)
-                }
+                } actions: { CYStateActions {
+                    Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                } }.listRowBackground(Color.clear)
             }
             else {
-                SocialReadScreen(reader: reader, requestKey: "information-\(id)", load: { try await reader.information(id: id) }) { row in
+                // mp-states r3 (MP scene-how-to-play-detail wxml:10): a failed read is 玩法说明加载失败 · 重试.
+                SocialReadScreen(reader: reader, requestKey: "information-\(id)", failureTitle: "guideXcx.detailFailed", load: { try await reader.information(id: id) }) { row in
                     // subpackageA/pages/infomationdetail: removed, mismatched, or blank documents never render as an article.
                     let page = InformationDetailPageModel(readCapabilityPresent: true, path: InformationDetailPageModel.contractPath,
                                                           requestedID: id, outcome: .article(row))
@@ -93,30 +96,48 @@ import SwiftUI
                         SocialInformationCover(id: article.id, title: article.title, created: page.createTimeDisplay)
                             .onAppear { articleTitle = article.title }
                         if let contents = article.contents, page.bodyKey == nil {
-                            SocialArticleContentView(contents: contents)
-                            // R7-PC-D3-2 (MP infomationdetail.js:116-125 rich-text keeps <img> and <a>): the text renderer stays
-                            // literal; the article's https images and links follow it as native blocks.
-                            let media = SocialArticleMediaBlocks.extract(contents)
-                            if !media.isEmpty {
-                                SocialArticleRichBlocksView(blocks: media)
-                                    .accessibilityIdentifier("social.article.media")
+                            // R9-PC-D3-1 (MP infomationdetail.js:116-125 rich-text keeps <img> and <a> in place): text, images
+                            // and links render in document order. Without media the whole body is one text block, as before.
+                            let segments = SocialArticleMediaBlocks.segments(contents)
+                            if segments.contains(where: \.isMedia) {
+                                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                                    switch segment {
+                                    case .html(let part):
+                                        if !SocialArticleContent(part).blocks.isEmpty { SocialArticleContentView(contents: part) }
+                                    case .media(let block):
+                                        SocialArticleRichBlocksView(blocks: [block])
+                                            .accessibilityIdentifier("social.article.media")
+                                    }
+                                }
+                            } else {
+                                SocialArticleContentView(contents: contents)
                             }
                         }
-                        else { ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text") }
+                        else { ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear) }
                     case .empty(.removed):
                         // R7-PC-D3-4 (MP infomationdetail.wxml:21-23): the removed state leads back to the list.
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.removed), systemImage: "doc")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("guideXcx.backToList") { dismiss() }.buttonStyle(.bordered)
-                        }
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                        } }
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .empty(.incompleteLink):
-                        ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.incompleteLink), systemImage: "link")
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                        // mp-states r3 (MP cy-empty kind="missing-param" 链接已失效 · cta 返回).
+                        ContentUnavailableView {
+                            Label(LocalizedStringKey(InformationDetailPageModel.Copy.incompleteLink), systemImage: "link")
+                        } actions: { CYStateActions {
+                            Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                        } }
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
-                        ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                        // k60-states #566: the unknown state leads back like the removed / missing-link states.
+                        ContentUnavailableView {
+                            Label(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
+                        } actions: { CYStateActions {
+                            Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                        } }
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .loading, .error, nil:
                         EmptyView()
                     }
@@ -196,6 +217,43 @@ private struct SocialInformationTitle: ViewModifier {
 /// R7-PC-D3-2: `<img src>` and `<a href>` from a CMS article, https only, capped. Text stays with `SocialArticleContent`.
 enum SocialArticleMediaBlocks {
     static let maximumBlocks = 24
+    /// R9-PC-D3-1: one article split at each kept https `<img>` / `<a>`, in document order.
+    enum Segment { case html(String), media(SocialArticleRichBlock)
+        var isMedia: Bool { if case .media = self { return true } else { return false } }
+    }
+    static func segments(_ html: String) -> [Segment] {
+        guard html.utf16.count <= 65_536 else { return [.html(html)] }
+        let pattern = #"<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>|<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return [.html(html)] }
+        let ns = html as NSString
+        var out: [Segment] = []
+        var cursor = 0
+        var kept = 0
+        for match in regex.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+            if kept >= maximumBlocks { break }
+            func group(_ index: Int) -> String? {
+                let range = match.range(at: index)
+                return range.location == NSNotFound ? nil : ns.substring(with: range)
+            }
+            let block: SocialArticleRichBlock?
+            if let src = group(1).flatMap(secureURL) {
+                block = .image(id: "img-\(kept)", url: src)
+            } else if let href = group(2).flatMap(secureURL) {
+                let label = (group(3) ?? "").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                block = .link(id: "a-\(kept)", title: label.isEmpty ? href : String(label.prefix(120)), url: href)
+            } else { block = nil }
+            guard let block else { continue }
+            if match.range.location > cursor {
+                out.append(.html(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))))
+            }
+            out.append(.media(block))
+            cursor = match.range.location + match.range.length
+            kept += 1
+        }
+        if cursor < ns.length { out.append(.html(ns.substring(from: cursor))) }
+        return out
+    }
     static func extract(_ html: String) -> [SocialArticleRichBlock] {
         guard html.utf16.count <= 65_536 else { return [] }
         let pattern = #"<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>|<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#

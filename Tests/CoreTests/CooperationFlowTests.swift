@@ -6,7 +6,7 @@ import FoundationNetworking
 
 final class CooperationFlowContractTests: XCTestCase {
     func testDistinctWireIDsAndScope() throws {
-        XCTAssertEqual(try CoopFlowMutation.withdraw(topicID: 9).body(), .object(["topicId": .id(9)]))
+        XCTAssertEqual(try CoopFlowMutation.withdraw(topicID: 9, clubID: 3).body(), .object(["topicId": .id(9), "clubId": .id(3)]))
         XCTAssertEqual(try CoopFlowMutation.confirm(registrationID: 3, scope: nil).body(), .object(["registrationId": .id(3)]))
         XCTAssertEqual(try CoopFlowMutation.confirm(registrationID: 3, scope: "MERCHANT").body()["scope"], .string("MERCHANT"))
         XCTAssertEqual(try CoopFlowMutation.reject(registrationID: 3, scope: "MERCHANT").body()["scope"], .string("MERCHANT"))
@@ -134,7 +134,7 @@ private final class CoopFlowFakeTransport: HTTPTransport {
         do { _ = try await c.confirm(review); XCTFail() } catch {}
         session = try CoopFlowSession(accountID: 1, epoch: 2, token: "new-fixture")
         let next = CoopFlowCoordinator(current: { session }, evidence: evidence, executor: executor, locks: CoopFlowFileLocks(url: url), enabled: true)
-        do { _ = try await next.prepare(.withdraw(topicID: 1)); XCTFail() } catch { XCTAssertEqual(error as? CoopFlowFailure, .ambiguous) }
+        do { _ = try await next.prepare(.withdraw(topicID: 1, clubID: 2)); XCTFail() } catch { XCTAssertEqual(error as? CoopFlowFailure, .ambiguous) }
         XCTAssertEqual(executor.calls, 1)
     }
     func testTokenReplacementWithoutEpochStillInvalidatesReview() async throws {

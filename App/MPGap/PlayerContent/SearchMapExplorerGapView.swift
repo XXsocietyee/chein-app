@@ -14,6 +14,7 @@ public struct SearchMapExplorerGapView: View {
 
     @State private var selectedPlace: SearchMapPlaceItem?
     @State private var showAllResultsSheet = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public var onSearch: () -> Void
     public var onOpenLocationSettings: () -> Void
@@ -93,20 +94,30 @@ public struct SearchMapExplorerGapView: View {
                         Label("searchMap.filters", systemImage: selectedCategoryID == nil
                               ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     }
+                    .accessibilityValue(Text(verbatim: categories.first(where: { $0.id == selectedCategoryID })?.name ?? ""))
                 }
             }
         }
         .safeAreaInset(edge: .top) {
             if locationDenied {
-                HStack {
+                let deniedLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+                deniedLayout {
                     Label("searchMap.locationDenied", systemImage: "location.slash")
                         .font(.footnote)
-                    Spacer()
-                    Button("searchMap.openSettings", action: onOpenLocationSettings)
-                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Spacer()
+                    }
+                    Button(action: onOpenLocationSettings) {
+                        Text("searchMap.openSettings")
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .font(.footnote)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
-                .padding(.vertical, 8)
+                .padding(.vertical, 2)
                 .background(.bar)
             }
         }

@@ -26,12 +26,47 @@ public struct TopicCastMemberDraft: Identifiable, Equatable, Sendable {
     public var name: String
     public var roleTitle: String
     public var voiceID: String?
+    /// MP `cast[].color`: one of the six contract colour literals (story-cast.js COLORS), nil = not chosen yet.
+    public var colorHex: String?
+    /// MP `cast[].clues` (你知道的): at most 6, each 1–40 characters, unlocked at the start or at a saved chapter.
+    public var clues: [TopicCastClueDraft]
+    /// MP `cast[].endingLines` (结局台词) by trust band; empty lines are left out on save.
+    public var endingLow: String
+    public var endingMid: String
+    public var endingHigh: String
+    /// MP `cast[].avatarUrl` (theme-cast.js `pickCastAvatar`): an `https://` upload result or a `media-asset:N` id; nil = no photo.
+    public var avatarURL: String?
+    /// MP `cast[].voice = {mode: 'record', url}` (theme-cast.js `toggleCastRecord`): the uploaded recording; nil = none.
+    /// Set only when `voiceID` is nil (a preset and a recording are one choice in the MP).
+    public var voiceRecordingURL: String?
 
-    public init(id: String, name: String, roleTitle: String, voiceID: String? = nil) {
+    public init(id: String, name: String, roleTitle: String, voiceID: String? = nil, colorHex: String? = nil,
+                clues: [TopicCastClueDraft] = [], endingLow: String = "", endingMid: String = "", endingHigh: String = "",
+                avatarURL: String? = nil, voiceRecordingURL: String? = nil) {
         self.id = id
         self.name = name
         self.roleTitle = roleTitle
         self.voiceID = voiceID
+        self.colorHex = colorHex
+        self.clues = clues
+        self.endingLow = endingLow
+        self.endingMid = endingMid
+        self.endingHigh = endingHigh
+        self.avatarURL = avatarURL
+        self.voiceRecordingURL = voiceRecordingURL
+    }
+}
+
+/// One MP cast clue: text + the chapter it unlocks at (`nil` = 开局就有). `chapterID` keeps the server value as sent.
+public struct TopicCastClueDraft: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var text: String
+    public var chapterID: ProjectEditJSON?
+
+    public init(id: UUID = UUID(), text: String, chapterID: ProjectEditJSON? = nil) {
+        self.id = id
+        self.text = text
+        self.chapterID = chapterID
     }
 }
 
@@ -63,13 +98,52 @@ public struct TeamApplicantItem: Identifiable, Decodable, Equatable, Sendable {
     public let nickname: String
     public let avatarURL: String?
     public let message: String?
+    /// MP team-applicant-rows `appliedAt` / `applyExpireTime` (sub line 持本场票 · N 分钟前申请 · X 后失效).
+    public var appliedAt: Date? = nil
+    public var applyExpireAt: Date? = nil
 
-    public init(id: Int, userID: Int, nickname: String, avatarURL: String? = nil, message: String? = nil) {
+    public init(id: Int, userID: Int, nickname: String, avatarURL: String? = nil, message: String? = nil,
+                appliedAt: Date? = nil, applyExpireAt: Date? = nil) {
         self.id = id
         self.userID = userID
         self.nickname = nickname
         self.avatarURL = avatarURL
         self.message = message
+        self.appliedAt = appliedAt
+        self.applyExpireAt = applyExpireAt
+    }
+
+    /// K60-B: `POST api/team/applications` rows are `{memberId, memberName, memberAvatar, applyMessage}` (the same row
+    /// `NearbyApplicant` reads; MP team detail shows name, avatar and message). The older `id / userID / nickname /
+    /// avatarURL / message` keys still decode. Ids may arrive as numbers or strings.
+    enum CodingKeys: String, CodingKey {
+        case id, userID, nickname, avatarURL, message, memberId, memberName, memberAvatar, applyMessage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let member = Self.flexibleInt(c, .memberId)
+        let legacy = Self.flexibleInt(c, .id)
+        guard let rowID = member ?? legacy, rowID > 0 else {
+            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "applicant memberId"))
+        }
+        id = rowID
+        userID = Self.flexibleInt(c, .userID) ?? rowID
+        let memberName = try? c.decodeIfPresent(String.self, forKey: .memberName)
+        let legacyName = try? c.decodeIfPresent(String.self, forKey: .nickname)
+        nickname = memberName ?? legacyName ?? ""
+        let memberAvatar = try? c.decodeIfPresent(String.self, forKey: .memberAvatar)
+        let legacyAvatar = try? c.decodeIfPresent(String.self, forKey: .avatarURL)
+        avatarURL = memberAvatar ?? legacyAvatar
+        let applyMessage = try? c.decodeIfPresent(String.self, forKey: .applyMessage)
+        let legacyMessage = try? c.decodeIfPresent(String.self, forKey: .message)
+        message = applyMessage ?? legacyMessage
+    }
+
+    private static func flexibleInt(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Int? {
+        if let number = try? c.decode(Int.self, forKey: key) { return number }
+        if let text = try? c.decode(String.self, forKey: key) { return Int(text) }
+        return nil
     }
 }
 
@@ -340,19 +414,26 @@ public enum AccountPublishMPContract {
         try bare(baseURL: baseURL, path: deregisterPrecheckPath, method: "POST", contentType: formContentType, token: token)
     }
 
-    public static func deregisterApplyRequest(baseURL: URL, requestID: String, smsCode: String? = nil, wxCode: String? = nil, token: String? = nil) throws -> URLRequest {
+    /// Exactly one proof: `smscode` (bound phone), `wxcode` (mini-program WeChat) or `identityToken`
+    /// (+ optional `authorizationCode`) from a fresh Sign in with Apple — the backend field names of
+    /// `ApiAccountDeregistrationController.apply`.
+    public static func deregisterApplyRequest(baseURL: URL, requestID: String, smsCode: String? = nil, wxCode: String? = nil,
+                                              appleProof: DeregistrationAppleProof? = nil, token: String? = nil) throws -> URLRequest {
         guard !requestID.isEmpty else { throw APIError.invalidRequest }
-        let sms = smsCode?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let wx = wxCode?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let field: (String, String)
-        if let sms, !sms.isEmpty, wx == nil || wx?.isEmpty == true {
-            field = ("smscode", sms)
-        } else if let wx, !wx.isEmpty, sms == nil || sms?.isEmpty == true {
-            field = ("wxcode", wx)
-        } else {
-            throw APIError.invalidRequest
+        let sms = smsCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let wx = wxCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let proofs = [!sms.isEmpty, !wx.isEmpty, appleProof != nil].filter { $0 }.count
+        guard proofs == 1 else { throw APIError.invalidRequest }
+        var fields: [(String, String)] = [("requestId", requestID)]
+        if !sms.isEmpty {
+            fields.append(("smscode", sms))
+        } else if !wx.isEmpty {
+            fields.append(("wxcode", wx))
+        } else if let appleProof {
+            fields.append(("identityToken", appleProof.identityToken))
+            if let code = appleProof.authorizationCode { fields.append(("authorizationCode", code)) }
         }
-        return try form(baseURL: baseURL, path: deregisterApplyPath, fields: [("requestId", requestID), field], token: token)
+        return try form(baseURL: baseURL, path: deregisterApplyPath, fields: fields, token: token)
     }
 
     public static func deregisterCancelRequest(baseURL: URL, token: String? = nil) throws -> URLRequest {
@@ -516,7 +597,7 @@ public enum AccountPublishMPContract {
         let method: String
         if object["verificationMethod"] == nil || object["verificationMethod"] is NSNull {
             method = "SMS"
-        } else if let raw = object["verificationMethod"] as? String, ["SMS", "WECHAT", "UNAVAILABLE"].contains(raw) {
+        } else if let raw = object["verificationMethod"] as? String, ["SMS", "WECHAT", "APPLE", "UNAVAILABLE"].contains(raw) {
             method = raw
         } else {
             method = "UNAVAILABLE"
@@ -536,6 +617,14 @@ public enum AccountPublishMPContract {
             return .blocked(blockers)
         }
         return nil
+    }
+
+    /// Server refusal text of a failed apply (`{"code":500,"msg":"Apple 身份校验失败"}`), nil for success or no text.
+    public static func deregisterApplyRefusal(from body: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let code = businessCode(body), code != 200 else { return nil }
+        let message = (root["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return message.isEmpty ? nil : message
     }
 
     public static func deregisterCancel(from body: Data) -> String? {

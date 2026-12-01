@@ -175,7 +175,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Time has elapsed. Refresh to check the server state."
+          "value": "Time's up. Refresh to see the latest status."
         }
       },
       "zh-Hans": {
@@ -385,7 +385,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在读取排行榜…"
+          "value": "正在加载排行榜…"
         }
       }
     }

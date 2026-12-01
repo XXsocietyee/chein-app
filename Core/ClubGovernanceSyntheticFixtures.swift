@@ -51,7 +51,9 @@ public enum ClubGovernanceFixtures {
         var draft = ClubGovernanceFormDraft(operation: mutation, scope: scope)
         // Every non-empty required value is synthetic. No real person or target is used.
         switch mutation {
-        case .hostApply: draft.text["leaderName"] = "Fixture host"; draft.text["phone"] = "SYNTHETIC"
+        case .hostApply:
+            // The MP blocks submit until an experience bucket is chosen (chengyinhub-xcx/pages/club/apply/index.js:240,392).
+            draft.text["leaderName"] = "Fixture host"; draft.text["phone"] = "SYNTHETIC"; draft.text["experience"] = "1-5场"
         case .saveCustomer: draft.text["remark"] = "Fixture note"
         case .createSeries, .updateSeries:
             draft = .init(operation: mutation, scope: scope, seed: value(.seriesDetail).object ?? [:]); draft.text["startDate"] = "2026-10-08"; draft.text["startTime"] = "09:00"; draft.text["defaultLeadMemberId"] = "704"
@@ -66,6 +68,7 @@ public enum ClubGovernanceFixtures {
         case .reportHours: draft.text["actualHours"] = "1.5"
         case .submitEvidence: draft.text["evidenceHash"] = String(repeating: "a", count: 64)
         case .dissolve: draft.flags["dissolveConfirmed"] = true; draft.flags["memberConsequencesConfirmed"] = true
+        case .endTopic: draft = .init(operation: mutation, scope: scope, seed: ["cancellationEpoch": .integer(0)])
         default: break
         }
         return try draft.command()
@@ -77,7 +80,7 @@ public enum ClubGovernanceFixtures {
         case .cancelOccurrence: return json(#"{"activityId":101,"refundStatus":"ACCEPTED_WITH_MANUAL_REVIEW"}"#)
         case .sendNotification, .retryNotification: return value(.notificationStatus)
         case .saveTopicSettings: return value(.topicSettings)
-        case .endTopic: return json(#"{"refundedOrders":1,"manualOrders":2,"failedSessions":["Fixture failed session"]}"#)
+        case .endTopic: return json(#"{"cancellationEpoch":"0","cancellationState":"PENDING","sessionTotal":2,"cancelledSessions":1,"refundedOrders":1,"manualOrders":2,"closedPendingOrders":0,"failedSessions":["Fixture failed session"]}"#)
         case .issueGroupCode: return json(#"{"qrcodeUrl":"https://example.com/synthetic.png","code":"SYNTHETIC-NONREDEEMABLE","ttlMs":60000}"#)
         default: return .null
         }

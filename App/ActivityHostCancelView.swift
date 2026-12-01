@@ -65,13 +65,13 @@ import SwiftUI
                 phase = .cancelled(msg)
                 return true
             case .rejected(let msg):
-                submitError = msg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? msg : "取消失败"
+                submitError = msg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? msg : appLocalized("i18nR3.cancelFailed", locale: .current)
                 return false
             }
         } catch is CancellationError {
             return false
         } catch {
-            submitError = "取消失败"
+            submitError = appLocalized("i18nR3.cancelFailed", locale: .current)
             return false
         }
     }
@@ -85,6 +85,11 @@ import SwiftUI
     @State private var showingSheet = false
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
+    /// Copy from `Localizable` (`activity.hostCancel.*`, k60-states #422), MP `scene-play-activity-detail` wording.
+    private func s(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+    }
+
     var body: some View {
         if !detail.isCancelled,
            ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: access.accountID) {
@@ -92,19 +97,18 @@ import SwiftUI
                 Button(role: .destructive) {
                     showingSheet = true
                 } label: {
-                    Label { Text(verbatim: c.t("取消活动并退款", "Cancel event & refund")) } icon: { Image(systemName: "xmark.octagon") }
+                    Label { Text(verbatim: s("activity.hostCancel.title")) } icon: { Image(systemName: "xmark.octagon") }
                 }
                 .disabled(!access.enabled)
                 .accessibilityIdentifier("activity.hostCancel.open")
-                .accessibilityLabel(Text(verbatim: c.t("取消活动并退款", "Cancel event & refund")))
+                .accessibilityLabel(Text(verbatim: s("activity.hostCancel.title")))
             } header: {
-                Text(c.t("主办管理", "Host management"))
+                Text(s("activity.hostCancel.header"))
             } footer: {
-                if PlayAreaPopupCopy.paymentsOpen {
-                    Text(c.t("取消后将给所有未核销的已付款玩家原路全额退款，活动同时下架。",
-                             "Cancelling issues a full refund to all unredeemed paid attendees and unlists the event."))
+                if ActivityHostCancelRefundGate.open {
+                    Text(s("activity.hostCancel.footerPaid"))
                 } else {
-                    Text(verbatim: "—")
+                    Text(s("activity.hostCancel.footerUnpaid"))
                 }
             }
             .cySheet(isPresented: $showingSheet) {
@@ -128,6 +132,11 @@ import SwiftUI
     @State private var confirming = false
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
+    /// Copy from `Localizable` (`activity.hostCancel.*`, k60-states #422), MP `scene-play-activity-detail` wording.
+    private func s(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+    }
+
     init(detail: ActivityDetail, access: any ActivityHostCancelAccess, onCompleted: @escaping () async -> Void) {
         self.detail = detail
         self.onCompleted = onCompleted
@@ -140,98 +149,93 @@ import SwiftUI
                 switch model.phase {
                 case .loading:
                     Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text(verbatim: c.t("正在核对已付款人数…", "Checking paid attendee count…"))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("activity.hostCancel.loading")
+                        CYSkeleton(variant: .formSection, label: "activity.hostCancel.loading")
+                            .accessibilityIdentifier("activity.hostCancel.loading")
+                            .listRowBackground(Color.clear)
                     }
                 case .blocked(let msg):
                     Section {
-                        let shown = msg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                            ? c.tr(msg!)
-                            : c.t("当前无法取消", "Cannot cancel right now")
-                        Label {
+                        let shown = msg.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : c.tr($0) }
+                            ?? s("activity.hostCancel.blockedFallback")
+                        // MP scene-play-activity-detail/index.wxml:124: cy-error 暂不能取消这场活动 · sub cancelError · 重新检查.
+                        ContentUnavailableView {
+                            Label {
+                                Text(verbatim: s("activity.hostCancel.blockedTitle"))
+                            } icon: { Image(systemName: "exclamationmark.triangle") }
+                        } description: {
                             Text(verbatim: shown)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        }
+                        } actions: { CYStateActions {
+                            Button {
+                                Task { await model.loadPreview() }
+                            } label: { Text(verbatim: s("activity.hostCancel.recheck")) }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("activity.hostCancel.recheck")
+                            .accessibilityLabel(Text(verbatim: s("activity.hostCancel.recheck")))
+                        } }
                         .accessibilityIdentifier("activity.hostCancel.blocked")
-
-                        Button {
-                            Task { await model.loadPreview() }
-                        } label: { Text(verbatim: c.t("重新检查", "Check again")) }
-                        .accessibilityIdentifier("activity.hostCancel.recheck")
-                        .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
                     }
                 case .unknownCount, .networkError:
                     Section {
                         ContentUnavailableView {
                             Label {
-                                Text(verbatim: c.t("无法确认已付款人数，请稍后再试",
-                                                   "Could not verify paid attendee count. Please try again later."))
+                                Text(verbatim: s("activity.hostCancel.countUnknownTitle"))
                             } icon: { Image(systemName: "exclamationmark.triangle") }
                         } description: {
-                            Text(verbatim: c.t("请检查网络后重新检查", "Check your connection and try again."))
-                        } actions: {
+                            Text(verbatim: s("activity.hostCancel.countUnknownDetail"))
+                        } actions: { CYStateActions {
                             Button {
                                 Task { await model.loadPreview() }
-                            } label: { Text(verbatim: c.t("重新检查", "Check again")) }
+                            } label: { Text(verbatim: s("activity.hostCancel.recheck")) }
                             .buttonStyle(.bordered)
-                            .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
-                        }
+                            .accessibilityLabel(Text(verbatim: s("activity.hostCancel.recheck")))
+                        } }
                         .accessibilityIdentifier("activity.hostCancel.error")
                     }
                 case .ready(let paidCount):
                     readyContent(paidCount: paidCount)
                 case .cancelled(let serverMsg):
                     Section {
-                        Label { Text(verbatim: c.t("活动已取消", "Event cancelled")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                        Label { Text(verbatim: s("activity.hostCancel.cancelledTitle")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
                             .font(.headline)
                         Text(verbatim: ActivityHostCancelRules.completionNotice(serverMessage: serverMsg).map { c.tr($0) }
-                                ?? c.t("已提交全额退款，到账时间以微信通知为准",
-                                       "Full refund submitted; arrival depends on payment provider notification"))
+                                ?? s("activity.hostCancel.cancelledNotice"))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("activity.hostCancel.notice")
 
                         Button {
                             Task { await onCompleted() }
-                        } label: { Text(verbatim: c.t("完成", "Done")) }
+                        } label: { Text(verbatim: s("action.done")) }
                         .accessibilityIdentifier("activity.hostCancel.done")
-                        .accessibilityLabel(Text(verbatim: c.t("完成", "Done")))
+                        .accessibilityLabel(Text(verbatim: s("action.done")))
                     }
                     .accessibilityIdentifier("activity.hostCancel.cancelled")
                 }
             }
             .listStyle(.insetGrouped)
-            .cyPageTitle(verbatim: c.t("取消活动并退款", "Cancel event & refund"))
+            .cyPageTitle(verbatim: s("activity.hostCancel.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(c.t("关闭", "Close")) {
+                    Button(s("action.close")) {
                         // After a successful cancel, closing is the acknowledgement: refresh the parent as "Done" does.
                         if case .cancelled = model.phase { Task { await onCompleted() } } else { dismiss() }
                     }
                         .disabled(model.busy)
                         .accessibilityIdentifier("activity.hostCancel.close")
-                        .accessibilityLabel(Text(verbatim: c.t("关闭", "Close")))
+                        .accessibilityLabel(Text(verbatim: s("action.close")))
                 }
             }
             .task { await model.loadPreview() }
-            .alert(Text(verbatim: PlayAreaPopupCopy.text("取消这场活动并退款?", "Cancel this event and refund?", locale: locale)),
-                   isPresented: Binding(get: { confirming && PlayAreaPopupCopy.paymentsOpen }, set: { if !$0 { confirming = false } })) {
+            .alert(Text(verbatim: s("activity.hostCancel.alertTitle")),
+                   isPresented: Binding(get: { confirming && ActivityHostCancelRefundGate.open }, set: { if !$0 { confirming = false } })) {
                 Button(role: .cancel) { confirming = false } label: {
-                    Text(verbatim: PlayAreaPopupCopy.text("再想想", "Not now", locale: locale))
+                    Text(verbatim: s("activity.hostCancel.alertKeep"))
                 }
                 Button(role: .destructive) {
                     confirming = false
                     Task { _ = await model.submit() }
                 } label: {
-                    Text(verbatim: PlayAreaPopupCopy.text("取消并退款", "Cancel and refund", locale: locale))
+                    Text(verbatim: s("activity.hostCancel.alertConfirm"))
                 }
                 .accessibilityIdentifier("activity.hostCancel.confirmDialog")
             } message: {
@@ -245,7 +249,7 @@ import SwiftUI
     private var confirmMessage: String {
         let count = model.paidPlayers.map(String.init) ?? "—"
         return PlayAreaPopupCopy.text(
-            "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
+            count == "—" ? "已付款人数未知，暂不能确认退款。" : "将给 \(count) 位已付款玩家全额退款，不可撤销。活动同时下架。",
             count == "—"
                 ? "The paid attendee count is unknown. A refund is not confirmed."
                 : "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.",
@@ -256,79 +260,96 @@ import SwiftUI
     private func readyContent(paidCount: Int) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: detail.summary.name.isEmpty ? c.t("未命名活动", "Untitled event") : detail.summary.name)
+                Text(verbatim: detail.summary.name.isEmpty ? s("activity.hostCancel.untitled") : detail.summary.name)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: PlayAreaPopupCopy.paymentsOpen
-                    ? c.tr("将给 \(paidCount) 位已付款玩家全额退款,不可撤销。活动同时下架。")
-                    : "—")
-                    .foregroundStyle(PlayAreaPopupCopy.paymentsOpen ? Color.red : Color.secondary)
+                Text(verbatim: ActivityHostCancelRefundGate.open
+                    ? c.tr("将给 \(paidCount) 位已付款玩家全额退款，不可撤销。活动同时下架。")
+                    : s("activity.hostCancel.summaryUnpaid"))
+                    .foregroundStyle(ActivityHostCancelRefundGate.open ? CYColor.dangerText : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityIdentifier("activity.hostCancel.summary")
 
-            if PlayAreaPopupCopy.paymentsOpen {
-                Label { Text(verbatim: c.t("已报名玩家将收到取消通知", "Registered attendees will be notified of the cancellation")) } icon: { Image(systemName: "bell.badge") }
-                Label { Text(verbatim: c.t("已支付订单将原路全额退回", "Paid orders will be refunded in full to the original payment method")) } icon: { Image(systemName: "arrow.uturn.backward.circle") }
-                Label { Text(verbatim: c.t("活动下架后不可恢复", "The event will be unlisted and cannot be restored")) } icon: { Image(systemName: "xmark.bin") }
+            if ActivityHostCancelRefundGate.open {
+                Label { Text(verbatim: s("activity.hostCancel.notifyAttendees")) } icon: { Image(systemName: "bell.badge") }
+                Label { Text(verbatim: s("activity.hostCancel.refundOriginal")) } icon: { Image(systemName: "arrow.uturn.backward.circle") }
+                Label { Text(verbatim: s("activity.hostCancel.unlistedFinal")) } icon: { Image(systemName: "xmark.bin") }
             } else {
-                Label { Text(verbatim: "—") } icon: { Image(systemName: "minus") }
+                Label { Text(verbatim: s("activity.hostCancel.notifyAttendees")) } icon: { Image(systemName: "bell.badge") }
                     .accessibilityIdentifier("activity.hostCancel.moneyClosed")
             }
         } header: {
-            Text(verbatim: c.t("操作影响", "Consequences"))
+            Text(verbatim: s("activity.hostCancel.consequencesHeader"))
         }
 
         Section {
             TextField(
-                c.t("填写取消原因（会展示给已报名用户）", "Enter cancellation reason (shown to registered attendees)"),
+                s("activity.hostCancel.reasonPlaceholder"),
                 text: $model.reason,
                 axis: .vertical
             )
             .lineLimit(2...5)
             .disabled(model.busy)
-            .accessibilityLabel(Text(verbatim: c.t("取消原因", "Cancellation reason")))
+            .accessibilityLabel(Text(verbatim: s("activity.hostCancel.reasonHeader")))
             .accessibilityIdentifier("activity.hostCancel.reason")
 
             if let err = model.submitError {
-                Label {
-                    Text(verbatim: c.tr(err)).fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.circle")
-                }
-                .foregroundStyle(.red)
+                // MP scene-play-activity-detail/index.wxml:128: cy-error 活动取消失败 · sub cancelError · 重试 (submitCancel → confirm again).
+                ContentUnavailableView {
+                    Label {
+                        Text(verbatim: s("activity.hostCancel.submitFailedTitle"))
+                    } icon: { Image(systemName: "exclamationmark.triangle") }
+                } description: {
+                    Text(verbatim: c.tr(err))
+                } actions: { CYStateActions {
+                    Button {
+                        guard ActivityHostCancelRefundGate.open else { return }
+                        confirming = true
+                    } label: { Text(verbatim: s("action.retry")) }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canSubmit || !ActivityHostCancelRefundGate.open)
+                    .accessibilityIdentifier("activity.hostCancel.retry")
+                    .accessibilityLabel(Text(verbatim: s("action.retry")))
+                } }
                 .accessibilityIdentifier("activity.hostCancel.submitError")
             }
         } header: {
-            Text(verbatim: c.t("取消原因", "Cancellation reason"))
+            Text(verbatim: s("activity.hostCancel.reasonHeader"))
         } footer: {
             // Validation sits in the section footer, as the system draws it.
             let trimmed = ActivityHostCancelRules.trimmedReason(model.reason)
             HStack(alignment: .firstTextBaseline) {
                 if trimmed.count > ActivityHostCancelRules.reasonLimit {
-                    Text(verbatim: c.t("取消原因不超过 100 字", "Cancellation reason cannot exceed 100 characters"))
-                        .foregroundStyle(.red)
+                    Text(verbatim: s("activity.hostCancel.reasonTooLong"))
+                        .foregroundStyle(CYColor.dangerText)
                 } else if trimmed.isEmpty {
-                    Text(verbatim: c.t("请填写取消原因", "Please enter a cancellation reason"))
+                    Text(verbatim: s("activity.hostCancel.reasonRequired"))
                 }
                 Spacer(minLength: 8)
                 Text(verbatim: "\(trimmed.count)/\(ActivityHostCancelRules.reasonLimit)")
-                    .monospacedDigit()
-                    .foregroundStyle(trimmed.count > ActivityHostCancelRules.reasonLimit ? Color.red : Color.secondary)
+                    .monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(trimmed.count)) \(Int(ActivityHostCancelRules.reasonLimit))"))
+                    .foregroundStyle(trimmed.count > ActivityHostCancelRules.reasonLimit ? CYColor.dangerText : Color.secondary)
             }
         }
 
         Section {
             Button(role: .destructive) {
-                guard PlayAreaPopupCopy.paymentsOpen else { return }
+                guard ActivityHostCancelRefundGate.open else { return }
                 confirming = true
             } label: {
-                Text(verbatim: c.t("确认取消并退款", "Confirm cancel & refund"))
+                Text(verbatim: s("activity.hostCancel.confirmButton"))
                     .frame(maxWidth: .infinity)
             }
-            .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
+            .disabled(!model.canSubmit || !ActivityHostCancelRefundGate.open)
             .accessibilityIdentifier("activity.hostCancel.confirm")
-            .accessibilityLabel(Text(verbatim: c.t("确认取消并退款", "Confirm cancel & refund")))
+            .accessibilityLabel(Text(verbatim: s("activity.hostCancel.confirmButton")))
         }
     }
+}
+
+/// Owner 2026-12-01 (v1 without IAP): the host's cancel-and-refund is a refund, not a purchase. It follows the Core
+/// host-cancel-refund switch (on for an installed host), not the payment switch that v1 closes.
+enum ActivityHostCancelRefundGate {
+    static var open: Bool { ReleaseMoneyWriteSwitch.hostCancelRefundEnabled }
 }

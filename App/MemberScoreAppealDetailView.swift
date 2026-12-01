@@ -13,7 +13,7 @@ import SwiftUI
         List {
             if let flow, let row = flow.detailRow {
                 Label {
-                    Text(verbatim: playerFactOrDash(row.title))
+                    Text(verbatim: playerFactOrDash(row.title)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(row.title)))
                 } icon: {
                     Image(systemName: row.kind == .appeal ? "text.bubble" : "flag")
                 }
@@ -21,7 +21,7 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                 Text(verbatim: sessionLine(row))
                     .font(.subheadline)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
                 if let value = flow.detail {
                     MemberScoreStatusChip(status: value.status)
@@ -31,27 +31,31 @@ import SwiftUI
                             .textSelection(.enabled)
                     }
                     LabeledContent {
-                        Text(verbatim: String(value.totalCenti))
-                            .font(.title2.bold())
-                            .monospacedDigit()
+                        Text(verbatim: OrientScoreFormat.centi(Int(value.totalCenti)))
+                            .cyText(.numericTitle)
                     } label: {
                         memberScoreText("score.detail.centi")
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if flow.busy {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("score.detail.loading", tableName: "MemberScoreAppealList"))
+                if flow.busy && flow.detail == nil {
+                    // mp-mine r3 (P42): the first detail read (status, note, score not on screen yet) is the row skeleton;
+                    // a pull-to-refresh over a loaded detail keeps the inline spinner (P10).
+                    CYSkeleton(variant: .row, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))
+                        .accessibilityIdentifier("score.detail.loading")
+                        .listRowBackground(Color.clear)
+                } else if flow.busy {
+                    ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if let failure = flow.failure {
-                    Label {
-                        memberScoreText("score.error.\(failure)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                    CYInlineError(
+                        text: memberScoreText("score.error.\(failure)"),
+                        retryTitle: "action.retry",
+                        retryIdentifier: "score.detail.retry"
+                    ) {
+                        load(readIntent())
                     }
-                    .foregroundStyle(.primary)
                 }
             } else {
                 ContentUnavailableView {

@@ -18,9 +18,13 @@ class ActivityReviewChecks(unittest.TestCase):
         self.assertEqual(view.count('ActivityReviewsSection(reviews: detail.reviews)'), 2)
         city = view.split('private func cityEventDetail(', 1)[1].split('private func cityEventCTA(', 1)[0]
         self.assertEqual(city.count('ActivityReviewsSection(reviews: detail.reviews)'), 1)
-        # In the city list the reviews ride in `more()`, which is mounted after the tickets section.
+        # mp-home r3 continue: the city list mounts the reviews right after 票种 (MP order), people before 票种.
         city_list = (ROOT / 'App/NativeR2/CityOrientation/CityOrientationEventDetailList.swift').read_text()
-        self.assertLess(city_list.index('Section("nativeR2.city.event.tickets")'), city_list.index('more()'))
+        self.assertIn('reviews: AnyView(ActivityReviewsSection(reviews: detail.reviews))', city)
+        self.assertLess(city_list.index('if let people { people }'), city_list.index('Section("nativeR2.city.event.tickets")'))
+        self.assertLess(city_list.index('Section("nativeR2.city.event.tickets")'), city_list.index('if let reviews { reviews }'))
+        self.assertLess(city_list.index('if let reviews { reviews }'), city_list.index('more()'))
+        self.assertNotIn('Map(initialPosition', city_list)
         self.assertLess(city.index('ActivityReviewsSection('), city.index('moreInfoSections(detail)'))
         view = view.replace(city, '')
         # U9-B: as in the mini-program, reviews follow the tickets on the first fold, before the "More info" toggle.
@@ -37,7 +41,8 @@ class ActivityReviewChecks(unittest.TestCase):
         self.assertIn('if generation == operation, profileIdentity == peopleProfile?.reader.identity,', view)
         self.assertIn('ContextualReviewComposer(target: .activity(id)', view)
         self.assertIn('Button { showsReview = true } label: {', view)
-        self.assertIn('CYListRow("context.review.title", trailing: .none)', view)
+        # R10-PC-C-N4 (native r2): the 写评价 row is a system Label (MP scene-play-activity-detail/index.wxml:138 opens the sheet).
+        self.assertIn('Label("context.review.title", systemImage: "square.and.pencil")', view)
 
     def test_bounded_preview_is_not_count_average_or_authority(self):
         model = self.read('Core/ActivityReviews.swift')
@@ -56,7 +61,9 @@ class ActivityReviewChecks(unittest.TestCase):
         for token in ['if !reviews.hasConfirmedNoReviews', 'if let average = reviews.averageRating',
                       'if let count = reviews.commentCount', 'if reviews.preview.isEmpty',
                       'Text("activity.reviews.previewUnavailable")', 'Text("activity.reviews.empty")',
-                      'Text(verbatim: contents)', 'Text(verbatim: name)', 'Text(verbatim: date)',
+                      'Text(verbatim: contents)', 'Text(verbatim: name)',
+                      # en-layout r3: the server date is re-rendered for English (Chinese and unparsable text unchanged).
+                      'Text(verbatim: LocaleDisplay.civil(date, locale: locale))',
                       'ForEach(Array(reviews.preview.enumerated()), id: \\.offset)',
                       '.textSelection(.enabled)', '.fixedSize(horizontal: false, vertical: true)']:
             self.assertIn(token, view)

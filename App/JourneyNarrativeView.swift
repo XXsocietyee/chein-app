@@ -1,17 +1,26 @@
 import SwiftUI
 
 @MainActor struct JourneyNarrativeView: View {
+    /// a11y-dt r3: the found-count ring grows with Dynamic Type (capped so the n / total column keeps room beside it).
+    @ScaledMetric(relativeTo: .title) private var progressRing: CGFloat = 88
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var model: JourneyNarrativeCoordinator
     var imageReader: (any RetainedPublicImageReading)? = nil
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var mediaScope = UUID()
     var onChanged: (() async -> Void)? = nil
+    /// MP play-topbar.js:131-134: reward rows name the stop from the page's nodes (`names[nodeId]`).
+    var nodeNames: [Int: String] = [:]
     var body: some View {
         List {
             CYCoverHeaderSection(LocalizedStringKey(model.query.titleKey), symbol: "book.closed.fill", seed: model.query.key)
-            if model.busy { CYSkeleton().accessibilityLabel(Text("journey.working")) }
-            if let issue = model.issue { Text(LocalizedStringKey(issue)).accessibilityIdentifier("journey.record.error") }
-            if !model.pending.isEmpty { Text("journey.record.unknown").accessibilityIdentifier("journey.record.pending") }
+            if model.busy { CYSkeleton(label: "journey.working").listRowBackground(Color.clear) }
+            if let issue = model.issue, model.document == nil, !model.busy {
+                failureState(issue)
+            } else if let issue = model.issue {
+                inlineIssue(LocalizedStringKey(issue), identifier: "journey.record.error", retry: Self.refreshable(issue))
+            }
+            if !model.pending.isEmpty { inlineIssue("journey.record.unknown", identifier: "journey.record.pending", retry: true) }
             if let receipt = model.receipt {
                 Section("journey.record.answer") { Text(verbatim: receipt.question); Text(verbatim: receipt.answer) }
             }
@@ -23,8 +32,6 @@ import SwiftUI
                 }
             }
             if let document = model.document { content(document) }
-            Button("journey.record.refresh") { Task { await model.load() } }.disabled(model.busy || !model.available)
-                .accessibilityIdentifier("journey.record.refresh")
         }.cyGroupedSurface()
         .navigationTitle(LocalizedStringKey(model.query.titleKey)).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .accessibilityIdentifier("journey.record." + model.query.key)
@@ -39,11 +46,65 @@ import SwiftUI
                     Text("journey.record.askImpact")
                     Button("journey.confirm") { Task { await model.confirm(review) } }.disabled(model.busy)
                         .accessibilityIdentifier("journey.record.confirm")
-                }.cyGroupedSurface().navigationTitle("journey.record.questions")
+                }.cyGroupedSurface().navigationTitle("journey.record.questions").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("journey.cancel") { model.cancelReview() }.disabled(model.busy) } }
             }.interactiveDismissDisabled(model.busy)
         }
         .cyDomainScreen(.player)
+    }
+    /// mp-states r3: issues that the server record can answer get their own 刷新记录 (MP cy-inline-error 确认重试).
+    static func refreshable(_ issue: String) -> Bool {
+        issue != "journey.record.disabled" && issue != "journey.record.unavailableAction"
+    }
+    /// mp-states r3: MP theme-backpack cy-inline-error 确认重试 when the record can't be read: one state with its own action
+    /// (no loose refresh row); turned off → one state with no action.
+    @ViewBuilder private func failureState(_ issue: String) -> some View {
+        if Self.refreshable(issue) {
+            ContentUnavailableView {
+                Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
+                    .accessibilityIdentifier("journey.record.error")
+            } description: {
+                Text(LocalizedStringKey(Self.failureKey(issue, query: model.query)))
+            } actions: { CYStateActions {
+                Button("action.retry") { Task { await model.load() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.available)
+                    .accessibilityIdentifier("journey.record.refresh")
+            } }
+            .listRowBackground(Color.clear)
+        } else {
+            ContentUnavailableView {
+                Label(LocalizedStringKey(issue), systemImage: "book.closed")
+                    .accessibilityIdentifier("journey.record.error")
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+    /// MP play-topbar.js:113, :130: a failed read of the case book / rewards says which record did not arrive.
+    static func failureKey(_ issue: String, query: JourneyNarrativeQuery) -> String {
+        guard issue == "journey.record.failed" else { return issue }
+        switch query {
+        case .casebook: return "journey.record.casebookFailed"
+        case .backpack: return "journey.record.backpackFailed"
+        default: return issue
+        }
+    }
+    /// MP play-topbar.js:135: 已领 / 待领取 (a claim time is set) / 完成后可领.
+    static func rewardStateKey(_ item: JourneyBackpackItem) -> String {
+        if item.status == "claimed" { return "journey.record.reward.claimed" }
+        return item.claimableAt != nil ? "journey.record.reward.claimable" : "journey.record.reward.afterFinish"
+    }
+    /// An action result that needs the server record again, with 刷新记录 beside its sentence.
+    @ViewBuilder private func inlineIssue(_ key: LocalizedStringKey, identifier: String, retry: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label { Text(key) } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText) }
+                .accessibilityIdentifier(identifier)
+            if retry {
+                Button("journey.record.refresh") { Task { await model.load() } }
+                    .buttonStyle(.bordered)
+                    .disabled(model.busy || !model.available)
+            }
+        }
     }
     @ViewBuilder private func content(_ document: JourneyNarrativeDocument) -> some View {
         switch document {
@@ -63,16 +124,23 @@ import SwiftUI
                         if let at = item.at { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date).cyText(.meta) }
                         LabeledContent("journey.hp", value: String(item.hpDelta)); LabeledContent("journey.luck", value: String(item.luckDelta))
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
-        case .backpack(let items):
+        case .backpack(let all):
+            // MP play-topbar.js:133: only stops with a reward whose status is not none are listed.
+            let items = all.filter { ($0.reward?.isEmpty == false) && $0.status != "none" }
             Text("journey.record.rewardAuthority").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             if items.isEmpty { Text("journey.record.empty") }
             ForEach(items) { item in
                 Section {
-                    LabeledContent("journey.record.node", value: String(item.id))
+                    if let name = nodeNames[item.id], !name.isEmpty {
+                        Text(verbatim: name).cyText(.bodyMedium)
+                    } else {
+                        LabeledContent("journey.record.node", value: String(item.id))
+                    }
                     if let reward = item.reward { Text(verbatim: reward) }
-                    Text(LocalizedStringKey("journey.record.reward." + item.status))
+                    Text(LocalizedStringKey(Self.rewardStateKey(item)))
                     if let at = item.claimableAt { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date) }
                 }.accessibilityIdentifier("journey.record.reward.\(item.id)")
             }
@@ -93,7 +161,7 @@ import SwiftUI
                         if let answer = question.answer { Text(verbatim: answer) }
                     } else {
                         Button("journey.record.ask") { model.prepare(question.id) }
-                            .buttonStyle(.cySecondary(fullWidth: false)).disabled(!model.canAsk || model.pending.contains(question.id)).accessibilityIdentifier("journey.record.ask." + question.id)
+                            .buttonStyle(.bordered).controlSize(.large).disabled(!model.canAsk || model.pending.contains(question.id)).accessibilityIdentifier("journey.record.ask." + question.id)
                     }
                 }
             }
@@ -101,12 +169,17 @@ import SwiftUI
         }
     }
     private func progress(found: Int, total: Int) -> some View {
-        HStack(spacing: CYSpacing.lg) {
+        // At accessibility sizes the count goes under the ring, so "12 / 20" keeps its size instead of shrinking.
+        let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
+        return layout {
             CYProgressRing(progress: total > 0 ? Double(found) / Double(total) : nil, lineWidth: 9) {
                 Text(verbatim: "\(found)").cyText(.dataXL).foregroundStyle(CYColor.textPrimary)
-            }.frame(width: 88, height: 88)
+                    .minimumScaleFactor(0.5).lineLimit(1).padding(.horizontal, CYSpacing.xs)
+            }.frame(width: min(progressRing, 132), height: min(progressRing, 132))
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: "\(found) / \(total)").cyText(.data2XL).foregroundStyle(CYColor.textPrimary)
+                Text(verbatim: "\(found) / \(total)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(found)) \(Int(total))")).cyText(.data2XL).foregroundStyle(CYColor.textPrimary)
                     .minimumScaleFactor(0.6).lineLimit(1)
                 Text("journey.record.discoveries").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             }

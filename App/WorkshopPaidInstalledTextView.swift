@@ -54,7 +54,7 @@ typealias WorkshopPaidInstalledTextControllerFactory = @MainActor (WorkshopPaidI
                 } else if controller.phase == .invalidated {
                     paidText(controller.issue == .disabled ? "notConfigured" : "sessionChanged")
                 } else if controller.phase == .loading {
-                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel(paidText("loading"))
+                    CYSkeleton(variant: .formSection, labelText: paidText("loading")).listRowBackground(Color.clear)
                 } else if let content = controller.content {
                     Section {
                         paidFact("version", content.version)
@@ -68,7 +68,7 @@ typealias WorkshopPaidInstalledTextControllerFactory = @MainActor (WorkshopPaidI
                             paidText("original").tag(false)
                             paidText("installed").tag(true)
                         } label: { paidText("comparison") }
-                            .pickerStyle(.segmented)
+                            .cyAdaptiveSegmented()
                         let fields = showsInstalled ? content.installedFields : content.sourceFields
                         ForEach(WorkshopPaidInstalledTextFields.names, id: \.self) { name in
                             if let value = fields[name] {

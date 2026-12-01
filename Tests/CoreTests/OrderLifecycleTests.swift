@@ -8,6 +8,27 @@ final class OrderLifecycleTests: XCTestCase {
     private func detail(_ extra: String) throws -> OrderLifecycleDetail {
         try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
     }
+    func testCancellationFeedbackShowsServerSentenceOnlyWithFactsLikeMP() throws {
+        func facts(_ raw: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data(raw.utf8))
+        }
+        let full = try facts(#"{"cancellationStatus":"CANCELLED","cashRefundStatus":"DISPATCH_PENDING","pointsRefundStatus":"NOT_NEEDED"}"#)
+        XCTAssertEqual(OrderCancellationFeedback.serverSentence(" 已取消，退款将原路退回 ", observation: full), "已取消，退款将原路退回")
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("  ", observation: full))
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("已取消", observation: try facts(#"{"cancellationStatus":"CANCELLED"}"#)))
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("已取消", observation: nil))
+    }
+    func testCancelRefundAmountIsTheServerQuoteAndOnlyWhenPositive() throws {
+        func decode(_ extra: String) throws -> OrderLifecycleDetail {
+            try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
+        }
+        let half = try decode("\"payableAmount\":100,\"cancelRefundAmount\":50")
+        XCTAssertEqual(half.payableAmount, 100); XCTAssertEqual(half.cancelRefundAmount, 50)
+        XCTAssertNil(try decode("\"payableAmount\":100,\"cancelRefundAmount\":0").cancelRefundAmount)
+        XCTAssertNil(try decode("\"payableAmount\":100").cancelRefundAmount)
+        // A malformed quote never breaks the order detail; it is simply not shown.
+        XCTAssertNil(try decode("\"payableAmount\":100,\"cancelRefundAmount\":\"50\"").cancelRefundAmount)
+    }
     func testOwnerFieldsRemainBoundToExactRegistration() throws {
         let d = try OrderLifecycleSyntheticFixtures.detail(OrderLifecycleSyntheticFixtures.paid)
         XCTAssertEqual(d.id, 9701); XCTAssertEqual(d.ownerID, 9801); XCTAssertEqual(d.ownerType, 2)
@@ -34,9 +55,22 @@ final class OrderLifecycleTests: XCTestCase {
             XCTAssertEqual(d.summary().state, .refunding)
         }
     }
-    func testManualRefundPrecedesAllPayoutStates() throws {
-        let d = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":1}"#)
-        XCTAssertEqual(d.summary().state, .manualRefund)
+    func testRefundedWinsOverManualCaseWhichPrecedesOtherPayoutStates() throws {
+        // MP order-status.js / list historyState: money already returned is terminal; a manual case cannot cover it.
+        let paidOut = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":1}"#)
+        XCTAssertEqual(paidOut.summary().state, .refunded)
+        let processing = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":2}"#)
+        XCTAssertEqual(processing.summary().state, .manualRefund)
+    }
+    func testDetailMatchesListForDateOnlyEndFreeOrderAndPass() throws {
+        let lastDay = try detail(#""registrationStatus":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-10-01"}"#)
+        XCTAssertEqual(lastDay.summary(now: try XCTUnwrap(OrderLifecycleTime.date("2026-10-01 18:00:00"))).state, .inProgress)
+        XCTAssertEqual(lastDay.summary(now: try XCTUnwrap(OrderLifecycleTime.date("2026-10-02 00:00:01"))).state, .completed)
+        let future = "\"cmsActivity\":{\"startDate\":\"2999-01-01 12:00:00\"}"
+        let free = try detail("\"registrationStatus\":2,\"payableAmount\":0,\"refundInfo\":{\"refundable\":false},\(future)")
+        XCTAssertEqual(free.summary().state, .notStarted)
+        let pass = try detail("\"registrationStatus\":2,\"purchaseKind\":2,\"payableAmount\":30,\"refundInfo\":{\"refundable\":false},\(future)")
+        XCTAssertEqual(pass.summary().state, .notStarted)
     }
     func testZeroAmountAndRejectedRefundFallBackToRegistration() throws {
         for refund in [#"{"payoutStatus":5,"refundAmount":0}"#, #"{"payoutStatus":5,"status":2,"refundAmount":20}"#] {
@@ -92,6 +126,17 @@ final class OrderLifecycleTests: XCTestCase {
         let unknown = try detail(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":0"#)
         XCTAssertFalse(OrderLifecycleCoordinator.isReviewable(.refund, detail: unknown))
     }
+    /// fix/1128-cn-pay P1-4: an unpaid order's detail actions never include the dead review-sheet payment;
+    /// cancel is first (the pinned slot), and a paid refundable order pins refund.
+    func testDetailActionsSkipReviewSheetPayment() throws {
+        let unpaid = try detail(#""registrationStatus":1,"paymentStatus":1,"verificationStatus":0"#)
+        XCTAssertTrue(OrderLifecycleCoordinator.isReviewable(.payment, detail: unpaid))
+        XCTAssertEqual(OrderLifecycleCoordinator.detailActions(detail: unpaid), [.cancel])
+        let paid = try detail(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":0,"refundInfo":{"refundable":true}"#)
+        XCTAssertEqual(OrderLifecycleCoordinator.detailActions(detail: paid), [.refund])
+        let closed = try detail(#""registrationStatus":1,"paymentStatus":2,"verificationStatus":0"#)
+        XCTAssertTrue(OrderLifecycleCoordinator.detailActions(detail: closed).isEmpty)
+    }
     func testCancelAndRefundRoutesAreDistinct() {
         XCTAssertEqual(OrderLifecycleAction.cancel.sourcePath, "api/registration/cancel")
         XCTAssertEqual(OrderLifecycleAction.refund.sourcePath, "api/registration/cancel-refund")
@@ -146,6 +191,28 @@ extension OrderLifecycleTests {
         XCTAssertNil(route.teamCreationSource)
         let noOwner = try detail(#""ownerType":2,"registrationStatus":2,"cmsActivity":{"name":"Activity","teamMode":2}"#)
         XCTAssertNil(noOwner.teamCreationSource)
+    }
+    func testReorderLinkOnlyAfterRefundOrCancelOfAnActivityOrder() throws {
+        let refunded = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"refundApplication":{"payoutStatus":1,"status":1}"#)
+        XCTAssertEqual(refunded.reorderActivityID, 91)
+        let cancelled = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":3"#)
+        XCTAssertEqual(cancelled.reorderActivityID, 91)
+        let refunding = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"refundApplication":{"payoutStatus":0,"status":0,"refundAmount":5}"#)
+        XCTAssertNil(refunding.reorderActivityID)
+        let paid = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2"#)
+        XCTAssertNil(paid.reorderActivityID)
+        let topic = try detail(#""ownerType":1,"ownerId":91,"registrationStatus":3"#)
+        XCTAssertNil(topic.reorderActivityID)
+    }
+    func testTeamStartedFollowsTheMiniProgramStartRule() throws {
+        let future = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Night","teamMode":2,"startDate":"2099-10-02 10:00:00"}"#)
+        XCTAssertTrue(future.teamOpen)
+        XCTAssertFalse(future.teamStarted(nowMilliseconds: 0))
+        XCTAssertTrue(future.teamStarted(nowMilliseconds: Int64.max))
+        let noStart = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Night","teamMode":2}"#)
+        XCTAssertTrue(noStart.teamStarted(nowMilliseconds: 0))
+        let closed = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":3,"cmsActivity":{"name":"Night","teamMode":2}"#)
+        XCTAssertFalse(closed.teamStarted(nowMilliseconds: 0))
     }
     func testUnknownTeamModeNeverGrantsEligibility() throws {
         let value = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Activity","teamMaxMembers":4}"#)

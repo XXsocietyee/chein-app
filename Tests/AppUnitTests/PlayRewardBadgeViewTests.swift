@@ -50,3 +50,29 @@ import SwiftUI
     func profileParticipants() async throws -> [ProfileParticipant] { throw APIError.invalidRequest }
     func profileParticipant(id: Int) async throws -> ProfileParticipant { throw APIError.invalidRequest }
 }
+
+/// parity g8: station-card numbers and lede (MP pages/play/index.js:6566-6578; utils/play-stage-pops.js:59-88).
+final class CityOrientationPlaceFactsTests: XCTestCase {
+    func testHoursCompactAndAllDayDropped() {
+        XCTAssertEqual(CityOrientationPlaceFacts.compactHours("9:00-18:00"), "9–18")
+        XCTAssertEqual(CityOrientationPlaceFacts.compactHours("09:30 至 21:00"), "09:30–21")
+        XCTAssertNil(CityOrientationPlaceFacts.compactHours("00:00–23:59"))
+        XCTAssertNil(CityOrientationPlaceFacts.compactHours("公共区域观察；以现场为准"))
+        XCTAssertTrue(CityOrientationPlaceFacts.isAllDay(" 00:00 ~ 23:59 "))
+    }
+
+    func testWalkMinutesAt80MetresUpToAnHour() {
+        XCTAssertEqual(CityOrientationPlaceFacts.walkMinutes(10), 1)
+        XCTAssertEqual(CityOrientationPlaceFacts.walkMinutes(161), 3)
+        XCTAssertEqual(CityOrientationPlaceFacts.walkMinutes(4800), 60)
+        XCTAssertNil(CityOrientationPlaceFacts.walkMinutes(4801))
+        XCTAssertNil(CityOrientationPlaceFacts.walkMinutes(nil))
+    }
+
+    func testLedeIsFirstSentenceCutOnlyWhenLong() {
+        XCTAssertEqual(CityOrientationPlaceFacts.lede("城门在此。后面还有。"), "城门在此。")
+        let long = String(repeating: "长", count: 45)
+        XCTAssertEqual(CityOrientationPlaceFacts.lede(long), String(repeating: "长", count: 38) + "…")
+        XCTAssertNil(CityOrientationPlaceFacts.lede(""))
+    }
+}

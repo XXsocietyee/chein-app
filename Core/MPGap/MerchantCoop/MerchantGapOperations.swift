@@ -114,11 +114,12 @@ public struct MerchantGapOperationsClient {
 
     public func manualAftercareCase(id: Int, token: String) async throws -> MerchantManualAftercareCase {
         guard id > 0 else { throw APIError.invalidRequest }
-        return try await MPGapHTTP.getJSON(
+        // ApiMerchantAftercareController.java:50 is POST-only with `@RequestParam manualCaseId` (MP detail/index.js:109).
+        return try await MPGapHTTP.postForm(
             configuration: configuration,
             transport: transport,
             path: "api/merchant/aftercare/manual-case-detail",
-            queryItems: [URLQueryItem(name: "manualCaseId", value: String(id))],
+            fields: ["manualCaseId": String(id)],
             token: token
         )
     }
@@ -186,11 +187,12 @@ public struct MerchantGapOperationsClient {
     public func createDeposit(inviteID: Int, token: String, allowsMoneyWrite: Bool) async throws -> Bool {
         guard allowsMoneyWrite else { return false }
         guard inviteID > 0 else { throw APIError.invalidRequest }
-        try await MPGapHTTP.postFormAction(
+        // ApiCoopController takes `@RequestBody Map`; a form body is rejected (415). MP posts JSON `{inviteId}`.
+        try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/create/app",
-            fields: ["inviteId": String(inviteID)],
+            body: ["inviteId": inviteID],
             token: token
         )
         return true
@@ -200,11 +202,12 @@ public struct MerchantGapOperationsClient {
     public func retryDepositRefund(inviteID: Int, token: String, allowsMoneyWrite: Bool) async throws -> Bool {
         guard allowsMoneyWrite else { return false }
         guard inviteID > 0 else { throw APIError.invalidRequest }
-        try await MPGapHTTP.postFormAction(
+        // ApiCoopController takes `@RequestBody Map`; a form body is rejected (415). MP posts JSON `{inviteId}`.
+        try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/refund/retry",
-            fields: ["inviteId": String(inviteID)],
+            body: ["inviteId": inviteID],
             token: token
         )
         return true

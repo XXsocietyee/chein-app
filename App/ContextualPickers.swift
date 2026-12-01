@@ -14,9 +14,27 @@ import SwiftUI
     @State private var generation = 0
     var body: some View {
         List {
-            if busy { ProgressView("topic.loading") }
-            if failed { Button("action.retry") { Task { await load(reset: rows.rows.isEmpty) } } }
-            if !busy, !failed, rows.rows.isEmpty { Text("context.picker.empty") }
+            // k60-states #476 (P42): first load is a skeleton row; load-more keeps the in-place spinner.
+            if busy, rows.rows.isEmpty {
+                CYSkeleton(variant: .row, label: "topic.loading").listRowBackground(Color.clear)
+            } else if busy { ProgressView("topic.loading") }
+            // mp-states r3 (MP subpackageB/pages/im/chat/index.wxml:231-232): 路线没有加载 · 重试 / 没有找到路线 · 换个关键词试试.
+            if failed, rows.rows.isEmpty {
+                ContentUnavailableView {
+                    Label("context.route.failed", systemImage: "map")
+                } actions: { CYStateActions {
+                    Button("action.retry") { Task { await load(reset: true) } }.buttonStyle(.bordered)
+                } }
+                .accessibilityIdentifier("context.route.failed").listRowBackground(Color.clear)
+            } else if failed { Button("action.retry") { Task { await load(reset: false) } } }
+            if !busy, !failed, loadedScope != nil, rows.rows.isEmpty {
+                ContentUnavailableView {
+                    Label("context.route.empty", systemImage: "magnifyingglass")
+                } description: {
+                    Text("context.route.empty.hint")
+                }
+                .accessibilityIdentifier("context.route.empty").listRowBackground(Color.clear)
+            }
             ForEach(rows.rows) { row in
                 Button {
                     guard loadedScope == reader.scope, !busy else { return }
@@ -69,9 +87,21 @@ import SwiftUI
     }
     var body: some View {
         List {
-            if busy { ProgressView("topic.loading") }
-            if failed { Button("action.retry") { Task { await load() } } }
-            if loaded, categories.isEmpty { Text("context.picker.empty") }
+            // k60-states #476 (P42/P41): skeleton while loading; failure and empty use the same
+            // ContentUnavailableView pattern as the route picker above.
+            if busy { CYSkeleton(variant: .row, label: "context.preferences.loading").listRowBackground(Color.clear) }
+            if failed {
+                ContentUnavailableView {
+                    Label("context.preferences.failed", systemImage: "tag")
+                } actions: { CYStateActions {
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                } }
+                .accessibilityIdentifier("context.preferences.failed").listRowBackground(Color.clear)
+            }
+            if loaded, categories.isEmpty {
+                ContentUnavailableView("context.picker.empty", systemImage: "tag")
+                    .accessibilityIdentifier("context.preferences.empty").listRowBackground(Color.clear)
+            }
             ForEach(categories) { category in
                 Button {
                     if selection.contains(category.id) { selection.removeAll { $0 == category.id } }

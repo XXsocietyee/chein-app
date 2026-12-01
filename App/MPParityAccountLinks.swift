@@ -7,9 +7,21 @@ import SwiftUI
     @Environment(\.mpParity) private var bindings
     @EnvironmentObject private var session: AppSession
     @State private var showsRedeem = false
+    /// mp-mine r3: MP 项目 order puts 视频悬赏 before 我的资产; the app-only host-tip rows come after it.
+    enum Part { case all, bounty, extras }
+    var part: Part = .all
+    static var showsHostTips: Bool { ReleaseMoneyWriteSwitch.paymentEnabled && ReleaseMoneyWriteSwitch.payoutEnabled }
 
     var body: some View {
+        if part != .bounty { extrasSection }
+        if part != .extras { bountySection }
+    }
+
+    @ViewBuilder private var extrasSection: some View {
         Section {
+            // Owner 2026-12-01 (v1 without IAP): tipping is an in-app payment (and a payout for the host); both rows
+            // are built only while payment is on.
+            if Self.showsHostTips {
             NavigationLink { HostTipConfigScreen(session: session) } label: {
                 CYListRow("hostTip.entry.config", trailing: .none) { CYRowIcon(systemImage: "heart") }
             }
@@ -18,6 +30,7 @@ import SwiftUI
                 CYListRow("hostTip.entry.player", trailing: .none) { CYRowIcon(systemImage: "heart.text.square") }
             }
             .accessibilityIdentifier("account.hostTip.player")
+            }
             Button { showsRedeem = true } label: {
                 CYListRow("channelRedeem.entry", trailing: .none) { CYRowIcon(systemImage: "ticket") }
             }
@@ -27,9 +40,12 @@ import SwiftUI
             }
             .accessibilityIdentifier("account.contentLanding")
         } header: {
-            Text("hostTip.section")
+            if Self.showsHostTips { Text("hostTip.section") }
         }
         .cySheet(isPresented: $showsRedeem) { ChannelRedeemSheet(session: session) }
+    }
+
+    @ViewBuilder private var bountySection: some View {
         // 通行证与礼品 lives under 资产 (`MPPassAssetsLink`), as in the mini-program profile.
         if bindings.journeyPromo != nil || bindings.videoBounty != nil {
             Section {

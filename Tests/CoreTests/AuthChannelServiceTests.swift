@@ -52,6 +52,38 @@ final class AuthChannelServiceTests: XCTestCase {
         XCTAssertEqual(transport.requests[3].value(forHTTPHeaderField: "Authorization"), "synthetic-token")
         XCTAssertNil(transport.requests[3].httpBody)
     }
+    /// P2-5: the first Apple authorization's given/family name reach `/api/login/apple` so a new account is not 城瘾用户.
+    func testAppleLoginForwardsFirstAuthorizationNameParts() async throws {
+        let transport = AuthChannelFixtureTransport([(success, 200), (success, 200)])
+        let service = try service(transport)
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: " 三 ", familyName: "张")
+        _ = try await service.loginWithApple(identityToken: "synthetic.apple.token", givenName: "  ", familyName: nil)
+        let named = String(data: transport.requests[0].httpBody!, encoding: .utf8)!
+        XCTAssertTrue(named.contains("name=\"givenName\"\r\n\r\n三\r\n"))
+        XCTAssertTrue(named.contains("name=\"familyName\"\r\n\r\n张\r\n"))
+        XCTAssertTrue(named.contains("name=\"identityToken\"\r\n\r\nsynthetic.apple.token\r\n"))
+        let unnamed = String(data: transport.requests[1].httpBody!, encoding: .utf8)!
+        XCTAssertFalse(unnamed.contains("givenName"))
+        XCTAssertFalse(unnamed.contains("familyName"))
+        XCTAssertEqual(AuthChannelService.appleNamePart(String(repeating: "A", count: 40))?.count, 30)
+        XCTAssertNil(AuthChannelService.appleNamePart("\u{0}"))
+    }
+    /// US launch: +1 SMS keeps the E.164 plus in the multipart body. China stays the bare 11 digits.
+    func testUnitedStatesSMSKeepsTheE164Plus() async throws {
+        XCTAssertEqual(try AuthChannelInput.phone("+14155550132"), "+14155550132")
+        XCTAssertEqual(try AuthChannelInput.phone("13800138000"), "13800138000")
+        XCTAssertThrowsError(try AuthChannelInput.phone("+11155550132")) { error in
+            XCTAssertEqual(error as? AuthChannelError, .invalidPhone)
+        }
+        let transport = AuthChannelFixtureTransport([(#"{"code":200}"#, 200), (success, 200)])
+        let service = try service(transport)
+        try await service.sendSMSCode(phone: "+14155550132")
+        _ = try await service.loginWithPhone(phone: "+14155550132", code: "123456")
+        let sms = String(data: transport.requests[0].httpBody!, encoding: .utf8)!
+        let login = String(data: transport.requests[1].httpBody!, encoding: .utf8)!
+        XCTAssertTrue(sms.contains("name=\"phone\"\r\n\r\n+14155550132\r\n"), sms)
+        XCTAssertTrue(login.contains("name=\"phone\"\r\n\r\n+14155550132\r\n"), login)
+    }
     func testInvalidPhoneAndCodeNeverDispatch() async throws {
         let transport = AuthChannelFixtureTransport([]), service = try service(transport)
         for phone in ["", "20000000000", "1000000000", "100000000000", "+8610000000000", "１0000000000", "1000000000x", "1000\n000000"] {
@@ -83,6 +115,18 @@ final class AuthChannelServiceTests: XCTestCase {
             XCTAssertEqual(transport.requests.count, 1)
         }
     }
+    func testPhoneLoginWrongOrExpiredCodeIsTypedButOtherBusinessErrorsStayGeneric() async throws {
+        let rejected = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
+        do { _ = try await service(rejected).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? AuthChannelError, .codeRejected) }
+        let frozen = AuthChannelFixtureTransport([(#"{"code":500,"msg":"账号已被冻结"}"#, 200)])
+        do { _ = try await service(frozen).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        let sms = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
+        do { try await service(sms).sendSMSCode(phone: "10000000000"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        XCTAssertEqual(AuthChannelIssue.codeRejected.localizationKey, "auth.channels.codeRejected")
+    }
     func testHTTPAndBusinessRateLimitsNeverRetry() async throws {
         for response in [("{}", 429), (#"{"code":429,"msg":"arbitrary private details"}"#, 200)] {
             let transport = AuthChannelFixtureTransport([response])
@@ -90,6 +134,22 @@ final class AuthChannelServiceTests: XCTestCase {
             catch { XCTAssertEqual(error as? AuthChannelError, .rateLimited) }
             XCTAssertEqual(transport.requests.count, 1)
         }
+    }
+    /// P1-16: SmsVerificationService answers code 500 with a typed errorCode; each maps to its own message.
+    func testBackendSMSErrorCodesMapToTypedFailures() async throws {
+        let cases: [(String, AuthChannelError)] = [("SMS_RATE_LIMITED", .rateLimited), ("SMS_DAILY_LIMIT", .smsDailyLimit),
+                                                   ("SMS_INTL_NOT_CONFIGURED", .smsRegionUnavailable)]
+        for (code, expected) in cases {
+            let body = #"{"code":500,"msg":"private","errorCode":""# + code + #""}"#
+            let transport = AuthChannelFixtureTransport([(body, 200)])
+            do { try await service(transport).sendSMSCode(phone: "10000000000"); XCTFail("Must fail") }
+            catch { XCTAssertEqual(error as? AuthChannelError, expected) }
+            XCTAssertEqual(transport.requests.count, 1)
+        }
+        XCTAssertNil(AuthChannelError.sms(errorCode: "OTHER"))
+        XCTAssertNil(AuthChannelError.sms(errorCode: nil))
+        XCTAssertEqual(AuthChannelIssue.smsDailyLimit.localizationKey, "auth.channels.smsDailyLimit")
+        XCTAssertEqual(AuthChannelIssue.smsRegionUnavailable.localizationKey, "auth.channels.smsRegionUnavailable")
     }
     func testBusinessAndHTTPFailuresKeepStructuredCodesWithoutRawMessage() async throws {
         for (response, expected) in [((#"{"code":500,"msg":"private server internals"}"#, 200), APIError.businessCode(500)),

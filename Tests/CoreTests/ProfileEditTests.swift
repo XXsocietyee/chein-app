@@ -10,6 +10,15 @@ final class ProfileEditTests: XCTestCase {
         object.merge(changes) { _, new in new }
         return try JSONDecoder().decode(ProfileEditSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
     }
+    /// MP gerenziliao.js:701 omits `name` when unchanged; the backend re-checks nickname uniqueness whenever it is sent.
+    func testUnchangedNicknameIsNotSent() throws {
+        let source = try snapshot()
+        let payload = try ProfileEditPayload(draft: .init(name: "Trail Friend", introduction: " New bio "), preserving: source)
+        XCTAssertFalse(payload.sendsName)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: String])
+        XCTAssertNil(json["name"]); XCTAssertEqual(json["introduction"], "New bio")
+        XCTAssertNil(json["caseIntroducton"])
+    }
     func testPayloadTrimsOnlyEditedFieldsAndPreservesReplacementValues() throws {
         let source = try snapshot()
         let payload = try ProfileEditPayload(draft: .init(name: " New Name\n", introduction: " New bio "), preserving: source)

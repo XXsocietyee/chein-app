@@ -19,6 +19,14 @@ import SwiftUI
     /// Bump from the owning screen's pull-to-refresh to reload identity and growth together.
     var refreshToken: Int = 0
     var avatarAccess: MemberIdentityAvatarAccess? = nil
+    /// mp-mine r3: hands the ready `/api/user/info` snapshot to the 关于 tab (MP reads one userInfo for both). Nil = not needed.
+    var onSnapshot: ((MemberIdentitySnapshot?) -> Void)? = nil
+    /// mp-mine r3 (14:13 visual check): false keeps 积分 and 连续打卡 out of the card; the 我的 page shows them on 成就.
+    var showsMetrics = true
+    /// MP cy-profile `pc-actions` (self): 开始探索 (goRoam) beside 票夹, same size; native look P22: 开始探索 filled, 票夹 bordered. Nil keeps the single 票夹.
+    var onStartExplore: (() -> Void)? = nil
+    /// The ··· menu after the two primary buttons. Nil hides it.
+    var moreMenu: AnyView? = nil
     @State private var readOwner = MemberIdentityCardReadOwner()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -49,66 +57,81 @@ import SwiftUI
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 16))) {
                 avatarControl
                 VStack(alignment: .leading, spacing: 4) {
-                    name.font(.title2.weight(.semibold)).foregroundStyle(.primary)
+                    name.font(.title2.bold()).foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("member.card.name")
                     if let home = contractHome, !home.greeting.isEmpty {
                         Text(verbatim: home.greeting)
                             .font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("member.card.greeting")
-                            .accessibilityValue(Text(verbatim: "\(home.role) userType:\(home.userType.map(String.init) ?? "") clubLeader:\(home.isClubLeader)"))
                     }
                     HStack(spacing: 6) {
                         // MP profile index.wxml:65-68: member level badge art for levelId 2…5.
                         if let badge = AccountPublishLevelBadge.image(levelID: snapshot?.levelID) {
                             badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
                         }
-                        Text(verbatim: levelText).monospacedDigit()
-                            .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
-                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                        // G8 mine-settings: MP index.wxml:69 shows `Lv.N 城市探索者` only when growthLevel > 0.
+                        if let knownLevel, knownLevel > 0 {
+                            Text(verbatim: levelText).monospacedDigit()
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
+                            Text("member.card.levelTitle", tableName: "MemberProfile")
+                        }
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("member.card.level")
-                    Label { city } icon: { Image(systemName: "location").accessibilityHidden(true) }
-                        .accessibilityIdentifier("member.card.city")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // MP profile index.wxml:74: the city row shows only when cityName is set (never "—").
+                    if let cityName {
+                        Label { Text(verbatim: cityName) } icon: { Image(systemName: "location").accessibilityHidden(true) }
+                            .accessibilityIdentifier("member.card.city")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
+                // 23:20 sweep: the ··· menu sits on the identity row (card top-trailing), so [开始探索][票夹]
+                // stay two equal buttons whether the row fits or stacks.
+                moreButton
             }
             .padding(.vertical, 4)
+            .modifier(MemberCardSeparatorEdge())
             // xrefs-1 Adopt 6: the streak gets its own row under the name (native r2: a plain LabeledContent row).
-            if let streakDays {
+            // G8 mine-settings: MP index.wxml:75 reads 连续探索：N天 (member.card.streak + member.card.days).
+            if showsMetrics, let streakDays {
                 LabeledContent {
-                    Text(verbatim: "\(streakDays)").monospacedDigit()
+                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
                 } label: {
-                    Label { Text("profile.selfGrowth.streak") } icon: { Image(systemName: "flame") }
+                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
                 }
                 .accessibilityIdentifier("member.card.streak")
+                .modifier(MemberCardSeparatorEdge())
             }
             // 我的资产 (design hand-off r1 PL-30, owner Q-B; P 210:8603): 积分 first and large, as a plain number with no tile.
             // 积分 is the only currency. The ¥ 账户余额 column appears only when this account holds real money (the server
             // sent a balance). Unknown 积分 reads "—", never 0.
-            assets
+            // MP cy-profile shows the metrics only when `profileMetricState === 'ready'`: an unknown 积分 hides the
+            // block instead of reading "Points —" (18:15 sweep, e4-member).
+            if showsMetrics, points != nil || balanceDisplay != nil { assets.modifier(MemberCardSeparatorEdge()) }
             // The three counters (好友 / 关注 / 粉丝) as one row of plain columns.
-            HStack(spacing: 0) {
-                statCell(snapshot?.friendCountText, id: "friends", key: "member.card.friends")
-                Divider()
-                statCell(snapshot?.followCountText, id: "following", key: "member.card.following")
-                Divider()
-                statCell(snapshot?.fansCountText, id: "fans", key: "member.card.fans")
-            }
-            // Mini-program member header: one full-width 票夹 button under the counters.
-            if let onOpenTickets {
-                Button(action: onOpenTickets) {
-                    Label { Text("member.card.tickets", tableName: "MemberProfile") } icon: { Image(systemName: "ticket") }
-                        .frame(maxWidth: .infinity)
+            // mp-mine r3 (MP cy-profile wxml:109, 1121 N5): one's own page hides the row while all three are a known 0.
+            if showsCounters {
+                HStack(spacing: 0) {
+                    statCell(snapshot?.friendCountText, id: "friends", key: "member.card.friends")
+                    Divider()
+                    statCell(snapshot?.followCountText, id: "following", key: "member.card.following")
+                    Divider()
+                    statCell(snapshot?.fansCountText, id: "fans", key: "member.card.fans")
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .pageTemplateControl(label: Text("member.card.tickets", tableName: "MemberProfile"), traits: .isButton)
-                .accessibilityIdentifier("member.card.tickets")
+                .modifier(MemberCardSeparatorEdge())
+            }
+            // MP cy-profile `pc-actions`: [开始探索] [票夹] (same size; P22 filled + bordered) [···] under the counters.
+            if let onOpenTickets, onStartExplore != nil {
+                actionRow(onOpenTickets)
+            } else if let onOpenTickets {
+                // Mini-program member header: one full-width 票夹 button under the counters, drawn like the
+                // paired one (glyph + centred label) so the glyph does not drop out (e4-member, 01:10 sweep).
+                ticketsButton(onOpenTickets, fixedLabel: false)
             }
             identityState
         }
@@ -116,10 +139,91 @@ import SwiftUI
         .task(id: TaskKey(scope: reader.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
         .onDisappear { readOwner.disappear() }
         .onChange(of: scenePhase) { _, value in readOwner.scene(active: value == .active) }
+        .onChange(of: phase, initial: true) { _, _ in onSnapshot?(snapshot) }
     }
     private struct TaskKey: Equatable { let scope: UUID; let refresh: Int; let active: Bool }
 
     private var snapshot: MemberIdentitySnapshot? { if case .ready(let value) = phase { return value }; return nil }
+
+    /// MP `pc-actions`: two equal buttons, 开始探索 filled and 票夹 bordered (P22) (the ··· menu is on the identity row). One-line labels; when
+    /// the row does not fit (English "Start exploring" at 375 pt, accessibility sizes) both buttons stack, each
+    /// full width, so the two rows always match.
+    private func actionRow(_ onOpenTickets: @escaping () -> Void) -> some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                stackedActions(onOpenTickets)
+            } else {
+                // The row's labels are fixed to their one-line width, so ViewThatFits sees the real need and
+                // stacks instead of truncating ("Star…", "Tick…" in the 18:15 en sweep).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        startExploreButton(fixedLabel: true)
+                        ticketsButton(onOpenTickets, fixedLabel: true, secondary: true)
+                    }
+                    stackedActions(onOpenTickets)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+    private func stackedActions(_ onOpenTickets: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            startExploreButton(fixedLabel: false)
+            ticketsButton(onOpenTickets, fixedLabel: false, secondary: true)
+        }
+    }
+    /// MP `pc-primary` 开始探索 is a text-only button (no icon), unlike 票夹.
+    @ViewBuilder
+    private func startExploreButton(fixedLabel: Bool) -> some View {
+        if let onStartExplore {
+            Button(action: onStartExplore) {
+                Text("member.card.startExplore")
+                    .lineLimit(fixedLabel ? 1 : 2)
+                    .fixedSize(horizontal: fixedLabel, vertical: false)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .accessibilityIdentifier("member.card.startExplore")
+        }
+    }
+    /// `secondary`: beside 开始探索 the pair reads primary filled + secondary bordered (P22, ADA d2-me); alone it stays
+    /// the one prominent action.
+    private func ticketsButton(_ onOpenTickets: @escaping () -> Void, fixedLabel: Bool, secondary: Bool = false) -> some View {
+        Button(action: onOpenTickets) {
+            // Explicit icon + text: the system Label dropped the glyph inside the large prominent button and
+            // left its gap, so 票夹 sat off centre (00:10 sweep, d2-me zh-Hans + en).
+            HStack(spacing: 6) {
+                Image(systemName: "ticket").accessibilityHidden(true)
+                Text("member.card.tickets", tableName: "MemberProfile")
+                    .lineLimit(fixedLabel ? 1 : 2)
+                    .fixedSize(horizontal: fixedLabel, vertical: false)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .modifier(MemberCardActionStyle(secondary: secondary))
+        .pageTemplateControl(label: Text("member.card.tickets", tableName: "MemberProfile"), traits: .isButton)
+        .accessibilityIdentifier("member.card.tickets")
+    }
+    @ViewBuilder
+    private var moreButton: some View {
+        if let moreMenu {
+            Menu {
+                moreMenu
+            } label: {
+                Label { Text("member.card.more") } icon: { Image(systemName: "ellipsis") }
+                    .labelStyle(.iconOnly)
+            }
+            .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+            .accessibilityLabel(Text("member.card.more"))
+            .accessibilityIdentifier("member.card.more")
+        }
+    }
+    /// Unknown counters keep the row (em dashes); only three known zeros hide it, as the MP does.
+    private var showsCounters: Bool {
+        guard let value = snapshot else { return true }
+        let zero = MemberHomeCountFact.value(0)
+        return !(value.friendCountFact == zero && value.followCountFact == zero && value.fansCountFact == zero)
+    }
 
     /// Growth or the identity snapshot when present. A failed read keeps the signed-in account level.
     /// Anything still unknown is an em dash, never a made-up zero.
@@ -141,45 +245,35 @@ import SwiftUI
     }
     private var levelText: String {
         guard let knownLevel else { return MemberHomePageModel.unknownDisplay }
-        return "Lv.\(knownLevel)"
+        return CYLevelText.text(knownLevel)
     }
     @ViewBuilder private var identityState: some View {
         switch phase {
         case .loading:
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("member.card.loading", tableName: "MemberProfile")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityIdentifier("member.card.loading")
+            // mp-mine r3 (k60 #249): the kit loading placeholder, same words (MemberProfile table) and id.
+            CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
+                .accessibilityIdentifier("member.card.loading")
         case .failed(let signedOut) where failureOffline && !signedOut:
-            VStack(alignment: .leading, spacing: 8) {
-                Label { Text("cy.state.offline.title") } icon: { Image(systemName: "wifi.slash") }
-                    .foregroundStyle(.secondary)
+            // ds-consistency r3 run 69: the kit offline section look (secondary wifi.slash footnote, borderless retry).
+            CYSectionFailure(offline: true) {
+                Text("cy.state.offline.title")
+            } actions: {
                 Button { Task { await load() } } label: { Text("cy.state.offline.retry") }
-                    .buttonStyle(.bordered)
             }
             .accessibilityIdentifier("member.card.offline")
         case .failed(let signedOut):
             // R1 error state (169:4754): the same inline error as 首页 (166:3280): one line with the warning glyph and one
             // secondary 重新加载. Signed out is not an error (no glyph, no retry); 积分 and 等级 stay "—", never 0.
-            VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if signedOut { Text("member.card.signedOut", tableName: "MemberProfile") }
-                    else {
-                        Label {
-                            if reader.isConfigured { Text("member.card.failed", tableName: "MemberProfile") }
-                            else { Text("member.card.unavailable", tableName: "MemberProfile") }
-                        } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                    }
-                }.font(.subheadline).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if reader.isConfigured, !signedOut {
-                    Button { Task { await load() } } label: { Text("member.card.retry", tableName: "MemberProfile") }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("member.card.retry")
+            // ds-consistency r3 run 68: the failure is the kit section error (`CYInlineError`), the same look as 首页.
+            Group {
+                if signedOut {
+                    Text("member.card.signedOut", tableName: "MemberProfile")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if reader.isConfigured {
+                    CYInlineError(text: Text("member.card.failed", tableName: "MemberProfile"), retryText: Text("member.card.retry", tableName: "MemberProfile"), retryIdentifier: "member.card.retry") { Task { await load() } }
+                } else {
+                    CYInlineError(text: Text("member.card.unavailable", tableName: "MemberProfile"), retryTitle: nil)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,9 +287,9 @@ import SwiftUI
         let nickname = contractHome?.nickname ?? (AccountPublishContractLane.isInstalled ? "" : (snapshot?.nickname ?? account.nickname))
         if nickname.isEmpty { Text("member.card.defaultName", tableName: "MemberProfile") } else { Text(verbatim: nickname) }
     }
-    @ViewBuilder private var city: some View {
-        if let value = snapshot?.city, !value.isEmpty { Text(verbatim: value) }
-        else { Text(verbatim: "—").accessibilityLabel(Text("curA11y.unknown", tableName: "CurA11y")) }
+    private var cityName: String? {
+        let value = (snapshot?.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty || value == "—" ? nil : value
     }
     /// Remote avatar comes only from the already-loaded user-info `avatar` URL (https only);
     /// anything else, or a load failure, keeps the lettermark.
@@ -246,7 +340,7 @@ import SwiftUI
         let shown = value ?? MemberHomePageModel.unknownDisplay
         return VStack(spacing: 2) {
             Text(verbatim: shown)
-                .font(.title3.weight(.semibold)).monospacedDigit()
+                .cyText(.numericTitle)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .modifier(MemberAssetRoll(value: Double(shown)))
             Text(key, tableName: "MemberProfile")
@@ -260,7 +354,7 @@ import SwiftUI
     /// 积分 hero + optional ¥ column. Columns stack at accessibility sizes (no hairline then).
     private var assets: some View {
         rowLayout {
-            pointsBlock
+            if points != nil { pointsBlock }
             if let balance = balanceDisplay {
                 if !typeSize.isAccessibilitySize {
                     Divider().frame(height: assetDivider).accessibilityHidden(true)
@@ -301,7 +395,7 @@ import SwiftUI
             }
             .font(.subheadline).foregroundStyle(.secondary)
             Text(verbatim: pointsText)
-                .font(.largeTitle.weight(.semibold))
+                .cyText(.dataXL)
                 .foregroundStyle(points == nil ? Color.secondary : Color.primary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .modifier(MemberAssetRoll(value: points.map { Double($0) }))
@@ -338,7 +432,7 @@ import SwiftUI
             Text("member.card.balance", tableName: "MemberProfile")
                 .font(.subheadline).foregroundStyle(.secondary)
             Text(verbatim: balance)
-                .font(.title3).monospacedDigit()
+                .cyText(.numericTitle)
                 .foregroundStyle(.primary)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityLabel(PageTemplateVoiceOver.spoken(balance, locale: locale))
@@ -412,6 +506,44 @@ import SwiftUI
     }
 }
 
+/// mp-mine r3: MP cy-profile 关于 (self, player) top-to-bottom — 个人介绍 with 编辑, 兴趣标签 (添加兴趣 when none),
+/// 加入时间 — from the identity card's own `/api/user/info` read (no second request). Nothing until that read is ready.
+@MainActor struct MemberAboutSection: View {
+    let snapshot: MemberIdentitySnapshot?
+    @Environment(\.locale) private var locale
+    var onEdit: (() -> Void)? = nil
+    var body: some View {
+        if let snapshot {
+            Section("social.introduction") {
+                if snapshot.introduction.isEmpty { Text("social.noIntroduction").foregroundStyle(.secondary) }
+                else { Text(verbatim: snapshot.introduction).fixedSize(horizontal: false, vertical: true) }
+                if let onEdit {
+                    Button("profile.selfEdit.open", action: onEdit)
+                        .accessibilityIdentifier("member.about.editIntro")
+                }
+            }
+            Section("social.interests") {
+                ForEach(snapshot.interests, id: \.self) { item in
+                    Label { Text(verbatim: item) } icon: { Image(systemName: "tag") }
+                }
+                if snapshot.interests.isEmpty, let onEdit {
+                    // MP `pc-tag--add` 添加兴趣: straight to the route preferences in 个人资料.
+                    Button(action: onEdit) {
+                        Label { Text("member.about.addInterest") } icon: { Image(systemName: "plus") }
+                    }
+                    .accessibilityIdentifier("member.about.addInterest")
+                }
+            }
+            if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
+                Section {
+                    LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
+                        .accessibilityIdentifier("member.about.joinDate")
+                }
+            }
+        }
+    }
+}
+
 /// 关于 → 当前权益, built from `/api/role/info` like the source `buildBenefits`.
 @MainActor struct MemberBenefitsSection: View {
     let reader: any MemberHomeReading
@@ -426,19 +558,23 @@ import SwiftUI
         Section {
             switch owner.phase {
             case .loading:
-                ProgressView().accessibilityIdentifier("member.benefits.loading")
+                CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
+                    .listRowBackground(Color.clear).accessibilityIdentifier("member.benefits.loading")
             case .unavailable:
                 Text("member.benefits.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
                     .accessibilityIdentifier("member.benefits.unavailable")
             case .failed:
-                VStack(alignment: .leading) {
-                    Text("member.benefits.failed", tableName: "MemberProfile").foregroundStyle(.secondary)
+                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                CYSectionFailure {
+                    Text("member.benefits.failed", tableName: "MemberProfile")
+                } actions: {
                     Button { owner.refresh() } label: { Text("member.card.retry", tableName: "MemberProfile") }
-                        .buttonStyle(.borderless)
                         .accessibilityIdentifier("member.benefits.retry")
-                }.accessibilityIdentifier("member.benefits.failed")
+                }
+                .accessibilityIdentifier("member.benefits.failed")
             case .ready(let snapshot):
-                ForEach(snapshot.rows) { row in
+                // MP buildBenefits order. Lane G: a player in Release does not see locked merchant-only rows (ADA e4-member).
+                ForEach(snapshot.rows.filter { !$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled }) { row in
                     if row.opensEarnings, let earningsDestination {
                         NavigationLink(isActive: owner.earningsBinding(snapshot)) {
                             if let offered = owner.navigation(for: snapshot) {
@@ -469,15 +605,36 @@ import SwiftUI
 struct MemberBenefitRow: View {
     let benefit: MemberBenefit
     var body: some View {
-        Label {
-            label.foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
-        } icon: {
-            Image(systemName: benefit.unlocked ? "checkmark.circle.fill" : "lock.fill")
-                .accessibilityHidden(true).foregroundStyle(benefit.unlocked ? Color.green : Color.secondary)
+        // G8 mine-settings: MP index.wxml:550-557 (V-19 B) — one line icon per benefit, greyed with its text when locked,
+        // and a lock at the end of a locked row (no green tick).
+        HStack {
+            Label {
+                label.foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
+            } icon: {
+                Image(systemName: Self.symbol(benefit.kind))
+                    .accessibilityHidden(true).foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
+            }
+            if !benefit.unlocked {
+                Spacer(minLength: 8)
+                Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(benefit.unlocked ? Text("member.benefit.unlocked", tableName: "MemberProfile")
                                               : Text("member.benefit.locked", tableName: "MemberProfile"))
+    }
+    /// SF Symbols for the MP cy-icon names: route, scan, switch-chapter, flag, poi-shop, star, tab-club, finance.
+    static func symbol(_ kind: MemberBenefit.Kind) -> String {
+        switch kind {
+        case .publishRoutes: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .redeemCoupons: return "qrcode.viewfinder"
+        case .branching: return "arrow.triangle.branch"
+        case .gameMechanics: return "flag"
+        case .openAsNode: return "storefront"
+        case .medalDesign: return "star"
+        case .createGroup: return "person.3"
+        case .earnings: return "yensign.circle"
+        }
     }
     @ViewBuilder private var label: some View {
         switch benefit.kind {
@@ -489,7 +646,6 @@ struct MemberBenefitRow: View {
                 default: Text("member.benefit.unlimited", tableName: "MemberProfile")
                 }
             }
-        case .publishCoupons: Text("member.benefit.publishCoupons", tableName: "MemberProfile")
         case .redeemCoupons: Text("member.benefit.redeemCoupons", tableName: "MemberProfile")
         case .branching: Text("member.benefit.branching", tableName: "MemberProfile")
         case .gameMechanics: Text("member.benefit.gameMechanics", tableName: "MemberProfile")
@@ -508,7 +664,8 @@ enum MemberBalanceDisplay {
     static func text(_ raw: String, locale: Locale) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
         guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return raw }
-        return value.formatted(.currency(code: "CNY").locale(locale).precision(.fractionLength(2)))
+        // Shared money policy (owner decision 9, US r2): narrow `¥` in every locale, so en never reads `CN¥` beside the ledger's `¥`.
+        return LocaleDisplay.money(value, locale: locale)
     }
 }
 
@@ -517,5 +674,127 @@ private struct MemberAssetRoll: ViewModifier {
     let value: Double?
     @ViewBuilder func body(content: Content) -> some View {
         if let value { content.cyNumericRoll(value) } else { content.monospacedDigit() }
+    }
+}
+
+/// mp-mine r3 (14:13 visual check): MP cy-profile 成就 tab head (`pc-achievement-metrics`, wxml:288-321): 积分 (opens
+/// 积分明细) with 如何获取积分, then 连续打卡 and 累计打卡; the caller adds the 总积分排名 → 成长中心 row. Unknown reads "—".
+@MainActor struct MemberAchievementMetricsSection<Trailing: View>: View {
+    let growth: any GrowthCenterReading
+    var refreshToken: Int = 0
+    var onOpenPoints: (() -> Void)? = nil
+    var onOpenPointsHelp: (() -> Void)? = nil
+    @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
+    @State private var points: Int?
+    @State private var streakDays: Int?
+    @State private var checkins: Int?
+
+    var body: some View {
+        Section {
+            // MP `pc-achievement-metrics` is `wx:if="{{profileMetricState === 'ready'}}"`: unknown values hide their
+            // row rather than showing "—" as data (18:15 sweep).
+            if points != nil {
+                HStack(alignment: .firstTextBaseline) {
+                    pointsValue
+                    Spacer(minLength: 8)
+                    if let onOpenPointsHelp {
+                        Button(action: onOpenPointsHelp) { Text("member.card.pointsHelp") }
+                            .buttonStyle(.borderless)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("member.achievements.pointsHelp")
+                    }
+                }
+            }
+            // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
+            if let streakDays {
+                LabeledContent {
+                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
+                } label: {
+                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
+                }
+                .accessibilityIdentifier("member.achievements.streak")
+            }
+            if let checkins {
+                LabeledContent {
+                    Text(verbatim: "\(checkins)").monospacedDigit()
+                } label: {
+                    Label { Text("profile.selfGrowth.checkins") } icon: { Image(systemName: "mappin.and.ellipse") }
+                }
+                .accessibilityIdentifier("member.achievements.checkins")
+            }
+            trailing()
+        }
+        .task(id: TaskKey(scope: growth.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
+    }
+    private struct TaskKey: Equatable { let scope: UUID; let refresh: Int; let active: Bool }
+
+    private var pointsText: String { CYUnknownValue.text(points) { $0.formatted(.number.locale(locale)) } }
+
+    @ViewBuilder private var pointsValue: some View {
+        let content = VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text("member.card.points", tableName: "DesignR1")
+                if onOpenPoints != nil {
+                    Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+                }
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: pointsText)
+                .cyText(.dataXL)
+                .foregroundStyle(points == nil ? Color.secondary : Color.primary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .modifier(MemberAssetRoll(value: points.map { Double($0) }))
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(pointsText, locale: locale))
+        }
+        .contentShape(Rectangle())
+        if let onOpenPoints {
+            Button(action: onOpenPoints) { content }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("member.achievements.points")
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("member.achievements.points")
+        }
+    }
+
+    private func load() async {
+        guard !Task.isCancelled, scenePhase == .active, growth.isConfigured, growth.isAuthenticated else { return }
+        let scope = growth.scope
+        guard let overview = try? await growth.overview(), !Task.isCancelled, scope == growth.scope else { return }
+        points = overview.center.value?.points
+        streakDays = overview.progress.value?.streakDays
+        checkins = overview.progress.value?.totalCheckins
+    }
+}
+
+extension MemberAchievementMetricsSection where Trailing == EmptyView {
+    init(growth: any GrowthCenterReading, refreshToken: Int = 0, onOpenPoints: (() -> Void)? = nil, onOpenPointsHelp: (() -> Void)? = nil) {
+        self.init(growth: growth, refreshToken: refreshToken, onOpenPoints: onOpenPoints, onOpenPointsHelp: onOpenPointsHelp, trailing: { EmptyView() })
+    }
+}
+
+/// P22 action pair: the primary action is `.borderedProminent`, the secondary `.bordered`; both `.large`, equal width.
+/// d2-me sweep (build 0446d1c4f): the identity card's hairlines started under the name (≈165 pt) and then under
+/// 好友 (≈80 pt). Every row of the card starts its separator at the row's leading edge, so the card reads as one object.
+struct MemberCardSeparatorEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    }
+}
+
+struct MemberCardActionStyle: ViewModifier {
+    let secondary: Bool
+    func body(content: Content) -> some View {
+        if secondary {
+            content.buttonStyle(.bordered).controlSize(.large)
+        } else {
+            content.buttonStyle(.borderedProminent).controlSize(.large)
+        }
     }
 }

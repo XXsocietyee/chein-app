@@ -8,6 +8,7 @@ import SwiftUI
     let roster: ClubRosterPresentation
     @Binding var selected: ClubRosterBucket
     let correction: () -> Correction
+    @Environment(\.locale) private var locale
     var body: some View {
         Section {
             // MP cy-tabs variant="chip" (wxml:88-89).
@@ -16,8 +17,20 @@ import SwiftUI
                     Text(LocalizedStringKey(bucket.localizationKey)).tag(bucket)
                 }
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .accessibilityIdentifier("clubOpsEvent.roster.tabs")
+            // CLB-r11-event-ops-01 (MP event-ops wxml:86-87 correctionWindowText): while corrections are closed the
+            // operable window is stated under the tabs, as on the full roster page (ClubRosterBucketContent).
+            if roster.correctionOperable == false {
+                Group {
+                    if let range = ClubOpsEventClock.correctionRange(start: roster.correctionStart, end: roster.correctionEnd, locale: locale) {
+                        Text("clubOpsEvent.roster.window \(range)", tableName: "ClubOpsEvent")
+                    } else { Text("clubOpsEvent.roster.windowGeneric", tableName: "ClubOpsEvent") }
+                }
+                .font(.subheadline)
+                .foregroundStyle(CYColor.warningText)
+                .accessibilityIdentifier("clubOpsEvent.roster.inlineWindowClosed")
+            }
             let members = roster.members(in: selected)
             if members.isEmpty {
                 // MP wxml:93 这一段暂时没有成员.
@@ -38,13 +51,13 @@ import SwiftUI
                 }
                 // MP wxml:98-99: waitlist tab → the waitlist state; other tabs → the phone.
                 if selected == .waitlist, let state = member.waitlistState {
-                    Text(verbatim: state).font(.subheadline).foregroundStyle(.secondary)
+                    ClubRosterWaitlistLabel.text(state).font(.subheadline).foregroundStyle(.secondary)
                 } else if let phone = member.phone {
                     Text(verbatim: phone).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 8)
-            if let phone = member.phone, let url = URL(string: "tel:" + phone) {
+            if let phone = member.phone, let url = PhoneDialLink.url(phone) {
                 // MP wxml:101-104 member-call.
                 Link(destination: url) {
                     Image(systemName: "phone").imageScale(.medium)
@@ -68,5 +81,18 @@ import SwiftUI
             }
         }
         .accessibilityIdentifier("clubOpsEvent.roster.member.\(member.id)")
+    }
+}
+
+/// MP `utils/wxs/display-label.wxs` `waitlist(state)`: the roster's 候补 tab shows a label, never the raw state code.
+enum ClubRosterWaitlistLabel {
+    static let known: Set<String> = ["WAITING", "OFFERED", "CLAIMED"]
+
+    static func key(_ state: String) -> String {
+        known.contains(state) ? "clubOpsEvent.roster.waitlist." + state : "clubOpsEvent.roster.waitlist.other"
+    }
+
+    static func text(_ state: String) -> Text {
+        Text(LocalizedStringKey(key(state)), tableName: "ClubOpsEvent")
     }
 }

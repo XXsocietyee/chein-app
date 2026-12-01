@@ -27,6 +27,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     var authorSquare: (any SquareReading)? = nil
     /// MP `talent/list?tab=feed` (A8-04): opens on 帖文 once; nil keeps 俱乐部.
     var initialTopTab: ClubTabPresentation.TopTab? = nil
+    /// mp-nav r3: a link / share card to MP `talent/list?tab=feed` while this tab root is already mounted (MP onLoad
+    /// index.js:290). Applied once, then cleared; ignored when the 帖文 feed is unavailable.
+    var requestedTopTab: Binding<ClubTabPresentation.TopTab?>? = nil
     @State private var appliedInitialTopTab = false
     @State private var locality = MerchantClubDiscoveryState()
     /// Card or inline Join pill tapped; both open the gated detail, which still owns the membership action.
@@ -44,12 +47,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private var discoveryScope: ClubDiscoveryScope { reader.clubDiscoveryScope }
     /// Source talent/list top tabs 帖文 / 俱乐部; it opens on 俱乐部 and loads the feed only when chosen.
     @State private var topTab = ClubTabPresentation.TopTab.club
-    /// Design hand-off r1 PL-11: the title matches the tab (俱乐部), on both the 帖文 and 俱乐部 top tabs.
+    /// Accessibility label of the 帖文 / 俱乐部 picker. The page title itself is 发现 (MP talent/list wxml:19, mp-club r3).
     private var screenTitle: LocalizedStringKey { "club.title" }
     var body: some View {
         VStack(spacing: 0) {
         if community != nil {
-            // Mini-program talent/list: the title (system large title, `cyRootHeader(.club)`) stays for both tabs;
+            // Mini-program talent/list: the title (system large title 发现) stays for both tabs;
             // 帖文 / 俱乐部 is a native segmented picker (native-ios-r1 §4.4).
             Picker(selection: $topTab) {
                 ForEach(ClubTabPresentation.TopTab.allCases, id: \.self) { tab in
@@ -58,7 +61,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             } label: {
                 Text(screenTitle)
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.sm)
             .zIndex(1)
@@ -77,12 +80,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 MPPassExploreCard()
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.bottom, CYSpacing.sm)
-                ClubCommunityFeedView(context: community, identity: reader.clubIdentity)
+                ClubCommunityFeedView(context: community, identity: reader.clubIdentity, onSignIn: onSignIn)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
-        ClubReadScreen(reader: reader, accessibilityPrefix: "club.home", onSignIn: onSignIn,
+        ClubReadScreen(reader: reader, accessibilityPrefix: "club.home", usesClubTabStates: true, onSignIn: onSignIn,
                        load: { try await loadTab() }) { loaded in
             let home = loaded.home
             let page = loaded.page
@@ -126,51 +129,13 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         clubRows(nearby, identifier: "club.home.nearby", section: .nearby, page: page)
                     }
                 }
-                Section {
-                    if let governance = management?.governance {
-                        ClubGovernanceHomeEntries(feedContext: .init(viewerRevision: management?.viewerRevision ?? governance.viewerRevision,
-                            readerIdentity: ObjectIdentifier(reader), destination: { id in
-                                // CLB-detail-34: the feed opens the same full club page as the list rows (:187).
-                                AnyView(ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator,
-                                                       management: management, community: community, publicRoster: publicRoster))
-                            }), identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator)
-                    }
-                    NavigationLink {
-                        ClubDirectoryView(reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
-                            .cyPushedChrome()
-                    } label: {
-                        Label("club.directory", systemImage: "magnifyingglass")
-                    }
-                        .accessibilityIdentifier("club.openDirectory")
-                    if !discoveryScope.isMerchantViewer {
-                        NavigationLink {
-                            ClubOwnedView(reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
-                                .cyPushedChrome()
-                        } label: {
-                            Label("club.owned", systemImage: "person.crop.circle")
-                        }
-                            .accessibilityIdentifier("club.openOwned")
-                    }
-                }
-                Section {
-                    if home.events.isEmpty {
-                        ContentUnavailableView {
-                            Label { Text("club.emptyEvents").accessibilityIdentifier("club.home.events.empty") } icon: { Image(systemName: "flag.checkered") }
-                        }
-                    }
-                    ForEach(Array(home.events.enumerated()), id: \.offset) { _, event in
-                        if let topicDestination, event.id > 0 {
-                            NavigationLink { topicDestination(event.id) } label: { eventRow(event, page: page) }
-                                .accessibilityIdentifier("club.event.\(event.id)")
-                        } else if let onTopicDestination {
-                            Button { onTopicDestination(event.id) } label: { eventRow(event, page: page) }
-                                .foregroundStyle(.primary)
-                                .accessibilityIdentifier("club.event.\(event.id)")
-                        } else { eventRow(event, page: page) }
-                    }
-                } header: {
-                    Text("club.events")
-                }
+                // r10 N-09b: one system Section for the queued /api/club/join writes (it collapses when there are none),
+                // not a banner inside every club row. MP talent/list/index.wxml has no per-row offline chrome.
+                CYScreenOfflineWriteSection(routes: ["/api/club/join"], session: offlineWriteSession.session)
+                // r11 A8-03: MP talent/list/index.wxml:57-95 — the 俱乐部 tab is the 创建俱乐部 row plus one club list and
+                // nothing else (:64-65). The governance entries (主理人状态 lives in 设置 / 创建俱乐部; club posts in 帖文),
+                // 我创建的俱乐部 (already the first rows above) and the 俱乐部活动 section left the tab root; 查找俱乐部 is the
+                // toolbar magnifying glass below. Club events stay on each club's detail page.
             }
         }
         }
@@ -189,8 +154,27 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             guard let id else { return }
             openedClubID = id; requestedClubID?.wrappedValue = nil
         }
-        .cyRootHeader(.club)
+        .onChange(of: requestedTopTab?.wrappedValue, initial: true) { _, tab in
+            guard let tab else { return }
+            if community != nil { topTab = tab }
+            requestedTopTab?.wrappedValue = nil
+        }
+        // mp-club r3 (MP talent/list wxml:19-20, owner 2026-10-29): the page is titled 发现 on both top tabs; the tab bar
+        // item stays 俱乐部 (components/tabBar).
+        .cyRootHeader(.club, titleKey: "club.tab.title")
         .toolbar {
+            // r11 A8-03: 查找俱乐部 moved off the list into the toolbar; only on the 俱乐部 top tab, like before.
+            ToolbarItem(placement: .topBarTrailing) {
+                if topTab == .club || community == nil {
+                    NavigationLink {
+                        ClubDirectoryView(reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
+                            .cyPushedChrome()
+                    } label: {
+                        Label("club.directory", systemImage: "magnifyingglass")
+                    }
+                    .accessibilityIdentifier("club.openDirectory")
+                }
+            }
             // r9 A4-04b: MP talent/list/index.js:585-600 onShareAppMessage shares the hub page itself.
             ToolbarItem(placement: .topBarTrailing) {
                 R9PublicShareButton(url: PublicContentShareLink.clubHub(tab: topTab.rawValue),
@@ -219,21 +203,18 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         switch locality.phase(in: discoveryScope) {
         case .idle, .loading:
             Section {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("club.locality.loading"))
+                CYSkeleton(variant: .row, label: "club.locality.loading")
                     .accessibilityIdentifier("club.home.locality.loading")
             }
         case .unavailable:
             Section {
                 ContentUnavailableView {
                     Label { Text("club.locality.unavailable").accessibilityIdentifier("club.home.locality.unavailable") } icon: { Image(systemName: "wifi.slash") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await loadLocality() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.home.locality.retry")
-                }
+                } }
             }
         case .ready:
             EmptyView()
@@ -290,27 +271,21 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
             }()
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(spacing: CYSpacing.md) {
-                    Button { openedClubID = club.id } label: {
-                        clubRowLabel(club, section: section, page: page)
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier(identifier + ".\(club.id)")
-                    .cyHeroSource(club.id, in: hero)
-                    Spacer(minLength: 0)
-                    clubRowTrailing(club, action: action, morph: morph, section: section, identifier: identifier + ".\(club.id)")
+                // Same row as Find clubs (sweep beb1e5567): a full-width text column, the action on its own line under
+                // the text, aligned with the club name, so a trailing pill never wraps the place and tag lines.
+                Button { openedClubID = club.id } label: {
+                    clubRowLabel(club, section: section, page: page)
                 }
-                if inline == .working {
-                    ProgressView("club.action.working").font(.footnote).accessibilityIdentifier("club.home.join.working.\(club.id)")
-                } else if case .notice(let key)? = inline {
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier(identifier + ".\(club.id)")
+                .cyHeroSource(club.id, in: hero)
+                clubRowTrailing(club, action: action, morph: morph, section: section, identifier: identifier + ".\(club.id)")
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : 48 + CYSpacing.md)
+                if case .notice(let key)? = inline {
                     Text(LocalizedStringKey(key)).font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.home.join.notice.\(club.id)")
                 }
-                CYScreenOfflineWriteBanner(
-                    routes: ["/api/club/join"],
-                    session: offlineWriteSession.session
-                )
             }
         }
     }
@@ -320,40 +295,44 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             : QuestifyCardArtwork.safeURL(club.logo)
         let topicCount: ClubTabPageModel.Count? = section == .nearby ? nil
             : page?.rows.first(where: { $0.id == club.id && $0.section == section })?.topicCount
-        return Label {
+        // Plain HStack, not `Label`: a List row squeezes a Label icon into its fixed icon column (Find clubs, sweep
+        // 0446d1c4f), and the action under the row needs the text to start at thumbnail + `CYSpacing.md`.
+        return HStack(spacing: CYSpacing.md) {
+            ClubRowThumbnail(url: imageURL, name: club.name, clubID: club.id)
             VStack(alignment: .leading, spacing: 2) {
                 ClubName(value: club.name)
                     .font(.headline)
                     .multilineTextAlignment(.leading)
-                if section == .nearby, let place = clubPlace(club) {
-                    Text(verbatim: place).font(.subheadline).foregroundStyle(.secondary)
+                // G8-pages club (MP components/cy/club-card wxml:9-13): the city with its pin on every card, then one data
+                // line 「N 位成员 · N 个近期团」, then the tags.
+                if let place = clubPlace(club) {
+                    Label { Text(verbatim: place) } icon: { Image(systemName: "mappin") }
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
-                if let count = club.sourceMemberCount {
-                    Text(verbatim: ClubMemberCountLocalization.text(count, locale: locale))
-                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                if let data = clubDataLine(club, topicCount: topicCount) {
+                    data.font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
-                ClubTabTagLine(club: club, section: section, topicCount: topicCount)
+                ClubTabTagLine(club: club, section: section)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        } icon: {
-            ZStack {
-                Image(systemName: "person.3.fill").foregroundStyle(.secondary)
-                if let imageURL {
-                    PlayerFeedRemoteImage(url: imageURL, maxPixel: 168, placeholder: { Color.clear }, failure: { Color.clear })
-                }
-            }
-            .frame(width: 48, height: 48)
-            .background(.fill.tertiary)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityHidden(true)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .contentShape(Rectangle())
     }
     /// Join / Apply for nearby clubs runs the inline join; a "your clubs" row's pill opens the detail, as the card did.
     @ViewBuilder private func clubRowTrailing(_ club: ClubRecord, action: CYClubCardAction, morph: CYMorphState,
                                               section: ClubTabPresentation.Section, identifier: String) -> some View {
+        // G8-pages club (MP talent/list wxml:76-84, cy-club-card): the card itself is the only action — it opens the
+        // club page, which owns 加入 / 申请加入 — and the only status on it is the 已加入 tag. No inline join pill and no
+        // pending label on the list (`showsInlineJoin` stays off).
         switch action {
-        case .join, .apply:
+        case .join where showsInlineJoin, .apply where showsInlineJoin:
             if morph == .working {
-                ProgressView()
+                // One labelled spinner in the pill's place (it used to show a bare one here plus a second, labelled
+                // one under the row while the same join ran).
+                ProgressView("club.action.working").font(.footnote)
+                    .accessibilityIdentifier("club.home.join.working.\(club.id)")
             } else {
                 Button {
                     if section == .nearby { joinInline(club, action: action) } else { openedClubID = club.id }
@@ -362,17 +341,25 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .accessibilityLabel(Text(verbatim: joinSpokenLabel(club, action: action)))
                 .accessibilityIdentifier(section == .nearby ? identifier + ".join" : "club.card." + (action == .join ? "join" : "apply"))
             }
-        case .pending:
+        case .pending where showsInlineJoin:
             Label("club.membership.pending", systemImage: "clock")
-                .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(.orange)
+                .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(CYColor.warningText)
         case .joined:
             Label("club.membership.joined", systemImage: "checkmark")
                 .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(.secondary)
-        case .owner, .none:
+        default:
             EmptyView()
         }
+    }
+    private var showsInlineJoin: Bool { false }
+    /// VoiceOver: the pill names its club ("Join, <club>"), so a list of Join buttons is not ambiguous.
+    private func joinSpokenLabel(_ club: ClubRecord, action: CYClubCardAction) -> String {
+        let verb: String = action == .join ? appLocalized("club.action.join", locale: locale) : appLocalized("club.action.apply", locale: locale)
+        let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? verb : appJoinedPair(verb, name, locale: locale)
     }
     /// Join in place: one tap from the list. Anything the coordinator cannot do from here falls back to the detail.
     private func joinInline(_ club: ClubRecord, action: CYClubCardAction) {
@@ -394,6 +381,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
                 if case .received(let detail) = coordinator.readback(clubID: id), detail.id == id {
                     inlineJoin[id] = detail.isJoined ? .joined : detail.joinPending ? .pending : .notice("club.action.acknowledged")
+                    if detail.isJoined { MotionR2Checklist.shared.mark(.club) } // motion r2 R10
                     return
                 }
                 switch coordinator.state(clubID: id) {
@@ -407,11 +395,19 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             }
         }
     }
-    /// Style · city, blank parts dropped; the member count lives in the footer strip.
+    /// G8-pages club (MP cy-club-card `cc__city`): the city only.
     private func clubPlace(_ club: ClubRecord) -> String? {
-        let place = [club.style, club.city].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }.joined(separator: " · ")
+        let place = club.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return place.isEmpty ? nil : place
+    }
+    /// MP cy-club-card `_data`: 「N 位成员」 and 「N 个近期团」 joined by ` · `, each only when the server sent it.
+    private func clubDataLine(_ club: ClubRecord, topicCount: ClubTabPageModel.Count?) -> Text? {
+        var parts: [Text] = []
+        if let count = club.sourceMemberCount { parts.append(Text("club.card.memberCount \(count)")) }
+        if let topics = topicCount?.literal { parts.append(Text("club.tab.topicCount \(String(topics))")) }
+        guard var line = parts.first else { return nil }
+        for part in parts.dropFirst() { line = line + Text(verbatim: " · ") + part }
+        return line
     }
     private func eventRow(_ event: ClubHomeEvent, page: ClubTabPageModel?) -> some View {
         let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)

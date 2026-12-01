@@ -4,6 +4,10 @@ public enum ClubGovernanceMutation: String, CaseIterable {
     case hostApply, saveCustomer, createSeries, updateSeries, cancelOccurrence, correctAttendance
     case ban, unban, transferOwner, report, appeal, assignRole, revokeRole, sendNotification, retryNotification
     case saveTopicSettings, endTopic, chapterRecruit, chapterFinish, reportHours, submitEvidence, issueGroupCode, dissolve
+    /// Form-encoded writes. Chapter recruit/finish post multipart like the MP; `api/verify/groupcode/issue`
+    /// binds `Long activityId` as a plain request parameter (ApiVerifyController.issueGroupCode), so a JSON
+    /// body reaches the server as `activityId=null` (MP group-code/index.js:106 posts it form-encoded).
+    public var usesForm: Bool { [.chapterRecruit, .chapterFinish, .issueGroupCode].contains(self) }
     public var path: String {
         switch self {
         case .hostApply: return "api/club/become-leader"
@@ -42,7 +46,9 @@ public enum ClubGovernanceMutation: String, CaseIterable {
         case .ban, .unban: return "club:member:manage"
         case .assignRole, .revokeRole: return "ROLES"
         case .sendNotification, .retryNotification: return "club:notify:send"
-        case .saveTopicSettings, .endTopic, .chapterRecruit, .chapterFinish: return "club:content:manage"
+        // G2-api-ops: topic-setting/save and /end require ACTIVITY_MANAGE (ClubTopicSettingServiceImpl.java:181,186,259).
+        case .saveTopicSettings, .endTopic: return "club:activity:manage"
+        case .chapterRecruit, .chapterFinish: return "club:content:manage"
         }
     }
     /// These remain independent of the ordinary administrative write gate.
@@ -109,7 +115,9 @@ public struct ClubGovernanceCommand: Equatable {
         case .sendNotification: scopeKeys = ["clubId"]; requiredKeys = ["audienceType", "title", "content", "requestId"]
         case .retryNotification: scopeKeys = ["campaignId"]; requiredKeys = []
         case .saveTopicSettings: scopeKeys = ["clubId", "topicId"]; requiredKeys = ["coopOpen", "pinned", "memberOnly"]
-        case .endTopic: scopeKeys = ["clubId", "topicId"]; requiredKeys = []
+        // CLB-r11-topic-detail-01: MP topic-detail/index.js:1147 sends `{clubId, topicId, cancellationEpoch}`,
+        // the epoch being the topic-setting read's `cancellationEpoch` as a decimal string (utils/topic-cancellation-intent.js:2-8).
+        case .endTopic: scopeKeys = ["clubId", "topicId"]; requiredKeys = ["cancellationEpoch"]
         case .chapterRecruit: scopeKeys = ["chapterId"]; requiredKeys = ["enabled"]; optionalKeys = ["scope"]
         case .chapterFinish: scopeKeys = ["chapterId"]; requiredKeys = []; optionalKeys = ["scope"]
         case .reportHours: scopeKeys = ["clubId", "topicId"]; requiredKeys = ["hourKind", "actualHours"]
@@ -167,6 +175,9 @@ public struct ClubGovernanceCommand: Equatable {
         if operation == .assignRole { guard (scope.activityID == nil ? ClubGovernancePermissions.assignableClubRoles : ClubGovernancePermissions.assignableEventRoles).contains(result["roleCode"]?.string ?? "") else { throw ClubGovernanceFailure.invalidRequest } }
         if operation == .report { guard ["CLUB", "ACTIVITY", "MEMBER"].contains(result["targetType"]?.string ?? "") else { throw ClubGovernanceFailure.invalidRequest } }
         if operation == .sendNotification { try Self.validateNotification(result, scope: scope) }
+        if operation == .endTopic {
+            guard let epoch = result["cancellationEpoch"]?.string, Self.matches(epoch, "^(0|[1-9][0-9]{0,17})$") else { throw ClubGovernanceFailure.invalidRequest }
+        }
         if operation == .chapterRecruit { guard [0, 1].contains(result["enabled"]?.int ?? -1) else { throw ClubGovernanceFailure.invalidRequest } }
         if operation == .ban {
             // Owner 2026-11-24: send the chosen day count. The server clock owns the expiry.

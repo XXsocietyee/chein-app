@@ -24,8 +24,10 @@ class TopicSessionSelectionChecks(unittest.TestCase):
         self.assertEqual(content.count('.safeAreaInset(edge: .bottom)'), 1)
         self.assertIn('TopicXcxActionBar(', content)
         issue = self.detail.split('struct TopicDetailIssueState', 1)[1]
-        self.assertEqual(issue.count('.safeAreaInset(edge: .bottom)'), 1)
-        self.assertIn('CYPillButton("mpfresh.topic.back"', issue)
+        # R10-PC-B-N2: the refused-topic 返回 is the ContentUnavailableView `actions:` button (no extra inset).
+        self.assertEqual(issue.count('.safeAreaInset(edge: .bottom)'), 0)
+        self.assertIn('} actions: {', issue)
+        self.assertIn('Text("mpfresh.topic.back", tableName: "MpFresh")', issue)
         self.assertNotIn('TopicXcxActionBar', issue)
         self.assertNotIn('Button("topic.sessionSelection.enroll")', self.detail)
         self.assertNotIn('proxy.scrollTo("topicXcx.anchor.sessions"', self.detail)
@@ -81,9 +83,9 @@ class TopicSessionSelectionChecks(unittest.TestCase):
         self.assertEqual(used, set(strings) - {'topic.sessionSelection.enroll'})
         for key, entry in strings.items():
             self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'}, key)
-        self.assertIn('Sign up now', strings['topic.sessionSelection.enroll']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('Register now', strings['topic.sessionSelection.enroll']['localizations']['en']['stringUnit']['value'])
         self.assertIn('立即报名', strings['topic.sessionSelection.enroll']['localizations']['zh-Hans']['stringUnit']['value'])
-        self.assertIn('ticket-to-activity', strings['topic.sessionSelection.ticketDependency']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('for reference', strings['topic.sessionSelection.ticketDependency']['localizations']['en']['stringUnit']['value'])
 
     def test_authored_core_tests_cover_required_guards(self):
         unit = (ROOT / 'Tests/CoreTests/TopicSessionSelectionTests.swift').read_text()

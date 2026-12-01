@@ -76,8 +76,16 @@ public enum UGCSafetyReportTarget: Hashable, Sendable {
             return "api/club/post/report"
         case .clubPostComment:
             return "api/club/post/comment/report"
-        case .community, .member, .activity:
-            return "api/v1/community/reports"
+        case .community(let type, _):
+            // CONTENT and COMMENT are posts the v1 report route accepts. MEMBER, ACTIVITY, CLUB, MERCHANT and
+            // SAFETY_RATING fall through that route to a post lookup and come back 404 (P1-7). The trust submit
+            // route already accepts those target types (CommunityTrustServiceImpl.REPORT_TARGETS).
+            switch type {
+            case .content, .comment: return "api/v1/community/reports"
+            case .member, .merchant, .club, .activity, .safetyRating: return "api/community-trust/reports/submit"
+            }
+        case .member, .activity:
+            return "api/community-trust/reports/submit"
         case .team:
             return "api/team/report"
         case .mod:
@@ -122,10 +130,26 @@ public protocol UGCContentSafetyServing: Sendable {
         policyVersion: String,
         token: String
     ) async throws -> String?
+    /// Same report with a caller-held idempotency key (MP report-sheet keeps `requestId` across a retry).
+    func submitReport(
+        target: UGCSafetyReportTarget,
+        reason: UGCReportReasonOption,
+        details: String,
+        policyVersion: String,
+        token: String,
+        requestID: String?
+    ) async throws -> String?
     func blockUser(targetMemberID: Int, token: String) async throws
     func unblockUser(targetMemberID: Int, token: String) async throws
     func fetchBlockedMemberIDs(cursor: Int64, token: String) async throws -> [Int]
     func precheckContent(text: String, scene: String, token: String) async throws -> UGCPrecheckResult
+}
+
+public extension UGCContentSafetyServing {
+    func submitReport(target: UGCSafetyReportTarget, reason: UGCReportReasonOption, details: String,
+                      policyVersion: String, token: String, requestID: String?) async throws -> String? {
+        try await submitReport(target: target, reason: reason, details: details, policyVersion: policyVersion, token: token)
+    }
 }
 
 /// Shared UGC 1.2 service implementing mini-program taxonomy discovery (`/api/v1/community/capabilities`),
@@ -200,6 +224,20 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         policyVersion: String,
         token: String
     ) async throws -> String? {
+        try await submitReport(target: target, reason: reason, details: details, policyVersion: policyVersion, token: token, requestID: nil)
+    }
+
+    public func submitReport(
+        target: UGCSafetyReportTarget,
+        reason: UGCReportReasonOption,
+        details: String,
+        policyVersion: String,
+        token: String,
+        requestID: String?
+    ) async throws -> String? {
+        // Backend CommunityTrustServiceImpl requires an 8-96 character key and dedups on it; keep the caller's key on retry.
+        let reportKey = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
+            ?? UUID().uuidString.lowercased()
         guard AuthRequestBuilder.isValidToken(token) else { throw UGCContentSafetyError.signedOut }
         let trimmedReason = reason.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedReason.isEmpty else { throw UGCContentSafetyError.invalidTarget }
@@ -216,6 +254,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .member(let memberID):
@@ -226,6 +265,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .activity(let activityID):
@@ -236,6 +276,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .topic(let id), .template(let id, _), .creativeSquarePost(let id), .comment(let id), .clubPostComment(let id):
@@ -267,6 +308,11 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         let decoded = decodeEnvelope(data)
         let accepted = (200..<300).contains(status) && (decoded.code == nil || decoded.code == 200)
         guard accepted else {
+            // A 404 (post lookup, or HTTP 404) keeps the server's whole message, not a collapsed unknown.
+            if status == 404 || decoded.code == 404 {
+                let full = decoded.message ?? String(data: data, encoding: .utf8)
+                throw UGCContentSafetyError.serverRejected(full?.isEmpty == false ? full : nil)
+            }
             throw UGCContentSafetyError.serverRejected(decoded.message)
         }
         return decoded.message
@@ -307,13 +353,16 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         return Self.extractMemberIDs(from: json)
     }
 
+    /// fix/1128c-ai-showcase (planning audit H-08b): the body is the backend `AiSafetyPrecheckReq`
+    /// `{title, subtitle, description, nodes}` with the text as the description. `scene` stays a caller label only; the
+    /// backend DTO has no such field, so it is no longer sent.
     public func precheckContent(text: String, scene: String, token: String) async throws -> UGCPrecheckResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return UGCPrecheckResult(allowed: true, message: nil) }
         guard AuthRequestBuilder.isValidToken(token) else { throw UGCContentSafetyError.signedOut }
         let request = try makeJSONRequest(
             path: "api/ai/safety/precheck",
-            payload: ["content": trimmed, "scene": scene],
+            payload: ["title": "", "subtitle": "", "description": trimmed, "nodes": [Any]()],
             token: token
         )
         let (data, status) = try await transport.send(request)
@@ -355,6 +404,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         reason: UGCReportReasonOption,
         details: String,
         policyVersion: String,
+        requestID: String,
         token: String
     ) throws -> URLRequest {
         let payload: [String: Any] = [
@@ -364,9 +414,14 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             "policyVersion": policyVersion.isEmpty ? UGCReportReasonOption.fallbackPolicyVersion : policyVersion,
             "description": String(details.prefix(500)),
             "evidenceAssetIds": [Int](),
-            "requestId": UUID().uuidString.lowercased()
+            "requestId": requestID
         ]
-        return try makeJSONRequest(path: "api/v1/community/reports", payload: payload, token: token)
+        // Posts and comments use the community report; every other target (member, activity, merchant, safety rating)
+        // uses the trust report, which production already serves. The v1 route looked non-post targets up as posts and
+        // returned 404 until backend ca5fa6ade, which is not deployed yet (App Review 1.2: reporting must work).
+        let postReport = targetType == UGCCommunityTargetType.content.rawValue || targetType == UGCCommunityTargetType.comment.rawValue
+        return try makeJSONRequest(path: postReport ? "api/v1/community/reports" : "api/community-trust/reports/submit",
+                                   payload: payload, token: token)
     }
 
     private func makeJSONRequest(path: String, payload: [String: Any], token: String) throws -> URLRequest {

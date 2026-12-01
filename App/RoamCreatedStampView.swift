@@ -96,8 +96,7 @@ struct RoamCreatedStampReadOwner: Hashable {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !target.isCurrent(reader: album.reader) || lookup.phase == .unavailable {
-                    CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.createdStamp.changed")
-                        .accessibilityIdentifier("roam.createdStamp.changed")
+                    RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed"))
                 } else {
                     RoamExperienceNotice(offline: album.reader.isOfflineExample)
                     CYHeroHeader("roam.createdStamp.confirmed", subtitle: "roam.createdStamp.readNotice")
@@ -118,16 +117,20 @@ struct RoamCreatedStampReadOwner: Hashable {
         .onAppear { presentation.appear() }
         .onDisappear { presentation.disappear() }
         .accessibilityIdentifier("roam.createdStamp.result")
+        // P39: the created-stamp read-back is the same collected moment as the slip. Burst is already on the card;
+        // this is the success haptic the burst comment leaves to the caller. Reduce Motion still plays it.
+        .cyHaptic(.success, trigger: lookup.phase == .found, where: CYHapticTransition.turnedOn)
     }
     @ViewBuilder private var result: some View {
         let refresh = presentation.readAction(refresh: true), next = presentation.readAction()
         switch lookup.phase {
         case .idle, .loading:
-            CYSkeleton().accessibilityLabel(Text("roam.loading"))
+            CYSkeleton(label: "roam.loading")
         case .found:
             if let stamp = lookup.stamp, album.reader.isConfigured {
                 RoamStampCard(stamp: stamp, offline: album.reader.isOfflineExample)
                     .cyStampSlam(trigger: true)
+                    .roamStampCollectedBurst(true)
                     .accessibilityIdentifier("roam.createdStamp.match")
             }
             CYPillButton("action.retry", style: .tertiary, systemImage: "arrow.clockwise") { refresh() }
@@ -136,11 +139,11 @@ struct RoamCreatedStampReadOwner: Hashable {
             CYPillButton("roam.experience.loadMore", style: .secondary) { next() }
                 .accessibilityIdentifier("roam.createdStamp.more")
         case .hidden:
-            Label("roam.createdStamp.hidden", systemImage: "eye.slash")
-            CYPillButton("action.retry", style: .tertiary, systemImage: "arrow.clockwise") { refresh() }
+            CYEmptyState(systemImage: "eye.slash", "roam.createdStamp.hiddenTitle", detail: "roam.createdStamp.hidden",
+                         actionTitle: "action.retry", actionIdentifier: "roam.createdStamp.retry", action: { refresh() })
         case .missing:
-            Text("roam.createdStamp.missing")
-            CYPillButton("action.retry", style: .tertiary, systemImage: "arrow.clockwise") { refresh() }
+            CYEmptyState(systemImage: "magnifyingglass", "roam.createdStamp.missingTitle", detail: "roam.createdStamp.missing",
+                         actionTitle: "action.retry", actionIdentifier: "roam.createdStamp.retry", action: { refresh() })
         case .failed:
             if let error = lookup.error { RoamExperienceIssue(error: error) { next() } }
         case .unavailable:

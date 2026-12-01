@@ -17,15 +17,19 @@ struct E2Fixture: View {
     let kind: E2FixtureKind
     var body: some View {
         VStack(spacing: 0) {
-            Text(verbatim: "DEBUG fixture · synthetic data")
-                .cyText(.caption).foregroundStyle(CYColor.textTertiary)
-                .frame(maxWidth: .infinity).padding(.vertical, 4).background(CYColor.bgRaised)
+            if !isSweepPage {
+                Text(verbatim: "DEBUG fixture · synthetic data")
+                    .cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 4).background(CYColor.bgRaised)
+            }
             content
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
         .background(CYColor.bgPage.ignoresSafeArea())
     }
+
+    /// mp-journey r3 (sweep 22:11 `rep3-task-play`): the swept play page renders without the debug strip.
+    private var isSweepPage: Bool { kind == .rep3TaskPlay || kind == .rep3TaskPlayOffline }
 
     @ViewBuilder private var content: some View {
         switch kind {
@@ -141,7 +145,9 @@ private struct E2BadgeDetailHost: View {
         self.offlineFailure = offlineFailure
         let config = try! APIConfiguration(baseURL: URL(string: "https://fixture.example/native/")!)
         let session = try? PlayExperienceSession(accountID: 9001, epoch: 1, namespace: "synthetic-play-cn", token: "synthetic-token")
-        let service = PlayExperienceService(configuration: config, transport: Rep3PlayFixtureTransport(offlineFailure: offlineFailure), enabled: [.reads, .playerCommands])
+        // mp-journey r3 (sweep rep3-task-play): `.runPersistence` like the live lease (ReviewedPlayerWriteLeases), so 开始 and
+        // 结束 render enabled as players see them; it only writes on pause / end, which the sweep never taps.
+        let service = PlayExperienceService(configuration: config, transport: Rep3PlayFixtureTransport(offlineFailure: offlineFailure), enabled: [.reads, .playerCommands, .runPersistence])
         _model = State(initialValue: PlayExperienceCoordinator(scope: .activity(41), service: service, recovery: PlayMemoryCompletionRecovery(), pausedStorage: PlayMemoryPausedStorage(), currentSession: { session }))
     }
 
@@ -149,7 +155,9 @@ private struct E2BadgeDetailHost: View {
         NavigationStack {
             PlayExperienceView(model: model)
         }
-        .cyDomainScreen(.game)
+        // mp-journey r3 (sweep 23:50): hosted in `.player` like `SessionPlayRuntimeView` (play `screenDomain`), so the
+        // run map follows the system appearance; `.game` forced dark while d2-play rendered light.
+        .cyDomainScreen(.player)
         .task { await model.load() }
     }
 }
@@ -164,11 +172,19 @@ private final class Rep3PlayFixtureTransport: HTTPTransport, @unchecked Sendable
             throw URLError(.notConnectedToInternet)
         }
         if path.hasSuffix("api/play/nodes") {
-            let payload = #"{"topicId":71,"topicName":"古城夜游线（离线示例）","mode":1,"registered":true,"playable":true,"total":3,"doneCount":1,"nodes":[{"nodeId":701,"name":"鼓楼驿站","address":"鼓楼东大街 12 号","done":true,"arrived":true,"validationMethod":1},{"nodeId":702,"name":"灯笼石门","address":"景山前街 18 号","done":false,"arrived":true,"needGps":true,"validationMethod":3,"question":"石拱门上方悬挂的灯笼是什么颜色？","options":{"A":"朱红灯笼","B":"青石宫灯","C":"素白纸灯"}},{"nodeId":703,"name":"白塔茶室","address":"阜成门内大街 5 号","done":false,"locked":true,"lockReason":"完成「灯笼石门」后解锁","unlockAfterNodeId":702,"validationMethod":2}]}"#
+            // mp-journey r3 (sweep 19:15): fixture data follows the UI language. Sweep 00:14 (`beb1e5567`): each stop
+            // carries its coordinates (the MP node `latitude` / `longitude`), so the map frames the three pins, not the city.
+            let payload = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+                ? #"{"topicId":71,"topicName":"古城夜游线（离线示例）","mode":1,"registered":true,"playable":true,"total":3,"doneCount":1,"nodes":[{"nodeId":701,"name":"鼓楼驿站","address":"鼓楼东大街 12 号","latitude":39.9408,"longitude":116.3905,"done":true,"arrived":true,"validationMethod":1},{"nodeId":702,"name":"灯笼石门","address":"景山前街 18 号","latitude":39.9268,"longitude":116.3968,"done":false,"arrived":true,"needGps":true,"validationMethod":3,"question":"石拱门上方悬挂的灯笼是什么颜色？","options":{"A":"朱红灯笼","B":"青石宫灯","C":"素白纸灯"}},{"nodeId":703,"name":"白塔茶室","address":"阜成门内大街 5 号","latitude":39.9241,"longitude":116.3602,"done":false,"locked":true,"lockReason":"完成「灯笼石门」后解锁","unlockAfterNodeId":702,"validationMethod":2}]}"#
+                : #"{"topicId":71,"topicName":"Old Town Night Walk (offline sample)","mode":1,"registered":true,"playable":true,"total":3,"doneCount":1,"nodes":[{"nodeId":701,"name":"Drum Tower Post","address":"12 Gulou East St","latitude":39.9408,"longitude":116.3905,"done":true,"arrived":true,"validationMethod":1},{"nodeId":702,"name":"Lantern Stone Gate","address":"18 Jingshan Front St","latitude":39.9268,"longitude":116.3968,"done":false,"arrived":true,"needGps":true,"validationMethod":3,"question":"What colour are the lanterns above the stone arch?","options":{"A":"Vermilion lanterns","B":"Blue-stone palace lamps","C":"Plain white paper lamps"}},{"nodeId":703,"name":"White Pagoda Tea Room","address":"5 Fuchengmennei St","latitude":39.9241,"longitude":116.3602,"done":false,"locked":true,"lockReason":"Unlocks after Lantern Stone Gate","unlockAfterNodeId":702,"validationMethod":2}]}"#
             return (PlayExperienceSyntheticFixtures.envelope(payload), 200)
         }
         if path.hasSuffix("api/play/route-state") {
             return (PlayExperienceSyntheticFixtures.envelope(PlayExperienceSyntheticFixtures.route), 200)
+        }
+        // mp-journey r3: a solo run has no led team (MP team-progress exists=false), so no retry bar on the fixture.
+        if path.hasSuffix("api/club/lead/team-progress") {
+            return (PlayExperienceSyntheticFixtures.envelope(#"{"exists":false}"#), 200)
         }
         throw URLError(.notConnectedToInternet)
     }

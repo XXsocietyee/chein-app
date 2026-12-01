@@ -54,12 +54,9 @@ import SwiftUI
                 }
                 Section {
                     if model.isBusy {
-                        Label {
-                            Text(verbatim: copy("正在读取原服务", "Reading service state"))
-                                .foregroundStyle(.secondary)
-                        } icon: {
-                            ProgressView()
-                        }
+                        CYSkeleton(variant: .row, labelText: Text(verbatim: copy("加载中…", "Loading…")))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("clubNotificationDefault.busy")
                     }
                     if let request = model.pendingRequestID {
                         LabeledContent {
@@ -77,18 +74,20 @@ import SwiftUI
                                 : copy("原请求已明确拒绝；不会自动重试。请核对最新政策后重新确认。", "Original request was rejected and will not auto-retry. Please review the latest policy and confirm again."),
                             systemImage: "exclamationmark.triangle"
                         )
-                        .foregroundStyle(.red)
+                        .foregroundStyle(CYColor.dangerText)
                     }
                     if isReadFailure(model.state) {
                         ContentUnavailableView {
                             Label(status(model.state), systemImage: "exclamationmark.triangle")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button(reloadTitle(model)) { reload(model) }
                                 .buttonStyle(.bordered)
                                 .disabled(reloadDisabled(model))
-                        }
+                        } }
                     } else {
-                        Text(verbatim: status(model.state))
+                        if let line = statusLine(model.state) {
+                            Text(verbatim: line)
+                        }
                         Button {
                             reload(model)
                         } label: {
@@ -103,14 +102,12 @@ import SwiftUI
                 ContentUnavailableView {
                     Label(copy("共同默认当前不可用", "Shared default unavailable"), systemImage: "bell.slash")
                 } description: {
-                    Text(verbatim: copy("需要原俱乐部管理权限及独立通知操作授权；本页不会授予权限。", "Requires club management permission and notification operation grant; this page does not grant permissions."))
-                }
+                    Text(verbatim: copy("只有俱乐部管理员可以设置成员的默认通知。", "Only club admins can set the default notifications for members."))
+                }.listRowBackground(Color.clear)
             } else {
-                HStack {
-                    Spacer()
-                    ProgressView(copy("正在读取原权限", "Reading permissions"))
-                    Spacer()
-                }
+                CYSkeleton(variant: .row, labelText: Text(verbatim: copy("加载中…", "Loading…")))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("clubNotificationDefault.loading")
             }
         }
         .navigationTitle(Text(verbatim: copy("俱乐部共同通知默认", "Club Shared Notification Default")))
@@ -191,8 +188,14 @@ import SwiftUI
         case .pending, .outcomeUnknown: return copy("原请求结果待核对，未认定成功或失败。", "Original request outcome pending verification; neither confirmed nor failed.")
         case .persistenceFailed: return copy("原请求存储不可确认；已停止提交。", "Original request persistence could not be verified; submission stopped.")
         case .accessClosed: return copy("原权限已关闭，当前政策已清除。", "Permission closed; current policy cleared.")
-        case .refreshFailed, .failed: return copy("当前状态读取未完成，不使用旧政策代替。", "Current status read incomplete; stale policy is not shown.")
+        case .refreshFailed, .failed: return copy("加载失败，请重试", "Couldn’t load. Please try again.")
         default: return copy("仅使用当前原服务及原请求回执。", "Uses only the live service and original request receipt.")
+        }
+    }
+    private func statusLine(_ state: NativeChannelNotificationState) -> String? {
+        switch state {
+        case .idle, .loading, .ready, .saving, .checkingReceipt: return nil
+        default: return status(state)
         }
     }
 }

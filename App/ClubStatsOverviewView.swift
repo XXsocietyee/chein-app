@@ -90,29 +90,36 @@ import SwiftUI
               viewerRevision: governance.viewerRevision, authorizationGeneration: governance.access.authorizationGeneration,
               accessIdentity: ObjectIdentifier(governance.access))
     }
-    private var reloadTitle: LocalizedStringKey {
-        model.failure == nil ? LocalizedStringKey("club.gov.refresh") : LocalizedStringKey("action.retry")
-    }
     var body: some View {
         let expected = context
         let _ = model.bind(expected)
         let permit = model.permit(in: expected)
+        // mp-club r3 pass 62 (OWNER RULE 2, one refresh pattern): the page refreshes by pull, as the MP club page;
+        // retry lives in the error state only.
         List {
             if model.loading || permit == nil {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("club.loading"))
-                    .accessibilityIdentifier("club.statsOverview.loading")
+                CYSkeleton(variant: .card, label: "club.loading")
+                    .accessibilityIdentifier("club.statsOverview.loading").listRowBackground(Color.clear)
             }
-            if permit != nil, let failure = model.failure {
+            if let permit, let failure = model.failure {
+                // MP club/detail wxml:431 cy-error: 数据看板加载失败, the reason, and 重新加载 inside the error state.
                 ContentUnavailableView {
                     Label {
-                        Text(LocalizedStringKey(failure.localizationKey))
+                        Text("club.statsOverview.loadFailed")
                             .accessibilityIdentifier("club.statsOverview.error")
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                }
+                } description: {
+                    Text(LocalizedStringKey(failure.localizationKey))
+                } actions: { CYStateActions {
+                    Button("action.reload") {
+                        Task { await model.load(permit, access: governance.access) }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.loading)
+                    .accessibilityIdentifier("club.statsOverview.reload")
+                } }.listRowBackground(Color.clear)
             }
             if let overview = model.accepted(expected, access: governance.access) {
                 summary(overview)
@@ -138,16 +145,6 @@ import SwiftUI
                     }
                 }
             }
-            Section {
-                Button {
-                    guard let permit else { return }
-                    Task { await model.load(permit, access: governance.access) }
-                } label: {
-                    Label(reloadTitle, systemImage: "arrow.clockwise")
-                }
-                .disabled(model.loading || permit == nil)
-                .accessibilityIdentifier("club.statsOverview.reload")
-            }
         }
         .cyPageTitle("club.statsOverview.title")
         .task(id: expected) {
@@ -169,11 +166,6 @@ import SwiftUI
                 metric("club.statsOverview.completed", systemImage: "checkmark.circle") { count(overview.completed) }
                 metric("club.statsOverview.rate", systemImage: "percent") { rate(overview.completion) }
             }.accessibilityIdentifier("club.statsOverview.summary")
-        } footer: {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("club.statsOverview.scope")
-                Text("club.statsOverview.rateScope")
-            }
         }
     }
     private func projectCard(_ project: ClubStatsProject) -> some View {
@@ -216,8 +208,7 @@ import SwiftUI
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             value()
-                .font(.title2.weight(.semibold))
-                .monospacedDigit()
+                .cyText(.numericTitle)
             Text(title)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -262,6 +253,74 @@ import SwiftUI
             return Text("club.statsOverview.rate") + Text(verbatim: " ") + Text("club.statsOverview.noParticipants")
         case .unknown:
             return Text("club.statsOverview.rate") + Text(verbatim: " ") + Text("club.statsOverview.unknown")
+        }
+    }
+}
+
+/// G2 pages-ops (MP club/detail/index.wxml:428-450): the owner's 成员与活动概况 4-cell grid shown inline on the club page —
+/// 项目 · 游玩人次 · 完成人次 · 完成率 — with the same read, skeleton and 数据看板加载失败 · 重新加载 states. The per-project rows
+/// stay on `ClubStatsOverviewView`, reached from the row under the grid.
+@MainActor struct ClubStatsInlineSummary: View {
+    let clubID: Int
+    let identity: ClubReadIdentity
+    let governance: ClubGovernanceContext
+    @StateObject private var model = ClubStatsOverviewReadModel()
+    private var context: ClubGovernanceReadContext {
+        .init(operation: .stats, scope: .init(clubID: clubID), identity: identity,
+              viewerRevision: governance.viewerRevision, authorizationGeneration: governance.access.authorizationGeneration,
+              accessIdentity: ObjectIdentifier(governance.access))
+    }
+    var body: some View {
+        let expected = context
+        let _ = model.bind(expected)
+        let permit = model.permit(in: expected)
+        Section {
+            if let overview = model.accepted(expected, access: governance.access) {
+                Grid(alignment: .leading, horizontalSpacing: CYSpacing.md, verticalSpacing: CYSpacing.sm) {
+                    GridRow {
+                        cell("club.statsOverview.topicCount", Self.countText(overview.topicCount))
+                        cell("club.statsOverview.participants", Self.countText(overview.participants))
+                    }
+                    GridRow {
+                        cell("club.statsOverview.completed", Self.countText(overview.completed))
+                        cell("club.statsOverview.rate", Self.rateText(overview.completion))
+                    }
+                }
+                .accessibilityIdentifier("club.statsInline.grid")
+            } else if let permit, model.failure != nil {
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    Text("club.statsOverview.loadFailed").cyText(.body).foregroundStyle(CYColor.textPrimary)
+                    Button("action.reload") { Task { await model.load(permit, access: governance.access) } }
+                        .disabled(model.loading)
+                        .accessibilityIdentifier("club.statsInline.reload")
+                }
+            } else {
+                CYSkeleton(variant: .row).accessibilityIdentifier("club.statsInline.loading")
+            }
+            NavigationLink {
+                ClubStatsOverviewView(clubID: clubID, identity: identity, governance: governance)
+            } label: { Label("club.statsOverview.projects", systemImage: "chart.bar") }
+                .accessibilityIdentifier("club.statsOverview.open")
+        } header: { Text("club.statsOverview.title") }
+        .task(id: expected) {
+            guard let permit = model.activate(expected) else { return }
+            await model.load(permit, access: governance.access)
+        }
+        .onDisappear { model.leave(expected) }
+    }
+    private func cell(_ title: LocalizedStringKey, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: value).cyText(.numericTitle).monospacedDigit()
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+    static func countText(_ value: Int?) -> String { value?.formatted(.number) ?? "—" }
+    static func rateText(_ value: ClubStatsCompletion) -> String {
+        switch value {
+        case .percentage(let sourcePercentage): return (sourcePercentage / 100).formatted(.percent.precision(.fractionLength(1)))
+        case .noParticipants, .unknown: return "—"
         }
     }
 }

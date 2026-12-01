@@ -112,7 +112,7 @@ extension ClubLeadPrimaryAction {
                 }
                 .disabled(controller.preparing || controller.route != nil || !current || destinations.destination == nil)
                 .accessibilityIdentifier("club.leadPrimary.open")
-                .cyHaptic(.impactMedium, trigger: controller.route?.id) { _, opened in opened != nil }
+                .cyHaptic(.impactMedium, trigger: controller.route?.id, where: CYHapticTransition.isSet)
                 if let hint = ownerStage?.hint, !hint.isEmpty {
                     Text(verbatim: hint)
                         .font(.subheadline)
@@ -125,7 +125,7 @@ extension ClubLeadPrimaryAction {
                 Label {
                     Text(LocalizedStringKey("club.leadPrimary." + notice.rawValue))
                 } icon: {
-                    Image(systemName: "info.circle").foregroundStyle(notice == .changed ? Color.orange : Color.secondary)
+                    Image(systemName: "info.circle").foregroundStyle(notice == .changed ? CYColor.warningText : Color.secondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.leadPrimary.notice")
@@ -168,6 +168,8 @@ extension ClubLeadPrimaryAction {
         }
         return .init(isCurrent: valid, destination: { [weak self] action, context in
             guard let self, valid(context) else { return nil }
+            // 1128 gap #30 (C-15): no 邀请商家 / 邀请进度 destination while merchant is out of the release.
+            if !PlayerLaunch.merchantCenterEnabled, action == .merchants || action == .sentInvitations { return nil }
             switch action {
             case .publish:
                 return AnyView(SessionClubProjectLaunchView(session: self, club: club))

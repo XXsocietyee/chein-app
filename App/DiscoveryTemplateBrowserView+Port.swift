@@ -8,7 +8,9 @@ struct DiscoveryTopicCoverThumb: View {
     /// exists but fails to load. `seed` is kept for call-site compatibility.
     var seed: String = ""
     /// The square tracks body type size. The caption is not given a fixed height.
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 60
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 60
+    /// a11y-dt r3: capped like list artwork in Music, so the title keeps the row width at AX sizes.
+    private var side: CGFloat { min(scaledSide, 96) }
 
     var body: some View {
         Group {
@@ -56,7 +58,7 @@ private struct DiscoveryCoverUnavailable: View {
     }
 }
 
-/// First load shows a system spinner; a refresh over loaded rows shows the quiet sync line.
+/// First load shows the P42 card skeleton with the MP loading words; a refresh over loaded rows shows the quiet sync line.
 struct DiscoveryTemplateSyncingRow: View {
     let hasLoadedRows: Bool
     var body: some View {
@@ -67,9 +69,9 @@ struct DiscoveryTemplateSyncingRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.updatesFrequently)
         } else {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(Text("discovery.loading"))
+            CYSkeleton(variant: .card, label: "discovery.loading")
+                .accessibilityIdentifier("discovery.topics.loading")
+                .listRowBackground(Color.clear)
         }
     }
 }

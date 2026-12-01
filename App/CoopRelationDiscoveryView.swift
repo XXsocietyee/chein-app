@@ -54,12 +54,12 @@ extension EnvironmentValues {
         Picker("cooprelation.kind", selection: Binding(get: { section }, set: { selectedSection = $0 })) {
             ForEach(CoopRelationSection.available(feedAvailable: postFeed != nil), id: \.self) { item in
                 switch item {
-                case .posts: Text(verbatim: ChannelCopy.text("帖子", "Posts", locale: locale)).tag(item)
+                case .posts: Text(verbatim: ChannelCopy.text("帖文", "Posts", locale: locale)).tag(item) // MP relation/index.js:110
                 case .merchants: Text("cooprelation.merchants").tag(item)
                 case .clubs: Text("cooprelation.clubs").tag(item)
                 }
             }
-        }.pickerStyle(.segmented).accessibilityIdentifier("cooprelation.tabs")
+        }.cyAdaptiveSegmented().accessibilityIdentifier("cooprelation.tabs")
     }
     @StateObject private var presentation: CoopRelationPresentationOwner
     @State private var loadedKey: LoadKey?
@@ -119,7 +119,7 @@ extension EnvironmentValues {
                         .cyText(.sectionTitle)
                         .foregroundStyle(CYColor.warningText)
                         .accessibilityHidden(true)
-                    Text("coopflow.read.failed")
+                    Text("cooprelation.loadFailed") // MP relation/index.wxml:57
                         .cyText(.body)
                         .foregroundStyle(CYColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -173,6 +173,7 @@ extension EnvironmentValues {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: relationLabel(row)))
+                            .accessibilityValue(row.kind == .merchants ? (CoopRelationCardDetails.accessibilitySummary(row) ?? Text(verbatim: "")) : Text(verbatim: ""))
                             .accessibilityIdentifier("cooprelation.open.\(row.kind.rawValue).\(row.id)")
                         } else {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -181,7 +182,9 @@ extension EnvironmentValues {
                                     .cyText(.meta)
                                     .foregroundStyle(CYColor.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
-                            }.accessibilityIdentifier("cooprelation.unavailable.\(row.kind.rawValue).\(row.id)")
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("cooprelation.unavailable.\(row.kind.rawValue).\(row.id)")
                         }
                     }
                 }

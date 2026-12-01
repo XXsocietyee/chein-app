@@ -152,12 +152,45 @@ import FoundationNetworking
         XCTAssertThrowsError(try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[],"me":{"memberId":1,"rank":1,"score":0}}"#)))
         XCTAssertThrowsError(try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[],"me":{"memberId":1}}"#)))
     }
+    /// G8 tools_popups #23: the board row keeps an https avatar only.
+    func testLeaderboardRowKeepsHttpsAvatarOnly() throws {
+        let board = try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[{"memberId":1,"rank":1,"score":3,"avatar":"https://img.test/a.png"},{"memberId":2,"rank":2,"score":2,"avatar":"http://img.test/b.png"}],"me":{"memberId":1,"rank":1,"score":3}}"#))
+        XCTAssertEqual(board.entries.first?.avatar, "https://img.test/a.png")
+        XCTAssertNil(board.entries.last?.avatar)
+        XCTAssertNil(board.me.avatar)
+    }
     func testLeaderIdentityAndAllArrivedAreRequired() throws {
         let progress = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(PlayExperienceSyntheticFixtures.lead))
         XCTAssertTrue(progress.allArrived); XCTAssertTrue(progress.allows(.unlockChapter, accountID: 9001))
         XCTAssertFalse(progress.allows(.broadcast, accountID: 9002))
         let empty = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(#"{"exists":false}"#))
         XCTAssertFalse(empty.exists); XCTAssertFalse(empty.allArrived)
+    }
+    func testLeadBarFollowsTheMPTopBannerRule() throws {
+        func lead(_ text: String) throws -> PlayLeadProgress { try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(text)) }
+        let going = try lead(#"{"exists":true,"status":2,"arrived":3,"total":12}"#)
+        XCTAssertTrue(going.showsLeadBar); XCTAssertEqual(going.total, 12); XCTAssertFalse(going.ended)
+        XCTAssertFalse(try lead(#"{"exists":true,"status":1}"#).showsLeadBar)
+        XCTAssertFalse(try lead(#"{"exists":true,"status":2,"freeEntry":true}"#).showsLeadBar)
+        XCTAssertTrue(try lead(#"{"exists":true,"status":2,"freeEntry":true,"sessionEnded":true}"#).showsLeadBar)
+        XCTAssertFalse(try lead(#"{"exists":false,"sessionEnded":true}"#).showsLeadBar)
+    }
+    /// MP index.wxml:1103 (`leadStart`): the leader starts from the gathering screen too; never a member, never after it.
+    func testLeaderStartsWhileTheTeamGathers() throws {
+        func lead(_ text: String) throws -> PlayLeadProgress { try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(text)) }
+        let gathering = try lead(#"{"exists":true,"status":1,"isLeader":true,"leaderMemberId":7}"#)
+        XCTAssertTrue(gathering.isGathering); XCTAssertTrue(gathering.allows(.start, accountID: 7))
+        XCTAssertFalse(gathering.allows(.start, accountID: 8))
+        XCTAssertFalse(try lead(#"{"exists":true,"status":2,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+        XCTAssertFalse(try lead(#"{"exists":true,"status":1,"freeEntry":true,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+        XCTAssertTrue(try lead(#"{"exists":false,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+    }
+    /// mp-journey-b r3: MP 集合屏 `lg-members` shows `item.avatar` only when the server sent one.
+    func testGatherMembersCarryTheMPAvatar() throws {
+        let progress = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(
+            #"{"exists":true,"status":1,"total":3,"members":[{"memberId":1,"avatar":"https://img.example/a.png","arrived":true},{"memberId":2,"avatar":""},{"memberId":3}]}"#))
+        XCTAssertEqual(progress.members.map(\.avatar), ["https://img.example/a.png", nil, nil])
+        XCTAssertEqual(progress.total, 3)
     }
     func testLeaderEditOpsIsJSONNotMultipart() async throws {
         let transport = PlayExperienceTestTransport { _ in (PlayExperienceSyntheticFixtures.envelope("null"), 200) }

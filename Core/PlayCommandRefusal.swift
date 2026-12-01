@@ -26,6 +26,9 @@ public struct PlayCommandRefusal: Error, Equatable {
     public let guardLogID: String?
     public let routeSessionID: String?
     public let appealBizType: String?
+    /// MP pages/play/index.js:7616: only a server-judged wrong answer (`data.answerWrong`) counts as a mistake
+    /// (cooldown, 揭示 after two). Business refusals never do.
+    public let answerWrong: Bool
 
     public init?(envelope: PlayWireValue) {
         guard envelope.object != nil, let code = envelope["code"].tolerantInteger, code != 200 else { return nil }
@@ -53,6 +56,7 @@ public struct PlayCommandRefusal: Error, Equatable {
         }
         guardLogID = positive("guardLogId"); routeSessionID = positive("routeSessionId")
         appealBizType = envelope["appealBizType"].text == "play_arrive_guard" ? "play_arrive_guard" : nil
+        answerWrong = envelope["data"]["answerWrong"].bool == true
     }
 
     /// The contract fields are present. An older server sends only `code` + `msg`; that reply

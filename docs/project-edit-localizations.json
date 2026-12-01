@@ -40,7 +40,7 @@
     "zh-Hans": "路线时间"
   },
   "projectEdit.city": {
-    "en": "City orientation",
+    "en": "City orienteering",
     "zh-Hans": "城市定向"
   },
   "projectEdit.freeExplore": {
@@ -56,7 +56,7 @@
     "zh-Hans": "结束日期"
   },
   "projectEdit.deadline": {
-    "en": "Recruitment deadline",
+    "en": "Merchant sign-up deadline",
     "zh-Hans": "招商截止日期"
   },
   "projectEdit.dateFormat": {
@@ -344,7 +344,7 @@
     "zh-Hans": "草稿属于其他账号或服务环境，无法打开。"
   },
   "projectEdit.incompatible": {
-    "en": "This saved draft is incompatible with this editor. It has not been applied.",
+    "en": "This saved draft is incompatible with this editor. It hasn't been applied.",
     "zh-Hans": "此草稿与当前编辑器不兼容，未载入。"
   },
   "projectEdit.revisionConflict": {
@@ -448,7 +448,7 @@
     "zh-Hans": "结束时间必须晚于开始时间。"
   },
   "projectEdit.validation.deadline": {
-    "en": "Free exploration needs a recruitment deadline.",
+    "en": "Free exploration needs a merchant sign-up deadline.",
     "zh-Hans": "自由探索需填写招商截止日期。"
   },
   "projectEdit.validation.chapters": {
@@ -472,8 +472,8 @@
     "zh-Hans": "故事流存在缺失或重复的节点引用。"
   },
   "projectEdit.validation.media": {
-    "en": "An image block needs a reference.",
-    "zh-Hans": "图片块需要填写引用。"
+    "en": "Add an image to this image block.",
+    "zh-Hans": "请为图片块添加图片。"
   },
   "projectEdit.validation.coordinates": {
     "en": "Each stop needs usable nonzero coordinates.",
@@ -652,11 +652,11 @@
     "zh-Hans": "售票日期"
   },
   "projectEdit.saleStart": {
-    "en": "Sale start",
+    "en": "Ticket sales start",
     "zh-Hans": "售票开始"
   },
   "projectEdit.saleEnd": {
-    "en": "Sale end",
+    "en": "Ticket sales end",
     "zh-Hans": "售票结束"
   },
   "projectEdit.saleStoredOnly": {
@@ -710,5 +710,9 @@
   "projectEdit.fabu.chapters": {
     "en": "Chapters",
     "zh-Hans": "章节"
+  },
+  "projectEdit.validation.childAge": {
+    "en": "Enter the child age range in 0–17, with the youngest not above the oldest.",
+    "zh-Hans": "儿童年龄段需在 0–17 岁之间，且起始不大于结束。"
   }
 }

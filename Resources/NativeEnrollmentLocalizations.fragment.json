@@ -644,7 +644,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not check device verification"
+          "value": "Couldn't check device verification"
         }
       },
       "zh-Hans": {
@@ -820,7 +820,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The result is uncertain. Use status readback or the exact saved request."
+          "value": "We couldn’t confirm the result. Check the status, or try the saved request again."
         }
       },
       "zh-Hans": {

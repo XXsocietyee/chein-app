@@ -24,16 +24,13 @@ enum OfficialDetailID {
 }
 
 @MainActor struct OfficialEventDetailView: View {
-    private static func collectivePercent(_ percent: Int?) -> String {
-        guard let percent else { return "—" }
-        return "\(percent)%"
-    }
-    private static func collectiveCount(_ current: Int?, _ threshold: Int?) -> String {
-        let lit: String = current.map { String($0) } ?? "—"
-        let goal: String = threshold.map { String($0) } ?? "—"
-        return lit + " / " + goal
+    /// MP _collectiveRewardText: enabled and a positive threshold.
+    private static func collectiveGoalEnabled(_ collective: OfficialCollectiveProgress?) -> Bool {
+        guard let collective, collective.enabled, let threshold = collective.threshold else { return false }
+        return threshold > 0
     }
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let id: Int
     let reader: any OfficialEventReading
     var actions: OfficialActionCoordinator? = nil
@@ -42,6 +39,8 @@ enum OfficialDetailID {
     var topicLinks: OfficialTopicLinks? = nil
     /// Optional Roam jump callback (`goRoam(missionCode)`); falls back to `rootTabSwitch(.roam)`.
     var onOpenRoam: ((Int, String?) -> Void)? = nil
+    /// MP official-detail/index.wxml:1: `theme-merchant` for a merchant viewer, `theme-dark` otherwise.
+    var viewerDomain: ThemeDomain = .player
     @StateObject private var sourceObservation = OfficialReadInvalidationObserver()
     @State private var topicNames: [Int: String] = [:]
     @State private var topicNameFailed = false
@@ -53,6 +52,9 @@ enum OfficialDetailID {
     @State private var visible = false
     /// PC-C-4-3: MP share button in the CTA bar opens the share card for the loaded event.
     @State private var shareEvent: OfficialEvent?
+    /// K50-P03: one SIGNUP command flow per page; its recovery card is the first row (MP od-root `recoveryShown`).
+    @State private var signupFlow: OfficialSignupCommandFlow?
+    @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
     /// Source official-detail: a missing event exits to the list; a network failure keeps retry.
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
@@ -89,12 +91,18 @@ enum OfficialDetailID {
         // R7-PC-C4-3 (MP official-detail/index.wxml:155-156): no configured reward, no section.
         if !event.rewards.isEmpty {
         Section("official.detailParity.rewards.heading") {
+            // MP _rewards: settlement badge / coupon / growth points, then the collective coupon with its conditions.
             ForEach(Array(event.rewards.enumerated()), id: \.offset) { _, reward in
                 switch reward {
-                case .badge: Label("official.reward.badge", systemImage: "seal")
-                case .coupon: Label("official.reward.coupon", systemImage: "ticket")
-                case .experience(let amount): LabeledContent("official.reward.experience", value: amount)
-                case .collectiveCoupon: Label("official.reward.collective", systemImage: "person.3")
+                case .badge: Label("activityR3.official.detail.reward.badge", systemImage: "seal")
+                case .coupon: Label("activityR3.official.detail.reward.coupon", systemImage: "ticket")
+                case .experience(let amount): Label("activityR3.official.detail.reward.xp \(amount)", systemImage: "sparkles")
+                case .collectiveCoupon:
+                    if Self.collectiveGoalEnabled(event.collective) {
+                        Label("activityR3.official.detail.reward.collective", systemImage: "person.3")
+                    } else {
+                        Label("activityR3.official.detail.reward.collectiveOff", systemImage: "person.3")
+                    }
                 }
             }
         }.accessibilityIdentifier(OfficialDetailID.rewards)
@@ -103,12 +111,9 @@ enum OfficialDetailID {
             Section("official.collective") {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: Self.collectivePercent(collective.percent)).font(.title.bold()).monospacedDigit()
-                            Text("official.detailParity.collective.lit").font(.footnote).foregroundStyle(.secondary)
-                        }
+                        OfficialCollectiveHeadline(percent: collective.percent)
                         Spacer()
-                        Text(verbatim: Self.collectiveCount(collective.current, collective.threshold)).monospacedDigit()
+                        OfficialCollectiveCount(current: collective.current, threshold: collective.threshold)
                     }
                     if let fraction = collective.displayFraction {
                         ProgressView(value: fraction).accessibilityHidden(true)
@@ -132,6 +137,7 @@ enum OfficialDetailID {
     var body: some View {
         OfficialReadScreen(reader: reader, requestID: "event.\(id).\(readback)", onLogin: onLogin,
                            issueCopy: OfficialEventDetailView.issueCopy, onBack: { dismiss() },
+                           refreshingLabel: "mpr3.official.detail.refreshing",
                            load: { try await reader.detail(id: id) }) { event in
             let presentation = OfficialEventDetailPresentation(event: event, now: Date())
             let namesKey = OfficialTopicNamesKey(eventID: event.id, ids: OfficialDetailTopicLinks.topicIDs(event),
@@ -145,22 +151,22 @@ enum OfficialDetailID {
                     Label("official.detailParity.unavailable.title", systemImage: "calendar.badge.exclamationmark")
                 } description: {
                     Text("official.detailParity.unavailable.detail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("official.detailParity.unavailable.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(OfficialDetailID.backToList)
-                }
+                } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {
             List {
+                signupRecovery()
                 if page.phase == .unknown {
                     Label("official.detailPage.unknown", systemImage: "questionmark.circle")
                         .font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier(OfficialDetailID.unknown)
                 }
                 OfficialEventCard(event: event).questifyCardListRow()
-                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer)
                 HStack(spacing: 8) {
                     Text(LocalizedStringKey(presentation.categoryKey)).font(.subheadline).foregroundStyle(.secondary)
                     // MP official-detail/index.wxml:31: the 城瘾官方 organizer logo.
@@ -169,14 +175,27 @@ enum OfficialDetailID {
                     Text("official.detailParity.organizer").font(.subheadline).foregroundStyle(.secondary)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier(OfficialDetailID.organizer)
                 Section("official.facts") {
-                    OfficialDetailFactsStrip(facts: presentation.facts).accessibilityIdentifier(OfficialDetailID.facts)
+                    OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget).accessibilityIdentifier(OfficialDetailID.facts)
                     // R7-PC-C4-3: MP official-detail has no 价格 row (index.wxml:155-156), so no 暂无价格信息 placeholder either.
                 }
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(verbatim: event.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         if let intro = presentation.intro { Text(verbatim: intro).foregroundStyle(.secondary).textSelection(.enabled) }
+                        // MP od-location: the event city with a map pin.
+                        if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse") }
+                                .font(.subheadline)
+                        }
                     }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(OfficialDetailID.overview)
+                }
+                // MP cy-event-attendance sits right after the overview and only for v2 events.
+                if event.isV2 && reader.isAuthenticated {
+                    OfficialAttendanceSectionView(
+                        eventID: id,
+                        activityID: OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) ?? id,
+                        organizer: false
+                    )
                 }
                 if !presentation.cards.isEmpty {
                     Section("official.detailParity.cardsHeading") {
@@ -198,16 +217,20 @@ enum OfficialDetailID {
                 if event.isV2 {
                     Section {
                         if event.signed != true {
-                            Text("official.detailParity.tasks.signupNote").font(.subheadline).foregroundStyle(.secondary)
+                            Text("roam.official.signupFirst").font(.subheadline).foregroundStyle(.secondary)
                         }
                         if event.paused {
-                            if let reason = presentation.pausedReason { Text("official.detailParity.tasks.paused \(reason)").foregroundStyle(.red) }
-                            else { Text("official.detailParity.tasks.pausedDefault").foregroundStyle(.red) }
+                            if let reason = presentation.pausedReason { Text("official.detailParity.tasks.paused \(reason)").foregroundStyle(CYColor.dangerText) }
+                            else { Text("official.detailParity.tasks.pausedDefault").foregroundStyle(CYColor.dangerText) }
                         }
-                        if presentation.missions.isEmpty { ContentUnavailableView("official.detailParity.tasks.empty", systemImage: "checklist") }
+                        if presentation.missions.isEmpty { ContentUnavailableView("activityR3.official.detail.tasks.empty", systemImage: "checklist") }
                         if topicNameFailed {
-                            Text("official.w206.detail.topicName.failed").font(.subheadline).foregroundStyle(.secondary)
-                                .accessibilityIdentifier(OfficialDetailID.topicNameError)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("official.w206.detail.topicName.failed").font(.subheadline)
+                                Text("official.w206.detail.topicName.stillOpen").font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier(OfficialDetailID.topicNameError)
                         }
                         ForEach(presentation.missions, id: \.index) { mission in
                             let topicID = mission.binding?.themeTopicID
@@ -236,29 +259,32 @@ enum OfficialDetailID {
                     OfficialEventLeaderboardRead(board: board)
                 }
                 rewardsAndCollective(event: event, presentation: presentation)
-                if !event.rewards.isEmpty {
-                    Section {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("official.detailParity.rewardFootnote.issue")
-                            Text("official.detailParity.rewardFootnote.settlement")
-                        }.font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityElement(children: .combine).accessibilityIdentifier(OfficialDetailID.rewardFootnote)
-                    }
-                }
+                // R3: no reward footnote: the MP shows none (each reward line already states its condition).
                 safetyNotice(event: event)
+                // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
+                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
                 Section("official.participation") {
                     Text(LocalizedStringKey(reader.isAuthenticated ? event.participationKey : event.statusKey)).accessibilityIdentifier("official.participationState")
                     if event.paused, let reason = event.pausedReason, !reason.isEmpty { Text(verbatim: reason) }
                     if reader.isAuthenticated {
                         if event.signed == true {
-                            if event.isV2 { LabeledContent("official.completedTasks", value: "\(event.completedMissionCount)/\(event.missions.count)") }
+                            if event.isV2 {
+                                LabeledContent {
+                                    Text(verbatim: "\(event.completedMissionCount)/\(event.missions.count)")
+                                        .accessibilityLabel(Text("g6a11y.official.tasksOf \(event.completedMissionCount) \(event.missions.count)"))
+                                } label: { Text("official.completedTasks") }
+                            }
                             // Missing progress is an em dash (page state), a literal 0 stays "0".
                             else { LabeledContent("official.progress", value: page.progressText) }
                         }
                         if let eligible = event.eligible { Text(eligible ? "official.eligible" : "official.notEligible") }
                     } else {
                         Text("official.signInForProgress")
-                        if let onLogin { Button("official.signIn", action: onLogin).buttonStyle(.bordered) }
+                        // mp-states r3: entries without `onLogin` (广场 upcoming, player gap) fall back to the root sign-in sheet.
+                        if let signIn = onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                            Button("official.signIn", action: signIn).buttonStyle(.bordered)
+                                .accessibilityIdentifier(OfficialDetailID.leaf("signIn"))
+                        }
                     }
                 }
                 if reader.isAuthenticated, let actions {
@@ -269,15 +295,10 @@ enum OfficialDetailID {
                         // Reuse the existing detail GET. Never repeat the action or
                         // infer settlement from its acknowledgement/unknown result.
                         readback = UUID()
-                    })
-                    OfficialAttendanceSectionView(
-                        eventID: id,
-                        activityID: OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) ?? id,
-                        organizer: false
-                    )
+                    }, signupFlow: signupFlow)
                 }
                 if reader.isOfflineExample { Section { OfficialReadOnlyNotice(offline: true) } }
-            }.listStyle(.insetGrouped).themeDomain(.player)
+            }.listStyle(.insetGrouped).themeDomain(viewerDomain)
             .accessibilityIdentifier("official.detail.content")
             // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): the source CTA is pinned to the bottom.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -301,12 +322,13 @@ enum OfficialDetailID {
             }
         }
         .appNavigationTitle("official.detail").navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .player)
+        .cyPushedChrome(domain: viewerDomain)
         .cySheet(item: $shareEvent) { event in
-            CatalogShareCardView(content: shareContent(event), tint: .sunset)
+            CatalogShareCardView(content: shareContent(event), tint: .sunset, link: PublicContentShareLink.officialEvent(id: event.id))
                 .themeDomain(.player)
                 .cySheet()
         }
+        .task(id: signupFlowKey) { makeSignupFlow() }
         .onAppear { visible = true }
         .onDisappear { visible = false; visit = UUID() }
         .onChange(of: id) { _, _ in visit = UUID() }
@@ -362,12 +384,19 @@ struct OfficialTopicLinks {
 /// Apple control; `LabeledContent` is the closest).
 struct OfficialDetailFactsStrip: View {
     let facts: [OfficialDetailFact]
+    var countdownTarget: Date? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(facts) { fact in
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 2) {
-                        value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                        if let count = fact.count {
+                            // G6-a11y: "N/M" is spoken "N of M", not "N slash M".
+                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                                .accessibilityLabel(Text("a11y.value.ofTotal \(count.done) \(count.total)"))
+                        } else {
+                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                        }
                         sub(fact.sub).font(.footnote).foregroundStyle(.secondary)
                     }
                 } label: {
@@ -388,7 +417,8 @@ struct OfficialDetailFactsStrip: View {
     @ViewBuilder private func sub(_ sub: OfficialDetailFactSub) -> some View {
         switch sub {
         case .key(let key): Text(LocalizedStringKey(key))
-        case .countdown(let countdown): OfficialCountdownText(value: countdown)
+        case .countdown(let countdown): OfficialCountdownText(value: countdown, target: countdownTarget)
+        case .hidden: EmptyView()
         }
     }
 }
@@ -423,12 +453,19 @@ struct OfficialDetailMissionRow: View {
     let mission: OfficialDetailMission
     var topicName: String? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            OfficialDetailTextView(value: mission.title).font(.headline)
-            if let topicName { Text("official.w206.detail.boundTopic \(topicName)").font(.subheadline) }
-            OfficialDetailTextView(value: mission.description).font(.subheadline).foregroundStyle(.secondary)
-            Label { Text(LocalizedStringKey(mission.action.key)) } icon: { Image(systemName: symbol).foregroundStyle(mission.action == .verified ? Color.green : Color.secondary) }
-                .font(.subheadline)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            // MP od-task-index: the 1-based number, or a check once verified.
+            Group {
+                if mission.action == .verified { Image(systemName: "checkmark").foregroundStyle(CYColor.successText) }
+                else { Text(verbatim: String(mission.index + 1)).monospacedDigit().foregroundStyle(.secondary) }
+            }.font(.headline).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                OfficialDetailTextView(value: mission.title).font(.headline)
+                if let topicName { Text("official.w206.detail.boundTopic \(topicName)").font(.subheadline) }
+                OfficialDetailTextView(value: mission.description).font(.subheadline).foregroundStyle(.secondary)
+                Label { Text(LocalizedStringKey(mission.action.key)) } icon: { Image(systemName: symbol).foregroundStyle(mission.action == .verified ? CYColor.successText : Color.secondary) }
+                    .font(.subheadline)
+            }
         }.accessibilityElement(children: .combine)
     }
     private var symbol: String {
@@ -443,6 +480,35 @@ struct OfficialDetailMissionRow: View {
 
 /// R7-PC-C4-2: the pinned source CTA bar (MP `od-cta-bar`).
 extension OfficialEventDetailView {
+    private var signupFlowKey: String { "\(id).\(gapService?.accountID ?? -1)" }
+
+    private func makeSignupFlow() {
+        guard let service = gapService, let account = service.accountID else { signupFlow = nil; return }
+        signupFlow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(),
+                                               accountID: account, eventID: id)
+    }
+
+    /// MP official-detail/index.wxml:2 `recoveryShown`: the kept request (UNKNOWN, or a result to confirm)
+    /// is the first card on the page, above the event card, whatever the event's signup state is now.
+    @ViewBuilder private func signupRecovery() -> some View {
+        if let flow = signupFlow, OfficialSignupCommandPart.isRecovery(flow.phase) {
+            let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
+            Section {
+                OfficialSignupCommandSection(eventID: id, onSettled: { signupSettled(lease) }, part: .recovery, sharedFlow: flow)
+            } header: {
+                Text("official.signupRecovery.heading")
+            }
+            .accessibilityIdentifier(OfficialDetailID.leaf("signupRecovery"))
+        }
+    }
+
+    /// Same guarded read-back as the 参与情况 return: re-read the detail, never infer settlement.
+    private func signupSettled(_ lease: OfficialDetailReturnLease) {
+        guard lease.permits(eventID: id, scope: reader.scope, visit: visit,
+                            visible: visible, active: scenePhase == .active) else { return }
+        readback = UUID()
+    }
+
     private func hasCTABar(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> Bool {
         if topicLinks != nil, OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) != nil { return true }
         if !presentation.cta.isSourceAction { return true }
@@ -466,6 +532,37 @@ extension OfficialEventDetailView {
                 .accessibilityIdentifier(OfficialDetailID.cta)
         } else {
             OfficialDetailRoamJumpSection(event: event, cta: presentation.cta, onOpenRoam: onOpenRoam)
+        }
+    }
+}
+
+/// MP od-progress-value (official-detail wxml:169): the reported percent over 全城已点亮. A missing percent
+/// reads as pending copy, never a bare "—%" (P0: no placeholder shown as data).
+struct OfficialCollectiveHeadline: View {
+    let percent: Int?
+    var body: some View {
+        if let percent {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "\(percent)%").cyText(.dataXL)
+                Text("official.detailParity.collective.lit").font(.footnote).foregroundStyle(.secondary)
+            }
+        } else {
+            Text("activityR3.official.detail.collective.pending").font(.headline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// MP od-progress-count (wxml:172) `current / threshold`. Both known: the pair; only the target known: 目标 N;
+/// otherwise nothing, instead of "— / —".
+struct OfficialCollectiveCount: View {
+    let current: Int?
+    let threshold: Int?
+    var body: some View {
+        if let current, let threshold {
+            Text(verbatim: "\(current) / \(threshold)").monospacedDigit()
+                .accessibilityLabel(Text("g6a11y.official.collective.ofGoal \(current) \(threshold)"))
+        } else if let threshold {
+            Text("activityR3.official.detail.collective.goal \(threshold)").monospacedDigit().foregroundStyle(.secondary)
         }
     }
 }

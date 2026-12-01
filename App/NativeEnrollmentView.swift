@@ -26,7 +26,7 @@ import CryptoKit
                     .accessibilityIdentifier("nativeEnrollment.phase")
                 if let issue = model.issue {
                     Label(LocalizedStringKey("nativeEnrollment.issue." + issue.rawValue), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("nativeEnrollment.issue")
                 }
                 if let privacyURL { Link("nativePlatform.privacy", destination: privacyURL) }
@@ -71,9 +71,8 @@ import CryptoKit
                         .accessibilityIdentifier("nativeEnrollment.retryRevoke")
                 }
                 if working {
-                    ProgressView()
+                    ProgressView { Text("nativePlatform.working") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("nativePlatform.working"))
                     Text("nativePlatform.working")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -83,6 +82,7 @@ import CryptoKit
         }
         .formStyle(.grouped)
         .navigationTitle(Text("nativeEnrollment.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .accessibilityIdentifier("nativeEnrollment.host")
         .task { await model.load() }
@@ -149,7 +149,7 @@ import CryptoKit
         case "active": return .green
         case "failed", "revoked", "disabled": return .red
         case "unknown", "stale", "recovery": return .orange
-        case "generating", "preparing", "attesting", "enrolling", "revoking", "review": return .accentColor
+        case "generating", "preparing", "attesting", "enrolling", "revoking", "review": return CYColor.brand
         default: return .secondary
         }
     }

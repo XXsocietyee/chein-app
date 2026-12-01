@@ -5,20 +5,33 @@ import SwiftUI
     let activityID: Int
     @StateObject private var model: TeamScreenModel
     @State private var size = 2
-    @State private var inviteOnly = false
-    init(activityID: Int, coordinator: TeamCoordinator) { self.activityID = activityID; _model = StateObject(wrappedValue: TeamScreenModel(coordinator)) }
+    @State private var inviteOnly: Bool
+    /// MP `teamStarted`: the session has started, so the switch is gone and the team is invite-only.
+    let sessionStarted: Bool
+    init(activityID: Int, coordinator: TeamCoordinator, sessionStarted: Bool = false) {
+        self.activityID = activityID
+        self.sessionStarted = sessionStarted
+        _inviteOnly = State(initialValue: sessionStarted)
+        _model = StateObject(wrappedValue: TeamScreenModel(coordinator))
+    }
     var body: some View {
         Form {
             Section { TeamNotice(coordinator: model.coordinator) }
-            if model.running { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("team.loading")) }
+            if model.running && model.coordinator.creation == nil {
+                CYSkeleton(variant: .formSection, label: "team.loading").listRowBackground(Color.clear)
+            } else if model.running {
+                ProgressView { Text("team.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
             if let context = model.coordinator.creation {
                 Section("team.create.activity") { Text(verbatim: context.title).font(.headline).fixedSize(horizontal: false, vertical: true) }
                 Section {
                     Picker("team.size", selection: $size) { ForEach(context.sizes, id: \.self) { Text(verbatim: "\($0)").tag($0) } }
                         .accessibilityIdentifier("team.create.size")
-                    Toggle("team.invitationOnly", isOn: $inviteOnly).accessibilityIdentifier("team.create.inviteOnly")
+                    if !sessionStarted {
+                        Toggle("team.invitationOnly", isOn: $inviteOnly).accessibilityIdentifier("team.create.inviteOnly")
+                    }
                 } header: { Text("team.create.settings") } footer: {
-                    Text(LocalizedStringKey(inviteOnly ? "team.create.privateHelp" : "team.create.publicHelp"))
+                    Text(LocalizedStringKey(sessionStarted ? "orderDetail.team.started" : (inviteOnly ? "team.create.privateHelp" : "team.create.publicHelp")))
                 }.disabled(model.actionLocked)
                 Section {
                     Text("team.create.consequence").fixedSize(horizontal: false, vertical: true)

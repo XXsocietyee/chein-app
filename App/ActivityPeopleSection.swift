@@ -21,46 +21,88 @@ import SwiftUI
             Section("activity.people.organizerShop") {
                 HStack(spacing: 12) {
                     PeopleMark(url: MemberIdentityCardSection.remoteAvatarURL(organizerShopLogo), systemImage: "storefront.circle.fill")
-                    Text(verbatim: shop)
+                    // MP activity-host__role 「商家」 under the shop name (wxml:51, hostIsShop).
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: shop)
+                        Text("activity.people.shopRole").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(minHeight: 44)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("activity.people.organizerShop")
             }
         } else if let host = people.host, host.name != nil {
             Section("activity.people.host") {
-                personRow(host, identifier: "activity.people.host")
+                personRow(host, identifier: "activity.people.host", role: "activity.people.hostRole")
             }
         }
-        if !people.participants.isEmpty || people.registrationCount != nil {
-            Section("activity.people.participants") {
-                LabeledContent("activity.people.total") {
-                    if let count = people.registrationCount {
-                        Text(verbatim: String(count)).accessibilityIdentifier("activity.people.count")
+        // MP scene-play-activity-detail wxml:55-62: shown only with registrants, titled 「N 人已报名」;
+        // the count itself already sits in the 已报名 fact row, so no separate total row.
+        // MP .activity-people: a wrapping row of avatars only (no names), each opening that player's
+        // profile (goUserInfo); the name is the VoiceOver label (MP aria-label 查看…主页).
+        if !people.participants.isEmpty {
+            Section {
+                LazyVGrid(columns: Self.avatarColumns, alignment: .leading, spacing: 4) {
+                    ForEach(Array(people.participants.enumerated()), id: \.offset) { index, person in
+                        participantAvatar(person, identifier: "activity.people.participant.\(index)")
                     }
-                    else { Text("activity.people.countUnknown") }
-                }.accessibilityIdentifier("activity.people.total")
-                ForEach(Array(people.participants.enumerated()), id: \.offset) { index, person in
-                    personRow(person, identifier: "activity.people.participant.\(index)")
                 }
+                .padding(.vertical, 4)
+            } header: {
+                participantsTitle.accessibilityIdentifier("activity.people.total")
             }
         }
     }
 
-    @ViewBuilder private func personRow(_ person: ActivityPerson, identifier: String) -> some View {
+    private static let avatarColumns: [GridItem] = [GridItem(.adaptive(minimum: 44, maximum: 56), spacing: 4)]
+
+    @ViewBuilder private func participantAvatar(_ person: ActivityPerson, identifier: String) -> some View {
+        let mark = PeopleMark(url: MemberIdentityCardSection.remoteAvatarURL(person.avatarURL), systemImage: "person.crop.circle.fill")
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         if let memberID = person.memberID, let onOpenProfile {
-            Button { onOpenProfile(memberID) } label: { label(person) }
+            Button { onOpenProfile(memberID) } label: { mark }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(personName(person))
+                .accessibilityHint(Text("social.profile"))
+                .accessibilityIdentifier(identifier)
+        } else {
+            mark
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(personName(person))
+                .accessibilityIdentifier(identifier + ".readOnly")
+        }
+    }
+
+    private func personName(_ person: ActivityPerson) -> Text {
+        if let name = person.name { return Text(verbatim: name) }
+        return Text("activity.people.unnamed")
+    }
+
+    /// MP wxml:55 `{{registrationCountText || 0}} 人已报名` (countText UI-04): an unread count is 0, never another title.
+    private var participantsTitle: Text {
+        Text("activity.pinned.going \(people.registrationCount ?? 0)")
+    }
+
+    @ViewBuilder private func personRow(_ person: ActivityPerson, identifier: String, role: LocalizedStringKey? = nil) -> some View {
+        if let memberID = person.memberID, let onOpenProfile {
+            Button { onOpenProfile(memberID) } label: { label(person, role: role) }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("social.profile"))
                 .accessibilityIdentifier(identifier)
         } else {
-            label(person).accessibilityIdentifier(identifier + ".readOnly")
+            label(person, role: role).accessibilityIdentifier(identifier + ".readOnly")
         }
     }
-    private func label(_ person: ActivityPerson) -> some View {
+    private func label(_ person: ActivityPerson, role: LocalizedStringKey? = nil) -> some View {
         HStack(spacing: 12) {
             PeopleMark(url: MemberIdentityCardSection.remoteAvatarURL(person.avatarURL), systemImage: "person.crop.circle.fill")
-            if let name = person.name { Text(verbatim: name) }
-            else { Text("activity.people.unnamed") }
+            VStack(alignment: .leading, spacing: 2) {
+                if let name = person.name { Text(verbatim: name) }
+                else { Text("activity.people.unnamed") }
+                // MP activity-host__role 「发起人 · 主理人」 (wxml:51).
+                if let role { Text(role).font(.footnote).foregroundStyle(.secondary) }
+            }
             Spacer(minLength: 8)
             if person.memberID != nil, onOpenProfile != nil {
                 Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -79,7 +121,7 @@ private struct PeopleMark: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { Image(systemName: systemImage) }
                 }

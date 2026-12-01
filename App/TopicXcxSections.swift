@@ -52,7 +52,7 @@ struct TopicXcxTabs: View {
         } label: {
             Text(TopicXcxTab.details.titleKey(productType: productType))
         }
-        .pickerStyle(.segmented)
+        .cyAdaptiveSegmented()
         .labelsHidden()
             .accessibilityIdentifier("topic.tabs")
             .onChange(of: selection.wrappedValue) { _, tab in
@@ -65,13 +65,11 @@ struct TopicXcxTabs: View {
 
 struct TopicXcxHero: View {
     let topic: TopicDetail
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `TopicDetail.ownerReviewLabel` is the MP's Chinese `ownerStateText`; each value has its own catalog key.
     static func reviewKey(_ label: String) -> String {
-        switch label {
-        case "审核中": return "topicXcx.review.pending"
-        case "未通过": return "topicXcx.review.rejected"
-        default: return "topicXcx.review.unlisted"
-        }
+        let keys: [String: String] = ["审核中": "topicXcx.review.pending", "未通过": "topicXcx.review.rejected"]
+        return keys[label] ?? "topicXcx.review.unlisted"
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -85,22 +83,28 @@ struct TopicXcxHero: View {
             }
             // R7-PC-B1-9 (MP index.wxml:89-91, 101): publisher row (avatar + name + 发布) and the owner-only review chip.
             if topic.publisher != nil || topic.ownerReviewLabel != nil {
-                HStack(spacing: CYSpacing.sm) {
+                // en-layout r3: at accessibility sizes the review chip ("Under review") moves under the publisher line.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
                     if let publisher = topic.publisher {
-                        CYAvatarView(url: publisher.avatar.flatMap(URL.init(string:)), name: publisher.name, size: .xs)
-                            .accessibilityHidden(true)
-                        Text(verbatim: publisher.name)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        Text("topicXcx.publisher.posted")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: CYSpacing.sm) {
+                            CYAvatarView(url: publisher.avatar.flatMap(URL.init(string:)), name: publisher.name, size: .xs)
+                                .accessibilityHidden(true)
+                            Text(verbatim: publisher.name)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                            Text("topicXcx.publisher.posted")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
                     }
                     if let review = topic.ownerReviewLabel {
                         Label(LocalizedStringKey(TopicXcxHero.reviewKey(review)), systemImage: "hourglass")
                             .font(.subheadline)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("topic.ownerReviewState")
                     }
                 }
@@ -112,59 +116,96 @@ struct TopicXcxHero: View {
     }
 }
 
-/// verify-r1 3.1 / PL-23 (`169:6954`): up to four equal stat cells in one row (native r2: no card), value over a caption label.
+/// verify-r1 3.1 / PL-23 (`169:6954`): the stat cells in one row (native r2: no card), value over a caption label.
 /// Only known facts appear (a missing duration or distance is left out, never `—` or `0`).
+/// G8-journey T (MP `topic-detail-facts.js buildTopicStatBar`, index.wxml `statbar` scroll-x): every cell the MP shows,
+/// in a horizontal scroll (no cell is dropped), with no invented 站数 cell. Free exploration has its own cells:
+/// 评价 / 有效期 N 天 / 参与商家 N 家 / 路线 不限 · 任意顺序.
 struct TopicXcxStatBar: View {
     let cells: [TopicXcxFacts.StatCell]
-    var stops: Int? = nil
+    /// MP `info.productType`; 2 is free exploration.
+    var productType: Int = 1
+    /// MP `validDays` (free exploration only); 0 hides the cell.
+    var validDays: Int = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Tile: Identifiable {
         let id: String
-        let value: String
-        let label: LocalizedStringKey
-        var unit: LocalizedStringKey? = nil
+        let value: Text
+        let label: Text
+        var unit: Text? = nil
     }
     private var tiles: [Tile] {
         var out: [Tile] = []
+        if productType == 2 {
+            // MP topic-detail-facts.js:60-69: free exploration has no route or duration cells.
+            for cell in cells {
+                if case .rating(let value, _) = cell {
+                    out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+                }
+            }
+            if validDays > 0 {
+                out.append(Tile(id: "valid", value: Text(verbatim: String(validDays)), label: G8JT.text("g8jt.stat.valid"), unit: G8JT.text("g8jt.stat.validUnit")))
+            }
+            for cell in cells {
+                if case .merchants(let count) = cell {
+                    out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
+                }
+            }
+            out.append(Tile(id: "route", value: G8JT.text("g8jt.stat.routeAny"), label: G8JT.text("g8jt.stat.route"), unit: G8JT.text("g8jt.stat.routeAnyOrder")))
+            return out
+        }
         for cell in cells {
             switch cell {
-            case .rating(let value, _): out.append(Tile(id: "rating", value: String(format: "%.1f", value), label: "topicXcx.stat.rating"))
-            case .hours(let text): out.append(Tile(id: "hours", value: text, label: "topicXcx.stat.hours", unit: "topicXcx.stat.hoursUnit"))
-            case .open(let start, let end): out.append(Tile(id: "open", value: start + "-" + end, label: "topicXcx.stat.open"))
-            case .mileage(let text): out.append(Tile(id: "mileage", value: text, label: "topicXcx.stat.mileage", unit: "topicXcx.stat.mileageUnit"))
-            case .merchants(let count): out.append(Tile(id: "merchants", value: String(count), label: "topicXcx.stat.merchants"))
+            case .rating(let value, _): out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+            case .hours(let text): out.append(Tile(id: "hours", value: Text(verbatim: text), label: Text("topicXcx.stat.hours"), unit: Text("topicXcx.stat.hoursUnit")))
+            case .open(let start, let end): out.append(Tile(id: "open", value: Text(verbatim: start + "\u{2013}" + end), label: Text("topicXcx.stat.open")))
+            case .mileage(let text): out.append(Tile(id: "mileage", value: Text(verbatim: text), label: Text("topicXcx.stat.mileage"), unit: Text("topicXcx.stat.mileageUnit")))
+            case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
             }
         }
-        if let stops, stops > 0 {
-            out.insert(Tile(id: "stops", value: String(stops), label: "topicXcx.stat.stops"), at: min(out.count, 2))
+        return out
+    }
+
+    /// Whether the row has any cell (MP `wx:if="{{statBar.length}}"`): free exploration always has the 路线 cell.
+    static func hasCells(_ cells: [TopicXcxFacts.StatCell], productType: Int) -> Bool {
+        productType == 2 || !cells.isEmpty
+    }
+
+    private func tileView(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                tile.value
+                    .cyText(.numericTitle)
+                    .foregroundStyle(.primary)
+                if let unit = tile.unit {
+                    unit.font(.footnote).foregroundStyle(.primary)
+                }
+            }
+            .lineLimit(1)
+            tile.label.font(.footnote).foregroundStyle(.secondary)
         }
-        return Array(out.prefix(4))
+        .accessibilityElement(children: .combine)
     }
 
     var body: some View {
         let tiles = tiles
         if !tiles.isEmpty {
-            let columns = typeSize.isAccessibilitySize ? 2 : tiles.count
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: columns),
-                      alignment: .leading, spacing: CYSpacing.md) {
-                ForEach(tiles) { tile in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text(verbatim: tile.value)
-                                .font(.title3.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.primary)
-                            if let unit = tile.unit {
-                                Text(unit).font(.footnote).foregroundStyle(.primary)
-                            }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: 2),
+                              alignment: .leading, spacing: CYSpacing.md) {
+                        ForEach(tiles) { tile in
+                            tileView(tile).frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        Text(tile.label).font(.footnote).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+                } else {
+                    // MP `scroll-view scroll-x class="statbar"`: all cells, scrolled sideways when they do not fit.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: CYSpacing.lg) {
+                            ForEach(tiles) { tile in tileView(tile) }
+                        }
+                    }
                 }
             }
             .padding(.vertical, CYSpacing.xs)
@@ -178,7 +219,7 @@ struct TopicXcxDurationText: View {
     let seconds: Int?
     var body: some View {
         // pages/topic/index: a missing duration is an em dash, never "0 h". A literal 0 keeps the zero copy.
-        if let seconds, seconds >= 0 { known(seconds) } else { Text(verbatim: "—") }
+        if let seconds, seconds >= 0 { known(seconds) } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
     }
     @ViewBuilder private func known(_ seconds: Int) -> some View {
         switch TopicXcxFacts.duration(seconds: seconds) {
@@ -220,35 +261,34 @@ struct TopicXcxLineup: View {
     }
 
     var body: some View {
-        // Mini-program `lineup-row`: horizontal scroll of avatar / name / role cards.
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
-                ForEach(Array(members.enumerated()), id: \.offset) { _, member in
-                    UGCBlockedFilterContainer(authorName: member.name) {
-                        let card = VStack(spacing: CYSpacing.xs) {
-                            CYAvatarView(name: member.name, size: .lg)
-                            Text(verbatim: member.name).font(.subheadline).foregroundStyle(.primary).cyWrapText(alignment: .center)
-                            Text(member.kind == .club ? "topicXcx.lineup.club" : "topicXcx.lineup.merchant").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .frame(width: 88)
-                        Group {
-                            if opens(member) {
-                                NavigationLink { destination(member) } label: { card }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("topic.lineup.\(member.kind == .club ? "club" : "merchant").\(member.targetID)")
-                            } else {
-                                card
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .contextMenu {
-                            UGCReviewSafetyFooter(
-                                target: lineupReportTarget,
-                                subjectTitle: member.name,
-                                authorName: member.name
-                            )
-                        }
+        // Mini-program `lineup-row` (one entry per partner). R10-PC-B-N5: each partner is one list row in the section
+        // (avatar, name, 俱乐部/商家 as the trailing value); a row that opens is a `NavigationLink` row.
+        ForEach(Array(members.enumerated()), id: \.offset) { _, member in
+            UGCBlockedFilterContainer(authorName: member.name) {
+                let row = LabeledContent {
+                    Text(member.kind == .club ? "topicXcx.lineup.club" : "topicXcx.lineup.merchant")
+                } label: {
+                    HStack(spacing: CYSpacing.sm) {
+                        CYAvatarView(name: member.name, size: .xs)
+                            .accessibilityHidden(true)
+                        Text(verbatim: member.name).foregroundStyle(.primary)
                     }
+                }
+                Group {
+                    if opens(member) {
+                        NavigationLink { destination(member) } label: { row }
+                            .accessibilityIdentifier("topic.lineup.\(member.kind == .club ? "club" : "merchant").\(member.targetID)")
+                    } else {
+                        row
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .contextMenu {
+                    UGCReviewSafetyFooter(
+                        target: lineupReportTarget,
+                        subjectTitle: member.name,
+                        authorName: member.name
+                    )
                 }
             }
         }
@@ -260,6 +300,8 @@ struct TopicXcxLineup: View {
 /// primary on the right. 查看场次 is a quiet text action under the price; share and favourite live in the navigation bar.
 struct TopicXcxActionBar: View {
     @Environment(\.locale) private var locale
+    /// en-layout r3: at accessibility sizes the price stacks above the primary button (English CTA + price overflow one row).
+    @Environment(\.dynamicTypeSize) private var typeSize
     let topic: TopicDetail
     var openSessions: () -> Void
     var openSelfPlay: () -> Void
@@ -267,6 +309,9 @@ struct TopicXcxActionBar: View {
     var openEditor: (() -> Void)? = nil
     /// `via=session`: the bar opens the session picker before self-play.
     var preferSession = false
+    /// mp-home r3 (release-readiness 14): false when this build cannot sell the pass; the bar then shows no price and
+    /// says 暂未开售 instead of a buy button that only opens the "unavailable" sheet.
+    var selfPlayOnSale = true
     var openTickets: (() -> Void)? = nil
     var shareURL: URL? = nil
     var shareTitle: String? = nil
@@ -277,11 +322,18 @@ struct TopicXcxActionBar: View {
 
     /// The cheapest known ticket, for 「¥X 起」 / 免费 on a sign-up topic. Unknown prices are left out.
     private var lowestTicketPrice: Decimal? { topic.tickets.compactMap(\.price).min() }
+    private var signUpTitleKey: LocalizedStringKey { signUpBrowseOnly ? "topicXcx.cta.sessions" : "topicXcx.cta.signUp" }
+    /// Owner 2026-12-01 (v1 without IAP): payment closed and no ¥0 ticket (an unknown price counts as paid).
+    private var signUpBrowseOnly: Bool {
+        guard !ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
+        guard let lowest = lowestTicketPrice else { return true }
+        return lowest > 0
+    }
 
     @ViewBuilder private func priceText(_ amount: Decimal?) -> some View {
         if let amount {
             if amount == 0 { Text("topicXcx.bar.free") }
-            else { Text(verbatim: MoneyDisplay.yuan(amount)) }  // owner decision 9: ¥12.50
+            else { Text(verbatim: LocaleDisplay.money(amount, locale: locale)) }  // owner decision 9: ¥12.50
         }
     }
 
@@ -293,20 +345,25 @@ struct TopicXcxActionBar: View {
             case .locked, .closed:
                 EmptyView()
             case .selfPlay(let price):
-                priceText(price).font(.title3.weight(.semibold)).foregroundStyle(.primary).monospacedDigit()
+                if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(.primary) }
+                // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
+                if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
                     Text("topicXcx.cta.sessions")
                         .font(.footnote)
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace, cornerRadius: CYRadius.sm))
                 .pageTemplateControl(label: Text("topicXcx.cta.sessions"), traits: .isButton)
                 .pageTemplateReadingOrder(2)
                 .accessibilityIdentifier("topic.cta.sessions")
+                }
             case .signUp:
-                if let lowest = lowestTicketPrice {
+                if !signUpBrowseOnly, let lowest = lowestTicketPrice {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        priceText(lowest).font(.title3.weight(.semibold)).monospacedDigit()
+                        priceText(lowest).cyText(.numericTitle)
                         if lowest > 0 { Text("topicXcx.bar.from").font(.footnote) }
                     }
                     .foregroundStyle(.primary)
@@ -316,13 +373,24 @@ struct TopicXcxActionBar: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// R10-PC-B-N6: a system bottom bar. The host places it in `.safeAreaInset(edge: .bottom)`; the bar is the `.bar`
+    /// material (no CYFooterBar chrome), price on the left, one `.borderedProminent` primary on the right.
     var body: some View {
-        CYFooterBar {
+        barContent
+            .padding(.horizontal, CYSpacing.pageHorizontal)
+            .padding(.vertical, CYSpacing.md)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+    }
+
+    private var barContent: some View {
             VStack(spacing: 6) {
-                if topic.merchantClosed && !topic.isSignUp { Text("topicXcx.merchantClosed").font(.subheadline).foregroundStyle(.orange) }
-                HStack(alignment: .center, spacing: CYSpacing.md) {
+                if topic.merchantClosed && !topic.isSignUp { Text("topicXcx.merchantClosed").font(.subheadline).foregroundStyle(CYColor.warningText) }
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))) {
                     priceColumn
-                    Spacer(minLength: CYSpacing.sm)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                     switch TopicXcxFacts.action(topic, preferSession: preferSession) {
                     case .ticketWallet:
                         if let openTickets {
@@ -356,6 +424,7 @@ struct TopicXcxActionBar: View {
                         Text("topicXcx.cta.closed").frame(maxWidth: .infinity).foregroundStyle(.secondary)
                             .accessibilityIdentifier("topic.cta.closed")
                     case .selfPlay:
+                        if selfPlayOnSale {
                         Button(action: openSelfPlay) {
                             Text("topicXcx.cta.selfPlayNoPrice").frame(minWidth: 132)
                         }.buttonStyle(.borderedProminent).disabled(!topic.canOfferPurchase)
@@ -363,18 +432,22 @@ struct TopicXcxActionBar: View {
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
                             .accessibilityIdentifier("topic.cta.selfPlay")
+                        } else {
+                            Text("topicXcx.cta.selfPlayNotOnSale").frame(maxWidth: .infinity).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("topic.cta.selfPlayNotOnSale")
+                        }
                     case .signUp:
-                        Button(action: openSessions) { Text("topicXcx.cta.signUp").frame(minWidth: 132) }.buttonStyle(.borderedProminent)
+                        // Owner 2026-12-01 (v1 without IAP): a priced topic with payment closed is browsed (查看场次), not bought.
+                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.borderedProminent)
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
-                            .pageTemplateControl(label: Text("topicXcx.cta.signUp"), traits: .isButton)
-                            .disabled(topic.merchantClosed)
+                            .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
+                            .disabled(topic.merchantClosed && !signUpBrowseOnly)
                             .accessibilityIdentifier("topic.cta.signUp")
                     }
                 }
                 .controlSize(.large)
                 .accessibilityIdentifier("topic.actionBar")
             }
-        }
     }
 }
 
@@ -382,25 +455,21 @@ struct TopicXcxActionBar: View {
 /// 立即报名 and 查看场次 both open the session sheet but never show together (sign-up vs self-play states), so one id is unique.
 enum TopicBarSheet: Hashable { case sessions, selfPlay, tickets, pricing }
 
-/// `cyHeroSource` for a bar button when the host passed a namespace. Primary buttons clip at the button radius (`CYRadius.md`).
+/// R10-PC-B-N6: the custom zoom source (and its `CYRadius` clip) is gone; the system sheet presentation is the only motion.
+/// Kept as a pass-through so the bar's call sites stay unchanged.
 private struct TopicBarHeroSource: ViewModifier {
     let sheet: TopicBarSheet
     let namespace: Namespace.ID?
     var cornerRadius: CGFloat = CYRadius.md
-    @ViewBuilder func body(content: Content) -> some View {
-        if let namespace { content.cyHeroSource(sheet, in: namespace, cornerRadius: cornerRadius) } else { content }
-    }
+    func body(content: Content) -> some View { content }
 }
 
-/// The sheet's side of the pair: `cyHeroDestination` only when the bar opened this sheet (`origin`). Other openers of the
-/// same sheet (paywall 解锁, contact save) keep the plain slide-up, so a sheet never zooms out of a button it did not come from.
+/// R10-PC-B-N6: pass-through partner of `TopicBarHeroSource` (no source, so no zoom destination either).
 struct TopicBarHeroDestination: ViewModifier {
     let sheet: TopicBarSheet
     let origin: TopicBarSheet?
     let namespace: Namespace.ID
-    @ViewBuilder func body(content: Content) -> some View {
-        if origin == sheet { content.cyHeroDestination(sheet, in: namespace) } else { content }
-    }
+    func body(content: Content) -> some View { content }
 }
 
 /// native r2: decorative recede removed; the system sheet presentation is the only motion. Kept as a pass-through so
@@ -500,13 +569,38 @@ extension EnvironmentValues {
 /// Source tab "路线": every stop in order with its walking estimate.
 struct TopicXcxRouteSection: View {
     @Environment(\.locale) private var locale
+    /// a11y-dt r3: stop addresses wrap to 3 lines at AX sizes instead of truncating after a few glyphs.
+    @Environment(\.dynamicTypeSize) private var addressTypeSize
+    /// Stop photo grows with the text beside it (capped so the stop name keeps the row width at AX sizes).
+    @ScaledMetric(relativeTo: .body) private var stopImageSide: CGFloat = 56
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.openURL) private var openURL
     /// R7-PC-B1-6: MP `_loadProgress` reads the buyer's own `/api/play/nodes` total/doneCount (bought only; otherwise 0, no fake
     /// progress) (pages/topic/index/index.js:765-780).
     @Environment(\.topicRouteGapService) private var makeGapService
     @State private var routeProgress: (done: Int, total: Int) = (0, 0)
+    /// R7-PC-B1-6: MP index.js:665-669 free-explore merchant cards from `/api/free-explore/bundle/catalog` (productType 2 only).
+    @State private var merchantCards: [TopicFreeExploreMerchantCard] = []
     let topic: TopicDetail
+    /// R7-PC-B1-6: opens the tapped merchant card's public home (MP index.js:850-853 `onMerchantOpen` → lineup merchant).
+    @Environment(\.topicLineupMerchantDestination) private var merchantDestination
+    @State private var openedMerchantMemberID: Int?
+    /// R7-PC-B1-6: MP `_applyMotionData` (pages/topic/index/index.js:489) builds the cards from the chapters (no sign-in), then
+    /// `mergeExploreCatalog` overlays the catalog perk line (topic-motion.js:246-261) when the signed-in read is there.
+    private func loadMerchantCards() async {
+        guard topic.productType == 2 else { merchantCards = []; return }
+        let base = TopicFreeExploreMerchantCard.cards(fromChapters: topic.chapters)
+        merchantCards = base
+        guard let service = makeGapService?() else { return }
+        let catalog = await service.fetchFreeExploreCatalog(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        merchantCards = base.isEmpty ? TopicFreeExploreMerchantCard.cards(fromCatalog: catalog)
+                                     : TopicFreeExploreMerchantCard.overlay(base, catalog: catalog)
+    }
+    private var selectMerchant: ((TopicFreeExploreMerchantCard) -> Void)? {
+        guard merchantDestination != nil else { return nil }
+        return { card in if card.memberID > 0 { openedMerchantMemberID = card.memberID } }
+    }
     private func loadRouteProgress() async {
         guard topic.isSignUp, let service = makeGapService?() else { routeProgress = (0, 0); return }
         guard let data = await service.fetchTopicRouteNodes(topicID: topic.id).data,
@@ -514,9 +608,8 @@ struct TopicXcxRouteSection: View {
         routeProgress = (min(total, max(0, data["doneCount"].tolerantInteger ?? 0)), total)
     }
     private var routeNoteText: String {
-        let zh = locale.language.languageCode?.identifier == "zh"
-        let separator = zh ? "，" : ", "
-        let end = zh ? "。" : "."
+        let separator = appLocalized("i18nR3.clauseSeparator", locale: locale)
+        let end = appLocalized("i18nR3.sentenceEnd", locale: locale)
         if topic.productType == 2 {
             let shops = topic.merchantCount ?? 0
             return shops > 0 ? appLocalized("topicXcx.routeNote.freeShops \(shops)", locale: locale)
@@ -527,11 +620,17 @@ struct TopicXcxRouteSection: View {
         if stops > 0 { parts.append(appLocalized("topicXcx.routeNote.stops \(stops)", locale: locale)) }
         if let km = topic.totalMileage, km > 0 {
             let value = km.formatted(.number.precision(.fractionLength(0...1)))
-            parts.append(appLocalized("topicXcx.routeNote.walk \(value)", locale: locale))
+            let walk = LocaleDisplay.distanceArgument(meters: km * 1000, zhText: appLocalized("playx.finishRoute.km \(value)", locale: locale), locale: locale)
+            parts.append(appLocalized("topicXcx.routeNote.walkDistance \(walk)", locale: locale))
         }
         let gifts = TopicXcxFacts.giftStopCount(topic)
         if gifts > 0 { parts.append(appLocalized("topicXcx.routeNote.gifts \(gifts)", locale: locale)) }
         return parts.joined(separator: separator) + end
+    }
+    /// MP topic/index.wxml:434: the first merchant's name when it has one, else the stop name.
+    static func stopTitle(_ node: TopicNode) -> String {
+        let merchantName: String = node.merchants.first?.name ?? ""
+        return merchantName.isEmpty ? node.name : merchantName
     }
     /// Flow gap PC-B-1-5 (MP index.wxml route `<map>`): every stop with a usable coordinate, numbered in route order.
     static func mapPins(_ topic: TopicDetail) -> [TopicRouteNodePin] {
@@ -552,12 +651,17 @@ struct TopicXcxRouteSection: View {
         Section {
             // Flow gap PC-B-1-5: the route map. Progress / teams need a play read, so they stay off on the detail.
             let pins = Self.mapPins(topic)
-            if !pins.isEmpty {
+            if !pins.isEmpty || !merchantCards.isEmpty {
                 TopicRouteMapAndTeamsSection(pins: pins, completedCount: routeProgress.done, totalCount: routeProgress.total, isFreeExplore: topic.productType == 2,
+                                             merchantCards: merchantCards,
                                              onSelectPin: { pin in
                                                  let node = topic.chapters.flatMap(\.nodes).first { $0.name == pin.name && $0.latitude == pin.latitude && $0.longitude == pin.longitude }
                                                  if let node, let url = TopicStopMapsLink.url(for: node) { openURL(url) }
-                                             })
+                                             },
+                                             onSelectMerchant: selectMerchant)
+                    .navigationDestination(item: $openedMerchantMemberID) { memberID in
+                        if let merchantDestination { merchantDestination(memberID) }
+                    }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("topic.route.map")
                     .task(id: TopicRouteProgressKey(topicID: topic.id, bought: topic.isSignUp)) { await loadRouteProgress() }
@@ -567,21 +671,27 @@ struct TopicXcxRouteSection: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier("topic.route.note")
+                .task(id: topic.id) { await loadMerchantCards() }
             // R7-PC-B1-18, MP pages/topic/utils/topic-motion.js routeNote: the gift count is in the sentence.
             Text(verbatim: routeNoteText)
                 .font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("topic.route.noteText")
             if topic.chapters.allSatisfy({ $0.nodes.isEmpty }) {
-                Text("u9cde.topic.routeConfiguring").font(.headline)
-                    .accessibilityIdentifier("topic.route.empty")
-                // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
-                if rootTabSwitch.isAvailable {
-                    Button { rootTabSwitch(.publish) } label: {
-                        Text("topicXcx.route.browseOthers")
+                // mp-home r3 (MP index.wxml:405 `cy-empty` 路线配置中 + cta 浏览其他主题): the shared empty pattern, not a bare line.
+                ContentUnavailableView {
+                    Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
+                        .accessibilityIdentifier("topic.route.empty")
+                } actions: { CYStateActions {
+                    // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
+                    if rootTabSwitch.isAvailable {
+                        Button { rootTabSwitch(.publish) } label: {
+                            Text("topicXcx.route.browseOthers")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("topic.route.browseOthers")
                     }
-                    .accessibilityIdentifier("topic.route.browseOthers")
-                }
+                } }
             }
             ForEach(Array(topic.chapters.enumerated()), id: \.offset) { _, chapter in
                 if !chapter.nodes.isEmpty { Text(verbatim: chapter.title).font(.headline) }
@@ -589,39 +699,40 @@ struct TopicXcxRouteSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         // PC-B-1-7: the API has no walking time; say only the straight-line distance (MP 直线约 X).
                         if let meters = stop.straightLineMeters {
-                            Text("topicXcx.route.straightLine \(TopicChapterItinerary.distanceText(meters: meters, chinese: locale.language.languageCode?.identifier == "zh"))")
+                            Text("topicXcx.route.straightLine \(LocaleDisplay.isChinese(locale) ? TopicChapterItinerary.distanceText(meters: meters, chinese: true) : (LocaleDisplay.distance(meters: meters, locale: locale) ?? "—"))")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         HStack(alignment: .top) {
                             Image(systemName: stop.id < 50 ? "\(stop.id + 1).circle.fill" : "circle.fill").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: stop.node.name)
-                                if let hours = stop.node.businessTime { Text(verbatim: hours).font(.footnote).foregroundStyle(.secondary) }
+                                // mp-home r3 (MP topic/index.wxml:434-437): merchant name first (else the stop name), then 地址 → 营业时间 → 到店礼.
+                                Text(verbatim: Self.stopTitle(stop.node))
                                 // R7-PC-B1-18: MP stop row opens the place in the map app.
-                                if let gift = stop.node.shopGift {
-                                    Text(verbatim: appLocalized("topicXcx.stop.gift \(gift)", locale: locale))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                        .accessibilityIdentifier("topic.route.stop.\(stop.id).gift")
-                                }
                                 if let address = stop.node.address {
                                     if let url = TopicStopMapsLink.url(for: stop.node) {
                                         Link(destination: url) {
-                                            Label { Text(verbatim: address).lineLimit(1) } icon: { Image(systemName: "mappin") }.font(.caption)
+                                            Label { Text(verbatim: address).lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 1) } icon: { Image(systemName: "mappin") }.font(.caption)
                                         }
                                         .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                                         .accessibilityIdentifier("topic.route.stop.\(stop.id).map")
                                     } else {
-                                        Label { Text(verbatim: address).lineLimit(1) } icon: { Image(systemName: "mappin") }.font(.caption)
+                                        Label { Text(verbatim: address).lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 1) } icon: { Image(systemName: "mappin") }.font(.caption)
                                     }
+                                }
+                                if let hours = stop.node.businessTime { Text(verbatim: hours).font(.footnote).foregroundStyle(.secondary) }
+                                if let gift = stop.node.shopGift {
+                                    Text(verbatim: appLocalized("topicXcx.stop.gift \(gift)", locale: locale))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("topic.route.stop.\(stop.id).gift")
                                 }
                             }
                             Spacer(minLength: 0)
                             // R7-PC-B1-18: MP stop image.
                             if let image = stop.node.images.first, let url = QuestifyCardArtwork.safeURL(image) {
                                 PlayerFeedRemoteImage(url: url, maxPixel: 160, placeholder: { Color.secondary.opacity(0.15) }, failure: { Color.secondary.opacity(0.15) })
-                                    .frame(width: 56, height: 56)
-                                    // Stop photo thumbnail: small system-like corner clip.
-                                    .clipShape(.rect(cornerRadius: 6))
+                                    .frame(width: min(stopImageSide, 88), height: min(stopImageSide, 88))
+                                    // R10-PC-B-N7: plain image bounds, no custom corner clip.
+                                    .clipped()
                                     .accessibilityHidden(true)
                             }
                         }
@@ -637,14 +748,34 @@ struct TopicXcxRouteSection: View {
 /// Source session chip: `周X M.D HH:mm` (time omitted at 00:00).
 struct TopicXcxSessionChip: View {
     let startDate: String?
+    @Environment(\.locale) private var locale
     var body: some View {
         if let chip = TopicXcxFacts.sessionChip(startDate) {
             HStack(spacing: 4) {
-                Text(LocalizedStringKey("topicXcx.weekday." + String(chip.weekday)))
-                Text(verbatim: chip.monthDay)
-                if let time = chip.time { Text(verbatim: time) }
+                if let english = englishText(chip) {
+                    Text(verbatim: english)
+                } else {
+                    Text(LocalizedStringKey("topicXcx.weekday." + String(chip.weekday)))
+                    Text(verbatim: chip.monthDay)
+                    if let time = chip.time { Text(verbatim: time) }
+                }
             }.font(.subheadline.weight(.semibold)).monospacedDigit().accessibilityElement(children: .combine).accessibilityIdentifier("topic.sessionChip")
         }
+    }
+
+    /// English: `Sat, Dec 6 · 2:00 PM` (the MP `周X M.D HH:mm` reads as a decimal in English). Chinese keeps the MP text.
+    private func englishText(_ chip: TopicXcxFacts.SessionChip) -> String? {
+        guard !LocaleDisplay.isChinese(locale), let raw = startDate,
+              let date = SquareXcxTime.date(raw.count == 10 ? raw + " 00:00:00" : raw),
+              let zone = TimeZone(secondsFromGMT: 8 * 3600) else { return nil }
+        var day = Date.FormatStyle(date: .omitted, time: .omitted).weekday(.abbreviated).month(.abbreviated).day()
+        day.locale = locale
+        day.timeZone = zone
+        guard chip.time != nil else { return date.formatted(day) }
+        var time = Date.FormatStyle(date: .omitted, time: .shortened)
+        time.locale = locale
+        time.timeZone = zone
+        return date.formatted(day) + " · " + date.formatted(time)
     }
 }
 
@@ -655,7 +786,7 @@ struct TopicXcxNodeFootView: View {
         let foot = TopicXcxFacts.nodeFoot(node)
         if let merchant = foot.merchant {
             HStack(spacing: 4) {
-                Text(verbatim: merchant + "（" + foot.node + "）").font(.subheadline)
+                Text("topicXcx.nodeFoot \(merchant) \(foot.node)").font(.subheadline)
                 if foot.merchantCount > 1 { Text("topicXcx.moreMerchants \(foot.merchantCount)").font(.footnote).foregroundStyle(.secondary) }
             }.accessibilityIdentifier("topic.nodeFoot")
         }
@@ -686,7 +817,7 @@ struct TopicDepartSection: View {
         switch item {
         case .price(let name, let amount, let from, let sharedBy):
             // REV-B B-02: the one money switch (`MoneyDisplay`), not a locale currency formatter.
-            let price = MoneyDisplay.yuan(amount)
+            let price = LocaleDisplay.money(amount, locale: locale)
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                 if let name { Text(verbatim: name) } else { Text("topic.depart.selfPlay") }
                 Spacer(minLength: CYSpacing.sm)
@@ -780,5 +911,26 @@ extension AppSession {
     func makeTopicRouteGapService() -> PlayerContentGapService? {
         guard (account?.id ?? 0) > 0, let token, let api = regionalConfiguration?.apiConfiguration else { return nil }
         return PlayerContentGapService(baseURL: api.baseURL, token: { token }, transport: runtimeHTTPTransport)
+    }
+}
+
+/// MP topic/index.wxml:375 故事 tab with no chapters: `cy-empty` 路线配置中 + cta 浏览其他主题 (`goTopicList` → the
+/// 发布/模板 tab), the same empty view as the 路线 tab (`topic.route.empty`).
+struct TopicXcxStoryEmpty: View {
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "book.closed") }
+        } actions: { CYStateActions {
+            if rootTabSwitch.isAvailable {
+                Button { rootTabSwitch(.publish) } label: {
+                    Text("topicXcx.route.browseOthers")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("topic.story.browseOthers")
+            }
+        } }
+        .accessibilityIdentifier("topic.story.empty")
     }
 }

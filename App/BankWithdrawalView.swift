@@ -76,7 +76,7 @@ import SwiftUI
         .onChange(of: issue) { _, new in if new != nil { warnPulse += 1 } }
         .sensoryFeedback(.impact(weight: .medium), trigger: commitPulse)
         .sensoryFeedback(.warning, trigger: warnPulse)
-        .sensoryFeedback(.success, trigger: receipt?.applicationID) { old, new in old == nil && new != nil }
+        .sensoryFeedback(.success, trigger: receipt?.applicationID, condition: CYHapticTransition.becameSet)
         .onDisappear { clear() }
         .cyPushedChrome(domain: .player)
         .appSwitcherPrivacyShield()
@@ -183,8 +183,7 @@ import SwiftUI
             }
             LabeledContent {
                 Text(verbatim: String(receipt.applicationID))
-                    .font(.title3.weight(.semibold))
-                    .monospacedDigit()
+                    .cyText(.numericTitle)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
             } label: {
@@ -194,7 +193,7 @@ import SwiftUI
             Label {
                 Text("bank.withdrawal.notPaid")
             } icon: {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText)
             }
         }
         withdrawalsSection
@@ -244,7 +243,9 @@ import SwiftUI
                         Button {
                             Task { await submit(proof) }
                         } label: {
-                            Label("bank.withdrawal.confirmSubmit", systemImage: "paperplane.fill").fontWeight(.semibold)
+                            CYBusyLabel(busy: busy) {
+                                Label("bank.withdrawal.confirmSubmit", systemImage: "paperplane.fill").fontWeight(.semibold)
+                            }
                         }
                         .disabled(busy)
                         .accessibilityIdentifier("bank.withdrawal.confirmSubmit")
@@ -272,21 +273,24 @@ import SwiftUI
                         Button {
                             Task { await prepare() }
                         } label: {
-                            Label("bank.withdrawal.prepare", systemImage: "lock").fontWeight(.semibold)
+                            CYBusyLabel(busy: busy) {
+                                Label("bank.withdrawal.prepare", systemImage: "lock").fontWeight(.semibold)
+                            }
                         }
                         .disabled(!available || busy || review == nil)
                         .accessibilityIdentifier("bank.withdrawal.prepare")
                         .accessibilityLabel(Text("bank.withdrawal.prepare"))
                     }
                 }
-                if busy {
-                    Section {
-                        ProgressView { Text("wallet.loading") }
-                            .frame(maxWidth: .infinity)
-                    }
-                }
                 if let issue {
-                    Section { issueLine(issue, identified: false) }
+                    Section {
+                        issueLine(issue, identified: false)
+                        if canRetryPrepare {
+                            Button("action.retry") { Task { await prepare() } }
+                                .disabled(busy)
+                                .accessibilityIdentifier("bankWithdrawal.retry")
+                        }
+                    }
                 }
             }
             .navigationTitle(Text("bank.withdrawal.checkDetails"))
@@ -313,10 +317,10 @@ import SwiftUI
     private func issueLine(_ key: String, identified: Bool) -> some View {
         Label {
             Text(LocalizedStringKey(key))
-                .foregroundStyle(.red)
+                .foregroundStyle(CYColor.dangerText)
                 .modifier(Cloud02Identifier(identified ? "bank.withdrawal.issue" : nil))
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.dangerText)
         }
     }
 
@@ -335,6 +339,11 @@ import SwiftUI
             if let adapter { review = try adapter.review(draft) }
             showReview = true
         } catch { issue = errorKey(error) }
+    }
+    /// k60 #214: a failed 准备提现 can be tried again in place; after a submit or reject failure the review is gone,
+    /// so the player starts over from the form instead.
+    private var canRetryPrepare: Bool {
+        proof == nil && review != nil && available && adapter?.hasUnresolvedOutcome != true
     }
     private func prepare() async {
         guard let adapter, let review, !busy else { return }

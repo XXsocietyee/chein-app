@@ -67,10 +67,14 @@ public struct MemberIdentitySnapshot: Decodable, Equatable {
     public let introduction: String
     public let interests: [String]
     public let casePictures: [String]
+    /// One-app (owner 2026-11-27): the account's stored region (`region` or `countryCode`), when the backend
+    /// returns one. Nil today; it is the first input of `UserMarketResolver`.
+    public let accountRegion: String?
 
     enum CodingKeys: String, CodingKey {
         case id, nickname, nickName, avatar, role, levelId, city, friendNum, followNum, fansNum
         case topicNum, activityNum, likeNum, balance, createTime, introduction, sysCategoryList, casePics
+        case region, countryCode
     }
     private struct Category: Decodable { let categoryName: String? }
 
@@ -97,6 +101,7 @@ public struct MemberIdentitySnapshot: Decodable, Equatable {
             .filter { !$0.isEmpty } ?? []
         casePictures = (Self.text(c, .casePics) ?? "").split(separator: ";")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        accountRegion = Self.text(c, .region) ?? Self.text(c, .countryCode)
     }
 
     /// Source `formatJoinDate`: first ten characters with `-` replaced by `.`.
@@ -202,7 +207,7 @@ public struct MemberRoleInfo: Decodable, Equatable {
 
 public struct MemberBenefit: Equatable, Identifiable {
     public enum Kind: String, CaseIterable, Equatable {
-        case publishRoutes, publishCoupons, redeemCoupons, branching, gameMechanics, openAsNode, medalDesign, createGroup, earnings
+        case publishRoutes, redeemCoupons, branching, gameMechanics, openAsNode, medalDesign, createGroup, earnings
     }
     public enum RouteLimit: Equatable { case unlimited, limited(Int) }
     public let kind: Kind
@@ -212,6 +217,8 @@ public struct MemberBenefit: Equatable, Identifiable {
     /// Only 我的收益 navigates, and only when unlocked.
     public var opensEarnings: Bool { kind == .earnings && unlocked }
     public var id: String { kind.rawValue }
+    /// 到店核销 / 开放门店为城市节点 are merchant capabilities (merchant center is not in the first release).
+    public var isMerchantCapability: Bool { kind == .redeemCoupons || kind == .openAsNode }
 
     public static func rows(for p: MemberRoleInfo.Permission) -> [MemberBenefit] {
         let limit: RouteLimit = p.maxThemes.map { .limited(max(0, $0)) } ?? .unlimited
@@ -219,7 +226,7 @@ public struct MemberBenefit: Equatable, Identifiable {
         func row(_ kind: Kind, _ flag: Bool?) -> MemberBenefit { .init(kind: kind, unlocked: flag == true, routeLimit: nil) }
         return [
             .init(kind: .publishRoutes, unlocked: routesUnlocked, routeLimit: limit),
-            row(.publishCoupons, p.canPublishCoupon), row(.redeemCoupons, p.canRedeemCoupon),
+            row(.redeemCoupons, p.canRedeemCoupon),
             row(.branching, p.canBranch), row(.gameMechanics, p.canGameMechanic),
             row(.openAsNode, p.canOpenAsNode), row(.medalDesign, p.canDesignMedal),
             row(.createGroup, p.canCreateGroup), row(.earnings, p.withdrawable)
@@ -268,6 +275,13 @@ public struct MemberHomeService {
     private let transport: any HTTPTransport
     public init(configuration: APIConfiguration, transport: any HTTPTransport) {
         self.configuration = configuration; self.transport = transport
+    }
+    var configurationBaseURL: URL { configuration.baseURL }
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        try Task.checkCancellation()
+        let result = try await transport.send(request)
+        try Task.checkCancellation()
+        return result
     }
     public func identity(token: String) async throws -> MemberIdentitySnapshot {
         let base: MemberIdentitySnapshot = try await read(AuthRequestBuilder(configuration: configuration).make(.userInfo, token: token))
@@ -416,6 +430,9 @@ public struct MemberHomeSession: Equatable {
     public func roleInfo() async throws -> MemberRoleInfo {
         try await read(requiresApproval: true) { try await $0.roleInfo(token: $1) }
     }
+    func readApproved<T>(_ operation: (MemberHomeService, String) async throws -> T) async throws -> T {
+        try await read(requiresApproval: true, operation)
+    }
     public func identityPage() async -> MemberHomePageState {
         await page(requiresApproval: false) { try await $0.identityPage(token: $1) }
     }
@@ -542,7 +559,7 @@ public enum MemberHomePageModel {
         "member.card.balance", "member.card.balanceValue", "member.card.loading", "member.card.empty",
         "member.card.failed", "member.card.unknown", "member.card.retry", "member.benefits.loading",
         "member.benefits.unavailable", "member.benefits.failed", "member.benefits.retry",
-        "member.benefit.publishRoutes", "member.benefit.publishCoupons", "member.benefit.redeemCoupons",
+        "member.benefit.publishRoutes", "member.benefit.redeemCoupons",
         "member.benefit.branching", "member.benefit.gameMechanics", "member.benefit.openAsNode",
         "member.benefit.medalDesign", "member.benefit.createGroup", "member.benefit.earnings"
     ]

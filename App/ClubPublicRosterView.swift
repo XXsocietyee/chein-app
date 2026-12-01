@@ -11,6 +11,8 @@ import SwiftUI
     let isLeaderboard: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var mode: ClubPublicRosterMode
     @State private var snapshot: ClubPublicRosterSnapshot?
     @State private var snapshotKey: ReadKey?
@@ -26,7 +28,7 @@ import SwiftUI
         let revision: UInt64
         let approval: ClubPublicRosterApproval?
     }
-    private struct ProfileTarget: Identifiable {
+    private struct ProfileTarget: Identifiable, Hashable {
         let id = UUID()
         let memberID: Int
         let generation: UInt64
@@ -53,7 +55,7 @@ import SwiftUI
     var body: some View {
         Group {
             if !reader.clubIdentity.isSignedIn {
-                rosterGate(systemImage: "person.crop.circle.badge.exclamationmark", "club.signInRequired", table: nil)
+                rosterSignInGate
             } else if source?.authorization == nil {
                 rosterGate(systemImage: "lock", "club.publicRoster.unavailable", table: "ClubPublicRoster")
             } else {
@@ -64,7 +66,6 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .accessibilityIdentifier("club.publicRoster.root")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("club.refresh", systemImage: "arrow.clockwise") { Task { await load() } }.disabled(loading) } }
         .refreshable { await load() }
         .task(id: key) { active = true; await load() }
         .onChange(of: scenePhase) { _, phase in
@@ -72,17 +73,33 @@ import SwiftUI
             if phase == .active { active = true; Task { await load() } }
         }
         .onAppear { active = true }
-        .onDisappear { active = false; invalidate() }
-        .cySheet(item: $profileTarget) { target in Group {
+        // A pushed member profile keeps the roster (like the former sheet); leaving the roster itself still resets it.
+        .onDisappear { if profileTarget == nil { active = false; invalidate() } }
+        // mp-nav r3: MP club/detail index.js:2506 goMemberProfile = navigateTo pages/userinfo/userinfo, so the
+        // public profile is a push (system back), not a sheet.
+        .navigationDestination(item: $profileTarget) { target in Group {
             if let profile, current(target) {
-                NavigationStack {
-                    SocialPublicProfileView(memberID: target.memberID, reader: profile.reader, squareReader: profile.squareReader,
-                                            actions: nil, showsStartChat: false, isCurrent: { current(target) })
-                }
+                SocialPublicProfileView(memberID: target.memberID, reader: profile.reader, squareReader: profile.squareReader,
+                                        actions: nil, showsStartChat: false, isCurrent: { current(target) })
             } else { Color.clear.onAppear { profileTarget = nil } }
-        }.cySheet(detents: [.large])
+        }.cyPushedChrome()
         }
         .cyDomainScreen(.player)
+    }
+    /// mp-states r3: MP club detail signed out = cy-empty no-permission · cta 登录 (`pages/club/detail/index.wxml:22-23`).
+    /// The roster is pushed while signed in; after a sign-out or account change it offered no way back (dead end).
+    private var rosterSignInGate: some View {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        return ContentUnavailableView {
+            Label("club.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
+        } actions: { CYStateActions {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("club.publicRoster.signIn")
+            }
+        } }
     }
     private func rosterGate(systemImage: String, _ message: LocalizedStringKey, table: String?) -> some View {
         ContentUnavailableView {
@@ -99,8 +116,6 @@ import SwiftUI
                         }
                     }
                     .accessibilityIdentifier("club.publicRoster.sort")
-                } footer: {
-                    Text("club.detail.leaderboard.reset")
                 }
             }
             if loading { rosterLoading }
@@ -109,17 +124,18 @@ import SwiftUI
         }
     }
     private var rosterLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityElement(children: .combine)
     }
     private var rosterError: some View {
         Section {
-            Label { Text(verbatim: rosterCopy("club.publicRoster.revoked")) } icon: { Image(systemName: "exclamationmark.triangle") }
-                .foregroundStyle(.red)
-                .accessibilityIdentifier("club.publicRoster.error")
-            Button { Task { await load() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
-                .disabled(loading)
+            CYSectionFailure {
+                Text(verbatim: rosterCopy("club.publicRoster.revoked"))
+            } actions: {
+                Button { Task { await load() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
+                    .disabled(loading)
+            }
+            .accessibilityIdentifier("club.publicRoster.error")
         }
     }
     private func rosterCopy(_ key: String) -> String {
@@ -135,7 +151,7 @@ import SwiftUI
         ForEach(current.members) { member in
             memberLink(id: member.memberId, nickname: member.nickname, avatar: member.avatar) {
                 if let level = member.levelId, level > 0 { Text("club.memberLevel \(level)") }
-                if let time = member.joinTime, !time.isEmpty { Text("club.memberJoined \(time)").fixedSize(horizontal: false, vertical: true) }
+                if let time = member.joinTime, !time.isEmpty { Text("club.memberJoined \(LocaleDisplay.civil(time, locale: locale))").fixedSize(horizontal: false, vertical: true) }
             }
         }
         // Mini `foldLeaderboard`: top 3, a hidden-count gap, then the tail (viewer id is not in the snapshot).
@@ -197,7 +213,7 @@ import SwiftUI
             HStack {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        if trimmed.isEmpty { Text("club.memberNumber \(id)") } else { Text(verbatim: trimmed) }
+                        if trimmed.isEmpty { Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify") } else { Text(verbatim: trimmed) }
                         detail().font(.subheadline).foregroundStyle(.secondary)
                     }
                 } icon: {

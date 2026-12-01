@@ -42,11 +42,12 @@ public struct ClubBadgeCreateDraft: Equatable {
     public var normalizedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     public var normalizedDescription: String { description.trimmingCharacters(in: .whitespacesAndNewlines) }
     public var validation: String? {
-        if normalizedName.isEmpty { return "请填写徽章名。" }
+        // MP pages/club/utils/club-badge.js:59-61
+        if normalizedName.isEmpty { return "请填写勋章名" }
         // Original Java writer truncates at 120 UTF-16 units; do not let a surrogate pair
         // be split even when the mini-program's scalar count would allow the input.
-        if normalizedName.utf16.count > 120 { return "徽章名最多 120 个字（表情可能占两位）。" }
-        if normalizedDescription.utf16.count > 255 { return "说明最多 255 个字（表情可能占两位）。" }
+        if normalizedName.utf16.count > 120 { return "勋章名最多 120 个字" }
+        if normalizedDescription.utf16.count > 255 { return "说明最多 255 个字" }
         return nil
     }
     public func fields(clubID: Int) throws -> [String: Any] {
@@ -64,21 +65,30 @@ public struct ClubBadgeManagementApproval: Equatable {
     public let clubIDs: Set<Int>
     public let reviewedPolicyVersion: String
     public let reads: Bool, writes: Bool
+    /// MP-first (CLB-r10-badges-01): every club; the server checks the badge role per club.
+    public let anyClub: Bool
     public init(endpoints: OperationEndpointApproval, clubIDs: Set<Int>, reviewedPolicyVersion: String,
                 reads: Bool = false, writes: Bool = false) throws {
         guard !clubIDs.isEmpty, clubIDs.allSatisfy({ $0 > 0 }), !reviewedPolicyVersion.isEmpty,
               !writes || reads else { throw APIError.invalidConfiguration }
         self.endpoints = endpoints; self.clubIDs = clubIDs; self.reviewedPolicyVersion = reviewedPolicyVersion
-        self.reads = reads; self.writes = writes
+        self.reads = reads; self.writes = writes; self.anyClub = false
+    }
+    /// MP pages/club/badges/index.js reads, creates and grants for whichever club the page opens.
+    /// Non-money. China only; the endpoints must cover every badge path.
+    public init(mpFirstEndpoints endpoints: OperationEndpointApproval) throws {
+        guard ClubBadgeManagementRoute.paths.isSubset(of: endpoints.paths) else { throw APIError.invalidConfiguration }
+        self.endpoints = endpoints; self.clubIDs = []; self.reviewedPolicyVersion = "r10-club-badges-mp-first"
+        self.reads = true; self.writes = true; self.anyClub = true
     }
     public func permits(_ context: RuntimeDependencyContext, clubID: Int, writing: Bool) -> Bool {
         let paths = writing ? ClubBadgeManagementRoute.paths : ClubBadgeManagementRoute.readPaths
-        return context.market == .china && reads && (!writing || writes) && clubIDs.contains(clubID)
+        return context.market == .china && reads && (!writing || writes) && clubID > 0 && (anyClub || clubIDs.contains(clubID))
             && context.baseURL == endpoints.baseURL && context.session.accountID == endpoints.accountID
             && context.session.namespace == endpoints.namespace && paths.isSubset(of: endpoints.paths)
     }
     public func sameReadAuthority(as other: Self) -> Bool {
-        revision == other.revision && endpoints == other.endpoints && clubIDs == other.clubIDs && reviewedPolicyVersion == other.reviewedPolicyVersion && reads == other.reads
+        revision == other.revision && endpoints == other.endpoints && clubIDs == other.clubIDs && reviewedPolicyVersion == other.reviewedPolicyVersion && reads == other.reads && anyClub == other.anyClub
     }
 }
 
@@ -209,7 +219,32 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
         default: return "原操作结果尚未确认；不会自动重复提交。"
         }
     }
+    /// G2-api-ops: the deployed backend answers `badge/create` with `{id, badgeCode}` and `badge/grant` with only the
+    /// message `已颁发` / `已颁发过` (ApiClubController.badgeCreate/badgeGrant; MP pages/club/badges/index.js:256,406).
+    /// Those code-200 answers are recorded as protocol 0 source receipts bound to the journal entry's identity.
+    static let sourceProtocolVersion = 0
+    static func source(_ entry: ClubBadgeManagementEntry, message: String?, data: [String: Any]?, appliedAt: Int64) -> ClubBadgeOriginalReceipt? {
+        guard appliedAt > 0 else { return nil }
+        if entry.operation == "CREATE" {
+            guard let id = ClubBadgeManagementRoute.positive(data?["id"]), let code = data?["badgeCode"] as? String,
+                  ClubBadgeManagementRoute.validCode(code) else { return nil }
+            return .init(protocolVersion: sourceProtocolVersion, clubId: entry.clubID, actorMemberId: entry.accountID, requestId: entry.requestID,
+                         operation: "CREATE", sourceSHA256: entry.sourceSHA256, state: "CREATED", badgeId: id, badgeCode: code,
+                         memberId: nil, appliedAt: appliedAt, auditId: nil)
+        }
+        let state: String
+        switch message?.trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "已颁发": state = "GRANTED"
+        case "已颁发过": state = "ALREADY_GRANTED"
+        default: return nil
+        }
+        guard entry.operation == "GRANT", let code = entry.badgeCode, let member = entry.memberID, member > 0 else { return nil }
+        return .init(protocolVersion: sourceProtocolVersion, clubId: entry.clubID, actorMemberId: entry.accountID, requestId: entry.requestID,
+                     operation: "GRANT", sourceSHA256: entry.sourceSHA256, state: state, badgeId: nil, badgeCode: code,
+                     memberId: member, appliedAt: appliedAt, auditId: nil)
+    }
     func validate(_ entry: ClubBadgeManagementEntry) throws {
+        if protocolVersion == Self.sourceProtocolVersion { try validateSource(entry); return }
         guard protocolVersion == 1, clubId == entry.clubID, actorMemberId == entry.accountID,
               requestId == entry.requestID, operation == entry.operation, sourceSHA256 == entry.sourceSHA256 else { throw ClubBadgeManagementFailure.invalid }
         if state == "UNKNOWN" {
@@ -223,6 +258,18 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
                 guard ["GRANTED", "ALREADY_GRANTED"].contains(state), code == entry.badgeCode,
                       memberId == entry.memberID, (memberId ?? 0) > 0 else { throw ClubBadgeManagementFailure.invalid }
             }
+        }
+    }
+    /// Source receipts carry no audit id; every identity field still has to match the original entry exactly.
+    private func validateSource(_ entry: ClubBadgeManagementEntry) throws {
+        guard clubId == entry.clubID, actorMemberId == entry.accountID, requestId == entry.requestID, operation == entry.operation,
+              sourceSHA256 == entry.sourceSHA256, auditId == nil, (appliedAt ?? 0) > 0,
+              let code = badgeCode, ClubBadgeManagementRoute.validCode(code) else { throw ClubBadgeManagementFailure.invalid }
+        if operation == "CREATE" {
+            guard state == "CREATED", (badgeId ?? 0) > 0, memberId == nil else { throw ClubBadgeManagementFailure.invalid }
+        } else {
+            guard ["GRANTED", "ALREADY_GRANTED"].contains(state), badgeId == nil, code == entry.badgeCode,
+                  memberId == entry.memberID, (memberId ?? 0) > 0 else { throw ClubBadgeManagementFailure.invalid }
         }
     }
 }

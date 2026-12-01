@@ -29,8 +29,7 @@ import SwiftUI
                 let page = SettingsLegalAgreementPage.facts(for: model.state)
                 switch model.state {
                 case .idle, .loading:
-                    ProgressView()
-                        .frame(maxWidth: .infinity).padding(.vertical, 40)
+                    CYSkeleton(variant: .detail, label: "mpd.common.loading")
                         .accessibilityIdentifier("settingsNative.legal.loading")
                 case .failed:
                     ContentUnavailableView {

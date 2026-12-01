@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -184,6 +184,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前版本无法完整呈现本局"
+          }
+        }
+      }
+    },
+    "chapterStory.thought.kicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A thought came to you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "得到一个念头"
           }
         }
       }

@@ -19,21 +19,15 @@ import SwiftUI
                 Text("d7.friendPicker.recent").tag(NativeFriendDirectorySection.recent)
                 Text("d7.friendPicker.all").tag(NativeFriendDirectorySection.all)
             }
-            .pickerStyle(.segmented).labelsHidden()
+            .cyAdaptiveSegmented().labelsHidden()
             .disabled(flow.busy || flow.hasPickerReview)
             // A row inside the host's Form: `.searchable` belongs to the host's navigation container, so the
             // filter stays a system text field with the search symbol.
-            Label {
-                TextField("d7.friendPicker.search", text: $search)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .disabled(flow.busy)
-            } icon: {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            }
+            CYFormSearchRow(prompt: Text("d7.friendPicker.search"), text: $search, identifier: "d7.friendPicker.search")
+                .disabled(flow.busy)
             if flow.busy && visible.isEmpty {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("cy.state.loading"))
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
             }
             ForEach(visible) { row in
                 let name = shownName(row)

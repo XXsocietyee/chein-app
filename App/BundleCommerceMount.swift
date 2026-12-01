@@ -70,15 +70,15 @@ enum BundleCommerceEntry: String, CaseIterable, Identifiable {
 
     func title(_ locale: Locale) -> String {
         switch self {
-        case .shelf: return ChannelCopy.text("套餐", "Shelf", locale: locale)
+        case .shelf: return ChannelCopy.text("套餐", "Bundles", locale: locale)
         case .orderStatus: return ChannelCopy.text("订单状态", "Order status", locale: locale)
         case .voucher: return ChannelCopy.text("核销码", "Voucher", locale: locale)
-        case .refundQuote: return ChannelCopy.text("可退金额", "Refund quote", locale: locale)
+        case .refundQuote: return ChannelCopy.text("可退金额", "Refund amount", locale: locale)
         case .cancel: return ChannelCopy.text("取消预约", "Cancel reservation", locale: locale)
         case .exitSwap: return ChannelCopy.text("更换商家", "Swap merchant", locale: locale)
         case .transfer: return ChannelCopy.text("转赠", "Transfer", locale: locale)
-        case .review: return ChannelCopy.text("评价", "Reviews", locale: locale)
-        case .renewal: return ChannelCopy.text("续期意向", "Renewal intent", locale: locale)
+        case .review: return ChannelCopy.text("商家公开评价", "Public merchant reviews", locale: locale) /* MP free-explore/index.wxml:81 */
+        case .renewal: return ChannelCopy.text("续期意向", "Renewal plans", locale: locale)
         case .appeal: return ChannelCopy.text("申诉", "Appeal", locale: locale)
         }
     }
@@ -90,6 +90,8 @@ enum BundleCommerceCatalog {
 
     static func shows(_ entry: BundleCommerceEntry, baseURL: URL?) -> Bool {
         guard !mountsMoneyActions else { return false }
+        // Owner 2026-12-01 (v1 without IAP): 续期意向 is the start of a renewal purchase; hidden while payment is closed.
+        if case .renewal = entry, !ReleaseMoneyWriteSwitch.paymentEnabled { return false }
         let route = entry.route
         if ReleaseMoneyWriteSwitch.blocks(route) { return false }
         if ChinaReviewedRouteCapability.forcedOff(route) != nil { return false }
@@ -111,7 +113,7 @@ enum BundleCommerceCopy {
 
     static func headline(_ phase: BundleCommercePhase, _ locale: Locale) -> String {
         switch phase {
-        case .loading: return ChannelCopy.text("正在读取", "Loading", locale: locale)
+        case .loading: return ChannelCopy.text("加载中", "Loading", locale: locale)
         case .empty: return ChannelCopy.text("没有可显示的内容", "Nothing to show", locale: locale)
         case .error: return ChannelCopy.text("读取失败", "Couldn't load this", locale: locale)
         case .permission: return ChannelCopy.text("没有读取权限", "Read permission is required", locale: locale)
@@ -259,20 +261,23 @@ enum BundleCommerceFailure {
     var body: some View {
         Group {
             if phase == .loading {
-                ProgressView()
+                // k60-states r3 F14 (P42): the shared bundle status host loads with the page skeleton, not a spinner.
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("bundle.commerce.loading")
             } else {
                 ContentUnavailableView {
                     Label(BundleCommerceCopy.headline(phase, locale), systemImage: symbol)
                 } description: {
                     if let detail { Text(verbatim: detail) }
-                } actions: {
+                } actions: { CYStateActions {
                     if let button {
                         Button(action: button.action) { Text(verbatim: button.title) }
                             .buttonStyle(.borderedProminent)
                             .ifLet(primaryIdentifier) { $0.accessibilityIdentifier($1) }
                     }
-                }
+                } }
                 .accessibilityIdentifier(identifier)
             }
         }
@@ -859,12 +864,12 @@ enum BundleCommerceFailure {
                             NavigationLink {
                                 PublicMerchantHomeView(target: .ownerMemberID(owner), context: publicMerchant)
                             } label: {
-                                Text(verbatim: ChannelCopy.text("评价本次预约的商家", "Review this merchant", locale: locale))
+                                Text(verbatim: ChannelCopy.text("商家评价", "Merchant reviews", locale: locale) /* MP free-explore/index.wxml:47,62 */)
                             }
                             .accessibilityIdentifier("bundle.commerce.review.merchant.\(owner.rawValue)")
                         }
                     } footer: {
-                        Text(verbatim: ChannelCopy.text("评价需 2～1000 字，审核通过后公开", "Reviews need 2–1000 characters and are public after moderation", locale: locale))
+                        Text(verbatim: ChannelCopy.text("填写本次体验（2～1000字）", "Describe this visit (2–1000 characters)", locale: locale))
                     }
                 }
                 .listStyle(.insetGrouped)

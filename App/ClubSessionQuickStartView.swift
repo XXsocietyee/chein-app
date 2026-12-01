@@ -93,6 +93,7 @@ import SwiftUI
     @ObservedObject var reader: Reader
     let governance: ClubGovernanceContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @StateObject private var model = ClubSessionQuickStartModel()
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var creation = ClubSeriesCreationReturn()
@@ -127,7 +128,7 @@ import SwiftUI
             if !scope.canRead || model.phase == .denied {
                 Section {
                     Label("club.sessionStart.ownerRequired", systemImage: "lock")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("club.sessionStart.denied")
                 }
             } else {
@@ -183,24 +184,20 @@ import SwiftUI
             if model.phase == .loading { sessionLoading }
             if model.phase == .failed {
                 Label("club.sessionStart.failed", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("club.sessionStart.failed")
             }
             if model.phase == .topicUnavailable {
                 Label("club.sessionStart.topicUnavailable", systemImage: "calendar.badge.exclamationmark")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(CYColor.warningText)
             }
             sessionReload(scope)
         }
         if let topics = accepted(scope) { topicChoices(topics, scope) }
     }
     private var sessionLoading: some View {
-        HStack(spacing: 8) {
-            ProgressView().accessibilityHidden(true)
-            Text("club.loading").foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("club.sessionStart.loading")
+        CYSkeleton(variant: .row, label: "club.loading")
+            .accessibilityIdentifier("club.sessionStart.loading")
     }
     private func sessionReload(_ scope: ClubSessionQuickStartContext) -> some View {
         Button { reload(scope) } label: {
@@ -243,10 +240,10 @@ import SwiftUI
                     LabeledContent("club.gov.field.topicId") { Text(verbatim: String(topic.id)).monospacedDigit() }
                     Label(LocalizedStringKey(topic.originKey(currentClubID: scope.clubID)), systemImage: "person.2")
                     if let date = topic.startDate {
-                        LabeledContent("club.sessionStart.startDate") { Text(verbatim: date).monospacedDigit() }
+                        LabeledContent("club.sessionStart.startDate") { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).monospacedDigit() }
                     }
                     if let date = topic.endDate {
-                        LabeledContent("club.sessionStart.endDate") { Text(verbatim: date).monospacedDigit() }
+                        LabeledContent("club.sessionStart.endDate") { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).monospacedDigit() }
                     }
                 }
                 .font(.subheadline)
@@ -304,7 +301,7 @@ private struct ClubCloud14Banner: View {
             .overlay {
                 CYCoverArt(seed: seed, symbol: symbol)
                 if let imageURL {
-                    AsyncImage(url: imageURL) { phase in
+                    CYAsyncImage(url: imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                     }
                 }

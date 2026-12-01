@@ -97,11 +97,26 @@ public struct TopicPagination {
     public private(set) var hasMore = true
     public init() {}
     public mutating func reset() { self = TopicPagination() }
+    /// Topic ids of the last page 1 read (MP mylike `_mergeFavoriteReturn` needs the old head).
+    public private(set) var firstPageIDs: Set<Int> = []
     public mutating func accept(_ page: TopicPage) throws {
         guard page.pageNumber == nextPage, page.pageSize > 0 else { throw APIError.invalidRequest }
         var seen = Set(rows.map(\.id))
-        rows += page.rows.filter { $0.id > 0 && seen.insert($0.id).inserted }
+        let fresh = page.rows.filter { $0.id > 0 && seen.insert($0.id).inserted }
+        if page.pageNumber == 1 { firstPageIDs = Set(fresh.map(\.id)) }
+        rows += fresh
         hasMore = page.hasMore && nextPage < Int.max
         if nextPage < Int.max { nextPage += 1 }
+    }
+    /// MP wave2 b1025696/fa5cc747 (mylike `_mergeFavoriteReturn`): a re-read page 1 replaces the head; the later-page
+    /// rows already loaded stay after it unless they were in the old or the new page 1. The page counter keeps its depth.
+    public mutating func replaceHead(with page: TopicPage) throws {
+        guard page.pageNumber == 1, page.pageSize > 0 else { throw APIError.invalidRequest }
+        guard nextPage > 2 else { reset(); try accept(page); return }
+        var seen = Set<Int>()
+        let head = page.rows.filter { $0.id > 0 && seen.insert($0.id).inserted }
+        let tail = rows.filter { !firstPageIDs.contains($0.id) && !seen.contains($0.id) }
+        rows = head + tail
+        firstPageIDs = Set(head.map(\.id))
     }
 }

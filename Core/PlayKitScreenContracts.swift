@@ -9,8 +9,10 @@ public enum PlayKitScreenKind: String, CaseIterable, Identifiable {
     case profile, photoCheck, note, typeIn, dailySign, steps
     case sort, match, classify, compare, compass, shout
     case blindTaste, diyName, silentOrder, slowTask, musicCorner, timeWindow
+    /// MP 以物换物 and 调音台 (playkit-view.js KIT_PRIORITY: barter after classify, mixer after compare).
+    case barter, mixer
     /// Source priority, preserving main tasks before ambient topic progress.
-    public static let priority: [Self] = [.qa, .trueFalse, .imageGuess, .jigsaw, .scratchCard, .branch, .predict, .random, .estimate, .pricePair, .sort, .match, .classify, .compare, .hiddenObject, .scan, .profile, .photoCheck, .note, .typeIn, .coinFlip, .diceRoll, .reaction, .ballShake, .quietHold, .compass, .shout, .countdown, .stopwatch, .blindTaste, .diyName, .silentOrder, .steps, .walk, .slowTask, .musicCorner, .dailySign, .timeWindow, .bingo]
+    public static let priority: [Self] = [.qa, .trueFalse, .imageGuess, .jigsaw, .scratchCard, .branch, .predict, .random, .estimate, .pricePair, .sort, .match, .classify, .barter, .compare, .mixer, .hiddenObject, .scan, .profile, .photoCheck, .note, .typeIn, .coinFlip, .diceRoll, .reaction, .ballShake, .quietHold, .compass, .shout, .countdown, .stopwatch, .blindTaste, .diyName, .silentOrder, .steps, .walk, .slowTask, .musicCorner, .dailySign, .timeWindow, .bingo]
     public static func present(in state: PlayAdvancedState) -> [Self] {
         priority.filter { state.playKit[$0.rawValue].object != nil || ($0 == .branch && state.config["branch"]["enabled"].bool == true) || ($0 == .random && state.config["random"]["enabled"].bool == true) }
     }
@@ -42,14 +44,17 @@ public struct PlayKitScreenProjection: Equatable {
         case .scratchCard: return segment["revealed"].bool == true || segment["finished"].bool == true
         case .branch: return segment["currentStep"]["terminal"].bool == true || segment["ended"].bool == true
         case .estimate: return segment["submitted"].bool == true
-        case .predict: return !(segment["myOptionKey"].text ?? "").isEmpty
+        case .predict: return !(segment["myOptionKey"].text ?? "").isEmpty || segment["skipped"].bool == true
         case .scan: return segment["scanned"].bool == true
         case .blindTaste: return segment["solved"].bool == true
         case .diyName: return !(segment["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .slowTask: return segment["claimed"].bool == true
         case .musicCorner, .silentOrder, .timeWindow: return false
-        case .profile, .note, .compass: return segment["done"].bool == true
-        case .photoCheck: return segment["passed"].bool == true || segment["flagged"].bool == true
+        case .barter, .mixer: return segment["finished"].bool == true // MP playkit-view.js isDone
+        case .profile, .note: return segment["done"].bool == true
+        case .compass: return segment["done"].bool == true || segment["skipped"].bool == true // MP: a skipped station is finished.
+        // MP `isDone` / playkit-photocheck R11 g1 F3: only the server's `passed` ends the station; `flagged` is a trace for the merchant.
+        case .photoCheck: return segment["passed"].bool == true
         case .typeIn:
             let cap = segment["tries"].integer ?? 0
             return segment["passed"].bool == true || (cap > 0 && (segment["attempts"].integer ?? 0) >= cap)
@@ -62,10 +67,12 @@ public struct PlayKitScreenProjection: Equatable {
         case .dailySign: return !(segment["claimedDate"].text ?? "").isEmpty
         case .coinFlip: return segment["flipped"].bool == true
         case .diceRoll: return segment["rolled"].bool == true
-        case .walk, .steps: return segment["reached"].bool == true
+        case .walk: return segment["reached"].bool == true
+        case .steps: return segment["reached"].bool == true || segment["skipped"].bool == true // MP `isDone`: a skipped walk station is finished.
         case .bingo: return PlayKitBingoBoard(segment).filled.count == 9
         case .match, .classify: return segment["passed"].bool == true
-        case .reaction, .ballShake, .quietHold, .countdown, .stopwatch, .shout: return segment["submitted"].bool == true
+        case .reaction, .countdown, .stopwatch: return segment["submitted"].bool == true
+        case .ballShake, .quietHold, .shout: return segment["submitted"].bool == true || segment["skipped"].bool == true
         }
     }
     /// An attempt cap is configuration, not proof an attempt occurred. In
@@ -127,12 +134,49 @@ public struct PlayKitScreenProjection: Equatable {
         default: return nil
         }
     }
-    public var feedback: String? { segment["lastFeedback"].text ?? segment["feedback"].text }
+    /// MP `playkit-estimate` `resultLine`: after the server tier, its receipt also carries the guess, the true value
+    /// and the author's reveal. Only read once `estimateResultKey` exists; nil numbers hide the detail line.
+    public var estimateReadback: PlayKitEstimateReadback? {
+        guard estimateResultKey != nil else { return nil }
+        let guess = segment["guess"].double
+        let answer = segment["answer"].double
+        let reveal = segment["reveal"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return PlayKitEstimateReadback(guess: guess, answer: answer, reveal: reveal?.isEmpty == false ? reveal : nil,
+                                       exact: segment["tier"].text == "HIT" && guess != nil && guess == answer)
+    }
+    /// G5: MP `stripLeadingHandMark` — a leading `[手写]` marker is never shown in kit feedback.
+    public var feedback: String? { PlayKitHandMark.strip(segment["lastFeedback"].text ?? segment["feedback"].text) }
     public var options: [PlayKitOption] {
         if kind == .predict || kind == .blindTaste { return PlayKitOption.read(segment["options"], idKey: "key") }
         if kind == .branch { return PlayKitOption.read(segment["currentStep"]["options"]) }
         if kind == .pricePair { return PlayKitOption.read(segment["items"], labelKey: "name") }
         return PlayKitOption.read(segment["options"])
+    }
+}
+
+/// MP `utils/sensor-contract.js` (C1): each START_CHALLENGE makes the server issue a single-use `attemptId`; the
+/// device-reported submit carries it only when it is new since the run began (`freshAttempt`), never an old one.
+public enum PlayKitChallengeAttempt {
+    public static let key = "attemptId"
+    /// The device-reported kits that carry it (MP `playkit-view.js:1220-1229`). G5: compass too — MP
+    /// `playkit-compass` submits `withAttempt({bearing}, {attemptId: freshAttempt(attemptId, attemptAtRun)})`.
+    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch, .compass]
+    /// MP `attemptOf`: a positive safe integer (or all-digit string); anything else is no id.
+    public static func id(_ value: PlayWireValue) -> Int? {
+        if let number = value.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
+        if let text = value.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text.allSatisfy(\.isASCII),
+           text.allSatisfy(\.isNumber), let number = Int(text), number > 0, number <= 9_007_199_254_740_991 { return number }
+        return nil
+    }
+    /// MP `freshAttempt(current, atRunStart)`.
+    public static func fresh(current: PlayWireValue, atRunStart: Int?) -> Int? {
+        guard let id = id(current), id != atRunStart else { return nil }
+        return id
+    }
+    /// MP `withAttempt(payload, detail)`.
+    public static func attach(_ payload: [String: PlayWireValue], detail: [String: PlayWireValue]) -> [String: PlayWireValue] {
+        guard let raw = detail[key], let id = id(raw) else { return payload }
+        var next = payload; next[key] = .integer(Int64(id)); return next
     }
 }
 
@@ -163,6 +207,17 @@ public struct PlayKitReasoningFeedbackState: Equatable {
 /// A bounded picker over the public estimate range, matching mini's unit / ten /
 /// power-of-ten ticks and inclusive upper endpoint. It never reads an answer,
 /// tolerance, score or verdict. Numerically unsafe ranges have no picker.
+public struct PlayKitEstimateReadback: Equatable {
+    public let guess: Double?
+    public let answer: Double?
+    public let reveal: String?
+    public let exact: Bool
+    public var difference: Double? {
+        guard let guess, let answer, guess.isFinite, answer.isFinite else { return nil }
+        return abs(guess - answer)
+    }
+}
+
 public struct PlayKitEstimateWheel: Equatable {
     public static let maximumTicks = 2002
     public let minimum: Double
@@ -254,8 +309,9 @@ public struct PlayKitActionReview: Equatable, Identifiable {
 }
 
 public enum PlayKitInputContract {
-    /// Photo-record write on the existing `photoCheck` action. Not `SUBMIT_PHOTO_CHECK`.
-    public static let recordAction = "RECORD"
+    /// Photo-record write on the existing `photoCheck` segment. Not `SUBMIT_PHOTO_CHECK`.
+    /// MP `photoSubmitAction` / `photocheck:textconfirm` and the server's AdvancedActionJudgement use `SUBMIT_PHOTO_RECORD`.
+    public static let recordAction = "SUBMIT_PHOTO_RECORD"
     /// Body `PlayPhotoRecordSubmission` already accepted for mode `RECORD`.
     public static func recordBody(_ submission: PlayPhotoRecordSubmission) -> [String: PlayWireValue] {
         switch submission {
@@ -278,8 +334,12 @@ public enum PlayKitInputContract {
         }
         guard let kind = PlayKitScreenKind(rawValue: kind) else { return } // Other existing kits keep their established boundary.
         guard segment.object != nil, !PlayKitScreenProjection(kind: kind, segment: segment).complete else { throw PlayExperienceError.invalidAction }
-        let keys = Set(payload.keys)
         func require(_ condition: Bool) throws { if !condition { throw PlayExperienceError.invalidAction } }
+        // MP sensor-contract `withAttempt`: a device-reported submit may carry the server's challenge id. Never on a start.
+        if let attempt = payload[PlayKitChallengeAttempt.key] {
+            try require(PlayKitChallengeAttempt.kinds.contains(kind) && action != "START_CHALLENGE" && PlayKitChallengeAttempt.id(attempt) != nil)
+        }
+        let keys = Set(payload.keys).subtracting([PlayKitChallengeAttempt.key])
         func text(_ key: String, max: Int = 4096) -> Bool {
             guard let value = payload[key]?.text else { return false }
             return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= max
@@ -288,9 +348,17 @@ public enum PlayKitInputContract {
             guard let value = payload[key]?.double else { return false }; return value.isFinite && range.contains(value)
         }
         if action == "START_CHALLENGE" {
-            try require(kind.isChallenge && keys == ["game"] && payload["game"]?.text == kind.rawValue); return
+            // MP `compass:start` also opens a server attempt (playkit-view.js START_CHALLENGE {game:'compass'}).
+            try require((kind.isChallenge || kind == .compass) && keys == ["game"] && payload["game"]?.text == kind.rawValue); return
+        }
+        if action == PlayKitSensorStation.reportAction || action == PlayKitSensorStation.skipAction {
+            try require(PlayKitSensorStation.kinds.contains(kind.rawValue) && payload["game"]?.text == kind.rawValue)
+            try require(segment["skipped"].bool != true)
+            if action == PlayKitSensorStation.skipAction { try require(keys == ["game"] && PlayKitSensorStation.offersSkip(segment)); return }
+            try require(keys == ["game"] || (keys == ["game", "denied"] && payload["denied"]?.bool == true)); return
         }
         let projection = PlayKitScreenProjection(kind: kind, segment: segment)
+        let attemptOK = payload["attemptId"].map { ($0.integer ?? 0) > 0 } ?? true
         switch kind {
         case .qa:
             let mode = (segment["mode"].text ?? "TYPE").uppercased()
@@ -308,7 +376,10 @@ public enum PlayKitInputContract {
             }
         case .branch: try require(keys == ["optionId"] && projection.options.contains { $0.id == payload["optionId"]?.text })
         case .pricePair: try require(keys == ["pickId"] && projection.options.contains { $0.id == payload["pickId"]?.text })
-        case .predict: try require(keys == ["optionKey"] && projection.options.contains { $0.id == payload["optionKey"]?.text })
+        case .predict:
+            // MP `predict:skip` (不选，继续) only for a closed round the player never picked in.
+            if action == "SKIP_CLOSED_PREDICT" { try require(keys.isEmpty && segment["closed"].bool == true); return }
+            try require(keys == ["optionKey"] && projection.options.contains { $0.id == payload["optionKey"]?.text })
         case .estimate:
             guard let lo = segment["min"].double, let hi = segment["max"].double, lo.isFinite, hi.isFinite, hi >= lo else { throw PlayExperienceError.malformed }
             try require(keys == ["value"] && finite("value", range: lo...hi))
@@ -351,11 +422,14 @@ public enum PlayKitInputContract {
         case .reaction:
             let times = payload["roundsMs"]?.array ?? [], expected = segment["rounds"].integer ?? 3
             try require(keys == ["roundsMs"] && times.count == (expected > 0 ? expected : 3) && times.allSatisfy { ($0.integer ?? -1) >= 120 && ($0.integer ?? Int.max) <= 60_000 })
-        case .ballShake: try require(keys == ["hits"] && finite("hits", range: 0...100_000))
+        // MP `withAttempt`: a fresh server attemptId may ride along with the result.
+        case .ballShake: try require((keys == ["hits"] || keys == ["hits", "attemptId"]) && finite("hits", range: 0...100_000) && attemptOK)
         case .quietHold, .shout: try require(keys == ["heldMs"] && finite("heldMs", range: 0...3_600_000))
         case .countdown, .coinFlip, .diceRoll, .random: try require(payload.isEmpty)
         case .stopwatch: try require(keys == ["stoppedMs"] && finite("stoppedMs", range: 0...3_600_000))
         case .dailySign:
+            // MP `dailysign:accept` sends {}: the claim itself, no message or photo.
+            if payload.isEmpty { break }
             let limit = segment["textMax"].integer ?? 40
             try require(keys == ["text", "photoUrl"] && text("text", max: limit > 0 ? limit : 40))
             let photo = payload["photoUrl"]?.text ?? ""; try require(photo.isEmpty || PlayExperienceService.validHTTPS(photo))
@@ -375,7 +449,7 @@ public enum PlayKitInputContract {
         case .compare:
             try require(action == "SUBMIT_COMPARE")
             try PlayCompareQuestion(segment).validate(payload)
-        case .compass: try require(keys == ["bearing"] && finite("bearing", range: 0...359))
+        case .compass: try require((keys == ["bearing"] || keys == ["attemptId", "bearing"]) && finite("bearing", range: 0...359) && attemptOK)
         case .blindTaste: try require(keys == ["key"] && projection.options.contains { $0.id == payload["key"]?.text })
         case .diyName: try require(keys == ["name"] && text("name", max: max(1, segment["maxLength"].integer ?? 16)))
         case .slowTask:
@@ -403,6 +477,19 @@ public enum PlayKitInputContract {
         case .scratchCard:
             let progress = payload["progress"]?.double ?? 0
             try require(action == "SUBMIT_SCRATCH_CARD" && keys == ["progress"] && progress.isFinite && progress > 0 && progress <= 1.0)
+        case .barter:
+            // MP SUBMIT_BARTER {order}: a non-empty sequence of distinct offer ids; the server replays it.
+            let offers = Set(PlayKitBarterPlan(segment).offers.map(\.id))
+            let order = (payload["order"]?.array ?? []).compactMap(\.text)
+            try require(action == "SUBMIT_BARTER" && keys == ["order"] && !order.isEmpty && order.count == payload["order"]?.array?.count
+                        && Set(order).count == order.count && Set(order).isSubset(of: offers))
+        case .mixer:
+            // MP SUBMIT_MIXER {trackId, unmuted}: a known track, and only tracks that started muted.
+            let mixer = PlayKitMixer(segment)
+            let ids = Set(mixer.tracks.map(\.id)), muted = Set(mixer.tracks.filter(\.startMuted).map(\.id))
+            let unmuted = (payload["unmuted"]?.array ?? []).compactMap(\.text)
+            try require(action == "SUBMIT_MIXER" && keys == ["trackId", "unmuted"] && ids.contains(payload["trackId"]?.text ?? "")
+                        && unmuted.count == payload["unmuted"]?.array?.count && Set(unmuted).isSubset(of: muted))
         case .silentOrder, .musicCorner, .timeWindow: throw PlayExperienceError.unsupported
         case .bingo, .walk, .steps: throw PlayExperienceError.unsupported // WeChat encrypted step proof has no approved native replacement.
         }
@@ -466,7 +553,7 @@ public enum PlayKitInputContract {
 
 /// CG-09 / CG-10: an optional reference picture attached to a puzzle. Absent means no entry.
 public enum PlayKitReferenceImage {
-    public static let keys = ["referenceImage", "referenceImageUrl"]
+    public static let keys = ["referenceImage", "referenceImageUrl", "remoteFallbackImage"]
     public static func source(in segment: PlayWireValue) -> String? {
         for key in keys {
             if let value = segment[key].text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { return value }

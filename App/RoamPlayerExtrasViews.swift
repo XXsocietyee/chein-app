@@ -10,13 +10,13 @@ struct RoamShopVisitorsStack: View {
             HStack(spacing: CYSpacing.xs) {
                 HStack(spacing: -CYSpacing.xs) {
                     ForEach(Array(visitors.faces.enumerated()), id: \.offset) { _, face in
-                        AsyncImage(url: face) { image in image.resizable().scaledToFill() } placeholder: { Circle().fill(CYColor.textTertiary) }
+                        CYAsyncImage(url: face) { image in image.resizable().scaledToFill() } placeholder: { Circle().fill(CYColor.textTertiary) }
                             .frame(width: CYSpacing.lg, height: CYSpacing.lg)
                             .clipShape(Circle())
                             .accessibilityHidden(true)
                     }
                 }
-                Text(verbatim: visitors.label).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text("roam.shop.visitors \(visitors.total)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("roam.shop.visitors.\(source.sourceType).\(source.sourceID)")
@@ -73,6 +73,29 @@ struct RoamShareRevokeRow: View {
         let ok = await RoamPlayerExtrasService(client: client).revokeShareSnapshots()
         if ok { pending = false; done = true }
         busy = false
+    }
+}
+
+private struct RoamFinishedRecordsArchiveKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (RoamSettledSessionArchive) async -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Posts `api/roam/session/records` after a finish that still holds in-memory tile times. Nil does nothing.
+    var roamFinishedRecordsArchive: (@MainActor (RoamSettledSessionArchive) async -> Void)? {
+        get { self[RoamFinishedRecordsArchiveKey.self] }
+        set { self[RoamFinishedRecordsArchiveKey.self] = newValue }
+    }
+}
+
+enum RoamFinishedRecordsUpload {
+    /// The live screen calls this with the controller's in-memory archive. A missing client leaves the walk finished.
+    @MainActor static func install(on session: AppSession) -> @MainActor (RoamSettledSessionArchive) async -> Void {
+        { [weak session] bundle in
+            guard let session, let client = session.playerCapabilityClient() else { return }
+            let tiles = bundle.records.map { RoamPlayerExtrasService.TileRecord(tile: $0.tile, collectedAt: $0.collectedAt) }
+            _ = await RoamSessionArchive.flush(tiles, sessionID: bundle.sessionID, clientSessionKey: bundle.clientSessionKey, client: client)
+        }
     }
 }
 

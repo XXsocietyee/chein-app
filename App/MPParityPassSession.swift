@@ -95,9 +95,10 @@ extension MPParityBindings {
         let priceText = selling.count > 1
             ? String(localized: LocalizedStringResource("mp.pass.store.from \(price)", locale: locale))
             : price
-        let cities = Set(selling.map(\.city).filter { !$0.isEmpty })
+        // G8-pages club (MP utils/discover-store-card.js:24-25): one city only when every pass names the same city.
+        let cities = selling.map(\.city).filter { !$0.isEmpty }
         let title: String
-        if cities.count == 1, let city = cities.first {
+        if cities.count == selling.count, let city = cities.first, cities.allSatisfy({ $0 == city }) {
             title = String(localized: LocalizedStringResource("mp.pass.store.oneCity \(city)", locale: locale))
         } else {
             title = String(localized: LocalizedStringResource("mp.pass.store.many", locale: locale))
@@ -108,10 +109,8 @@ extension MPParityBindings {
         } else {
             meta = String(localized: LocalizedStringResource("mp.pass.store.kinds \(selling.count)", locale: locale))
         }
-        var covers: [String] = []
-        for name in selling.flatMap(\.topics) where !name.isEmpty && !covers.contains(name) && covers.count < 3 {
-            covers.append(name)
-        }
+        // MP discover-store-card.js:31: the cover chips are the cheapest pass's own topics (first three), not a union.
+        let covers = Array(cheapest.topics.filter { !$0.isEmpty }.prefix(3))
         return PassStoreCard(title: title, meta: meta, priceText: priceText, covers: covers)
     }
 
@@ -176,10 +175,12 @@ extension MPParityBindings {
                             timeText: order.time.isEmpty ? MPText.unknown : order.time)
     }
 
-    static func giftRow(_ gift: PlatformPassGift) -> PassGiftRow {
-        PassGiftRow(id: gift.key, status: giftStatus(gift.state),
+    static func giftRow(_ gift: PlatformPassGift, names: [String: String] = [:]) -> PassGiftRow {
+        let name = gift.name(nameByID: names)
+        return PassGiftRow(id: gift.key, status: giftStatus(gift.state),
                     claimDeadlineText: gift.claimDay.isEmpty ? nil : gift.claimDay,
-                    timeText: gift.time.isEmpty ? MPText.unknown : gift.time)
+                    timeText: gift.time.isEmpty ? MPText.unknown : gift.time,
+                    name: name.isEmpty ? nil : name)
     }
 
     static func libraryCard(_ card: PlatformPassLibraryCard) -> PassLibraryCard {
@@ -196,7 +197,8 @@ extension MPParityBindings {
             city: card.city.isEmpty ? nil : card.city,
             kind: kind,
             minutes: card.minuteCount,
-            freeWithPass: card.free)
+            freeWithPass: card.free,
+            tags: card.tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
     }
 
     static func wholePoints(_ value: Double?) -> Int? { wholePoints(value, allowZero: true) }
@@ -421,7 +423,10 @@ extension AppSession {
         bindings.membership = { [weak self] in MPParityPassMembershipModel(session: self) }
         bindings.passLibrary = { [weak self] in MPParityPassLibraryModel(session: self) }
         bindings.passOrder = { [weak self] orderNo in MPParityPassOrderModel(session: self, orderNo: orderNo) }
-        bindings.passStoreCard = { [weak self] in await self?.loadPassStoreCard() ?? nil }
+        // Owner 2026-12-01 (v1 without IAP): the Explore store card is a sales card; no card while purchases are off.
+        if MPCommerceGate.purchasesEnabled {
+            bindings.passStoreCard = { [weak self] in await self?.loadPassStoreCard() ?? nil }
+        }
         bindings.passCheckoutCover = { [weak self] topicID in await self?.loadPassCheckoutCover(topicID: topicID) ?? nil }
         bindings.orderDetail = { [weak self] id in
             guard let self else { return AnyView(EmptyView()) }
@@ -460,7 +465,6 @@ struct MPParityPassEnvironment: ViewModifier {
         content.environment(\.mpParity, bindings)
             .environment(\.g6Capabilities, session.g6Capabilities())
             .modifier(PlayerJourneySignInSheet(bridge: .shared, session: session))
-            .onAppear { session.installPublicCatalogHost() }
     }
 }
 
@@ -473,9 +477,7 @@ struct MPParityRegistrationOrder: View {
         if let id = Int(registrationID), id > 0 {
             ProfileOrderDetailView(id: id, reader: session.ownedOrderReader)
         } else {
-            CYEmptyState(systemImage: "doc.text", "mp.route.unavailable", messageIdentifier: "mp.order.missing")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CYNight.ink0.ignoresSafeArea())
+            RouteUnavailableState(identifier: "mp.order.missing")
         }
     }
 }
@@ -541,8 +543,8 @@ struct MPParityRegistrationOrder: View {
                 // Buyer walk 1122: an extra seat is bought from its original order, so it is not listed as on sale.
                 products: products.filter { !$0.isExtraSeat }.map(MPParityBindings.productCard),
                 orders: orders.map { MPParityBindings.orderRow($0, names: names) },
-                giftsBought: gifts.bought.map(MPParityBindings.giftRow),
-                giftsReceived: gifts.received.map(MPParityBindings.giftRow),
+                giftsBought: gifts.bought.map { MPParityBindings.giftRow($0, names: names) },
+                giftsReceived: gifts.received.map { MPParityBindings.giftRow($0, names: names) },
                 passOrders: passOrders))
             state.member = overview.flatMap { MPParityBindings.memberSide(viewerIsMerchant: false, overview: $0) }
             state.pointBalance = MPParityBindings.wholePoints(points)
@@ -627,6 +629,12 @@ struct MPParityRegistrationOrder: View {
             return
         }
         state.checkout = []
+        // MP `market/pass` index.js:83: a guest gets 登录后购买 and no quote (the group quote needs a member).
+        if let session, session.passReadToken() == nil {
+            state.groupQuote = nil
+            state.buy = .signIn
+            return
+        }
         state.buy = .loading
         state.groupQuote = .loading
         guard let session, let client = WP07CommerceSession.client(session),
@@ -642,10 +650,22 @@ struct MPParityRegistrationOrder: View {
             state.buy = .checkout(activityID: display.activityID, ticketID: display.ticketID)
         } catch is CancellationError {
             return
+        } catch let rejection as WP07CommerceRejection {
+            // MP index.js:100-104: a refused quote says why and offers no button (retrying repeats the refusal).
+            state.groupQuote = nil
+            state.buy = Self.refusedQuote(rejection)
+        } catch APIError.unauthorized {
+            state.groupQuote = nil
+            state.buy = .signIn
         } catch {
             state.groupQuote = .failed(nil)
-            state.buy = .unavailable(reason: nil)
+            state.buy = .requote
         }
+    }
+
+    /// `reasonText(res.reasonCode)` for a refused group/school quote. No code keeps the generic 暂不可购买.
+    static func refusedQuote(_ rejection: WP07CommerceRejection) -> PassBuyState {
+        .unavailable(reason: G6Copy.productReason(rejection.reasonCode))
     }
 
     private static func buy(_ product: PlatformPassProduct) -> PassBuyState {
@@ -757,12 +777,13 @@ extension MPParityBindings {
     private func reload() async {
         guard let session else { phase = .failed; return }
         if session.mpViewerIsMerchant { phase = .merchant; return }
-        guard let reader = session.makePlatformPassReader(), let token = session.passReadToken() else {
+        // MP market/membership loads the plans for a guest as well; 购买 asks to sign in (`ensureLoginFor`).
+        guard let reader = session.makePlatformPassReader() else {
             phase = .failed
             return
         }
         do {
-            let overview = try await reader.overview(token: token, viewerIsMerchant: false)
+            let overview = try await reader.overview(token: session.passReadToken(), viewerIsMerchant: false)
             if overview.merchantBlocked { phase = .merchant; return }
             if !overview.enabled { phase = .notEnabled; return }
             phase = .ready(MPParityBindings.membershipContent(overview))
@@ -798,6 +819,13 @@ extension MPParityBindings {
             phase = .ready(cards.map(MPParityBindings.libraryCard))
         } catch is CancellationError {
             return
+        } catch let reply as PlatformPassLibraryServerMessage {
+            guard ticket == generation else { return }
+            phase = .failed(reply.message)
+        } catch let error as URLError where error.code != .cancelled {
+            // MP market/library index.js:78: a transport failure reads 网络异常，请重试.
+            guard ticket == generation else { return }
+            phase = .failed(PassLibraryPhase.networkFailureKey)
         } catch {
             guard ticket == generation else { return }
             phase = .failed(nil)

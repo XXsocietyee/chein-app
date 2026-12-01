@@ -76,11 +76,25 @@ public enum HomeIndexParityPresentation {
         public func title(locale: Locale) -> String {
             guard HomeIndexParityPresentation.isEnglish(locale) else { return title }
             switch id {
-            case "club_apply": return "Become a Club"
-            case "merchant_apply": return "Become a Merchant"
-            case "activity_list": return "Join Activities with Friends"
+            case "club_apply": return "Become a club host"
+            case "merchant_apply": return "Become a merchant"
+            case "activity_list": return "Join events with friends"
             case "mini_games": return "Mini games"
             default: return title
+            }
+        }
+
+        /// The one action label inside the hero card (sweep 11-28 15:50, P34). The MP title is the action
+        /// (`home-action-banner.js` "横幅标题就是动作"); this short verb makes the card read as tappable.
+        /// mp-states (sweep 11-29 00:30): the MP shows 和朋友报名活动 to every viewer and it opens the activity list, so the
+        /// en verb names that destination; "Sign up" read as an account sign-up prompt to a signed-in player.
+        public func actionTitle(locale: Locale) -> String {
+            let english = HomeIndexParityPresentation.isEnglish(locale)
+            switch id {
+            case "activity_list": return english ? "Find events" : "去报名"
+            case "club_apply", "merchant_apply": return english ? "Apply" : "去申请"
+            case "mini_games": return english ? "Play" : "去玩"
+            default: return english ? "Open" : "查看"
             }
         }
     }
@@ -127,13 +141,14 @@ public enum HomeIndexParityPresentation {
     }
 
     public static func continuationSectionTitle(locale: Locale = Locale(identifier: "zh-Hans")) -> String {
-        isEnglish(locale) ? "Continue Game / Continue Exploration" : "继续游戏 / 继续探索"
+        isEnglish(locale) ? "Continue" : "继续游戏 / 继续探索"
     }
 
+    /// MP utils/index/home-action-banner.js (1121 N1): 和朋友报名活动 first, then 成为俱乐部 and 成为商家 at the end.
     public static let fixedActionBanners: [ActionBanner] = [
+        ActionBanner(id: "activity_list", title: "和朋友报名活动", routePath: "pages/activity/list"),
         ActionBanner(id: "club_apply", title: "成为俱乐部", routePath: "pages/club/apply"),
-        ActionBanner(id: "merchant_apply", title: "成为商家", routePath: "pages/merchant/apply"),
-        ActionBanner(id: "activity_list", title: "和朋友报名活动", routePath: "pages/activity/list")
+        ActionBanner(id: "merchant_apply", title: "成为商家", routePath: "pages/merchant/apply")
     ]
 
     /// Lane G: the fixed banners the player build shows. `成为商家` (merchant onboarding) is hidden in Release.
@@ -156,8 +171,8 @@ public enum HomeIndexParityPresentation {
         public func badgeTitle(locale: Locale) -> String {
             if HomeIndexParityPresentation.isEnglish(locale) {
                 switch self {
-                case .continueGame: return "Continue Game"
-                case .continueExploration: return "Continue Exploration"
+                case .continueGame: return "Game"
+                case .continueExploration: return "Exploration"
                 }
             }
             switch self {
@@ -388,7 +403,7 @@ public enum HomeIndexParityPresentation {
     }
 
     /// Resolves the city selector label: returns trimmed city name, `"全国"` / `"Nationwide"` when nationwide is selected,
-    /// or `"选择城市"` / `"Select City"` when no city is resolved.
+    /// or `"选择城市"` / `"Select city"` when no city is resolved.
     public static func citySelectorLabel(
         selectedCity: String?,
         isNationwide: Bool = false,
@@ -401,20 +416,34 @@ public enum HomeIndexParityPresentation {
         if !trimmed.isEmpty {
             return trimmed
         }
-        return isEnglish(locale) ? "Select City" : defaultCityFallback
+        return isEnglish(locale) ? "Select city" : defaultCityFallback
     }
 
-    /// Formats the mini-program hero greeting (`"Hi, {昵称‖旅人}!"` / `"Hi, {Nickname‖Traveler}!"`).
+    /// Formats the mini-program hero greeting (`你好` / `你好，{昵称}`; English `Hi` / `Hi, {nickname}`).
     public static func greetingText(
         nickname: String?,
         locale: Locale = Locale(identifier: "zh-Hans")
     ) -> String {
         let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let fallback = isEnglish(locale) ? "Traveler" : defaultTravelerNickname
-        let resolved = trimmed.isEmpty ? fallback : trimmed
-        // Design hand-off r1 PL-54: the greeting is the 首页 subtitle, not a title ("Hi, 玩家小城!" → "小城，今天去哪").
-        return isEnglish(locale) ? "Where to today, \(resolved)?" : "\(resolved)，今天去哪"
+        // G8-pages home-search: MP `utils/index/home-greeting.js` verbatim — `你好` for guests and system default
+        // nicknames (城瘾用户 / 微信用户 / 旅人 / 用户123), otherwise `你好，{昵称}`.
+        if isPlaceholderNickname(trimmed) {
+            return isEnglish(locale) ? "Hi" : "你好"
+        }
+        return isEnglish(locale) ? "Hi, \(trimmed)" : "你好，\(trimmed)"
     }
+
+    /// MP `home-greeting.js` `isPlaceholderNickname`: empty, a default nickname, or a generated `用户<digits>`.
+    public static func isPlaceholderNickname(_ nickname: String) -> Bool {
+        let nick = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        if nick.isEmpty || placeholderNicknames.contains(nick) { return true }
+        guard nick.hasPrefix("用户") else { return false }
+        let digits = nick.dropFirst(2)
+        return !digits.isEmpty && digits.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// MP `PLACEHOLDER_NICKNAMES` plus the English fallback name.
+    static let placeholderNicknames: Set<String> = ["城瘾用户", "微信用户", "旅人", "Traveler"]
 
     /// Returns all shelf headers in display order.
     public static var shelfHeaders: [String] {

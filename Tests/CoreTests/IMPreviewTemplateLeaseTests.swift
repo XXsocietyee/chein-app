@@ -157,12 +157,12 @@ final class IMPreviewTemplateLeaseTests: XCTestCase {
         XCTAssertEqual(IMPreviewRouteTemplates.grantPatterns, expected)
         for pattern in expected {
             XCTAssertTrue(ChinaReviewedRouteCapability.channelsSocialOwnerGrant.contains(pattern), pattern)
-            // 2026-11-13: IM routes are live on TEST r2 aa3dcc89d; the owner grant still admits them.
-            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: pattern), .liveInProduction, pattern)
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(pattern), pattern)
+            // G7-routes 2026-12-01: served on TEST r2 only; no controller on chengyin master or wave2-1130, so production refuses.
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: pattern), .missing, pattern)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(pattern), pattern)
         }
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/file/message/42/preview"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/voice/message/42"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/file/message/42/preview"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/voice/message/42"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(IMPreviewRouteTemplates.grantPatterns.contains("/api/native/channels/read-through"))
         let invented = BusinessRuntimeRouteTemplate(method: "GET", path: "api/channels/{id}/members", feature: .imChannelMentionMemberRead)
         let outsider = try XCTUnwrap(invented)

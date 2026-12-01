@@ -48,7 +48,11 @@ class CoopFixtureLifecycleDiagnosticChecks(unittest.TestCase):
         # Re-pinned for fix/r3-merchant-coop-b MC7-28-5: 重新加载 button under the partial notice only.
         # Re-pinned for 7ccdecd2f (MP empty art on the empty state) and e79a8b061 MC8-28-4 (guest 登录 button via
         # MerchantCoopSignInState). Presentation only; owner/lifetime tokens and the three reversals above unchanged.
-        self.assertEqual('550a2553c82663ed6caf89cda402b1773ed8f1ed703784c4761c95c1eefc9de6', hashlib.sha256(normalized.encode()).hexdigest())
+        # Re-pinned for i18n r1 layout: only .pickerStyle(.segmented) -> .cyAdaptiveSegmented(). Tokens above unchanged.
+        # Re-pinned for G2 pages-ops: posts tab label 帖文 and relation load-failure copy key (cooprelation.loadFailed) only.
+        # Re-pinned by G5-integrator 12-01 (G6-a11y owner fixes): unopenable relation card combined into one VoiceOver element;
+        # openable merchant row speaks hours / venue tags / suitability as its accessibility value; merged with G2 pages-ops. Tokens above unchanged.
+        self.assertEqual('547068d91b0bc1639edb84dfb9c92a9770a967ce83c339ea936696310c3ca436', hashlib.sha256(normalized.encode()).hexdigest())
 
     def test_failure_projection_is_small_and_does_not_change_read_count_label(self):
         source = (ROOT / 'Tests/AppUITests/CoopRelationDiscoveryFlowTests.swift').read_text()

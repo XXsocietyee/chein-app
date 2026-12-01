@@ -10,46 +10,69 @@ struct MessagingHomeView: View {
     var expanded: IMExpandedNavigationContext? = nil
     var squareDestination: ((@escaping () -> Void) -> AnyView)? = nil
     var predictionEntry: (() -> AnyView)? = nil
+    /// mp-nav r3 (MP im/list index.js:345-349 onEmptyCta): the session inbox leaves for the 俱乐部 帖文 feed (switchTab);
+    /// when set it replaces the pushed `squareDestination`.
+    var emptyFeedAction: (() -> Void)? = nil
     /// R7-PC-D8-3 (MP im/list/index.wxml:1,30-33): the merchant account reads its inbox in merchant chrome.
     var merchantChrome = false
     private let identity: MessagingReadIdentity?
     @Environment(\.imCoopInviteStrip) private var coopInviteStrip
-    init(reader:any MessagingReading,mediaReader:(any SocialMessageMediaReading)?=nil,senderForConversation:((Int)->MessageActionCoordinator?)?=nil,expanded:IMExpandedNavigationContext?=nil,squareDestination:((@escaping () -> Void) -> AnyView)?=nil,predictionEntry:(() -> AnyView)?=nil,merchantChrome:Bool=false) { self.reader=reader;self.mediaReader=mediaReader;self.senderForConversation=senderForConversation;self.expanded=expanded;self.squareDestination=squareDestination;self.predictionEntry=predictionEntry;self.merchantChrome=merchantChrome;identity=reader.identity }
+    init(reader:any MessagingReading,mediaReader:(any SocialMessageMediaReading)?=nil,senderForConversation:((Int)->MessageActionCoordinator?)?=nil,expanded:IMExpandedNavigationContext?=nil,squareDestination:((@escaping () -> Void) -> AnyView)?=nil,emptyFeedAction:(() -> Void)?=nil,predictionEntry:(() -> AnyView)?=nil,merchantChrome:Bool=false) { self.reader=reader;self.mediaReader=mediaReader;self.senderForConversation=senderForConversation;self.expanded=expanded;self.squareDestination=squareDestination;self.emptyFeedAction=emptyFeedAction;self.predictionEntry=predictionEntry;self.merchantChrome=merchantChrome;identity=reader.identity }
     /// R7-PC-D8-1 MP-first (subpackageB/pages/im/list/index.js:268-281, index.wxml:11): one tab row, 收件箱 / 发件箱.
     /// 收件箱 = received invites + every conversation; 发件箱 = only the invites I sent (no conversations).
     @State private var box: MessagingBox = .inbox
+    @State private var inboxUnread = 0
+    /// mp-states-b (sweep 11-29 00:30 P3, P41): signed out, the locked state replaces the whole content area, so the
+    /// 收件箱/发件箱 picker, prediction entry, invite strip and search field are hidden (MP hides the invite rows on loginRequired).
+    private var isSignedOut: Bool { reader.isConfigured && identity == nil }
     var body: some View {
+        Group {
+            if isSignedOut {
+                MessagingIssueView(issue: .init(APIError.unauthorized), identifier: "messaging.list.signedOut", retry: {})
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                signedInBody
+            }
+        }
+        .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
+        .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
+        .cyPageTitle("messaging.title") // PC-D-8-2
+        .themeDomain(merchantChrome ? .merchant : .player)
+        .cyHideTabBar()
+    }
+    private var signedInBody: some View {
         VStack(spacing: 0) {
             Picker("messaging.scope", selection: $box) {
-                Text("im.list.box.inbox").tag(MessagingBox.inbox)
+                Group {
+                    if inboxUnread > 0 { Text("im.list.box.inboxBadge \(inboxUnread)") } else { Text("im.list.box.inbox") }
+                }.tag(MessagingBox.inbox)
                 Text("im.list.box.outbox").tag(MessagingBox.outbox)
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .labelsHidden()
             .accessibilityLabel(Text("messaging.scope"))
             .padding(.horizontal)
             .padding(.bottom, 8)
             .accessibilityIdentifier("messaging.list.scope")
+            .sensoryFeedback(.selection, trigger: box)
             if let predictionEntry { predictionEntry().padding(.horizontal) }
             switch box {
             case .inbox:
                 if let coopInviteStrip { coopInviteStrip().environment(\.imCoopInviteDirection, .received).padding(.horizontal) }
-                MessagingConversationListView(reader:reader,mediaReader:mediaReader,senderForConversation:senderForConversation,expanded:expanded,squareDestination:squareDestination).id(identity)
+                MessagingConversationListView(reader:reader,mediaReader:mediaReader,senderForConversation:senderForConversation,expanded:expanded,squareDestination:squareDestination,emptyFeedAction:emptyFeedAction).id(identity)
             case .outbox:
-                ScrollView {
+                // R10-PC-D-N16: outbox is a system List (MP subpackageB/pages/im/list/index.wxml:78-91, 103-108).
+                List {
                     if let coopInviteStrip {
-                        coopInviteStrip().environment(\.imCoopInviteDirection, .sent).padding(.horizontal)
+                        coopInviteStrip().environment(\.imCoopInviteDirection, .sent)
                     } else {
                         ContentUnavailableView("im.list.box.outboxEmpty", systemImage: "tray")
-                            .accessibilityIdentifier("messaging.list.outboxEmpty")
+                            .accessibilityIdentifier("messaging.list.outboxEmpty").listRowBackground(Color.clear)
                     }
                 }
+                .listStyle(.insetGrouped)
             }
         }
-        .onChange(of: identity) { _, _ in box = .inbox }
-        .cyPageTitle("messaging.title") // PC-D-8-2
-        .themeDomain(merchantChrome ? .merchant : .player)
-        .cyHideTabBar()
     }
 }
 
@@ -60,6 +83,7 @@ private struct MessagingConversationListView: View {
     var senderForConversation: ((Int)->MessageActionCoordinator?)? = nil
     var expanded: IMExpandedNavigationContext? = nil
     var squareDestination: ((@escaping () -> Void) -> AnyView)? = nil
+    var emptyFeedAction: (() -> Void)? = nil
     @State private var showsSquare = false
     @State private var newConversation: Int?
     @State private var rowAction: IMConversationRowActionPresentation?
@@ -72,7 +96,7 @@ private struct MessagingConversationListView: View {
     @State private var safety: IMSafetyPresentation?
     @State private var displayLimit = 30
     var body: some View {
-        MessagingReadScreen(reader: reader, accessibilityPrefix: "messaging.list", model: listModel, load: {
+        MessagingReadScreen(reader: reader, accessibilityPrefix: "messaging.list", failureTitleKey: "messaging.list.loadFailed", model: listModel, load: {
             try await reader.messagingConversations()
         }) { conversations in
             let summary = IMInboxSummary(conversations: conversations)
@@ -96,21 +120,15 @@ private struct MessagingConversationListView: View {
                             }
                         }
                     } else {
-                        // Day groups (today / yesterday / earlier), newest first as the server orders them.
-                        ForEach(daySections(visible), id: \.id) { section in
-                            Section {
-                                ForEach(section.rows) { conversation in conversationRow(conversation) }
-                            } header: {
-                                Text(verbatim: section.title)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
+                        // G8 messages-square (MP im/list/index.wxml:111-158): one flat list, newest first as the server
+                        // orders it; the MP has no 今天 / 昨天 / 更早 headers (each row carries its own time).
+                        Section {
+                            ForEach(visible) { conversation in conversationRow(conversation) }
                         }
                     }
                     if displayLimit < rows.count {
                         Section {
-                            Button("messaging.moreConversations") { displayLimit += 30 }
-                                .buttonStyle(.borderless)
-                                .frame(maxWidth: .infinity)
+                            CYLoadMoreRow("messaging.moreConversations") { displayLimit += 30 }
                                 .accessibilityIdentifier("messaging.list.more")
                         }
                     }
@@ -130,21 +148,17 @@ private struct MessagingConversationListView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let starter = expanded?.starter() {
-                    NavigationLink {
-                        IMStartConversationView(owner: starter, identity: reader.identity) { newConversation = $0 }
-                    } label: { Label("im.full.start", systemImage: "square.and.pencil") }
-                    .accessibilityIdentifier("im.full.startEntry")
-                }
-            }
-        }
+        // MP im/list/index.js:268-276: the 收件箱 tab badge sums unread over unmuted conversations.
+        .preference(key: MessagingInboxUnreadKey.self, value: MessagingInboxUnreadKey.unread(listModel.value))
+        // Function audit P2-6 (MP-first): MP `subpackageB/pages/im/list` has no new-chat entry; a chat starts from a
+        // profile's 发消息 (`cy/profile` → `/api/im/start`) or a roam row, never by typing a raw member ID. The
+        // `IMStartConversationView` entry is gone from the inbox; `IMConversationStarter` stays for those callers.
         .navigationDestination(item: $newConversation) { id in
             MessagingHistoryView(conversationID: id, reader: reader, sender: senderForConversation?(id), mediaReader: mediaReader, expanded: expanded,
                 onConversationMutationAccepted: conversationInvalidation(for: id))
         }
-        .cySheet(isPresented: $showsSquare) {
+        // mp-nav r3: MP im/list onEmptyCta leaves the inbox for a feed page (switchTab, not a popup): push it with system back.
+        .navigationDestination(isPresented: $showsSquare) {
             if let squareDestination { squareDestination { showsSquare = false } }
         }
         .cySheet(item: $rowAction) { presentation in
@@ -195,23 +209,6 @@ private struct MessagingConversationListView: View {
             .contextMenu { rowActions(for: conversation) }
         }
     }
-    private struct DaySection { let id: Int; let title: String; let rows: [MessagingConversation] }
-    private func daySections(_ rows: [MessagingConversation]) -> [DaySection] {
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = IMInboxTime.chinaZone
-        let now = Date()
-        func bucket(_ row: MessagingConversation) -> Int {
-            guard let date = IMInboxTime.parse(row.lastMessageAt) else { return 2 }
-            if calendar.isDate(date, inSameDayAs: now) { return 0 }
-            if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: y) { return 1 }
-            return 2
-        }
-        // R7-PC-D8-4: catalog keys, not inline literals.
-        let titles = ["messaging.day.today", "messaging.day.yesterday", "messaging.day.earlier"].map { appLocalized(String.LocalizationValue($0), locale: locale) }
-        return (0...2).compactMap { b in
-            let group = rows.filter { bucket($0) == b }
-            return group.isEmpty ? nil : DaySection(id: b, title: titles[b], rows: group)
-        }
-    }
     private struct ChannelSection { let id: String; let title: LocalizedStringKey?; let rows: [MessagingConversation] }
     /// Presentation grouping only: theme, club, then team spaces in server order;
     /// rows without a recognised space key stay in a final untitled section.
@@ -247,7 +244,7 @@ private struct MessagingConversationListView: View {
             // P032: only a successfully loaded, genuinely empty direct-message list
             // offers Square. Search misses, errors and missing grants do not.
             if tab == .direct || tab == .all, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               squareDestination != nil {
+               squareDestination != nil || emptyFeedAction != nil {
                 Button("im.inbox.emptySquare", systemImage: "person.2") {
                     guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                           listModel.appearance != nil, !showsSquare,
@@ -256,6 +253,7 @@ private struct MessagingConversationListView: View {
                           let conversations = listModel.value,
                           currentTab != .channels, currentTab.rows(conversations).isEmpty,
                           IMInboxSummary(conversations: conversations).rows(for: .direct).isEmpty else { return }
+                    if let emptyFeedAction { emptyFeedAction(); return }
                     showsSquare = true
                 }
                 .buttonStyle(.borderedProminent)
@@ -408,4 +406,13 @@ enum MessagingSegment: String, CaseIterable, Hashable {
         configuration: hold.configuration, transport: hold.transport, token: hold.token,
         accountID: hold.accountID, epoch: hold.epoch,
         selection: ChannelDirectorySelection(channelID: context.channelID, spaceID: context.spaceID, kind: context.kind))
+}
+
+/// MP im/list/index.js:271 `unread`: muted conversations never count toward the 收件箱 badge.
+struct MessagingInboxUnreadKey: PreferenceKey {
+    static var defaultValue = 0
+    static func reduce(value: inout Int, nextValue: () -> Int) { value = max(value, nextValue()) }
+    static func unread(_ conversations: [MessagingConversation]?) -> Int {
+        (conversations ?? []).reduce(0) { sum, row in row.muted == true ? sum : sum + max(0, row.unread ?? 0) }
+    }
 }

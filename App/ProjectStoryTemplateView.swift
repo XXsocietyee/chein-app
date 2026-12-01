@@ -45,26 +45,39 @@ import SwiftUI
                             Button { _ = controller.select(row, original: original) } label: {
                                 Label {
                                     Text(verbatim: row.title)
-                                    Text(verbatim: String(row.id.rawValue))
                                 } icon: {
                                     Image(systemName: "text.book.closed")
                                 }
                             }.disabled(controller.busy).accessibilityIdentifier("projectStoryTemplate.row.\(row.id.rawValue)")
                         }
+                        if controller.rows.isEmpty && controller.busy {
+                            CYSkeleton(variant: .row, label: "cy.state.loading")
+                                .listRowBackground(Color.clear)
+                                .accessibilityIdentifier("projectStoryTemplate.loading")
+                        }
+                        if controller.rows.isEmpty && !controller.busy && controller.state == .failed {
+                            CYSectionFailure {
+                                Text(LocalizedStringKey("projectStoryTemplate.failed"))
+                            } actions: {
+                                Button { _ = controller.refresh(original) } label: { Text("action.retry") }
+                                    .accessibilityIdentifier("projectStoryTemplate.retry")
+                            }
+                            .listRowBackground(Color.clear)
+                        }
                         if controller.state == .ready && controller.rows.isEmpty { ContentUnavailableView("projectStoryTemplate.empty", systemImage: "text.book.closed") }
                         if controller.nextPage != nil {
-                            Button("projectStoryTemplate.more") { _ = controller.loadMore(original) }
-                                .disabled(controller.busy).accessibilityIdentifier("projectStoryTemplate.more")
+                            CYLoadMoreRow("projectStoryTemplate.more", isLoading: controller.busy) { _ = controller.loadMore(original) }
+                                .accessibilityIdentifier("projectStoryTemplate.more")
                         }
                     }
                 }
                 if nodeSelection && controller.state == .unsupported { Text("projectNodeTemplate.unsupported", tableName: "ProjectNodeTemplateSelection") }
-                if controller.busy {
+                if controller.busy && !(controller.rows.isEmpty && controller.review == nil) {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("cy.state.loading")).accessibilityIdentifier("projectStoryTemplate.busy")
                 }
-                if [.failed, .changed, .saveFailed].contains(controller.state) {
+                if [.failed, .changed, .saveFailed].contains(controller.state) && !(controller.state == .failed && controller.rows.isEmpty && controller.review == nil) {
                     Text(LocalizedStringKey("projectStoryTemplate." + controller.state.rawValue))
                         .accessibilityIdentifier("projectStoryTemplate.status")
                 }

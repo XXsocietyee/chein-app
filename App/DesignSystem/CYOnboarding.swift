@@ -204,7 +204,7 @@ struct OnboardingFlow: View {
 
     private var topBar: some View {
         HStack {
-            Text(verbatim: "城瘾")
+            Text(verbatim: AppLanguage.interfaceIsChinese(locale) ? "城瘾" : "Chein")
                 .font(.system(.title3, design: .rounded).weight(OBType.isChinese(locale) ? .semibold : .heavy))
                 .foregroundStyle(CYColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -323,8 +323,6 @@ struct OnboardingCopy: View {
         VStack(alignment: .center, spacing: CYSpacing.sm) {
             Text(step.eyebrowKey)
                 .font(.footnote.weight(zh ? .medium : .semibold))
-                .textCase(.uppercase)
-                .tracking(zh ? 1 : 0.6)
                 .foregroundStyle(CYColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(step.titleKey)
@@ -546,6 +544,7 @@ struct StampSeal: View {
     let size: CGFloat
     let stamped: Bool
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scale: CGFloat = 1
     @State private var lift: CGFloat = -14
     @State private var ring: CGFloat = 0
@@ -581,7 +580,10 @@ struct StampSeal: View {
             Text("onboarding.stamps.slam")
                 .cyText(.bodyMedium)
                 .foregroundStyle(CYNight.lanternHot)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 .offset(y: titleIn ? -size * 0.07 : -size * 0.07 + 10)
                 .opacity(titleIn ? 1 : 0)
         }
@@ -739,7 +741,7 @@ private struct DemoRow: View {
                 .contentTransition(.opacity)
         }
         .animation(reduceMotion ? CYMotion.reduced : OBMotion.demoSuccess, value: done)
-        .cyHaptic(haptic, trigger: done) { old, new in !old && new }
+        .cyHaptic(haptic, trigger: done, where: CYHapticTransition.turnedOn)
         .task {
             guard autoplay, !done else { return }
             try? await Task.sleep(for: .milliseconds(1000))
@@ -770,7 +772,7 @@ private struct GOHoldDemo: View {
                         .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9).delay(Double(i) * 0.15), value: done)
                 }
                 Circle().fill(CYColor.textPrimary).frame(width: 52, height: 52)
-                    .overlay(Text(verbatim: "GO").cyText(.cardTitle, weight: .heavy).foregroundStyle(CYColor.textInverse))
+                    .overlay(Text(verbatim: "GO").cyText(.cardTitle, weight: .heavy).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(CYColor.textInverse))
                 Circle().trim(from: 0, to: done ? 1 : progress)
                     .stroke(CYNight.lantern, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90)).frame(width: 62, height: 62)
@@ -789,6 +791,7 @@ private struct GOHoldDemo: View {
             .accessibilityHint(Text("onboarding.roam.demo.hint"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onComplete() }
+            .accessibilityAction(named: Text("onboarding.fog.clear")) { onComplete() }
             .accessibilityIdentifier("onboarding.demo")
             Text(done ? "onboarding.roam.done" : "onboarding.roam.prompt")
                 .cyText(.bodyCompact).foregroundStyle(.white.opacity(0.85))
@@ -807,7 +810,7 @@ private struct GOHoldDemo: View {
         .padding(.vertical, CYSpacing.xs)
         .obGlassCapsule()
         .animation(.easeInOut(duration: 0.2), value: done)
-        .cyHaptic(.impactHeavy, trigger: done) { old, new in !old && new }
+        .cyHaptic(.impactHeavy, trigger: done, where: CYHapticTransition.turnedOn)
         .task {
             // Fixture capture: hold 900 ms (ticks at 200 / 400 ms), then commit.
             guard autoplay, !done else { return }

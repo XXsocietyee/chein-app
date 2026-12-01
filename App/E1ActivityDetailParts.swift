@@ -6,11 +6,48 @@ enum E1ActivityAnchor: String, CaseIterable, Hashable {
     case details
 }
 
-/// Poster hero for the activity detail (Template 4): full-bleed cover with bottom scrim,
-/// experience category/status/price chips, bold title, and location/date summary.
+/// Start – end for an activity (same calendar day: the end shows the time only). MP `dateText` source.
+enum E1ActivityWhen {
+    static func text(summary: ActivitySummary, locale: Locale, timeZone: TimeZone) -> String? {
+        let s = QuestifyCardText.date(summary.startDate, locale: locale, displayTimeZone: timeZone)
+        var e = QuestifyCardText.date(summary.endDate, locale: locale, displayTimeZone: timeZone)
+        // Same calendar day: the end shows the time only.
+        let utc = TimeZone(secondsFromGMT: 0)!
+        func parse(_ raw: String?) -> Date? { HomeFeedDate.parse(raw) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc) }
+        let zone = HomeFeedDate.parse(summary.endDate) == nil ? utc : timeZone
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
+        if let sd = parse(summary.startDate), let ed = parse(summary.endDate), cal.isDate(sd, inSameDayAs: ed) {
+            var style = Date.FormatStyle.dateTime.hour().minute().locale(locale); style.timeZone = zone
+            e = ed.formatted(style)
+        }
+        switch (s, e) {
+        case let (s?, e?): return s == e ? s : s + " – " + e
+        case let (s?, nil): return s
+        case let (nil, e?): return e
+        default: return nil
+        }
+    }
+}
+
+/// Poster hero for the activity detail in MP `activity-hero` order: cover with bottom shade, status chip, bold title,
+/// then the live time-to-start and the MP date line (活动时间 · start – end).
+/// mp-home r3 (21:20 sweep): design fixtures run offline, so they hand the hero a bundled MP cover instead of a URL.
+/// Production never sets it; a missing cover there stays the MP plain surface.
+private struct E1ActivityHeroFixtureCoverKey: EnvironmentKey {
+    static let defaultValue: Image? = nil
+}
+extension EnvironmentValues {
+    var e1ActivityHeroFixtureCover: Image? {
+        get { self[E1ActivityHeroFixtureCoverKey.self] }
+        set { self[E1ActivityHeroFixtureCoverKey.self] = newValue }
+    }
+}
+
 struct E1ActivityHero: View {
     let summary: ActivitySummary
+    @Environment(\.e1ActivityHeroFixtureCover) private var fixtureCover
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.timeZone) private var timeZone
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
@@ -19,43 +56,73 @@ struct E1ActivityHero: View {
         Color.clear
             .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.0 : 1.08, contentMode: .fit)
             .overlay {
-                E1CoverArt(seed: summary.name, symbol: ["figure.walk", "music.note", "camera", "leaf", "building.2", "moon.stars", "map"][abs(summary.id) % 7],
-                           imageURL: QuestifyCardArtwork.safeURL(summary.imageURL)?.absoluteString)
+                // mp-home r3 (MP index.wxml:13-14 `activity-hero__fallback`): no photo = the plain subtle surface, not generated art.
+                if let cover = QuestifyCardArtwork.safeURL(summary.imageURL) {
+                    E1CoverArt(seed: summary.name, symbol: "photo", imageURL: cover.absoluteString, debugLabel: false, symbolPoint: nil)
+                } else if let fixtureCover {
+                    fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
+                } else {
+                    palette.bgSurfaceSubtle
+                }
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     // Accessibility sizes stack the chips so neither is squeezed or clipped over the photo.
                     let chipLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.xs))
                     chipLayout {
-                        if let state = E1ActivityState.of(start: summary.startDate, end: summary.endDate) { state.chip(copy) }
-                        if let a = summary.minimumAmount, a == 0 { CYStatusChip(verbatim: copy.t("免费", "Free"), tone: .success) }
-                        else if let p = E1Money.yuan(summary.minimumAmount, locale: locale) { CYStatusChip(verbatim: copy.t("\(p) 起", "From \(p)")) }
+                        if let state = E1ActivityState.of(start: summary.startDate, end: summary.endDate) {
+                            if state == .ended {
+                                // mp-home r3 (01:40 sweep, rep3-activity-detail): the neutral `.secondary` word was grey on the photo;
+                                // over the cover it reads in the cover foreground like the MP light 已结束 tag.
+                                Label { Text(verbatim: appLocalized("activity.list.state.ended", locale: locale)) } icon: { Image(systemName: "checkmark") }
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(palette.onCoverFg)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityIdentifier("activity.detail.state")
+                            } else {
+                                state.chip(copy)
+                            }
+                        }
                     }
-                    Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? "—")
+                    // mp-home r3 continue 119 (OWNER GOAL P0): a nameless activity reads 未命名活动, never a bare "—" title.
+                    Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? appLocalized("activity.untitled", locale: locale))
                         .font(.system(dynamicTypeSize.isAccessibilitySize ? .title : .largeTitle, design: .default).weight(.bold))
                         .foregroundStyle(palette.onCoverFg)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("activity.detail.name")
                         .cyHeroTitleRise()
-                    if let place = ActivityPresentation.place(summary) {
-                        Label {
-                            Text(verbatim: place)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
-                        }
-                        .cyText(.meta)
-                        .foregroundStyle(palette.onCoverFgDim)
+                    // Design pass explore P1/P2: the hero leads with the live time-to-start (or time left while it runs).
+                    ExploreStartsInLine(startRaw: summary.startDate, endRaw: summary.endDate, tint: palette.onCoverFg)
+                    // MP activity-hero__date: 「活动时间 · start - end」. The place is the 集合点 fact right below the hero.
+                    if let when = E1ActivityWhen.text(summary: summary, locale: locale, timeZone: timeZone) {
+                        Text("activity.hero.when \(when)")
+                            .cyText(.meta)
+                            .foregroundStyle(palette.onCoverFgDim)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("activity.detail.when")
+                    } else {
+                        // MP scene-play-activity-detail/index.js:308: no start date reads 时间待定.
+                        Text("activity.hero.whenTbd")
+                            .cyText(.meta)
+                            .foregroundStyle(palette.onCoverFgDim)
+                            .accessibilityIdentifier("activity.detail.when")
+                    }
+                    // mp-home r3 (P28): the time carries Add to Calendar (upcoming activities only, system event editor).
+                    if let draft = ActivityCalendarDraft.make(summary: summary) {
+                        ActivityAddToCalendarButton(draft: draft)
                     }
                 }
                 .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.lg).padding(.top, dynamicTypeSize.isAccessibilitySize ? CYSpacing.lg : 84)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The scrim is always black: resolve `.secondary` (the neutral 已结束 chip) for a dark surface in light mode too.
+                .environment(\.colorScheme, .dark)
                 .background(
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: Color.black.opacity(0.65), location: 0.45),
+                            .init(color: Color.black.opacity(0.5), location: 0.25),
+                            .init(color: Color.black.opacity(0.75), location: 0.5),
                             .init(color: Color.black, location: 1)
                         ],
                         startPoint: .top,
@@ -75,7 +142,6 @@ struct E1ActivityStatsRow: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.cyPalette) private var palette
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     private struct StatItem: Identifiable {
         let id: String
@@ -86,29 +152,31 @@ struct E1ActivityStatsRow: View {
 
     private var stats: [StatItem] {
         let facts = ActivityDetailHeaderFacts(detail: detail)
-        let priceText: String = {
+        let priceText: String? = {
             if let amount = detail.summary.minimumAmount {
-                if amount == 0 { return copy.t("免费", "Free") }
+                if amount == 0 { return appLocalized("activity.price.free", locale: locale) }
                 if let p = E1Money.yuan(amount, locale: locale) { return p }
             }
-            return "—"
+            return nil
         }()
-        let durationText = Self.durationText(start: detail.summary.startDate, end: detail.summary.endDate, copy: copy)
-        let regText = facts.registrationCount.map { String($0) } ?? "—"
+        let durationText = Self.durationText(start: detail.summary.startDate, end: detail.summary.endDate, locale: locale)
+        let regText = facts.registrationCount.map { String($0) }
         let placeText: String = {
             switch facts.meetingPoint {
             case .named(let p): return p
-            case .mapOnly: return copy.t("见地图", "On map")
-            case .unconfirmed: return "—"
+            case .mapOnly: return appLocalized("activity.facts.onMap", locale: locale)
+            case .unconfirmed: return appLocalized("activityParity.header.meetingPointUnconfirmed", locale: locale)
             }
         }()
-        return [
-            StatItem(id: "type", label: copy.t("类型", "Type"), value: facts.categoryText ?? "—", sub: nil),
-            StatItem(id: "where", label: copy.t("集合点", "Where"), value: placeText, sub: nil),
-            StatItem(id: "duration", label: copy.t("时长", "Duration"), value: durationText, sub: QuestifyCardText.date(detail.summary.startDate, locale: locale, displayTimeZone: timeZone)),
-            StatItem(id: "price", label: copy.t("起步价", "Price"), value: priceText, sub: nil),
-            StatItem(id: "going", label: copy.t("已报名", "Going"), value: regText, sub: facts.registrationCount == nil ? nil : copy.t("人", "joined"))
+        // mp-home r3 continue 117 (OWNER GOAL P0): an unknown stat is left out, never printed as "—".
+        let items: [StatItem?] = [
+            facts.categoryText.map { StatItem(id: "type", label: appLocalized("activity.facts.stat.type", locale: locale), value: $0, sub: nil) },
+            StatItem(id: "where", label: appLocalized("activity.facts.where", locale: locale), value: placeText, sub: nil),
+            durationText.map { StatItem(id: "duration", label: appLocalized("activity.facts.stat.duration", locale: locale), value: $0, sub: QuestifyCardText.date(detail.summary.startDate, locale: locale, displayTimeZone: timeZone)) },
+            priceText.map { StatItem(id: "price", label: appLocalized("activity.facts.stat.price", locale: locale), value: $0, sub: nil) },
+            regText.map { StatItem(id: "going", label: appLocalized("activity.facts.stat.going", locale: locale), value: $0, sub: appLocalized("activity.facts.stat.joinedUnit", locale: locale)) }
         ]
+        return items.compactMap { $0 }
     }
 
     var body: some View {
@@ -150,15 +218,16 @@ struct E1ActivityStatsRow: View {
         .accessibilityIdentifier("activity.detail.statBar")
     }
 
-    private static func durationText(start: String?, end: String?, copy: CoreLoopCopy) -> String {
+    private static func durationText(start: String?, end: String?, locale: Locale) -> String? {
         let utc = TimeZone(secondsFromGMT: 0)!
         func parse(_ raw: String?) -> Date? { HomeFeedDate.parse(raw) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc) }
-        guard let sd = parse(start), let ed = parse(end), ed >= sd else { return "—" }
+        guard let sd = parse(start), let ed = parse(end), ed >= sd else { return nil }
         let minutes = Int(ed.timeIntervalSince(sd) / 60)
-        if minutes < 60 { return copy.t("\(minutes) 分钟", "\(minutes)m") }
+        if minutes < 60 { return appLocalized("activity.facts.duration.minutes \(minutes)", locale: locale) }
         let hours = Double(minutes) / 60.0
-        if minutes % 60 == 0 { return copy.t("\(minutes / 60) 小时", "\(minutes / 60)h") }
-        return copy.t(String(format: "%.1f 小时", hours), String(format: "%.1fh", hours))
+        if minutes % 60 == 0 { return appLocalized("activity.facts.duration.hours \(minutes / 60)", locale: locale) }
+        let decimal = hours.formatted(.number.precision(.fractionLength(1)).locale(locale))
+        return appLocalized("activity.facts.duration.hoursDecimal \(decimal)", locale: locale)
     }
 }
 
@@ -168,14 +237,13 @@ struct E1ActivitySectionTabs: View {
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     @State private var selection: E1ActivityAnchor = .overview
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         CYTabs(
             items: [
-                CYTabItem(id: .overview, title: copy.t("详情", "Overview")),
-                CYTabItem(id: .tickets, title: copy.t("票种", "Tickets")),
-                CYTabItem(id: .details, title: copy.t("评价与更多", "Details"))
+                CYTabItem(id: .overview, title: appLocalized("activity.facts.tab.overview", locale: locale)),
+                CYTabItem(id: .tickets, title: appLocalized("activity.tickets", locale: locale)),
+                CYTabItem(id: .details, title: appLocalized("activity.facts.tab.details", locale: locale))
             ],
             selection: $selection,
             variant: .sticky
@@ -195,32 +263,15 @@ struct E1ActivityInfoCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.cyPalette) private var palette
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     private var whenText: String? {
-        let s = QuestifyCardText.date(detail.summary.startDate, locale: locale, displayTimeZone: timeZone)
-        var e = QuestifyCardText.date(detail.summary.endDate, locale: locale, displayTimeZone: timeZone)
-        // Same calendar day: the end shows the time only.
-        let utc = TimeZone(secondsFromGMT: 0)!
-        func parse(_ raw: String?) -> Date? { HomeFeedDate.parse(raw) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc) }
-        let zone = HomeFeedDate.parse(detail.summary.endDate) == nil ? utc : timeZone
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
-        if let sd = parse(detail.summary.startDate), let ed = parse(detail.summary.endDate), cal.isDate(sd, inSameDayAs: ed) {
-            var style = Date.FormatStyle.dateTime.hour().minute().locale(locale); style.timeZone = zone
-            e = ed.formatted(style)
-        }
-        switch (s, e) {
-        case let (s?, e?): return s == e ? s : s + " – " + e
-        case let (s?, nil): return s
-        case let (nil, e?): return e
-        default: return nil
-        }
+        E1ActivityWhen.text(summary: detail.summary, locale: locale, timeZone: timeZone)
     }
 
     private var priceSummaryText: String? {
         if let amount = detail.summary.minimumAmount {
-            if amount == 0 { return copy.t("免费参与", "Free") }
-            if let p = E1Money.yuan(amount, locale: locale) { return copy.t("\(p) 起", "From \(p)") }
+            if amount == 0 { return appLocalized("activity.facts.freeToJoin", locale: locale) }
+            if let p = E1Money.yuan(amount, locale: locale) { return appLocalized("activity.price.from \(p)", locale: locale) }
         }
         return nil
     }
@@ -229,12 +280,12 @@ struct E1ActivityInfoCard: View {
         let facts = ActivityDetailHeaderFacts(detail: detail)
         // PC-C-1-10 (hand-off PL-24): a row whose value is unknown is hidden, never printed as "—".
         let rows: [InfoRow] = [
-            InfoRow(id: "activity.detail.category", icon: "tag", label: copy.t("体验类型", "Experience"), value: facts.categoryText),
-            InfoRow(id: "activity.detail.meetingPoint", icon: "mappin.and.ellipse", label: copy.t("集合点", "Where"), value: placeText(facts)),
-            InfoRow(id: "activity.detail.when", icon: "calendar", label: copy.t("时间与时长", "When"), value: whenText),
-            InfoRow(id: "activity.detail.price", icon: "ticket", label: copy.t("费用", "Price"), value: priceSummaryText),
-            InfoRow(id: "activity.detail.registeredCount", icon: "person.2", label: copy.t("适合与已报名", "Who & Joined"),
-                    value: facts.registrationCount.map { copy.t("\($0) 人已报名", "\($0) going") }),
+            InfoRow(id: "activity.detail.category", icon: "tag", label: appLocalized("activity.facts.info.experience", locale: locale), value: facts.categoryText),
+            InfoRow(id: "activity.detail.meetingPoint", icon: "mappin.and.ellipse", label: appLocalized("activity.facts.where", locale: locale), value: placeText(facts)),
+            InfoRow(id: "activity.detail.when", icon: "calendar", label: appLocalized("activity.facts.info.when", locale: locale), value: whenText),
+            InfoRow(id: "activity.detail.price", icon: "ticket", label: appLocalized("activity.facts.info.price", locale: locale), value: priceSummaryText),
+            InfoRow(id: "activity.detail.registeredCount", icon: "person.2", label: appLocalized("activity.facts.info.who", locale: locale),
+                    value: facts.registrationCount.map { appLocalized("activity.facts.info.going \($0)", locale: locale) }),
         ].filter { $0.value?.isEmpty == false }
         if !rows.isEmpty {
             VStack(spacing: 0) {
@@ -251,7 +302,7 @@ struct E1ActivityInfoCard: View {
     private func placeText(_ facts: ActivityDetailHeaderFacts) -> String? {
         switch facts.meetingPoint {
         case .named(let p): return p
-        case .mapOnly: return copy.t("见下方地图", "See map below")
+        case .mapOnly: return appLocalized("activity.facts.mapBelow", locale: locale)
         case .unconfirmed: return nil
         }
     }

@@ -216,13 +216,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load your cards"
+            "value": "Couldn't load your cards"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载物件卡"
+            "value": "物件卡加载失败"
           }
         }
       }
@@ -232,7 +232,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not change the filter. Your previous cards are still shown."
+            "value": "Couldn't change the filter. Your previous cards are still shown."
           }
         },
         "zh-Hans": {
@@ -360,13 +360,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Loading…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载中"
+            "value": "加载中…"
           }
         }
       }

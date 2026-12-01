@@ -469,7 +469,9 @@ private struct MerchantOperationsCityView: View {
                         Text(LocalizedStringKey(application.applicationType == 2 ? "merchant.operations.claim" : application.applicationType == 1 ? "merchant.operations.placement" : "merchant.operations.review.unknown"))
                         Text(LocalizedStringKey(application.reviewKey))
                         if application.status == 2, let reason = application.reason { Text(verbatim: reason).foregroundStyle(CYColor.textTertiary) }
-                    }.accessibilityIdentifier("merchant.operations.application." + String(application.id))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("merchant.operations.application." + String(application.id))
                 }
             }
         }.accessibilityIdentifier("merchant.operations.cityCatalog")

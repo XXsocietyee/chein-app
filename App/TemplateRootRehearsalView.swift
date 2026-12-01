@@ -34,7 +34,7 @@ struct TemplateRootRehearsalView: View {
             }
             if draft.enabled("roleViews") {
                 Section("creatorRoot.roleViews") {
-                    Picker("creatorRoot.roleLabel", selection: $role) { Text(verbatim: "A").tag("A"); Text(verbatim: "B").tag("B") }.pickerStyle(.segmented)
+                    Picker("creatorRoot.roleLabel", selection: $role) { Text(verbatim: "A").tag("A"); Text(verbatim: "B").tag("B") }.cyAdaptiveSegmented()
                     let fields = draft.value["roleViews"]?.object ?? [:]
                     if let view = (fields["views"]?.array ?? []).first(where: { $0.object?["roleId"]?.string == role })?.object {
                         Text(verbatim: view["title"]?.string ?? "").font(.headline)
@@ -48,6 +48,7 @@ struct TemplateRootRehearsalView: View {
             Section { Button("creator.reset") { sample = .init(); role = "A"; applied = nil; changes = [:]; evaluated = false } }
         }
         .navigationTitle("creatorRoot.rehearse")
+        .navigationBarTitleDisplayMode(.inline)
     }
     private func evaluate() {
         for key in variables where sample.values[key] == nil { sample.values[key] = 0 }
@@ -80,5 +81,6 @@ struct TemplateD20RehearsalView: View {
             Section { Button("creator.reset") { sample = nil } }
         }
         .navigationTitle("creatorRoot.d20Preview")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

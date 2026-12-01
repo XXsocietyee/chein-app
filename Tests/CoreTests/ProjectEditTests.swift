@@ -140,6 +140,19 @@ final class ProjectEditTests: XCTestCase {
         XCTAssertTrue(try ProjectEditTicket().saleTimePayloads().isEmpty)
     }
     private func session(_ account: Int = 901, epoch: UInt64 = 1, scope: String = "fixture-cn") throws -> ProjectEditSession { try .init(accountID: account, epoch: epoch, storageNamespace: scope) }
+    /// MP utils/price-input.js typingPrice/priceIssue (wave2 3a2ab5e6 ticket prices).
+    func testTicketPriceTypingAndIssuesFollowMiniProgram() {
+        XCTAssertEqual(ProjectEditValidation.typingPrice("12.349"), "12.34")
+        XCTAssertEqual(ProjectEditValidation.typingPrice("a3.9.9"), "3.99")
+        XCTAssertEqual(ProjectEditValidation.typingPrice("39."), "39.")
+        XCTAssertNil(ProjectEditValidation.ticketPriceIssue("99999.99"))
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("100000"), "priceMax")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("-1"), "priceNegative")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("1.234"), "priceFormat")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("39."), "priceFormat")
+        var d = ProjectEditSyntheticFixtures.draft(); d.tickets[0].price = "100000"
+        XCTAssertTrue(ProjectEditValidation.issues(d).contains { $0.key == "projectEdit.validation.priceMax" })
+    }
     func testMissingAndFreePriceAreDifferent() {
         var d = ProjectEditSyntheticFixtures.draft(); d.tickets[0].price = ""
         XCTAssertTrue(ProjectEditValidation.issues(d).contains { $0.key == "projectEdit.validation.price" })
@@ -612,6 +625,32 @@ extension ProjectEditTests {
 }
 
 final class ProjectEditCastLookCarryTests: XCTestCase {
+    /// MP story-cast.js: publishing stops on a clue whose unlock chapter was deleted; a cloud draft drops it (draftView).
+    func testStaleCastClueBlocksPublishAndIsDroppedFromCloudDraft() throws {
+        var draft = ProjectEditSyntheticFixtures.draft()
+        draft.preserved["publishMode"] = .string("pro")
+        guard !draft.chapters.isEmpty else { return XCTFail("fixture has no chapter") }
+        draft.chapters[0].preserved["id"] = .number(8)
+        let kept: ProjectEditJSON = .object(["text": .string("钥匙在井边"), "chapterId": .string("8")])
+        let opening: ProjectEditJSON = .object(["text": .string("开局就有"), "chapterId": .null])
+        let stale: ProjectEditJSON = .object(["text": .string("旧章线索"), "chapterId": .number(99)])
+        let member: ProjectEditJSON = .object(["id": .string("c_abc123"), "name": .string("苏禾"), "clues": .array([kept, stale, opening])])
+        draft.preserved["castConfig"] = .object(["enabled": .bool(true), "cast": .array([member])])
+        XCTAssertTrue(ProjectEditCastClues.hasStaleClue(draft))
+        XCTAssertTrue(ProjectEditSubmissionIntent.ordinary.issues(draft, scope: .full, baseline: nil).contains { $0.id == "castClueChapter" })
+        XCTAssertThrowsError(try ProjectEditContract.payload(draft, topicID: nil, scope: .full))
+        XCTAssertFalse(ProjectEditSubmissionIntent.saveCloudDraft.issues(draft, scope: .full, baseline: nil).contains { $0.id == "castClueChapter" })
+        let saved = try ProjectEditContract.payload(draft, topicID: nil, scope: .full, intent: .saveCloudDraft)
+        let wire = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(try XCTUnwrap(saved["castConfig"]?.text).utf8))
+        let clues = wire.object?["cast"]?.array?.first?.object?["clues"]?.array
+        XCTAssertEqual(clues, [kept, opening])
+        draft.chapters[0].preserved["id"] = .number(99)
+        XCTAssertTrue(ProjectEditCastClues.hasStaleClue(draft))
+        draft.chapters[0].preserved["id"] = .number(8)
+        draft.preserved["castConfig"] = .object(["enabled": .bool(true), "cast": .array([.object(["id": .string("c_abc123"), "clues": .array([kept, opening])])])])
+        XCTAssertFalse(ProjectEditCastClues.hasStaleClue(draft))
+        XCTAssertEqual(ProjectEditCastClues.withoutStaleClues(draft), draft.preserved["castConfig"])
+    }
     func testCastConfigAndLookRideOnV2SaveAndLoad() throws {
         XCTAssertTrue(ProjectEditContract.topicCarryOver.contains("castConfig"))
         XCTAssertTrue(ProjectEditContract.topicCarryOver.contains("look"))
@@ -726,5 +765,377 @@ final class ProjectEditRuntimeActsTests: XCTestCase {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         draft.preserved["themeRuntimeConfig"] = .string(String(decoding: try encoder.encode(theme), as: UTF8.self))
         return draft
+    }
+}
+
+/// MP runtime-structure-editor.wxml kind quests (到达与引导) via theme-runtime-structure.js saveStructure.
+final class ProjectEditNodeArrivalTests: XCTestCase {
+    func testArrivalEditsOnlyThisNodeQuestAndValidates() throws {
+        let draft = try twoNodeDraft()
+        XCTAssertEqual(ProjectEditNodeArrival.summary(nodeID: 22, in: draft), .key(ProjectEditNodeArrival.Copy.unset))
+        let state = ProjectEditNodeArrival.state(nodeID: 22, in: draft)
+        XCTAssertNil(state.refusalKey)
+        XCTAssertEqual(state.placeKey, "node_22")
+        XCTAssertEqual(state.places.map(\.id), ["node_22", "node_23"])
+        XCTAssertEqual(state.stops.map(\.id), [23])
+        XCTAssertFalse(state.guide)
+        let moved = try ProjectEditNodeArrival.save(nodeID: 22, placeKey: "node_23", guide: false, fallbackIDs: [23], in: draft, inputs: nil)
+        let next = ProjectEditNodeArrival.state(nodeID: 22, in: moved)
+        XCTAssertEqual(next.placeKey, "node_23")
+        XCTAssertEqual(next.fallbackIDs, [23])
+        XCTAssertEqual(ProjectEditNodeArrival.summary(nodeID: 22, in: moved), .place(.init(id: "node_23", name: "Harbor gate", nodeNumber: 23)))
+        XCTAssertEqual(ProjectEditNodeArrival.state(nodeID: 23, in: moved).placeKey, "node_23")
+        XCTAssertNoThrow(try NativeRuntimeStructureAuthorDraft.validateOriginalSubmission(moved))
+        let cleared = try ProjectEditNodeArrival.save(nodeID: 22, placeKey: "node_23", guide: false, fallbackIDs: [], in: moved, inputs: nil)
+        XCTAssertEqual(ProjectEditNodeArrival.state(nodeID: 22, in: cleared).fallbackIDs, [])
+    }
+    func testGuideNeedsTheSupportReadAndUnsavedNodesAreRefused() throws {
+        let draft = try twoNodeDraft()
+        XCTAssertThrowsError(try ProjectEditNodeArrival.save(nodeID: 22, placeKey: "node_22", guide: true, fallbackIDs: [], in: draft, inputs: nil)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeActsError, .refused(ProjectEditNodeArrival.Copy.guideNotAllowed))
+        }
+        XCTAssertFalse(ProjectEditNodeArrival.guideAllowed(nodeID: 22, in: draft, inputs: nil))
+        XCTAssertEqual(ProjectEditNodeArrival.state(nodeID: 0, in: draft).refusalKey, ProjectEditNodeArrival.Copy.saveNode)
+        var unsaved = ProjectEditSyntheticFixtures.draft()
+        unsaved.chapters[0].nodes[0].localMetadata["id"] = nil
+        XCTAssertEqual(ProjectEditNodeArrival.state(nodeID: 22, in: unsaved).refusalKey, ProjectEditRuntimeActs.Copy.refuseMode)
+    }
+    private func twoNodeDraft() throws -> ProjectEditDraft {
+        var draft = ProjectEditSyntheticFixtures.draft()
+        draft.chapters[0].nodes[0].localMetadata["id"] = .number(22)
+        var second = ProjectEditNode(); second.name = "Harbor gate"; second.localMetadata["id"] = .number(23)
+        draft.chapters[0].nodes.append(second)
+        let game: [String: ProjectEditJSON] = ["runtimeScope": .string("TEAM"), "worldMode": .string("TEAM_INDEPENDENT")]
+        let theme: [String: ProjectEditJSON] = ["schemaVersion": .number(1), "capacity": .number(0), "gameplayRuntime": .object(game)]
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        draft.preserved["themeRuntimeConfig"] = .string(String(decoding: try encoder.encode(theme), as: UTF8.self))
+        return draft
+    }
+}
+
+/// MP theme-runtime-survival.js toggleThemeReplay / toggleThemeTeamTrail.
+final class ProjectEditThemeRulesTests: XCTestCase {
+    func testReplayDefaultsOffAndIsRefusedForTeamRuntime() throws {
+        let empty = ProjectEditSyntheticFixtures.draft(product: .city)
+        XCTAssertFalse(ProjectEditThemeRules.replayEnabled(in: empty))
+        let on = try ProjectEditThemeRules.setReplay(true, in: empty)
+        XCTAssertTrue(ProjectEditThemeRules.replayEnabled(in: on))
+        XCTAssertEqual(try theme(on)["schemaVersion"], .number(1))
+        let team = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("TEAM")])])
+        XCTAssertThrowsError(try ProjectEditThemeRules.setReplay(true, in: team)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeActsError, .refused(ProjectEditThemeRules.Copy.replayTeamRefused))
+        }
+        XCTAssertNoThrow(try ProjectEditThemeRules.setReplay(false, in: team))
+    }
+
+    func testTeamTrailDefaultsFollowRuntimeScope() throws {
+        let empty = ProjectEditSyntheticFixtures.draft(product: .city)
+        XCTAssertTrue(ProjectEditThemeRules.teamTrail(in: empty))
+        XCTAssertEqual(try ProjectEditThemeRules.setTeamTrail(true, in: empty), empty)
+        let player = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("PLAYER")])])
+        XCTAssertFalse(ProjectEditThemeRules.teamTrail(in: player))
+        let playerOn = try ProjectEditThemeRules.setTeamTrail(true, in: player)
+        XCTAssertEqual(try theme(playerOn)["teamTrail"], .bool(true))
+        let team = try draft(with: ["schemaVersion": .number(1), "teamTrail": .bool(false), "gameplayRuntime": .object(["runtimeScope": .string("TEAM")])])
+        XCTAssertFalse(ProjectEditThemeRules.teamTrail(in: team))
+        let teamOn = try ProjectEditThemeRules.setTeamTrail(true, in: team)
+        XCTAssertNil(try theme(teamOn)["teamTrail"])
+        XCTAssertTrue(ProjectEditThemeRules.teamTrail(in: teamOn))
+        let teamOff = try ProjectEditThemeRules.setTeamTrail(false, in: teamOn)
+        XCTAssertEqual(try theme(teamOff)["teamTrail"], .bool(false))
+    }
+
+    func testRunModeFollowsTheMiniProgramModeRules() throws {
+        let empty = try draft(with: [:])
+        XCTAssertNil(ProjectEditThemeRules.runMode(in: empty))
+        XCTAssertEqual(ProjectEditThemeRules.modeLabelKey(nil), "mpPublish.rules.mode.none")
+        let player = try ProjectEditThemeRules.setMode(.player, in: empty, inputs: nil)
+        XCTAssertEqual(ProjectEditThemeRules.runMode(in: player), .player)
+        let game = try theme(player)["gameplayRuntime"]?.object
+        XCTAssertEqual(try theme(player)["schemaVersion"], .number(1))
+        XCTAssertEqual(game?["runtimeScope"], .string("PLAYER"))
+        XCTAssertNil(game?["worldMode"])
+        XCTAssertEqual(game?["survival"]?.object?["zeroHpPolicy"], .string("BLOCK_HP_COST"))
+        let shared = try ProjectEditThemeRules.setMode(.sharedWorld, in: player, inputs: nil)
+        XCTAssertEqual(ProjectEditThemeRules.runMode(in: shared), .sharedWorld)
+        XCTAssertTrue(ProjectEditThemeRules.worldShared(in: shared))
+        let trading = try ProjectEditThemeRules.setAllowTrade(true, in: shared)
+        XCTAssertEqual(ProjectEditThemeRules.modeReason(.team, in: trading, inputs: nil), .key("mpPublish.rules.mode.reason.shared"))
+        XCTAssertThrowsError(try ProjectEditThemeRules.setMode(.team, in: trading, inputs: nil))
+        let hosted = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("TEAM"), "worldMode": .string("TEAM_INDEPENDENT"),
+            "acts": .array([.object(["actKey": .string("a"), "hostUnlock": .bool(true)])])])])
+        XCTAssertEqual(ProjectEditThemeRules.runMode(in: hosted), .team)
+        XCTAssertEqual(ProjectEditThemeRules.modeReason(.player, in: hosted, inputs: nil), .key("mpPublish.rules.mode.reason.hostUnlock"))
+        XCTAssertNil(ProjectEditThemeRules.modeReason(.sharedWorld, in: hosted, inputs: nil))
+    }
+
+    /// MP theme-runtime-survival.js openSurvivalEditor / toggleSurvivalCardField / removeSurvivalRow / saveSurvivalEditor.
+    func testResultCardSavesCustomizesAndResetsLikeTheMiniProgram() throws {
+        let empty = try draft(with: ["schemaVersion": .number(1)])
+        XCTAssertFalse(ProjectEditThemeRules.cardCustomized(in: empty))
+        XCTAssertEqual(try ProjectEditThemeRules.saveCard([:], reset: false, in: empty), empty)
+        var row = ProjectEditThemeRules.toggleCardField(.ending, in: [:])
+        row = ProjectEditThemeRules.toggleCardField(.hp, in: row)
+        XCTAssertEqual(ProjectEditThemeRules.cardFields(row), ["ending", "hp"])
+        row = ProjectEditThemeRules.toggleCardField(.ending, in: row)
+        XCTAssertEqual(ProjectEditThemeRules.cardFields(row), ["hp"])
+        let bad = ProjectEditThemeRules.settingCardCover("http://example.invalid/a.jpg", in: row)
+        XCTAssertThrowsError(try ProjectEditThemeRules.saveCard(bad, reset: false, in: empty)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeActsError, .refused("mpPublish.rules.card.coverInvalid"))
+        }
+        let saved = try ProjectEditThemeRules.saveCard(ProjectEditThemeRules.settingCardCover("https://example.invalid/a.jpg", in: row), reset: false, in: empty)
+        XCTAssertTrue(ProjectEditThemeRules.cardCustomized(in: saved))
+        XCTAssertEqual(ProjectEditThemeRules.cardCover(ProjectEditThemeRules.card(in: saved)), "https://example.invalid/a.jpg")
+        XCTAssertEqual(try ProjectEditThemeRules.saveCard(ProjectEditThemeRules.card(in: saved), reset: false, in: saved), saved)
+        let reset = try ProjectEditThemeRules.saveCard([:], reset: true, in: saved)
+        XCTAssertFalse(ProjectEditThemeRules.cardCustomized(in: reset))
+        XCTAssertNil(try theme(reset)["card"])
+        let customName = try draft(with: ["schemaVersion": .number(1), "hpName": .string("体力")])
+        XCTAssertEqual(ProjectEditThemeRules.cardCustomName(.hp, in: customName), "体力")
+        XCTAssertNil(ProjectEditThemeRules.cardCustomName(.luck, in: customName))
+    }
+
+    func testTopicKeysItemsFollowTheMiniProgramItemTable() throws {
+        let empty = try draft(with: [:])
+        XCTAssertEqual(ProjectEditTopicKeys.items(in: empty), [])
+        let added = try ProjectEditTopicKeys.addItem(named: " 铜钥匙 ", id: "i1", in: empty)
+        XCTAssertEqual(ProjectEditTopicKeys.items(in: added).map(\.name), ["铜钥匙"])
+        XCTAssertEqual(try theme(added)["schemaVersion"], .number(1))
+        let renamed = try ProjectEditTopicKeys.renameItem("i1", to: "铁钥匙", in: added)
+        XCTAssertEqual(ProjectEditTopicKeys.items(in: renamed).map(\.name), ["铁钥匙"])
+        let used = try draft(with: ["items": .array([.object(["id": .string("i2"), "kind": .string("ITEM"), "name": .string("灯")]),
+                                                      .object(["id": .string("c1"), "kind": .string("COIN"), "name": .string("币")])]),
+                                    "grants": .array([.object(["id": .string("completion_material"), "itemId": .string("i2")])]),
+                                    "chapters": .array([.object(["index": .number(1), "eggs": .array([.object(["name": .string("井"), "rewards": .array([.object(["itemId": .string("i2")])])])])])])])
+        let items = ProjectEditTopicKeys.items(in: used)
+        XCTAssertEqual(items.map(\.id), ["i2"])
+        XCTAssertEqual(items.first?.usedIn, [.completionReward, .chapterEgg(2, "井")])
+        XCTAssertEqual(try ProjectEditTopicKeys.deleteItem("i2", in: used), used)
+        let removed = try ProjectEditTopicKeys.deleteItem("i1", in: renamed)
+        XCTAssertEqual(ProjectEditTopicKeys.items(in: removed), [])
+        XCTAssertEqual(ProjectEditTopicKeys.nameIssue(String(repeating: "长", count: 25), taken: [], kind: .clue), .tooLong)
+        XCTAssertEqual(ProjectEditTopicKeys.nameIssue("灯", taken: ["灯"], kind: .item), .taken(.item))
+        XCTAssertNil(ProjectEditTopicKeys.nameIssue("", taken: [], kind: .tag))
+        XCTAssertEqual(ProjectEditTopicKeys.usedIn(fromRefusal: "clue.door 仍被引用，引用位置：第 1 章、结局"), ["第 1 章", "结局"])
+        XCTAssertEqual(ProjectEditTopicKeys.usedIn(fromRefusal: "删除失败"), [])
+    }
+
+    func testTradeAndVoteOnlyApplyToASharedTeamWorld() throws {
+        let solo = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("TEAM")])])
+        XCTAssertFalse(ProjectEditThemeRules.worldShared(in: solo))
+        XCTAssertEqual(try ProjectEditThemeRules.setAllowTrade(true, in: solo), solo)
+        XCTAssertEqual(try ProjectEditThemeRules.setVotePolicy(.unanimous, in: solo), solo)
+        let shared = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("TEAM"), "worldMode": .string("WORLD_SHARED")])])
+        XCTAssertTrue(ProjectEditThemeRules.worldShared(in: shared))
+        XCTAssertFalse(ProjectEditThemeRules.allowTrade(in: shared))
+        XCTAssertEqual(ProjectEditThemeRules.votePolicy(in: shared), .majority)
+        XCTAssertEqual(try ProjectEditThemeRules.setAllowTrade(false, in: shared), shared)
+        let trading = try ProjectEditThemeRules.setAllowTrade(true, in: shared)
+        XCTAssertTrue(ProjectEditThemeRules.allowTrade(in: trading))
+        let closed = try ProjectEditThemeRules.setAllowTrade(false, in: trading)
+        XCTAssertEqual(try theme(closed)["gameplayRuntime"]?.object?["allowTrade"], .bool(false))
+        let voting = try ProjectEditThemeRules.setVotePolicy(.majorityAcceptance, in: shared)
+        XCTAssertEqual(try theme(voting)["gameplayRuntime"]?.object?["votePolicy"], .string("MAJORITY_ACCEPTANCE"))
+        XCTAssertEqual(ProjectEditThemeRules.votePolicy(in: voting), .majorityAcceptance)
+    }
+
+    func testHPAndLuckRowsFollowTheRuntimeValuesCard() throws {
+        // MP story-initial-state.js parse: empty journeyRules = fresh topic, both off.
+        let fresh = try draft(with: ["schemaVersion": .number(1)])
+        XCTAssertTrue(ProjectEditRuntimeStats.available(in: fresh))
+        XCTAssertFalse(ProjectEditRuntimeStats.enabled(.hp, in: fresh))
+        XCTAssertEqual(ProjectEditRuntimeStats.maximum(.hp, in: fresh), 10)
+        XCTAssertEqual(ProjectEditRuntimeStats.maximum(.luck, in: fresh), 3)
+        // MP onRuntimeStatToggle: hp on keeps luck off, turns stateEnabled and checkEnabled on.
+        let hpOn = try ProjectEditRuntimeStats.setEnabled(true, .hp, in: fresh)
+        XCTAssertTrue(ProjectEditRuntimeStats.enabled(.hp, in: hpOn))
+        XCTAssertFalse(ProjectEditRuntimeStats.enabled(.luck, in: hpOn))
+        let rules = try journeyRules(hpOn)
+        XCTAssertEqual(rules["stateEnabled"], .bool(true))
+        XCTAssertEqual(rules["checkEnabled"], .bool(true))
+        XCTAssertEqual(rules["schemaVersion"], .number(1))
+        XCTAssertEqual(try ProjectEditRuntimeStats.setEnabled(true, .hp, in: hpOn), hpOn)
+        // MP onRuntimeStatMax + serialize ranges.
+        XCTAssertThrowsError(try ProjectEditRuntimeStats.setMaximum(21, .hp, in: hpOn))
+        XCTAssertThrowsError(try ProjectEditRuntimeStats.setMaximum(6, .luck, in: hpOn))
+        let lowered = try ProjectEditRuntimeStats.setMaximum(5, .hp, in: hpOn)
+        XCTAssertEqual(ProjectEditRuntimeStats.maximum(.hp, in: lowered.draft), 5)
+        XCTAssertEqual(lowered.warning, ProjectEditRuntimeStats.Copy.initialOverMaximum)
+        XCTAssertNil(try ProjectEditRuntimeStats.setMaximum(12, .hp, in: hpOn).warning)
+        // MP onRuntimeName: theme hpName, cut to 20.
+        let named = try ProjectEditRuntimeStats.setName(String(repeating: "精", count: 25), .hp, in: hpOn)
+        XCTAssertEqual(ProjectEditRuntimeStats.name(.hp, in: named).count, 20)
+        let off = try ProjectEditRuntimeStats.setEnabled(false, .hp, in: hpOn)
+        XCTAssertEqual(try journeyRules(off)["stateEnabled"], .bool(false))
+        // Schema-2 rules keep the older resource editor.
+        var schemaTwo = fresh
+        schemaTwo.preserved["journeyRules"] = .string("{\"schemaVersion\":2}")
+        XCTAssertFalse(ProjectEditRuntimeStats.available(in: schemaTwo))
+        XCTAssertThrowsError(try ProjectEditRuntimeStats.setEnabled(true, .hp, in: schemaTwo))
+    }
+
+    func testCustomValuesFollowTheRuntimeValuesCard() throws {
+        // MP openValueEditor: a new row is counter.*, 0 至 100, 开局 0, visible.
+        let base = try ProjectEditRuntimeStats.setEnabled(true, .hp, in: try draft(with: ["schemaVersion": .number(1)]))
+        XCTAssertTrue(ProjectEditRuntimeValues.values(in: base).isEmpty)
+        var row = ProjectEditRuntimeValues.newValue(in: base, now: Date(timeIntervalSince1970: 1_000))
+        XCTAssertTrue(row.key.hasPrefix("counter.value_"))
+        XCTAssertEqual(row.min, 0)
+        XCTAssertEqual(row.max, 100)
+        // MP values.attribute: 名称 1–24, range -10000…10000 with min ≤ max.
+        XCTAssertThrowsError(try ProjectEditRuntimeValues.save(row, link: false, in: base))
+        row.label = "体力"
+        row.min = 5
+        row.max = 4
+        XCTAssertThrowsError(try ProjectEditRuntimeValues.save(row, link: false, in: base))
+        row.max = 50
+        // MP saveValueEditor: a new row keeps the editor's 开局值 (0 here, so 开局值越界 shows).
+        let saved = try ProjectEditRuntimeValues.save(row, link: true, in: base)
+        let values = ProjectEditRuntimeValues.values(in: saved)
+        XCTAssertEqual(values.map(\.label), ["体力"])
+        XCTAssertTrue(values[0].invalidInitial)
+        XCTAssertEqual(try journeyRules(saved)["stateEnabled"], .bool(true))
+        // MP addValueLink: link_1, PER_POINT onto sys.hp.
+        XCTAssertTrue(ProjectEditRuntimeValues.linked(row.key, in: saved))
+        let link = try XCTUnwrap(try journeyRules(saved)["statLinks"]?.array?.first?.object)
+        XCTAssertEqual(link["id"], .string("link_1"))
+        XCTAssertEqual(link["targetKey"], .string("sys.hp"))
+        XCTAssertEqual(link["trigger"], .string("PER_POINT"))
+        // MP removeValue: refused while referenced (its own link counts), allowed after the link is off.
+        XCTAssertThrowsError(try ProjectEditRuntimeValues.remove(row.key, in: saved)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeValues.Refusal, .referenced([.link("link_1")]))
+        }
+        // MP onRuntimeStatToggle: 生命值 cannot switch off while the link still targets sys.hp.
+        XCTAssertThrowsError(try ProjectEditRuntimeStats.setEnabled(false, .hp, in: saved)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeValues.Refusal, .referenced([.link("link_1")]))
+        }
+        let unlinked = try ProjectEditRuntimeValues.save(row, link: false, in: saved)
+        XCTAssertFalse(ProjectEditRuntimeStats.enabled(.hp, in: try ProjectEditRuntimeStats.setEnabled(false, .hp, in: unlinked)))
+        XCTAssertFalse(ProjectEditRuntimeValues.linked(row.key, in: unlinked))
+        let removed = try ProjectEditRuntimeValues.remove(row.key, in: unlinked)
+        XCTAssertTrue(ProjectEditRuntimeValues.values(in: removed).isEmpty)
+        XCTAssertEqual(try journeyRules(removed)["stateEnabled"], .bool(true))
+        // MP addValueLink: 请先启用生命值 when HP is off.
+        let hpOff = try ProjectEditRuntimeStats.setEnabled(false, .hp, in: base)
+        XCTAssertThrowsError(try ProjectEditRuntimeValues.save(row, link: true, in: hpOff)) { error in
+            XCTAssertEqual(error as? ProjectEditRuntimeValues.Refusal, .copy(ProjectEditRuntimeValues.Copy.needsHP))
+        }
+    }
+
+    func testActionCountAndConsumeOnNoEffectFollowTheRuntimeValuesCard() throws {
+        let base = try draft(with: ["schemaVersion": .number(1)])
+        XCTAssertNil(ProjectEditThemeRules.actionLimit(in: base))
+        XCTAssertEqual(try ProjectEditThemeRules.setActionLimit(30, in: base), base)
+        let on = try ProjectEditThemeRules.setActionEnabled(true, in: base)
+        XCTAssertEqual(ProjectEditThemeRules.actionLimit(in: on), 20)
+        let thirty = try ProjectEditThemeRules.setActionLimit(30, in: on)
+        XCTAssertEqual(ProjectEditThemeRules.actionLimit(in: thirty), 30)
+        XCTAssertThrowsError(try ProjectEditThemeRules.setActionLimit(0, in: thirty))
+        XCTAssertThrowsError(try ProjectEditThemeRules.setActionLimit(100_000, in: thirty))
+        let named = try ProjectEditThemeRules.setActionName(String(repeating: "步", count: 25), in: thirty)
+        XCTAssertEqual(ProjectEditThemeRules.actionName(in: named).count, 20)
+        let off = try ProjectEditThemeRules.setActionEnabled(false, in: named)
+        XCTAssertNil(try theme(off)["actionLimit"])
+
+        XCTAssertFalse(ProjectEditThemeRules.consumeOnNoEffectAvailable(in: base))
+        XCTAssertThrowsError(try ProjectEditThemeRules.setConsumeOnNoEffect(true, in: base))
+        let team = try draft(with: ["schemaVersion": .number(1), "gameplayRuntime": .object(["runtimeScope": .string("TEAM")])])
+        XCTAssertTrue(ProjectEditThemeRules.consumeOnNoEffectAvailable(in: team))
+        XCTAssertEqual(try ProjectEditThemeRules.setConsumeOnNoEffect(false, in: team), team)
+        let consuming = try ProjectEditThemeRules.setConsumeOnNoEffect(true, in: team)
+        XCTAssertTrue(ProjectEditThemeRules.consumeOnNoEffect(in: consuming))
+        let stopped = try ProjectEditThemeRules.setConsumeOnNoEffect(false, in: consuming)
+        XCTAssertEqual(try theme(stopped)["gameplayRuntime"]?.object?["survival"]?.object?["consumeOnNoEffect"], .bool(false))
+    }
+
+    func testD20RulesFollowTheMiniProgramSheet() throws {
+        var draft = ProjectEditSyntheticFixtures.draft(product: .city)
+        let source: ProjectEditJSON = .object([
+            "checkEnabled": .bool(true),
+            "rpg": .object(["bargain": .object(["enabled": .bool(true)]), "clocks": .array([.object(["var": .string("counter.clock_a"), "label": .string("巡夜"), "kind": .string("danger"), "segments": .number(4)])])]),
+            "attributes": .array([
+                .object(["key": .string("counter.watch"), "label": .string("观察"), "min": .number(0), "max": .number(5), "initial": .number(2), "visible": .bool(false)]),
+                .object(["key": .string("counter.clock_a"), "label": .string("巡夜"), "min": .number(0), "max": .number(4), "initial": .number(0)]),
+                .object(["key": .string("sys.hp"), "label": .string("生命")]),
+            ]),
+        ])
+        draft.preserved["journeyRules"] = .string(String(data: try JSONEncoder().encode(source), encoding: .utf8) ?? "")
+        var model = ProjectEditD20Rules.model(in: draft)
+        XCTAssertTrue(model.checkEnabled)
+        XCTAssertEqual(model.preset, .std)
+        XCTAssertTrue(model.natAuto)
+        XCTAssertTrue(model.bargain)
+        XCTAssertEqual(model.attributes.map(\.key), ["counter.watch"])
+        XCTAssertEqual(model.clocks.first?.segments, 4)
+        XCTAssertEqual(try ProjectEditD20Rules.save(model, in: draft), draft)
+
+        model.preset = .hard
+        model.attributes[0] = ProjectEditD20Rules.clamp(model.attributes[0], .max, 1)
+        XCTAssertEqual(model.attributes[0].max, 1)
+        XCTAssertEqual(model.attributes[0].initial, 1)
+        model.attributes.append(ProjectEditD20Rules.newAttribute(label: "胆量", preset: ProjectEditD20Rules.attributePresets[1], in: model))
+        let saved = try ProjectEditD20Rules.save(model, in: draft)
+        let written = try rules(saved)
+        XCTAssertEqual(written["tiers"]?.object?["hard"]?.object?["dc"], .number(18))
+        let rows = try XCTUnwrap(written["attributes"]?.array)
+        XCTAssertEqual(Array(rows.compactMap { $0.object?["key"]?.text }.prefix(2)), ["counter.watch", model.attributes[1].key])
+        XCTAssertEqual(rows[0].object?["visible"], .bool(false))
+        XCTAssertEqual(rows[1].object?["max"], .number(10))
+        XCTAssertEqual(rows.count, 4)
+        XCTAssertEqual(written["stateEnabled"], .bool(true))
+        XCTAssertEqual(ProjectEditD20Rules.model(in: saved).preset, .hard)
+
+        let off = try rules(ProjectEditD20Rules.setCheckEnabled(false, in: draft))
+        XCTAssertEqual(off["checkEnabled"], .bool(false))
+        XCTAssertEqual(off["rpg"]?.object?["bargain"]?.object?["enabled"], .bool(false))
+        XCTAssertEqual(off["stateEnabled"], .bool(true))
+        XCTAssertNotNil(off["attributes"])
+
+        // 更多规则 (MP newClock / newAspect / apply): new clock sized by the difficulty, traits keep the preset text,
+        // an emptied list drops the field.
+        var more = ProjectEditD20Rules.model(in: draft)
+        more.preset = .hard
+        let clock = ProjectEditD20Rules.newClock(label: "警报", in: more)
+        XCTAssertTrue(clock.key.hasPrefix("counter.clock_"))
+        XCTAssertTrue(clock.danger)
+        XCTAssertEqual(clock.segments, 4)
+        more.clocks.append(clock)
+        more.clocks[0].danger = false
+        more.aspects.append(ProjectEditD20Rules.newAspect(label: "眼尖", desc: "更容易发现线索", in: more))
+        let moreRules = try rules(ProjectEditD20Rules.save(more, in: draft))
+        let clockRows = try XCTUnwrap(moreRules["rpg"]?.object?["clocks"]?.array)
+        XCTAssertEqual(clockRows.count, 2)
+        XCTAssertEqual(clockRows[0].object?["kind"], .string("progress"))
+        XCTAssertEqual(clockRows[1].object?["segments"], .number(4))
+        XCTAssertEqual(moreRules["rpg"]?.object?["aspects"]?.array?.first?.object?["desc"], .string("更容易发现线索"))
+        more.clocks = []
+        XCTAssertNil(try rules(ProjectEditD20Rules.save(more, in: draft))["rpg"]?.object?["clocks"])
+
+        draft.preserved["journeyRules"] = .string("{broken")
+        XCTAssertThrowsError(try ProjectEditD20Rules.setCheckEnabled(true, in: draft))
+        draft.preserved["journeyRules"] = nil
+        XCTAssertEqual(try rules(ProjectEditD20Rules.setCheckEnabled(true, in: draft))["checkEnabled"], .bool(true))
+    }
+
+    private func rules(_ draft: ProjectEditDraft) throws -> [String: ProjectEditJSON] {
+        let text = try XCTUnwrap(draft.preserved["journeyRules"]?.text)
+        return try XCTUnwrap(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(text.utf8)).object)
+    }
+
+    private func draft(with theme: [String: ProjectEditJSON]) throws -> ProjectEditDraft {
+        var draft = ProjectEditSyntheticFixtures.draft(product: .city)
+        let data = try JSONEncoder().encode(ProjectEditJSON.object(theme))
+        draft.preserved["themeRuntimeConfig"] = .string(try XCTUnwrap(String(data: data, encoding: .utf8)))
+        return draft
+    }
+
+    private func journeyRules(_ draft: ProjectEditDraft) throws -> [String: ProjectEditJSON] {
+        let text = try XCTUnwrap(draft.preserved["journeyRules"]?.text)
+        return try XCTUnwrap(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(text.utf8)).object)
+    }
+
+    private func theme(_ draft: ProjectEditDraft) throws -> [String: ProjectEditJSON] {
+        let text = try XCTUnwrap(draft.preserved["themeRuntimeConfig"]?.text)
+        return try XCTUnwrap(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(text.utf8)).object)
     }
 }

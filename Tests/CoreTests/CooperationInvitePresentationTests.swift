@@ -34,7 +34,10 @@ final class CooperationInvitePresentationTests: XCTestCase {
 
     func testAcceptedActionsFollowDirectionAndPartyRules() throws {
         let received = CooperationInvitePresentation(invite: try invite(#""status":1,"inviteType":0,"topicId":3,"fromId":8,"toId":9,"toType":"merchant","termsFrozen":true"#), direction: .received)
-        XCTAssertEqual(received.projectScope, .merchant); XCTAssertTrue(received.showsPerkDeclaration)
+        // MP wave2 e2dd071c: frozen terms hide 申报供给.
+        XCTAssertEqual(received.projectScope, .merchant); XCTAssertFalse(received.showsPerkDeclaration)
+        let open = CooperationInvitePresentation(invite: try invite(#""status":1,"inviteType":0,"topicId":3,"fromId":8,"toId":9,"toType":"merchant""#), direction: .received)
+        XCTAssertTrue(open.showsPerkDeclaration)
         XCTAssertTrue(received.showsReview); XCTAssertEqual(received.revieweeID, 8); XCTAssertTrue(received.cancelLocked)
         XCTAssertEqual(received.footer, .ongoing(frozen: true))
         let clubSent = CooperationInvitePresentation(invite: try invite(#""status":1,"inviteType":1,"topicId":3,"fromType":"club","toType":"club","toId":4"#), direction: .sent)

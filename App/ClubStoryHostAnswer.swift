@@ -59,8 +59,8 @@ struct ClubStoryHostAnswerSheetContent: View {
         List {
             switch phase {
             case .loading:
-                HStack(spacing: 8) { ProgressView(); Text("club.story.answer.loading").foregroundStyle(.secondary) }
-                    .accessibilityElement(children: .combine)
+                CYSkeleton(variant: .row, label: "club.story.answer.loading")
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("club.story.hostAnswer.loading")
             case .failed:
                 ContentUnavailableView {
@@ -69,11 +69,11 @@ struct ClubStoryHostAnswerSheetContent: View {
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.hostAnswer.retry")
-                }
+                } }.listRowBackground(Color.clear)
             case .loaded(let answer):
                 ClubNodeAnswerContent(value: .object([
                     "question": answer.question.map(ClubGovernanceValue.string) ?? .null,

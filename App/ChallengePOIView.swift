@@ -21,13 +21,23 @@ import QuestifyCore
     var onWriteCitySlip: (() -> Void)? = nil
     /// PLAYPOI-4: MP 查看徽章墙 (badgeCode) secondary on the medal screen.
     var onOpenBadgeWall: (() -> Void)? = nil
-    /// PLAYPOI-5: MP 返回地图 on the error state.
+    /// PLAYPOI-5: MP 返回地图 on the error state. A deep link redirects to nearby; an in-app push navigates back.
     var onBackToMap: (() -> Void)? = nil
     /// PLAYPOI-1: scoped uploader for the camera photo step; nil keeps the step disabled with a note.
     var photoUploader: (any RetainedImageUploading)? = nil
     @Environment(\.cyPalette) private var palette
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// MP 8a9e0242: 重试 only while retryable (always when there is no 返回地图 to offer instead).
+    private var showsRetry: Bool { coordinator.retryable || onBackToMap == nil }
+
+    private var errorPrimary: (title: LocalizedStringKey, action: () -> Void) {
+        if showsRetry { return (title: "playx.poi.retry", action: { _ = Task { await onRefresh() } }) }
+        let back = onBackToMap
+        return (title: "playx.poi.backToMap", action: { back?() })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
@@ -45,9 +55,11 @@ import QuestifyCore
                     kind: .failure,
                     title: Text("playx.poi.loadFailed"),
                     detail: coordinator.errorMessage.isEmpty ? Text("playx.poi.checkNetwork") : Text(verbatim: readable(coordinator.errorMessage)),
-                    primary: (title: "playx.poi.retry", action: { _ = Task { await onRefresh() } }),
-                    primaryStyle: .secondary,
-                    secondaryVerbatim: onBackToMap.map { back in (title: appLocalized("playx.poi.backToMap", locale: locale), action: back) }
+                    // MP 8a9e0242: 重试 only when a retry can change the answer; otherwise 返回地图 is the one action.
+                    primary: errorPrimary,
+                    primaryStyle: showsRetry ? .secondary : .primary,
+                    secondaryVerbatim: showsRetry
+                        ? onBackToMap.map { back in (title: appLocalized("playx.poi.backToMap", locale: locale), action: back) } : nil
                 )
 
             case .photo, .quiz:
@@ -59,15 +71,23 @@ import QuestifyCore
                         note(readable(coordinator.errorMessage), symbol: "exclamationmark.triangle.fill", tone: .danger)
                     }
 
-                    if coordinator.state == .photo || node.photoRequired {
+                    // mp-journey r3 (MP poi-challenge: 一次一屏): the photo step and the quiz step never share a screen.
+                    // A confirmed photo moves the coordinator on to .quiz; the photo stays in the checklist above.
+                    if coordinator.state == .photo {
                         photoCard
-                    }
-
-                    if coordinator.state == .quiz || !node.photoRequired {
+                    } else {
+                        // MP onShoot (validationMethod 3): 照片已保存，接下来答一道题 before the question.
+                        if node.photoRequired, !coordinator.uploadedPhotoUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            note(G1TJ.string("g1tj.poi.photoSavedNext"), symbol: "checkmark.circle.fill", tone: .success)
+                                .accessibilityIdentifier("playx.poi.photoSavedNext")
+                        }
                         quizCard(node)
                     }
 
-                    submitArea
+                    // The photo screen of a node that still has a question has no submit: the quiz screen sends both.
+                    if !(coordinator.state == .photo && Self.hasQuiz(node)) {
+                        submitArea
+                    }
                 }
 
             case .done:
@@ -75,7 +95,7 @@ import QuestifyCore
             }
         }
         .cyAnimation(value: coordinator.state)
-        .cyHaptic(.success, trigger: coordinator.state) { _, new in new == .done }
+        .cyHaptic(.success, trigger: coordinator.state == .done, where: CYHapticTransition.turnedOn)
     }
 
     private func placeCard(_ node: ChallengePOINode) -> some View {
@@ -87,24 +107,31 @@ import QuestifyCore
                 meta: node.description.isEmpty || isRawKey(node.description) ? nil : node.description
             )
             if let dist = coordinator.distanceMeters {
-                HStack(spacing: CYSpacing.sm) {
-                    Image(systemName: coordinator.withinRange ? "checkmark.circle.fill" : "location")
-                        .accessibilityHidden(true)
-                    Group {
-                        if coordinator.withinRange { Text("playx.poi.inRange \(dist)") }
-                        else { Text("playx.poi.distance \(dist)") }
+                // a11y-dt r3: at accessibility sizes 导航 goes under the distance line instead of squeezing it.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
+                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        Image(systemName: coordinator.withinRange ? "checkmark.circle.fill" : "location")
+                            .accessibilityHidden(true)
+                        Group {
+                            if coordinator.withinRange { Text("playx.poi.inRange \(dist)") }
+                            else { Text("playx.poi.distance \(dist)") }
+                        }
+                        .cyText(.caption)
+                        .foregroundStyle(coordinator.withinRange ? palette.success : palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .cyText(.caption)
-                    .foregroundStyle(coordinator.withinRange ? palette.success : palette.warning)
-                    .fixedSize(horizontal: false, vertical: true)
                     if !coordinator.withinRange, let url = Self.navigationURL(for: node) {
-                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         Button {
                             openURL(url)
                         } label: {
                             Label("playx.poi.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
                                 .cyText(.caption, weight: .semibold)
                                 .foregroundStyle(palette.brand)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("playx.poi.navigate")
@@ -128,12 +155,15 @@ import QuestifyCore
                 ProgressView(value: ChallengePOIChecklist.progress(items))
                     .tint(palette.textPrimary)
                     .accessibilityLabel(Text("playx.poi.progress"))
-                    .accessibilityValue(Text(verbatim: ChallengePOIChecklist.progress(items) == 0 ? "0" : "\(ChallengePOIChecklist.progress(items))"))
+                    // a11y-dt r3: the raw fraction was read "0.5"; spoken "2 of 4" (done of applicable steps).
+                    .accessibilityValue(Text("a11y.value.ofTotal \(items.filter(\.isDone).count) \(items.count)"))
                 ChallengePOIChecklistView(items: items)
             }
             .cyDomainCard()
         }
     }
+
+    static func hasQuiz(_ node: ChallengePOINode) -> Bool { !node.question.isEmpty || !node.options.isEmpty }
 
     private var photoCard: some View {
         ChallengePOIPhotoCapture(
@@ -161,20 +191,25 @@ import QuestifyCore
                             coordinator.selectedOptionIndex = idx
                         }
                         .accessibilityLabel(Text(verbatim: readable(option)))
-                        .accessibilityValue(Text(verbatim: readable(option)))
-                        .accessibilityHint(Text(verbatim: node.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : readable(node.question)))
+                        // a11y-dt r3: the value repeated the option and an empty question was hinted "dash"; the hint is the question only.
+                        .accessibilityHint(questionHint(node))
                     }
                 } else {
                     TextField(LocalizedStringKey("playx.poi.answerPlaceholder"), text: $coordinator.textAnswer)
                         .cyText(.body)
                         .cyField()
                         .accessibilityLabel(Text("playx.poi.answerPlaceholder"))
-                        .accessibilityValue(Text(verbatim: coordinator.textAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : coordinator.textAnswer))
-                        .accessibilityHint(Text(verbatim: node.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : readable(node.question)))
+                        .accessibilityHint(questionHint(node))
                 }
             }
             .cyDomainCard()
         }
+    }
+
+    /// The question as the answer controls' hint; no hint when the node has no question text.
+    private func questionHint(_ node: ChallengePOINode) -> Text {
+        let question = node.question.trimmingCharacters(in: .whitespacesAndNewlines)
+        return question.isEmpty ? Text(verbatim: "") : Text(verbatim: readable(node.question))
     }
 
     private var submitArea: some View {
@@ -197,16 +232,12 @@ import QuestifyCore
                     Task { await onRefresh() }
                 }
                 .accessibilityLabel(Text("playx.poi.verifyReceipt"))
-                .accessibilityValue(Text(verbatim: "—"))
-                .accessibilityHint(Text("playx.poi.verifyReceipt"))
                 CYPillButton("playx.poi.submit", style: .secondary, systemImage: "paperplane.fill") {
                     Task { await onSubmit() }
                 }
                 .disabled(true)
                 .accessibilityIdentifier("playx.poi.submit")
                 .accessibilityLabel(Text("playx.poi.submit"))
-                .accessibilityValue(Text(verbatim: "—"))
-                .accessibilityHint(Text("playx.poi.submit"))
             } else {
                 CYPillButton("playx.poi.submit", systemImage: "paperplane.fill") {
                     Task { await onSubmit() }
@@ -214,8 +245,8 @@ import QuestifyCore
                 .disabled(coordinator.submitting)
                 .accessibilityIdentifier("playx.poi.submit")
                 .accessibilityLabel(Text("playx.poi.submit"))
-                .accessibilityValue(Text(coordinator.submitting ? "playx.poi.loading" : "playx.poi.submit"))
-                .accessibilityHint(Text("playx.poi.submit"))
+                // a11y-dt r3: value only while submitting; the hint no longer repeats the label.
+                .accessibilityValue(coordinator.submitting ? Text("playx.poi.loading") : Text(verbatim: ""))
             }
         }
     }
@@ -275,19 +306,18 @@ import QuestifyCore
         return components?.url
     }
 
+    /// N-POICH (r10): a system Label in the semantic tone colour; no tinted rounded box (MP pages/play/poi-challenge.wxml notes).
     private func note(_ text: String, symbol: String, tone: CYStatusTone) -> some View {
         let foreground: Color = tone == .danger ? palette.danger : tone == .success ? palette.success : palette.textPrimary
-        let background: Color = tone == .danger ? palette.dangerSoft : tone == .success ? palette.successSoft : palette.bgRaised
-        return HStack(alignment: .top, spacing: CYSpacing.sm) {
-            Image(systemName: symbol).accessibilityHidden(true)
+        return Label {
             Text(verbatim: text)
-                .cyText(.bodyCompact)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).accessibilityHidden(true)
         }
         .foregroundStyle(foreground)
-        .padding(CYSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(background, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -315,6 +345,8 @@ import QuestifyCore
     var reader: (any RoamReading)? = nil
     /// MP `onLoad(q)` `photo=`: a photo the map spot-camera already uploaded; it fills the photo step once.
     var prefilledPhotoURL: String? = nil
+    /// Deep-link 返回地图: `redirectTo /subpackageRoam/nearby/index`. Nil keeps navigateBack.
+    var onExit: (() -> Void)? = nil
     @Environment(\.playEmergencyLocationProvider) private var locationProvider
     @Environment(\.challengePOIPhotoUploader) private var makePhotoUploader
     @Environment(\.locale) private var locale
@@ -331,8 +363,8 @@ import QuestifyCore
     init(node: RoamNodeDetail, reader: (any RoamReading)? = nil) {
         poiID = node.poiId; seed = node; self.reader = reader
     }
-    init(poiID: Int, reader: (any RoamReading)?, photoURL: String? = nil) {
-        self.poiID = poiID; self.reader = reader; self.prefilledPhotoURL = photoURL
+    init(poiID: Int, reader: (any RoamReading)?, photoURL: String? = nil, onExit: (() -> Void)? = nil) {
+        self.poiID = poiID; self.reader = reader; self.prefilledPhotoURL = photoURL; self.onExit = onExit
     }
 
     var body: some View {
@@ -360,7 +392,7 @@ import QuestifyCore
                         readyButBlocked: readyButBlocked,
                         onWriteCitySlip: { showingCitySign = true },
                         onOpenBadgeWall: { showingBadgeWall = true },
-                        onBackToMap: { dismiss() },
+                        onBackToMap: { if let onExit { onExit() } else { dismiss() } },
                         photoUploader: ChallengePOIWriterFactory.isLive ? makePhotoUploader?(poiID) : nil
                     )
                 } else {
@@ -407,16 +439,23 @@ import QuestifyCore
 
     private func load(_ model: ChallengePOICoordinator) async {
         guard let reader else {
-            if let seed { apply(seed, to: model) } else { model.applyLoadError(appLocalized("playx.poi.notFound", locale: locale)) }
+            if let seed { apply(seed, to: model) } else { model.applyLoadError(appLocalized("playx.poi.notFound", locale: locale), retryable: false) }
             return
         }
         do {
             let node = try await reader.roamNodeDetail(id: poiID)
+            // MP `_load`: another node on a 200 is 地点暂时打不开 and a retry would not change it.
+            guard node.poiId == poiID else {
+                model.applyLoadError(G5J.string("g5j.poi.cannotOpen", locale: locale), retryable: false)
+                return
+            }
             apply(node, to: model)
         } catch is CancellationError {
             return
         } catch {
-            model.applyLoadError(appLocalized("playx.poi.checkNetwork", locale: locale))
+            let retryable = ChallengePOIRules.loadRetryable(error)
+            model.applyLoadError(retryable ? appLocalized("playx.poi.checkNetwork", locale: locale)
+                                           : G5J.string("g5j.poi.cannotOpen", locale: locale), retryable: retryable)
         }
     }
 
@@ -436,8 +475,8 @@ import QuestifyCore
             optionIDs: quiz ? node.quizOptions.map(\.id) : nil,
             photoRequireDesc: node.photoRequireDesc, badgeCode: node.badgeCode))
         guard !node.completed else { return }
-        if node.status != 1 { model.applyLoadError(appLocalized("playx.poi.notOpen", locale: locale)); return }
-        if !quiz && !node.photoRequired { model.applyLoadError(appLocalized("playx.poi.notConfigured", locale: locale)) }
+        if node.status != 1 { model.applyLoadError(appLocalized("playx.poi.notOpen", locale: locale), retryable: false); return }
+        if !quiz && !node.photoRequired { model.applyLoadError(appLocalized("playx.poi.notConfigured", locale: locale), retryable: false) }
     }
 
     private func currentGCJ02Coordinate() async -> (latitude: Double, longitude: Double)? {
@@ -464,7 +503,37 @@ private struct ChallengePOITitle: ViewModifier {
     let badgeCode: String?
     @EnvironmentObject private var session: AppSession
     var body: some View {
-        ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: badgeCode)
+        // G1-collect: MP badge-wall?badgeCode opens inside 收集册 (album-head), on the 勋章 segment.
+        SessionCollectionAlbumView(initial: .medal, focusBadgeCode: badgeCode)
+    }
+}
+
+/// `pages/play/poi-challenge`. A poiId opens the challenge. 返回地图 on a link redirects to nearby.
+/// No poiId is the same failure (挑战暂时打不开), not the generic unavailable page.
+@available(macOS 14.0, *)
+@MainActor struct ChallengePOIPageLink: View {
+    let poiID: Int?
+    var photoURL: String? = nil
+    var onSignIn: (() -> Void)? = nil
+    @EnvironmentObject private var session: AppSession
+    @State private var showNearby = false
+
+    var body: some View {
+        if showNearby {
+            SessionRoamNearbyTeamsView(onSignIn: onSignIn)
+        } else if let poiID {
+            ChallengePOIHostView(poiID: poiID, reader: session.roamReader, photoURL: photoURL, onExit: { showNearby = true })
+        } else {
+            CYStateLayout(
+                kind: .failure,
+                title: Text("playx.poi.loadFailed"),
+                primary: (title: "playx.poi.backToMap", action: { showNearby = true }),
+                primaryStyle: .secondary,
+                primaryIdentifier: "playx.poi.backToMap"
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("playx.poi.loadFailed")
+        }
     }
 }
 

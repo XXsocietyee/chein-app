@@ -44,19 +44,21 @@ import QuestifyCore
                     .accessibilityIdentifier("externalGame.killSwitch")
             }
             if model.catalogFailed, model.catalog.isEmpty {
-                Text(verbatim: W8Text.t("目录没有加载出来。", "The catalog did not load."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.dangerText)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.catalog.error")
+                CYSectionFailure {
+                    Text(verbatim: W8Text.t("目录没有加载出来。", "Couldn't load the games."))
+                        .accessibilityIdentifier("externalGame.catalog.error")
+                } actions: {
+                    Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }
+                        .accessibilityIdentifier("externalGame.catalog.retry")
+                }
+                .accessibilityIdentifier("externalGame.catalog.failed")
             } else if model.catalog.isEmpty {
-                Text(verbatim: W8Text.t("还没有已通过的游戏。", "No approved games yet."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.catalog.empty")
+                CYEmptyState(
+                    systemImage: "gamecontroller",
+                    verbatimTitle: W8Text.t("还没有已通过的游戏", "No approved games yet"),
+                    verbatimSubtitle: W8Text.t("通过审核的 HTML 游戏会出现在这里。", "Approved HTML games show up here.")
+                )
+                .accessibilityIdentifier("externalGame.catalog.empty")
             } else {
                 ForEach(model.catalog, id: \.gameID) { row in catalogRow(row) }
             }
@@ -92,6 +94,7 @@ import QuestifyCore
                 .foregroundStyle(CYColor.textPrimary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             CurA11yDashText(shown: meta(row), font: CYTypography.meta, color: CYColor.textSecondary)
             CurA11yDashText(shown: dash(row.summary), font: CYTypography.body, color: CYColor.textPrimary)
             if let cfg = model.monetizationByGame[row.gameID] {
@@ -107,19 +110,16 @@ import QuestifyCore
                 if let session,
                    ReviewedAreaSwitch.moneyPayments(apiHost: session.baseURL.host),
                    !ReleaseMoneyWriteSwitch.blocks(ExternalGameReviewPaths.orders) {
-                    Button(W8Text.t("TEST 解锁购买 (¥\(String(format: "%.2f", Double(cfg.priceFen) / 100.0)))", "TEST Purchase (¥\(String(format: "%.2f", Double(cfg.priceFen) / 100.0)))")) {
+                    Button(W8Text.t("TEST 解锁购买 (\(externalGameMoney(cfg.priceFen)))", "TEST Purchase (\(externalGameMoney(cfg.priceFen)))")) {
                         Task { _ = await model.purchaseGame(gameID: row.gameID, session: session) }
                     }
                     .cyText(.label)
                     .accessibilityLabel(W8Text.t("解锁购买 \(row.name)", "Purchase \(row.name)"))
                     .accessibilityHint(W8Text.t("发起 TEST 环境模拟购买并解锁下载", "Trigger a test purchase to unlock download and play"))
                     .accessibilityIdentifier("externalGame.purchase.\(row.gameID)")
-                } else {
-                    Text(verbatim: W8Text.t("付费内容 · 当前环境未开启支付", "Paid game · payments disabled here"))
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("externalGame.paymentsDisabled.\(row.gameID)")
                 }
+                // Owner 2026-12-01 (v1 without IAP): with payment closed a paid, unowned game shows no purchase and no
+                // payment note; the price label above stays plain information.
             } else {
                 CurA11yTextButton(
                     title: Text(verbatim: W8Text.t("下载并安装", "Download and install")),
@@ -146,7 +146,7 @@ import QuestifyCore
 
     static func reviewStatusText(_ raw: String?) -> String {
         switch EditorReviewStatus(raw: raw) {
-        case .pending: return W8Text.t("审核中", "In review")
+        case .pending: return W8Text.t("审核中", "Under review")
         case .rejected: return W8Text.t("未通过", "Not approved")
         case .approved: return W8Text.t("已通过", "Approved")
         case .draft: return W8Text.t("草稿", "Draft")
@@ -159,7 +159,7 @@ import QuestifyCore
         switch cfg.pricingMode {
         case "PAID":
             priceText = moneyOn
-                ? W8Text.t("测试价 ", "Test price ") + String(format: "¥%.2f", Double(cfg.priceFen) / 100.0)
+                ? W8Text.t("测试价 ", "Test price ") + externalGameMoney(cfg.priceFen)
                 : W8Text.t("付费（测试）", "Paid (test)")
         case "TRAFFIC_ONLY": priceText = W8Text.t("游玩奖励积分", "Play rewards in points")
         default: priceText = W8Text.t("免费", "Free")
@@ -238,19 +238,22 @@ import QuestifyCore
                 )
             }
             if model.submissionsFailed, model.submissions.isEmpty {
-                Text(verbatim: W8Text.t("提交列表没有加载出来。", "Submissions did not load."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.dangerText)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.submissions.error")
+                CYSectionFailure {
+                    Text(verbatim: W8Text.t("提交列表没有加载出来。", "Couldn't load your submissions."))
+                        .accessibilityIdentifier("externalGame.submissions.error")
+                } actions: {
+                    Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }
+                        .accessibilityIdentifier("externalGame.submissions.retry")
+                }
+                .accessibilityIdentifier("externalGame.submissions.failed")
             } else if model.submissions.isEmpty {
-                Text(verbatim: W8Text.t("还没有提交。", "No submissions yet."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.submissions.empty")
+                CYEmptyState(
+                    systemImage: "tray",
+                    verbatimTitle: W8Text.t("还没有提交", "No submissions yet"),
+                    verbatimSubtitle: W8Text.t("提交的 HTML 游戏和审核结果会出现在这里。", "Your HTML game submissions and their review results show up here.")
+                )
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("externalGame.submissions.empty")
             } else {
                 ForEach(model.submissions, id: \.submissionID) { row in submissionRow(row) }
             }
@@ -264,6 +267,7 @@ import QuestifyCore
                 .foregroundStyle(CYColor.textPrimary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             CurA11yDashText(shown: "v\(row.version) · " + ExternalGameCatalogSection.reviewStatusText(row.status?.rawValue), font: CYTypography.meta, color: CYColor.textSecondary)
             CurA11yDashText(shown: W8Text.t("驳回原因", "Reject reason") + " " + (row.rejectReason ?? "—"), font: CYTypography.body, color: CYColor.textPrimary)
                 .accessibilityIdentifier("externalGame.rejectReason.\(row.submissionID)")
@@ -425,11 +429,11 @@ import QuestifyCore
                 if let summary = model.creatorSummary {
                     Section(W8Text.t("创作者收益概览", "Creator Summary")) {
                         LabeledContent(W8Text.t("付费订单数", "Paid Orders"), value: "\(summary.paidOrders)")
-                        LabeledContent(W8Text.t("净销售分成（测试）", "Sales net (test)"), value: moneyOn ? String(format: "¥%.2f", Double(summary.creatorSalesNetFen) / 100.0) : EditorUnknown.dash)
+                        LabeledContent(W8Text.t("净销售分成（测试）", "Sales net (test)"), value: moneyOn ? externalGameMoney(summary.creatorSalesNetFen) : EditorUnknown.dash)
                         LabeledContent(W8Text.t("有效流量游玩", "Valid Traffic Plays"), value: "\(summary.trafficValidPlays)")
                         LabeledContent(W8Text.t("已结算流量积分", "Traffic Points"), value: "\(summary.trafficSettledPoints)")
                         if summary.payoutGateOpen {
-                            LabeledContent(W8Text.t("流量现金（测试）", "Traffic cash (test)"), value: moneyOn ? String(format: "¥%.2f", Double(summary.trafficSettledFen) / 100.0) : EditorUnknown.dash)
+                            LabeledContent(W8Text.t("流量现金（测试）", "Traffic cash (test)"), value: moneyOn ? externalGameMoney(summary.trafficSettledFen) : EditorUnknown.dash)
                         }
                     }
                 }
@@ -554,4 +558,12 @@ import QuestifyCore
             }
         }
     }
+}
+
+/// i18n r2: creator test prices through the shared money formatter. Chinese stays `¥12.30`;
+/// English reads `¥12.30` too (narrow symbol, US r2). Follows `W8Text`'s language like the copy around it.
+fileprivate func externalGameMoney(_ fen: Int64) -> String {
+    let chinese = Locale(identifier: "zh-Hans")
+    let english = LocaleDisplay.isChinese(Locale.current) ? Locale(identifier: "en_US") : Locale.current
+    return LocaleDisplay.money(fen: Int(fen), locale: W8Text.isChinese ? chinese : english)
 }

@@ -24,7 +24,7 @@ struct PlayNodeDetailView: View {
             if model.reader.identity == nil {
                 PlayIssueView(issue: .init(APIError.unauthorized))
             } else if model.isLoading {
-                CYSkeleton().padding(CYSpacing.pageHorizontal).accessibilityLabel(Text("play.loading"))
+                CYSkeleton(label: "play.loading").padding(CYSpacing.pageHorizontal)
             } else if let issue = model.visibleIssue {
                 VStack {
                     if let receipt = model.visibleReceipt { PlayReceiptView(receipt: receipt).padding() }
@@ -124,7 +124,17 @@ struct PlayNodeDetailView: View {
                 if let reason = snapshot.lockReason(node), !reason.isEmpty { Text(verbatim: reason) }
                 if let note = snapshot.result.timeNote, snapshot.availability != .active, !note.isEmpty { Text(verbatim: note) }
                 if let hours = node.businessTime, !hours.isEmpty { LabeledContent("play.businessTime") { Text(verbatim: hours) } }
-                if let open = node.openStatus, !open.isEmpty { LabeledContent("play.openStatus") { Text(verbatim: open) } }
+                // MP play-open-state.js: 营业中 / 即将打烊 / 已打烊, from the server or the hours; nothing when unknown.
+                if let open = PlayOpenState.resolve(openStatus: node.openStatus, businessTime: node.businessTime) {
+                    LabeledContent("play.openStatus") {
+                        switch open {
+                        case .open(let text): CYStatusChip(verbatim: text, tone: .success, systemImage: "clock")
+                        case .soon(let text): CYStatusChip(verbatim: text, tone: .warning, systemImage: "clock.badge.exclamationmark")
+                        case .off(let text): CYStatusChip(verbatim: text, tone: .neutral, systemImage: "moon.zzz")
+                        }
+                    }
+                    .accessibilityIdentifier("play.node.openState")
+                }
             }
             if snapshot.isStoryLocked(node) {
                 Section {
@@ -138,7 +148,7 @@ struct PlayNodeDetailView: View {
                 if let title = node.gameTitle, !title.isEmpty {
                     Section("play.task") {
                         Text(verbatim: title).cyText(.cardTitle)
-                        if let rules = node.ruleInstructions, !rules.isEmpty { Text(verbatim: rules) }
+                        if let rules = node.playerRuleInstructions { Text(verbatim: rules) }
                         if let materials = node.requiredMaterials, !materials.isEmpty { LabeledContent("play.materials") { Text(verbatim: materials) } }
                         if let duration = node.durationMinutes { LabeledContent("play.duration") { Text(verbatim: String(duration)) } }
                         if let players = node.players, !players.isEmpty { LabeledContent("play.players") { Text(verbatim: players) } }
@@ -146,7 +156,7 @@ struct PlayNodeDetailView: View {
                     }
                 }
                 if let ext = node.externalGame {
-                    Section(W8Text.t("节点挑战小游戏", "Node External Game")) {
+                    Section(W8Text.t("节点挑战小游戏", "Stop mini-game")) {
                         Text(verbatim: ext.gameName ?? ext.gameID).cyText(.cardTitle)
                             .accessibilityIdentifier("play.node.externalGame.title")
                         if let minScore = ext.minScore, minScore > 0 {
@@ -154,9 +164,9 @@ struct PlayNodeDetailView: View {
                                 .cyText(.meta)
                         }
                         if let extGameIssue {
-                            Text(verbatim: extGameIssue).cyText(.meta).foregroundStyle(.red)
+                            Text(verbatim: extGameIssue).cyText(.meta).foregroundStyle(CYColor.dangerText)
                         }
-                        Button(isLaunchingExtGame ? W8Text.t("正在准备小游戏...", "Loading game...") : W8Text.t("启动外部小游戏", "Launch External Game")) {
+                        Button(isLaunchingExtGame ? W8Text.t("正在准备小游戏…", "Loading game…") : W8Text.t("启动外部小游戏", "Launch External Game")) {
                             Task { await launchBoundExternalGame(ext.gameID) }
                         }
                         .disabled(isLaunchingExtGame || externalGameSession == nil)

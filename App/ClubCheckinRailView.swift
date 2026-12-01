@@ -27,7 +27,7 @@ struct ClubCheckinRailView: View {
                     }
                 } description: {
                     if let detail { Text(verbatim: detail) }
-                } actions: {
+                } actions: { CYStateActions {
                     Button {
                         if stateKind == .error, let onReload { onReload() } else { dismiss() }
                     } label: {
@@ -35,7 +35,7 @@ struct ClubCheckinRailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("club.checkin.state.action")
-                }
+                } }
             }
         } else {
             railSection
@@ -45,17 +45,23 @@ struct ClubCheckinRailView: View {
     /// CLB-checkin-detail-04 (fix-r3-club-b): the MP rail sits under the order card with no section title.
     private var railSection: some View {
         Section {
+            // mp-club r3 (MP checkin-detail wxml:67-75): a refunded order is the unlit rail with no extra line; the
+            // header status already reads 已退款. VoiceOver still hears why nothing is lit.
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: CYSpacing.md) {
                     ForEach(rail.stops) { stopView($0, fills: false) }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityHint(rail.refunded ? Text("club.checkin.rail.refunded") : Text(verbatim: ""))
             } else {
                 HStack(alignment: .top, spacing: CYSpacing.sm) {
                     ForEach(rail.stops) { stopView($0, fills: true) }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityHint(rail.refunded ? Text("club.checkin.rail.refunded") : Text(verbatim: ""))
             }
             if let sessionTime = rail.sessionTimeText {
-                Text(verbatim: sessionTime)
+                Text(verbatim: LocaleDisplay.civil(sessionTime, locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -63,19 +69,12 @@ struct ClubCheckinRailView: View {
                     .accessibilityIdentifier("club.checkin.rail.sessionTime")
             }
             if let statusTime = rail.statusTimeText {
-                Text(verbatim: statusTime)
+                Text(verbatim: LocaleDisplay.civil(statusTime, locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.checkin.rail.statusTime")
-            }
-            if rail.refunded {
-                Label("club.checkin.rail.refunded", systemImage: "arrow.uturn.backward")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("club.checkin.rail.refundedNote")
             }
         }
     }
@@ -115,12 +114,12 @@ struct ClubCheckinRailView: View {
 
     private func stateCopy(_ kind: ClubCheckinRail.StateKind) -> String {
         let key = kind.titleKey
-        let resolved = String(localized: String.LocalizationValue(stringLiteral: key))
-        if resolved != key { return resolved }
         let copy = CYKitCopy(locale: locale)
+        let resolved = appLocalized(String.LocalizationValue(stringLiteral: key), locale: copy.resourceLocale)
+        if resolved != key { return resolved }
         switch kind {
-        case .missing: return copy("This check-in record does not exist.", "核销记录不存在")
-        case .denied: return copy("This check-in record is not visible", "核销记录不可见")
+        case .missing: return copy("This check-in record no longer exists", "核销记录不存在")
+        case .denied: return copy("You don't have access to this check-in record", "核销记录不可见")
         case .error: return copy("Couldn't load this check-in voucher", "核销凭证加载失败")
         }
     }
@@ -151,18 +150,19 @@ struct ClubCheckinDetailRows: View {
                 if let cover = text("topicCover") {
                     SquareImage(source: cover)
                         .frame(width: 59, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                        .clipped()
                         .accessibilityHidden(true)
                 } else {
-                    // MP wxml:45 `ckd-cover--empty`: the same footprint on bg-elevated, so the text column never jumps.
-                    RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
-                        .fill(Color(uiColor: .tertiarySystemFill))
+                    // MP wxml:45 `ckd-cover--empty`. CLB-r10-nat-checkin-01: an SF Symbol in the same footprint (no drawn
+                    // placeholder plate), so the text column never jumps.
+                    Image(systemName: "photo")
+                        .foregroundStyle(.tertiary)
                         .frame(width: 59, height: 40)
                         .accessibilityHidden(true)
                 }
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 if let session = text("sessionTimeText") {
-                    Text(verbatim: session)
+                    Text(verbatim: LocaleDisplay.civil(session, locale: locale))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -209,10 +209,11 @@ struct ClubCheckinDetailRows: View {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: text("displayName") ?? "—")
                     .font(.headline)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(text("displayName") ?? PageTemplateVoiceOver.dash, locale: locale))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.gov.fact.displayName")
                 if let session = text("sessionTimeText") {
-                    Text(verbatim: session)
+                    Text(verbatim: LocaleDisplay.civil(session, locale: locale))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -242,7 +243,7 @@ struct ClubCheckinDetailRows: View {
                     .foregroundStyle(statusColor)
             }
             if let time = text("statusTimeText") {
-                Text(verbatim: time)
+                Text(verbatim: LocaleDisplay.civil(time, locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -270,7 +271,18 @@ struct ClubCheckinDetailRows: View {
     }
     private func row(_ title: LocalizedStringKey, _ key: String) -> some View {
         // Owner decision 9: amounts read ¥12.50 through `MoneyDisplay` (via `ClubMoneyText`).
-        LabeledContent(title) { Text(verbatim: text(key).map { ClubMoneyText.amountKeys.contains(key) ? ClubMoneyText.display($0) : $0 } ?? "—").monospacedDigit() }
+        let shown: String = shownValue(key)
+        return LabeledContent(title) {
+            Text(verbatim: shown).monospacedDigit()
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(shown, locale: locale))
+        }
+    }
+    /// The row value as shown; "—" when missing (VoiceOver says "Unknown" / "未知" instead).
+    private func shownValue(_ key: String) -> String {
+        guard let raw = text(key) else { return PageTemplateVoiceOver.dash }
+        if ClubMoneyText.amountKeys.contains(key) { return ClubMoneyText.display(raw) }
+        if key.hasSuffix("TimeText") { return LocaleDisplay.civil(raw, locale: locale) }
+        return raw
     }
 }
 

@@ -15,7 +15,7 @@ class ProfileParticipationScheduleSourceTests(unittest.TestCase):
  def test_09_range_calendar(self):self.assertIn('formatter.calendar = Calendar(identifier: .gregorian)',C);self.assertIn('formatter.dateFormat = "yyyy.MM.dd"',C)
  def test_10_range_when_not_near(self):self.assertIn('return .init(range: range, reminderDays: nil)',C)
  def test_11_no_elapsed_day_rounding(self):self.assertNotIn('86400',C);self.assertNotIn('ceil(',C);self.assertNotIn('TimeZone.current',C)
- def test_12_actual_detail_mount(self):self.assertIn('ProfileParticipationScheduleSection(start: detail.record.order.ownerStartDate,\n                    end: detail.record.order.ownerEndDate)',V)
+ def test_12_actual_detail_mount(self):self.assertNotIn('ProfileParticipationScheduleSection(',V)  # mp-mine r3: MP participation detail has no 参与日程 block
  def test_13_local_timer(self):self.assertIn('TimelineView(.periodic(from: Date(), by: 1))',A);self.assertIn('schedule.presentation(now: clock.date)',A)
  def test_14_unknown_no_shell(self):self.assertIn('if let range = presentation.range {',A)
  def test_15_no_color_only_warning(self):self.assertIn('Label("profile.participationSchedule.soon", systemImage:',A);self.assertIn('LabeledContent("profile.participationSchedule.days")',A)
@@ -28,7 +28,8 @@ class ProfileParticipationScheduleSourceTests(unittest.TestCase):
   s=(W/'App/AppSession.swift').read_text();self.assertIn('PlayerJourneyService(configuration: $0, transport: runtimeHTTPTransport, readsEnabled: composition.reviewed?.playerWritesEnabled == true && composition.reviewed?.regional.market == .china)',s)
  def test_20_owner_approval_unchanged_boundary(self):self.assertIn('until the backend null-principal guard is independently accepted and deployed',(W/'Core/OwnedOrderRead.swift').read_text())
  def test_21_native_inventory(self):
-  for path,count in [('CoreTests/ProfileParticipationScheduleTests.swift',16),('AppUnitTests/ProfileParticipationScheduleAppTests.swift',6),('AppUITests/ProfileParticipationScheduleFlowTests.swift',6)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
+  # mp-mine B K50 mycanyuinfo: +3 Core tests for the MP under-24-hours countdown.
+  for path,count in [('CoreTests/ProfileParticipationScheduleTests.swift',19),('AppUnitTests/ProfileParticipationScheduleAppTests.swift',6),('AppUITests/ProfileParticipationScheduleFlowTests.swift',6)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
  def test_22_bilingual(self):
   f=json.loads((W/'Resources/ProfileParticipationScheduleLocalizations.fragment.json').read_text())['strings'];self.assertEqual(len(f),4)
   for v in f.values():self.assertEqual(set(v['localizations']),{'en','zh-Hans'})

@@ -48,7 +48,7 @@
     "预览节点"
   ],
   "discovery.templateDetail.scenes": [
-    "Categories and settings",
+    "Categories and use cases",
     "分类与适用场景"
   ],
   "discovery.templateDetail.materials": [
@@ -68,7 +68,7 @@
     "来自真实到店玩家"
   ],
   "discovery.templateDetail.notice.title": [
-    "This is a play template; it can’t start a group directly",
+    "This is a play template — you can’t host a session from it directly",
     "这是玩法模板，不能直接开团"
   ],
   "discovery.templateDetail.notice.body": [
@@ -84,7 +84,7 @@
     "创作者"
   ],
   "discovery.templateDetail.publisher.platform": [
-    "城瘾",
+    "Chein",
     "城瘾"
   ],
   "discovery.templateDetail.publisher.official": [
@@ -108,11 +108,11 @@
     "请先作答再完成预览"
   ],
   "discovery.templateDetail.preview.unsupported %@": [
-    "This play is verified by “%@”. Sign up for an activity to try it.",
+    "This play is verified by “%@.” Sign up for an activity to try it.",
     "该玩法验证方式为「%@」，请报名参与活动后体验。"
   ],
   "discovery.templateDetail.preview.unsupportedOther": [
-    "This play is verified by “Other”. Sign up for an activity to try it.",
+    "This play is verified by “Other.” Sign up for an activity to try it.",
     "该玩法验证方式为「其他」，请报名参与活动后体验。"
   ],
   "discovery.templateDetail.preview.close": [
@@ -409,7 +409,8 @@
   ],
   "playx.backpack.takesSlots %lld": [
     "Takes %lld slots",
-    "占 %lld 格"
+    "占 %lld 格",
+    "Takes %lld slot"
   ],
   "playx.backpack.carried": [
     "Carried items",
@@ -417,7 +418,8 @@
   ],
   "playx.backpack.perItemSlots %lld": [
     "%lld slots each",
-    "每件 %lld 格"
+    "每件 %lld 格",
+    "%lld slot each"
   ],
   "playx.backpack.noItems": [
     "No items yet",

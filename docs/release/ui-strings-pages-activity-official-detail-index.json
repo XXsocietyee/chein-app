@@ -9,8 +9,8 @@
     },
     {
       "key": "official.card.collectiveUnknown",
-      "en": "City lit up —",
-      "zh-Hans": "全城已点亮 —"
+      "en": "City lit up --%",
+      "zh-Hans": "全城已点亮 --%"
     },
     {
       "key": "official.card.participants %lld",
@@ -355,7 +355,7 @@
     {
       "key": "official.detailParity.network.detail",
       "en": "Event details haven't loaded yet. You can retry once you're back online.",
-      "zh-Hans": "活动详情还没加载出来，连接恢复后可以重试。"
+      "zh-Hans": "活动详情加载失败，连接恢复后可以重试。"
     },
     {
       "key": "official.detailParity.network.title",
@@ -369,7 +369,7 @@
     },
     {
       "key": "official.detailParity.organizer",
-      "en": "Hosted by 城瘾",
+      "en": "Hosted by Chein",
       "zh-Hans": "城瘾官方 发起"
     },
     {
@@ -449,7 +449,7 @@
     },
     {
       "key": "official.failed",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载"
     },
     {
@@ -469,7 +469,7 @@
     },
     {
       "key": "official.noPublisherPermission",
-      "en": "Your account does not have official publishing permission",
+      "en": "Your account doesn't have official publishing permission",
       "zh-Hans": "你的账号没有官方发布权限"
     },
     {

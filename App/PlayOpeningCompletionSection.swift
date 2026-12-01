@@ -28,7 +28,7 @@ import SwiftUI
         case .reviewing:
             Text("playx.opening.review").accessibilityIdentifier("playx.opening.review")
             Button("playx.opening.confirm") { Task { await model.confirm() } }
-                .buttonStyle(.questifyPrimary).accessibilityIdentifier("playx.opening.confirm")
+                .buttonStyle(.borderedProminent).accessibilityIdentifier("playx.opening.confirm")
             Button("playx.opening.cancel", role: .cancel) { model.cancelReview() }
                 .accessibilityIdentifier("playx.opening.cancel")
         case .departed:
@@ -42,8 +42,12 @@ import SwiftUI
             Button("playx.opening.readBack") { Task { await model.readBack() } }
                 .accessibilityIdentifier("playx.opening.readBack")
         case .failed:
-            Text("playx.opening.loadFailed")
-            Button("playx.refresh") { Task { await model.load() } }
+            CYSectionFailure {
+                Text("playx.opening.loadFailed")
+            } actions: {
+                Button("playx.refresh") { Task { await model.load() } }
+                    .accessibilityIdentifier("playx.opening.refresh")
+            }
         case .idle:
             departButton
         }
@@ -51,6 +55,6 @@ import SwiftUI
 
     private var departButton: some View {
         Button("playx.opening.depart") { model.depart(chapterIsOpening: true) }
-            .buttonStyle(.questifyPrimary).accessibilityIdentifier("playx.opening.depart")
+            .buttonStyle(.borderedProminent).accessibilityIdentifier("playx.opening.depart")
     }
 }

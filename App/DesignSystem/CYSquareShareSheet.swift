@@ -21,8 +21,10 @@ struct CYSquareSharePayload: Equatable {
         postID = post.id
         let text = (post.contents ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         excerpt = text.isEmpty ? nil : (text.count > Self.titleLimit ? String(text.prefix(Self.titleLimit)) + "…" : text)
-        imageURL = post.images.lazy.compactMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
-            .first { $0.scheme == "https" || $0.scheme == "http" }
+        imageURL = post.images.lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { ObjectCardMediaPolicy.origin($0) != nil }
+            .flatMap(URL.init(string:))
     }
 }
 
@@ -34,6 +36,7 @@ struct CYSquareShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
@@ -64,7 +67,9 @@ struct CYSquareShareSheet: View {
             .buttonStyle(.cyPressable)
             .accessibilityIdentifier("square.share.send")
             Button {
-                UIPasteboard.general.url = url
+                UIPasteboard.general.setItems(
+                    [["public.utf8-plain-text": url.absoluteString]],
+                    options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
                 withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { copied = true }
             } label: {
                 Label { Text(LocalizedStringKey(copied ? "share.copied" : "share.copy"), tableName: "SocialParity") } icon: { Image(systemName: copied ? "checkmark" : "link") }
@@ -88,7 +93,7 @@ struct CYSquareShareSheet: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let image = payload.imageURL {
-                    AsyncImage(url: image) { phase in
+                    CYAsyncImage(url: image) { phase in
                         if let loaded = phase.image { loaded.resizable().scaledToFill() } else { CYColor.bgSurfaceSubtle }
                     }
                 } else {
@@ -99,7 +104,9 @@ struct CYSquareShareSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: payload.excerpt ?? Self.brand).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).lineLimit(2)
+                Text(verbatim: payload.excerpt ?? Self.brand).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Text(verbatim: Self.brand).cyText(.meta).foregroundStyle(CYColor.textTertiary)
             }
             Spacer(minLength: 0)

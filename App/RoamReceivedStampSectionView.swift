@@ -3,6 +3,31 @@ import SwiftUI
 /// Renders the I11 `"集章册"` / `"收到的章"` stamp section backed by `RoamReceivedStampReader`
 /// and `RoamAlbumPager`, preserving honest sign-in-required and not-configured states when the
 /// underlying reader is unconfigured.
+/// mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录) on 收到的章 / 集章册:
+/// one ContentUnavailableView with the reason and a 登录 that opens the sign-in sheet (nil host = no dead button).
+@MainActor struct RoamReceivedStampSignedOutState: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    var subtitle: String? = nil
+    var body: some View {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        return ContentUnavailableView {
+            Label("roam.signInRequired", systemImage: "person.crop.circle")
+        } description: {
+            if let subtitle {
+                Text(verbatim: subtitle)
+            }
+        } actions: { CYStateActions {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("roam.receivedStamp.signIn")
+            }
+        } }
+        .accessibilityIdentifier("roam.receivedStamp.signInRequired")
+    }
+}
+
 @MainActor struct RoamReceivedStampSectionView: View {
     @State private var model: RoamReceivedStampPresentation
 
@@ -44,7 +69,7 @@ import SwiftUI
                 } label: {
                     Text(verbatim: model.selectedTab.title)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .accessibilityIdentifier("roam.receivedStamp.tabPicker")
 
                 if let activeReader = model.activeReader {
@@ -53,15 +78,7 @@ import SwiftUI
 
                 switch model.activeAvailability {
                 case .signInRequired:
-                    VStack(alignment: .leading, spacing: 8) {
-                        RoamExperienceIssue(error: APIError.unauthorized)
-                        if let subtitle = model.activeAvailability.statusSubtitle {
-                            Text(verbatim: subtitle)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("roam.receivedStamp.signInRequired")
+                    RoamReceivedStampSignedOutState(subtitle: model.activeAvailability.statusSubtitle)
 
                 case .notConfigured:
                     VStack(alignment: .leading, spacing: 8) {
@@ -96,16 +113,15 @@ import SwiftUI
 
     @ViewBuilder private var readyContent: some View {
         if let total = model.totalCount {
-            Text(verbatim: "\(model.selectedTab.title) · 共 \(total) 枚")
+            Text("roam.receivedStamp.total \(model.selectedTab.title) \(total)")
                 .cyText(.bodyMedium)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("roam.receivedStamp.total")
         }
 
         if let error = model.error {
-            RoamExperienceIssue(error: error) {
-                Task { await model.loadNextIfNeeded() }
-            }
+            // mp-states r3 (MP scene-roam-stamp-album wxml:25): 收到的邮票无法打开 · 重试.
+            RoamExperienceIssue(error: error, retry: { Task { await model.loadNextIfNeeded() } }, failureTitle: "roam.receivedStamp.openFailed")
         }
 
         if model.isEmptyStateVisible {
@@ -133,15 +149,20 @@ import SwiftUI
         }
 
         if model.isLoading {
-            ProgressView("roam.loading")
-                .accessibilityIdentifier("roam.receivedStamp.loading")
+            if model.visibleStamps.isEmpty {
+                // k60 #261 (P42): first page loads as stamp-card skeletons; the next page keeps the inline progress.
+                CYSkeleton(variant: .card, label: "roam.stamps.loading")
+                    .accessibilityIdentifier("roam.receivedStamp.loading")
+            } else {
+                ProgressView { Text("roam.stamps.loading") }
+                    .accessibilityIdentifier("roam.receivedStamp.loadMoreProgress")
+            }
         }
 
-        if model.hasMore && !model.isLoading && !model.visibleStamps.isEmpty {
-            Button("roam.experience.loadMore") {
+        if model.hasMore && !model.isLoading && model.error == nil && !model.visibleStamps.isEmpty {
+            CYLoadMoreRow("roam.experience.loadMore") {
                 Task { await model.loadNextIfNeeded() }
             }
-            .buttonStyle(.bordered)
             .accessibilityIdentifier("roam.receivedStamp.loadMore")
         }
     }

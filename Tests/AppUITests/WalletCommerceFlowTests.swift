@@ -78,12 +78,12 @@ final class WalletCommerceFlowTests: XCTestCase {
     func testDeniedAssetReadHasNoRetry() {
         let app = launch(["--wallet-assets-denied"]); app.buttons["wallet.fixture.assets"].tap()
         XCTAssertTrue(app.staticTexts["wallet.issue"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.staticTexts["Available to withdraw"].exists)
     }
     func testTransientAssetReadRetriesAndShowsServerResult() {
         let app = launch(["--wallet-assets-recover"]); app.buttons["wallet.fixture.assets"].tap()
-        let retry = app.buttons["Try again"]
+        let retry = app.buttons["Retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5)); retry.tap()
         XCTAssertTrue(app.staticTexts["Available to withdraw"].waitForExistence(timeout: 5))
         let amount = app.staticTexts.matching(NSPredicate(format: "label == %@ OR label ENDSWITH %@", "7 currency unspecified", ", 7 currency unspecified")).firstMatch
@@ -106,7 +106,7 @@ final class WalletCommerceFlowTests: XCTestCase {
         let app = launch(["--wallet-ledger-denied"])
         app.buttons["wallet.fixture.assets"].tap(); app.buttons["wallet.assets.balanceLedger"].tap()
         XCTAssertTrue(app.staticTexts["wallet.issue"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.buttons["wallet.ledger.loadMore"].exists)
         XCTAssertFalse(app.staticTexts["wallet.ledger.empty"].exists)
         XCTAssertFalse(app.staticTexts["wallet.ledger.1"].exists)
@@ -115,14 +115,14 @@ final class WalletCommerceFlowTests: XCTestCase {
         let app = launch(["--wallet-ledger-unauthorized"])
         app.buttons["wallet.fixture.assets"].tap(); app.buttons["wallet.assets.pointsLedger"].tap()
         XCTAssertTrue(app.staticTexts["Sign in to view this information"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.buttons["wallet.ledger.loadMore"].exists)
         XCTAssertFalse(app.staticTexts["wallet.ledger.empty"].exists)
     }
     func testBalanceLedgerRetryReadsServerRowsAndHasNoInventedPagination() {
         let app = launch(["--wallet-ledger-recover"])
         app.buttons["wallet.fixture.assets"].tap(); app.buttons["wallet.assets.balanceLedger"].tap()
-        let retry = app.buttons["Try again"]
+        let retry = app.buttons["Retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["wallet.ledger.empty"].exists)
         XCTAssertFalse(app.buttons["wallet.ledger.loadMore"].exists)
@@ -143,26 +143,27 @@ final class WalletCommerceFlowTests: XCTestCase {
         app.buttons["wallet.fixture.assets"].tap(); app.buttons["wallet.assets.balanceLedger"].tap()
         XCTAssertTrue(app.staticTexts["Sign in to view this information"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["wallet.ledger.empty"].exists)
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.buttons["wallet.ledger.loadMore"].exists)
     }
     func testWithdrawalDenialHasNoRetryOrEmptySuccess() {
         let app = launch(["--wallet-withdrawals-denied"]); app.buttons["wallet.fixture.withdrawals"].tap()
         XCTAssertTrue(app.staticTexts["wallet.issue"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.staticTexts["wallet.withdrawals.empty"].exists)
         XCTAssertFalse(app.staticTexts["wallet.withdrawal.40"].exists)
-        XCTAssertTrue(app.buttons["wallet.withdrawals.support"].exists)
+        // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so no 联系客服提现 entry is built.
+        XCTAssertFalse(app.buttons["wallet.withdrawals.support"].exists)
     }
     func testWithdrawal401ShowsSignInWithoutRetry() {
         let app = launch(["--wallet-withdrawals-unauthorized"]); app.buttons["wallet.fixture.withdrawals"].tap()
         XCTAssertTrue(app.staticTexts["Sign in to view this information"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.staticTexts["wallet.withdrawals.empty"].exists)
     }
     func testWithdrawalTransientFailureRetriesIntoServerStatus() {
         let app = launch(["--wallet-withdrawals-recover"]); app.buttons["wallet.fixture.withdrawals"].tap()
-        let retry = app.buttons["Try again"]
+        let retry = app.buttons["Retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5)); retry.tap()
         let row = app.staticTexts["wallet.withdrawal.41"]
         XCTAssertTrue(row.waitForExistence(timeout: 5)); XCTAssertTrue(row.label.contains("Rejected"))
@@ -177,15 +178,9 @@ final class WalletCommerceFlowTests: XCTestCase {
     func testEmptyWithdrawalHistoryStillOffersSafeSupportAndReturn() {
         let app = launch(["--wallet-withdrawals-empty"]); app.buttons["wallet.fixture.withdrawals"].tap()
         XCTAssertTrue(app.staticTexts["wallet.withdrawals.empty"].waitForExistence(timeout: 5))
-        app.buttons["wallet.withdrawals.support"].tap()
-        XCTAssertTrue(app.otherElements["withdrawal.support.unconfigured"].waitForExistence(timeout: 5)
-                      || app.staticTexts["withdrawal.support.unconfigured"].exists)
+        // Owner 2026-12-01 (v1 without IAP): withdrawals are off; the history is read-only with no support pointer.
+        XCTAssertFalse(app.buttons["wallet.withdrawals.support"].exists)
         XCTAssertFalse(app.buttons["withdrawal.support.copyWeChat"].exists)
-        app.buttons["withdrawal.support.close"].tap()
-        XCTAssertTrue(app.staticTexts["wallet.withdrawals.empty"].waitForExistence(timeout: 5))
-        app.buttons["wallet.withdrawals.support"].tap()
-        XCTAssertTrue(app.buttons["withdrawal.support.close"].waitForExistence(timeout: 5))
-        app.buttons["withdrawal.support.close"].tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["wallet.fixture.withdrawals"].waitForExistence(timeout: 5))
     }
@@ -199,7 +194,7 @@ final class WalletCommerceFlowTests: XCTestCase {
         let app = launch(["--wallet-failure"]); app.buttons["wallet.fixture.assets"].tap()
         XCTAssertTrue(app.staticTexts["wallet.issue"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["0 currency unspecified"].exists)
-        app.buttons["Try again"].tap()
+        app.buttons["Retry"].tap()
         XCTAssertTrue(app.staticTexts["wallet.issue"].exists)
     }
     func testSignOutHidesAccountData() {

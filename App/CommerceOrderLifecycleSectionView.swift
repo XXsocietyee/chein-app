@@ -28,7 +28,7 @@ import SwiftUI
             if requiresQuoteConfirmation {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.bubble.fill")
-                        .accessibilityHidden(true).foregroundStyle(.orange)
+                        .accessibilityHidden(true).foregroundStyle(CYColor.warningText)
                     Text(verbatim: "报价版本或总价已变更，需消费者显式确认后方可继续")
                         .cyText(.bodyMedium)
                 }
@@ -47,7 +47,7 @@ import SwiftUI
             if orderSnapshot.requiresServerRefundQuery {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lock.trianglebadge.exclamationmark.fill")
-                        .accessibilityHidden(true).foregroundStyle(.red)
+                        .accessibilityHidden(true).foregroundStyle(CYColor.dangerText)
                     Text(verbatim: "存在 UNKNOWN 状态退款单：已锁定客户端重试，仅允许服务端回查")
                         .cyText(.bodyCompact)
                 }
@@ -70,7 +70,7 @@ import SwiftUI
                     if line.hasUnknownRefund {
                         Text(verbatim: "该行退款状态 UNKNOWN，禁止客户端重复发起退款")
                             .cyText(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(CYColor.dangerText)
                     }
                 }
                 .accessibilityIdentifier("commerceOrderLifecycle.line." + line.lineID)
@@ -100,7 +100,7 @@ import SwiftUI
                     if let refusal = reward.bindingRefusal {
                         Text(verbatim: "绑定拒绝原因：\(refusal.rawValue)")
                             .cyText(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(CYColor.warningText)
                     }
                 }
                 .accessibilityIdentifier("commerceOrderLifecycle.reward")

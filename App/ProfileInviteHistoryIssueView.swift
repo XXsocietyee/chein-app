@@ -19,7 +19,7 @@ struct ProfileInviteHistoryIssueView: View {
                   systemImage: kind == .signIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
         } description: {
             if let detail = kind.detailKey { Text(LocalizedStringKey(detail)) }
-        } actions: {
+        } actions: { CYStateActions {
             if let action {
                 Button(action: action) {
                     Text(LocalizedStringKey(kind == .signIn ? "auth.signIn" : "action.retry"))
@@ -27,7 +27,7 @@ struct ProfileInviteHistoryIssueView: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("profile.inviteHistory.issue.action")
             }
-        }
+        } }
         .accessibilityIdentifier("profile.inviteHistory.issue")
     }
     private func inline(_ kind: ProfileInviteHistoryIssueKind) -> some View {
@@ -35,7 +35,7 @@ struct ProfileInviteHistoryIssueView: View {
             Label {
                 Text(LocalizedStringKey(kind.titleKey))
             } icon: {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText)
             }
             if let detail = kind.detailKey { Text(LocalizedStringKey(detail)).font(.subheadline).foregroundStyle(.secondary) }
             if kind.canRetry, let retry {
@@ -64,6 +64,7 @@ extension EnvironmentValues {
 struct ProfileInviteLatestEarnCard: View {
     let member: SocialInvitedMember
     let reward: SocialInviteReward
+    @Environment(\.locale) private var locale
     var body: some View {
         HStack(alignment: .center) {
             CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .lg)
@@ -74,11 +75,12 @@ struct ProfileInviteLatestEarnCard: View {
                     if let nickname = member.nickname, !nickname.isEmpty { Text(verbatim: nickname + " · ") }
                     Text("social.invites.earned")
                 }
-                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if let time = reward.createdAt, !time.isEmpty {
-                Text(verbatim: WalletPointsShortTime.text(time)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: WalletPointsShortTime.text(time, locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)

@@ -70,8 +70,8 @@ class CoopCenterContract(unittest.TestCase):
             'terms.perkAmount': '权益核销 · 权益不低于 ¥%@', 'terms.revshareAmount': '分润计酬 · 人头费上限 ¥%@/人次',
             'terms.traffic': '引流合作 · 无结算', 'terms.trafficShort': '引流合作', 'deadline.open': '招商截止 %@',
             'deadline.closed': '已截止', 'detail': '看详情', 'plaza.scope': '共 %1$lld 个开放商机 · 当前列出前 %2$lld 个',
-            'plaza.refreshing': '正在刷新开放承接路线…', 'plaza.empty': '还没有开放的路线', 'plaza.error.title': '路线没有加载出来',
-            'official.refreshing': '正在刷新官方活动…', 'official.empty': '还没有官方活动', 'official.error.title': '官方活动没有加载出来',
+            'plaza.refreshing': '正在刷新开放承接路线…', 'plaza.empty': '还没有开放的路线', 'plaza.error.title': '路线加载失败',
+            'official.refreshing': '正在刷新官方活动…', 'official.empty': '还没有官方活动', 'official.error.title': '官方活动加载失败',
             'official.cityAll': '全城', 'official.gap': '信息不全', 'official.gapFallback': '关键承接方缺失，待补位',
             'official.open': '查看活动', 'refresh': '刷新合作机会', 'retry': '重新加载', 'meta.stations': '%@ 站',
         }

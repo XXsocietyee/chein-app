@@ -142,15 +142,18 @@ struct NPCChatDataPresentation: Identifiable {
                 }
                 if coordinator.phase == .loading {
                     Section {
-                        CYSkeleton()
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("npcData.loading"))
+                        // MP npc-chat wxml:24 visible 正在读取你账号下的全部 AI 对话… (aria-role status).
+                        CYSkeleton(variant: .conversation, label: "npcData.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("npcData.loading")
                     }
                 }
                 if let value = coordinator.data {
                     Section {
-                        CYListRow("npcData.retentionDays", trailing: .value(value.retentionDays.map { String($0) } ?? "—")) {
-                            CYRowIcon(systemImage: "calendar")
+                        if let days = value.retentionDays {
+                            CYListRow("npcData.retentionDays", trailing: .value(String(days))) {
+                                CYRowIcon(systemImage: "calendar")
+                            }
                         }
                         if let policy = value.retentionPolicy, !policy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(verbatim: policy)
@@ -168,7 +171,8 @@ struct NPCChatDataPresentation: Identifiable {
                             CYRowIcon(systemImage: "text.bubble")
                         }
                     } header: {
-                        CYSectionHeader("npcData.policy")
+                        Text("npcData.policy")
+                            .accessibilityAddTraits(.isHeader)
                     }
                     .textCase(nil)
                     .accessibilityIdentifier("npcData.policy")
@@ -186,30 +190,28 @@ struct NPCChatDataPresentation: Identifiable {
                             }.accessibilityIdentifier("npcData.record." + record.id)
                         }
                     } header: {
-                        CYSectionHeader("npcData.records")
+                        Text("npcData.records")
+                            .accessibilityAddTraits(.isHeader)
                     }
                     .textCase(nil)
                 }
                 if let failure = coordinator.failure {
                     if errorOwnsRetry {
+                        // MP npc-chat wxml:25 cy-inline-error 导出没有完成 · sub exportError · 重试 (onExportData).
                         Section {
-                            CYErrorState(LocalizedStringKey(failure.messageKey), retryTitle: "npcData.reload") {
+                            CYEmptyState(systemImage: "exclamationmark.triangle", "npcData.failure.title",
+                                         detail: LocalizedStringKey(failure.messageKey),
+                                         actionTitle: "action.retry", actionIdentifier: "npcData.reload",
+                                         kind: .failure) {
                                 query = ""; model.requestLoad()
                             }
-                            .accessibilityIdentifier("npcData.reload")
                         }
                         .accessibilityIdentifier("npcData.failure")
                     } else {
                         Section {
-                            Label {
-                                Text(LocalizedStringKey(failure.messageKey))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            } icon: {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                            }
-                            .cyText(.body)
-                            .foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("npcData.failure")
+                            CYEmptyState(systemImage: "exclamationmark.triangle", "npcData.failure.title",
+                                         detail: LocalizedStringKey(failure.messageKey),
+                                         messageIdentifier: "npcData.failure", kind: .failure)
                         }
                     }
                 }
@@ -229,7 +231,7 @@ struct NPCChatDataPresentation: Identifiable {
             .cyHeroScreen()
             .searchable(text: $query, prompt: "npcData.search")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("action.done") { model.disappear(); query = ""; dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.disappear(); query = ""; dismiss() } }
                 ToolbarItem(placement: .primaryAction) { NPCChatDataExportButton(data: coordinator.data) }
             }
             .cySheet(isPresented: Binding(
@@ -282,14 +284,8 @@ struct NPCChatDataPresentation: Identifiable {
                 .fixedSize(horizontal: false, vertical: true)
             switch coordinator.deletion {
             case .deleting:
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    CYSkeleton()
-                    Text("npcLogDelete.deleting", tableName: "NPCChatLogDeletion")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
+                ProgressView { Text("npcLogDelete.deleting", tableName: "NPCChatLogDeletion") }
+                    .frame(maxWidth: .infinity)
             case .deleted(let count):
                 CYListRow(verbatim: npcDelete("npcLogDelete.deletedCount"), trailing: .value(String(count))) {
                     CYRowIcon(systemImage: "trash")
@@ -330,8 +326,6 @@ struct NPCChatDataPresentation: Identifiable {
             }
         } header: {
             Text("npcLogDelete.title", tableName: "NPCChatLogDeletion")
-                .cyText(.sectionTitle)
-                .foregroundStyle(CYColor.textPrimary)
                 .textCase(nil)
         }
     }
@@ -407,8 +401,6 @@ private struct NPCChatSectionTitle: View {
     init(_ key: LocalizedStringKey) { self.key = key }
     var body: some View {
         Text(key)
-            .cyText(.sectionTitle)
-            .foregroundStyle(CYColor.textPrimary)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)
     }

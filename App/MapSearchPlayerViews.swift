@@ -31,38 +31,8 @@ import SwiftUI
     }
 }
 
-/// Map weather ambience. Rain/snow/fog draws a light overlay; clear, reduced motion, or any failure draws nothing.
-/// Cached per 20-cells-per-degree cell for ten minutes, like `weather-core.js`.
-@MainActor final class MapWeatherModel: ObservableObject {
-    @Published private(set) var weather: MapSearchPlayerService.Weather?
-    private var cache: [String: (at: Date, weather: MapSearchPlayerService.Weather?)] = [:]
-    static let ttl: TimeInterval = 600
-
-    func refresh(latitude: Double, longitude: Double, client: PlayerCapabilityClient, now: Date = Date()) async {
-        guard let cell = MapSearchPlayerService.cell(latitude: latitude, longitude: longitude) else { weather = nil; return }
-        let key = "\(cell.0):\(cell.1)"
-        if let hit = cache[key], now.timeIntervalSince(hit.at) < Self.ttl { weather = hit.weather; return }
-        let value = await MapSearchPlayerService(client: client).weather(latitude: latitude, longitude: longitude)
-        cache[key] = (now, value)
-        if cache.count > 64, let oldest = cache.min(by: { $0.value.at < $1.value.at })?.key { cache[oldest] = nil }
-        weather = value
-    }
-}
-
-struct MapWeatherOverlay: View {
-    let weather: MapSearchPlayerService.Weather?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if let weather, !reduceMotion {
-            Rectangle()
-                .fill(CYColor.textInverse.opacity(weather.kind == "fog" ? 0.18 * weather.intensity : 0.08 * weather.intensity))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .ignoresSafeArea()
-        }
-    }
-}
+// Map weather ambience moved to `App/NativeR2/MapHome/MapWeatherLayer.swift` (fix/1128c-ai-weather: particles,
+// chip, WeatherKit and the `WeatherContext` hand-off).
 
 /// `open-address.js`: open a text-only address in Maps after `api/map/geocode`; 「暂时无法定位」 on failure.
 struct GeocodedAddressButton: View {
@@ -71,6 +41,7 @@ struct GeocodedAddressButton: View {
     let city: String
     let client: PlayerCapabilityClient
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     @State private var missed = false
     @State private var busy = false
 
@@ -85,7 +56,7 @@ struct GeocodedAddressButton: View {
                 busy = false
             }
         } label: {
-            Label { Text(verbatim: missed ? "暂时无法定位" : address) } icon: { Image(systemName: "mappin.and.ellipse") }
+            Label { Text(verbatim: missed ? PlayerCapabilityCopy.text("暂时无法定位", "Can't find this place right now", locale) : address) } icon: { Image(systemName: "mappin.and.ellipse") }
         }
         .disabled(busy || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .accessibilityIdentifier("map.geocode.open")
@@ -106,26 +77,64 @@ struct UnifiedSearchResultsView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var unavailable = false
+    @State private var loaded = false
 
     private var types: [String] { includePosts ? ["topic", "activity", "post"] : ["topic", "activity"] }
 
     var body: some View {
         List {
+            // k60-states #452: first load = redacted rows, zero results = the system search empty state,
+            // failure = the shared section failure with 重试 (MP search2/result states).
+            if loading && items.isEmpty && error == nil && !unavailable {
+                CYSkeleton(variant: .row, label: "searchMap.loading")
+                    .listRowBackground(Color.clear)
+            }
             ForEach(items) { item in
                 Button { open(item) } label: {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text(verbatim: item.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                        Text(verbatim: (MapSearchPlayerService.typeLabels[item.type] ?? item.type) + " · " + item.detail)
+                        Text("searchMap.unified.row \(typeLabel(item.type)) \(detailText(item))")
                             .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("search.unified.\(item.id)")
             }
-            if hasMore { Button(PlayerCapabilityCopy.text("加载更多", "Load more", locale)) { Task { await load(page + 1) } }.disabled(loading) }
-            if let error { Text(verbatim: error).foregroundStyle(CYColor.textSecondary) }
-            if unavailable { Text(verbatim: "内容搜索暂未开放，可稍后重试").foregroundStyle(CYColor.textSecondary) }
+            if hasMore && error == nil {
+                CYLoadMoreRow("context.picker.more", isLoading: loading) { Task { await load(page + 1) } }
+                    .accessibilityIdentifier("search.unified.more")
+            }
+            if let error {
+                CYSectionFailure {
+                    Text(verbatim: error)
+                } actions: {
+                    Button("action.retry") { Task { await load(max(page, 0) + 1) } }
+                        .accessibilityIdentifier("search.unified.retry")
+                }
+                .accessibilityIdentifier("search.unified.failed")
+            }
+            if unavailable { Text(verbatim: PlayerCapabilityCopy.text("内容搜索暂未开放，可稍后重试", "Content search isn't open yet. Try again later.", locale)).foregroundStyle(CYColor.textSecondary) }
         }
-        .task(id: keyword + "|" + cityCode) { items = []; page = 0; await load(1) }
+        .overlay {
+            if loaded && items.isEmpty && error == nil && !unavailable {
+                ContentUnavailableView.search(text: keyword)
+                    .accessibilityIdentifier("search.unified.empty")
+            }
+        }
+        .task(id: keyword + "|" + cityCode) { items = []; page = 0; loaded = false; await load(1) }
+    }
+
+    private func typeLabel(_ type: String) -> String {
+        switch type {
+        case "topic": return appLocalized("searchMap.unified.type.topic", locale: locale)
+        case "activity": return appLocalized("searchMap.unified.type.activity", locale: locale)
+        case "post": return appLocalized("searchMap.unified.type.post", locale: locale)
+        default: return type
+        }
+    }
+
+    private func detailText(_ item: MapSearchPlayerService.SearchItem) -> String {
+        guard let key = item.fallbackKey else { return item.detail }
+        return appLocalized(String.LocalizationValue(key), locale: locale)
     }
 
     private func load(_ next: Int) async {
@@ -139,10 +148,11 @@ struct UnifiedSearchResultsView: View {
         } catch PlayerCapabilityFailure.rejected(let code, _) where code == 503 || code == 404 {
             unavailable = true; hasMore = false
         } catch PlayerCapabilityFailure.rejected(let code, _) where code == 403 {
-            items = []; self.error = "当前账号无法读取这些内容"
+            items = []; self.error = PlayerCapabilityCopy.text("当前账号无法读取这些内容", "This account can't view these results", locale)
         } catch {
-            self.error = "内容搜索未完成，重试本页"
+            self.error = PlayerCapabilityCopy.text("内容搜索未完成，重试本页", "Search didn't finish. Try this page again.", locale)
         }
+        loaded = true
         loading = false
     }
 }

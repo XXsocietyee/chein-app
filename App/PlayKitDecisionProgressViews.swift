@@ -39,7 +39,7 @@ extension PlayKitScreen {
         HStack {
             ForEach(Array(values.enumerated()), id: \.offset) { _, value in
                 if !d20 && (1...6).contains(value) { Image(systemName: "die.face.\(value).fill").resizable().scaledToFit().frame(width: 72, height: 72).accessibilityLabel(Text(verbatim: String(value))) }
-                else { Text(verbatim: String(value)).cyText(.dataXL).padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16)) }
+                else { Text(verbatim: String(value)).cyText(.dataXL).padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
             }
         }.frame(maxWidth: .infinity)
         if values.isEmpty {
@@ -87,7 +87,7 @@ extension PlayKitScreen {
                 else { Text(verbatim: "\(index + 1)").cyText(.meta) }
                 if let label = card["label"].text { Text(verbatim: label).cyText(.sheetTitle) }
                 if let content = card["content"].text { Text(verbatim: content) }
-            }.padding().frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
+            }.padding().frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.hero))
         }
         if count == 0, drawn.isEmpty {
             ContentUnavailableView("playkit.unavailable", systemImage: "rectangle.stack")
@@ -121,6 +121,7 @@ extension PlayKitScreen {
                         .accessibilityLabel(Text("playkit.walk.progress"))
                     Text(verbatim: "\(steps.formatted()) / \(goal.formatted()) · \(min(100, steps * 100 / goal))%")
                         .cyText(.caption).monospacedDigit()
+                        .accessibilityLabel(Text("a11y.value.ofTotal \(steps) \(goal)") + Text(verbatim: ", \(min(100, steps * 100 / goal))%"))
                 } else {
                     Text(verbatim: steps.formatted()).cyText(.display).monospacedDigit()
                 }
@@ -129,9 +130,10 @@ extension PlayKitScreen {
             .frame(maxWidth: .infinity).padding(CYSpacing.lg)
             .overlay(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).strokeBorder(CYNight.lantern.opacity(0.35)))
             HStack(spacing: CYSpacing.sm) {
-                walkTile("playkit.walk.goal", goal.map { $0.formatted() } ?? "—")
+                // MP `wk__stats`: 目标 · 已走, and 少排 only `wx:if="{{co2 > 0}}"`; an unread value hides its tile instead of "—".
+                if let goal { walkTile("playkit.walk.goal", goal.formatted()) }
                 walkTile("playkit.walk.walked", steps.formatted())
-                walkTile("playkit.walk.co2", raw["co2Kg"].double.map { String(format: "%.2f kg", $0) } ?? "—")
+                if let co2 = raw["co2Kg"].double, co2 > 0 { walkTile("playkit.walk.co2", String(format: "%.2f kg", co2)) }
             }
         } else {
             Text("playkit.walk.noReading")
@@ -146,9 +148,10 @@ extension PlayKitScreen {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(title).cyText(.caption).foregroundStyle(.secondary)
             Text(verbatim: value).cyText(.numericBody).monospacedDigit()
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(CYSpacing.md)
-        .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYNight.ink2))
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }
     @ViewBuilder var bingoBoard: some View {
@@ -160,19 +163,22 @@ extension PlayKitScreen {
                 .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(CYNight.tilePink))
                 .accessibilityIdentifier("playkit.bingo.lineBanner")
         }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 3), spacing: 12) {
+        // Three columns as in the mini-program; at accessibility sizes one column, so cell titles
+        // are not broken letter by letter. Cell numbers keep the board order.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 12) {
             ForEach(0..<9, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(verbatim: String(index + 1)).cyText(.meta)
                         Spacer()
                         Image(systemName: board.filled.contains(index) ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
                     }
                     Text(verbatim: board.title(at: index)).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: board.instruction(at: index)).cyText(.meta).fixedSize(horizontal: false, vertical: true)
                     if board.linePositions.contains(index) { Text("playkit.bingo.inLine").cyText(.meta) }
                 }.padding(10).frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
-                    .background(board.filled.contains(index) ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(board.filled.contains(index) ? CYColor.brand.opacity(0.15) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: CYRadius.card))
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(Text(board.filled.contains(index) ? "playkit.bingo.filled" : "playkit.bingo.empty"))
             }
@@ -186,48 +192,62 @@ extension PlayKitScreen {
 }
 
 /// The thermal "today's city sign" ticket: header with date, departure address and serial,
-/// signer and time left, then the line left for you. Missing fields read as an em dash.
+/// signer and time left, then the line left for you. Missing fields follow the MP (hidden or MP fallback).
 @MainActor struct PlayKitDailySignTicket: View {
     let segment: PlayWireValue
     @State private var lineRevealed = false
     @Environment(\.locale) private var locale
-    private func value(_ key: String) -> String {
+    /// MP `playkit-dailysign/index.wxml`: an unsent field is left out (address, 签号 column) or uses the MP
+    /// fallback (留签人 这一站的发起人, 留于 这一站开场); nothing prints "—" as data.
+    private func value(_ key: String) -> String? {
         let text = (segment[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "—" : text
+        return text.isEmpty ? nil : text
     }
     private var divider: some View {
         Rectangle().fill(.clear).frame(height: 1)
-            .overlay(Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(CYNight.glassEdgeTop))
+            .overlay(Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(.separator))
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             HStack {
                 Text("playkit.daily.ticketTitle").cyText(.cardTitle)
                 Spacer()
-                Text(verbatim: value("dateLabel")).cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                if let date = value("dateLabel") {
+                    Text(verbatim: date).cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             divider
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.departure").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("address")).cyText(.bodyMedium)
+                    if let address = value("address") { Text(verbatim: address).cyText(.bodyMedium) }
                 }
                 Spacer(minLength: CYSpacing.md)
-                VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                    Text("playkit.daily.serial").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("serialLabel")).cyText(.dataXL).monospacedDigit()
-                    Text("playkit.daily.serialHint").cyText(.caption).foregroundStyle(.secondary)
+                if let serial = value("serialLabel") {
+                    VStack(alignment: .trailing, spacing: CYSpacing.xs) {
+                        Text("playkit.daily.serial").cyText(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: serial).cyText(.dataXL).monospacedDigit()
+                        Text("playkit.daily.serialHint").cyText(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             divider
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.signer").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("signer")).cyText(.bodyMedium)
+                    if let signer = value("signer") {
+                        Text(verbatim: signer).cyText(.bodyMedium)
+                    } else {
+                        Text("playkit.daily.signerDefault").cyText(.bodyMedium)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.leftAt").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("leftAt")).cyText(.bodyMedium).monospacedDigit()
+                    if let leftAt = value("leftAt") {
+                        Text(verbatim: leftAt).cyText(.bodyMedium).monospacedDigit()
+                    } else {
+                        Text("playkit.daily.leftAtDefault").cyText(.bodyMedium)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             divider
@@ -235,19 +255,19 @@ extension PlayKitScreen {
             let lines = (segment["lines"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
             CYScratchCard(
                 coverLabel: appLocalized("playkit.daily.lineForYou", locale: locale),
-                threshold: 0.45,
+                coverColor: CYChanceKitPalette.slipCover,  // MP dailysign `cy-scratch cover-color` (slipCover)
+                threshold: 0.55,
                 revealed: lineRevealed || lines.isEmpty,
                 onReveal: { _ in lineRevealed = true }
             ) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    if lines.isEmpty { Text(verbatim: "—") }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(verbatim: line).cyText(.bodyMedium) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(CYSpacing.lg)
-        .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYNight.ink2))
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityIdentifier("playkit.dailySign.ticket")
     }
     private struct Line: Shape {

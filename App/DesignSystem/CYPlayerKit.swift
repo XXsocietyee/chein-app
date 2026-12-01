@@ -53,6 +53,14 @@ enum CYUnknownValue {
     }
 }
 
+// MARK: - Level text
+
+/// One level string everywhere (ADA audit §3 "Role / level"): the MP writes `Lv.{{level}}`
+/// (cy/profile wxml:69, talent list, square post meta) in both languages, so the app does too.
+enum CYLevelText {
+    static func text(_ level: Int) -> String { "Lv.\(level)" }
+}
+
 // MARK: - Status tag (Player/Status Tag, PL-14)
 
 /// The player status states, plus `failed` for the club and merchant kits (未通过 / failed, red).
@@ -133,36 +141,43 @@ struct CYStatusTag: View {
 /// Content scrolls under the system bar and the large title collapses on scroll (system motion). The page's own actions
 /// stay in the trailing toolbar, after the 消息 entry, which sits in the same place on every root.
 extension View {
-    func cyRootHeader(_ tab: RootTab) -> some View {
-        modifier(CYRootHeaderModifier(tab: tab))
+    /// `titleKey` overrides the tab's own title where the MP page title differs from its tab label
+    /// (俱乐部 tab → page 发现, MP talent/list wxml:19).
+    func cyRootHeader(_ tab: RootTab, titleKey: String? = nil) -> some View {
+        modifier(CYRootHeaderModifier(tab: tab, titleKey: titleKey))
     }
 }
 
 private struct CYRootHeaderModifier: ViewModifier {
     let tab: RootTab
+    var titleKey: String? = nil
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
         // Same lookup as `appNavigationTitle`, so the in-app language switch applies to the root titles too.
         content
-            .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: tab.titleKey), locale: locale))
+            .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: titleKey ?? tab.titleKey), locale: locale))
             .navigationBarTitleDisplayMode(.large)
     }
 }
 
-/// Root subtitle line under the large title (首页: "小城，今天去哪"). 13 pt, secondary ink, one line.
+/// Root subtitle line under the large title (首页: "小城，今天去哪"). 13 pt, secondary ink.
+/// Two lines at the default size; three at accessibility sizes so a long English line is not cut off.
 struct CYRootSubtitle: View {
     private let text: Text
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(_ key: LocalizedStringKey, tableName: String? = nil) { text = Text(key, tableName: tableName) }
     init(verbatim: String) { text = Text(verbatim: verbatim) }
 
     var body: some View {
+        let ax = typeSize.isAccessibilitySize
         text
             .cyText(.bodyCompact)
             .foregroundStyle(palette.textSecondary)
-            .lineLimit(2)
+            .lineLimit(ax ? 3 : 2)
+            .fixedSize(horizontal: false, vertical: ax)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -867,7 +882,7 @@ struct CYLevelUpMoment: View {
                 .offset(y: shown || reduceMotion ? 0 : 40)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
-            Text(verbatim: "Lv\(level)")
+            Text(verbatim: CYLevelText.text(level))
                 .cyText(.dataXL)
                 .foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(level)))

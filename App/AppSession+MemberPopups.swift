@@ -46,6 +46,13 @@ extension AppSession {
             .readPresence(token: token, sessionID: sessionID)
     }
 
+    /// ROAM-r11-5: mid-session presence switch for the live roam tools sheet. Nil = not confirmed.
+    func setRoamPresenceVisibility(sessionID: Int?, visible: Bool) async -> Bool? {
+        guard isConfigured, isSignedIn, let config = regionalConfiguration?.apiConfiguration else { return nil }
+        return await RoamPresenceVisibilityService(configuration: config, transport: compositionTransport)
+            .setPresence(token: token, sessionID: sessionID, visible: visible, consentAccepted: visible)
+    }
+
     /// Turns off approximate nearby roam presence via `POST /api/roam/presence-visibility` (`visible=false`).
     func disableRoamPresenceVisibility() async -> RoamPresenceDisableOutcome {
         guard isConfigured, isSignedIn,
@@ -110,6 +117,8 @@ extension AppSession {
             default: return nil
             }
         }
+        // K12: 发送邀约 on a public store page is a coop entry. Release does not offer the loader.
+        if PlayerLaunch.merchantCenterEnabled {
         actions.loadCoopInviteTopics = { [weak self] in
             guard let self,
                   let config = self.regionalConfiguration?.apiConfiguration,
@@ -137,6 +146,7 @@ extension AppSession {
                 enabled: { [weak self] in self?.isSignedIn == true }
             )
             return (try? await editor.inviteChapters(topicID: Int64(topicID))) ?? []
+        }
         }
         return actions
     }

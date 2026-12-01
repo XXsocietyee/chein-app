@@ -42,6 +42,18 @@ final class MPGapG1Tests: XCTestCase {
         XCTAssertEqual(preview.cards[0].footCopy.key, "topic.template.preview.hoursMinutes")
     }
 
+    /// parity/g1-template: MP topic-preview `fmtSec` hides a zero duration; a missing productType is the multi-game checklist.
+    func testTopicTemplatePreviewMultiGameChecksAndNoZeroMinutes() throws {
+        let json = #"{"name":"周末","chapters":[{"name":"上午 出发"},{"name":"下午 收尾"}],"games":[{"title":"甲"},{"title":"乙"}]}"#
+        let wire = try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8))
+        let preview = TopicTemplatePreviewData.fromWire(wire, templateID: 7)
+        XCTAssertEqual(preview.checks, ["上午 / 下午", "2 个小玩法"])
+        XCTAssertEqual(preview.checkCopies.first?.arguments, ["上午 / 下午"])
+        XCTAssertEqual(preview.cards[0].footText, "")
+        XCTAssertEqual(preview.cards[0].footCopy.key, "")
+        XCTAssertEqual(preview.cards[1].footCopy.key, "")
+    }
+
     func testObjectCardRenameValidatorClampsTo64() {
         let long = String(repeating: "城", count: 80)
         let clamped = ObjectCardRenameValidator.clamped(long)
@@ -133,5 +145,20 @@ final class MPGapG1Tests: XCTestCase {
         XCTAssertTrue(PlayReducedMotionPreference.isEnabled(in: defaults))
         PlayReducedMotionPreference.set(false, in: defaults)
         XCTAssertFalse(PlayReducedMotionPreference.isEnabled(in: defaults))
+    }
+
+    func testOrientSafetyRetryKeepsTheServerSentence() {
+        XCTAssertEqual(
+            PlayerOrientSafetyDecision.decide(code: "500", errorCode: nil, allowed: nil, serverMessage: "现在不能开始"),
+            .retry("现在不能开始")
+        )
+        XCTAssertEqual(
+            PlayerOrientSafetyDecision.decide(code: "500", errorCode: nil, allowed: nil, serverMessage: "  "),
+            .retry(PlayerOrientSafetyDecision.retryLine)
+        )
+        XCTAssertEqual(
+            PlayerOrientSafetyDecision.decide(code: "409", errorCode: "ORIENT_DISABLED", allowed: nil, serverMessage: "关闭"),
+            .proceed
+        )
     }
 }

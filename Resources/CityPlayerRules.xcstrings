@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published public rules"
+            "value": "City rules"
           }
         },
         "zh-Hans": {
@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read published rules and participation requirements"
+            "value": "Rules and how to take part"
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the complete published rule text and the public policies from this exact frozen version. Viewing them does not join a team, accept an offer or authorize any game action."
+            "value": "The full rules and policies for this version of the city game. Reading them doesn't join a team, accept an offer or start any game action."
           }
         },
         "zh-Hans": {
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前规则…"
+            "value": "正在加载当前规则…"
           }
         }
       }
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh this version"
+            "value": "Refresh rules"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to selected board"
+            "value": "Back to the board"
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exact published version"
+            "value": "Rules version"
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your current participation facts"
+            "value": "Your status"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team confirmation is not permission to act. Each action still requires its own current rules, evidence, budget and explicit confirmation."
+            "value": "A confirmed team can't act automatically. Each action still checks its own rules, proof and budget, and asks you to confirm."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Private budgets, permission matrices, source references, hidden targets, answer keys and verification settings are not disclosed here. This is not a personal quote. Monetary amounts are shown in their published minor currency units."
+            "value": "Private budgets, permissions, hidden targets, answers and check settings aren't shown here. This isn't a personal quote. Amounts are shown in the smallest currency unit (for example, cents)."
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published rules are unavailable. No cached rule text or eligibility is being used. Return to the board and try again."
+            "value": "Rules aren't available right now. Saved rules and status aren't used. Go back to the board and try again."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The board, release or your participation has changed. Return to refresh and explicitly select the current board if needed."
+            "value": "The board, the rules or your team status changed. Go back to refresh, and pick the current board again if asked."
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is no current published board. Return to the board selector."
+            "value": "There's no live board right now. Go back and choose a board."
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access to these rules has been withdrawn. Previous content has been cleared."
+            "value": "You no longer have access to these rules. What was shown has been cleared."
           }
         },
         "zh-Hans": {
@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This optional policy is not configured in this frozen version. No default is assumed."
+            "value": "This version doesn't set this optional policy. No default is assumed."
           }
         },
         "zh-Hans": {
@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This version does not publish an effective start/end interval. Being readable now does not establish permanent validity."
+            "value": "This version has no published start and end dates. Being able to read it now doesn't mean it stays in effect."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current schema stores internal settlement budgets, not public player settlement terms. This does not establish an available settlement service."
+            "value": "Settlement is only tracked internally for now. There are no public payout terms, and payouts aren't offered yet."
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the existing task or map entry for currently permitted details. This rules page does not reveal hidden content or grant access to a location."
+            "value": "Open the task or the map for the details you can see now. This page doesn't reveal hidden content or give access to a place."
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No published participation policy is configured for this board."
+            "value": "This board has no published rules for taking part."
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your retained participation belongs to a different release. It cannot authorize participation under these rules."
+            "value": "Your saved team belongs to an earlier version of the rules, so it can't be used under these rules."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No participation record exists for you in this published round. Reading this page will not create one."
+            "value": "You aren't taking part in this round. Reading this page won't sign you up."
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are currently absent from the original participation unit. The published reentry policy still applies."
+            "value": "You've left your team. The rules for rejoining still apply."
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The roster is locked, but your personal confirmation is still required."
+            "value": "The team is locked. You still need to confirm."
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your personal confirmation is recorded, but the team is not currently ready."
+            "value": "You've confirmed, but your team isn't ready yet."
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your membership and the current team session are confirmed. This is not a gameplay authorization."
+            "value": "You and your team are confirmed for this round. Each game action still needs its own confirmation."
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published rule text"
+            "value": "Rules"
           }
         },
         "zh-Hans": {
@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published dice configuration"
+            "value": "Dice"
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published acquisition cost"
+            "value": "Cost to claim"
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published service fee"
+            "value": "Service fee"
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Participation and team policy"
+            "value": "Teams and taking part"
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action budget policy"
+            "value": "Actions per round"
           }
         },
         "zh-Hans": {
@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acquisition policy"
+            "value": "Claiming places"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published season"
+            "value": "Season"
           }
         },
         "zh-Hans": {
@@ -598,7 +598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement disclosure"
+            "value": "Payouts"
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task detail boundary"
+            "value": "Task details"
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location detail boundary"
+            "value": "Place details"
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rule identifier"
+            "value": "Rules ID"
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published text"
+            "value": "Text"
           }
         },
         "zh-Hans": {
@@ -678,7 +678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Challenge identifier"
+            "value": "Challenge ID"
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dice identifier"
+            "value": "Dice ID"
           }
         },
         "zh-Hans": {
@@ -726,7 +726,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faces, in published order"
+            "value": "Faces, in order"
           }
         },
         "zh-Hans": {
@@ -742,7 +742,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relative weights, matching face order"
+            "value": "Relative weights, in face order"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amount in minor currency units"
+            "value": "Amount in smallest currency unit"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joining policy"
+            "value": "How to join"
           }
         },
         "zh-Hans": {
@@ -886,7 +886,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roster consent policy"
+            "value": "Team confirmation"
           }
         },
         "zh-Hans": {
@@ -902,7 +902,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replacement policy"
+            "value": "Replacing members"
           }
         },
         "zh-Hans": {
@@ -918,7 +918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reentry policy"
+            "value": "Rejoining"
           }
         },
         "zh-Hans": {
@@ -934,7 +934,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Round policy"
+            "value": "Rounds"
           }
         },
         "zh-Hans": {
@@ -966,7 +966,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scope"
+            "value": "Applies to"
           }
         },
         "zh-Hans": {
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published total action units"
+            "value": "Actions in total"
           }
         },
         "zh-Hans": {
@@ -998,7 +998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action units per roll"
+            "value": "Actions per roll"
           }
         },
         "zh-Hans": {
@@ -1014,7 +1014,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action units per acquisition"
+            "value": "Actions per claim"
           }
         },
         "zh-Hans": {
@@ -1030,7 +1030,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refill policy"
+            "value": "Refills"
           }
         },
         "zh-Hans": {
@@ -1046,7 +1046,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Charge timing"
+            "value": "When actions are used"
           }
         },
         "zh-Hans": {
@@ -1062,7 +1062,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supported action"
+            "value": "Allowed actions"
           }
         },
         "zh-Hans": {
@@ -1078,7 +1078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result effect policy"
+            "value": "What a result does"
           }
         },
         "zh-Hans": {
@@ -1094,7 +1094,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accepted evidence type"
+            "value": "Accepted proof"
           }
         },
         "zh-Hans": {
@@ -1110,7 +1110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evidence policy"
+            "value": "Proof rules"
           }
         },
         "zh-Hans": {
@@ -1126,7 +1126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published evidence explanation"
+            "value": "About proof"
           }
         },
         "zh-Hans": {
@@ -1142,7 +1142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Release policy"
+            "value": "Rules version"
           }
         },
         "zh-Hans": {
@@ -1158,7 +1158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maximum holdings per team"
+            "value": "Most places per team"
           }
         },
         "zh-Hans": {
@@ -1174,7 +1174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Term in seconds"
+            "value": "Hold time (seconds)"
           }
         },
         "zh-Hans": {
@@ -1190,7 +1190,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quote validity in seconds"
+            "value": "Quote valid for (seconds)"
           }
         },
         "zh-Hans": {
@@ -1206,7 +1206,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Term expiry policy"
+            "value": "When hold time ends"
           }
         },
         "zh-Hans": {
@@ -1222,7 +1222,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause policy"
+            "value": "Pauses"
           }
         },
         "zh-Hans": {
@@ -1302,7 +1302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen content hash"
+            "value": "Rules fingerprint"
           }
         },
         "zh-Hans": {
@@ -1318,7 +1318,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original team"
+            "value": "Team"
           }
         },
         "zh-Hans": {
@@ -1350,7 +1350,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original session"
+            "value": "Session"
           }
         },
         "zh-Hans": {
@@ -1366,7 +1366,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roster count"
+            "value": "Team size"
           }
         },
         "zh-Hans": {
@@ -1382,7 +1382,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Present members"
+            "value": "Members in the team now"
           }
         },
         "zh-Hans": {
@@ -1414,7 +1414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY participation unit"
+            "value": "City team"
           }
         },
         "zh-Hans": {
@@ -1478,7 +1478,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume the original session"
+            "value": "Pick up the same session"
           }
         },
         "zh-Hans": {
@@ -1494,7 +1494,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the fixed published round"
+            "value": "One fixed round"
           }
         },
         "zh-Hans": {
@@ -1526,7 +1526,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action units"
+            "value": "Actions"
           }
         },
         "zh-Hans": {
@@ -1558,7 +1558,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Minor currency units"
+            "value": "Smallest currency unit"
           }
         },
         "zh-Hans": {
@@ -1590,7 +1590,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When the dice result is committed"
+            "value": "When the dice result is saved"
           }
         },
         "zh-Hans": {
@@ -1606,7 +1606,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When the action effect is committed"
+            "value": "When the action takes effect"
           }
         },
         "zh-Hans": {
@@ -1638,7 +1638,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dice roll and acquisition"
+            "value": "Roll dice and claim places"
           }
         },
         "zh-Hans": {
@@ -1670,7 +1670,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dice records only; acquisition requires explicit confirmation"
+            "value": "Dice rolls are only recorded; claiming a place needs your confirmation"
           }
         },
         "zh-Hans": {
@@ -1686,7 +1686,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The task actor pays personally for the original team, for unowned points only"
+            "value": "The player who did the task pays for their team; unclaimed places only"
           }
         },
         "zh-Hans": {
@@ -1702,7 +1702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current frozen release only"
+            "value": "This version of the rules only"
           }
         },
         "zh-Hans": {
@@ -1718,7 +1718,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant-attested evidence"
+            "value": "Confirmed by the venue"
           }
         },
         "zh-Hans": {
@@ -1734,7 +1734,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original task evidence must remain valid at confirmation"
+            "value": "Your task proof must still be valid when you confirm"
           }
         },
         "zh-Hans": {
@@ -1750,7 +1750,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retain title pending review"
+            "value": "Keep the place while it's reviewed"
           }
         },
         "zh-Hans": {
@@ -1766,7 +1766,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeze the term; review before resuming"
+            "value": "Hold time stops; reviewed before it resumes"
           }
         },
         "zh-Hans": {

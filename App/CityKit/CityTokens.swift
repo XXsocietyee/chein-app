@@ -11,6 +11,10 @@ enum CityTokens {
     /// District band colours `district/1…6` (the dark-mode values of the Figma `District` collection).
     /// Band labels sit on them in near-black ink (`ink-inv`), 5.6–8.6:1.
     static func district(_ index: Int) -> Color { CYCityPalette.district(index) }
+    /// Chip outline: a capsule on one line; a rounded rectangle when accessibility sizes let the text wrap.
+    static func chipShape(_ typeSize: DynamicTypeSize) -> AnyShape {
+        typeSize.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)) : AnyShape(Capsule())
+    }
 
     /// Ink on a district band (`ink-inv`).
     static let bandInk = CYCityPalette.bandInk
@@ -41,7 +45,7 @@ struct CityCopy {
     func callAsFunction(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
     func points(_ value: Int64) -> String { CityMonopolyFormat.points(value, chinese: chinese) }
-    func level(_ level: Int) -> String { "\(CityMonopolyLevel.name(level, chinese: chinese)) Lv\(level)" }
+    func level(_ level: Int) -> String { "\(CityMonopolyLevel.name(level, chinese: chinese)) \(CYLevelText.text(level))" }
     func tier(_ tier: CityMonopolyTier?) -> String? { tier.map { $0.name(chinese: chinese) } }
 
     /// The server's district name (fix/city-gaps-r3, live on TEST). District names are public board metadata, so fogged
@@ -52,10 +56,12 @@ struct CityCopy {
         return chinese ? "街区 \(place.districtIndex)" : "District \(place.districtIndex)"
     }
 
+    /// i18n r1: Chinese keeps `850 m` / `1.2 公里`; other languages follow the locale's road unit (`0.5 mi`).
     func distance(_ metres: Double?) -> String? {
         guard let metres, metres.isFinite else { return nil }
+        guard chinese else { return LocaleDisplay.distance(meters: metres, locale: locale) }
         if metres < 1000 { return "\(Int(metres.rounded())) m" }
-        return String(format: chinese ? "%.1f 公里" : "%.1f km", metres / 1000)
+        return String(format: "%.1f 公里", metres / 1000)
     }
 
     func title(_ place: CityPlace) -> String {
@@ -67,16 +73,13 @@ struct CityCopy {
     func clock(_ date: Date, now: Date = Date()) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        let formatter = DateFormatter()
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "HH:mm"
-        let time = formatter.string(from: date)
+        // i18n r1: Chinese keeps `HH:mm` / `M月d日 HH:mm`; English uses the locale clock (`9:30 PM`, `Nov 27, 2:20 PM`).
+        let time = LocaleDisplay.time(date, locale: locale, timeZone: calendar.timeZone)
         if calendar.isDate(date, inSameDayAs: now) { return self("今天 ", "today ") + time }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
             return self("明天 ", "tomorrow ") + time
         }
-        formatter.dateFormat = chinese ? "M月d日 HH:mm" : "MMM d HH:mm"
-        return formatter.string(from: date)
+        return LocaleDisplay.monthDayTime(date, locale: locale, timeZone: calendar.timeZone)
     }
 }
 
@@ -102,16 +105,17 @@ struct CityStatusTag: View {
     var symbol: String? = nil
     var tone: Tone = .neutral
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
-            Text(verbatim: text).lineLimit(1)
+            Text(verbatim: text).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         }
         .cyText(.caption, weight: .semibold)
         .foregroundStyle(foreground)
         .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(background, in: Capsule())
+        .background(background, in: CityTokens.chipShape(typeSize))
     }
 
     private var foreground: Color {
@@ -137,15 +141,16 @@ struct CityDistrictChip: View {
     let index: Int
     let text: String
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(CityTokens.district(index)).frame(width: 7, height: 7).accessibilityHidden(true)
-            Text(verbatim: text).lineLimit(1)
+            Text(verbatim: text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
         }
         .cyText(.caption, weight: .medium)
         .foregroundStyle(palette.textSecondary)
         .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(palette.bgRaised, in: Capsule())
+        .background(palette.bgRaised, in: CityTokens.chipShape(typeSize))
     }
 }
 

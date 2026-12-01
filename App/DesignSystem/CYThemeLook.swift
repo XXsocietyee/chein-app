@@ -13,14 +13,45 @@ struct CYThemeLook: Equatable, Hashable {
 
     var style: Style
     var palette: Palette = .black
+    /// False when the look names no palette: each chapter then keeps its own atmosphere palette
+    /// (MP play-look.js `_themePalette`, look-tokens.wxss `.look--X .atmosphere--P`).
+    var paletteSet = true
     var neon: Neon = .yellowCyan
+    /// SURVIVAL `params.climate` / `params.volatility` (fix/1128c-ai-weather): the story weather timeline
+    /// (`StoryClimate`) drawn by `PlaySceneWeather`. Nil for the other styles.
+    var climate: String? = nil
+    var volatility: String? = nil
+    /// MP theme-look.js `resolveTransition` (chapter transition) and `storyFont` (story paragraphs).
+    var transition: String = "IRIS"
+    var storyFont: String = "HAND"
 
-    /// Mirrors `theme-look.normalizeLook`: unknown style → nil (legacy), unknown palette/neon → default.
-    init?(style raw: String?, palette: String? = nil, neon: String? = nil) {
-        guard let raw, let style = Style(rawValue: raw.uppercased()) else { return nil }
+    /// Mirrors `theme-look.normalizeLook`: no style → nil (legacy); a present but unknown style → STARDUST
+    /// (theme-look.js:101); unknown palette/neon → default.
+    init?(style raw: String?, palette: String? = nil, neon: String? = nil, climate: String? = nil, volatility: String? = nil,
+          transition: String? = nil, storyFont: String? = nil) {
+        guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let style = Style(rawValue: raw.uppercased()) ?? .stardust
         self.style = style
-        self.palette = palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black
+        if let transition { self.transition = transition }
+        if let storyFont { self.storyFont = storyFont }
+        let given = palette.flatMap { Palette(rawValue: $0.uppercased()) }
+        self.palette = given ?? .black
+        self.paletteSet = given != nil
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
+        if style == .survival { self.climate = climate; self.volatility = volatility }
+    }
+
+    /// The look a chapter paints with: the theme palette when the look sets one, else the chapter's atmosphere.
+    func resolved(chapterPalette raw: String?) -> CYThemeLook {
+        guard !paletteSet else { return self }
+        var next = self
+        next.palette = raw.flatMap { Palette(rawValue: $0) } ?? .black
+        return next
+    }
+
+    /// The author's story weather, or nil when this look has none.
+    var storyClimate: StoryClimate? {
+        StoryClimate(style: style.rawValue, climate: climate, volatility: volatility)
     }
     init(style: Style, palette: Palette = .black, neon: Neon = .yellowCyan) {
         self.style = style; self.palette = palette; self.neon = neon
@@ -56,7 +87,16 @@ struct CYThemeLook: Equatable, Hashable {
         switch style { case .stardust: return .semibold; case .paper: return .black; case .survival: return .bold; case .cyber: return .heavy }
     }
     var titleTracking: CGFloat {
-        switch style { case .stardust: return 0.5; case .paper: return 0.3; case .survival: return 2; case .cyber: return 1.3 }
+        // MP look-tokens.wxss:92: survival titles track .14em.
+        switch style { case .stardust: return 0.5; case .paper: return 0.3; case .survival: return 2.4; case .cyber: return 1.3 }
+    }
+    /// `.lk-btn` letter-spacing at label size: base .04em, survival `--lk-fm` .14em, cyber primary .18em (LT:57-65).
+    func buttonTracking(primary: Bool) -> CGFloat {
+        switch style {
+        case .survival: return 2.1
+        case .cyber: return primary ? 2.7 : 0.6
+        case .stardust, .paper: return 0.6
+        }
     }
     /// Survival and cyber set their buttons in the mono family (`--lk-fm`).
     var buttonDesign: Font.Design {
@@ -64,28 +104,40 @@ struct CYThemeLook: Equatable, Hashable {
     }
     /// Light palettes (white everywhere, paper yellow) flip system controls to light.
     var colorScheme: ColorScheme { colors.bg.relativeLuminance > 0.5 ? .light : .dark }
+    /// MP `utils/map-style.js:33-42` `kindForLook` (base map per look): PAPER → paper, CYBER → 2077, everything else
+    /// (and a topic without a look) → black. The author's own `look.map` / `params.paper == CARD` are not in the native
+    /// look facts, so PAPER always maps to paper.
+    enum MapKind: Equatable { case black, paper, cyber }
+    static func mapKind(for look: CYThemeLook?) -> MapKind {
+        switch look?.style {
+        case .paper?: return .paper
+        case .cyber?: return .cyber
+        default: return .black
+        }
+    }
     /// Stardust is the only look with glass cards (l-icons 2026-11-11).
     var usesGlass: Bool { style == .stardust }
 
+    /// MP pages/play/look-tokens.wxss:18-46 (2026-11-24 owner: 「不用蓝,BLUE 槽改松绿」; paper light palettes higher-contrast mute).
     private static func table(_ style: Style, _ palette: Palette) -> CYThemeLookColors {
         switch (style, palette) {
         case (.stardust, .black): return .init(bg: 0x0A0A0A, ink: 0xF2F2F0, mute: 0x9AA0AA, a: 0xE9E2D0, b: 0x9AA0AA, card: 0x1D1D1C, pop: 0x2A2A2A, ctl: 0x343433, dim: 0xB1B1B0)
-        case (.stardust, .blue): return .init(bg: 0x0E1A33, ink: 0xF5F8FF, mute: 0xA9BBE0, a: 0xCFE0FF, b: 0xA9BBE0, card: 0x202C43, pop: 0x2E3950, ctl: 0x384258, dim: 0xB4BAC6)
+        case (.stardust, .blue): return .init(bg: 0x0E1914, ink: 0xF2F4EF, mute: 0xA6B4AB, a: 0xDCE8D2, b: 0xA6B4AB, card: 0x202B26, pop: 0x2D3732, ctl: 0x37413C, dim: 0xB5C1B9)
         case (.stardust, .red): return .init(bg: 0x2A0E12, ink: 0xFFF4F5, mute: 0xE0AAB1, a: 0xFFB8AC, b: 0xE0AAB1, card: 0x3B2024, pop: 0x482E32, ctl: 0x50373B, dim: 0xC3B4B5)
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
         case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x5B6270, a: 0x111318, b: 0x5B6270, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
         case (.paper, .black): return .init(bg: 0x1D1B18, ink: 0xECE6D8, mute: 0x9A927F, a: 0xD0503C, b: 0x9A927F, card: 0x2E2B27, pop: 0x3A3733, ctl: 0x42403B, dim: 0xB2ADA2)
-        case (.paper, .blue): return .init(bg: 0x1C2A44, ink: 0xEEF0EA, mute: 0xA2ADBF, a: 0xE8C66A, b: 0xA2ADBF, card: 0x2D3A51, pop: 0x39465B, ctl: 0x424E62, dim: 0xB3B9BC)
+        case (.paper, .blue): return .init(bg: 0x1A2620, ink: 0xEEEBDF, mute: 0xA9B3A6, a: 0xE8C66A, b: 0xA9B3A6, card: 0x2B362F, pop: 0x37413A, ctl: 0x404A43, dim: 0xB7BEB1)
         case (.paper, .red): return .init(bg: 0x3A1A17, ink: 0xF4E6DC, mute: 0xC9A596, a: 0xE8C66A, b: 0xC9A596, card: 0x492A27, pop: 0x543733, ctl: 0x5B3F3A, dim: 0xC0ADA5)
-        case (.paper, .yellow): return .init(bg: 0xE6DCC4, ink: 0x2B241A, mute: 0x7D715C, a: 0xA3281D, b: 0x7D715C, card: 0xD7CDB6, pop: 0xCCC2AC, ctl: 0xC4BBA5, dim: 0x5F584A)
-        case (.paper, .white): return .init(bg: 0xF4F1EA, ink: 0x1E1C19, mute: 0x7A756C, a: 0xB0302A, b: 0x7A756C, card: 0xE3E0D9, pop: 0xD6D3CD, ctl: 0xCDCBC4, dim: 0x5A5854)
+        case (.paper, .yellow): return .init(bg: 0xE6DCC4, ink: 0x2B241A, mute: 0x5F5544, a: 0xA3281D, b: 0x5F5544, card: 0xD7CDB6, pop: 0xCCC2AC, ctl: 0xC4BBA5, dim: 0x5F584A)
+        case (.paper, .white): return .init(bg: 0xF4F1EA, ink: 0x1E1C19, mute: 0x66615A, a: 0xB0302A, b: 0x66615A, card: 0xE3E0D9, pop: 0xD6D3CD, ctl: 0xCDCBC4, dim: 0x5A5854)
         case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0x8A9196, a: 0xFF8A3D, b: 0x8A9196, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xA8ABAD)
-        case (.survival, .blue): return .init(bg: 0x0B1626, ink: 0xEAF3FB, mute: 0x8FA6BD, a: 0xFFB35C, b: 0x8FA6BD, card: 0x1D2837, pop: 0x2A3544, ctl: 0x333E4C, dim: 0xACB5BF)
+        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0x95A392, a: 0xFFB35C, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xA6B2A3)
         case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xB08A86, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xB7A6A4)
         case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xCDB38A, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xC3B6A2)
         case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x5D6D7B, a: 0xD4561E, b: 0x5D6D7B, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4E5862)
         case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0x8A8C96, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x343335, dim: 0xADACA8)
-        case (.cyber, .blue): return .init(bg: 0x06101C, ink: 0xE2F1FF, mute: 0x7E93AC, a: 0x2DE2E6, b: 0xFF3B6B, card: 0x18222E, pop: 0x25303C, ctl: 0x2E3945, dim: 0xA4B2BF)
+        case (.cyber, .blue): return .init(bg: 0x06120D, ink: 0xE4F4EA, mute: 0x7FA08E, a: 0x2DE2E6, b: 0xFF3B6B, card: 0x18241F, pop: 0x25312B, ctl: 0x2E3B35, dim: 0x93B1A0)
         case (.cyber, .red): return .init(bg: 0x12060A, ink: 0xFFE8EA, mute: 0xA88088, a: 0xFF2E4C, b: 0x2DE2E6, card: 0x25181C, pop: 0x332629, ctl: 0x3D2F32, dim: 0xBDA9AB)
         case (.cyber, .yellow): return .init(bg: 0x100E04, ink: 0xFFF6CC, mute: 0xA99E6E, a: 0xFCEE0A, b: 0xFF2E4C, card: 0x232114, pop: 0x312E20, ctl: 0x3B3828, dim: 0xBCB594)
         case (.cyber, .white): return .init(bg: 0xE6E7EA, ink: 0x101216, mute: 0x5E636E, a: 0xE0002B, b: 0x008C99, card: 0xD5D6D9, pop: 0xC8C9CC, ctl: 0xBFC1C4, dim: 0x4C4E51)
@@ -101,6 +153,8 @@ struct CYThemeLookColors: Equatable {
         self.b = CYRGB(hex: b); self.card = CYRGB(hex: card); self.pop = CYRGB(hex: pop); self.ctl = CYRGB(hex: ctl); self.dim = CYRGB(hex: dim)
     }
     static let ok = CYRGB(hex: 0x22C55E)
+    /// MP play-help.wxss:113-114: the hint charge orb gold `rgba(229,194,122,…)`.
+    static let hintOrb = CYRGB(hex: 0xE5C27A)
 }
 
 private struct CYThemeLookKey: EnvironmentKey { static let defaultValue: CYThemeLook? = nil }
@@ -148,12 +202,14 @@ private struct CYLookCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         if let look {
             let colors = look.colors
-            let shape = RoundedRectangle(cornerRadius: look.cardRadius, style: .continuous)
+            let shape = CYLookShape(style: look.style, radius: look.cardRadius)
             content
                 .padding(padding)
                 .foregroundStyle(colors.ink.swiftUIColor)
                 // Native r2: no glass, gradient or shadow; the look's own card colour (creator theme content).
                 .background((pop ? colors.pop : colors.card).swiftUIColor, in: shape)
+                // MP look-tokens.wxss:49-50: `.lk-card` / `.lk-pop` 1rpx ink border at 20 %.
+                .overlay(shape.strokeBorder(colors.ink.swiftUIColor.opacity(0.2), lineWidth: 0.5))
         } else {
             content.cyCardSurface(padding: padding)
         }
@@ -170,6 +226,9 @@ private struct CYLookTitleModifier: ViewModifier {
                 .tracking(look.titleTracking)
                 .foregroundStyle((look.style == .cyber ? look.colors.a : look.colors.ink).swiftUIColor)
                 .shadow(color: look.style == .cyber ? look.colors.a.swiftUIColor.opacity(0.4) : .clear, radius: 9)
+                // MP look-tokens.wxss:92: survival titles carry a hard rust offset shadow.
+                .shadow(color: look.style == .survival ? Color(red: 138 / 255, green: 74 / 255, blue: 34 / 255).opacity(0.7) : .clear,
+                        radius: 0, x: 1, y: 0)
         } else {
             content
         }
@@ -187,7 +246,7 @@ struct CYLookButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let colors = look?.colors ?? CYThemeLook.legacyColors
         let radius = look?.buttonRadius ?? CYRadius.pill
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = CYLookShape(style: look?.style, radius: radius)
         let primaryFill = look?.style == .cyber ? colors.a : colors.ink
         let fill: Color = switch kind {
         case .primary: primaryFill.swiftUIColor
@@ -202,8 +261,9 @@ struct CYLookButtonStyle: ButtonStyle {
         }
         configuration.label
             .cyText(.label)
-            .fontDesign(look?.buttonDesign ?? .default)
-            .tracking(look?.style == .survival || look?.style == .cyber ? 1.6 : 0)
+            // MP look-tokens.wxss:65: cyber sets only the primary button in mono; survival keeps mono for all kinds.
+            .fontDesign(look?.style == .cyber && kind != .primary ? .default : (look?.buttonDesign ?? .default))
+            .tracking(look?.buttonTracking(primary: kind == .primary) ?? 0)
             .foregroundStyle(text)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, CYSpacing.xl)
@@ -213,5 +273,38 @@ struct CYLookButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CYMotion.resolve(configuration.isPressed ? CYMotion.press : CYMotion.release, reduceMotion: reduceMotion), value: configuration.isPressed)
             .contentShape(shape)
+    }
+}
+
+/// `--lk-r` corners, or the MP clip-path cuts (look-tokens.wxss:30, :36): survival chips off irregular corners,
+/// cyber cuts two diagonal 12pt corners. Insettable so the hairline border follows the cut.
+struct CYLookShape: InsettableShape {
+    var style: CYThemeLook.Style?
+    var radius: CGFloat
+    var inset: CGFloat = 0
+
+    func path(in full: CGRect) -> Path {
+        let rect = full.insetBy(dx: inset, dy: inset)
+        guard rect.width > 0, rect.height > 0 else { return Path() }
+        let w = rect.width, h = rect.height
+        let corners: [(CGFloat, CGFloat)]
+        switch style {
+        case .survival?:
+            corners = [(0, 3), (7, 0), (w - 16, 0), (w, 6), (w, h - 9), (w - 6, h), (11, h), (0, h - 4)]
+        case .cyber?:
+            corners = [(0, 0), (w - 12, 0), (w, 12), (w, h), (12, h), (0, h - 12)]
+        default:
+            return RoundedRectangle(cornerRadius: max(0, radius - inset), style: .continuous).path(in: rect)
+        }
+        var path = Path()
+        path.addLines(corners.map { CGPoint(x: rect.minX + $0.0, y: rect.minY + $0.1) })
+        path.closeSubpath()
+        return path
+    }
+
+    func inset(by amount: CGFloat) -> CYLookShape {
+        var next = self
+        next.inset += amount
+        return next
     }
 }

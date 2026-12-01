@@ -48,13 +48,14 @@ class Pkg19LoginDeletionChain(unittest.TestCase):
 
     def test_cn_only_auth_service_and_apple_hard_off(self):
         session = src('App/AppSession.swift')
-        self.assertIn('authChannelService=regional.canUseDomesticChinaPhone ? AuthChannelService(', session)
+        # Owner 11-28 04:30: US +1 phone shares the service, still behind a verified regional capability.
+        self.assertIn('authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(', session)
         coordinator = block(session, 'lazy var authChannels=AuthChannelCoordinator(', 700)
         self.assertNotIn('appleConfigurationVerified', coordinator)
         core = src('Core/AuthChannelCoordinator.swift')
         self.assertIn('appleConfigurationVerified: Bool = false', core)
         self.assertIn('guard appleConfigurationVerified else { reject(.appleNotConfigured); return nil }', core)
-        self.assertIn('domesticPhoneVisible: session.supportsDomesticPhoneInput', src('App/LoginView.swift'))
+        self.assertIn('domesticPhoneVisible: session.supportsPhoneSignIn', src('App/LoginView.swift'))
         self.assertIn('var supportsDomesticPhoneInput:Bool { operationalMarket == .china }', session)
         for path in ['App', 'Core']:
             for file in (ROOT / path).glob('*.swift'):
@@ -87,7 +88,10 @@ class Pkg19LoginDeletionChain(unittest.TestCase):
 
     def test_apply_requires_confirmation_sms_and_invalidates_only_matching_session(self):
         coordinator = src('Core/AccountComplianceCoordinator.swift')
-        self.assertIn('guard explicitlyConfirmed, noticeAccepted, state.smsSent, state.step == .review, let code = reviewCode else { return }',
+        # P0-6 (fix-1128-apple-delete): the proof is an SMS code after a send OR a fresh Sign in with Apple proof.
+        self.assertIn('guard explicitlyConfirmed, noticeAccepted, state.step == .review, hasReviewProof else { return }',
+                      coordinator)
+        self.assertIn('private var hasReviewProof: Bool { reviewAppleProof != nil || (state.smsSent && reviewCode != nil) }',
                       coordinator)
         self.assertIn('await self.invalidateSession(session)', coordinator)
         views = src('App/AccountComplianceViews.swift')

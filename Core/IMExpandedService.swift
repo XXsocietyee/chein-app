@@ -58,9 +58,10 @@ public struct IMExpandedService {
         case .read(let id):
             guard id > 0 else { throw APIError.invalidRequest }; path = "read"; fields = ["conversation_id": String(id)]
         case .readCursor(let id, let last, let requestID):
-            guard id > 0, last >= 0, MessageContainerOriginalAck.isRequestID(requestID) else { throw APIError.invalidRequest }
+            // MP chat markRead sends `read_to` (index.js:865-866); `api/im/read` ignores `last_message_id`.
+            guard id > 0, last >= 0, (try? OrdinaryIMReadRequest(requestID: requestID, readTo: Int64(last))) != nil else { throw APIError.invalidRequest }
             path = "read"
-            fields = ["conversation_id": String(id), "last_message_id": String(last), "request_id": requestID]
+            fields = ["conversation_id": String(id), "read_to": String(last), "request_id": requestID]
         case .mute(let id, let muted):
             guard id > 0 else { throw APIError.invalidRequest }; path = "mute"; fields = ["conversation_id": String(id), "muted": muted ? "1" : "0"]
         case .send(let intent):
@@ -88,10 +89,12 @@ public struct IMExpandedService {
             return .started(conversationID: receipt.data.conversationId)
         case .read: return .read
         case .readCursor(let id, let last, let requestID):
-            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            guard let payload = object?["data"] as? [String: Any] else { throw APIError.malformedResponse }
-            let receipt = try MessageContainerOriginalAck().receiptFromOriginalBody(payload, channelID: Int64(id), requestID: requestID)
-            guard receipt.status == "APPLIED", !receipt.resumeSameRequest, last >= 0 else { throw IMCapabilityGap.unknownOutcome }
+            struct Envelope: Decodable { let data: OrdinaryIMReadReceiptWire }
+            guard let wire = try? JSONDecoder().decode(Envelope.self, from: data).data,
+                  wire.source == "original-ordinary-im-read-receipt-v1", wire.conversation_id == String(id),
+                  wire.request_id == requestID, wire.requested_read_to == String(last),
+                  let outcome = OrdinaryIMReadReceipt(rawValue: wire.outcome) else { throw APIError.malformedResponse }
+            guard outcome == .applied else { throw IMCapabilityGap.unknownOutcome }
             return .read
         case .mute(_, let muted): return .muted(muted)
         case .send(let intent):
@@ -245,60 +248,22 @@ public struct IMExpandedService {
         return message
     }
     public var canUploadOrdinaryImage: Bool { writesEnabled && (enabledPaths?.contains("api/common/uploadOSS") ?? true) }
+    /// Upload recovery has no backend route (MP reads the `uploadOSS` response only); always unavailable.
     public func recoverImageUpload(requestID: UUID, sourceSHA256: String, token: String) async throws -> OrdinaryIMImageUploadResult {
-        guard imageUploadReceiptEnabled, enabledPaths?.contains("api/common/uploadOSS/receipt") ?? true,
-              sourceSHA256.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
-              var parts = URLComponents(url: configuration.baseURL.appendingPathComponent("api/common/uploadOSS/receipt"), resolvingAgainstBaseURL: false) else { throw APIError.notConfigured }
-        parts.queryItems = [.init(name: "request_id", value: requestID.uuidString), .init(name: "source_sha256", value: sourceSHA256)]
-        guard let url = parts.url, AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
-        var request = URLRequest(url: url); request.httpMethod = "GET"; request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 20; request.setValue(token, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return try imageUploadResult(try await response(request), requestID: requestID, sourceSHA256: sourceSHA256)
-    }
-    private func imageUploadResult(_ data: Data, requestID: UUID, sourceSHA256: String) throws -> OrdinaryIMImageUploadResult {
-        struct Receipt: Decodable {
-            let uploadProtocol: String; let uploadRequestId: String; let sourceSHA256: String; let uploadState: String
-            let url: String?; let fileName: String?; let reviewState: String?
-        }
-        let row = try JSONDecoder().decode(Receipt.self, from: data)
-        guard row.uploadProtocol == "original-upload-request-v1", row.uploadRequestId == requestID.uuidString,
-              row.sourceSHA256 == sourceSHA256 else { throw APIError.malformedResponse }
-        switch row.uploadState {
-        case "NOT_FOUND": guard row.url == nil else { throw APIError.malformedResponse }; return .notFound
-        case "PENDING": guard row.url == nil else { throw APIError.malformedResponse }; return .pending
-        case "UPLOADED":
-            guard row.reviewState == "APPROVED", let raw = row.url, let url = URL(string: raw), let key = row.fileName,
-                  key.range(of: "^upload/[0-9a-f]{32}\\.(jpg|jpeg|png|gif)$", options: .regularExpression) != nil,
-                  let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.percentEncodedPath == "/" + key,
-                  parts.fragment == nil, let origin = SocialMessageMediaService.origin(url), approvedMediaOrigins.contains(origin) else { throw APIError.malformedResponse }
-            return .uploaded(url)
-        default: throw APIError.malformedResponse
-        }
+        throw APIError.notConfigured
     }
     public func upload(_ selection: IMMediaSelection, consent: IMMediaConsent, token: String) async throws -> URL {
         guard writesEnabled, enabledPaths?.contains("api/common/uploadOSS") ?? true else { throw APIError.notConfigured }
         guard consent.selectionID == selection.id, consent.scope == selection.scope, consent.purpose == .upload else { throw IMCapabilityGap.consentRequired }
         try selection.validateImage()
-        if imageUploadReceiptEnabled {
-            // Verify support and the exact original key BEFORE PUT; a legacy backend cannot silently ignore recovery.
-            switch try await recoverImageUpload(requestID: selection.id, sourceSHA256: OrdinaryIMImageJournal.digest(selection.bytes), token: token) {
-            case .uploaded(let url): return url
-            case .notFound: break
-            case .pending: throw ImageUploadJournalFailure.locked
-            }
-        }
         let boundary = "im-" + UUID().uuidString
         var request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent("api/common/uploadOSS"), fields: [:], token: token)
-        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"image.\(selection.fileExtension)\"\r\nContent-Type: \(selection.mimeType)\r\n\r\n".utf8)
+        // MP app.chooseImage uploads with bizType image_free (app.js:665).
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"bizType\"\r\n\r\nimage_free\r\n".utf8)
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"image.\(selection.fileExtension)\"\r\nContent-Type: \(selection.mimeType)\r\n\r\n".utf8))
         body.append(selection.bytes); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
         request.httpBody = body; request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        if imageUploadReceiptEnabled { request.setValue(selection.id.uuidString, forHTTPHeaderField: "X-Upload-Request-ID") }
         let data = try await response(request)
-        if imageUploadReceiptEnabled {
-            guard case .uploaded(let url) = try imageUploadResult(data, requestID: selection.id, sourceSHA256: OrdinaryIMImageJournal.digest(selection.bytes)) else { throw APIError.malformedResponse }
-            return url
-        }
         struct Receipt: Decodable { let url: String }
         guard let raw = try? JSONDecoder().decode(Receipt.self, from: data).url, let url = URL(string: raw),
               let origin = SocialMessageMediaService.origin(url), approvedMediaOrigins.contains(origin),

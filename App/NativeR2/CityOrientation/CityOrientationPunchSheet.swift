@@ -19,6 +19,13 @@ import SwiftUI
     let onOpenTask: (Int) -> Void
     /// The next control point after a punch, or a replacement offered by an arrival refusal.
     let onNext: (Int) -> Void
+    /// MP `continueText` 查看城市足迹卡 (index.js:6585): every station done opens the finish card.
+    var onFinish: (() -> Void)? = nil
+    /// MP `onEnableLocation` (index.wxml:1199, 1214): this app's location setting.
+    var onEnableLocation: (() -> Void)? = nil
+    /// MP 导航 (`sheetNav`, index.wxml:1187): the existing external-maps chooser, only when the run provides it.
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
+    var mediaScope: UUID? = nil
     @State private var arrival: PlayArrivalService?
     /// P-057: the in-sheet scanner, the pending review it produced, and why a scan was refused.
     @State private var scanning = false
@@ -29,6 +36,11 @@ import SwiftUI
     @State private var scannedCode: String?
     /// This sheet submitted a scan, so the coordinator's next issue is shown here.
     @State private var submittedHere = false
+    /// START-r11-1: 换个方式开局 sheet and the 桌面完成 confirmation (MP pages/play/utils/run-start-mode.js:57-79).
+    @State private var startModesShown = false
+    @State private var deskConfirmShown = false
+    /// MP `previewNodeImages` (index.wxml:1139): the station's photos, full size.
+    @State private var photosShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -44,6 +56,20 @@ import SwiftUI
         let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         return task == .scan || task == .merchantScan
     }
+    /// MP `onScanArrive` (index.js:6711-6732): 扫码到达 sends the station code to /checkin from any station card.
+    /// Photo stops keep the stop page, where the camera lives.
+    private var scanArrives: Bool {
+        guard let snapshot = model.snapshot, let node else { return false }
+        switch PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) {
+        case .scan, .merchantScan, .arrive, .answer: return true
+        default: return false
+        }
+    }
+    private var nextNode: PlayNode? {
+        guard let id = nextNodeID else { return nil }
+        return model.snapshot?.visibleNodes.first { $0.id == id }
+    }
+    private var nextDistance: Double? { location.distance(toLatitude: nextNode?.latitude, longitude: nextNode?.longitude) }
     private var nextNodeID: Int? {
         guard let snapshot = model.snapshot, let next = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
               next != nodeID else { return nil }
@@ -68,11 +94,16 @@ import SwiftUI
             if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) }
         }
         .onDisappear { arrival?.cancel(); if review != nil { model.cancelReview(); review = nil } }
-        .sensoryFeedback(.success, trigger: done) { old, new in !old && new }
+        .sensoryFeedback(.success, trigger: done, condition: CYHapticTransition.turnedOn)
         .onChange(of: done) { old, new in
             // P-054: the punch is announced, not only shown.
             if !old, new { AccessibilityNotification.Announcement(appLocalized("nativeR2.city.punch.done", locale: locale)).post() }
+            if !old, new { MotionR2Checklist.shared.mark(.punch) } // motion r2 R10
         }
+        .motionR2EdgeGlow(when: done) // motion r2 R8
+        // MP index.js:7987 closes the card before `+N 探索值` rises; the sheet stays open here, so the number rises over it.
+        .modifier(PlayFlyScoreOverlay(receipt: model.reward, announces: false))
+        .cySheet(isPresented: $photosShown) { CityOrientationStationPhotos(sources: stationPhotos, title: node?.name ?? "") }
         .cySheet(isPresented: $scanning, onDismiss: {
             if let code = scannedCode { scannedCode = nil; prepareScan(code) }
         }) {
@@ -96,9 +127,20 @@ import SwiftUI
         .onChange(of: confirmReview) { _, visible in
             if !visible, review != nil { model.cancelReview(); review = nil }
         }
-        .sensoryFeedback(.error, trigger: model.arrivalFailure?.nodeID) { _, new in NativeR2Flags.motion && new == nodeID }
-        .sensoryFeedback(.error, trigger: refusal) { _, new in new != nil }
+        .sensoryFeedback(.error, trigger: NativeR2Flags.motion && model.arrivalFailure?.nodeID == nodeID, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.error, trigger: refusal, condition: CYHapticTransition.isSet)
+        .modifier(CityOrientationStartModeDialogs(arrival: arrival, model: model, nodeID: nodeID,
+                                                  startModesShown: $startModesShown, deskConfirmShown: $deskConfirmShown))
         .accessibilityIdentifier("nativeR2.city.punch")
+    }
+
+    /// START-r11-1: after a refused start (too far / no fix) the MP offers 换个方式 (pages/play/index.js:7601-7604).
+    private var offersStartModes: Bool {
+        guard let arrival, arrival.startChoices(for: nodeID) != nil else { return false }
+        switch arrival.phase {
+        case .rejected, .locationUnavailable: return true
+        default: return false
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -107,20 +149,27 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("nativeR2.city.punch.locked", systemImage: "lock")
                 } description: {
+                    // MP index.js:2889-2908 `_lockedTip`: the server reason, else 先完成「X」才会解锁, else 前路未知.
                     if let reason = snapshot.lockReason(node) { Text(verbatim: reason) }
+                    else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.name, !name.isEmpty {
+                        Text("nativeR2.city.punch.lockedAfter \(name)")
+                    } else {
+                        Text("nativeR2.city.punch.lockedUnknown")
+                    }
                 }
             } else {
                 List {
-                    if let hook = (node.hookText ?? node.address)?.trimmingCharacters(in: .whitespacesAndNewlines), !hook.isEmpty {
-                        Section { Text(verbatim: hook).foregroundStyle(.secondary) }
-                    }
+                    stationHeader(snapshot: snapshot, node: node)
                     arrivalSection(snapshot: snapshot, node: node)
                     if let failure = model.arrivalFailure, failure.nodeID == nodeID, !done {
                         PlayArrivalFailureSection(failure: failure,
-                                                  onScan: { onOpenTask(nodeID) },
+                                                  onScan: { if scanArrives { startScan() } else { onOpenTask(nodeID) } },
                                                   onRefresh: { Task { await model.load() } },
                                                   onOpenNode: onNext)
                     }
+                    // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
+                    PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
+                                           reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
                     if let reason = refusal, !done {
                         Section { PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal") }
                     }
@@ -128,6 +177,7 @@ import SwiftUI
                         Section { PlayExperienceIssueView(issue: issue) }
                     }
                     taskSection(snapshot: snapshot, node: node)
+                    if let card = model.aiScores[nodeID] { PlayAIScoreSection(card: card) }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { bottomActions }
             }
@@ -136,20 +186,147 @@ import SwiftUI
         }
     }
 
+    // MARK: station header (mp-journey r3)
+
+    /// MP pages/play/index.wxml section C (1138-1162), top to bottom: cover (station → chapter → route fallback chain)
+    /// with the stop tag, open state, photo count and a done stamp; then the meta line (address · hours), the
+    /// description, and the place facts (距离 · 分钟步行 · 开放). The station name stays the navigation title.
+    @ViewBuilder private func stationHeader(snapshot: PlaySnapshot, node: PlayNode) -> some View {
+        Section {
+            PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result), title: node.name ?? "")
+                .overlay(alignment: .topLeading) {
+                    coverTag(snapshot: snapshot, node: node)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
+                        .background(.regularMaterial, in: Capsule())
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .padding(CYSpacing.sm)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if done {
+                        Image(systemName: "checkmark.circle.fill").font(.title2).symbolRenderingMode(.multicolor)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .padding(CYSpacing.sm).accessibilityLabel(Text("playRoute.state.completed"))
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    // MP `cover-open` (index.wxml:1147-1150, utils/play-open-state.js): 营业中 / 即将打烊 / 已打烊.
+                    if let open = PlayOpenState.resolve(openStatus: node.openStatus, businessTime: node.businessTime) {
+                        Group {
+                            switch open {
+                            case .open(let text): CYStatusChip(verbatim: text, tone: .success, systemImage: "clock")
+                            case .soon(let text): CYStatusChip(verbatim: text, tone: .warning, systemImage: "clock.badge.exclamationmark")
+                            case .off(let text): CYStatusChip(verbatim: text, tone: .neutral, systemImage: "moon.zzz")
+                            }
+                        }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .padding(CYSpacing.sm)
+                        .accessibilityIdentifier("nativeR2.city.punch.openState")
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    // MP `cover-photos` (index.wxml:1139, 1143): 「N 图 · 点击查看」 opens the photos.
+                    if stationPhotos.count > 1 {
+                        Button { photosShown = true } label: {
+                            Label { Text("nativeR2.city.punch.photos \(stationPhotos.count)") } icon: { Image(systemName: "photo.on.rectangle") }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xs)
+                                .background(.regularMaterial, in: Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .padding(.horizontal, CYSpacing.sm)
+                        .accessibilityIdentifier("nativeR2.city.punch.photos")
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .accessibilityIdentifier("nativeR2.city.punch.cover")
+            // MP `metaLine` (index.js:6566-6573): (address || 此处) + (hours ? ' · ' + hours : ''); all-day hours are dropped.
+            metaLine(node: node).font(.subheadline).foregroundStyle(.secondary)
+            // MP index.js:6578: a description that only repeats the station name is not written again.
+            if snapshot.isStoryLocked(node) == false, let body = node.description?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty,
+               (node.name ?? "").contains(body) == false {
+                Text(verbatim: body).font(.body).fixedSize(horizontal: false, vertical: true)
+            }
+            placeFacts(snapshot: snapshot, node: node)
+        }
+    }
+
+    /// MP index.wxml:1145: 延伸 for sort ≥ 100; else 第 N 站 where N counts only visible stations with coordinates
+    /// (index.js:5416-5418); a station without coordinates is 故事.
+    private func coverTag(snapshot: PlaySnapshot, node: PlayNode) -> Text {
+        if let sort = node.sortID, sort >= 100 { return Text("nativeR2.city.punch.tag.extension") }
+        let placed = snapshot.visibleNodes.filter { $0.latitude != nil && $0.longitude != nil }
+        if let index = placed.firstIndex(where: { $0.id == node.id }) { return Text("u10.template.stopNo \(index + 1)") }
+        return Text("play.story")
+    }
+
+    private var stationPhotos: [String] {
+        guard let node, node.imgHidden != true else { return [] }
+        return PlayStationImageResolver.list(node.imageURL)
+    }
+
+    private func metaLine(node: PlayNode) -> Text {
+        let address = node.address?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let place = (address?.isEmpty == false) ? Text(verbatim: address ?? "") : Text("nativeR2.city.punch.here")
+        guard let hours = node.businessTime?.trimmingCharacters(in: .whitespacesAndNewlines), !hours.isEmpty,
+              !CityOrientationPlaceFacts.isAllDay(hours) else { return place }
+        return place + Text(verbatim: " · " + hours)
+    }
+
+    /// MP `sheetFacts` (utils/play-stage-pops.js:59-88): only the numbers it can read. Distance from the live fix, else
+    /// from the last done station; walk minutes at 80 m/min up to an hour; compact opening hours.
+    @ViewBuilder private func placeFacts(snapshot: PlaySnapshot, node: PlayNode) -> some View {
+        let meters = distance ?? lastDoneDistance(snapshot: snapshot, node: node)
+        let walk = CityOrientationPlaceFacts.walkMinutes(meters)
+        let hours = CityOrientationPlaceFacts.compactHours(node.businessTime)
+        if meters != nil || hours != nil {
+            HStack(alignment: .top, spacing: CYSpacing.xl) {
+                if let meters {
+                    factColumn(PlayHUDGeometry.distanceText(meters, chinese: locale.language.languageCode?.identifier == "zh"),
+                               label: "nativeR2.city.metric.distance")
+                }
+                if let walk { factColumn(String(walk), label: "nativeR2.city.punch.walk") }
+                if let hours { factColumn(hours, label: "nativeR2.city.punch.open") }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("nativeR2.city.punch.facts")
+        }
+    }
+
+    private func factColumn(_ value: String, label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// MP `_distText` (index.js:5717-5729): without a fix, the distance from the last done station.
+    private func lastDoneDistance(snapshot: PlaySnapshot, node: PlayNode) -> Double? {
+        guard let latitude = node.latitude, let longitude = node.longitude,
+              let last = snapshot.visibleNodes.last(where: { $0.id != node.id && snapshot.isDone($0) && $0.latitude != nil && $0.longitude != nil }),
+              let fromLatitude = last.latitude, let fromLongitude = last.longitude else { return nil }
+        let meters: Double? = PlayArrivalPolicy.distanceMeters(latitude: fromLatitude, longitude: fromLongitude,
+                                                               toLatitude: latitude, toLongitude: longitude)
+        return meters
+    }
+
     // MARK: arrival lock
 
     @ViewBuilder private func arrivalSection(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         let offer = arrival?.offer(for: nodeID)
         Section {
             if done {
-                Label("nativeR2.city.punch.done", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(.green)
-                    .nativeR2BounceOnAppear()
-                    .accessibilityIdentifier("nativeR2.city.punch.done")
+                // comp-r1 C6 arrival confirmation (MP index.wxml:1104-1110 这一关你已通关 → 前往下一站).
+                CityOrientationArrivalCard(doneCount: snapshot.visibleNodes.filter { snapshot.isDone($0) }.count,
+                                           total: snapshot.visibleNodes.count,
+                                           nextName: nextNode?.name, nextMeters: nextDistance,
+                                           points: node.xp)
             } else {
-                LabeledContent("nativeR2.city.punch.distance") {
-                    Text(verbatim: CityOrientationFormat.distance(distance)).monospacedDigit()
-                }
+                // The distance is in the place facts above (MP has one 距离).
                 if let accuracy = location.fix?.accuracyMeters {
                     LabeledContent("nativeR2.city.punch.accuracy") {
                         Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
@@ -160,17 +337,47 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("nativeR2.city.punch.lock")
                 if let arrival { arrivalPhaseRows(arrival) }
+                if offersStartModes {
+                    Button("playStart.modes.action") { startModesShown = true }
+                        .accessibilityIdentifier("nativeR2.city.punch.startModes")
+                }
+                locationNote(snapshot: snapshot, node: node)
             }
         } header: {
             Text("nativeR2.city.punch.arrival")
         } footer: {
-            if !done {
-                if offer == .start {
-                    Text(location.access == .denied ? "nativeR2.city.punch.locationOff" : "nativeR2.city.punch.startFooter")
-                } else if offer == .stationTap {
-                    Text("playArrival.station.hint")
-                }
+            if !done, offer == .stationTap {
+                Text("playArrival.station.hint")
             }
+        }
+    }
+
+    /// MP index.wxml:1199, 1214: before the first stop with location refused, 首站尚未到达… plus 开启定位 · 扫码到达;
+    /// otherwise a low-accuracy fix says 定位精度不足 · 可扫码完成, and refused location offers 开启定位.
+    @ViewBuilder private func locationNote(snapshot: PlaySnapshot, node: PlayNode) -> some View {
+        if node.latitude != nil {
+            let anyDone = snapshot.visibleNodes.contains { snapshot.isDone($0) }
+            if !anyDone, location.access == .denied {
+                Text("nativeR2.city.punch.startFooter").font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nativeR2.city.punch.firstStopNote")
+                enableLocationButton
+                Button("nativeR2.city.punch.scan") { startScan() }
+                    .disabled(model.phase == .submitting)
+                    .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
+            } else if PlayArrivalAccuracy.isLow(location.fix?.accuracyMeters) {
+                Text("playx.device.lowAccuracy").font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("nativeR2.city.punch.lowAccuracy")
+            } else if location.access == .denied {
+                enableLocationButton
+            }
+        }
+    }
+
+    @ViewBuilder private var enableLocationButton: some View {
+        if let onEnableLocation {
+            Button("nativeR2.city.enableLocation", action: onEnableLocation)
+                .accessibilityIdentifier("nativeR2.city.punch.enableLocation")
         }
     }
 
@@ -215,16 +422,53 @@ import SwiftUI
 
     // MARK: task
 
+    /// Motion r2 R16: the same three entries as the plain rows below (photo task, scan in place, task page).
+    private func captureActions(task: PlayNodeTask, node: PlayNode) -> [MotionR2CaptureAction] {
+        var actions: [MotionR2CaptureAction] = []
+        if node.validationMethod == 2 {
+            actions.append(MotionR2CaptureAction(id: "camera", titleKey: "motion2.capture.camera", systemImage: "camera") { onOpenTask(nodeID) })
+        }
+        if scansInPlace, model.phase != .submitting {
+            actions.append(MotionR2CaptureAction(id: "scan", titleKey: "motion2.capture.scan", systemImage: "qrcode.viewfinder") { startScan() })
+        }
+        if task != .arrive || actions.isEmpty {
+            actions.append(MotionR2CaptureAction(id: "task", titleKey: "motion2.capture.task", systemImage: "list.bullet.clipboard") { onOpenTask(nodeID) })
+        }
+        return actions
+    }
+
     @ViewBuilder private func taskSection(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         Section {
+            // MP game card (index.wxml:1181-1186): the game photo, its title and a one-sentence lede.
+            if let title = node.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
+                    if let cover = PlayStationImageResolver.first(node.storyImage) {
+                        PlayStationArtwork(image: PlayStationImage(source: cover, tier: .game), title: title, aspectRatio: 1, cornerRadius: CYRadius.sm)
+                            .frame(width: 64)
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        if let lede = CityOrientationPlaceFacts.lede(node.storyText) {
+                            Text(verbatim: lede).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("nativeR2.city.punch.game")
+            }
             LabeledContent("nativeR2.city.punch.requirement") {
                 Text(LocalizedStringKey("playx.task." + task.rawValue))
             }
             if let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
                 Text(verbatim: requirement).foregroundStyle(.secondary)
             }
-            if !done {
+            if !done, NativeR2Flags.motion2 {
+                // Motion r2 R16: the capture actions this stop accepts, in one expanding bar.
+                MotionR2CaptureMenu(actions: captureActions(task: task, node: node))
+                if model.phase == .submitting { ProgressView("nativeR2.city.punch.submitting") }
+            } else if !done {
                 if node.validationMethod == 2 {
                     Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.photo", systemImage: "camera") }
                         .accessibilityIdentifier("nativeR2.city.punch.photo")
@@ -271,18 +515,27 @@ import SwiftUI
     private var bottomActions: some View {
         VStack(spacing: 8) {
             if done {
-                if let next = nextNodeID {
+                if model.snapshot?.result.allDone == true, let onFinish {
+                    // MP `continueText` (index.js:6585): every station done → 查看城市足迹卡.
+                    Button(action: onFinish) {
+                        Label("nativeR2.city.punch.footprint", systemImage: "rosette").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("nativeR2.city.punch.footprint")
+                } else if let next = nextNodeID {
                     Button { onNext(next) } label: {
-                        Label("nativeR2.city.punch.next", systemImage: "arrow.right").frame(maxWidth: .infinity)
+                        Label("nativeR2.city.punch.goNext", systemImage: "arrow.right").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("nativeR2.city.punch.next")
                 }
             } else {
+                navigateButton
                 if let arrival, arrival.offer(for: nodeID) != nil {
                     Button { Task { await arrival.arrive(nodeID: nodeID, context: model.interactionContext) } } label: {
-                        Group {
-                            if arrival.isBusy { ProgressView() } else { Label("playArrival.action", systemImage: "location.fill") }
+                        // MP index.wxml:1205: 开始 for a station without coordinates, else 我已到达.
+                        CYBusyLabel(busy: arrival.isBusy) {
+                            Label(LocalizedStringKey(node?.latitude == nil ? "playArrival.start" : "playArrival.action"), systemImage: "location.fill")
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -290,12 +543,13 @@ import SwiftUI
                     .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                     .accessibilityIdentifier("playArrival.action")
                 }
-                // Scan is the fallback everywhere (location is only required for the start). Scan stops scan here.
-                Button { if scansInPlace { startScan() } else { onOpenTask(nodeID) } } label: {
+                // Scan is the fallback everywhere (location is only required for the start). MP `onScanArrive` scans here
+                // and sends the station code to /checkin for any station; photo stops keep the stop page.
+                Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
                     Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .disabled(scansInPlace && model.phase == .submitting)
+                .disabled(scanArrives && model.phase == .submitting)
                 .accessibilityIdentifier("nativeR2.city.punch.scan")
             }
         }
@@ -304,9 +558,124 @@ import SwiftUI
         .padding(.vertical, 8)
         .background(.bar)
     }
+
+    /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.
+    @ViewBuilder private var navigateButton: some View {
+        if let node, node.latitude != nil, node.longitude != nil, let makeExternalMaps, let mediaScope, model.hasCurrentMediaSnapshot {
+            PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address,
+                                                       latitude: node.latitude, longitude: node.longitude),
+                                    scope: mediaScope, makeModel: makeExternalMaps)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("nativeR2.city.punch.navigate")
+        }
+    }
+}
+
+/// MP station-card numbers and lede (pages/play/index.js:6566-6578; utils/play-stage-pops.js:59-88).
+enum CityOrientationPlaceFacts {
+    /// 00:00–23:59 is not useful opening information.
+    static func isAllDay(_ hours: String) -> Bool {
+        hours.range(of: #"^\s*00:00\s*[-–~至]\s*23:59\s*$"#, options: .regularExpression) != nil
+    }
+    /// `9:00-18:00` → `9–18`; anything that is not a plain time range is left out.
+    static func compactHours(_ raw: String?) -> String? {
+        guard let raw, !raw.isEmpty, !isAllDay(raw) else { return nil }
+        var hours = raw.replacingOccurrences(of: ":00", with: "")
+        if let range = hours.range(of: #"\s*[-~至]\s*"#, options: .regularExpression) { hours.replaceSubrange(range, with: "–") }
+        hours = hours.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard hours.range(of: #"^\d{1,2}(:\d{2})?–\d{1,2}(:\d{2})?$"#, options: .regularExpression) != nil else { return nil }
+        return hours
+    }
+    /// 80 m a minute, at least 1, only up to an hour.
+    static func walkMinutes(_ meters: Double?) -> Int? {
+        guard let meters, meters.isFinite, meters > 0 else { return nil }
+        let minutes = max(1, Int((meters / 80).rounded(.up)))
+        return minutes <= 60 ? minutes : nil
+    }
+    /// The first sentence of the story; cut to 38 characters + … only when longer than 40.
+    static func lede(_ story: String?) -> String? {
+        guard let story, !story.isEmpty else { return nil }
+        var sentence = ""
+        for character in story {
+            sentence.append(character)
+            if "。！？!?".contains(character) { break }
+        }
+        guard !sentence.isEmpty else { return nil }
+        return sentence.count <= 40 ? sentence : String(sentence.prefix(38)) + "…"
+    }
+}
+
+/// MP `previewNodeImages`: the station's photos, one after another, full width.
+private struct CityOrientationStationPhotos: View {
+    let sources: [String]
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: CYSpacing.md) {
+                    ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
+                        PlayStationArtwork(image: PlayStationImage(source: source, tier: .station), title: title, aspectRatio: 4.0 / 3.0)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(Text(verbatim: title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("nativeR2.city.close") { dismiss() } }
+            }
+        }
+    }
 }
 
 /// The control point whose punch sheet is open.
 struct CityOrientationPunchTarget: Identifiable, Hashable {
     let id: Int
+}
+
+/// START-r11-1 (CG-ALL-11): 换个方式开局. One row per alt station (改在「X」开局), then 桌面完成 with its note.
+/// The choice rides on the run's first `/api/play/arrive` (`startMode` / `altStationId`).
+/// MP pages/play/utils/run-start-mode.js:28-31, :67-79; play-help.wxml:70.
+@MainActor struct CityOrientationStartModeDialogs: ViewModifier {
+    let arrival: PlayArrivalService?
+    let model: PlayExperienceCoordinator
+    let nodeID: Int
+    @Binding var startModesShown: Bool
+    @Binding var deskConfirmShown: Bool
+
+    private var stations: [PlayAltStation] { arrival?.startChoices(for: nodeID) ?? [] }
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(Text("playStart.modes.action"), isPresented: $startModesShown, titleVisibility: .visible) {
+                startButtons
+            }
+            .alert(Text("playStart.modes.desk"), isPresented: $deskConfirmShown) {
+                Button("playStart.modes.deskStart") { start(try? PlayRunStartRequest(mode: .desk)) }
+                    .accessibilityIdentifier("nativeR2.city.punch.deskStart")
+                Button("playStart.modes.deskCancel", role: .cancel) {}
+            } message: {
+                Text("playStart.modes.deskNote")
+            }
+    }
+
+    @ViewBuilder private var startButtons: some View {
+        ForEach(stations) { station in
+            Button {
+                start(try? PlayRunStartRequest(mode: .alt, altStationID: station.id, offered: stations))
+            } label: {
+                Text("playStart.modes.alt \(station.name ?? "")")
+            }
+        }
+        Button("playStart.modes.desk") { deskConfirmShown = true }
+            .accessibilityIdentifier("nativeR2.city.punch.desk")
+        Button("playx.cancel", role: .cancel) {}
+    }
+
+    private func start(_ request: PlayRunStartRequest?) {
+        guard let arrival, let request else { return }
+        let context = model.interactionContext
+        Task { await arrival.arrive(nodeID: nodeID, context: context, start: request) }
+    }
 }

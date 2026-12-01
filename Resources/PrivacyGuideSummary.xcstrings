@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "System permissions, such as location, photo library, and notifications, are requested only when you use the corresponding feature. Declining permission does not affect basic browsing."
+            "value": "System permissions, such as location, photo library, and notifications, are requested only when you use the corresponding feature. Declining permission doesn't affect basic browsing."
           }
         },
         "zh-Hans": {
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Loading…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载"
+            "value": "加载中…"
           }
         }
       }

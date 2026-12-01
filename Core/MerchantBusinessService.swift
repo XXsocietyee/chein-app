@@ -56,7 +56,7 @@ public struct MerchantBusinessService {
     }
     public func makeRequest(_ descriptor: MerchantBusinessRequest, token: String) throws -> URLRequest {
         guard AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
-        var url = URLComponents(url: configuration.baseURL.appendingPathComponent(descriptor.path), resolvingAgainstBaseURL: false)!
+        guard var url = URLComponents(url: configuration.baseURL.appendingPathComponent(descriptor.path), resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
         if !descriptor.query.isEmpty { url.queryItems = descriptor.query.sorted(by: { $0.key < $1.key }).map { URLQueryItem(name: $0.key, value: $0.value) } }
         guard let target = url.url else { throw MerchantBusinessFailure.invalid }
         let fields: [String: String]
@@ -180,6 +180,18 @@ public struct MerchantBusinessService {
         try access.require(query.permissions)
         let body = try await envelope(try MerchantVerificationRecordPage(page: page).request(), token: token, transport: readTransport)
         return try .init(query: query, payload: Self.unwrap(body))
+    }
+    /// verify-records 「今天」 (MP verify-records/index.js:153). Same VERIFY_RECORD_READ grant as the list. Not offered
+    /// where the deployment's reviewed route table has not admitted the path (owner gate).
+    public var offersArrivalsToday: Bool {
+        ChinaReviewedRouteCapability.offersFeature("/" + MerchantDeskArrivalsToday.path, baseURL: configuration.baseURL)
+    }
+    public func arrivalsToday(access: MerchantBusinessAccess, token: String) async throws -> MerchantDeskArrivalsToday {
+        guard offersArrivalsToday else { throw MerchantBusinessFailure.disabled }
+        try access.require(MerchantBusinessQuery.verificationRecords.permissions)
+        let body = try await envelope(.empty(MerchantDeskArrivalsToday.path), token: token, transport: readTransport)
+        guard let today = MerchantDeskArrivalsToday(data: try Self.unwrap(body)) else { throw MerchantBusinessFailure.malformed }
+        return today
     }
     /// The legacy public command API remains test-only. Production callers must use
     /// the reviewed coordinator path, which supplies a freshly verified snapshot.

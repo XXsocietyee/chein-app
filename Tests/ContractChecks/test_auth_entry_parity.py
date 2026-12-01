@@ -55,9 +55,17 @@ class AuthEntryParitySourceChecks(unittest.TestCase):
 
     def test_sign_in_channels_require_current_agreement(self):
         login = (ROOT/'App/LoginView.swift').read_text()
-        self.assertIn('.disabled(working || !consentGranted)', login)
-        self.assertIn('if consentGranted && model.coordinator.appleConfigurationVerified {', login)
-        self.assertIn('session.operationalMarket == .china && consentGranted', login)
+        # Sweep 3348aa51f (P33): buttons stay enabled; without the agreement a tap opens the agreement sheet instead.
+        self.assertIn('if !consentGranted { asksConsent = true; return }', login)
+        self.assertIn('AuthChannelAppleButton(model: model, needsConsent: !consentGranted, onConsentNeeded: askConsent)', login)
+        apple = (ROOT/'App/AuthChannelAppleButton.swift').read_text()
+        self.assertLess(apple.index('if needsConsent {'), apple.index('guard model.canStart'))
+        # Apple also needs a sign-in service behind it (P27, mp-nav 11-28: no half-transparent button).
+        self.assertIn('if model.coordinator.appleConfigurationVerified && model.coordinator.isConfigured {', login)
+        # P33: China storefront = WeChat (agreement on record) -> phone -> Apple; any other storefront = Apple -> phone.
+        # Order reads storefrontMarket. The shipped backend market stays China for both storefronts.
+        self.assertIn('if signInLeadsWithWeChat {\n            if consentGranted {\n                WeChatAppAuthSection(', login)
+        self.assertIn('(RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket) == .china', login)
         # L1 P-005: the legal documents push inside the one sign-in sheet.
         self.assertIn('Button("auth.channels.privacyPolicy") { path.append(.legal(.privacyPolicy)) }', login)
 

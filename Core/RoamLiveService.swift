@@ -41,7 +41,7 @@ import FoundationNetworking
         try validate(fix)
         let data = try await post("api/map/nearby", fields: ["latitude": String(fix.coordinate.latitude), "longitude": String(fix.coordinate.longitude), "radius": "800", "limit": "20"])
         // This endpoint's id is the registration-merchant row; nodeId/topicId must never be submitted as sourceId.
-        return try RoamMutationReceiptDecoder.value([RoamRouteNode].self, from: data).filter { $0.id > 0 && $0.coordinate != nil }
+        return try RoamMutationReceiptDecoder.value([RoamRouteNode].self, from: data).filter { $0.id > 0 && $0.coordinate != nil && $0.isLiveMerchantLayerShop }
     }
     public func discover(sessionID: Int, poiID: Int, fix: RoamDeviceFix) async throws -> RoamLiveDiscoveryReceipt {
         try validate(fix)
@@ -60,6 +60,10 @@ import FoundationNetworking
         _ = try await mutation(.finish(sessionID: sessionID, poiIDs: poiIDs, distanceMeters: distanceMeters))
         // Even a success envelope is followed by GET /session; it is never a local reward receipt.
     }
+    /// Planning audit R-02f+: the finish also carries the walk's track for the passport history card (MP sendFinish).
+    public func finish(sessionID: Int, poiIDs: [Int], distanceMeters: Int, track: [RoamCoordinate]) async throws {
+        _ = try await mutation(.finish(sessionID: sessionID, poiIDs: poiIDs, distanceMeters: distanceMeters, track: track))
+    }
     private func validate(_ fix: RoamDeviceFix) throws {
         guard fix.datum == .gcj02, fix.accuracyMeters <= 80, (-2...30).contains(Date().timeIntervalSince(fix.measuredAt)) else { throw RoamLiveFailure.locationQuality }
     }
@@ -70,7 +74,7 @@ import FoundationNetworking
         try Task.checkCancellation()
         var request: URLRequest
         if get {
-            var url = URLComponents(url: api.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+            guard var url = URLComponents(url: api.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else { throw APIError.invalidConfiguration }
             url.queryItems = fields.keys.sorted().map { URLQueryItem(name: $0, value: fields[$0]) }
             guard let endpoint = url.url else { throw APIError.invalidRequest }
             request = URLRequest(url: endpoint); request.httpMethod = "GET"

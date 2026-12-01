@@ -27,31 +27,43 @@ import SwiftUI
     @State private var message: String?
     @State private var loading = false
     @State private var generation = UUID()
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     var body: some View {
         List {
-            if loading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("memberTemplate.loading"))
+            if loading && detail == nil {
+                CYSkeleton(variant: .detail, label: "memberTemplate.loading") // k60 #118, P42
+                    .listRowBackground(Color.clear)
+            } else if loading {
+                ProgressView { Text("memberTemplate.loading") }
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
-            if let failure {
+            if failure == "memberTemplate.login" {
+                // mp-states r3 (MP cy-empty no-permission · 登录): an expired session offers 登录, not a retry that
+                // fails again. Nil host action → no dead button.
                 Section {
-                    if let message {
-                        Label {
-                            Text(verbatim: message)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    ContentUnavailableView {
+                        Label("memberTemplate.login", systemImage: "lock")
+                    } actions: {
+                        if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                            Button(action: signIn) { Text("mp.common.signIn") }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("memberTemplate.signIn")
                         }
-                        .foregroundStyle(.secondary)
-                    } else {
-                        ContentUnavailableView(LocalizedStringKey(failure), systemImage: "exclamationmark.triangle")
                     }
-                    Button { Task { await load() } } label: {
-                        Label("action.retry", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(loading)
+                    .accessibilityIdentifier("memberTemplate.signedOut")
+                }
+            } else if let failure {
+                // mp-states r3 (MP cy-error 加载失败 · 重试): one state with its own retry instead of a label plus a
+                // loose retry row. Not-configured has no retry (it would fail the same way).
+                Section {
+                    CYEmptyState(systemImage: "exclamationmark.triangle", LocalizedStringKey(failure),
+                                 detailVerbatim: message, messageIdentifier: "memberTemplate.failed",
+                                 actionTitle: failure == "memberTemplate.notConfigured" ? nil : "action.retry",
+                                 actionIdentifier: "memberTemplate.retry",
+                                 kind: .failure) { Task { await load() } }
+                        .listRowBackground(Color.clear)
                 }
             }
             if let detail {
@@ -62,8 +74,18 @@ import SwiftUI
                         Color.clear
                             .aspectRatio(16.0 / 10.0, contentMode: .fit)
                             .overlay {
-                                AsyncImage(url: cover) { phase in
-                                    if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() }
+                                // mp-states r3: a failed cover shows the system photo placeholder instead of an endless spinner.
+                                CYAsyncImage(url: cover) { phase in
+                                    if let image = phase.image {
+                                        image.resizable().scaledToFill()
+                                    } else if phase.error != nil {
+                                        ZStack {
+                                            CYColor.bgSurfaceSubtle
+                                            Image(systemName: "photo").font(.title).foregroundStyle(.secondary)
+                                        }
+                                    } else {
+                                        ProgressView()
+                                    }
                                 }
                             }
                             .clipped()
@@ -90,14 +112,14 @@ import SwiftUI
                             Label {
                                 Text("memberTemplate.published")
                             } icon: {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
                             }
                             .foregroundStyle(.secondary)
                         }
                     }
                     if let feedback = detail.reviewFeedback {
                         Text("discovery.templateDetail.reviewFeedback \(feedback)")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(CYColor.warningText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("memberTemplate.reviewFeedback")
                     }

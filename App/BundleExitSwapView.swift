@@ -64,6 +64,7 @@ struct BundleExitSwapView: View {
     @State private var notice: String?
     @State private var error: String?
     @State private var busy = false
+    @State private var loaded = false
 
     private static let definiteRefusals: Set<String> = [
         "BUNDLE_MERCHANT_NOT_EXITED", "BUNDLE_STORE_UNAVAILABLE", "BUNDLE_SWAP_SHORTENS_VALIDITY",
@@ -73,31 +74,34 @@ struct BundleExitSwapView: View {
     var body: some View {
         List {
             if let notice { Label(notice, systemImage: "info.circle").foregroundStyle(.secondary) }
-            if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+            if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
+            unitsState
             ForEach(units, id: \.id) { unit in
                 Button { Task { await loadOptions(unit.id) } } label: {
-                    Text(verbatim: PlayerCapabilityCopy.text("权益 #", "Unit #", locale) + unit.id.text + " · " + unit.status)
+                    Text(verbatim: unitLine(unit))
                 }
                 .disabled(busy || pendingKey != nil)
                 .accessibilityIdentifier("bundle.exit.unit.\(unit.id.text)")
             }
             if let options {
-                Section(PlayerCapabilityCopy.text("可换商家", "Swap to", locale)) {
+                Section(copy("bundle.exit.swapTo")) {
                     if !options.merchantExited || options.targets.isEmpty {
-                        Text(verbatim: PlayerCapabilityCopy.text("这家商家仍在营业，无需更换", "This merchant is still open", locale))
+                        Text(verbatim: copy("bundle.exit.stillOpen"))
                             .foregroundStyle(.secondary)
                     }
                     ForEach(options.merchantExited ? options.targets : [], id: \.offerId) { target in
+                        let targetLine = (target.merchantName ?? "—") + (target.validEnd.map { " · " + LocaleDisplay.civil($0.raw, locale: locale) } ?? "")
                         Button { confirming = target } label: {
-                            Text(verbatim: (target.merchantName ?? "—") + (target.validEnd.map { " · " + $0.raw } ?? ""))
+                            Text(verbatim: targetLine)
                         }
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(targetLine, locale: locale))
                         .disabled(busy || pendingKey != nil)
                         .accessibilityIdentifier("bundle.exit.target.\(target.offerId.text)")
                     }
                 }
             }
         }
-        .navigationTitle(PlayerCapabilityCopy.text("更换商家", "Swap merchant", locale)).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(copy("bundle.exit.title")).navigationBarTitleDisplayMode(.inline)
         .cySheet(isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let target = confirming {
                 MemberBundleSwapConfirmSheet(merchantName: target.merchantName ?? "—") {
@@ -107,8 +111,40 @@ struct BundleExitSwapView: View {
             }
         }
         .task { await start() }
+        .refreshable { await reload() }
         .listStyle(.insetGrouped)
         .themeDomain(.player)
+    }
+
+    /// Copy from the `BundleCommerce` catalog in the view's locale.
+    private func copy(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "BundleCommerce", locale: locale))
+    }
+
+    /// Unit number and its status in words; an unknown server status code is left out rather than shown raw.
+    private func unitLine(_ unit: FreeExploreLaunchOrder.Bundle.Unit) -> String {
+        let head = copy("bundle.exit.unit") + unit.id.text
+        guard let key = BundleOrderStatusPresentation.unitStatusKey(unit.status) else { return head }
+        return head + " · " + copy(key)
+    }
+
+    /// MP `subpackageMember/free-explore` wxml:12 刷新 (loading) and :37 cy-empty 这笔订单没有套票权益.
+    @ViewBuilder private var unitsState: some View {
+        if !loaded && error == nil {
+            CYSkeleton(variant: .ticket, label: "activityR3.bundle.exit.loading")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("bundle.exit.loading")
+        } else if loaded && units.isEmpty && error == nil {
+            ContentUnavailableView {
+                Label { Text(verbatim: copy("bundle.exit.empty")) } icon: { Image(systemName: "ticket") }
+            }
+            .accessibilityIdentifier("bundle.exit.empty")
+        } else if units.isEmpty && error != nil && tools != nil {
+            Button { Task { await reload() } } label: { Text(verbatim: copy("bundle.exit.refresh")) }
+                .buttonStyle(.bordered)
+                .disabled(busy)
+                .accessibilityIdentifier("bundle.exit.reload")
+        }
     }
 
     private func start() async {
@@ -116,7 +152,7 @@ struct BundleExitSwapView: View {
             let made = try host.makeExitSwap()
             tools = made
             await reload()
-        } catch { self.error = "可换商家加载失败" }
+        } catch { self.error = copy("bundle.exit.optionsFailed") }
     }
 
     private func reload() async {
@@ -124,14 +160,16 @@ struct BundleExitSwapView: View {
         do {
             let order = try await tools.service.order(registrationID: host.registrationID)
             units = order.bundle?.units ?? []
-        } catch { self.error = "权益加载失败，请重试" }
+            loaded = true
+            if options == nil && pendingKey == nil { self.error = nil }
+        } catch { self.error = copy("bundle.exit.unitsFailed") }
     }
 
     private func loadOptions(_ unit: FreeExploreLaunchID) async {
         guard let tools, pendingKey == nil else { return }
         options = nil; error = nil
         do { options = try await tools.client.exitOptions(registrationID: host.registrationID, unitID: unit) }
-        catch { self.error = "可换商家加载失败" }
+        catch { self.error = copy("bundle.exit.optionsFailed") }
     }
 
     private func swap(_ target: BundleExitOptions.Target) async {
@@ -145,11 +183,11 @@ struct BundleExitSwapView: View {
             let command = try BundleExitDecisionCommand(unitId: options.unitId, decision: .swapConsented,
                                                         targetOfferId: target.offerId, idempotencyKey: String(key.prefix(64)))
             let row = try await tools.client.exitDecision(command)
-            if row.targetOfferId == target.offerId { pendingKey = nil; self.options = nil; notice = "已更换商家"; await reload() }
+            if row.targetOfferId == target.offerId { pendingKey = nil; self.options = nil; notice = copy("bundle.exit.changed"); await reload() }
         } catch FreeExploreLaunchFailure.response(_, _, let business, _) where business.map(Self.definiteRefusals.contains) == true {
-            pendingKey = nil; self.options = nil; self.error = "更换未成功，请刷新"
+            pendingKey = nil; self.options = nil; self.error = copy("bundle.exit.swapFailed")
         } catch {
-            notice = "换店结果确认中，请稍后刷新"
+            notice = copy("bundle.exit.confirming")
         }
         busy = false
     }

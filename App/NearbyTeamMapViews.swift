@@ -10,11 +10,15 @@ enum NearbyRecruitingLoad: Equatable { case idle, loading, loaded, failed, noAre
 struct NearbyTeamCountLine: View {
     let loaded: Bool
     let count: Int
+    /// G8-journey S: MP nearby/index.js:331 counts the visible places (events + non-shop POIs) and shops too.
+    var places = 0
+    var shops = 0
+    /// Every layer read finished, so an all-zero line says 附近 · 0 个节点.
+    var layersLoaded = false
     var body: some View {
         Label {
-            Group {
-                if loaded { Text("nearby.w208.header \(count)") } else { Text("nearby.w208.header.loading") }
-            }.accessibilityIdentifier("nearby.w208.header")
+            G8JSNearbyHeader.text(G8JSNearbyHeader.parts(teamsLoaded: loaded, teams: count, places: places, shops: shops, allLoaded: layersLoaded))
+                .accessibilityIdentifier("nearby.w208.header")
         } icon: {
             Image(systemName: "circle.fill").font(.caption).foregroundStyle(CYColor.textSecondary)
                 .accessibilityHidden(true)
@@ -39,20 +43,29 @@ struct NearbyLoadIssueCard: View {
     let issue: NearbyLoadIssue
     let onSignIn: (() -> Void)?
     let retry: () -> Void
+    /// mp-states r3 (MP subpackageRoam/nearby wxml:62 cy-error 附近信息获取失败 / 当前内容无法查看 · 重试): the one state
+    /// pattern — ContentUnavailableView, one action (`.borderedProminent` 去登录, `.bordered` 重试).
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(LocalizedStringKey(issue.titleKey)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-            Text(LocalizedStringKey(issue.subKey)).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+        ContentUnavailableView {
+            Label(LocalizedStringKey(issue.titleKey), systemImage: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+        } description: {
+            Text(LocalizedStringKey(issue.subKey))
+        } actions: {
             if !issue.offersRetry {
                 EmptyView()
             } else if issue == .signIn {
-                if let onSignIn { CYPillButton(LocalizedStringKey(issue.actionKey), style: .secondary, action: onSignIn).accessibilityIdentifier("nearby.w208.issue.action") }
+                if let onSignIn {
+                    Button(LocalizedStringKey(issue.actionKey), action: onSignIn)
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("nearby.w208.issue.action")
+                }
             } else {
-                CYPillButton(LocalizedStringKey(issue.actionKey), style: .secondary, action: retry).accessibilityIdentifier("nearby.w208.issue.action")
+                Button(LocalizedStringKey(issue.actionKey), action: retry)
+                    .buttonStyle(.bordered).controlSize(.large)
+                    .accessibilityIdentifier("nearby.w208.issue.action")
             }
-        }.fixedSize(horizontal: false, vertical: true).padding().frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            .accessibilityElement(children: .contain).accessibilityIdentifier("nearby.w208.issue.\(issue.rawValue)")
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("nearby.w208.issue.\(issue.rawValue)")
     }
 }
 
@@ -105,11 +118,57 @@ struct NearbyTeamMapSection: View {
 }
 
 struct NearbyTeamListHeader: View {
+    @Environment(\.locale) private var locale
     let radius: Int
     let count: Int
     var body: some View {
-        Text("nearby.w208.listHeader \(NearbyTeamPresentation.rangeText(radius)) \(count)")
+        // G8-journey S: MP nearby wxml:47 `范围 N 公里内 · N 个` (kmText turns " km" into " 公里"; every list row counts).
+        G8JS.text("g8js.nearby.listHeader \(LocaleDisplay.isChinese(locale) ? G8JSNearbyHeader.chineseRange(radius, locale: locale) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))) \(count)")
             .cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("nearby.w208.listHeader")
+    }
+}
+
+/// G8-journey S: the wave2 nearby count line (MP subpackageRoam/nearby/index.js:327-331) as a pure rule.
+enum G8JSNearbyHeader {
+    enum Part: Equatable { case empty, base, teams(Int), places(Int), shops(Int) }
+    /// `附近 · 0 个节点` once every layer has read nothing; else `附近` + ` · N 支队伍` (only after the team read) +
+    /// ` · N 处地点` / ` · N 家商家` (only when non-zero).
+    static func parts(teamsLoaded: Bool, teams: Int, places: Int, shops: Int, allLoaded: Bool) -> [Part] {
+        if teamsLoaded && allLoaded && teams + places + shops == 0 { return [.empty] }
+        var parts: [Part] = [.base]
+        if teamsLoaded { parts.append(.teams(teams)) }
+        if places > 0 { parts.append(.places(places)) }
+        if shops > 0 { parts.append(.shops(shops)) }
+        return parts
+    }
+    static func text(_ parts: [Part]) -> Text {
+        parts.reduce(Text(verbatim: "")) { line, part in
+            switch part {
+            case .empty: return line + G8JS.text("g8js.nearby.header.empty")
+            case .base: return line + G8JS.text("g8js.nearby.header.base")
+            case .teams(let n): return line + G8JS.text("g8js.nearby.header.teams \(n)")
+            case .places(let n): return line + G8JS.text("g8js.nearby.header.places \(n)")
+            case .shops(let n): return line + G8JS.text("g8js.nearby.header.shops \(n)")
+            }
+        }
+    }
+    /// MP `kmText`: `3 公里` / `500 m` (only the km unit is spelled out).
+    static func chineseRange(_ radius: Int, locale: Locale = .current) -> String {
+        let text = NearbyTeamPresentation.rangeText(radius)
+        guard text.hasSuffix(" km") else { return text }
+        return G8JS.string("g8js.nearby.kmValue \(String(text.dropLast(3)))", locale: locale)
+    }
+    /// Visible discovery rows split as the MP header counts them: events and non-shop places → 地点, type 2 → 商家.
+    static func counts(_ items: [RoamMapItem]) -> (places: Int, shops: Int) {
+        var places = 0, shops = 0
+        for item in items {
+            switch item {
+            case .event: places += 1
+            case .place(let place): if place.type == 2 { shops += 1 } else { places += 1 }
+            case .route, .player: break
+            }
+        }
+        return (places, shops)
     }
 }
 
@@ -132,7 +191,13 @@ struct NearbyTeamListRow: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.numericBody).foregroundStyle(CYColor.textSecondary)
+                // Design pass roam (P6): who is already in sits beside the count (same faces as 招募中 rows); the count rolls (P2).
+                VStack(alignment: .trailing, spacing: 4) {
+                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount))
+                    Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.numericBody).foregroundStyle(CYColor.textSecondary)
+                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: team.joinedCount)) \(String(describing: team.maxMembers))"))
+                        .contentTransition(.numericText(value: Double(team.joinedCount)))
+                }
                 Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).frame(minHeight: 44).accessibilityIdentifier("nearby.w208.row.\(team.id.rawValue)")
@@ -141,12 +206,13 @@ struct NearbyTeamListRow: View {
 
 /// Corner controls 范围 N km · 我的队伍 (· N).
 struct NearbyTeamCornerBar: View {
+    @Environment(\.locale) private var locale
     let radius: Int
     let mineCount: Int
     let openMine: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            CYStatusChip("nearby.w208.range \(NearbyTeamPresentation.rangeText(radius))", tone: .neutral, systemImage: "scope")
+            CYStatusChip("nearby.w208.range \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius)))", tone: .neutral, systemImage: "scope")
                 .accessibilityIdentifier("nearby.w208.range")
             CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, fullWidth: false, action: openMine)
                 .accessibilityIdentifier("nearby.w208.myTeams")
@@ -169,6 +235,7 @@ struct NearbyTeamBadgeView: View {
 
 /// `城市定向/自由探索 · {addr}集合/附近 · 距你 X km`.
 struct NearbyTeamSubLine: View {
+    @Environment(\.locale) private var locale
     let team: NearbyTeam
     private var line: Text {
         var parts: [Text] = []
@@ -176,7 +243,7 @@ struct NearbyTeamSubLine: View {
         if !team.addressName.isEmpty {
             parts.append(NearbyTeamPresentation.placeIsGather(team) ? Text("nearby.w208.place.gather \(team.addressName)") : Text("nearby.w208.place.near \(team.addressName)"))
         }
-        if let distance = team.distance { parts.append(Text("nearby.w208.distance \(NearbyTeamPresentation.distanceText(distance))")) }
+        if let distance = team.distance, distance.isFinite, distance >= 0 { parts.append(Text("nearby.w208.distance \(LocaleDisplay.distanceArgument(meters: distance, zhText: NearbyTeamPresentation.distanceText(distance), locale: locale))")) }
         guard var result = parts.first else { return Text(verbatim: "") }
         for part in parts.dropFirst() { result = result + Text(verbatim: " · ") + part }
         return result
@@ -243,6 +310,7 @@ struct NearbyMineMembersText: View {
         Group {
             if let joined, let maximum {
                 Text("nearby.w208.mine.members \(joined) \(maximum)")
+                    .accessibilityLabel(Text("nearby.w208.mine.members.a11y \(joined) \(maximum)"))
             } else if let joined {
                 Text("nearby.w208.mine.membersOnly \(joined)")
             } else if let maximum {
@@ -260,21 +328,32 @@ struct NearbyMineMembersText: View {
 struct NearbyRecruitingSection: View {
     let state: NearbyRecruitingLoad
     let teams: [NearbyTeam]
+    /// MP shows 附近在招募 only under the 我的 segment's empty state; the 附近招募 segment has no header.
+    var showsTitle: Bool = true
     let retry: () -> Void
     let openOnMap: (NearbyTeamID) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("nearby.w208.recruit.title").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("nearby.w208.recruit.title")
+            if showsTitle {
+                Text("nearby.w208.recruit.title").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("nearby.w208.recruit.title")
+            }
             switch state {
             case .idle: EmptyView()
-            case .loading: CYLoadingStateView(rows: 1).accessibilityLabel(Text("nearby.w208.recruit.loading"))
+            case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")
             case .failed:
-                CYPillButton("nearby.w208.recruit.failed", style: .secondary, action: retry).accessibilityIdentifier("nearby.w208.recruit.retry")
+                // MP my-teams `openError`: 附近的队伍获取失败 (· 轻点重试 is the retry button).
+                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.recruit.failedTitle", messageIdentifier: "nearby.w208.recruit.failed",
+                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", kind: .failure, action: retry)
             case .noArea:
-                CYPillButton("nearby.w208.recruit.noArea", style: .secondary, action: retry).accessibilityIdentifier("nearby.w208.recruit.retry")
+                CYEmptyState(systemImage: "location.slash", "nearby.w208.recruit.noAreaTitle", messageIdentifier: "nearby.w208.recruit.noArea",
+                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", action: retry)
             case .loaded:
-                if teams.isEmpty { CYEmptyState(systemImage: "person.3", "nearby.w208.recruit.empty", messageIdentifier: "nearby.w208.recruit.empty") }
+                if teams.isEmpty {
+                    Text("nearby.w208.recruit.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("nearby.w208.recruit.empty")
+                }
                 ForEach(teams) { team in row(team) }
             }
         }
@@ -295,7 +374,7 @@ struct NearbyRecruitingSection: View {
                     Text("nearby.w208.recruit.onMap").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).contentShape(Rectangle())
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("nearby.w208.recruit.\(team.id.rawValue)")
     }
 }

@@ -113,16 +113,6 @@ extension View {
     func cyNightCardDepth(radius: CGFloat = CYRadius.xl) -> some View { modifier(CYNightCardDepth(radius: radius)) }
 }
 
-// MARK: - Eyebrow
-
-extension Text {
-    /// 13 pt uppercase eyebrow: +0.6 pt tracking in English, +1 pt in Chinese (spec 2.3).
-    func cyEyebrow(isChinese: Bool) -> some View {
-        self.font(.footnote.weight(isChinese ? .medium : .semibold))
-            .tracking(isChinese ? 1 : 0.6)
-            .textCase(.uppercase)
-    }
-}
 
 // MARK: - Lantern medallion
 

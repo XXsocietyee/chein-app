@@ -17,11 +17,28 @@ public struct OrientScoreLeaderboardSheetView: View {
         self.onClose = onClose
     }
 
+    // NAT-R11-2: plain navigation bar with a system close button (MP orient-score/index.wxml cy-sheet).
     public var body: some View {
-        VStack(spacing: 0) {
-            CYSheetHeader(title: Text("orientScore.board.title"), style: .player, onClose: onClose)
+        NavigationStack {
+            boardContent
+                .navigationTitle(Text("orientScore.board.title"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder private var boardContent: some View {
             if rows.isEmpty {
-                ContentUnavailableView("orientScore.board.empty", systemImage: "list.number")
+                // k60 #180: the empty board carries its one action, 关闭 back to the score page (P41).
+                ContentUnavailableView {
+                    Label("orientScore.board.empty", systemImage: "list.number")
+                } actions: {
+                    CYStateActionButton(style: .primary, action: onClose) { Text("action.close") }
+                        .accessibilityIdentifier("orientScore.board.empty.close")
+                }
             } else {
                 List {
                     if let myRow {
@@ -37,15 +54,13 @@ public struct OrientScoreLeaderboardSheetView: View {
                 }
                 .listStyle(.insetGrouped)
             }
-        }
-        .presentationDetents([.medium, .large])
     }
 
     private func rowView(_ row: OrientScoreLeaderboardItem) -> some View {
         HStack {
             Text("\(row.rank)")
                 .cyText(.numericBody, monospacedDigit: true)
-                .frame(width: 32, alignment: .leading)
+                .frame(minWidth: 32, alignment: .leading)
             (row.isMine ? Text("orientScore.board.mine") : Text("orientScore.board.player"))
                 .cyText(.bodyMedium)
             Spacer()
@@ -83,9 +98,20 @@ public struct OrientScoreAppealSheetView: View {
         self.onClose = onClose
     }
 
+    // NAT-R11-2: plain navigation bar with a system close button (MP orient-score/index.wxml cy-sheet).
     public var body: some View {
-        VStack(spacing: 0) {
-            CYSheetHeader(title: kind == .appeal ? Text("orientScore.review.appeal") : Text("orientScore.review.dispute"), style: .player, onClose: onClose)
+        NavigationStack {
+            appealForm
+                .navigationTitle(kind == .appeal ? Text("orientScore.review.appeal") : Text("orientScore.review.dispute"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var appealForm: some View {
             Form {
                 if entryID != nil {
                     Section {
@@ -112,14 +138,14 @@ public struct OrientScoreAppealSheetView: View {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         HStack {
                             Spacer()
-                            Text("\(reason.count)/\(OrientAppealValidator.maxReasonLength)")
+                            Text("\(reason.count)/\(OrientAppealValidator.maxReasonLength)").accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(OrientAppealValidator.maxReasonLength))"))
                                 .cyText(.meta, monospacedDigit: true)
                                 .foregroundStyle(CYColor.textSecondary)
                         }
                         if let errorMessage, !errorMessage.isEmpty {
                             Text(errorMessage)
                                 .cyText(.meta)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(CYColor.dangerText)
                         }
                     }
                 }
@@ -129,13 +155,11 @@ public struct OrientScoreAppealSheetView: View {
                         let parsedNode = entryID == nil ? Int(nodeIDText.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
                         onSubmit(parsedNode, reason.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
-                    .buttonStyle(.cyPrimary)
+                    .buttonStyle(.borderedProminent)
                     .frame(maxWidth: .infinity)
                     .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: nodeIDText, reason: reason))
                 }
             }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 

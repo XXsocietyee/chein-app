@@ -18,7 +18,8 @@ import SwiftUI
         Task { await reload() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP promo/index.js:29 `requireLogin({ reason: '登录后查看收益' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: G8JJ.string("g8jj.promo.signInReason")) }
 
     func reload() async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else {
@@ -98,8 +99,14 @@ enum PlayerJourneyPromoProjection {
             let issued = text(row["issuedAt"]) ?? ""
             let id = type.isEmpty && target.isEmpty && issued.isEmpty ? "link-\(index)" : "\(type):\(target):\(issued)"
             return JourneyPromoLink(id: id, title: text(row["targetTitle"]), active: jsonBool(row["active"]) == true,
-                                    expiresText: day(row["expiresAt"]))
+                                    expiresText: expiryDay(row["expiresAt"]))
         }
+    }
+
+    /// MP journey-view.js `dateText(c.expiresAt)`: the Beijing day of a timestamp (epoch millis or a dated string).
+    private static func expiryDay(_ value: Any?) -> String? {
+        if let stamp = PlayerJourneyProjection.timeText(value), let dayPart = stamp.split(separator: " ").first { return String(dayPart) }
+        return day(value)
     }
 
     private static func day(_ value: Any?) -> String? {

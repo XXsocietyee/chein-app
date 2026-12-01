@@ -2,6 +2,7 @@ import SwiftUI
 
 @MainActor struct CooperationBrowserView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let reader: any CooperationReading
     var onClose:(()->Void)? = nil
     var peerReader: (any CoopFlowReading)? = nil
@@ -27,6 +28,9 @@ import SwiftUI
     /// Parity coop/list P0: the row's two-button `inv-acts` open the reviewed submit page (X1) as a sheet.
     @State private var rowAction: CoopListRowAction?
     @State private var composingInvite = false
+    /// MP coop/list wxml:84-87 `.inv-acts`: a pending received card answers in place (拒绝 / 接受合作) through the
+    /// same reviewed handle editor as the detail page.
+    @State private var listHandle: CoopListHandle?
     /// MC8-30-4 / MC8-30-5: 回邀约 / 发邀约 open the new-invitation page with the recipient and topic fixed.
     @State private var invitePreset: CoopListInvitePreset?
     @Environment(\.cooperationTopicNearbyDestination) private var topicNearbyDestination
@@ -41,14 +45,14 @@ import SwiftUI
         .id(CooperationProjectNavigationHost(scope: reader.scope, authenticated: reader.isAuthenticated, reader: ObjectIdentifier(reader)))
     }
     private var page: some View {
-            CooperationReadScreen(reader: reader, resource: "inbox.\(direction.rawValue)", operation: { try await reader.inbox(direction: direction) }) { snapshot in
+            CooperationReadScreen(reader: reader, resource: "inbox.\(direction.rawValue)", operation: { try await reader.inbox(direction: direction, scope: operationScope) }) { snapshot in
                 let listPage = CoopListPageCoordinator.project(direction: direction, canRead: reader.isConfigured && reader.isAuthenticated,
                                                                inbox: .success(snapshot), canComposeInvite: peerReader != nil, canReadFlowLegs: peerReader != nil)
                 Section {
                     Picker("cooperation.direction", selection: $direction) {
                         Text("cooperation.received").tag(CooperationDirection.received)
                         Text("cooperation.sent").tag(CooperationDirection.sent)
-                    }.pickerStyle(.segmented).accessibilityIdentifier("cooperation.direction")
+                    }.cyAdaptiveSegmented().accessibilityIdentifier("cooperation.direction")
                     NavigationLink {
                         CooperationPoolView(reader: reader)
                             .cyPushedChrome(domain: .merchant)
@@ -56,14 +60,7 @@ import SwiftUI
                         CYListRow("cooperation.pool.title", trailing: .none) { CYRowIcon(systemImage: "rectangle.stack") }
                     }
                     .accessibilityIdentifier("cooperation.pool.open")
-                    if let peerReader, listPage.showsNewInvite {
-                        // flows-g2 108: programmatic push so a sent invite can pop back here on 我发出的 (MP redirectTo ?tab=sent).
-                        Button { composingInvite = true } label: {
-                            CYListRow("cooperation.list.newInvite", trailing: .chevron) { CYRowIcon(systemImage: "plus.circle") }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("cooperation.list.newInvite")
-                    }
+                    // MP coop/list wxml:178,262: 去发起邀请 is only the empty state's action (no standing row).
                 }
                 topicFilterSection(snapshot)
                     .onAppear { seedInitialTopic(snapshot) }
@@ -107,6 +104,7 @@ import SwiftUI
                     .background(CYColor.bgPage)
             }
             .cyHeroScreen()
+            .environment(\.cooperationListIssues, true)
             .cyDomainScreen(.merchant)
             .onChange(of: reader.scope) { _, _ in topicFilter = nil }
             .onChange(of: ObjectIdentifier(reader)) { _, _ in topicFilter = nil }
@@ -126,6 +124,12 @@ import SwiftUI
                         .cyPushedChrome(domain: .merchant)
                         .environment(\.coopInviteSent, { direction = .sent; composingInvite = false })
                 }
+            }
+            .navigationDestination(item: $listHandle) { item in
+                CoopFlowHandleEditor(inviteID: item.inviteID, action: item.action, currentStatus: 0,
+                                     supplyStationID: item.stationID, supplyStationName: item.stationName,
+                                     flowReader: item.stationID == nil ? nil : peerReader)
+                    .cyPushedChrome(domain: .merchant)
             }
             .cySheet(item: $rowAction) { action in
                 Group {
@@ -166,7 +170,7 @@ import SwiftUI
                     })) {
                     Text("cooperation.topicFilter.all").tag(0)
                     ForEach(options) { option in
-                        if let name = option.name { Text(verbatim: name + " #" + String(option.id)).tag(option.id) }
+                        if let name = option.name { Text(verbatim: name).tag(option.id) }
                         else { Text(verbatim: "#" + String(option.id)).tag(option.id) }
                     }
                     if let selected, !options.contains(where: { $0.id == selected }) {
@@ -175,8 +179,10 @@ import SwiftUI
                 }.pickerStyle(.menu).accessibilityIdentifier("cooperation.topicFilter.choose")
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHint(Text("cooperation.topicFilter.loadedOnly"))
                 Text("cooperation.topicFilter.loadedOnly").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
                 if selected != nil {
                     Button("cooperation.topicFilter.clear") {
                         guard ObjectIdentifier(reader) == owner, reader.scope == scope else { return }
@@ -188,6 +194,15 @@ import SwiftUI
             }
         }
     }
+    /// One row at standard sizes; at accessibility sizes the same views stack leading (same order), so status chips and
+    /// the 拒绝 / 接受合作 pair never squeeze or clip (a11y-dt r3).
+    private func axStack<Content: View>(alignment: VerticalAlignment, @ViewBuilder content: () -> Content) -> some View {
+        let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: CYSpacing.sm))
+        return layout { content() }
+    }
+
     @ViewBuilder private func invitationSection(_ state: CooperationSection<CooperationInvites>, direction: CooperationDirection) -> some View {
         Section("cooperation.invitations") {
             switch state {
@@ -201,8 +216,7 @@ import SwiftUI
                 // Ordinal identities preserve duplicate server IDs without merging unrelated entries.
                 ForEach(rows, id: \.offset) { index, row in
                     NavigationLink {
-                        CooperationInviteDetailView(key: CooperationInviteKey(id: row.id, direction: direction), reader: reader, peerReader: peerReader)
-                            .environment(\.cooperationProjectDestination, topicDestination)
+                        inviteDetail(row, direction: direction)
                     } label: {
                         // Mini `.inv`: row 1 status badge + peer ("来自/发给 X"), row 2 title/sub, row 3 terms, then meta.
                         VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -216,9 +230,10 @@ import SwiftUI
                                         .accessibilityHidden(true)
                                 }
                                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                                    HStack(alignment: .center, spacing: CYSpacing.sm) {
+                                    // AX sizes (a11y-dt r3): status above "From X" instead of both squeezed into one line.
+                                    axStack(alignment: .center) {
                                         CooperationStatus(key: row.statusKey, symbol: row.status == 0 ? "clock" : row.status == 1 ? "checkmark.circle" : row.status == 2 ? "xmark.circle" : "circle")
-                                        Spacer(minLength: CYSpacing.sm)
+                                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                                         HStack(spacing: CYSpacing.xs) {
                                             Text(LocalizedStringKey(direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
                                             CooperationName(name: row.partner?.name).lineLimit(2).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
@@ -227,14 +242,14 @@ import SwiftUI
                                     CooperationInviteCardDetails(view: CooperationInvitePresentation(invite: row, direction: direction))
                                 }
                             }
-                            // One compact meta line (topic · created) instead of two tall inset rows.
+                            // One compact meta line (created time). MP cards never show the raw topic number.
                             let created: String? = row.createTime.flatMap { time -> String? in
                                 switch time {
                                 case .text(let text): return text
                                 case .milliseconds: return time.date?.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
                                 }
                             }
-                            let meta = [row.topicId.map { "#\($0)" }, created].compactMap { $0 }.joined(separator: " · ")
+                            let meta = created ?? ""
                             if !meta.isEmpty {
                                 Text(verbatim: meta)
                                     .cyText(.meta)
@@ -259,10 +274,42 @@ import SwiftUI
                         if case .visible = CooperationInvitePresentation(invite: row, direction: direction).contact,
                            let phone = row.partner?.phone?.trimmingCharacters(in: .whitespacesAndNewlines), !phone.isEmpty { LocalPasteboard.copy(phone) }
                     }
+                    if direction == .received, case .decide = CooperationInvitePresentation(invite: row, direction: direction).footer {
+                        // MP wxml:84-87: 拒绝 (secondary) then 接受合作 (the card's one solid action).
+                        axStack(alignment: .center) {
+                            Button("cooperation.detail.reject") { listHandle = CoopListHandle(row: row, action: .reject) }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("cooperation.invite.received.reject.\(row.id).\(index)")
+                            Button("cooperation.detail.accept") { listHandle = CoopListHandle(row: row, action: .accept) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("cooperation.invite.received.accept.\(row.id).\(index)")
+                        }
+                        .controlSize(.regular)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    if direction == .received, row.status == 1, !row.legacyReadonly {
+                        // MP wxml:92-95: an accepted received card offers 查看合作 (secondary) under the card.
+                        NavigationLink {
+                            inviteDetail(row, direction: direction)
+                        } label: {
+                            Text("mpr3.coop.list.viewCooperation")
+                        }
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("cooperation.invite.received.view.\(row.id).\(index)")
+                    }
+                    if direction == .sent, case .withdraw = CooperationInvitePresentation(invite: row, direction: direction).footer {
+                        // MP wxml:222-224: a pending sent card offers 撤回邀约 (secondary only).
+                        Button("cooperation.detail.withdraw") { listHandle = CoopListHandle(row: row, action: .cancel) }
+                            .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .accessibilityIdentifier("cooperation.invite.sent.withdraw.\(row.id).\(index)")
+                    }
                     // MC8-30-6 (wxml:225-227 `goInviteOthers`): a declined sent invite offers 再邀别人 → 找商家 for that topic.
                     if direction == .sent, row.status == 2, !row.legacyReadonly, let topic = row.topicId, topic > 0, let topicNearbyDestination {
                         NavigationLink {
-                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? ""))
+                            // MP coop/list/index.js:820 carries `&scope=MERCHANT` from the merchant operating view.
+                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? "", merchantScope: operationScope == "MERCHANT"))
                         } label: {
                             Label("merchantCoop.list.inviteOthers", systemImage: "person.badge.plus")
                                 .frame(minHeight: CYSpacing.minTouchTarget)
@@ -272,6 +319,11 @@ import SwiftUI
                 }
             }
         }
+    }
+    /// One destination for the card and its 查看合作 button (MP `goInviteDetail` with the current box).
+    private func inviteDetail(_ row: CooperationInvite, direction: CooperationDirection) -> some View {
+        CooperationInviteDetailView(key: CooperationInviteKey(id: row.id, direction: direction), reader: reader, peerReader: peerReader)
+            .environment(\.cooperationProjectDestination, topicDestination)
     }
     @ViewBuilder private func applicationSection(_ state: CooperationSection<[CooperationApplication]>, direction: CooperationDirection, sentInvites: [CooperationInvite] = []) -> some View {
         Section("cooperation.applications") {
@@ -321,9 +373,10 @@ import SwiftUI
                                     .buttonStyle(.borderless)
                                     .accessibilityIdentifier("cooperation.list.apply.replyInvite.\(row.applyId)")
                                 }
-                            } else {
-                                CoopListRowActions(secondary: ("cooperation.list.apply.withdraw", .withdraw(topicID: row.topicId)),
-                                                   primary: nil, identifier: "cooperation.list.withdraw.\(row.topicId)") { rowAction = .init(operation: $0) }
+                            } else if row.withdrawAllowed, let club = row.clubId {
+                                // MP wave2 withdrawApply sends {topicId, clubId}; a row without its club cannot be withdrawn.
+                                CoopListRowActions(secondary: ("cooperation.list.apply.withdraw", .withdraw(topicID: row.topicId, clubID: club)),
+                                                   primary: nil, identifier: "cooperation.list.withdraw.\(row.topicId).\(club)") { rowAction = .init(operation: $0) }
                             }
                         }
                         // MC7-30-12 (MP coop/list wxml:257-259): the club answered this application with an invite (status 3),
@@ -379,9 +432,10 @@ import SwiftUI
                             CooperationTopicReference(id: topic)
                             CooperationCandidateLink(topicID: topic, reader: reader)
                         }
-                        // MP inv-acts: a pending registration (audit 0) → 确认占槽 (candidates/confirm), 婉拒 secondary.
+                        // MP inv-acts (coop/list/index.wxml:145-147): a pending registration (audit 0) → 确认占槽 only.
+                        // 婉拒 is retired in the MP and the backend has no /api/coop/candidates/reject mapping.
                         if peerReader != nil, row.auditStatus == 0 {
-                            CoopListRowActions(secondary: ("cooperation.list.registration.reject", .reject(registrationID: row.id, scope: operationScope)),
+                            CoopListRowActions(secondary: nil,
                                                primary: ("cooperation.list.registration.confirm", .confirm(registrationID: row.id, scope: operationScope)),
                                                identifier: "cooperation.list.registration.\(row.id)") { rowAction = .init(operation: $0) }
                         }
@@ -426,7 +480,7 @@ struct CoopCloudCoverBanner: View {
             .aspectRatio(16.0 / 10.0, contentMode: .fit)
             .overlay {
                 if let url {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                         else { CoopCoverPlaceholder() }
                     }
@@ -446,7 +500,7 @@ struct CoopCloudCoverThumb: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { CoopCoverPlaceholder() }
                 }
@@ -457,6 +511,18 @@ struct CoopCloudCoverThumb: View {
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+struct CoopListHandle: Hashable {
+    let inviteID: Int
+    let action: CoopFlowHandle
+    let stationID: Int?
+    let stationName: String?
+    init(row: CooperationInvite, action: CoopFlowHandle) {
+        inviteID = row.id; self.action = action
+        stationID = action == .accept ? row.supplyStationId : nil
+        stationName = action == .accept && row.supplyStationId != nil ? row.supplyStationName : nil
     }
 }
 
@@ -471,8 +537,15 @@ struct CoopListRowActions: View {
     let primary: (LocalizedStringKey, CoopFlowMutation)?
     let identifier: String
     let open: (CoopFlowMutation) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The pair sits side by side, and stacks (trailing, same order) at accessibility text sizes so neither title clips.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
     var body: some View {
-        HStack(spacing: CYSpacing.sm) {
+        layout {
             if let secondary {
                 CYPillButton(secondary.0, style: .secondary) { open(secondary.1) }
                     .accessibilityIdentifier(identifier + ".secondary")

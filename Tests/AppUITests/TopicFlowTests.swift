@@ -204,9 +204,9 @@ final class TopicFlowTests: XCTestCase {
         XCTAssertEqual(revealReview("topic.reviews.count").label, "Total reviews, 12")
         XCTAssertEqual(revealReview("topic.reviews.average").label, "Average rating, 4.2 / 5")
         XCTAssertEqual(revealReview("topic.reviews.text.0").label, "A useful route review.")
-        let unavailableRating = revealReview("topic.reviews.rating.1")
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "topic.reviews.rating.1").count, 1, app.debugDescription)
-        XCTAssertEqual(unavailableRating.label, "Rating, Rating unavailable", app.debugDescription)
+        XCTAssertEqual(revealReview("topic.reviews.rating.0").label, "Rating", app.debugDescription)
+        // MP topic/index.wxml item stars repeat `item.rating`: the review without a rating draws no stars row.
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "topic.reviews.rating.1").count, 0, app.debugDescription)
         XCTAssertFalse(app.staticTexts["topic.reviews.empty"].exists)
         app.navigationBars["Route details"].buttons.firstMatch.tap()
 
@@ -230,7 +230,8 @@ final class TopicFlowTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["topic.reviews.average"].exists)
         XCTAssertFalse(app.staticTexts["topic.reviews.averageUnknown"].exists)
         XCTAssertFalse(app.staticTexts["topic.reviews.previewUnavailable"].exists)
-        XCTAssertTrue(app.buttons["topic.openReview"].exists)
+        // MP topic/index.wxml:302-316: the empty card is the one write entry; no second 写评价 button.
+        XCTAssertFalse(app.buttons["topic.openReview"].exists)
     }
 
     func testMissingTopicReviewMetadataStaysUnknownWithoutFalseEmpty() {

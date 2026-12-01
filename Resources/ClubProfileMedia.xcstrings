@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload authentication or permission is no longer valid. The original upload protection lock has not been cleared. Confirm your identity again before checking the known original asset. Uploads will not retry automatically."
+            "value": "Upload authentication or permission is no longer valid. The original upload protection lock hasn't been cleared. Confirm your identity again before checking the known original asset. Uploads won't retry automatically."
           }
         },
         "zh-Hans": {

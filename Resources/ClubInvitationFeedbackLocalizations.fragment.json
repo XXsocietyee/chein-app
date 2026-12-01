@@ -103,7 +103,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load club invitations. Retry to refresh both topics and feedback."
+            "value": "Couldn't load club invitations. Retry to refresh both topics and feedback."
           }
         },
         "zh-Hans": {
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rejected"
+            "value": "Declined"
           }
         },
         "zh-Hans": {
@@ -295,7 +295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Canceled"
           }
         },
         "zh-Hans": {

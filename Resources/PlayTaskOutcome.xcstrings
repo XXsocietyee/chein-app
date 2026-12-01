@@ -143,7 +143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result is not yet confirmed"
+            "value": "Result isn't yet confirmed"
           }
         },
         "zh-Hans": {
@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This status comes from the current progress record, not from a local animation or receipt alone."
+            "value": "Confirmed from your saved progress."
           }
         },
         "zh-Hans": {

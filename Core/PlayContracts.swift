@@ -92,6 +92,9 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let storyLocked: Bool?
     public let visitedByTeam: Bool?
     public let fragmentText: String?
+    /// MP `node.medalName` / `node.medalImg`: the station's rank-medal art (only awarded with a receipt `medalRank`).
+    public let medalName: String?
+    public let medalImage: String?
     public let cardHookLong: String?
     /// When true the server hid the address; do not show `address` even if a stale value arrived.
     public let addressHidden: Bool?
@@ -100,6 +103,8 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let feedbackText: String?
     /// Player photo of a finished station (`picUrl`). Not the station `imgUrl`.
     public let photoURL: String?
+    /// mp-journey r3: the node's shop coupon (`couponId`); > 0 drops a coupon into the wallet on completion (MP 券 toast).
+    public let couponID: Int?
 
     private enum CodingKeys: String, CodingKey {
         case nodeId, name, npc, address, latitude, longitude, sortId, done, arrived, selfReported, hasGame, gameDone, locked, validationMethod
@@ -108,7 +113,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case players, photoRequireDesc, photoDesc, businessTime, openStatus, crowded, inStoreLoad, serviceCapacity, expectedWaitMinutes, quantityUnavailable, routeNodeState, lockReason, weatherLocked
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
-        case fragmentText, cardHookLong, addressHidden, perk, feedbackText, picUrl
+        case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -178,11 +183,14 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         storyLocked = (try? c.decodeIfPresent(Bool.self, forKey: .storyLocked)) ?? nil
         visitedByTeam = (try? c.decodeIfPresent(Bool.self, forKey: .visitedByTeam)) ?? nil
         fragmentText = (try? c.decodeIfPresent(String.self, forKey: .fragmentText)) ?? nil
+        medalName = ((try? c.decodeIfPresent(String.self, forKey: .medalName)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        medalImage = ((try? c.decodeIfPresent(String.self, forKey: .medalImg)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         cardHookLong = (try? c.decodeIfPresent(String.self, forKey: .cardHookLong)) ?? nil
         addressHidden = (try? c.decodeIfPresent(Bool.self, forKey: .addressHidden)) ?? nil
         perk = (try? c.decodeIfPresent(PlayNodePerk.self, forKey: .perk)) ?? nil
         feedbackText = (try? c.decodeIfPresent(String.self, forKey: .feedbackText)) ?? nil
         photoURL = (try? c.decodeIfPresent(String.self, forKey: .picUrl)) ?? nil
+        couponID = (try? c.playInt(.couponId)) ?? nil
     }
     public var hasAdvancedPrerequisite: Bool {
         guard let advancedConfig else { return false }
@@ -231,7 +239,15 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     public let chapterLocked: Bool?
     /// `img_arr` / `imgArr`, split by `PlayStationImageResolver`. Malformed input is an empty list.
     public let images: [String]
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr }
+    /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
+    public let videoURL: String?
+    public let videoPosterURL: String?
+    /// D-82 chapter reward (MP pages/play/index.js:4988 `reward: c.rewardText`), shown on the chapter end card. Nil hides the row.
+    public let rewardText: String?
+    /// MP index.js:4984-4985: `totalMileage` (km) and `totalTime` (seconds) for the chapter opening card. Nil hides each.
+    public let totalMileage: Double?
+    public let totalTimeSeconds: Int?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText, totalMileage, totalTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -241,6 +257,34 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         if let value = try? c.decodeIfPresent(Bool.self, forKey: .chapterLocked) { chapterLocked = value }
         else { chapterLocked = nil }
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
+        videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
+        videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
+        rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let mileageNumber: Double? = (try? c.decodeIfPresent(Double.self, forKey: .totalMileage)) ?? nil
+        let mileageText: String? = (try? c.decodeIfPresent(String.self, forKey: .totalMileage)) ?? nil
+        let mileage: Double? = mileageNumber ?? mileageText.flatMap { Double($0) }
+        totalMileage = mileage.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        totalTimeSeconds = ((try? c.playInt(.totalTime)) ?? nil).flatMap { $0 > 0 ? $0 : nil }
+    }
+}
+
+/// mp-journey r3: one visible route attribute (MP `play-route-state.js` keeps rows with a text `label` and a finite
+/// number `value`; 旅程手记 lists them first as `.jkv` rows).
+public struct PlayRouteAttribute: Equatable {
+    public let label: String
+    public let value: Double
+    public init(label: String, value: Double) { self.label = label; self.value = value }
+    /// MP prints the raw number: integers without a fraction.
+    public var valueText: String {
+        if value.rounded() == value, abs(value) < 1_000_000_000_000 { return String(Int64(value)) }
+        return String(value)
+    }
+    static func filtered(_ raw: [PlayWireValue]?) -> [PlayRouteAttribute] {
+        (raw ?? []).compactMap { item in
+            guard item.object != nil, let label = item["label"].text, let value = item["value"].double, value.isFinite else { return nil }
+            return PlayRouteAttribute(label: label, value: value)
+        }
     }
 }
 
@@ -258,14 +302,17 @@ public struct PlayRouteState: Decodable, Equatable {
     public let decisionLog: PlayBranchHistoryLog?
     /// Journey opening chapter state; nil when absent or malformed (mini-program `isRecord` check).
     public let opening: PlayJourneyOpening?
+    /// Visible route attributes; empty when absent or malformed (MP `attributes` filter).
+    public let attributes: [PlayRouteAttribute]
     public var isBranch: Bool { mode == "BRANCH_GRAPH" }
     private enum CodingKeys: String, CodingKey {
-        case routeMode, sessionId, status, version, currentNodeId, recommendedNodeId, nodeStates, lockReasons, thoughts, decisionLog, opening
+        case routeMode, sessionId, status, version, currentNodeId, recommendedNodeId, nodeStates, lockReasons, thoughts, decisionLog, opening, attributes
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         decisionLog = try? c.decode(PlayBranchHistoryLog.self, forKey: .decisionLog)
         opening = try? c.decode(PlayJourneyOpening.self, forKey: .opening)
+        attributes = PlayRouteAttribute.filtered(try? c.decode([PlayWireValue].self, forKey: .attributes))
         mode = try c.decodeIfPresent(String.self, forKey: .routeMode)
         sessionID = try c.playInt(.sessionId); status = try c.decodeIfPresent(String.self, forKey: .status)
         version = try c.playInt(.version); currentNodeID = try c.playInt(.currentNodeId)
@@ -316,6 +363,8 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let teamID: Int?
     /// Raw `topicCover` for the station image chain. `themeFacts.coverURL` is the https URL the title card already uses.
     public let topicCover: String?
+    /// PLAY-r11-1: theme music (`topicAudioUrl`, MP pages/play/index.js:4642). Raw; the player gates the host.
+    public let topicAudioURL: String?
     /// Both counts or neither. A mismatched pair fails the route; a missing pair stays nil.
     public let storyUnlocked: Int?
     public let storyTotal: Int?
@@ -323,12 +372,15 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let altStations: [PlayAltStation]
     /// Only an explicit `true` hides chapter progress. Missing or a non-bool stays nil.
     public let perkOnly: Bool?
+    /// mp-journey-b r3: MP `d.puzzlePersonalBest` (finish grid 解谜分 · 个人最佳). Lenient: a bad value is nil, never a failed route.
+    public let puzzlePersonalBest: Int?
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
-        case topicAiGenerated, productType, topicCover
+        case topicAiGenerated, productType, topicCover, topicAudioUrl
+        case look
         case lookJSON = "look_json"
-        case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly
+        case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly, puzzlePersonalBest
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -348,11 +400,13 @@ public struct PlayNodesResult: Decodable, Equatable {
         teamID = (try? c.playInt(.teamId)).flatMap { $0 }.flatMap { $0 > 0 ? $0 : nil }
         let coverRaw = (try? c.decodeIfPresent(String.self, forKey: .topicCover)) ?? nil
         topicCover = coverRaw
+        topicAudioURL = (try? c.decodeIfPresent(String.self, forKey: .topicAudioUrl)) ?? nil
         themeFacts = PlayThemeServerFacts(
             aiGenerated: (try? c.decode(Bool.self, forKey: .topicAiGenerated)) == true,
             productType: PlayThemeServerFacts.lenientInt(c, .productType),
             coverURL: PlayThemeServerFacts.coverURL(coverRaw),
-            look: PlayThemeLookTokens.read(c, .lookJSON))
+            // G3: the server sends the topic look_json under `look` (PlayNodeQueryApplication data.put("look", …); MP reads d.look).
+            look: PlayThemeLookTokens.read(c, .look) ?? PlayThemeLookTokens.read(c, .lookJSON))
         let unlocked = try c.playInt(.storyUnlocked)
         let stories = try c.playInt(.storyTotal)
         if let unlocked, let stories, stories >= 0, (0...stories).contains(unlocked) {
@@ -363,6 +417,7 @@ public struct PlayNodesResult: Decodable, Equatable {
         runStartMode = (try? c.decodeIfPresent(PlayRunStartMode.self, forKey: .runStartMode)) ?? nil
         altStations = PlayAltStation.unique(from: (try? c.decodeIfPresent(PlayWireValue.self, forKey: .altStations)) ?? nil)
         perkOnly = (try? c.decodeIfPresent(Bool.self, forKey: .perkOnly)) ?? nil
+        puzzlePersonalBest = (try? c.playInt(.puzzlePersonalBest)) ?? nil
         guard Set(nodes.map(\.id)).count == nodes.count, Set(chapters.map(\.id)).count == chapters.count,
               total.map({ $0 >= 0 }) ?? true, doneCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
     }
@@ -492,8 +547,8 @@ public struct PlayAltStation: Equatable, Identifiable, Sendable {
     }
 }
 
-/// Optional start fields for `/api/play/arrive`. Built here; the live request does not
-/// merge them until the durable journal can store them (see the P2 receipt).
+/// Optional start fields for `/api/play/arrive`. START-r11-1: journaled on `PlayCompletionIntent.startFields` and
+/// merged into the run's first arrive (MP pages/play/utils/run-start-mode.js:33-37).
 public struct PlayRunStartRequest: Equatable {
     public let mode: PlayRunStartMode
     public let altStationID: Int?
@@ -519,6 +574,9 @@ public struct PlayNodePerk: Decodable, Equatable, Sendable {
     public let included: Bool?
     public let extraSpendText: String?
     public let reserveRequired: Bool?
+    /// mp-journey r3: MP hero 本店权益 (`perk.name`, `perk.redeemRule`; the MP falls back to 到店出示核销).
+    public let name: String?
+    public let redeemRule: String?
 }
 
 /// Node `completionMode`. DESK / ALT are run-level (`PlayRunStartMode`) and do not map here.

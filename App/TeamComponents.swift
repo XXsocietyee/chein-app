@@ -103,17 +103,23 @@ import SwiftUI
     let canSimulate: Bool
     let messageKey: String?
     let hasPending: Bool
+    /// Gap #7: the server's REJECTED text (MP shows the receipt message next to the button).
+    let serverMessage: String?
     init(coordinator: TeamCoordinator) {
         canSimulate = coordinator.canSimulate
         messageKey = coordinator.messageKey
         hasPending = coordinator.pending != nil
+        serverMessage = coordinator.writeState == .rejected ? coordinator.rejectionMessage : nil
     }
     var body: some View {
         // Only real messages (and the example-content marker) earn a box; no standing "unavailable" banner.
-        if canSimulate || messageKey != nil {
+        if canSimulate || messageKey != nil || serverMessage != nil {
         VStack(alignment: .leading, spacing: 8) {
             if canSimulate { Label("team.fixtureNotice", systemImage: "testtube.2").accessibilityIdentifier("team.fixtureNotice") }
-            if let key = messageKey {
+            if let serverMessage {
+                Label(serverMessage, systemImage: "exclamationmark.circle")
+                    .accessibilityIdentifier("team.message")
+            } else if let key = messageKey {
                 Label(LocalizedStringKey(key), systemImage: hasPending ? "exclamationmark.triangle" : "info.circle")
                     .accessibilityIdentifier("team.message")
             }
@@ -149,7 +155,7 @@ struct TeamMemberRow: View {
             // MP team/detail wxml:102: `memberAvatar || /images/d_profile.png` (r9 Team avatars).
             Group {
                 if let url = memberAvatarURL {
-                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
+                    CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
                         MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
                     }
                 } else {
@@ -159,11 +165,11 @@ struct TeamMemberRow: View {
             .frame(width: 32, height: 32).clipShape(Circle()).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Group {
-                    if member.name.isEmpty { Text("team.member.unnamed") } else { Text(verbatim: member.name).fixedSize(horizontal: false, vertical: true) }
+                    if member.name.isEmpty { G1TJ.text("g1tj.team.unnamedPlayer") } else { Text(verbatim: member.name).fixedSize(horizontal: false, vertical: true) }
                 }
                 Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole").font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityIdentifier("team.remove.\(member.id)") }
+            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityLabel(member.name.isEmpty ? G1TJ.text("g1tj.team.removeUnnamed") : G1TJ.text("g1tj.team.removeMember \(member.name)")).accessibilityIdentifier("team.remove.\(member.id)") }
         }
     }
 }
@@ -206,16 +212,21 @@ struct TeamMemberRow: View {
             List {
                 if let detail = review.detail {
                     Section {
-                        LabeledContent {
-                            Text(verbatim: "#\(detail.team.id)")
-                        } label: {
+                        // MP never shows the team id; the sheet names the team and its seats.
+                        if detail.team.title.isEmpty {
+                            Text("team.untitled").font(.headline)
+                        } else {
                             Text(verbatim: detail.team.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let joined = detail.team.joinedCount, let max = detail.team.maxMembers {
+                            LabeledContent("team.members.count") { Text(verbatim: "\(joined) / \(max)").monospacedDigit() }
                         }
                     }
                 }
                 if case .remove(_, let memberID) = review.action, let member = review.detail?.members.first(where: { $0.id == memberID }) {
                     Section {
-                        Text(verbatim: member.name)
+                        // MP team/detail kick: `name || '这名队员'`.
+                        (member.name.isEmpty ? G1TJ.text("g1tj.team.thisMember") : Text(verbatim: member.name))
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -239,9 +250,7 @@ struct TeamMemberRow: View {
                             Text(LocalizedStringKey(mode.key))
                         } label: { Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "确认后的方式" : "Requested mode") }
                     } footer: {
-                        Text(verbatim: locale.language.languageCode?.identifier == "zh"
-                            ? "仅更改加入队伍的方式，不变更成员或报名。结果不明时会保留锁定，不自动重试。"
-                            : "Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry.")
+                        Text("Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry.")
                     }
                 } else if consequenceKeys.isEmpty {
                     Section {
@@ -257,7 +266,7 @@ struct TeamMemberRow: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             } icon: {
                                 Image(systemName: idx == consequenceKeys.count - 1 ? "exclamationmark.triangle" : "info.circle")
-                                    .foregroundStyle(idx == consequenceKeys.count - 1 ? Color.red : Color.secondary)
+                                    .foregroundStyle(idx == consequenceKeys.count - 1 ? CYColor.dangerText : Color.secondary)
                                     .accessibilityHidden(true)
                             }
                         }
@@ -330,9 +339,12 @@ struct TeamMemberRow: View {
         NavigationStack {
             List {
                 Section {
-                    Text(verbatim: team.title)
+                    // MP openInvite card: `title || '来和我一起组队出发'`, meta 邀请 · 来和我一起组队出发.
+                    let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    (title.isEmpty ? G1TJ.text("g1tj.team.inviteTitle") : Text(verbatim: title))
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
+                    G1TJ.text("g1tj.team.inviteMeta").font(.subheadline).foregroundStyle(.secondary)
                     if let code = team.inviteCode, TeamLookup.validInvite(code) {
                         Text(verbatim: code)
                             .font(.title2.weight(.semibold))
@@ -348,7 +360,7 @@ struct TeamMemberRow: View {
                     if let copyMessageKey {
                         Text(LocalizedStringKey(copyMessageKey))
                             .font(.subheadline)
-                            .foregroundStyle(copyMessageKey == "team.invite.copied" ? Color.green : Color.red)
+                            .foregroundStyle(copyMessageKey == "team.invite.copied" ? CYColor.successText : CYColor.dangerText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("team.invite.copyFeedback")
                     }
@@ -360,8 +372,9 @@ struct TeamMemberRow: View {
                     Section {
                         Button("team.invite.copy") { copyInvitationCode(code) }
                             .accessibilityIdentifier("team.invite.copy")
-                        ShareLink(item: code) {
-                            Label(CoreLoopCopy(locale: locale).t("分享邀请码", "Share invite code"), systemImage: "square.and.arrow.up")
+                        ShareLink(item: PublicContentShareLink.teamInvite(code: code)?.absoluteString ?? code,
+                                  preview: SharePreview(team.title)) {
+                            Label("team.invite.shareCode", systemImage: "square.and.arrow.up")
                         }
                         .accessibilityIdentifier("team.invite.share")
                     }
@@ -376,7 +389,7 @@ struct TeamMemberRow: View {
                 }
             }
         }
-        .sensoryFeedback(trigger: copyFeedbackCount) { _, _ in copyMessageKey == "team.invite.copied" ? SensoryFeedback.success : SensoryFeedback.warning }
+        .sensoryFeedback(trigger: copyFeedbackCount, copyFeedback)
         .cyDomainSheet(detents: [.half, .full])
         .onAppear { copyPermit = model.beginInvitePreview() }
         .onChange(of: team) { _, _ in endPreview() }
@@ -393,5 +406,12 @@ struct TeamMemberRow: View {
         }
         copyMessageKey = copied ? "team.invite.copied" : "team.invite.unavailable"
         copyFeedbackCount += 1
+    }
+}
+
+private extension TeamInvitePreview {
+    /// Typed haptic: success when the invite was copied, warning when the copy failed.
+    func copyFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
+        copyMessageKey == "team.invite.copied" ? SensoryFeedback.success : SensoryFeedback.warning
     }
 }

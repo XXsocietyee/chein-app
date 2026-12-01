@@ -18,13 +18,14 @@ final class JourneyContentFlowTests: XCTestCase {
         button.tap()
     }
     func testReviewCancelAndCloseLeaveMainTaskAvailable() {
+        // MP parity: the check offers 继续 only once settled; cancelling the review leaves the main task reachable.
         let app = launch(); tap("journey.check.roll", app: app)
-        tap("journey.check.cancelReview", app: app); tap("journey.check.close", app: app)
+        tap("journey.check.cancelReview", app: app)
         XCTAssertTrue(app.buttons["journey.fixture.mainTask"].exists)
     }
     func testRollRerollSettlementAndServerNarrative() {
         let app = launch(); tap("journey.check.roll", app: app); tap("journey.check.confirm", app: app)
-        tap("journey.check.reroll", app: app); XCTAssertTrue(app.staticTexts["Rerolling uses one luck point.."].exists)
+        tap("journey.check.reroll", app: app); XCTAssertTrue(app.staticTexts["Rerolling uses one luck point."].exists)
         tap("journey.check.cancelReview", app: app); tap("journey.check.settle", app: app); tap("journey.check.confirm", app: app)
         let narrative = app.staticTexts["Synthetic server narrative"]
         XCTAssertTrue(revealFixtureElement(narrative, in: app, towardTop: true, requiresHittable: false))

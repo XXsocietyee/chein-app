@@ -202,8 +202,16 @@ import UIKit
 /// Example-content marker for offline samples only; live screens show nothing here.
 struct RoamExperienceNotice: View {
     let offline: Bool
+    /// mp-roam r3: design fixtures render the real page, so the 示例内容 note stays out of the sweep (UI tests still see it).
+    private var showsNotice: Bool {
+        #if DEBUG
+        offline && !ProcessInfo.processInfo.arguments.contains("--design-fixture")
+        #else
+        offline
+        #endif
+    }
     var body: some View {
-        if offline {
+        if showsNotice {
             Label("roam.experience.offline", systemImage: "testtube.2")
                 .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -212,14 +220,40 @@ struct RoamExperienceNotice: View {
         }
     }
 }
-struct RoamExperienceIssue: View {
+@MainActor struct RoamExperienceIssue: View {
     let error: Error
     var retry: (() -> Void)? = nil
+    /// mp-states r3: the page's own MP failure title and retry words (stamp album: 集邮册无法打开 · 重新载入).
+    /// Sign-in and not-configured keep their shared titles.
+    var failureTitle: LocalizedStringKey? = nil
+    var retryTitle: LocalizedStringKey = "action.retry"
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// mp-states r3 (MP cy-access-gate login): an expired session offers 登录 instead of a dead end. Nil when no host
+    /// can sign in, so no dead button is shown.
+    private var signIn: (() -> Void)? {
+        guard error as? APIError == .unauthorized else { return nil }
+        return rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
+    private var isGenericFailure: Bool {
+        error as? APIError != .unauthorized && error as? APIError != .notConfigured
+            && error as? RoamExperienceFailure != .historyUnreadable
+    }
     private var key: LocalizedStringKey {
         if error as? APIError == .unauthorized { return "roam.signInRequired" }
         if error as? APIError == .notConfigured { return "roam.notConfigured" }
         if error as? RoamExperienceFailure == .historyUnreadable { return "roam.experience.historyUnreadable" }
+        if let failureTitle { return failureTitle }
         return "roam.experience.readFailed"
+    }
+    /// mp-states r3: a generic read failure while the device has no path reads as offline (MP `cy-offline-banner`
+    /// signal), like `CYErrorState`: `wifi.slash` and 当前离线，联网后再试一次 under the page's own MP title.
+    private var showsOffline: Bool {
+        isGenericFailure && !SharedNetworkReachabilityState.shared.isOnline
+    }
+    private var symbol: String {
+        if showsOffline { return "wifi.slash" }
+        return isGenericFailure ? "exclamationmark.triangle" : "exclamationmark.circle"
     }
     var body: some View {
         let canRetry = retry != nil && error as? APIError != .unauthorized && error as? APIError != .notConfigured
@@ -227,32 +261,45 @@ struct RoamExperienceIssue: View {
         if canRetry, let retry {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.retry", action: retry))
         }
-        return VStack(alignment: .leading, spacing: 12) {
-            Label(key, systemImage: "exclamationmark.circle").cyText(.body).foregroundStyle(CYColor.textSecondary)
+        let signInAction = signIn
+        if let signInAction {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.signIn", action: signInAction))
+        }
+        // mp-states r3: the one state pattern — system ContentUnavailableView, one bordered retry.
+        return ContentUnavailableView {
+            Label(key, systemImage: symbol)
+        } description: {
+            if showsOffline {
+                Text("cy.error.offlineDetail")
+            }
+        } actions: {
             if canRetry, let retry {
-                CYPillButton("action.retry", style: .secondary, fullWidth: false, action: retry)
+                Button(action: retry) { Text(retryTitle) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                     .accessibilityIdentifier("roam.experience.retry")
             }
-        }.accessibilityElement(children: .contain)
-            .background { RoamHostedAccessibilityGroup(items: items) }
-            .accessibilityIdentifier("roam.experience.error")
+            if let signInAction {
+                Button(action: signInAction) { Text("auth.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("roam.experience.signIn")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .background { RoamHostedAccessibilityGroup(items: items) }
+        .accessibilityIdentifier("roam.experience.error")
     }
 }
-/// Ink-paper card for the player's own record (history, summary): ink1 over an indigo falloff with a 1 pt night edge.
-/// Content surface, so it is not glass (spec 2.2); the pressed state comes from the enclosing button style.
+/// Card for the player's own record (history, summary). native-r3-b: the system secondary background
+/// (light + dark) replaces the decorative indigo gradient and gradient edge.
 struct RoamNightCard<Content: View>: View {
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
         content.frame(maxWidth: .infinity, alignment: .leading)
             .padding(CYSpacing.lg)
-            .background {
-                shape.fill(CYNight.ink1)
-                    .overlay(shape.fill(LinearGradient(colors: [CYNight.indigo.opacity(0.55), .clear], startPoint: .top, endPoint: .center)))
-            }
-            .overlay { shape.strokeBorder(LinearGradient(colors: [CYNight.glassEdgeTop, CYNight.glassEdgeBottom], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-            .clipShape(shape)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
     }
 }
 struct RoamExperienceCard<Content: View>: View {
@@ -263,9 +310,19 @@ struct RoamExperienceCard<Content: View>: View {
             .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.lg)
     }
 }
+/// G8-journey S: the session replay card (MP scene-roam-session wxml:30) says 这次没有记录到连续轨迹 for an empty track;
+/// other sketch hosts keep their own empty line.
+private struct RoamSketchSessionEmptyCopyKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var roamSketchSessionEmptyCopy: Bool {
+        get { self[RoamSketchSessionEmptyCopyKey.self] }
+        set { self[RoamSketchSessionEmptyCopyKey.self] = newValue }
+    }
+}
 struct RoamRouteSketchView: View {
     let record: RoamHistoryRecord
     var visibleSegments: Int? = nil
+    @Environment(\.roamSketchSessionEmptyCopy) private var sessionEmptyCopy
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
         let sketch = RoamRouteSketch(track: record.track, places: record.pois.map(\.point))
@@ -276,7 +333,9 @@ struct RoamRouteSketchView: View {
             shape.fill(LinearGradient(colors: [CYNight.indigo, CYNight.ink1], startPoint: .top, endPoint: .bottom))
             shape.strokeBorder(CYNight.glassEdgeBottom, lineWidth: 1)
             if sketch.track.isEmpty {
-                Label("roam.experience.noTrack", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                Label { if sessionEmptyCopy { G8JS.text("g8js.session.noTrack") } else { Text("roam.experience.noTrack") } } icon: {
+                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                }
                     .font(.caption).foregroundStyle(CYColor.textSecondary).padding()
             } else {
                 Canvas { context, size in
@@ -310,33 +369,51 @@ struct RoamRouteSketchView: View {
         }.frame(height: 180)
             .clipShape(shape)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+            .accessibilityLabel(sketch.track.isEmpty && sessionEmptyCopy ? G8JS.text("g8js.session.noTrack")
+                : Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
     }
 }
 struct RoamRecordedStats: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let record: RoamHistoryRecord
     var body: some View {
-        // Mini-program kv: 总距离 / 时长 / 探店 / 探索度 rows with hairlines; a missing value shows —.
+        // Mini-program kv: 总距离 / 时长 / 探店 / 到达 / 探索度 rows with hairlines; a missing value shows —.
         VStack(spacing: 0) {
             row("roam.experience.distance") {
-                if let distance = record.distance { Text(distance, format: .number.precision(.fractionLength(1))) + Text(verbatim: " ") + Text("roam.history.km") }
-                else { Text(verbatim: "—") }
+                if let distance = record.distance { Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1))) + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km")) }
+                else { missing }
             }
-            row("roam.experience.duration") { Text(verbatim: record.durationText ?? "—") }
+            row("roam.experience.duration") {
+                if let duration = record.durationText { Text(verbatim: duration) } else { missing }
+            }
             row("roam.experience.shops") {
-                if let shops = record.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—") }
+                if let shops = record.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { missing }
             }
-            row("roam.experience.explorePct") { Text(verbatim: record.explorePct.map { "\($0)%" } ?? "—") }
+            // MP scene-roam-session `到达 {{footprints}} 处`: unique reached places (`footprintCount`).
+            row("roam.session.arrived") { Text("roam.session.arrivedValue \(record.footprintCount)") }
+            row("roam.experience.explorePct") {
+                if let pct = record.explorePct { Text(verbatim: "\(pct)%") } else { missing }
+            }
         }.monospacedDigit()
+    }
+    /// MP shows — for a missing value; VoiceOver says "Unknown" / "未知", not "dash".
+    private var missing: some View {
+        Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
     }
     private func row(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
         VStack(spacing: 0) {
-            HStack {
+            // At accessibility sizes the value goes under its label instead of squeezing both to a few letters per line.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                : AnyLayout(HStackLayout())
+            layout {
                 Text(label).cyText(.body).foregroundStyle(CYColor.textSecondary)
-                Spacer(minLength: CYSpacing.md)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.md) }
                 value().cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
             }
-            .frame(minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? CYSpacing.sm : 0)
             .accessibilityElement(children: .combine)
             Divider().overlay(CYColor.borderSubtle)
         }
@@ -384,8 +461,14 @@ struct RoamRecordedStats: View {
                     .accessibilityLabel(Text("roamRouteReplay.progress"))
                     .accessibilityValue(Text(replay.progress, format: .percent.precision(.fractionLength(0))))
                     .accessibilityIdentifier("roamRouteReplay.progress")
-                Text(LocalizedStringKey(replay.phase == .playing ? "roamRouteReplay.playing" : (replay.phase == .completed ? "roamRouteReplay.completed" : "roamRouteReplay.ready")))
-                    .font(.caption).foregroundStyle(.secondary)
+                // G8-journey S (MP scene-roam-session wxml:34-35): 正在沿足迹前进 · N% while playing, 路线回放完成 when done,
+                // and no line while idle (the app-only 完整足迹 · 可随时回放 is gone).
+                if replay.phase == .playing {
+                    G8JS.text("g8js.session.replayPlaying \(Int((replay.progress * 100).rounded()))")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                } else if replay.phase == .completed {
+                    Text("roamRouteReplay.completed").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .onAppear { visible = true; synchronize() }

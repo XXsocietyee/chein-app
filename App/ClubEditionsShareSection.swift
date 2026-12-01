@@ -4,6 +4,8 @@ import SwiftUI
 /// The link carries `sourceClubId` and `clubCode` (`club-<clubId>-t<topicId>`). Opening it puts
 /// `clubCode` on the later registration as `sourceChannelCode`. The paid registration itself stays off.
 @MainActor struct ClubEditionsShareSection: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let clubID: Int
     let access: any ClubGovernanceAccess
     private enum Phase: Equatable { case loading, failed, ready([Edition]) }
@@ -22,15 +24,13 @@ import SwiftUI
             DisclosureGroup(isExpanded: $expanded) {
                 switch phase {
                 case .loading:
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("club.editions.loading"))
+                    CYSkeleton(variant: .row, label: "club.editions.loading")
                 case .failed:
                     ContentUnavailableView {
                         Label("club.editions.loadFailed", systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.reload") { Task { await load(force: true) } }
-                    }
+                    } }
                 case let .ready(rows):
                     if rows.isEmpty {
                         ClubEditionEmptyReasonView(clubID: clubID, reload: { Task { await load(force: true) } })
@@ -47,7 +47,11 @@ import SwiftUI
     }
 
     private func editionRow(_ row: Edition) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        // a11y-dt: 分享 goes under the edition name and date at accessibility sizes instead of squeezing them.
+        let rowLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return rowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 if let name = row.name {
                     Text(verbatim: name).cyText(.body)
@@ -58,7 +62,7 @@ import SwiftUI
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let url = Self.shareURL(topicID: row.topicID, clubID: clubID) {
                 ShareLink(item: url) {
                     Text("club.editions.share")
@@ -71,7 +75,7 @@ import SwiftUI
     }
 
     private func dateText(_ row: Edition) -> Text {
-        if let date = row.dateText { return Text(verbatim: date) }
+        if let date = row.dateText { return Text(verbatim: LocaleDisplay.civil(date, locale: locale)) }
         return Text("club.editions.dateTBD")
     }
 
@@ -79,6 +83,10 @@ import SwiftUI
         guard topicID > 0, clubID > 0 else { return nil }
         let code = "club-\(clubID)-t\(topicID)"
         guard (1...64).contains(code.unicodeScalars.count) else { return nil }
+        // CLB-detail-30 / CLB-r10-detail-03 (MP club/detail js:3509-3545): https universal link first; chein:// fallback.
+        if let url = PublicContentShareLink.clubTicket(TopicClubShareLink(topicID: topicID, sourceClubId: clubID, clubCode: code)) {
+            return url
+        }
         var components = URLComponents()
         components.scheme = CheinDeepLink.scheme
         components.host = "mp"

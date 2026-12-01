@@ -48,14 +48,14 @@ import Observation
                         polyline: route.coordinates, offline: offline)
                     Text("searchMap.roadRoute").font(.headline).accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("searchMap.route.kind")
-                    LabeledContent("searchMap.distance") { Text(Measurement(value: route.distanceMeters, unit: UnitLength.meters), format: .measurement(width: .abbreviated)) }
+                    LabeledContent("searchMap.distance") { Text(Measurement(value: route.distanceMeters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road)) }
                     if let eta = route.etaSeconds { LabeledContent("searchMap.etaMinutes") { Text(max(1, (eta / 60).rounded()), format: .number.precision(.fractionLength(0))) } }
                     ForEach(Array(route.steps.enumerated()), id: \.offset) { index, step in
                         HStack(alignment: .top, spacing: 12) {
-                            Text(verbatim: "\(index + 1)").font(.body).monospacedDigit().foregroundStyle(.tertiary)
+                            Text(verbatim: "\(index + 1)").font(.body).monospacedDigit().foregroundStyle(.secondary)
                             Text(verbatim: step.instruction).font(.body).fixedSize(horizontal: false, vertical: true)
                             Spacer()
-                            Text(Measurement(value: step.distanceMeters, unit: UnitLength.meters), format: .measurement(width: .abbreviated))
+                            Text(Measurement(value: step.distanceMeters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
                                 .font(.body).monospacedDigit().foregroundStyle(.secondary)
                         }.accessibilityElement(children: .combine)
                     }
@@ -66,8 +66,14 @@ import Observation
                         Task { await load(retryOwner) }
                     }
                 }
-                else { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("searchMap.loading")) }
-                Text("searchMap.routeBoundary").font(.footnote).foregroundStyle(.secondary)
+                else { CYSkeleton(variant: .mapCard, label: "searchMap.loading").accessibilityIdentifier("searchMap.route.loading") }
+                // mp-home r3 (OWNER GOAL P1, no dead or contradicting copy): the preview-only note shows only when this page
+                // really has no live walk and no map-app hand-off; with 步行导航 or 在地图中打开 above, it would contradict them.
+                if !Self.offersNavigation(walkingAvailable: walkingFactory?.available == true && navigationReference != nil,
+                                          externalMaps: makeExternalMaps != nil) {
+                    Text("searchMap.routeBoundary").font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("searchMap.route.previewOnly")
+                }
             }.padding()
         }
             .navigationTitle(Text(verbatim: name))
@@ -79,6 +85,9 @@ import Observation
                 await load(owner)
             }
             .onDisappear { loader.disappear() }
+    }
+    nonisolated static func offersNavigation(walkingAvailable: Bool, externalMaps: Bool) -> Bool {
+        walkingAvailable || externalMaps
     }
     private func load(_ owner: SearchRoutePreviewLoader.Owner) async {
         await loader.load(owner) {
@@ -120,11 +129,13 @@ import Observation
                     }
             }
             if failed {
-                Text("walking.saved.failed").font(.subheadline).accessibilityIdentifier("walking.saved.failed")
-                Button { load(offered) } label: { Label("walking.saved.retryRead", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.bordered)
-                    .disabled(offered == nil || !factory.available)
-                    .accessibilityIdentifier("walking.saved.retryRead")
+                CYSectionFailure {
+                    Text("walking.saved.failed").accessibilityIdentifier("walking.saved.failed")
+                } actions: {
+                    Button { load(offered) } label: { Text("walking.saved.retryRead") }
+                        .disabled(offered == nil || !factory.available)
+                        .accessibilityIdentifier("walking.saved.retryRead")
+                }
             }
         }
         .onAppear { readGate.appear(active: scenePhase == .active); load(readGate.ticket) }

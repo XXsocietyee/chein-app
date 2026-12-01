@@ -130,14 +130,18 @@ struct RoamFogMapView: View {
                     fillsHeight: fillsHeight, fog: active, reveal: reveal, onSelect: onSelect)
             .overlay(alignment: .topTrailing) {
                 if let active {
-                    CYFogCoverageBadge(reading: CYFogCoverageReading(active.coverage)).padding(CYSpacing.md)
+                    CYFogCoverageBadge(reading: CYFogCoverageReading(active.coverage))
+                        // a11y-dt: one-line capsule over the map; capped so it never runs past the screen edge at AX sizes.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityShowsLargeContentViewer()
+                        .padding(CYSpacing.md)
                 }
             }
             .onAppear { visible = true }
             .onDisappear { visible = false }
             // Haptics: the audit floor of 150 ms lives in CYRevealChoreographer; none while the map is off screen.
-            .cyHaptic(.success, trigger: reveal?.hapticSuccessSerial ?? 0, where: { old, new in visible && new > old })
-            .cyHaptic(.impactLight, trigger: reveal?.hapticLightSerial ?? 0, where: { old, new in visible && new > old })
+            .cyHaptic(.success, trigger: reveal?.hapticSuccessSerial ?? 0, where: revealAdvanced)
+            .cyHaptic(.impactLight, trigger: reveal?.hapticLightSerial ?? 0, where: revealAdvanced)
             .task(id: reveal?.wipes.isEmpty ?? true) {
                 guard let reveal else { return }
                 while !reveal.wipes.isEmpty, !Task.isCancelled {
@@ -165,11 +169,11 @@ struct FogPlayerDot: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Color.accentColor.opacity(reduceMotion ? 0.28 : (pulse ? 0 : 0.40)))
+            Circle().fill(CYColor.brand.opacity(reduceMotion ? 0.28 : (pulse ? 0 : 0.40)))
                 .frame(width: 22, height: 22)
                 .scaleEffect(reduceMotion ? 1.6 : (pulse ? 3.2 : 1))
             Circle().fill(Color.white).frame(width: 18, height: 18).shadow(color: .black.opacity(0.35), radius: 3)
-            Circle().fill(Color.accentColor).frame(width: 12, height: 12)
+            Circle().fill(CYColor.brand).frame(width: 12, height: 12)
         }
         .onAppear {
             guard !reduceMotion else { return }
@@ -179,4 +183,9 @@ struct FogPlayerDot: View {
         .accessibilityHidden(true)
         .accessibilityIdentifier("roam.fog.player")
     }
+}
+
+private extension RoamFogMapView {
+    /// Typed haptic condition: a reveal serial went up while the fog map is on screen.
+    func revealAdvanced(_ old: Int, _ new: Int) -> Bool { visible && new > old }
 }

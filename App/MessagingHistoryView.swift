@@ -73,13 +73,21 @@ struct MessagingHistoryView: View {
     @State private var showingPollComposer = false
     /// R7-PC-D9-3: the composer `+` (图片 / 位置 / 路线) pushes the conversation's existing send controls.
     @State private var showingAttachControls = false
+    /// R9-PC-D9-1: the `+` item that opened the controls page; the toolbar entry opens it with nil (every control).
+    @State private var attachFocus: IMComposerPlusItem?
     @State private var pageBlocked: Bool?
     /// subpackageB/pages/im/chat/index page model for the last first-page read. Unknown stays unknown:
     /// an empty first page that still reports `hasMore` is not shown as "no messages".
     @State private var sessionPage: IMChatSessionPage?
     @State private var pageBlockedByMe: Bool?
     @State private var safety: IMSafetyPresentation?
+    /// design-r2-social P13: a card answer tapped in the transcript opens its page from here.
+    @State private var cardRoute: MessagingCardRoute?
+    /// Session-local quiet lines: the MP button the viewer picked, and the option they voted for (from the poll read).
+    @State private var cardChoices: [Int: String] = [:]
+    @State private var pollVotes: [Int: String] = [:]
     @Environment(\.dismiss) private var dismissHistory
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.ugcSafetyContext) private var ugcSafety
     /// Continuity (r1 item 9): carries the sent text from the composer into its bubble. Presentation only.
     @StateObject private var sendFlight = IMSendFlight()
@@ -104,9 +112,10 @@ struct MessagingHistoryView: View {
             admission: admission,
             directory: directory,
             showsAdmissionEntry: directory != nil || conversation?.kind == .group,
-            isMuted: conversation?.muted,
+            isMuted: conversation?.muted, focus: attachFocus,
             onConversationMutationAccepted: onConversationMutationAccepted) { _ in Task { await reload() } }
     }
+    private func openAttach(_ item: IMComposerPlusItem) { attachFocus = item; showingAttachControls = true }
     private var replyBlock: IMReplyBlock? {
         IMReplyBlock.from(conversation: conversation, page: pageBlocked, blockedByMe: pageBlockedByMe)
     }
@@ -122,6 +131,18 @@ struct MessagingHistoryView: View {
         if replyPolicy.isSystemNotice, currentHistoryReady { return false }
         if let block = replyBlock, block != .systemNotice, currentHistoryReady { return false }
         return replyPolicy.permitsReply && sender != nil
+    }
+    /// G8 messages-square (MP im/chat/index.js:93-99 `sendBlockedMap`, index.wxml:184): why the composer is off while the
+    /// conversation is not ready — loading, closed, refused or a failed read; a missing link has no line.
+    private var sendBlockedReasonKey: LocalizedStringKey? {
+        if isLoading { return "g8.im.chat.sendBlocked.loading" }
+        guard let issue else { return nil }
+        switch issue.titleKey {
+        case "messaging.missing", "messaging.signInRequired", "messaging.unavailable": return nil
+        case "messaging.closed": return "g8.im.chat.sendBlocked.closed"
+        case "messaging.accessDenied": return "g8.im.chat.sendBlocked.denied"
+        default: return "g8.im.chat.sendBlocked.error"
+        }
     }
     private var replyPolicy: IMConversationReplyPolicy {
         .init(conversationID: conversationID, conversation: conversation)
@@ -198,10 +219,11 @@ struct MessagingHistoryView: View {
             } else if replyPolicy.permitsReply, let sender {
                 MessageActionComposer(coordinator: sender, identity: reader.identity,
                     conversationReady: currentHistoryReady,
+                    blockedReasonKey: sendBlockedReasonKey,
                     canReply: { authority.permitsReply(lease) },
                     createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
                     flight: sendFlight,
-                    attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { _ in showingAttachControls = true } : nil) { receipt in
+                    attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil) { receipt in
                     // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
                     if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
                     else { sendFlight.land(on: receipt.id) }
@@ -220,6 +242,11 @@ struct MessagingHistoryView: View {
         .navigationDestination(isPresented: $showingAttachControls) {
             if let owner = expanded?.coordinator(conversationID) { conversationControls(owner, lease: lease) }
         }
+        .navigationDestination(item: $cardRoute) { route in cardRouteDestination(route) }
+        .onChange(of: cardRoute) { old, new in
+            if new == nil, case .poll(let messageID) = old { readPollVote(messageID) }
+        }
+        .onChange(of: loadedIdentity) { _, _ in cardRoute = nil; cardChoices = [:]; pollVotes = [:] }
         .privacySensitive()
         .appNavigationTitle("messaging.history.title")
         .navigationBarTitleDisplayMode(.inline)
@@ -262,11 +289,16 @@ struct MessagingHistoryView: View {
                             }
                         }
                             .frame(width: 28, height: 28).clipShape(Circle())
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            MessagingConversationName(conversation: conversation).font(.headline).cyWrapText()
-                        }
+                            .accessibilityHidden(true)
+                        // a11y-dt r3 run 77: the name used to be dropped at AX sizes, so VoiceOver heard only the
+                        // avatar. It stays on one line, capped like the system inline title (long-press shows the Large Content Viewer).
+                        MessagingConversationName(conversation: conversation).font(.headline)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : 2)
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityShowsLargeContentViewer()
                     .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                 } else { Text("messaging.history.title").font(.headline) }
             }
         }
@@ -290,13 +322,52 @@ struct MessagingHistoryView: View {
             // Only a new account epoch or an unfinished first load starts an automatic read.
             if !currentHistoryReady { await reload() }
         }
+        // MP im/chat startPoll/pollNew (index.js:1245-1320): while the chat is visible and in the foreground it
+        // re-reads the newest page every 8 s, backing off 1/3/7 ticks after failures; leaving stops the timer.
+        .task(id: scenePhase == .active && currentHistoryReady) { await pollWhileVisible() }
         .onDisappear { generation &+= 1; settleLoadingEarlier() }
+    }
+    static let pollInterval: Duration = .seconds(8)
+    private func pollWhileVisible() async {
+        guard scenePhase == .active, currentHistoryReady else { return }
+        var skip = 0, failures = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.pollInterval)
+            guard !Task.isCancelled, scenePhase == .active, currentHistoryReady, !isLoadingEarlier,
+                  sendFlight.ghost == nil else { continue }
+            if skip > 0 { skip -= 1; continue }
+            if await pollNewest() { failures = 0 } else { failures = min(failures + 1, 3); skip = (1 << failures) - 1 }
+        }
+    }
+    /// One quiet poll: a failure keeps the transcript (it only backs off); new messages merge in place and the
+    /// view follows them only when the newest message was already the one in view (MP NEAR_BOTTOM_PX).
+    private func pollNewest() async -> Bool {
+        let request = generation, identity = reader.identity, source = ObjectIdentifier(reader)
+        let followsLatest = visibleMessageID == nil || visibleMessageID == history.messages.last?.id
+        do {
+            let page = try await reader.messagingMessages(conversationID: conversationID, cursor: 0)
+            guard isCurrent(request, identity, source: source), currentHistoryReady, !isLoadingEarlier,
+                  sendFlight.ghost == nil else { return true }
+            var next = history
+            guard try next.mergeLatest(page) else { return true }
+            if page.blocked != pageBlocked || page.blockedByMe != pageBlockedByMe { replyAuthority.invalidate() }
+            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+                history = next
+                pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
+                sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)
+                if followsLatest { visibleMessageID = history.messages.last?.id }
+            }
+            return true
+        } catch {
+            return false
+        }
     }
     private var transcript: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYSpacing.sm) {
-                // Mini-program chat-hero: the conversation name sits large under the bar.
-                if conversation != nil {
+                // Mini-program chat-hero: the conversation name sits large under the bar. G8 messages-square (MP
+                // im/chat/index.wxml:9,16): the 城瘾小助手 notice conversation has no hero; its name is the bar title.
+                if conversation != nil, !replyPolicy.isSystemNotice {
                     MessagingConversationName(conversation: conversation)
                         .font(.title3.weight(.semibold)).foregroundStyle(.primary)
                         .cyWrapText().padding(.bottom, 4)
@@ -308,44 +379,31 @@ struct MessagingHistoryView: View {
                         ChatHistoryLoading(labelKey: "messaging.loadingEarlier", identifier: "messaging.history.loadingEarlier", fills: false)
                     } else {
                         if let earlierIssue {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("messaging.earlierFailed").font(.headline)
-                                if let message = earlierIssue.message { Text(verbatim: message).font(.subheadline) }
-                                else { Text(LocalizedStringKey(earlierIssue.detailKey)).font(.subheadline) }
-                            }
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("messaging.history.earlierError")
-                        }
-                        Button { Task { await loadEarlier() } } label: {
-                            HStack(alignment: .firstTextBaseline) {
-                                Label {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(LocalizedStringKey(earlierIssue == nil ? "messaging.earlier" : "messaging.retry"))
-                                        if let earlierIssue {
-                                            Text(LocalizedStringKey(earlierIssue.detailKey))
-                                                .font(.subheadline).foregroundStyle(.secondary)
-                                        }
+                            // mp-states r3: MP im/chat cy-inline-error 更早消息没有加载 · sub · 重试 — one titled state
+                            // with the reason once and the retry inside it.
+                            ChatEarlierFailure(issue: earlierIssue) { Task { await loadEarlier() } }
+                        } else {
+                            Button { Task { await loadEarlier() } } label: {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Label("messaging.earlier", systemImage: "clock.arrow.circlepath")
+                                    Spacer(minLength: 8)
+                                    if let earlierValue {
+                                        Text(verbatim: earlierValue).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: earlierValue)).font(.subheadline).foregroundStyle(.secondary)
                                     }
-                                } icon: {
-                                    Image(systemName: "clock.arrow.circlepath")
                                 }
-                                Spacer(minLength: 8)
-                                if let earlierValue {
-                                    Text(verbatim: earlierValue).font(.subheadline).foregroundStyle(.secondary)
-                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("messaging.history.earlier")
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("messaging.history.earlier")
                     }
                 }
                 if history.messages.isEmpty {
                     if sessionPage?.phase == .unknown {
                         ChatHistoryUnknown()
                     } else {
-                        ChatHistoryEmpty(hint: emptyHintKey)
+                        ChatHistoryEmpty()
                     }
                 }
                 let dividers = IMInboxTime.dividers(for: history.messages, now: Date())
@@ -356,22 +414,32 @@ struct MessagingHistoryView: View {
                     let blockedSenderName = message.senderID == accountID ? nil : message.senderName
                     UGCBlockedFilterContainer(memberID: blockedSenderID, authorName: blockedSenderName) {
                         VStack(spacing: CYSpacing.sm) {
-                            // Time is grouped: one divider per burst, not a stamp on every bubble.
-                            if let divider = dividers[message.id] {
+                            let isOwnRow = message.senderID == accountID && accountID > 0
+                            let isNoticeRow = (conversation?.kind == .system || message.senderID == 0) && !isOwnRow
+                            // G8 messages-square (MP im/chat/index.wxml:62,146,162): one time per 5-minute burst. Cards and
+                            // notices keep the centred divider; a text / image bubble carries it in its own line above
+                            // (「对方名 · 时间」 / my time, right-aligned). The 城瘾小助手 notice cards show their own time.
+                            let isCardRow = message.type == 3 || isNoticeRow
+                            if let divider = dividers[message.id], isCardRow, conversation?.kind != .system {
                                 IMChatDividerLabel(divider: divider).font(.caption).foregroundStyle(.secondary)
                                     .frame(maxWidth: .infinity).accessibilityIdentifier("im.chat.divider.\(message.id)")
                             }
-                            NavigationLink {
-                                MessagingMessageDetailView(message: message, conversation: conversation,
-                                    reader: reader, identity: loadedIdentity, mediaReader: mediaReader, expanded: expanded,
-                                    currentMessage: { history.messages.first { $0.id == message.id } })
-                            } label: {
-                                MessagingBubble(message: message, conversation: conversation, accountID: accountID, position: positions[message.id] ?? .single)
-                                    .environment(\.imRecipientPreview, recipientPreviewInput)
-                                    .imSendFlight(message.id, in: sendFlight.namespace)
+                            let answersInline = expanded != nil && MessagingInlineCardAnswers.hasAnswers(message)
+                            messageRowLink(message, accountID: accountID, position: positions[message.id] ?? .single,
+                                           answersInline: answersInline, inlineTime: isCardRow ? nil : dividers[message.id])
+                            // design-r2-social P13: the card's answers sit in the transcript, outside the row link,
+                            // as the MP chat draws `genericButtons` inside the card.
+                            if answersInline {
+                                MessagingInlineCardAnswers(message: message, isOwn: isOwnRow, isNotice: isNoticeRow,
+                                                           chosenLabel: cardChoices[message.id]) { action in
+                                    answerCard(action, messageID: message.id)
+                                }
+                            } else if expanded?.pollCoordinator != nil, message.isPayloadVisible, message.type == 4, message.pollReference != nil {
+                                MessagingInlinePollAnswer(message: message, isOwn: isOwnRow, isNotice: isNoticeRow,
+                                                          votedOption: pollVotes[message.id]) {
+                                    cardRoute = .poll(messageID: message.id)
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("messaging.message.\(message.id)")
                         }
                         .padding(.top, [.middle, .last].contains(positions[message.id] ?? .single) ? -CYSpacing.xs - 1 : 0)
                         .id(message.id)
@@ -496,26 +564,29 @@ struct MessagingHistoryView: View {
         // like the MP (`hideLoading`, no toast).
         if !owner.canReviewOrdinaryRead {
             guard conversation?.unread != 0, let writer = owner.writer as? IMExpandedWriter, writer.canWriteInboxConversationRead else { return }
-            let id = conversationID
+            let id = conversationID, scope = owner.scope, accepted = onConversationMutationAccepted
             Task {
                 guard isCurrent(request, identity, source: source) else { return }
-                try? await writer.markInboxConversationRead(conversationID: id)
+                do { try await writer.markInboxConversationRead(conversationID: id) } catch { return }
+                // MP im/list `onShow` re-reads the list on return from the chat: mark the inbox row stale so Back shows the new unread count.
+                guard isCurrent(request, identity, source: source) else { return }
+                accepted(scope)
             }
             return
         }
         let policy = IMReadReceiptTriggerPolicy.autoOnLoadWhenGranted(imReadGranted: owner.canReviewOrdinaryRead)
         guard policy.shouldAutoMarkRead(unreadCount: conversation?.unread), owner.reviewOrdinaryRead() else { return }
-        Task { await owner.confirm(stillAuthorized: { isCurrent(request, identity, source: source) }) }
+        let accepted = onConversationMutationAccepted
+        Task {
+            await owner.confirm(stillAuthorized: { isCurrent(request, identity, source: source) })
+            guard owner.isCurrent, case .acknowledged(.read) = owner.visibleState else { return }
+            accepted(owner.scope)
+        }
     }
     private func isCurrent(_ request: UInt64, _ identity: MessagingReadIdentity?, source: ObjectIdentifier) -> Bool {
         generation == request && !Task.isCancelled && identity != nil && reader.identity == identity
             && ObjectIdentifier(reader) == source && reader.isConfigured
             && history.conversationID == conversationID
-    }
-    private var emptyHintKey: LocalizedStringKey {
-        if replyPolicy.isSystemNotice { return "im.chat.emptySystemHint" }
-        if sender != nil && replyBlock == nil { return "im.chat.emptyReplyHint" }
-        return "messaging.history.emptyHint"
     }
     /// A missing earlier failure message is unknown, so the row shows an em dash.
     private var earlierValue: String? {
@@ -524,6 +595,109 @@ struct MessagingHistoryView: View {
             return message
         }
         return ChatDisplay.unknown
+    }
+    /// design-r2-social P13: the same checks and destinations as the detail page's `IMCardActionsView` handler.
+    private func answerCard(_ action: IMCardAction, messageID: Int) {
+        guard currentHistoryReady, let message = history.messages.first(where: { $0.id == messageID }),
+              message.isPayloadVisible, IMCardAction.displayed(for: message).contains(action) else { return }
+        if let id = message.card?.broadcastID {
+            let sender = reader as? MessagingSessionReader
+            Task { await sender?.reportBroadcastClick(id: id) }
+        }
+        switch action.destination {
+        case .topic(let id):
+            if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
+            cardRoute = .topic(id)
+        case .activity(let id):
+            if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
+            cardRoute = .activity(id)
+        case .squarePost(let id):
+            if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
+            cardRoute = .squarePost(id)
+        case .couponWallet:
+            if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
+            cardRoute = .couponWallet
+        case .review:
+            cardRoute = .detail(messageID: messageID)
+        case .unsupported:
+            break
+        }
+    }
+    /// After the poll page closes, read the viewer's vote from the poll the coordinator already holds (no request).
+    private func readPollVote(_ messageID: Int) {
+        guard currentHistoryReady, let message = history.messages.first(where: { $0.id == messageID }),
+              message.isPayloadVisible, let reference = message.pollReference,
+              let owner = expanded?.pollCoordinator?(message.conversationID, reference),
+              let poll = owner.visiblePoll, let mine = poll.myOptionId,
+              let option = poll.options.first(where: { $0.id == mine }) else { return }
+        pollVotes[messageID] = option.content
+    }
+    /// mp-nav r3 (MP im/chat index.js:1077-1094 `onLocationTap` / `onRouteTap`): a route / signup card opens its
+    /// topic and a location card opens Maps in one tap; every other message keeps the message detail push.
+    @ViewBuilder private func messageRowLink(_ message: MessagingMessage, accountID: Int, position: ChatGroupPosition,
+                                             answersInline: Bool, inlineTime: IMInboxTime.DividerText? = nil) -> some View {
+        let topicTap: Int? = !answersInline && expanded != nil ? MessagingCardTap.topicID(message) : nil
+        let opensDetail = answersInline || (topicTap == nil && MessagingCardTap.mapItem(message) == nil)
+        let bubble = MessagingBubble(message: message, conversation: conversation, accountID: accountID, position: position,
+                                     answersInline: answersInline, opensDetail: opensDetail, inlineTime: inlineTime)
+            .environment(\.imRecipientPreview, recipientPreviewInput)
+            .imSendFlight(message.id, in: sendFlight.namespace)
+        if let topicID = topicTap {
+            Button { openCardTopic(topicID, signup: MessagingCardTap.isSignup(message)) } label: { bubble }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("messaging.message.\(message.id)")
+        } else if !answersInline, let place = MessagingCardTap.mapItem(message) {
+            Button { place.openInMaps(launchOptions: nil) } label: { bubble }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+                .accessibilityIdentifier("messaging.message.\(message.id)")
+        } else {
+            NavigationLink {
+                MessagingMessageDetailView(message: message, conversation: conversation,
+                    reader: reader, identity: loadedIdentity, mediaReader: mediaReader, expanded: expanded,
+                    currentMessage: { history.messages.first { $0.id == message.id } })
+            } label: { bubble }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("messaging.message.\(message.id)")
+        }
+    }
+    private func openCardTopic(_ id: Int, signup: Bool) {
+        guard currentHistoryReady else { return }
+        cardRoute = signup ? .signupTopic(id) : .topic(id)
+    }
+    @ViewBuilder private func cardRouteDestination(_ route: MessagingCardRoute) -> some View {
+        switch route {
+        case .topic(let id):
+            if currentHistoryReady, let expanded { TopicDetailView(id: id, reader: expanded.topicReader) }
+        case .signupTopic(let id):
+            if currentHistoryReady, let expanded {
+                TopicDetailView(id: id, reader: expanded.topicReader,
+                                unavailableWallet: expanded.pageDestination?("subpackageMember/signup/index", id))
+            }
+        case .activity(let id):
+            if currentHistoryReady, let page = expanded?.pageDestination?("pages/activity/detail/index", id) { page }
+        case .squarePost(let id):
+            if currentHistoryReady, let page = expanded?.pageDestination?("pages/square/detail/index", id) { page }
+        case .couponWallet:
+            if currentHistoryReady, let page = expanded?.pageDestination?("subpackageMember/coupon-wallet/index", 0) { page }
+        case .detail(let messageID):
+            if let message = history.messages.first(where: { $0.id == messageID }) {
+                MessagingMessageDetailView(message: message, conversation: conversation,
+                    reader: reader, identity: loadedIdentity, mediaReader: mediaReader, expanded: expanded,
+                    currentMessage: { history.messages.first { $0.id == messageID } })
+            }
+        case .poll(let messageID):
+            if currentHistoryReady, let message = history.messages.first(where: { $0.id == messageID }),
+               message.isPayloadVisible, let reference = message.pollReference,
+               let owner = expanded?.pollCoordinator?(message.conversationID, reference) {
+                GroupPollView(owner: owner, current: {
+                    reader.identity == loadedIdentity && history.messages.first(where: { $0.id == messageID }) == message
+                        && owner.reference == reference && owner.scope.conversationID == message.conversationID
+                })
+            } else {
+                GroupPollUnavailableView()
+            }
+        }
     }
     private func rowTitle(_ message: MessagingMessage, accountID: Int) -> LocalizedStringKey {
         if !message.isPayloadVisible {
@@ -545,8 +719,15 @@ private struct MessagingBubble: View {
     let conversation: MessagingConversation?
     let accountID: Int
     var position: ChatGroupPosition = .single
+    /// design-r2-social: when the answers sit under the card, the bubble drops its 「点开即可回应」 hint.
+    var answersInline = false
+    /// G6-a11y: a topic / map card opens its own destination, so the "open message details" hint is dropped.
+    var opensDetail = true
+    /// G8 messages-square (MP im/chat `timeDivider`, index.wxml:146,162): the burst time drawn above this bubble.
+    var inlineTime: IMInboxTime.DividerText? = nil
     @Environment(\.imRecipientPreview) private var recipientPreview
     @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = 36
     private var isOwn: Bool { message.senderID == accountID && accountID > 0 }
     /// Received messages show a small avatar beside the bubble; only groups add the sender name.
     private var isGroup: Bool { conversation?.kind == .group }
@@ -556,16 +737,20 @@ private struct MessagingBubble: View {
     /// Mini-program system notice: full-width card (icon, title, body, time) instead of a narrow bubble.
     private var noticeCard: some View {
         HStack(alignment: .top, spacing: Theme.Space.s3) {
-            Image(systemName: "bell.fill").font(.body).foregroundStyle(.secondary)
-                .frame(width: 36, height: 36).background(.quaternary, in: Circle()).accessibilityHidden(true)
+            // G8 messages-square (MP im/chat/index.wxss:266 `.notice__icon`): `--cy-info` bell on the info-soft disc.
+            Image(systemName: "bell.fill").font(.body).foregroundStyle(CYColor.infoText)
+                .frame(width: min(noticeIconSide, 60), height: min(noticeIconSide, 60))
+                .background(CYColor.infoSoft, in: Circle()).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.s1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("messaging.system").font(.headline).foregroundStyle(.primary)
                     Spacer(minLength: 4)
-                    let stamp = ChatDisplay.stamp(message.createdAt)
-                    Text(verbatim: stamp).font(.caption).foregroundStyle(.secondary)
+                    // G8 messages-square (MP im/chat `noticeTime = fmtAbs(t)`): HH:mm / 昨天 HH:mm / M月D日 HH:mm, never the raw wire text.
+                    if let date = IMInboxTime.parse(message.createdAt) {
+                        IMChatDividerLabel(divider: IMInboxTime.dividerText(date, now: Date())).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-                MessagingMessageContent(message: message).foregroundStyle(.primary)
+                MessagingMessageContent(message: message, inTranscript: !answersInline).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 IMRecipientPreviewRow(message: message, input: recipientPreview)
             }
@@ -573,9 +758,9 @@ private struct MessagingBubble: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Messages-style notice: system grouped fill in the system bubble shape (no tinted card).
-        .background(.quaternary, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(.quaternary, in: .rect(cornerRadius: CYRadius.bubble, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("messaging.openDetail"))
+        .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
     private var bubbleRow: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s2) {
@@ -589,21 +774,33 @@ private struct MessagingBubble: View {
                     }
                         .frame(width: avatarSize, height: avatarSize)
                         .clipShape(Circle())
+                        .accessibilityHidden(true)
                 } else { Color.clear.frame(width: avatarSize, height: 1) }
             }
-            ChatMessageBubble(isOwn: isOwn, timestamp: position.showsTail && ChatDisplay.stamp(message.createdAt) != "—" ? ChatDisplay.stamp(message.createdAt) : nil, position: position) {
-                if isGroup && !isOwn && (position == .first || position == .single) {
-                    MessagingSenderName(message: message, conversation: conversation, accountID: accountID)
+            // G8 messages-square (MP im/chat/index.wxml:146,162): no raw wire time under the bubble. Mine: the burst time above,
+            // right-aligned; theirs: 「对方名 · 时间」 above (the name once per run, the time once per 5-minute burst).
+            ChatMessageBubble(isOwn: isOwn, timestamp: nil, position: position) {
+                if isOwn {
+                    if let inlineTime { IMChatDividerLabel(divider: inlineTime) }
+                } else if position == .first || position == .single || inlineTime != nil {
+                    HStack(spacing: 0) {
+                        if isGroup { MessagingSenderName(message: message, conversation: conversation, accountID: accountID) }
+                        else { MessagingConversationName(conversation: conversation) }
+                        if let inlineTime {
+                            Text(verbatim: " · ")
+                            IMChatDividerLabel(divider: inlineTime)
+                        }
+                    }
                 }
             } content: {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    MessagingMessageContent(message: message)
+                    MessagingMessageContent(message: message, inTranscript: !answersInline)
                     IMRecipientPreviewRow(message: message, input: recipientPreview)
                 }
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("messaging.openDetail"))
+        .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
 }
 
@@ -688,6 +885,15 @@ private struct MessagingBubble: View {
                 identifier: "poll.createEntry"
             ))
         }
+        let peerReport = CYOptionSheetItem<Choice>(
+            id: .peerReport,
+            title: appLocalized("im.chat.more.reportPeer", locale: locale),
+            systemImage: "exclamationmark.bubble",
+            isDanger: true,
+            identifier: "im.chat.more.reportPeer"
+        )
+        // MP im/chat/index.js:17 moreItems: 举报这条消息, 举报对方, 拉黑/解除拉黑, 隐藏会话.
+        var placedPeerReport = false
         for item in items {
             result.append(CYOptionSheetItem(
                 id: .safety(item),
@@ -696,15 +902,12 @@ private struct MessagingBubble: View {
                 isDanger: item == .hide || item == .block,
                 identifier: "im.chat.more.\(identifier(item))"
             ))
+            if item == .report, offersPeerReport { result.append(peerReport); placedPeerReport = true }
         }
-        if offersPeerReport {
-            result.append(CYOptionSheetItem(
-                id: .peerReport,
-                title: appLocalized("im.chat.more.reportPeer", locale: locale),
-                systemImage: "exclamationmark.bubble",
-                isDanger: true,
-                identifier: "im.chat.more.reportPeer"
-            ))
+        if offersPeerReport, !placedPeerReport {
+            // Without the message-report row, 举报对方 still leads the safety rows.
+            let firstSafety = result.firstIndex(where: { if case .safety = $0.id { return true }; return false }) ?? result.endIndex
+            result.insert(peerReport, at: firstSafety)
         }
         return result
     }
@@ -792,7 +995,11 @@ private struct ChatHistoryLoading: View {
     var fills = true
     var body: some View {
         if fills {
-            row.frame(maxHeight: .infinity, alignment: .top)
+            // k60-states row 53 (P42): the first page shows redacted message rows, not a spinner.
+            CYSkeleton(variant: .row, label: labelKey)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .accessibilityIdentifier(identifier)
         } else {
             row
         }
@@ -805,14 +1012,11 @@ private struct ChatHistoryLoading: View {
     }
 }
 
-/// Empty transcript. Title and hint keys stay; the hint is the second line.
+/// Empty transcript. G8 messages-square (MP im/chat/index.wxml:43 `cy-empty kind="empty" title="还没有消息"`): one title, no sub.
 private struct ChatHistoryEmpty: View {
-    let hint: LocalizedStringKey
     var body: some View {
         ContentUnavailableView {
             Label("messaging.history.empty", systemImage: "tray")
-        } description: {
-            Text(hint)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("messaging.history.empty")
@@ -834,17 +1038,32 @@ private struct ChatHistoryUnknown: View {
 }
 
 /// Issue copy stays on the existing keys. Retry is secondary so a closed chat has one primary.
+/// mp-states r3 (MP im/chat wxml:39-42): a closed or refused chat reads 这个组局已结束 / 这个会话无法打开 with
+/// 返回消息列表 and no sub line; a missing link gets 返回; a failed read keeps 消息加载失败 · reason · 重试.
 private struct ChatHistoryStatus: View {
     let issue: MessagingLoadIssue
     let identifier: String
     let retry: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    private var titleKey: String {
+        // G8 messages-square (MP im/chat/index.wxml:39 `cy-empty kind="missing-param"`): a bad link reads 链接已失效.
+        if issue.titleKey == "messaging.missing" { return "mp.common.linkExpired" }
+        return issue.titleKey == "messaging.accessDenied" ? "im.chat.denied" : issue.titleKey
+    }
+    private var backKey: String? {
+        switch issue.titleKey {
+        case "messaging.closed", "messaging.accessDenied": return "im.chat.backToList"
+        case "messaging.missing": return "action.back"
+        default: return nil
+        }
+    }
     var body: some View {
         ContentUnavailableView {
-            Label(LocalizedStringKey(issue.titleKey), systemImage: issue.canRetry ? "exclamationmark.triangle" : "lock")
+            Label(LocalizedStringKey(titleKey), systemImage: issue.canRetry ? "exclamationmark.triangle" : "lock")
         } description: {
             if let message = issue.message {
                 Text(verbatim: message)
-            } else {
+            } else if backKey == nil {
                 Text(LocalizedStringKey(issue.detailKey))
             }
         } actions: {
@@ -853,6 +1072,11 @@ private struct ChatHistoryStatus: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier(identifier + ".retry")
+            } else if let backKey {
+                Button(LocalizedStringKey(backKey)) { dismiss() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityIdentifier(identifier + ".back")
             }
         }
         .accessibilityElement(children: .contain)
@@ -1015,5 +1239,31 @@ private struct ChatHistoryStatus: View {
     private func run(_ body: @escaping @MainActor () async -> Void) {
         guard task == nil else { return }
         task = Task { @MainActor in await body(); task = nil }
+    }
+}
+
+/// mp-states r3: MP `subpackageB/pages/im/chat/index.wxml:31` cy-inline-error load-failure
+/// 更早消息没有加载 · sub loadMoreError · 重试.
+private struct ChatEarlierFailure: View {
+    let issue: MessagingLoadIssue
+    let retry: () -> Void
+
+    var body: some View {
+        CYSectionFailure(detail: detail) {
+            Text("messaging.earlierFailed")
+        } actions: {
+            Button(action: retry) {
+                Text("messaging.retry")
+            }
+            .accessibilityIdentifier("messaging.history.earlier")
+        }
+        .accessibilityIdentifier("messaging.history.earlierError")
+    }
+
+    private var detail: Text {
+        if let message = issue.message {
+            return Text(verbatim: message)
+        }
+        return Text(LocalizedStringKey(issue.detailKey))
     }
 }

@@ -79,7 +79,7 @@ public struct CoopSettlementDetailModel: Equatable {
         }
     }
     static func validMerchant(_ row: CoopFlowJSON) -> Bool {
-        guard case .object = row, positiveInteger(row["id"]), nonNegative(row["verifiedSales"]), nonNegative(row["amount"]),
+        guard case .object = row, positiveInteger(row["id"]), nonNegative(row["verifiedSales"]), nonNegative(merchantShare(row)),
               let heads = number(row["verifiedHeads"]), heads >= 0, heads == heads.rounded0,
               code(row["status"]) != nil, let mode = code(row["shareMode"]) else { return false }
         if mode == 1 { guard let rate = number(row["shareRate"]), rate >= 0, rate <= 100 else { return false } }
@@ -97,10 +97,15 @@ public struct CoopSettlementDetailModel: Equatable {
         guard let text = v.text, !text.isEmpty else { return nil }
         return String(text.prefix(16)).replacingOccurrences(of: "T", with: " ")
     }
+    /// MP wave2 e2dd071c (coop settlement-detail view-model.js merchantShareText): netAmount when it is set
+    /// (a real 0 included), else amount; neither numeric → 待核算.
+    static func merchantShare(_ row: CoopFlowJSON) -> CoopFlowJSON {
+        row["netAmount"] == .null ? row["amount"] : row["netAmount"]
+    }
     static func merchant(_ row: CoopFlowJSON, id: Int) -> CoopSettlementDetailModel {
         let status: Status
         switch code(row["status"]) { case 0?: status = .awaitingCredit; case 1?: status = .creditedBalance; case 2?: status = .void; default: status = .unknown }
-        let amount = number(row["amount"]).map(CoopFinanceProfit.round)
+        let amount = number(merchantShare(row)).map(CoopFinanceProfit.round)
         var lines: [Line] = []
         switch (row["payeeType"].text ?? "").trimmingCharacters(in: .whitespaces).lowercased() {
         case "club": lines.append(Line("payee", .key("payee.club")))
@@ -115,6 +120,8 @@ public struct CoopSettlementDetailModel: Equatable {
         case 2?: lines.append(Line("shareRule", number(row["fixedFee"]).map { .fixedFee(CoopFinanceProfit.round($0)) } ?? .key("share.fixed")))
         default: break
         }
+        if let original = number(row["originalAmount"]) { lines.append(Line("original", .money(CoopFinanceProfit.round(original)))) }
+        if let adjustment = number(row["executedAdjustmentAmount"]) { lines.append(Line("adjustment", .money(CoopFinanceProfit.round(adjustment)))) }
         lines.append(Line("income", amount.map(Value.money) ?? .unavailable, strong: true))
         var timeline: [Line] = []
         if let created = date(row["createTime"]) { timeline.append(Line("created", .date(created))) }

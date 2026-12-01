@@ -99,11 +99,11 @@ class NativeChannelAppealLocalizationContracts(unittest.TestCase):
 
     def testReceiptCopyNeverPromisesReversalOrAutomaticResubmission(self):
         expected = {
-            'retry.confirmation': 'Check the original result first. Only retry with the same content if the original request wasn\'t received.',
-            'recovery.journalUnavailable': 'The original request record is temporarily unavailable. Refresh to read it again; this will not create another appeal or resend automatically.',
-            'result.acceptedNotReversed': 'A submission receipt only confirms that the appeal was accepted for processing. It does not mean the original action was reversed.',
-            'result.currentSeparate': 'The original request outcome is confirmed. Current appeal status is read separately; a past receipt does not enable a new statement or withdrawal.',
-            'session.unavailable': 'The current session or access is no longer valid. The original pending request is still saved.',
+            'retry.confirmation': "Check the status first. Only try again, with the same content, if your request wasn't received.",
+            'recovery.journalUnavailable': "Your appeal record isn't available right now. Refresh to try again; this won't create another appeal or send anything again.",
+            'result.acceptedNotReversed': "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed.",
+            'result.currentSeparate': "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing.",
+            'session.unavailable': "Your session has expired or your access changed. Your unsent request is still saved.",
         }
         for key, english in expected.items():
             self.assertEqual(STRINGS[key]['localizations']['en']['stringUnit']['value'], english)

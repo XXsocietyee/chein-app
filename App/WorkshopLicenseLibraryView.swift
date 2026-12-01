@@ -62,14 +62,14 @@ enum WorkshopLicenseLibraryPresentation {
                     }
                     Section {
                         if controller.busy || !hasReadLicenses {
-                            ProgressView().frame(maxWidth: .infinity).accessibilityLabel(licenseLibraryText("library.loading"))
+                            CYSkeleton(variant: .row, labelText: licenseLibraryText("library.loading")).listRowBackground(Color.clear)
                                 .accessibilityIdentifier("workshopLicenseLibrary.loading")
                         }
                         if let message = controller.licensesMessageKey {
                             Label {
                                 Text(LocalizedStringKey(WorkshopLicenseLibraryPresentation.messageKey(message)), tableName: "WorkshopCommerce")
                                     .fixedSize(horizontal: false, vertical: true)
-                            } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).accessibilityHidden(true) }
+                            } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText).accessibilityHidden(true) }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("workshopLicenseLibrary.readError")
                         }
@@ -88,10 +88,10 @@ enum WorkshopLicenseLibraryPresentation {
                     Section {
                         ContentUnavailableView {
                             Label { licenseLibraryText("library.unavailable") } icon: { Image(systemName: "icloud.slash") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await read() } } label: { licenseLibraryText("library.reopen") }
                                 .buttonStyle(.bordered)
-                        }
+                        } }
                     }
                 }
             }

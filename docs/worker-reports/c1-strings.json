@@ -114,7 +114,7 @@
   {
     "key": "characterCard.rpgStatus",
     "zh-Hans": "本局状态",
-    "en": "Current Session Status",
+    "en": "Current session status",
     "status": "DESIGNED",
     "note": "used by W3/W8 source; staged under different key or absent; zh from source defaultValue/literal"
   },
@@ -408,14 +408,14 @@
   {
     "key": "playx.poi.verifyReceipt",
     "zh-Hans": "刷新确认状态",
-    "en": "Refresh Confirmation Status",
+    "en": "Refresh confirmation status",
     "status": "DESIGNED",
     "note": "used by W3/W8 source; staged under different key or absent; zh from source defaultValue/literal"
   },
   {
     "key": "storyRule.conditionsTitle",
     "zh-Hans": "触发条件",
-    "en": "Trigger Conditions",
+    "en": "Trigger conditions",
     "status": "DESIGNED",
     "note": "used by W3/W8 source; staged under different key or absent; zh from source defaultValue/literal"
   },

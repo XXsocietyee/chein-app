@@ -16,6 +16,9 @@ import SwiftUI
     @State private var samplingTask: Task<Void, Never>?
     @State private var showsRevenue = false
     @State private var showsSeasonBoard = false
+    /// k60 #393: a failed first read shows an error with retry instead of a skeleton that never resolves.
+    @State private var revenueFailed = false
+    @State private var seasonBoardFailed = false
     /// Design hand-off r1 PL-13 (N51): the property whose 地盘已释放 sheet is showing.
     @State private var releasedPropertyID: String?
 
@@ -32,6 +35,10 @@ import SwiftUI
     private var chinese: Bool { ChannelCopy.isChinese(locale) }
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
     private func points(_ value: Int64) -> String { CityMonopolyFormat.points(value, chinese: chinese) }
+    private func seasonBoardName(_ name: String?) -> String {
+        let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy("一位玩家", "A player") : trimmed
+    }
 
     private var focusedItem: RoamTerritoryItem? {
         guard let focusedItemID else { return nil }
@@ -56,11 +63,11 @@ import SwiftUI
             HStack(spacing: CYSpacing.sm) {
                 CYPillButton(verbatim: copy("收租明细", "Rent ledger"), style: .secondary, systemImage: "list.bullet.rectangle", fullWidth: false) {
                     showsRevenue.toggle()
-                    if showsRevenue { Task { await model.loadRevenue() } }
+                    if showsRevenue { Task { await loadRevenue() } }
                 }
                 CYPillButton(verbatim: copy("赛季榜", "Season board"), style: .tertiary, systemImage: "trophy", fullWidth: false) {
                     showsSeasonBoard.toggle()
-                    if showsSeasonBoard { Task { await model.loadSeasonBoard() } }
+                    if showsSeasonBoard { Task { await loadSeasonBoard() } }
                 }
             }
             if showsRevenue { revenueSection }
@@ -168,7 +175,7 @@ import SwiftUI
                 if let tier {
                     CYStatusChip(verbatim: tier.code + " " + tier.name(chinese: chinese), tone: .info)
                 }
-                CYStatusChip(verbatim: "Lv\(level) " + CityMonopolyLevel.name(level, chinese: chinese), tone: .neutral)
+                CYStatusChip(verbatim: CYLevelText.text(level) + " " + CityMonopolyLevel.name(level, chinese: chinese), tone: .neutral)
                 if let decay, decay != .ok {
                     CYStatusChip(verbatim: decay.label(chinese: chinese), tone: .warning)
                 }
@@ -180,7 +187,7 @@ import SwiftUI
                 CYFactRow(label: Text(verbatim: copy("每次到访租金（基础）", "Rent per visit (base)")),
                           value: points(card?.estimatedYield ?? CityMonopolyRules.rent(tier: tier, level: level, weathered: decay == .weathered)))
                 if let next = CityMonopolyRules.upgradeCost(tier: tier, fromLevel: level) {
-                    CYFactRow(label: Text(verbatim: copy("升到 Lv\(level + 1)", "Upgrade to Lv\(level + 1)")), value: points(next))
+                    CYFactRow(label: Text(verbatim: copy("升到 " + CYLevelText.text(level + 1), "Upgrade to " + CYLevelText.text(level + 1))), value: points(next))
                 }
                 CYFactRow(label: Text(verbatim: copy("挑战费", "Challenge fee")),
                           value: points(CityMonopolyRules.challengeFee(invested: card?.invested ?? CityMonopolyRules.invested(tier: tier, level: level),
@@ -259,7 +266,7 @@ import SwiftUI
                 CYFactRow(label: Text(verbatim: copy("保护期", "Protection")), value: copy("\(hours) 小时", "\(hours) h"))
             }
             if let toLevel = quote.toLevel {
-                CYFactRow(label: Text(verbatim: copy("升级到", "Upgrade to")), value: "Lv\(toLevel) " + CityMonopolyLevel.name(toLevel, chinese: chinese))
+                CYFactRow(label: Text(verbatim: copy("升级到", "Upgrade to")), value: CYLevelText.text(toLevel) + " " + CityMonopolyLevel.name(toLevel, chinese: chinese))
             }
             if let dc = quote.dc {
                 CYFactRow(label: Text(verbatim: copy("DC / 无修正胜率", "DC / base win chance")),
@@ -347,10 +354,13 @@ import SwiftUI
             CYNoteBanner(text: Text(verbatim: outcomeText(result)), symbol: success ? "flag.fill" : "flag.slash", tone: success ? .success : .warning)
             if let roll = result.roll {
                 CYFactRow(label: Text(verbatim: copy("d20 + 修正 / DC", "d20 + mods / DC")), value: rollSummary(result, roll: roll))
+                    .accessibilityLabel(Text(verbatim: rollSpoken(result, roll: roll)))
             }
             if let split = result.feeSplit {
                 CYFactRow(label: Text(verbatim: copy("费用去向（守方 / 销毁）", "Fee split (defender / burned)")),
                           value: points(split.defender ?? 0) + " / " + points(split.burned ?? 0))
+                    .accessibilityLabel(Text(verbatim: copy("费用去向：守方 \(points(split.defender ?? 0))，销毁 \(points(split.burned ?? 0))",
+                                                            "Fee split: defender \(points(split.defender ?? 0)), burned \(points(split.burned ?? 0))")))
             }
             ForEach(result.reasons ?? [], id: \.self) { reason in
                 CYStatusChip(verbatim: reason, tone: .warning)
@@ -358,6 +368,13 @@ import SwiftUI
         }
     }
 
+    /// VoiceOver: "Rolled 12 plus 3, total 15, DC 14" instead of "slash" / "dash".
+    private func rollSpoken(_ result: CityTerritoryCommandResult, roll: Int) -> String {
+        let mods = (result.mods ?? []).reduce(0) { $0 + $1.value }
+        let total = result.total ?? (roll + mods)
+        let dc = result.dc.map { String($0) } ?? copy("未知", "unknown")
+        return copy("d20 掷出 \(roll)，修正 \(mods)，合计 \(total)，难度 \(dc)", "d20 rolled \(roll), mods \(mods), total \(total), DC \(dc)")
+    }
     private func rollSummary(_ result: CityTerritoryCommandResult, roll: Int) -> String {
         let mods = (result.mods ?? []).reduce(0) { $0 + $1.value }
         let total = result.total ?? (roll + mods)
@@ -374,6 +391,18 @@ import SwiftUI
         case .pendingReview: return copy("等待审核", "Pending review")
         case .unknown: return result.outcome
         }
+    }
+
+    private func loadRevenue() async {
+        revenueFailed = false
+        await model.loadRevenue()
+        revenueFailed = model.revenue == nil
+    }
+
+    private func loadSeasonBoard() async {
+        seasonBoardFailed = false
+        await model.loadSeasonBoard()
+        seasonBoardFailed = model.seasonBoard == nil
     }
 
     @ViewBuilder private var revenueSection: some View {
@@ -396,6 +425,11 @@ import SwiftUI
                 if page.events.isEmpty {
                     CYEmptyState(systemImage: "tray", LocalizedStringKey(copy("暂无收租记录", "No rent yet")))
                 }
+            } else if revenueFailed {
+                CYErrorState(LocalizedStringKey(copy("收租明细读取失败", "Couldn't load the rent ledger"))) {
+                    Task { await loadRevenue() }
+                }
+                .accessibilityIdentifier("cityMonopoly.revenue.failed")
             } else {
                 CYSkeleton()
             }
@@ -409,12 +443,18 @@ import SwiftUI
             CYSectionHeader(LocalizedStringKey(copy("赛季个人榜", "Season solo board")))
             if let board = model.seasonBoard {
                 ForEach(board.rows) { row in
-                    CYFactRow(label: Text(verbatim: "#\(row.rank) " + (row.name ?? row.subjectId ?? "—") + (row.isMe == true ? copy("（我）", " (me)") : "")),
+                    // OWNER GOAL P1: never the raw subject id; a nameless row reads 一位玩家 / A player (same as 地盘).
+                    CYFactRow(label: Text(verbatim: "#\(row.rank) " + seasonBoardName(row.name) + (row.isMe == true ? copy("（我）", " (me)") : "")),
                               value: "\(Int(row.score.rounded()))")
                 }
                 if board.rows.isEmpty {
                     CYEmptyState(systemImage: "trophy", LocalizedStringKey(copy("暂无赛季排行", "No season ranking yet")))
                 }
+            } else if seasonBoardFailed {
+                CYErrorState(LocalizedStringKey(copy("赛季榜读取失败", "Couldn't load the season board"))) {
+                    Task { await loadSeasonBoard() }
+                }
+                .accessibilityIdentifier("cityMonopoly.seasonBoard.failed")
             } else {
                 CYSkeleton()
             }

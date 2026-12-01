@@ -17,7 +17,11 @@ def read(name):
 class SignInWithAppleFlowContract(unittest.TestCase):
     def test_entitlement_file_is_only_the_default_sign_in_value(self):
         plist = plistlib.loads((ROOT / "Config/Questify.entitlements").read_bytes())
-        self.assertEqual(plist, {"com.apple.developer.applesignin": ["Default"]})
+        # Components r1 (C2): plus the widget App Group. US launch r1: plus the Apple Pay merchant id.
+        # Components r1 (C7, 4882db52f): plus push (aps-environment) for Live Activity push tokens. Nothing else.
+        self.assertEqual(plist, {"aps-environment": "development", "com.apple.developer.applesignin": ["Default"],
+                                 "com.apple.developer.in-app-payments": ["merchant.com.chengyinhub.chengyinApp"],
+                                 "com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]})
         flow = read("Core/SignInWithAppleFlow.swift")
         self.assertIn('static let key = "com.apple.developer.applesignin"', flow)
         self.assertIn('static let requiredValues = ["Default"]', flow)
@@ -44,10 +48,13 @@ class SignInWithAppleFlowContract(unittest.TestCase):
         self.assertNotIn("signInWithApple", china)
         self.assertNotIn("DEVELOPMENT_TEAM", china)
         self.assertNotIn("com.chengyinhub.chengyinApp", china)
+        # US launch r1 (owner 2026-11-27): the US storefront shares the reviewed backend and realm.
         united = read("Config/UnitedStates.Production.xcconfig")
-        self.assertNotIn("chengyinhub.com", united)
-        self.assertRegex(united, r"(?m)^QUESTIFY_API_BASE_URL =\s*$")
-        self.assertRegex(united, r"(?m)^QUESTIFY_SESSION_REALM =\s*$")
+        self.assertIn("QUESTIFY_API_BASE_URL = https:/$()/www.chengyinhub.com/prod-api/", united)
+        self.assertIn("QUESTIFY_SESSION_REALM = cn-prod", united)
+        self.assertNotIn("signInWithApple", united)
+        self.assertNotIn("DEVELOPMENT_TEAM", united)
+        self.assertNotIn("chengyinhub.com", read("Config/UnitedStates.Staging.xcconfig"))
 
     def test_flow_refuses_an_empty_url_and_is_not_mounted(self):
         flow = read("Core/SignInWithAppleFlow.swift")

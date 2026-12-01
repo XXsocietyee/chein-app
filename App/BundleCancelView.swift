@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Renders `FreeExploreCancelModel` (IWP-1). Unmounted: no route, entry or composition uses it yet.
-/// Strings use `W8Text` (inline zh/en); they are listed in docs/owner-plan/iwp-1-new-strings.md.
+/// Strings come from the `BundleCommerce` catalog (`bundle.cancel.*`); Retry / Back use the shared `action.*` keys.
 @MainActor struct BundleCancelView: View {
     @ObservedObject var model: FreeExploreCancelModel
     let canceler: BundleCancelCanceler
@@ -11,12 +11,15 @@ import SwiftUI
     /// Manual toggle only (no suggestion until the backend exposes a waiver-status read).
     @State private var useWaiver = false
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
 
-    private func phrase(_ zh: String, _ en: String) -> String { W8Text.t(zh, en) }
+    private func phrase(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "BundleCommerce", locale: locale))
+    }
 
     var body: some View {
         Cloud03Screen(
-            title: phrase("取消预约", "Cancel reservation"),
+            title: phrase("bundle.cancel.title"),
             seed: reservationID.isEmpty ? "bundle-cancel" : reservationID,
             symbol: "calendar.badge.minus"
         ) {
@@ -37,41 +40,41 @@ import SwiftUI
         switch model.state {
         case .idle:
             Section {
-                Toggle(isOn: $useWaiver) { Text(verbatim: phrase("使用本月豁免次数", "Use this month's waiver")) }
+                Toggle(isOn: $useWaiver) { Text(verbatim: phrase("bundle.cancel.useWaiver")) }
             }
             Section {
                 Button {
                     Task { await model.requestQuote(reservationID: reservationID, useWaiver: useWaiver) }
                 } label: {
-                    Label(phrase("查看取消结果", "Check cancellation"), systemImage: "doc.text.magnifyingglass")
+                    Label(phrase("bundle.cancel.check"), systemImage: "doc.text.magnifyingglass")
                 }
-                .accessibilityLabel(Text(verbatim: phrase("查看取消结果", "Check cancellation")))
+                .accessibilityLabel(Text(verbatim: phrase("bundle.cancel.check")))
             }
         case .quoting:
-            loading(phrase("正在查询取消结果", "Checking cancellation"))
+            Section {
+                CYSkeleton(variant: .row, labelText: Text(verbatim: phrase("bundle.cancel.checking")))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("bundle.cancel.quoting")
+            }
         case .cancelling:
-            loading(phrase("正在取消", "Cancelling"))
+            loading(phrase("bundle.cancel.cancelling"))
         case .awaitingConfirmation(_, _, let quote):
             Section {
                 Cloud03Note(text: Text(verbatim: Cloud03Copy.shown(quote.message)), symbol: "text.quote", tone: .neutral)
             }
             Section {
                 Button(role: .destructive) { Task { await canceler.confirm(on: model) } } label: {
-                    Text(verbatim: phrase("确认取消", "Confirm cancellation"))
+                    Text(verbatim: phrase("bundle.cancel.confirm"))
                 }
-                .accessibilityLabel(Text(verbatim: phrase("确认取消", "Confirm cancellation")))
+                .accessibilityLabel(Text(verbatim: phrase("bundle.cancel.confirm")))
                 Button { model.dismiss() } label: {
-                    Text(verbatim: phrase("返回", "Back"))
+                    Text("action.back")
                 }
-                .accessibilityLabel(Text(verbatim: phrase("返回", "Back")))
             }
         case .cancelled(let status):
             Section {
                 Cloud03Note(
-                    text: Text(verbatim: phrase(
-                        "预约已取消（\(Cloud03Copy.shown(status))）",
-                        "Reservation cancelled (\(Cloud03Copy.shown(status)))."
-                    )),
+                    text: Text(verbatim: String(format: phrase("bundle.cancel.done %@"), Cloud03Copy.shown(status))),
                     symbol: "checkmark.circle",
                     tone: .success
                 )
@@ -81,18 +84,20 @@ import SwiftUI
                 Cloud03Note(text: Text(verbatim: Cloud03Copy.shown(message)), symbol: "exclamationmark.triangle", tone: .danger)
             }
             Section {
-                Button { model.dismiss() } label: {
-                    Text(verbatim: phrase("返回", "Back"))
+                Button {
+                    Task { await model.requestQuote(reservationID: reservationID, useWaiver: useWaiver) }
+                } label: {
+                    Label { Text("action.retry") } icon: { Image(systemName: "arrow.clockwise") }
                 }
-                .accessibilityLabel(Text(verbatim: phrase("返回", "Back")))
+                .accessibilityIdentifier("bundle.cancel.retry")
+                Button { model.dismiss() } label: {
+                    Text("action.back")
+                }
             }
         case .awaitingServerConfirmation:
             Section {
                 Cloud03Note(
-                    text: Text(verbatim: phrase(
-                        "正在等待服务器确认，请勿重复提交",
-                        "Waiting for the server to confirm. Please don't submit again."
-                    )),
+                    text: Text(verbatim: phrase("bundle.cancel.confirming")),
                     symbol: "clock",
                     tone: .warning
                 )
@@ -106,12 +111,12 @@ import SwiftUI
                         )
                     }
                 } label: {
-                    Label(phrase("刷新状态", "Refresh status"), systemImage: "arrow.clockwise")
+                    Label(phrase("bundle.cancel.refresh"), systemImage: "arrow.clockwise")
                 }
-                .accessibilityLabel(Text(verbatim: phrase("刷新状态", "Refresh status")))
+                .accessibilityLabel(Text(verbatim: phrase("bundle.cancel.refresh")))
             }
         case .unavailable:
-            ContentUnavailableView(phrase("暂未开放", "Not open yet"), systemImage: "wifi.slash")
+            ContentUnavailableView(phrase("bundle.cancel.unavailable"), systemImage: "exclamationmark.circle")
                 .listRowBackground(Color.clear)
         }
     }

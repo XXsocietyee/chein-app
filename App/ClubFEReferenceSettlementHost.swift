@@ -2,20 +2,22 @@ import SwiftUI
 
 /// CLB-G17 / CLB-settlement-02 + CLB-r7-D-01 (fix-r8-club): mini-program `cy-fe-reference-range kind="payer"` on
 /// `pages/club/settlement` (index.wxml:11): 自由探索结算（参考） with the date range and 导出对账表 bar.
-/// Reads ride the payout area (open off the production host in DEBUG/TEST, closed in Release). 标记已结清 is a money
-/// write: TEST-only and behind `ClubFEReferenceMoneyWriteGate.allowsSettle`, which stays false (owner decision 12).
+/// 标记已结清 is a payout money write. CLB-r11-settlement-01 (owner 11-26, money on in Release; MP
+/// components/cy/fe-reference-settlement/index.js:57-75): it follows `ReleaseMoneyWriteSwitch` `.payout`.
+/// TEST builds may still force it with `testOverride`.
 enum ClubFEReferenceMoneyWriteGate {
     #if TEST
-    static var allowsSettle = false
+    static var testOverride: Bool?
+    static var allowsSettle: Bool { testOverride ?? ReleaseMoneyWriteSwitch.isEnabled(.payout) }
     #else
-    static let allowsSettle = false
+    static var allowsSettle: Bool { ReleaseMoneyWriteSwitch.isEnabled(.payout) }
     #endif
 }
 
 @MainActor enum ClubFEReferenceBridge {
     /// CLB-settlement-05: the payer list and export are reads; they no longer wait on the payout area.
     static func open(_ session: AppSession) -> Bool { PayoutReceiverBridge.readsOpen(session) }
-    /// 标记已结清 is money: it still needs the payout area (TEST/DEBUG off the production host) and the TEST gate.
+    /// 标记已结清 is money: it needs the payout area (any installed host, Release included) and the settle gate.
     static func settleOpen(_ session: AppSession) -> Bool { PayoutReceiverBridge.payoutOpen(session) }
 
     private static func lease(_ session: AppSession) -> (any HTTPTransport)? {
@@ -84,23 +86,23 @@ enum ClubFEReferenceMoneyWriteGate {
             Group {
                 switch phase {
                 case .loading:
-                    Section { ProgressView().frame(maxWidth: .infinity) }
+                    Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
                 case .failed:
                     Section {
                         // CLB-r9-native-03: system failure state.
                         ContentUnavailableView {
                             Label { Text("feReference.failed", tableName: "PayoutReceiver") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("feReference.retry", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("feReference.retry")
-                        }
+                        } }
                     } header: { Text("feReference.title", tableName: "PayoutReceiver") }
                 case .ready(let items):
                     if !items.isEmpty || range.isActive {
                         ClubGapFEReferenceRangeBar(range: $range, isExporting: exporting) { Task { await export() } }
                         if exportFailed {
-                            Section { Text("feReference.exportFailed", tableName: "PayoutReceiver").font(.subheadline).foregroundStyle(.red) }
+                            Section { Text("feReference.exportFailed", tableName: "PayoutReceiver").font(.subheadline).foregroundStyle(CYColor.dangerText) }
                         }
                         ClubGapFEReferenceSettlementSection(role: .payer, items: items,
                             allowsMoneyWrite: ClubFEReferenceMoneyWriteGate.allowsSettle,

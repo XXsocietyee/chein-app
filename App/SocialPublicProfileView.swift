@@ -24,17 +24,24 @@ import SwiftUI
     var initialTab: String? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     private enum Tab: String, CaseIterable { case mine, posts, achievements, about }
     @State private var authorPosts = ProfileAuthorPostsRefreshController()
+    @State private var pullRefreshToken = 0
     @State private var authorPostTicket: ProfileAuthorPostTicket?
     @State private var tab = Tab.posts
     @State private var appliedInitialTab = false
     @State private var workImagePreview: SocialProfileImagePreview?
     /// A2-03 (发消息): the IM conversation opened in place; needs a host-provided destination.
     @State private var openedConversationID: Int?
+    /// 1128 gap #10 (M-17c): bumped after a server-confirmed 关注 / 取消关注 so the profile (friends / following /
+    /// followers counts and the relation) is read again, as the MP re-reads after `follow/action`.
+    @State private var relationRevision = 0
     @Environment(\.socialConversationDestination) private var conversationDestination
     @State private var selfEditNavigation = ProfileSelfEditNavigation()
     @StateObject private var identityShareOwner = ProfileIdentitySharePageOwner()
+    /// mp-nav r3: the loaded nickname for the visitor share title (MP cy/profile `getSharePayload` 「<昵称> 的城市主页」).
+    @State private var shareNickname: String?
     private var showsMineTab: Bool {
         if let selfOrdersAccess, selfOrdersAccess.context(memberID: memberID, social: reader, isCurrent: isCurrent()) != nil { return true }
         if let selfProjectsAccess, selfProjectsAccess.context(memberID: memberID, accountReader: reader, isCurrent: isCurrent()) != nil { return true }
@@ -44,7 +51,7 @@ import SwiftUI
         var items: [CYTabItem<Tab>] = []
         if showsMineTab { items.append(.init(id: .mine, title: appLocalized("social.mine", locale: locale))) }
         items.append(.init(id: .posts, title: appLocalized("social.posts", locale: locale)))
-        items.append(.init(id: .achievements, title: appLocalized("social.achievements", locale: locale)))
+        items.append(.init(id: .achievements, title: appLocalized("account.mine.tab.achievements", locale: locale)))
         items.append(.init(id: .about, title: appLocalized("social.about", locale: locale)))
         return items
     }
@@ -62,7 +69,7 @@ import SwiftUI
         return { selfEditDiagnostics(selfEditNavigation.ticket, ticket, selfEditContext) }
     }
     private var profileReadRequestKey: String {
-        "profile-\(memberID)-\(selfEditNavigation.refreshID)-\(reader.presentationRevision)"
+        "profile-\(memberID)-\(selfEditNavigation.refreshID)-\(reader.presentationRevision)-\(relationRevision)"
     }
     var body: some View {
         ProfileIdentitySharePageHost(owner: identityShareOwner,
@@ -80,15 +87,15 @@ import SwiftUI
                     Label { Text("profile.incompleteLink.title").accessibilityIdentifier("social.incompleteLink.title") } icon: { Image(systemName: "link.badge.plus") }
                 } description: {
                     Text("social.incompleteLink")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("social.incompleteLink.backHome")
-                }
-                .accessibilityIdentifier("social.incompleteLink")
+                } }
+                .accessibilityIdentifier("social.incompleteLink").listRowBackground(Color.clear)
             }
             else {
-                SocialReadScreen(reader: reader, requestKey: profileReadRequestKey, load: {
+                SocialReadScreen(reader: reader, requestKey: profileReadRequestKey, failureTitle: "profile.public.loadFailed", load: {
                     // A scoped parent may retire before SwiftUI unmounts this screen.
                     // Do not start a replacement-account read for that old route.
                     guard isCurrent() else { throw CancellationError() }
@@ -126,36 +133,53 @@ import SwiftUI
                             .clipped()
                             .listRowInsets(EdgeInsets())
                         // Mini-program cy-profile identity head: round avatar beside name and level.
-                        HStack(spacing: CYSpacing.lg) {
+                        // a11y-dt r3: at accessibility sizes the name goes under the avatar (Contacts card) instead of
+                        // squeezing a .title2 name into the width left beside a 64 pt avatar.
+                        let headLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                                                                      : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
+                        headLayout {
                             ProfilePublicAvatar(source: profile.avatar, name: profile.nickname)
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 if let name = profile.nickname { Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
                                 else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
-                                HStack(spacing: 6) {
-                                    Text(verbatim: profile.level.map { "Lv.\($0)" } ?? "—")
-                                    Text("member.card.levelTitle", tableName: "MemberProfile")
-                                }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                                // MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`: no level line (never "— 城市探索者") until it is known.
+                                if let level = profile.level, level > 0 {
+                                    HStack(spacing: 6) {
+                                        Text(verbatim: CYLevelText.text(level))
+                                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                                    }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                                }
                             }
+                        }
+                        // mp-mine r3 (17:10 sweep, e4-self-medals): the separator under the head started at the name, under no
+                        // row content; align it with the card's other separators (row leading edge).
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .task(id: "\(profile.id)-\(profile.nickname ?? "")") {
+                            if profile.id == memberID { shareNickname = profile.nickname }
                         }
                         if profile.id == memberID, reader.identity.accountID == memberID {
                             ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
                                 .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
                         }
-                        if actions == nil || actions?.identity.accountID == profile.id {
-                            // Self / read-only viewers keep the relationship line; for other members it lives on the 关注 button (A2-03).
+                        if actions == nil || actions?.identity.accountID == profile.id,
+                           reader.identity.accountID != profile.id, let followed = profile.isFollowed {
+                            // Read-only viewers keep the relationship line; for other members it lives on the 关注 button (A2-03).
+                            // The MP has no relationship line on one's own page, and an unknown relation is not shown as
+                            // "? —" data (18:15 sweep): the row appears only for another member with a known answer.
                             LabeledContent("social.followStatus") {
-                                switch profile.isFollowed {
-                                case true: Label("social.following", systemImage: "checkmark").foregroundStyle(.secondary)
-                                case false: Text("social.notFollowing").foregroundStyle(.secondary)
-                                case nil: Label("social.relationshipUnknown", systemImage: "questionmark").foregroundStyle(.secondary)
-                                }
+                                if followed { Label("social.following", systemImage: "checkmark").foregroundStyle(.secondary) }
+                                else { Text("social.notFollowing").foregroundStyle(.secondary) }
                             }
                         }
                         if let actions, actions.identity.accountID != profile.id {
                             // Mini-program other-player head: 关注 and 发消息 side by side as two pills.
-                            HStack(spacing: CYSpacing.sm) {
+                            // a11y-dt r3: stacked full width at accessibility sizes (same order), never truncated.
+                            let pillLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm))
+                                                                          : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                            pillLayout {
                                 // A2-03: MP 关注 toggles in place (处理中… → ✓ 已关注), no editor page.
-                                SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions) { title, image in
+                                SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
+                                                                onConfirmed: bumpRelationRevision) { title, image in
                                     profilePill(title, systemImage: image)
                                 }
                                 if showsStartChat {
@@ -181,18 +205,24 @@ import SwiftUI
                         }
                         if profile.id == memberID, let accountID = reader.identity.accountID,
                            accountID != memberID, memberID > 0, isCurrent() {
-                            NavigationLink { PersonalLocationShareEntry(recipientId: Int64(memberID)) } label: {
-                                Label { Text("personalLocationShare.title.person", tableName: "PersonalLocationShare") } icon: { Image(systemName: "location") }
-                            }.accessibilityIdentifier("social.personalLocationShare")
+                            PersonalLocationShareOfferedLink(recipientId: Int64(memberID), titleKey: "personalLocationShare.title.person", identifier: "social.personalLocationShare")
                         }
                     }
                     // Mini-program cy-profile counters: 好友 / 关注 / 粉丝, em dash when the server omitted one.
+                    // MP `pc-stats` hides on one's own page at 0/0/0 (1121 N5); with all three unknown the row is not
+                    // shown as "— — —" data either (18:15 sweep).
+                    if showsCounters(profile) {
                     Section {
-                        HStack(spacing: 0) {
+                        // a11y-dt r3: three columns left ~125 pt per label at AX sizes ("Followers" broke mid-word);
+                        // stacked in the same MP order there.
+                        let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                                         : AnyLayout(HStackLayout(spacing: 0))
+                        counterLayout {
                             profileCounter(profile.friends, id: "friends") { Text("member.card.friends", tableName: "MemberProfile") }
                             profileCounter(profile.following, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
                             profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
                         }
+                    }
                     }
                     // Mini-program cy/profile tab order: 我的 (orders, projects), 帖文, 成就, 关于.
                     // A2-04 / X5 asked for MP underline tabs (2026-07-31); the owner native-iOS ruling (2026-11-24) supersedes it.
@@ -202,10 +232,11 @@ import SwiftUI
                         Picker(selection: $tab) {
                             ForEach(profileTabs) { item in Text(verbatim: item.title).tag(item.id) }
                         } label: { Text("social.profileSection") }
-                            .pickerStyle(.segmented)
+                            .cyAdaptiveSegmented()
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel(Text("social.profileSection"))
                             .accessibilityIdentifier("social.profile.tabs")
+                            .sensoryFeedback(.selection, trigger: tab)
                     }
                     switch tab {
                     case .mine:
@@ -214,7 +245,8 @@ import SwiftUI
                             ProfileSelfOrdersEntry(memberID: memberID, social: reader, access: selfOrdersAccess, isCurrent: isCurrent)
                         }
                         if let selfProjectsAccess {
-                            ProfileSelfProjectsEntry(memberID: memberID, accountReader: reader, access: selfProjectsAccess, isCurrent: isCurrent)
+                            ProfileSelfProjectsEntry(memberID: memberID, accountReader: reader, access: selfProjectsAccess, isCurrent: isCurrent,
+                                refreshTrigger: pullRefreshToken)
                         }
                     case .posts:
                         // r8 A1-01: own profile only.
@@ -245,7 +277,7 @@ import SwiftUI
                         }
                         if let selfMedalsReader {
                             ProfileSelfMedalsSection(memberID: memberID, accountReader: reader,
-                                profileReader: selfMedalsReader, isCurrent: isCurrent)
+                                profileReader: selfMedalsReader, isCurrent: isCurrent, refreshTrigger: pullRefreshToken)
                         }
                         if let selfGrowthAccess {
                             ProfileSelfGrowthEntry(memberID: memberID, accountReader: reader,
@@ -257,7 +289,10 @@ import SwiftUI
                         Section("social.achievements") {
                             SocialOptionalCount(title: "social.published", count: profile.published)
                             SocialOptionalCount(title: "social.likes", count: profile.likes)
-                            LabeledContent { Text(verbatim: profile.friends.map(String.init) ?? "—") } label: {
+                            LabeledContent {
+                                Text(verbatim: profile.friends.map(String.init) ?? "—")
+                                    .accessibilityLabel(profile.friends.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
+                            } label: {
                                 Text("member.card.friends", tableName: "MemberProfile")
                             }.accessibilityIdentifier("social.profile.friends")
                             SocialOptionalCount(title: "social.followers", count: profile.followers)
@@ -287,7 +322,7 @@ import SwiftUI
                         // A1-05: MP 关于 › 加入时间; hidden when the server sent none.
                         if let joinDate = profile.joinDate {
                             Section {
-                                LabeledContent("profile.about.joinDate") { Text(verbatim: joinDate).monospacedDigit() }
+                                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
                                     .accessibilityIdentifier("profile.about.joinDate")
                             }
                         }
@@ -300,6 +335,7 @@ import SwiftUI
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(Text("social.portfolio.preview"))
+                                    .accessibilityValue(Text("a11y.value.ofTotal \(index + 1) \(profile.workImages.count)"))
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityIdentifier("social.portfolio.image.\(index)")
                                 }
@@ -314,6 +350,8 @@ import SwiftUI
         }
         }
             .cyPageTitle("social.profile")
+            // 11-28 05:35 sweep: posts refresh by pull-down, as in the MP (no refresh row).
+            .cyRefreshable { await refreshPage() }
             .cyHideTabBar()
             .navigationDestination(item: selfEditBinding) { ticket in
                 ProfileSelfEditDestination(ticket: ticket, access: selfEditAccess,
@@ -337,6 +375,20 @@ import SwiftUI
                 if let conversationDestination { conversationDestination(id) }
             }
             .toolbar {
+                if reader.identity.accountID != memberID, memberID > 0,
+                   let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
+                    // mp-nav r3: MP userinfo.js:70-77 / cy/profile getSharePayload: a visitor shares
+                    // `/pages/userinfo/userinfo?userId=<id>` titled 「<昵称> 的城市主页」.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        let name = (shareNickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let title = name.isEmpty ? appLocalized("social.profile.shareFallbackTitle", locale: locale)
+                            : String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
+                        ShareLink(item: shareURL, subject: Text(verbatim: title), message: Text(verbatim: title)) {
+                            Label("social.profile.share", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("social.profile.share")
+                    }
+                }
                 if reader.identity.accountID != memberID, memberID > 0 {
                     ToolbarItem(placement: .topBarTrailing) {
                         UGCSafetyMenuButton(
@@ -363,6 +415,13 @@ import SwiftUI
                 if context == nil && tab == .mine && selfProjectsAccess?.context(memberID: memberID, accountReader: reader, isCurrent: isCurrent()) == nil { tab = .posts }
             }
     }
+    private func bumpRelationRevision() { relationRevision &+= 1 }
+    /// Pull to refresh (MP pull-down): 帖文 reloads the retained author feed; 我的项目 and 成就 medals reload on the bumped token.
+    private func refreshPage() async {
+        pullRefreshToken &+= 1
+        guard tab == .posts, !authorPosts.isBusy else { return }
+        await authorPosts.refresh(memberID: memberID, accountReader: reader, squareReader: squareReader, isCurrent: isCurrent)
+    }
     /// Label for the side-by-side bordered 关注 / 发消息 buttons.
     @ViewBuilder private func profilePill(_ title: Text, systemImage: String?) -> some View {
         Group {
@@ -371,14 +430,26 @@ import SwiftUI
         }
         .frame(maxWidth: .infinity)
     }
+    /// Hidden while all three counters are unknown, and on one's own page while all three are a known 0 (MP 1121 N5).
+    private func showsCounters(_ profile: SocialPublicProfile) -> Bool {
+        let values = [profile.friends, profile.following, profile.followers]
+        if values.allSatisfy({ $0 == nil }) { return false }
+        let isSelf = reader.identity.accountID == profile.id
+        return !(isSelf && values.allSatisfy({ $0 == 0 }))
+    }
+
     private func profileCounter(_ value: Int?, id: String, label: () -> Text) -> some View {
         VStack(spacing: 2) {
-            // A2-09: MP pc-stat-n is 18 bold → sectionTitle.
-            Text(verbatim: value.map(String.init) ?? "—").cyText(.sectionTitle).monospacedDigit()
+            // A2-09: MP pc-stat-n is 18 bold (pages/userinfo/userinfo.wxss). r11 N-30: system `.headline`, not a CY text style.
+            Text(verbatim: value.map(String.init) ?? "—").font(.headline).monospacedDigit()
             label().cyText(.meta).foregroundStyle(.secondary).cyWrapText(alignment: .center)
         }
         .frame(maxWidth: .infinity, minHeight: 56)
-        .accessibilityElement(children: .combine)
+        // a11y-dt r3: VoiceOver reads the name before the number ("Friends, 12"), like `LabeledContent`.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label())
+        // a11y-dt r3: an unknown count is spoken "Unknown" / "未知", not "dash".
+        .accessibilityValue(value.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
         .accessibilityIdentifier("social.profile.counter.\(id)")
     }
     private var authorPostsContext: ProfileAuthorPostsContext {
@@ -531,7 +602,7 @@ struct ProfileSelfCouponContext: Hashable {
     var body: some View {
         Group {
             if let url = MemberIdentityCardSection.remoteAvatarURL(source) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                 }
             } else { placeholder }
@@ -556,6 +627,8 @@ struct ProfileSelfCouponContext: Hashable {
     let memberID: Int
     let serverFollowed: Bool?
     let coordinator: SocialActionCoordinator
+    /// 1128 gap #10: called once the server confirmed the new relation (receipt + profile re-read).
+    var onConfirmed: @MainActor () -> Void = {}
     @ViewBuilder let label: (Text, String?) -> Label
     @State private var ownerID = UUID()
     @State private var busy = false
@@ -575,7 +648,7 @@ struct ProfileSelfCouponContext: Hashable {
             .accessibilityHint(followed == true ? Text("social.editor.unfollow") : Text(verbatim: ""))
             .accessibilityIdentifier("social.profile.follow")
             if failed {
-                Text("social.follow.failed").font(.footnote).foregroundStyle(.red)
+                Text("social.follow.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("social.profile.follow.failed")
             }
@@ -598,6 +671,7 @@ struct ProfileSelfCouponContext: Hashable {
             if case .acknowledged(let receipt) = coordinator.state(target: .member(memberID)) {
                 override = receipt.followed ?? !(review.snapshot.profile?.isFollowed ?? false)
                 succeeded += 1
+                onConfirmed()
             } else {
                 failed = true
             }
@@ -642,7 +716,7 @@ extension EnvironmentValues {
             .accessibilityValue(busy ? Text("social.follow.pending") : Text(verbatim: ""))
             .accessibilityIdentifier("social.profile.startChat")
             if failed {
-                Text("social.startChat.failed").font(.footnote).foregroundStyle(.red)
+                Text("social.startChat.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("social.profile.startChat.failed")
             }
@@ -721,6 +795,7 @@ struct SocialProfileImagePreview: Identifiable {
 @MainActor struct SocialProfileImagePreviewPager: View {
     let preview: SocialProfileImagePreview
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var selection = 0
     var body: some View {
         NavigationStack {
@@ -728,9 +803,14 @@ struct SocialProfileImagePreview: Identifiable {
                 ForEach(Array(preview.sources.enumerated()), id: \.offset) { index, source in
                     SquareImage(source: source)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // a11y-dt r3: the "2/5" title reads "slash"; each page is "Image 2 of 5" instead.
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: positionText(index)))
+                        .accessibilityAddTraits(.isImage)
                         .tag(index)
                 }
             }
+            .onChange(of: selection) { (_: Int, position: Int) in announcePosition(position) }
             .tabViewStyle(.page(indexDisplayMode: preview.sources.count > 1 ? .automatic : .never))
             .background(Color.black.ignoresSafeArea())
             .navigationTitle(Text(verbatim: "\(selection + 1)/\(preview.sources.count)"))
@@ -745,5 +825,14 @@ struct SocialProfileImagePreview: Identifiable {
         }
         .onAppear { selection = preview.index }
         .accessibilityIdentifier("social.portfolio.preview")
+    }
+    private func positionText(_ index: Int) -> String {
+        let position: Int = index + 1
+        let total: Int = preview.sources.count
+        return appLocalized("a11y.label.imagePosition \(position) \(total)", locale: locale)
+    }
+    /// A swipe moves the page silently for VoiceOver; say the new position once.
+    private func announcePosition(_ position: Int) {
+        AccessibilityNotification.Announcement(positionText(position)).post()
     }
 }

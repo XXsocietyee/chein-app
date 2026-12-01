@@ -48,14 +48,17 @@ import QuestifyCore
                     if let message = StoryParticipationFeedbackMapping.joinMessage(actions.joinState) {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(CYColor.dangerText)
                             .accessibilityIdentifier("story.joinMessage")
                     }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.vertical, CYSpacing.lg)
             } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                CYSkeleton(variant: .detail, label: "cy.state.loading")
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.vertical, CYSpacing.lg)
+                    .accessibilityIdentifier("story.participation.loading")
             }
         }
         .navigationTitle(W8Text.t("参与剧情", "Join the story"))

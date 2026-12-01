@@ -62,7 +62,6 @@ struct CYImageCard: View {
         }
         .frame(width: style == .shelf ? 280 : nil)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-        .shadow(color: palette.cardShadowColor.opacity(0.4), radius: 8, x: 0, y: 3)
         .accessibilityElement(children: .combine)
         .cyPressTracking()
     }
@@ -130,7 +129,7 @@ struct CYImageCard: View {
         if let imageURL, cachesFeedImage {
             PlayerFeedRemoteImage(url: imageURL, maxPixel: style == .shelf ? 960 : 1200, placeholder: { placeholder }, failure: { placeholder })
         } else if let imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
             }
         } else {

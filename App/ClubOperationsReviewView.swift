@@ -20,25 +20,14 @@ struct ClubOperationsReviewView: View {
                 }
             }
             details
-            Section {
-                if canSubmit {
-                    Button {
-                        submitted = true
-                        onConfirm()
-                    } label: {
-                        Text(LocalizedStringKey(isExample ? "club.ops.confirmFixture" : "club.ops.confirmLive"))
-                    }
-                    .disabled(submitted)
-                    .accessibilityIdentifier("club.ops.confirm")
-                    .cyHaptic(.impactMedium, trigger: submitted) { old, new in !old && new }
-                } else {
+            // CLB-r10-nat-create-06: the confirm is the toolbar `.confirmationAction`; this Section keeps only the notes.
+            if !canSubmit {
+                Section {
                     Text("club.ops.writeGated")
                         .foregroundStyle(.secondary)
                 }
-            } footer: {
-                if canSubmit, isExample {
-                    Text("club.ops.fixtureOnly")
-                }
+            } else if isExample {
+                Section {} footer: { Text("club.ops.fixtureOnly") }
             }
         }
         .navigationTitle(Text("club.ops.review"))
@@ -49,8 +38,22 @@ struct ClubOperationsReviewView: View {
                     .disabled(submitted)
                     .accessibilityIdentifier("club.ops.cancelReview")
             }
+            ToolbarItem(placement: .confirmationAction) {
+                if canSubmit {
+                    Button {
+                        submitted = true
+                        onConfirm()
+                    } label: {
+                        Text(LocalizedStringKey(isExample ? "club.ops.confirmFixture" : "club.ops.confirmLive"))
+                    }
+                    .disabled(submitted)
+                    .accessibilityIdentifier("club.ops.confirm")
+                    .cyHaptic(.impactMedium, trigger: submitted, where: CYHapticTransition.turnedOn)
+                }
+            }
         }
-        .cyDomainScreen(.player)
+        // CLB-r10-nat-shared-01: Form draws the system grouped background; only the player domain tokens remain.
+        .themeDomain(.player)
     }
     @ViewBuilder private var details: some View {
         switch review.command {
@@ -67,7 +70,10 @@ struct ClubOperationsReviewView: View {
         case .memberRole(let id, let admin, _):
             Section("club.ops.memberRoles") {
                 let name = review.snapshot.members.first { $0.id == id }?.trimmedNickname ?? "—"
-                LabeledContent("club.ops.member") { Text(verbatim: name.isEmpty ? "—" : name) }
+                LabeledContent("club.ops.member") {
+                    Text(verbatim: name.isEmpty ? "—" : name)
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: name.isEmpty ? nil : name))
+                }
                 Text(admin ? "club.ops.makeAdmin" : "club.ops.removeAdmin")
                 Text("club.ops.roleConsequences")
                     .font(.footnote)
@@ -82,7 +88,7 @@ struct ClubOperationsReviewView: View {
             row("description", draft.description); row("keywords", draft.keywords); row("style", draft.style)
             LabeledContent("club.ops.directions") {
                 if draft.activityPrefs.isEmpty {
-                    Text(verbatim: "—").foregroundStyle(.secondary)
+                    Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
                 } else {
                     VStack(alignment: .trailing) { ForEach(draft.activityPrefs, id: \.self) { canonical($0) } }
                 }
@@ -102,7 +108,7 @@ struct ClubOperationsReviewView: View {
     }
     @ViewBuilder private func canonical(_ value: String) -> some View {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { Text(verbatim: "—").foregroundStyle(.secondary) }
+        if trimmed.isEmpty { Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         else if ClubOperationsCatalog.types.contains(trimmed) || ClubOperationsCatalog.directions.contains(trimmed) { Text(LocalizedStringKey("club.ops.value." + trimmed)) }
         else { Text(verbatim: trimmed) }
     }
@@ -113,6 +119,7 @@ struct ClubOperationsReviewView: View {
             Text(verbatim: trimmed.isEmpty ? "—" : trimmed)
                 .font(numeric ? Font.body.monospacedDigit() : .body)
                 .textSelection(.enabled)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: trimmed.isEmpty ? nil : trimmed))
         }
     }
 }

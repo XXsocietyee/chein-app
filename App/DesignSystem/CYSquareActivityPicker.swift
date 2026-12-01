@@ -12,6 +12,7 @@ struct CYSquareActivityPicker: View {
     @State private var phase: Phase = .loading
     @State private var attempt = 0
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     private enum Phase: Equatable { case loading, failed, ready([CYSquareCompletedActivity]) }
 
     var body: some View {
@@ -44,7 +45,7 @@ struct CYSquareActivityPicker: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            VStack(spacing: CYSpacing.lg) { ForEach(0..<3, id: \.self) { _ in CYSkeleton() } }
+            CYSkeleton()
                 .accessibilityIdentifier("square.activityPicker.loading")
         case .failed:
             CYEmptyState(systemImage: "exclamationmark.triangle", "activityPicker.failed", tableName: "SocialParity",
@@ -68,7 +69,7 @@ struct CYSquareActivityPicker: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let cover = activity.cover, let url = URL(string: cover), url.scheme == "https" {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { CYColor.bgRaised }
                     }
                 } else { ZStack { CYColor.bgRaised; Image(systemName: "map").foregroundStyle(CYColor.textTertiary) } }
@@ -77,7 +78,9 @@ struct CYSquareActivityPicker: View {
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).lineLimit(1)
+                Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Text("activityPicker.progress \(Self.count(activity.doneCount)) \(Self.count(activity.total))", tableName: "SocialParity")
                     .cyText(.meta, monospacedDigit: true).foregroundStyle(CYColor.textTertiary)
             }

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Ordinary composition obtains the existing concrete session reader. An unrelated or stale Roam
-/// reader cannot be used to open another account's official participation. No writer is constructed.
+/// reader cannot be used to open another account's official participation. The session's existing
+/// official-action coordinator is passed through; this view does not build another writer.
 @MainActor struct RoamOfficialTasksDestination: View {
     let roamReader: any RoamExperienceReading
     var body: some View {
@@ -9,9 +10,9 @@ import SwiftUI
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--uitesting-roam-experience") {
                 RoamOfficialTasksFixtureDestination(roamReader: roamReader)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
             #else
-            CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed")
+            RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed"))
             #endif
         } else { SessionRoamOfficialTasksDestination(roamReader: roamReader) }
     }
@@ -21,9 +22,10 @@ import SwiftUI
     let roamReader: any RoamExperienceReading
     var body: some View {
         if ObjectIdentifier(roamReader) == ObjectIdentifier(session.roamExperienceReader), roamReader.identity != nil {
-            RoamOfficialTasksView(roamReader: roamReader, reader: session.officialEventReader)
+            RoamOfficialTasksView(roamReader: roamReader, reader: session.officialEventReader,
+                                  actions: session.officialActionCoordinator)
                 .id(session.sessionRevision)
-        } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+        } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
     }
 }
 /// Foreground visit admission only; the original Core model owns the two-list snapshot.
@@ -91,51 +93,122 @@ import SwiftUI
         await model.load()
     }
 }
+/// One detail factory for the official-task list and the first-discovery tasks card.
+@MainActor enum RoamOfficialTaskDetail {
+    static func make(eventID: Int, reader: any OfficialEventReading,
+                     actions: OfficialActionCoordinator? = nil,
+                     onLogin: (() -> Void)? = nil,
+                     onOpenRoam: ((Int, String?) -> Void)? = nil) -> OfficialEventDetailView {
+        OfficialEventDetailView(id: eventID, reader: reader, actions: actions, onLogin: onLogin, onOpenRoam: onOpenRoam)
+    }
+}
 @MainActor struct RoamOfficialTasksView: View {
     let roamReader: any RoamExperienceReading
     let reader: any OfficialEventReading
+    var actions: OfficialActionCoordinator? = nil
+    var onLogin: (() -> Void)? = nil
+    var onOpenRoam: ((Int, String?) -> Void)? = nil
     var body: some View {
-        RoamOfficialTasksContent(roamReader: roamReader, reader: reader)
+        RoamOfficialTasksContent(roamReader: roamReader, reader: reader, actions: actions, onLogin: onLogin, onOpenRoam: onOpenRoam)
             .id(RoamOfficialTasksOwner(roam: roamReader, official: reader))
     }
 }
 @MainActor private struct RoamOfficialTasksContent: View {
     @Environment(\.scenePhase) private var scenePhase
     let reader: any OfficialEventReading
+    var actions: OfficialActionCoordinator?
+    var onLogin: (() -> Void)?
+    var onOpenRoam: ((Int, String?) -> Void)?
     @StateObject private var viewModel: RoamOfficialTasksViewModel
     @State private var bucket: OfficialEventBucket = .live
     @State private var keyword = ""
     @State private var target: RoamOfficialTaskTarget?
-    init(roamReader: any RoamExperienceReading, reader: any OfficialEventReading) {
-        self.reader = reader; _viewModel = StateObject(wrappedValue: .init(roam: roamReader, official: reader))
+    init(roamReader: any RoamExperienceReading, reader: any OfficialEventReading,
+         actions: OfficialActionCoordinator? = nil, onLogin: (() -> Void)? = nil,
+         onOpenRoam: ((Int, String?) -> Void)? = nil) {
+        self.reader = reader
+        self.actions = actions
+        self.onLogin = onLogin
+        self.onOpenRoam = onOpenRoam
+        _viewModel = StateObject(wrappedValue: .init(roam: roamReader, official: reader))
     }
     private var model: RoamOfficialTasksModel { viewModel.model }
+    /// MP `tabs: ['进行中', '即将', '我的']`.
+    private static let tabs: [OfficialEventBucket] = [.live, .upcoming, .mine]
+    /// MP `summary`: `<tab> · 共 N 个活动`, or the keyword result line while searching.
+    private func summary(count: Int) -> Text {
+        if query.isSearching { return Text("official.summary.search \(query.trimmedKeyword) \(count)") }
+        switch bucket {
+        case .live: return Text("official.summary.live \(count)")
+        case .upcoming: return Text("official.summary.upcoming \(count)")
+        case .ended: return Text("official.summary.ended \(count)")
+        case .mine: return Text("official.summary.mine \(count)")
+        }
+    }
     private var query: OfficialEventBrowseQuery { .init(bucket: bucket, keyword: keyword) }
     var body: some View {
+        // Destination sits outside the searchable list. iOS 27 drops a destination that follows
+        // the navigation-bar search field, and a list-body swap during the push deinits it.
+        Group { taskList }
+            .navigationDestination(item: $target) { selection in
+                if model.mayRemainOpen(selection) {
+                    RoamOfficialTaskDetail.make(eventID: selection.eventID, reader: reader,
+                                                actions: actions, onLogin: onLogin, onOpenRoam: onOpenRoam)
+                } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
+            }
+            .accessibilityIdentifier("roam.tasks.browser")
+            .privacySensitive()
+    }
+    private var taskList: some View {
         let retry = viewModel.readAction(), refresh = viewModel.refreshAction()
-        List {
+        return List {
             if viewModel.isVisible {
             Section {
-                TextField("official.search", text: $keyword).textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("roam.tasks.search")
+                // MP scene-roam-task-list `task-tabs`: 进行中 / 即将 / 我的 (no 已结束 tab), shown as one segmented row.
                 Picker("official.filter", selection: $bucket) {
-                    ForEach(OfficialEventBucket.allCases) { value in Text(LocalizedStringKey(value.titleKey)).tag(value) }
-                }.pickerStyle(.menu).accessibilityIdentifier("roam.tasks.filter")
+                    ForEach(Self.tabs) { value in Text(LocalizedStringKey(value.tabTitleKey)).tag(value) }
+                }.cyAdaptiveSegmented().accessibilityIdentifier("roam.tasks.filter")
                 OfficialReadOnlyNotice(offline: reader.isOfflineExample)
             }
             if let snapshot = model.snapshot {
-                if let error = model.error {
+                let rows = snapshot.visible(query)
+                // MP order: `task-summary` (进行中 · 共 N 个活动), then the stale / refreshing line, then the list.
+                // MP f5e68c10 B5: the summary line only with visible rows; the empty state carries the copy.
+                if !rows.isEmpty {
+                    Section {
+                        summary(count: rows.count)
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("roam.tasks.results")
+                    }
+                }
+                if let error = model.error, OfficialScreenIssue(error).isFailed {
+                    // MP wxml:11 `task-stale`: one line 活动列表更新失败，请稍后重试 · 重试 above the kept list.
+                    if !rows.isEmpty { Section { RoamTasksStaleLine(retry: retry) }.accessibilityIdentifier("roam.tasks.stale") }
+                } else if let error = model.error {
                     Section {
                         Text("roam.tasks.stale").cyText(.meta).foregroundStyle(.secondary)
                         OfficialIssueView(issue: .init(error), retry: retry)
                     }.accessibilityIdentifier("roam.tasks.stale")
+                } else if model.isLoading {
+                    Text("official.refreshing").font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("roam.tasks.refreshing")
                 }
-                let rows = snapshot.visible(query)
                 Section {
-                    LabeledContent("official.results", value: String(rows.count))
-                        .accessibilityIdentifier("roam.tasks.results")
-                    if rows.isEmpty {
-                        Text(LocalizedStringKey(query.emptyKey)).accessibilityIdentifier("roam.tasks.empty")
+                    if rows.isEmpty, let error = model.error, OfficialScreenIssue(error).isFailed {
+                        // MP wxml:10 cy-error 活动列表暂时无法更新 · sub staleError · 重试 (refresh failed, nothing to keep).
+                        RoamTasksStaleEmpty(retry: retry)
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("roam.tasks.staleEmpty")
+                    } else if rows.isEmpty {
+                        // MP `cy-empty size="lg"`: tab title (暂无进行中的活动 / 暂无即将开始的活动 / 还没有参与的活动),
+                        // sub only while searching (没有找到相关活动 · 换个关键词试试).
+                        ContentUnavailableView {
+                            Label(LocalizedStringKey(query.emptyTitleKey), systemImage: query.isSearching ? "magnifyingglass" : "flag")
+                        } description: {
+                            if query.isSearching { Text(LocalizedStringKey(query.emptyDetailKey)) }
+                        }
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("roam.tasks.empty")
                     }
                     ForEach(rows) { event in
                         Button {
@@ -148,28 +221,71 @@ import SwiftUI
                     }
                 }
             } else if let error = model.error {
-                Section { OfficialIssueView(issue: .init(error), retry: retry) }
+                // MP scene-roam-task-list wxml:6 cy-error 活动列表没能打开 · 重试.
+                let issue = OfficialScreenIssue(error)
+                Section { OfficialIssueView(issue: issue, retry: retry, label: issue.isFailed ? "roam.tasks.failed" : nil) }
                     .accessibilityIdentifier("roam.tasks.error")
             }
-            if model.isLoading || (model.snapshot == nil && model.error == nil) {
-                ProgressView("official.loading").accessibilityIdentifier("roam.tasks.loading")
+            if model.snapshot == nil, model.isLoading || model.error == nil {
+                // MP `cy-skeleton type="card" count="3"` before the first snapshot: the shared loading state with words.
+                CYLoadingStateView(rows: 3, label: "official.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("roam.tasks.loading")
             }
-            } else { ProgressView("official.loading").accessibilityIdentifier("roam.tasks.loading") }
+            } else {
+                CYLoadingStateView(rows: 3, label: "official.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("roam.tasks.loading")
+            }
         }.cyGroupedSurface().navigationTitle("roam.tasks.title").navigationBarTitleDisplayMode(.inline)
-            .onAppear { viewModel.appear(foreground: scenePhase == .active) }
+            .onAppear { viewModel.appear(foreground: scenePhase != .background) }
             .onDisappear { viewModel.disappear(preservingSnapshot: target != nil) }
             .onChange(of: scenePhase) { _, phase in
+                // A push reports inactive. Only background retires the list.
+                guard phase != .inactive else { return }
                 viewModel.setForeground(phase == .active, preservingSnapshot: target != nil)
             }
             .refreshable { await refresh() }
+            .cyAnimation(CYMotion.standard, value: bucket)
+            .cyHaptic(.selection, trigger: bucket)
             .onChange(of: model.owner) { _, _ in bucket = .live; keyword = ""; target = nil; viewModel.ownerChanged() }
-            .navigationDestination(item: $target) { selection in
-                if model.mayRemainOpen(selection) {
-                    OfficialEventDetailView(id: selection.eventID, reader: reader)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
-            }
-            .accessibilityIdentifier("roam.tasks.browser")
-            .privacySensitive()
+            // MP `task-search` keyword box, always visible above the tabs: the system search field.
+            .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("official.search"))
+    }
+}
+/// MP scene-roam-task-list `task-stale`: 活动列表更新失败，请稍后重试 with 重试 beside it.
+private struct RoamTasksStaleLine: View {
+    let retry: () -> Void
+    var body: some View {
+        // ds-consistency r3 run 69: the kit section failure (side by side when it fits, stacked otherwise).
+        CYSectionFailure {
+            Text("roam.tasks.staleLine")
+        } actions: {
+            retryButton
+        }
+    }
+    private var retryButton: some View {
+        Button(action: retry) {
+            Text("official.retry")
+                .contentShape(Rectangle())
+        }
+            .accessibilityLabel(Text("roam.tasks.staleRetryLabel"))
+            .accessibilityIdentifier("roam.tasks.staleRetry")
+    }
+}
+/// MP scene-roam-task-list wxml:10 cy-error 活动列表暂时无法更新 · sub · 重试.
+private struct RoamTasksStaleEmpty: View {
+    let retry: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label("roam.tasks.staleTitle", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text("roam.tasks.staleLine")
+        } actions: { CYStateActions {
+            Button("official.retry", action: retry)
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("roam.tasks.staleRetry")
+        } }
     }
 }
 #if DEBUG

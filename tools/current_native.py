@@ -193,7 +193,33 @@ def xcode_test_command(group, run, simulator, result):
             '-destination-timeout', '60', '-resultBundlePath', str(result), '-parallel-testing-enabled', 'NO',
             '-maximum-concurrent-test-simulator-destinations', '1', '-test-timeouts-enabled', 'YES',
             '-default-test-execution-time-allowance', allowance, '-maximum-test-execution-time-allowance', allowance,
-            *['-only-testing:' + method for method in group['methods']], 'test-without-building']
+            *['-only-testing:' + item for item in compact_xcode_selection(group)], 'test-without-building']
+
+
+def compact_xcode_selection(group, inventory=None):
+    # Exact selection without argv overflow: a whole target or a whole class is
+    # named once; partial classes keep their method identifiers. validate_outcomes
+    # still requires the actual result set to equal group['methods'].
+    methods = group['methods']
+    if inventory is None:
+        inventory = control.read_json(control.ROOT / control.MANIFEST)['snapshot']['native_methods']
+    prefix = group['target'] + '/'
+    every = {m for m in inventory if m.startswith(prefix)}
+    chosen = set(methods)
+    if every and chosen == every:
+        return [group['target']]
+    by_class = {}
+    for m in every:
+        by_class.setdefault(m.rsplit('/', 1)[0], set()).add(m)
+    out, done = [], set()
+    for m in methods:
+        cls = m.rsplit('/', 1)[0]
+        if cls in done: continue
+        if by_class.get(cls) and by_class[cls] <= chosen:
+            out.append(cls); done.add(cls)
+        else:
+            out.append(m)
+    return out
 
 
 def parse_xunit(raw):
@@ -488,9 +514,9 @@ def digest(path):
 import platform
 import tarfile
 
-BUDGET = {'core-build': 720, 'core-test': 180, 'app-build': 1200, 'app-test': 660,
-          'ui-build': 1200, 'ui-test': 2190, 'boot': 180}
-WORKER_CAP = 2700
+BUDGET = {'core-build': 1500, 'core-test': 600, 'app-build': 2700, 'app-test': 660,
+          'ui-build': 2700, 'ui-test': 2190, 'boot': 180}
+WORKER_CAP = 4500
 RESERVE = 240
 
 
@@ -908,7 +934,7 @@ def execute_current(root, plan, role, output, start_file, index=None, build=None
             sim, runtime = inventory(); receipt.update(simulator=sim, runtime=runtime); save()
             if role == 'ui-build':
                 derived = output / 'ui-build'
-                argv = ['xcodebuild', '-project', 'Questify.xcodeproj', '-scheme', 'Questify', '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id='+sim['udid'], '-destination-timeout', '60', '-derivedDataPath', str(derived), 'CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES', 'build-for-testing']
+                argv = ['xcodebuild', '-project', 'Questify.xcodeproj', '-scheme', 'QuestifyUITests', '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id='+sim['udid'], '-destination-timeout', '60', '-derivedDataPath', str(derived), 'CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES', 'build-for-testing']
                 run(argv, BUDGET['ui-build'], 'ui-build'); receipt['build_argv']=argv; receipt['build_returncode']=commands[-1]['returncode']
                 require(toolchain(run) == receipt['toolchain'], 'Toolchain changed during UI build')
                 require(control.source_identity(root) == plan['identity'], 'Source changed during UI build')

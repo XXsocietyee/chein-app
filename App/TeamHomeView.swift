@@ -24,19 +24,29 @@ extension EnvironmentValues {
             NavigationLink {
                 TeamInvitationEntryView(makeCoordinator: makeCoordinator, onLogin: onLogin, onOpen: onOpenInvitation)
             } label: { Label("nativeNav.team.open", systemImage: "person.badge.plus") }
-            TeamNotice(coordinator: model.coordinator)
+            if model.coordinator.authenticated || model.coordinator.messageKey != "team.signIn" {
+                TeamNotice(coordinator: model.coordinator)
+            }
             if !model.coordinator.authenticated {
-                if let onLogin { Button("team.signIn", action: onLogin) }
+                // MP login gate: one 登录后查看我的队伍 state with 登录 as its only action, not a loose text button.
+                ContentUnavailableView {
+                    Label { Text("team.signIn").accessibilityIdentifier("team.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+                } actions: { CYStateActions {
+                    if let onLogin {
+                        Button("mp.common.signIn", action: onLogin)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("team.signInAction")
+                    }
+                } }.listRowBackground(Color.clear)
             } else if model.running && model.coordinator.currentTeams.isEmpty {
-                ProgressView { Text("team.loading") }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("team.loading")
+                CYSkeleton(variant: .row, label: "team.loading")
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
             }
             else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
                 ContentUnavailableView {
                     Label { Text("team.empty").accessibilityIdentifier("team.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.empty.detail") }
+                } description: { Text("team.empty.detail") }.listRowBackground(Color.clear)
             }
             if !model.coordinator.currentTeams.isEmpty {
                 Section {
@@ -77,11 +87,12 @@ private struct TeamHomeRow: View {
                 else { Text(verbatim: team.title) }
                 HStack(spacing: 4) {
                     Text(LocalizedStringKey(team.status.key))
-                    Text(verbatim: "·")
+                    Text(verbatim: "·").accessibilityHidden(true)
                     if let joined = team.joinedCount, let max = team.maxMembers {
-                        Text("team.members.count") + Text(verbatim: " \(joined) / \(max)")
+                        (Text("team.members.count") + Text(verbatim: " \(joined) / \(max)"))
+                            .accessibilityLabel(Text("team.members.count") + Text(verbatim: " ") + Text("g6a11y.team.members.ofMax \(joined) \(max)"))
                     } else { Text("team.members.unknown") }
-                    Text(verbatim: "·")
+                    Text(verbatim: "·").accessibilityHidden(true)
                     Text(LocalizedStringKey(team.joinMode.key))
                 }
                 .font(.subheadline)
@@ -102,13 +113,16 @@ private struct TeamHomeRow: View {
     var onLogin: (() -> Void)?
     /// Source join links that still carry the retired `?teamId=` form (邀请链接已升级).
     var legacyTeamID = false
+    /// mp-nav r3 (30): pushed from a team detail's 加入队伍, so 查看队伍 goes back to it (MP join.js goDetail navigateBack).
+    var returnsToTeamDetail = false
     @Environment(\.teamReformHooks) private var reformHooks
     @Environment(\.teamChannelManagementHooks) private var channelManagementHooks
     @Environment(\.teamCommandWriter) private var commandWriter
+    @Environment(\.dismiss) private var dismiss
     @State private var reformSheet: TeamReformSheet?
-    init(lookup: TeamLookup, coordinator: TeamCoordinator, makeCoordinator: @escaping () -> TeamCoordinator, requiresMembership: Bool = false, readOnly: Bool = false, onLogin: (() -> Void)? = nil, legacyTeamID: Bool = false) {
+    init(lookup: TeamLookup, coordinator: TeamCoordinator, makeCoordinator: @escaping () -> TeamCoordinator, requiresMembership: Bool = false, readOnly: Bool = false, onLogin: (() -> Void)? = nil, legacyTeamID: Bool = false, returnsToTeamDetail: Bool = false) {
         self.lookup = lookup; self.makeCoordinator = makeCoordinator; self.requiresMembership = requiresMembership; self.readOnly = readOnly
-        self.onLogin = onLogin; self.legacyTeamID = legacyTeamID
+        self.onLogin = onLogin; self.legacyTeamID = legacyTeamID; self.returnsToTeamDetail = returnsToTeamDetail
         _model = StateObject(wrappedValue: TeamScreenModel(coordinator))
     }
     private var pageKind: TeamPageKind { invitationCode == nil ? .detail : .invitation }
@@ -116,15 +130,30 @@ private struct TeamHomeRow: View {
     var body: some View {
         List {
             TeamNotice(coordinator: model.coordinator)
-            if model.running {
-                ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: model.coordinator.detail != nil))) }
+            // MP detail/join wxml:5-14: the unknown-outcome recovery card sits at the top of the page.
+            if !readOnly, let pending = model.coordinator.pending {
+                Section {
+                    Button("team.checkOutcome") {
+                        let permit = model.captureRun()
+                        Task { await model.run(permit: permit) { await model.coordinator.checkOutcome() } }
+                    }
+                        .disabled(model.running || !model.coordinator.canSimulate).accessibilityIdentifier("team.checkOutcome")
+                    teamRecoveryButtons(pending: pending)
+                }
+            }
+            if model.running && model.coordinator.detail == nil {
+                CYSkeleton(variant: .detail, label: LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: false)))
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
+            } else if model.running {
+                ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: true))) }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("team.loading")
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
             }
             if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
                                                                             hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,
-                                                                            failure: model.coordinator.readFailure) {
+                                                                            failure: model.coordinator.readFailure,
+                                                                            refused: model.coordinator.readRefused) {
                 TeamPageStateView(state: state, signIn: onLogin, reload: stateReload)
             }
             // pages/team/join readout: no detail, no failure, not loading is the empty invitation, never a blank page.
@@ -134,83 +163,84 @@ private struct TeamHomeRow: View {
                                                       legacyTeamID: legacyTeamID) == .empty {
                 ContentUnavailableView {
                     Label { Text("team.join.empty").accessibilityIdentifier("team.join.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.join.emptyDetail") }
+                } description: { Text("team.join.emptyDetail") }.listRowBackground(Color.clear)
             }
             if let banner = TeamPagePresentation.staleBanner(kind: pageKind, messageKey: model.coordinator.messageKey, hasDetail: model.coordinator.detail != nil) {
                 TeamStaleBanner(title: banner.title, detail: banner.detail)
             }
-            if model.coordinator.retiredMembershipTeamID != nil {
+            // A confirmed quit / disband shows its own result in the notice above; this label is for other retirements.
+            if model.coordinator.retiredMembershipTeamID != nil, model.coordinator.writeState != .acknowledged {
                 Label("team.changed", systemImage: "person.crop.circle.badge.xmark")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(CYColor.warningText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("teamMembershipRetired")
             }
-            if let detail = model.coordinator.detail {
-                // Mini-program `team-head` is the one header: title, status, mode, members and start time.
+            if let detail = model.coordinator.detail, invitationCode != nil {
+                // MP team/join: `.tj-head` (title), then the `.tj-card` (seats, 当前成员 / 加入方式, 邀请到期).
+                // The join hint and the one action live in the bottom bar (`.tj-bar`).
+                Section {
+                    TeamPageHeader(detail: detail, kind: .invitation)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("team.detail.card")
+                }
+                Section {
+                    TeamJoinSeatRow(detail: detail)
+                    TeamPageFacts(detail: detail, kind: .invitation)
+                    TeamSeatFactsCard(detail: detail, invitation: true)
+                }
+            } else if let detail = model.coordinator.detail {
+                // MP `.team-head`: status, title, join mode, 当前成员 / 场次开始.
                 Section {
                     TeamPageHeader(detail: detail, kind: pageKind, confirmedJoinMode: model.coordinator.confirmedJoinMode)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("team.detail.card")
-                    // U06-01: seats, applications and the invitation deadline, separate from the member list.
-                    // C-J6 (MP team-seats): the join page shows joined seats filled and open seats dashed.
-                    if invitationCode != nil { TeamJoinSeatRow(detail: detail) } else { TeamDetailSeatStrip(detail: detail) }
                 }
-                TeamSeatFactsCard(detail: detail)
-                TeamRoleAndSharedSection(role: detail.roleFacts, shared: detail.sharedOutcome)
-                TeamViewerRelationshipLine(detail: detail, invitation: invitationCode != nil)
-                if let channelManagementHooks,
-                   let source = NativeTeamChannelManagementSource(coordinator: model.coordinator, lookup: lookup, readOnly: readOnly) {
-                    NativeChannelManagementTeamEntry(destinations: channelManagementHooks.destinations, detail: source.detail, makeFlow: { selected in
-                        guard source.isCurrent(for: selected) else { return nil }
-                        return channelManagementHooks.makeFlow(selected)
-                    }).disabled(model.running || model.coordinator.busy)
-                }
+                // U06-01 `.tm-seats`: member seats + open seats, then the seat chips and the invitation deadline.
                 Section {
-                    if invitationCode == nil, !readOnly, let code = TeamPagePresentation.joinRouteCode(detail) {
-                        NavigationLink {
-                            TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin)
-                        } label: { Text("team.page.joinTeam") }
-                            .disabled(model.actionLocked).accessibilityIdentifier("teamPage.joinRoute")
-                    }
+                    TeamDetailSeatStrip(detail: detail)
+                    TeamSeatFactsCard(detail: detail)
+                }
+                // MP `.team-actions` (status 0): 邀请队友, then 二维码 for members or 加入队伍 for non-members.
+                Section {
                     if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
-                        // Mini `.team-actions`: 邀请队友 on the detail page; on the invitation page 加入 is the bar's primary.
-                        if invitationCode == nil {
-                            Button("team.page.inviteTeammates") { invitationPreview = true }.disabled(model.actionLocked).accessibilityIdentifier("team.invitePreview")
-                        } else {
-                            Button("team.invitePreview") { invitationPreview = true }.disabled(model.actionLocked).accessibilityIdentifier("team.invitePreview")
-                        }
+                        Button("team.page.inviteTeammates") { invitationPreview = true }.disabled(model.actionLocked).accessibilityIdentifier("team.invitePreview")
                     }
-                    if !readOnly, invitationCode == nil, detail.team.status == .recruiting, detail.joined == true || detail.leader == true {
+                    if !readOnly, detail.team.status == .recruiting, detail.joined == true || detail.leader == true {
                         // l-misc: the team mini-program code and join code come only from the server reply.
                         // C-D10: 二维码 opens the 队伍二维码 sheet, which reads the code as it opens.
                         TeamInviteQRSheetButton(teamID: detail.team.id)
+                    }
+                    if !readOnly, let code = TeamPagePresentation.joinRouteCode(detail) {
+                        NavigationLink {
+                            TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin,
+                                           returnsToTeamDetail: true)
+                        } label: { Text("team.page.joinTeam") }
+                            .disabled(model.actionLocked).accessibilityIdentifier("teamPage.joinRoute")
                     }
                 }
                 if detail.leader == true, detail.team.status == .recruiting {
                     // Mini leader card (公开招募): shown right after the actions, before the member list.
                     let currentMode = model.coordinator.confirmedJoinMode ?? detail.team.joinMode
-                    // C-D5 (MP index.wxml:75-80): 公开招募 is one switch. Flipping it opens the same review as
-                    // before; the switch shows the confirmed mode, so a cancelled review leaves it unchanged.
+                    // C-D5 (MP index.wxml:66-75): 公开招募 is one switch. G8-J (MP index.js:436-450 `onJoinModeChange`): flipping
+                    // it sends the join-mode command at once, like the MP; the switch shows the confirmed mode until the
+                    // server answers. Without a submit authority the review sheet still explains why.
                     let target: TeamJoinMode = currentMode == .publicApplication ? .invitation : .publicApplication
                     let action = TeamAction.changeJoinMode(teamID: detail.team.id, mode: target)
                     Section {
                         Toggle(isOn: Binding(get: { currentMode == .publicApplication },
-                                             set: { _ in if !readOnly, action.isAllowed(detail: detail) { model.prepare(action) } })) {
+                                             set: { _ in if !readOnly, action.isAllowed(detail: detail) { submitDirectly(action) } })) {
                             Text("team.mode.public")
                         }
                         .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
                         .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
                         .accessibilityIdentifier("team.mode.change.\(target.rawValue)")
-                    } footer: {
-                        Text(LocalizedStringKey(TeamPagePresentation.joinModeHelpKey(currentMode)))
-                            .accessibilityIdentifier("team.mode.current")
                     }
                     // r8 C-D2 (MP team/detail wxml:76-95, js:340-376): the leader sees and handles 入队申请 here.
-                    if !readOnly, invitationCode == nil { TeamDetailApplicantsHost(teamID: detail.team.id) }
+                    if !readOnly { TeamDetailApplicantsHost(teamID: detail.team.id) }
                 }
                 Section {
                     if detail.members.isEmpty {
-                        Text("team.page.membersEmpty").foregroundStyle(.secondary)
+                        ContentUnavailableView("team.page.membersEmpty", systemImage: "person.2")
                     }
                     ForEach(detail.members, id: \.id) { member in
                         let action = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
@@ -221,30 +251,30 @@ private struct TeamHomeRow: View {
                     }
                 } header: { Text("team.members.title") }
                 // C-D6: MP order — 队伍进度 / 排名 before the destructive 退出 / 解散 (destructive last).
-                if !readOnly, invitationCode == nil {
+                if !readOnly {
                     TeamReformEntries(detail: detail, hooks: reformHooks) { reformSheet = $0 }.disabled(model.actionLocked)
                 }
+                // G8-J (MP detail wxml:149-154): 退出 / 解散 with no caption under them; the no-refund fact is in the
+                // confirmation's consequences (MP danger-actions team.quit / team.disband).
                 Section {
                     actionButton(.leave(teamID: detail.team.id), detail: detail, labelKey: TeamPagePresentation.leaveLabelKey(detail))
                     actionButton(.disband(teamID: detail.team.id), detail: detail)
-                } footer: {
-                    if TeamPagePresentation.showsRefundNote(detail) {
-                        Text("team.page.refundNote")
-                    }
                 }
                 // C-D3: 举报队伍 for members who are not the leader (the entry hides itself until its access is enabled).
-                if invitationCode == nil, detail.leader != true {
+                if detail.leader != true {
                     TeamReportEntryButton(teamID: detail.team.id)
                 }
-            }
-            if !readOnly, let pending = model.coordinator.pending {
-                Section {
-                    Button("team.checkOutcome") {
-                        let permit = model.captureRun()
-                        Task { await model.run(permit: permit) { await model.coordinator.checkOutcome() } }
-                    }
-                        .disabled(model.running || !model.coordinator.canSimulate).accessibilityIdentifier("team.checkOutcome")
-                    teamRecoveryButtons(pending: pending)
+                // App-only extensions the MP page lacks, after every MP section: they render only when the
+                // server sends story-role / shared-outcome facts, or when team chat management is installed.
+                if detail.roleFacts != nil || detail.sharedOutcome != nil {
+                    TeamRoleAndSharedSection(role: detail.roleFacts, shared: detail.sharedOutcome)
+                }
+                if let channelManagementHooks,
+                   let source = NativeTeamChannelManagementSource(coordinator: model.coordinator, lookup: lookup, readOnly: readOnly) {
+                    NativeChannelManagementTeamEntry(destinations: channelManagementHooks.destinations, detail: source.detail, makeFlow: { selected in
+                        guard source.isCurrent(for: selected) else { return nil }
+                        return channelManagementHooks.makeFlow(selected)
+                    }).disabled(model.running || model.coordinator.busy)
                 }
             }
             // C-D9: 重新加载 only when the read failed; a loaded detail refreshes by pull-to-refresh.
@@ -278,32 +308,72 @@ private struct TeamHomeRow: View {
             .cySheet(item: nonJoinReviewBinding) { TeamReviewSheet(model: model, review: $0).cySheet() }
             .cySheet(isPresented: $invitationPreview) { Group { if let team = model.coordinator.detail?.team { TeamInvitePreview(team: team, model: model) } }.cySheet() }
             .cySheet(item: $reformSheet, onDismiss: { let permit = model.captureRun(); readOwner.start { await reload(permit: permit) } }) { sheet in Group { if let reformHooks { TeamReformSheetHost(sheet: sheet, hooks: reformHooks) } }.cySheet(detents: [.large]) }
+        .modifier(TeamWriteResultHaptics(state: model.coordinator.writeState))
+        .modifier(TeamConfirmedWriteFollowUp(state: model.coordinator.writeState,
+                                             retired: model.coordinator.retiredMembershipTeamID != nil,
+                                             onConfirmed: followUpConfirmedWrite))
         .themeDomain(.player)
+    }
+    /// P0-8 (MP team/detail `terminal`): a confirmed quit / disband shows its result, then returns to 我的队伍, which
+    /// reads `/api/team/my` again on appear. Any other confirmed command on a team page re-reads `/api/team/info`.
+    private func followUpConfirmedWrite(retired: Bool) {
+        guard !readOnly, invitationCode == nil else { return }
+        if retired {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                if model.coordinator.retiredMembershipTeamID != nil { dismiss() }
+            }
+            return
+        }
+        let permit = model.captureRun()
+        readOwner.start { await reload(permit: permit) }
     }
     /// C-J5 (MP team/join `.tj-bar`): the invitation's one action sits in the bottom bar, outside the scroll.
     @ViewBuilder private func invitationActions(detail: TeamDetail, invitationCode: String) -> some View {
-        if let teamID = model.coordinator.postJoinDetailID {
+        let retry = TeamPagePresentation.showsJoinRetry(model.coordinator.writeState, page: pageKind)
+        let blockerCopy = TeamJoinBlockerCopy.first(detail.viewer)
+        let blocker = blockerCopy?.key
+        // MP join wxml:52-53: the refused-join error, else the server's join hint while not joined.
+        if retry, model.coordinator.postJoinDetailID == nil, detail.joined != true, TeamPagePresentation.invitationCTA(detail) == .join {
+            TeamJoinRetryNotice(reasonKey: model.coordinator.rejectionCode.map { TeamSeatPresentation.rejectionKey($0) })
+        } else if detail.joined != true, model.coordinator.postJoinDetailID == nil, let blocker {
+            Label { Text(LocalizedStringKey(blocker), tableName: blockerCopy?.table) } icon: { Image(systemName: "exclamationmark.circle") }
+                .font(.subheadline).foregroundStyle(CYColor.warningText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("teamViewer.joinHint")
+        }
+        if returnsToTeamDetail, model.coordinator.postJoinDetailID != nil || detail.joined == true {
+            // mp-nav r3 (30): MP join.js:229-237 goDetail — the page under this one is the team detail, so go back
+            // to it (it reads again on appear) instead of stacking a second detail.
+            Button { dismiss() } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
+                .accessibilityIdentifier("team.invitation.backToDetail")
+        }
+        else if let teamID = model.coordinator.postJoinDetailID {
             NavigationLink {
                 TeamDetailView(lookup: .id(teamID), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true, readOnly: true)
-            } label: { Label("team.detail", systemImage: "person.3").frame(maxWidth: .infinity) }
+            } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.postJoin.openDetail")
         }
         else if detail.joined == true {
-            Label("team.alreadyJoined", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(.green)
+            // MP join wxml:55 查看队伍 (goDetail) is the one action for a member.
             NavigationLink {
                 TeamDetailView(lookup: .id(detail.team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
-            } label: { Label("team.detail", systemImage: "person.3").frame(maxWidth: .infinity) }
+            } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.actionLocked)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.invitation.openDetail")
         }
         else if TeamPagePresentation.invitationCTA(detail) == .join {
-            if TeamPagePresentation.showsJoinRetry(model.coordinator.writeState, page: pageKind) {
-                TeamJoinRetryNotice(reasonKey: model.coordinator.rejectionCode.map { TeamSeatPresentation.rejectionKey($0) })
-            }
-            // C-J2 (MP team/join wxml:55, js goBuyTicket): after a TICKET_REQUIRED rejection on an activity
-            // team (ownerType 2), the primary becomes 去买这一场的票 → that activity's registration page.
-            if TeamSeatPresentation.showsBuyTicket(errorCode: model.coordinator.rejectionCode),
+            // C-J2 (MP team/join wxml:55, js goBuyTicket): a TICKET_REQUIRED rejection, or the `/info` join blocker
+            // TICKET_REQUIRED, on an activity team (ownerType 2) makes the primary 去买这一场的票 → registration page.
+            // G9-noiap (owner 2026-12-01, v1 without IAP): 去买这一场的票 is a purchase CTA; not built while payment is closed.
+            if ReleaseMoneyWriteSwitch.paymentEnabled,
+               TeamSeatPresentation.showsBuyTicket(errorCode: model.coordinator.rejectionCode) || blocker == "team.blocker.TICKET_REQUIRED",
                let owner = detail.team.ownerKey, owner.type == 2 {
                 NavigationLink {
                     MPReviewedPageScreen(page: "pages/activity/baoming/baoming", query: ["activityId": String(owner.id)])
@@ -312,7 +382,7 @@ private struct TeamHomeRow: View {
                     .accessibilityIdentifier("teamPage.buyTicket")
             } else {
                 actionButton(.join(teamID: detail.team.id, inviteCode: invitationCode), detail: detail,
-                             labelKey: TeamPagePresentation.showsJoinRetry(model.coordinator.writeState, page: pageKind) ? "team.page.retryJoin" : nil)
+                             labelKey: retry ? "team.page.retryJoin" : "mpr3.team.acceptJoin")
             }
         }
         else { TeamClosedInvitationButton(cta: TeamPagePresentation.invitationCTA(detail)) }
@@ -322,13 +392,17 @@ private struct TeamHomeRow: View {
         let command = model.recoveryCommand?.targetKey == pending.targetKey ? model.recoveryCommand : nil
         let key = command?.key ?? pending.targetKey
         let fields = command?.fields ?? [:]
+        // Gap #6: the team command was sent with the journal's operation id; the recovery card addresses that request.
+        let requestID = TeamCommandWriter.requestID(for: pending.operationID)
         Button {
+            commandWriter?.adopt(key: key, requestID: requestID)
             let permit = model.captureRun()
             Task { await model.run(permit: permit) { _ = await commandWriter?.query(key: key) } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.query) }
+        } label: { Text("team.recovery.query") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.query")
         Button {
             guard fields["action"] != nil else { return }
+            commandWriter?.adopt(key: key, requestID: requestID)
             let permit = model.captureRun()
             Task { await model.run(permit: permit) {
                 if fields["action"] == "handle", AccountPublishContractLane.isInstalled,
@@ -339,15 +413,16 @@ private struct TeamHomeRow: View {
                     _ = await commandWriter?.submit(key: key, path: "api/team/command", fields: fields)
                 }
             } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.retry) }
+        } label: { Text("team.recovery.retry") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.retry")
         Button {
             guard fields["action"] != nil else { return }
+            commandWriter?.adopt(key: key, requestID: requestID)
             let permit = model.captureRun()
             Task { await model.run(permit: permit) { _ = await commandWriter?.cancel(key: key, fields: fields) } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.abort) }
+        } label: { Text("team.recovery.abort") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.abort")
-        Text(verbatim: TeamCommandRecoveryCopy.abortNote)
+        Text("team.recovery.abortNote")
             .font(.footnote).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("team.recovery.abortNote")
@@ -357,7 +432,7 @@ private struct TeamHomeRow: View {
             if case .join = action {
                 // Mini-program 加入队伍 is the page's one primary action. C-J3 (MP join wxml:57-60): it joins
                 // directly and reads 加入中… while the request runs; no review sheet in between.
-                Button { joinDirectly(action) } label: {
+                Button { submitDirectly(action) } label: {
                     Group {
                         if model.running, case .join? = model.coordinator.review?.action {
                             Text("fixr3.team.joining")
@@ -383,8 +458,9 @@ private struct TeamHomeRow: View {
             }
         }
     }
-    /// C-J3: prepare and confirm in one tap. Without a submit authority the review stays and its sheet explains why.
-    private func joinDirectly(_ action: TeamAction) {
+    /// C-J3: prepare and confirm in one tap (加入队伍, and the 公开招募 switch). Without a submit authority the review
+    /// stays and its sheet explains why.
+    private func submitDirectly(_ action: TeamAction) {
         model.prepare(action)
         model.rememberRecovery(action)
         guard model.coordinator.canSubmit, let review = model.coordinator.review else { return }
@@ -394,11 +470,12 @@ private struct TeamHomeRow: View {
             _ = await model.run(permit: permit) { await model.coordinator.confirm(review) }
         }
     }
-    /// The join review is confirmed in place (C-J3); every other review keeps its sheet.
+    /// The join and join-mode reviews are confirmed in place (C-J3, MP `onJoinModeChange`); every other review keeps its sheet.
     private var nonJoinReviewBinding: Binding<TeamReview?> {
         Binding(get: {
             guard let review = model.coordinator.review else { return nil }
             if case .join = review.action, model.coordinator.canSubmit { return nil }
+            if case .changeJoinMode = review.action, model.coordinator.canSubmit { return nil }
             return review
         }, set: { model.reviewBinding.wrappedValue = $0 })
     }
@@ -416,8 +493,23 @@ private struct TeamHomeRow: View {
     private func reload(permit: TeamScreenModel.RunPermit? = nil) async {
         await model.run(permit: permit) {
             if readOnly, case .id(let teamID) = lookup { await model.coordinator.loadPostJoinDetail(teamID: teamID) }
+            else if invitationCode == nil, model.coordinator.retiredMembershipTeamID == nil,
+                    TeamConfirmedWriteFollowUp.readsBack(model.coordinator.writeState) { _ = await model.coordinator.readBackConfirmedWrite() }
             else { await model.coordinator.loadDetail(lookup, requireMembership: requiresMembership) }
         }
+    }
+}
+
+/// G8-J (MP pages/team/utils/team-seats.js:5-16, 48-51 `blockerText`): the first join blocker that has copy, in the
+/// server's order. Besides Core's known blockers it covers INVITE_REVOKED (邀请已失效) and INVITE_EXPIRED (邀请已过期).
+enum TeamJoinBlockerCopy {
+    static func first(_ viewer: TeamViewerFacts?) -> (key: String, table: String?)? {
+        for code in viewer?.joinBlockers ?? [] {
+            if TeamSeatPresentation.knownBlockers.contains(code) { return ("team.blocker.\(code)", nil) }
+            if code == "INVITE_REVOKED" { return ("team.blocker.INVITE_UNAVAILABLE", nil) }
+            if code == "INVITE_EXPIRED" { return ("g8jj.team.inviteExpired", G8JJ.table) }
+        }
+        return nil
     }
 }
 
@@ -441,5 +533,36 @@ struct TeamInviteQRSheetButton: View {
                     .presentationDetents([.medium, .large])
                 }
         }
+    }
+}
+
+/// P0-8: runs the team page's follow-up once a write is server-confirmed (typed, so the page body type-checks in time).
+private struct TeamConfirmedWriteFollowUp: ViewModifier {
+    let state: TeamCoordinator.WriteState
+    let retired: Bool
+    let onConfirmed: (Bool) -> Void
+    func body(content: Content) -> some View {
+        content.onChange(of: state, changed)
+    }
+    private func changed(_ old: TeamCoordinator.WriteState, _ new: TeamCoordinator.WriteState) {
+        if old != new, Self.readsBack(new) { onConfirmed(retired) }
+    }
+    /// A confirmed result whose page still shows the pre-write detail.
+    static func readsBack(_ state: TeamCoordinator.WriteState) -> Bool { state == .acknowledged }
+}
+
+/// Success / warning haptics on the confirmed team command result, split out of the team page body so it type-checks in time.
+private struct TeamWriteResultHaptics: ViewModifier {
+    let state: TeamCoordinator.WriteState
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: state, where: Self.acknowledged)
+            .cyHaptic(.warning, trigger: state, where: Self.failed)
+    }
+    private static func acknowledged(_ old: TeamCoordinator.WriteState, _ new: TeamCoordinator.WriteState) -> Bool {
+        old != new && new == .acknowledged
+    }
+    private static func failed(_ old: TeamCoordinator.WriteState, _ new: TeamCoordinator.WriteState) -> Bool {
+        old != new && (new == .rejected || new == .notSent || new == .blocked)
     }
 }

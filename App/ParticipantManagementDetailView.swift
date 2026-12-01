@@ -13,7 +13,8 @@ struct ParticipantManagementDetailView: View {
     var body: some View {
         Group {
             if model.reader.identity == nil || model.coordinator.identity == nil {
-                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "profile.signInRequired", detail: "auth.expired")
+                // MP addressinfo cy-access-gate kind="login": the same signed-out state as 常用参与人, with 登录.
+                ProfileParticipantsSignInState(identifier: "participant.detail.signIn")
             } else if model.showsOwnedUnknown {
                 Form {
                     ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) {
@@ -23,7 +24,7 @@ struct ParticipantManagementDetailView: View {
             } else if !model.reader.isConfigured || !model.coordinator.isConfigured {
                 CYEmptyState(systemImage: "network.slash", "profile.unavailable", detail: "auth.notConfigured", kind: .offline)
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
-                CYLoadingStateView(rows: 2).accessibilityLabel(Text("profile.loading")).accessibilityIdentifier("participant.detail.loading")
+                CYLoadingStateView(rows: 2, label: "participant.form.loadingFirst").accessibilityIdentifier("participant.detail.loading")
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {

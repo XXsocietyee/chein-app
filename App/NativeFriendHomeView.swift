@@ -22,6 +22,8 @@ import SwiftUI
         _model = StateObject(wrappedValue: navigation ?? NativeFriendHomeNavigation(flow)); self.conversation = conversation; self.directoryFactory = directoryFactory; self.metadataFactory = metadataFactory; self.groupsFactory = groupsFactory; self.removalFactory = removalFactory; self.blacklistFactory = blacklistFactory; self.publicProfile = publicProfile; self.progressCard = progressCard
     }
     private var flow: NativeFriendFlow { model.flow }
+    /// k60 #141 (P42): the first read draws the friend-row skeleton; a re-read above kept rows stays the inline busy spinner (P10).
+    private var hasFriendRows: Bool { !flow.friends.isEmpty || !flow.incoming.isEmpty || !flow.outgoing.isEmpty }
     private var canSendRequest: Bool {
         flow.canWrite && Int64(peer).map { $0 > 0 } == true && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && message.unicodeScalars.count <= 60
     }
@@ -66,16 +68,25 @@ import SwiftUI
             }
             if flow.busy {
                 Section {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("friend.loading")
-                        .accessibilityLabel(Text("cloud31.loading.friends"))
+                    if hasFriendRows {
+                        ProgressView { Text("cloud31.loading.friends") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("friend.loading")
+                    } else {
+                        CYSkeleton(variant: .row, label: "cloud31.loading.friends")
+                            .accessibilityIdentifier("friend.loading")
+                            .listRowBackground(Color.clear)
+                    }
                 }
             }
             if let issue = flow.issue {
                 Section {
                     ContentUnavailableView {
                         Label { Text(LocalizedStringKey(issue), tableName: "NativeFriend") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
+                        CYStateActionButton(style: .primary, action: { Task { await flow.load() } }) { Text("action.retry") }
+                            .disabled(flow.busy)
+                            .accessibilityIdentifier("friend.retry")
                     }
                 }
             }
@@ -102,13 +113,23 @@ import SwiftUI
             if !flow.incoming.isEmpty {
                 Section {
                     ForEach(flow.incoming) { item in
-                        VStack(alignment: .leading) {
-                            row(item)
-                            HStack {
-                                action("friend.accept", .accept, item)
-                                action("friend.reject", .reject, item)
-                            }
+                        // Design pass P11: a friend request is a small invite card (who + their note) with one
+                        // prominent yes and a quieter no. Both still open the existing review step.
+                        let name = item.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        CYInviteCard(symbol: "person.badge.plus", tint: CYColor.brand,
+                                     kicker: Text("comp.social.invite.friend"),
+                                     title: Self.nameText(name),
+                                     note: item.message,
+                                     people: [CYFacePile.Person(id: String(item.peerID), name: name, url: nil)]) {
+                            CYInviteAnswers(primary: Text(verbatim: localized("friend.accept")), primaryDisabled: !flow.canWrite,
+                                            onPrimary: { flow.reviewAction(.accept, item: item) },
+                                            secondary: Text(verbatim: localized("friend.reject")), secondaryIsDestructive: true,
+                                            secondaryDisabled: !flow.canWrite,
+                                            onSecondary: { flow.reviewAction(.reject, item: item) },
+                                            primaryIdentifier: "friend.\(NativeFriendAction.accept.rawValue).\(item.peerID)",
+                                            secondaryIdentifier: "friend.\(NativeFriendAction.reject.rawValue).\(item.peerID)")
                         }
+                        .accessibilityIdentifier("friend.row.\(item.peerID)")
                     }
                 } header: { Text("d7.friends.received \(flow.incoming.count)", tableName: "NativeFriend") }
             }
@@ -159,13 +180,13 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label { Text("friend.emptyFriends", tableName: "NativeFriend") } icon: { Image(systemName: "person.2") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { addingFriend = true } label: {
                             Label { Text("friend.new", tableName: "NativeFriend") } icon: { Image(systemName: "person.badge.plus") }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!flow.canWrite)
-                    }
+                    } }
                 }
             } else if flow.groups.isEmpty {
                 Section { friendRows(flow.friends) } header: { Text(verbatim: localized("friend.friends")) }
@@ -180,7 +201,7 @@ import SwiftUI
                                 Text(verbatim: localized("friend.defaultGroup"))
                             } else {
                                 let name = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                                Text(verbatim: name.isEmpty ? "—" : name)
+                                Self.nameText(name)
                             }
                         }
                     }
@@ -192,6 +213,7 @@ import SwiftUI
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("friend.title", tableName: "NativeFriend"))
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friend.home")
         .task { await flow.load() }
         .refreshable { await flow.load() }
@@ -205,7 +227,7 @@ import SwiftUI
         // It has to sit inside the NavigationStack, before toolbar: on iOS 27 a destination after toolbar is
         // reported as a misplaced navigationDestination(isPresented:) and never pushes.
         .navigationDestination(isPresented: Binding(get: { model.child != nil }, set: { if !$0 { model.child = nil } })) {
-            if let child = model.child {
+            Group { if let child = model.child {
                 switch child {
                 case .blacklist(let blacklist): NativeBlacklistView(flow: blacklist)
                 case .groups(let groups): NativeFriendMetadataView(flow:groups,nickname:"",onApplied:{ Task { await flow.load() } })
@@ -216,7 +238,10 @@ import SwiftUI
                 case .conversation(let id):
                     if flow.isCurrent { conversation(id) }
                 }
-            }
+            } }
+            // A covered parent in a NavigationStack no longer receives its own scenePhase change on iOS 26+/27, so the
+            // visible destination observes the phase itself and suspends (pops + purges) the owner destination.
+            .modifier(NativeFriendDestinationSuspension(suspend: { model.suspend() }))
         }
         // The request is reviewed only after this sheet closes, so the confirmation sheet never stacks on it.
         .cySheet(isPresented: $addingFriend, onDismiss: {
@@ -321,6 +346,11 @@ import SwiftUI
         String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: table, locale: locale))
     }
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "NativeFriend") }
+    /// a11y-dt r3: a blank name shows "—" but VoiceOver says "Unknown" / "未知", not "dash".
+    static func nameText(_ name: String) -> Text {
+        if name.isEmpty { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: name)
+    }
     @ViewBuilder private func friendRows(_ items: [NativeFriendItem]) -> some View {
         ForEach(items) { item in
             HStack(spacing: CYSpacing.md) {
@@ -332,6 +362,8 @@ import SwiftUI
                 if let metadataFactory {
                     Button { model.openMetadata(item,using:metadataFactory) } label: {
                         Image(systemName: "info.circle")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                             .accessibilityLabel(Text("friendMeta.title", tableName: "NativeFriendMetadata"))
                     }
                         .buttonStyle(.borderless)
@@ -355,7 +387,7 @@ import SwiftUI
         return HStack {
             Label {
                 VStack(alignment: .leading) {
-                    Text(verbatim: name.isEmpty ? "—" : name)
+                    Self.nameText(name)
                     if let meta {
                         Text(verbatim: meta)
                             .font(.subheadline)
@@ -363,13 +395,14 @@ import SwiftUI
                     }
                 }
             } icon: {
-                Image(systemName: "person.crop.circle.fill")
+                // Design pass P6: a person reads as a face (initials until the source has an avatar), not a glyph.
+                CYAvatarView(name: name.isEmpty ? "—" : name, size: .sm)
                     .accessibilityHidden(true)
             }
             if item.starred == 1 {
                 Spacer(minLength: 0)
                 Image(systemName: "star.fill")
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(CYColor.ratingStar)
                     .accessibilityLabel(Text("friendMeta.starred", tableName: "NativeFriendMetadata"))
             }
         }
@@ -378,7 +411,7 @@ import SwiftUI
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
         .buttonStyle(.bordered)
-        .tint(kind == .reject ? Color.red : (kind == .accept ? Color.accentColor : Color.secondary))
+        .tint(kind == .reject ? Color.red : (kind == .accept ? CYColor.brand : Color.secondary))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")
     }
@@ -389,7 +422,7 @@ import SwiftUI
         Label(title, systemImage: systemImage).foregroundStyle(tint)
     }
     private func relationTone(_ state: NativeFriendRelation) -> Color {
-        switch state { case .friend: return .green; case .none: return .secondary; case .pendingIncoming, .pendingOutgoing: return .accentColor }
+        switch state { case .friend: return .green; case .none: return .secondary; case .pendingIncoming, .pendingOutgoing: return CYColor.brand }
     }
     private func reviewTone(_ state: NativeFriendReviewState) -> Color {
         switch state {
@@ -397,5 +430,14 @@ import SwiftUI
         case .rejected, .cancelled, .expired, .invalidated: return .red
         case .pending: return .orange
         }
+    }
+}
+
+/// Background/inactive while a friend destination is pushed: the covered home cannot see the change itself.
+private struct NativeFriendDestinationSuspension: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    let suspend: () -> Void
+    func body(content: Content) -> some View {
+        content.onChange(of: scenePhase) { _, value in if value != .active { suspend() } }
     }
 }

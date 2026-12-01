@@ -27,6 +27,8 @@ import SwiftUI
     let beta: Bool
     /// The existing club picker returns an eligible club ID; no freeform identity field.
     let selectedEligibleClubID: Int?
+    /// Display name of the selected club, when the host has read it.
+    var selectedClubName: String? = nil
     @Environment(\.locale) private var locale
     private var zh: Bool { locale.language.languageCode?.identifier == "zh" }
     var body: some View {
@@ -35,7 +37,7 @@ import SwiftUI
                 NavigationLink(zh ? "定价与合作条款" : "Pricing and partner terms") { PublisherPricingView(topicID: resource.value, client: context.client, coordinator: context.coordinator) }
                 if beta { NavigationLink(zh ? "Beta 转正" : "Graduate Beta") { PublisherOwnershipReviewView(action: .graduate(topicID: resource.value), coordinator: context.coordinator) } }
                 if let clubID = selectedEligibleClubID {
-                    NavigationLink(zh ? "移交俱乐部承接" : "Transfer to selected club") { PublisherOwnershipReviewView(action: .transfer(topicID: resource.value, clubID: clubID), coordinator: context.coordinator) }
+                    NavigationLink(zh ? "移交俱乐部承接" : "Transfer to selected club") { PublisherOwnershipReviewView(action: .transfer(topicID: resource.value, clubID: clubID), coordinator: context.coordinator, clubName: selectedClubName) }
                 }
             }
             if resource.kind == .topic || resource.kind == .activity {
@@ -53,7 +55,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     var body: some View {
         if status == .notApplied || status == .rejected {
-            NavigationLink(locale.language.languageCode?.identifier == "zh" ? "创作者申请" : "Creator application") {
+            NavigationLink(appLocalized("publisherLifecycle.creatorApplication", locale: locale)) {
                 CreatorApplicationView(coordinator: context.application, reader: context.creatorReader, onCenterRefresh: refreshCenter)
                     .id(context.creatorReader.scope)
             }

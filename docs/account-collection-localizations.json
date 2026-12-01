@@ -7,7 +7,7 @@
   {
     "key": "accountCollection.loading",
     "en": "Loading…",
-    "zh-Hans": "正在读取…"
+    "zh-Hans": "加载中…"
   },
   {
     "key": "accountCollection.retry",
@@ -293,5 +293,20 @@
     "key": "accountCollection.favorites.unknown",
     "en": "Favorites not confirmed",
     "zh-Hans": "收藏状态待确认"
+  },
+  {
+    "key": "accountCollection.favorites.signIn",
+    "en": "Sign in to see your favorites",
+    "zh-Hans": "登录后查看收藏"
+  },
+  {
+    "key": "accountCollection.favorites.failed",
+    "en": "Couldn’t load your favorites",
+    "zh-Hans": "收藏加载失败"
+  },
+  {
+    "key": "accountCollection.coupon.signIn",
+    "en": "Sign in to see your coupons",
+    "zh-Hans": "登录后查看我的优惠券"
   }
 ]

@@ -9,6 +9,8 @@ import SwiftUI
     /// MP `scope`: "主题名 · 时间 场", shown under the title when present.
     var scopeTitle: String? = nil
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var phase: Phase = .loading
     private enum Phase { case loading, signedOut, failed, loaded([OrientSessionTeam]) }
 
@@ -28,16 +30,14 @@ import SwiftUI
             }
             switch phase {
             case .loading:
-                CYSkeleton().accessibilityLabel(Text("orientLobby.loading"))
+                CYSkeleton(label: "orientLobby.loading")
             case .signedOut:
-                CYEmptyState(systemImage: "person.crop.circle", "orientLobby.signIn")
+                OrientLobbySignedOutState(signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch),
+                                          actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text("orientLobby.failed").cyText(.bodyMedium)
-                    Button("action.retry") { Task { await load() } }.frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("orientLobby.failed")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "orientLobby.failed", messageIdentifier: "orientLobby.failed",
+                             actionTitle: "action.retry", actionIdentifier: "orientLobby.retry", kind: .failure) { Task { await load() } }
             case .loaded(let teams):
                 let open = teams.filter { team in
                     guard let max = team.maxMembers, max > 0, let joined = team.joinedCount else { return true }
@@ -73,7 +73,7 @@ import SwiftUI
                 Group {
                     if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
                 }
-                Text(verbatim: membersText(team)).monospacedDigit()
+                Text(verbatim: membersText(team)).monospacedDigit().accessibilityLabel(CYFractionSpeech.label(membersText(team)))
             }
             .cyText(.meta).foregroundStyle(CYColor.textSecondary)
             Text("orientLobby.apply").cyText(.meta, weight: .semibold).foregroundStyle(.tint)

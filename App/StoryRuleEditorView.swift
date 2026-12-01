@@ -28,7 +28,7 @@ import QuestifyCore
         if !model.error.isEmpty {
             Text(model.error)
                 .cyText(.meta)
-                .foregroundStyle(.red)
+                .foregroundStyle(CYColor.dangerText)
         }
 
         // Conditions Section
@@ -38,14 +38,15 @@ import QuestifyCore
                     .cyText(.bodyMedium)
                 Spacer()
                 if model.showTopSeg {
-                    Picker("", selection: Binding(
+                    Picker("storyRule.a11y.matchMode", selection: Binding(
                         get: { model.topSegValue },
                         set: { model.onTopMode($0) }
                     )) {
                         Text("storyRule.matchAll").tag("AND")
                         Text("storyRule.matchAny").tag("OR")
                     }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
+                    .labelsHidden()
                     .frame(maxWidth: 180)
                 }
             }
@@ -103,14 +104,15 @@ import QuestifyCore
         VStack(alignment: .leading, spacing: 6) {
             switch row.type {
             case "groupSeg":
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.matchMode", selection: Binding(
                     get: { row.mode ?? "AND" },
                     set: { model.onGroupMode(path: row.path, mode: $0) }
                 )) {
                     Text("storyRule.matchAll").tag("AND")
                     Text("storyRule.matchAny").tag("OR")
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
                 .padding(.leading, 16)
 
             case "groupAdd":
@@ -201,7 +203,7 @@ import QuestifyCore
     private func rowInlineEditor(path: String, editor: StoryRuleRowEditor) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let neg = editor.neg {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.negation", selection: Binding(
                     get: { neg.value },
                     set: { model.onNegate(path: path, value: $0) }
                 )) {
@@ -209,11 +211,12 @@ import QuestifyCore
                         Text(opt.label).tag(opt.value)
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let names = editor.names {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.target", selection: Binding(
                     get: { names.value },
                     set: { model.onPickName(path: path, key: $0) }
                 )) {
@@ -221,7 +224,8 @@ import QuestifyCore
                         Text(opt.label).tag(opt.value)
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
             } else if let renameLabel = editor.renameLabel {
                 Button {
                     model.openRename(path: path)
@@ -237,7 +241,7 @@ import QuestifyCore
             }
 
             if let cmp = editor.cmp {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.comparison", selection: Binding(
                     get: { cmp.value },
                     set: { model.onCompare(path: path, cmpIndex: $0) }
                 )) {
@@ -245,11 +249,12 @@ import QuestifyCore
                         Text(opt.label).tag(opt.value)
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let result = editor.result {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.checkResult", selection: Binding(
                     get: { result.value },
                     set: { model.onResult(path: path, resultIndex: $0) }
                 )) {
@@ -257,11 +262,12 @@ import QuestifyCore
                         Text(opt.label).tag(opt.value)
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let varOp = editor.varOp {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.change", selection: Binding(
                     get: { varOp.value },
                     set: { model.onVarOp(path: path, opIndex: $0) }
                 )) {
@@ -269,12 +275,13 @@ import QuestifyCore
                         Text(opt.label).tag(opt.value)
                     }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let amount = editor.amount {
                 Stepper(
-                    "\(amount.label)：\(amount.value)",
+                    appLocalized("g6a11y.labelValue \(amount.label) \(String(amount.value))", locale: locale),
                     value: Binding(
                         get: { amount.value },
                         set: { model.onAmount(path: path, amount: $0) }
@@ -390,7 +397,7 @@ enum StoryAnswerFeedback: Equatable {
                 CYEmptyStateView(
                     systemImage: "book.closed",
                     title: LocalizedStringKey(W8Text.t("还没有剧情章节", "No story chapters yet")),
-                    description: LocalizedStringKey(W8Text.t("主题发布章节后会显示在这里。", "Chapters appear here once the theme publishes them.")))
+                    description: LocalizedStringKey(W8Text.t("主题发布章节后会显示在这里。", "Chapters appear here once they’re published.")))
             }
 
             ForEach(coordinator.chapters) { chapter in

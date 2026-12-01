@@ -73,9 +73,9 @@ public struct RuntimeDependencyContext: Equatable {
               let url = request.url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.user == nil, components.password == nil, components.fragment == nil else { throw PlayExperienceError.disabled }
         components.query = nil
-        guard configuration.endpoints.paths.contains(where: {
-            captured.baseURL.appendingPathComponent($0) == components.url
-        }) else { throw PlayExperienceError.disabled }
+        guard let requested = components.url,
+              configuration.endpoints.paths.contains(where: { captured.baseURL.appendingPathComponent($0) == requested })
+                || Self.admits(requested, paths: configuration.endpoints.paths, baseURL: captured.baseURL) else { throw PlayExperienceError.disabled }
         let result = try await transport.send(request)
         if (PlayReadRoute(request: request, baseURL: captured.baseURL) != nil
             || CharacterCardReadRoute(request: request, baseURL: captured.baseURL) != nil),
@@ -84,6 +84,24 @@ public struct RuntimeDependencyContext: Equatable {
         try Task.checkCancellation()
         guard current() == captured else { throw PlayExperienceError.staleSession }
         return result
+    }
+
+    /// fix-1128b #19 (J-06f/J-09d/J-09e/J-09i): an exact approved path, or a templated approved path (`api/play/os/{}`)
+    /// whose `{}` segments the request fills with a numeric or opaque id, normalized the way
+    /// `ReviewedProductionGateLeases.isPlayGrantPath` does. A literal approved path still matches only itself, and a
+    /// request that spells braces, `.` or `..` itself never matches a template.
+    public static func admits(_ url: URL, paths: Set<String>, baseURL: URL) -> Bool {
+        if paths.contains(where: { baseURL.appendingPathComponent($0) == url }) { return true }
+        guard url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port else { return false }
+        let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
+        let path = url.path
+        guard path.hasPrefix(base + "/") else { return false }
+        let relative = String(path.dropFirst(base.count))
+        let segments = relative.split(separator: "/", omittingEmptySubsequences: false)
+        guard !relative.contains("{"), !relative.contains("}"), !segments.contains(where: { $0 == "." || $0 == ".." }) else { return false }
+        let key = ChinaReviewedRouteCapability.normalized(relative)
+        guard key.contains("{}") else { return false }
+        return paths.contains { $0.contains("{}") && ChinaReviewedRouteCapability.normalized("/" + $0) == key }
     }
 }
 
@@ -113,8 +131,10 @@ public struct RuntimeDependencyContext: Equatable {
               readsEnabled: accepted?.journeyReads == true, asksEnabled: accepted?.journeyAsks == true)
     }
     public var publisherGrants: PublisherLifecycleGrants {
-        // Pricing mutations, refunds, and creator applications stay off.
+        // Refunds and creator applications stay off.
         // Graduation and ownership follow the mini-program form writes whenever a session matched.
+        // R7-PC-B4-1: pricing confirm saves the final price and waits for sale review
+        // (MP pages/topic/pricing/index.js:419-460). It is not a payment, so it is granted with the session.
         let reads = accepted?.publisherReads == true ? accepted?.endpoints : nil
         let ownership = accepted.flatMap { config -> OperationEndpointApproval? in
             var paths = config.endpoints.paths
@@ -126,7 +146,17 @@ public struct RuntimeDependencyContext: Equatable {
                 paths: paths
             )
         }
-        return PublisherLifecycleGrants(reads: reads, ownership: ownership, graduation: ownership)
+        let pricing = accepted.flatMap { config -> OperationEndpointApproval? in
+            var paths = config.endpoints.paths
+            paths.insert("api/topic/pricing/confirm")
+            return try? OperationEndpointApproval(
+                baseURL: config.endpoints.baseURL,
+                namespace: config.endpoints.namespace,
+                accountID: config.endpoints.accountID,
+                paths: paths
+            )
+        }
+        return PublisherLifecycleGrants(reads: reads, pricing: pricing, ownership: ownership, graduation: ownership)
     }
     public var allowsNearbyLocation: Bool {
         accepted?.nearbyLocation == true && accepted?.endpoints.paths.contains("api/merchant/nearby") == true

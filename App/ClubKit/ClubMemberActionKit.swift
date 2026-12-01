@@ -80,6 +80,7 @@ struct ClubConsequenceSheet: View {
     let consequences: [CYConfirmConsequence]
     let confirmTitle: String
     var alternativeTitle: String?
+    var alternativeHint: String?
     var onAlternative: (() -> Void)?
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -104,13 +105,19 @@ struct ClubConsequenceSheet: View {
                         Text(verbatim: objectName)
                     }
                 }
-                Section {
-                    if let alternativeTitle, let onAlternative {
+                if let alternativeTitle, let onAlternative {
+                    // mp-club r3 pass 17 (MP cy-danger-confirm alt { text, hint }): the lighter alternative with its hint.
+                    Section {
                         Button {
                             dismiss()
                             onAlternative()
                         } label: { Text(verbatim: alternativeTitle) }
+                        .accessibilityIdentifier("club.consequence.alternative")
+                    } footer: {
+                        if let alternativeHint, !alternativeHint.isEmpty { Text(verbatim: alternativeHint) }
                     }
+                }
+                Section {
                     Button(role: .destructive) {
                         dismiss()
                         onConfirm()
@@ -156,7 +163,7 @@ struct ClubPageEndActions: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        // The host places this in one List row with zero insets; these are Settings-style red rows in that cell.
+        // The host places this in one system List row with zero insets; these are Settings-style red rows in that cell.
         VStack(spacing: 0) {
             if canLeave {
                 row(key: "club.leave", symbol: "rectangle.portrait.and.arrow.right", identifier: "club.end.leave", action: onLeave)
@@ -166,8 +173,6 @@ struct ClubPageEndActions: View {
                 row(key: "club.report", symbol: "flag", identifier: "club.end.report", action: onReport)
             }
         }
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func row(key: String, symbol: String, identifier: String, action: @escaping () -> Void) -> some View {

@@ -4,7 +4,7 @@ import SwiftUI
 /// converted into an owner scope or an editable draft.
 @MainActor final class ProjectOwnedContentNavigation: ObservableObject {
     struct Selection: Identifiable, Hashable {
-        let id = UUID()
+        nonisolated let id = UUID()
         let project: CreatorContentProject
         let scope: UUID
         /// Captured once at open; closing only clears the selection and never rewrites
@@ -22,6 +22,8 @@ import SwiftUI
             canEditActivity: canEditActivity, merchantScopeAccess: merchantScopeAccess)
         selection = .init(project: project, scope: scope, decision: decision, merchantScopeAccess: merchantScopeAccess)
     }
+    /// fix-1128b-social #27: the row menu's 编辑 sets a prepared selection.
+    func show(_ value: Selection) { selection = value }
     func close(_ original: Selection) {
         guard selection?.id == original.id, selection?.scope == original.scope else { return }
         selection = nil
@@ -65,6 +67,7 @@ import SwiftUI
         .environment(\.myProjectTopicCancel, publisherHost == nil ? nil : { id in
             cancellingTopic = try? PublishedResource(kind: .topic, value: id)
         })
+        .environment(\.myProjectActivityEdit, activityEditEntry)
         .navigationDestination(item: $cancellingTopic) { resource in
             if let publisherHost { publisherHost(resource) }
         }
@@ -104,6 +107,13 @@ import SwiftUI
         .onChange(of: reader.scope) { original, _ in navigation.retire(scope: original) }
         .onChange(of: liveAccess) { _, access in if access.isBrowseOnly { navigation.retire(scope: reader.scope) } }
     }
+    /// fix-1128b-social #27: 编辑 in the activity row menu when the session can build an editor with live grants.
+    private var activityEditEntry: ((CreatorContentProject) -> Void)? {
+        guard makeActivityEditor != nil, activityGrants.read != nil, activityGrants.update != nil, !liveAccess.isBrowseOnly else { return nil }
+        return { project in
+            navigation.openActivityEditor(project, scope: reader.scope, reader: reader, merchantScopeAccess: liveAccess)
+        }
+    }
     private var liveAccess: MyProjectMerchantScopeAccess {
         MyProjectMerchantScopeExclusiveAdapter.access(entryScope: entryScope, canManageProjects: canManageProjects)
     }
@@ -133,7 +143,36 @@ import SwiftUI
         if reader.scope == target.readerScope, reader.isAuthenticated, let coordinator = makeEditor(target) {
             ProjectEditView(coordinator: coordinator, sessionRevision: revision,
                 publisherClient: publisherClient, publisherHost: publisherHost).id(editorContextID.map { target.id + ":" + $0 } ?? target.id)
-        } else { ContentUnavailableView("projectRemote.stale", systemImage: "exclamationmark.arrow.triangle.2.circlepath").accessibilityIdentifier("projectRemote.stale") }
+        } else { ProjectRemoteUnavailableState(signedOut: !reader.isAuthenticated) }
+    }
+}
+/// k60-states 296: the stale / signed-out 项目编辑 host was a dead end (no action). Signed out offers 登录; a stale
+/// selection offers 返回 when the page was pushed or presented, so the player gets back to 我的项目.
+@MainActor private struct ProjectRemoteUnavailableState: View {
+    let signedOut: Bool
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    var body: some View {
+        ContentUnavailableView {
+            if signedOut {
+                Label("projectRemote.signedOut", systemImage: "person.crop.circle")
+            } else {
+                Label("projectRemote.stale", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+            }
+        } actions: { CYStateActions {
+            if signedOut, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("projectRemote.signIn")
+            } else if isPresented {
+                Button("action.back") { dismiss() }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("projectRemote.stale.back")
+            }
+        } }
+        .accessibilityIdentifier("projectRemote.stale")
     }
 }
 @MainActor struct SessionCreatorProjectsView: View {
@@ -144,15 +183,24 @@ import SwiftUI
     var initialType: String = "topic"
     @State private var canManageProjects = false
     @State private var showsReceivedApplies = false
+    /// Merchant list scope is a merchant-center entry. Release keeps the personal list.
+    private var releasedEntryScope: String? {
+        if entryScope == "MERCHANT", !PlayerLaunch.merchantCenterEnabled { return nil }
+        return entryScope
+    }
     var body: some View {
         ProjectOwnedContentBrowser(reader: session.creatorContentReader, revision: session.sessionRevision,
             makeEditor: { session.projectEditor(target: $0) }, detail: { destination in
                 switch destination {
                 // R7-PC-B2-4, MP myproject index.js:450-453: 我发布的 topics open the project home (merchantinfo?topicId=, the
-                // host view), not the player ticket page.
-                case .topic(let id): return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: id), focusedTopicID: id)
-                    .merchantProjectHostDestinations(session: session)
-                    .toolbar { TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: entryScope) })
+                // host view), not the player ticket page. K12: merchantinfo is hidden in Release; the player topic opens.
+                case .topic(let id):
+                    if PlayerLaunch.merchantCenterEnabled {
+                        return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: id), focusedTopicID: id)
+                            .merchantProjectHostDestinations(session: session)
+                            .toolbar { TopicCreatorToolsToolbar(session: session, topicID: id, entryScope: releasedEntryScope) })
+                    }
+                    return AnyView(SessionTopicDetailView(id: id, session: session))
                 case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session)
                     .toolbar { MyProjectActivityDetailWriteToolbar(session: session, activityID: id) })
                 case .playTemplate(let id): return AnyView(DiscoveryTemplateDetailView(id: id, reader: session,
@@ -164,24 +212,24 @@ import SwiftUI
             makeActivityCover: { session.makeActivityCoverService() },
             publishingEpoch: session.publishingSession?.epoch,
             activityGrants: session.activityEditingGrants(),
-            entryScope: entryScope, canManageProjects: canManageProjects, initialType: initialType)
+            entryScope: releasedEntryScope, canManageProjects: canManageProjects, initialType: initialType)
             .environment(\.myProjectTemplateShelf, MyProjectTemplateShelfHost { session.myProjectTemplateShelf(header: $0) })
             .environment(\.myProjectPublishEntry, session.myProjectPublishEntry())
             // Lane G: received coop applications (协作邀请) are hidden in Release; nil hides 查看申请.
             .environment(\.myProjectReceivedApplies, PlayerLaunch.merchantCenterEnabled ? { showsReceivedApplies = true } : nil)
             .navigationDestination(isPresented: $showsReceivedApplies) {
                 CooperationBrowserView(reader: session.cooperationReader, peerReader: session.cooperationFlowReader,
-                                       operationScope: entryScope, initialDirection: .received,
+                                       operationScope: releasedEntryScope, initialDirection: .received,
                                        topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
                                        embedsNavigationStack: false)
             }
             .id(session.creatorContentReader.scope)
-            .task(id: "\(session.creatorContentReader.scope.uuidString)|\(entryScope ?? "")") { await loadManage() }
+            .task(id: "\(session.creatorContentReader.scope.uuidString)|\(releasedEntryScope ?? "")") { await loadManage() }
     }
     /// Merchant entry reads access/me. Failure or a missing project-manage grant stays browse-only.
     /// The personal entry does not call access/me and does not send `scope`.
     private func loadManage() async {
-        guard (try? CreatorContentService.merchantWireScope(entryScope)) == "MERCHANT" else {
+        guard (try? CreatorContentService.merchantWireScope(releasedEntryScope)) == "MERCHANT" else {
             canManageProjects = false
             return
         }
@@ -207,5 +255,7 @@ extension View {
             .environment(\.merchantOfferWithdrawalDestination, { source in
                 AnyView(MerchantOfferWithdrawalHostView(source: source, reader: flowReader, contentService: contentService, executor: executor))
             })
+            // R11-PC-B-3: free-explore 自己承接 (MP utils/fe-author-sale.js:117-128).
+            .environment(\.topicSelfSupplyService, { session.makePlayerContentRound4Service() })
     }
 }

@@ -10,6 +10,7 @@ import SwiftUI
     @State private var draft = ClubBadgeCreateDraft()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(host: ClubBadgeHost) { _model = StateObject(wrappedValue: ClubBadgeHostModel(host: host)) }
     var body: some View {
         let _ = model.revision
@@ -19,15 +20,14 @@ import SwiftUI
             if let flow = model.flow, flow.isCurrent {
                 badgeContent(flow)
             } else if model.working {
-                ProgressView { Text("loading", tableName: "ClubBadge") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "club.badges.loading").listRowBackground(Color.clear)
             } else {
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { model.perform { await $0.refresh() } }
                         .buttonStyle(.bordered)
-                }
+                } }.listRowBackground(Color.clear)
             }
         }
         .disabled(model.working)
@@ -36,6 +36,7 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         // CLB-badges-06: pull to refresh (MP enablePullDownRefresh) instead of a toolbar 刷新.
         .refreshable { model.perform { await $0.refresh() } }
+        .toolbar { createToolbarItem }
         .onAppear { visible = true; if scenePhase == .active { model.start() } }
         .onDisappear { visible = false; creating = false; pendingReview = nil; draft = .init(); model.retire() }
         .onChange(of: scenePhase) { _, phase in
@@ -59,12 +60,27 @@ import SwiftUI
         }
     }
 
+    /// CLB-r10-nat-badges-03 (MP badges/index.wxml create entry, shown when `canCreate`): toolbar 创建.
+    private var createToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            if let flow = model.flow, flow.isCurrent, flow.canCreate {
+                Button {
+                    draft = .init(); creating = true
+                } label: {
+                    Label { Text("create", tableName: "ClubBadge") } icon: { Image(systemName: "plus") }
+                }
+                .disabled(model.working)
+            }
+        }
+    }
+
     @ViewBuilder private func badgeContent(_ flow: ClubBadgeManagementFlow) -> some View {
         Section {
-            if model.working || flow.screenState == .loading {
-                ProgressView()
+            if flow.screenState == .loading {
+                CYSkeleton(variant: .row, label: "club.badges.loading")
+            } else if model.working {
+                ProgressView { Text("loading", tableName: "ClubBadge") }
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("loading", tableName: "ClubBadge"))
             }
             switch flow.screenState {
             case .notAvailable:
@@ -74,10 +90,10 @@ import SwiftUI
             case .error:
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { model.perform { await $0.refresh() } } label: { Text("retry", tableName: "ClubBadge") }
                         .buttonStyle(.bordered)
-                }
+                } }
             case .loading:
                 EmptyView()
             case .empty, .ready:
@@ -90,13 +106,7 @@ import SwiftUI
                 }
             }
             resultStatus(flow.resultPresentation, createIsPrimary: flow.canCreate)
-            if flow.canCreate {
-                Button {
-                    draft = .init(); creating = true
-                } label: {
-                    Label { Text("create", tableName: "ClubBadge") } icon: { Image(systemName: "plus") }
-                }
-            }
+            // CLB-r10-nat-badges-03: 创建勋章 (MP badges wxml create button, owner only) is the toolbar primary action.
             if flow.screenState == .empty {
                 // Round 4 image parity: MP cy-state-shell kind="empty" → the MP two-layer empty art.
                 ClubMPEmptyState(title: Text("empty", tableName: "ClubBadge"))
@@ -124,15 +134,22 @@ import SwiftUI
         }
     }
 
+    /// G6-a11y: at accessibility sizes the art, name and 颁发 stack so the badge name is not squeezed.
+    private var badgeRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
+    }
+
     private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow) -> some View {
-        HStack(alignment: .center, spacing: CYSpacing.md) {
+        badgeRowLayout {
             if let url = httpsURL(badge.iconUrl) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { Color(uiColor: .tertiarySystemFill) }
                 }
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
                 .accessibilityHidden(true)
             } else {
                 // HANDOFF-R1 MC-30: a club badge without uploaded art gets the club crest family art.
@@ -162,6 +179,17 @@ import SwiftUI
             }
         }
         .accessibilityElement(children: .contain)
+        // CLB-r10-nat-badges-03: 颁发 is also the row's swipe action (MP badges wxml per-badge 颁发).
+        .swipeActions(edge: .trailing) {
+            if flow.canGrant {
+                Button {
+                    model.perform { await $0.openGrant(badge) }
+                } label: {
+                    Label { Text("grant", tableName: "ClubBadge") } icon: { Image(systemName: "person.badge.plus") }
+                }
+                .tint(CYColor.brand)
+            }
+        }
     }
 
     /// CLB-badges-04 (fix-r3-club-b): MP cy-sheet 颁给谁？ with the caption 勋章：X and one avatar row per member.
@@ -171,9 +199,7 @@ import SwiftUI
                 Section {
                     switch flow.memberPickerState {
                     case .loading:
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel(Text("membersLoading", tableName: "ClubBadge"))
+                        CYSkeleton(variant: .row, label: "club.badges.membersLoading")
                     case .error:
                         Text("membersError", tableName: "ClubBadge")
                             .foregroundStyle(.secondary)
@@ -227,47 +253,40 @@ import SwiftUI
         }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(flow.busy)
-        .cySheet(isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } })) {
-            if let review = pendingReview {
-                // CLB-badges-05: the title names the badge and the person (MP 把「X」颁给 Y？).
-                let memberName = review.member.trimmedNickname ?? "—"
-                let badgeName = review.badge.badgeName ?? review.badge.badgeCode
-                NavigationStack {
-                    List {
-                        Section {
-                            Label { Text("confirmGrantConsequence1", tableName: "ClubBadge") } icon: { Image(systemName: "person.badge.plus") }
-                            Label { Text("confirmGrantConsequence2", tableName: "ClubBadge") } icon: { Image(systemName: "medal") }
-                            Label { Text("confirmGrantConsequence3", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.circle") }
-                        } header: {
-                            Text("confirmGrantNamed \(badgeName) \(memberName)", tableName: "ClubBadge")
-                                .textCase(nil)
-                                .accessibilityAddTraits(.isHeader)
-                        } footer: {
-                            Text("confirmGrantDetail", tableName: "ClubBadge")
-                        }
-                    }
-                    .navigationTitle(Text("grant", tableName: "ClubBadge"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button {
-                                pendingReview = nil
-                                model.flow?.cancelReview()
-                                model.changed()
-                            } label: { Text("cancel", tableName: "ClubBadge") }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button {
-                                pendingReview = nil
-                                lastWasCreate = false
-                                model.perform { await $0.confirmGrant(review) }
-                            } label: { Text("grant", tableName: "ClubBadge") }
-                        }
-                    }
-                }
-                .presentationDetents([.medium, .large])
-            }
+        // CLB-r10-nat-badges-04 (MP badges/index.js grant confirm, cy-confirm 把「X」颁给 Y？): a system confirmation
+        // dialog with the consequences as its message, instead of a custom confirm sheet.
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } }),
+                            titleVisibility: .visible, presenting: pendingReview) { review in
+            Button {
+                pendingReview = nil
+                lastWasCreate = false
+                model.perform { await $0.confirmGrant(review) }
+            } label: { Text("grant", tableName: "ClubBadge") }
+            Button(role: .cancel) {
+                pendingReview = nil
+                model.flow?.cancelReview()
+                model.changed()
+            } label: { Text("cancel", tableName: "ClubBadge") }
+        } message: { _ in
+            confirmMessage
         }
+    }
+
+    /// CLB-badges-05: the title names the badge and the person (MP 把「X」颁给 Y？).
+    private var confirmTitle: Text {
+        guard let review = pendingReview else { return Text("grant", tableName: "ClubBadge") }
+        let memberName = review.member.trimmedNickname ?? "—"
+        let badgeName = review.badge.badgeName ?? review.badge.badgeCode
+        return Text("confirmGrantNamed \(badgeName) \(memberName)", tableName: "ClubBadge")
+    }
+    private var confirmMessage: Text {
+        let lines: [Text] = [
+            Text("confirmGrantConsequence1", tableName: "ClubBadge"),
+            Text("confirmGrantConsequence2", tableName: "ClubBadge"),
+            Text("confirmGrantConsequence3", tableName: "ClubBadge"),
+            Text("confirmGrantDetail", tableName: "ClubBadge"),
+        ]
+        return lines.dropFirst().reduce(lines[0]) { $0 + Text(verbatim: "\n") + $1 }
     }
 
     @ViewBuilder private func resultStatus(_ result: ClubBadgeResultPresentation, createIsPrimary: Bool) -> some View {
@@ -279,9 +298,18 @@ import SwiftUI
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .unknown:
-            Text("unknown", tableName: "ClubBadge")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                // mp-club K50 (MP badges wxml:54): an unconfirmed create is titled 创建结果未确认.
+                if lastWasCreate {
+                    Text("clubR8b.badges.createUnknownTitle")
+                        .font(.headline)
+                }
+                Text("unknown", tableName: "ClubBadge")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
             Button { model.perform { await $0.refresh() } } label: { Text("recover", tableName: "ClubBadge") }
         case .needsReview where lastWasCreate:
             // MP badges js:264,282: 勋章没有创建成功, or the server's own sentence when it gave one.
@@ -332,7 +360,7 @@ import SwiftUI
             Image(systemName: known ? "checkmark.seal" : "questionmark.circle")
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(known ? Color.green : Color.secondary)
+        .foregroundStyle(known ? CYColor.successText : Color.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
@@ -401,13 +429,26 @@ import SwiftUI
             label
         } footer: {
             if let error {
-                Text(verbatim: error)
-                    .foregroundStyle(.red)
+                Text(verbatim: ClubBadgeValidationCopy.localized(error, locale: locale))
+                    .foregroundStyle(CYColor.dangerText)
             }
         }
     }
     private func httpsURL(_ raw: String?) -> URL? {
         guard let raw, let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return nil }
         return url
+    }
+}
+
+/// G2 pages-ops: the Core draft returns the MP sentence (pages/club/utils/club-badge.js:59-61); show it in the reader's
+/// language through the catalog. An unknown sentence is shown as given.
+enum ClubBadgeValidationCopy {
+    static func localized(_ message: String, locale: Locale) -> String {
+        switch message {
+        case "请填写勋章名": return appLocalized("clubBadge.validation.nameRequired", locale: locale)
+        case "勋章名最多 120 个字": return appLocalized("clubBadge.validation.nameTooLong", locale: locale)
+        case "说明最多 255 个字": return appLocalized("clubBadge.validation.descTooLong", locale: locale)
+        default: return message
+        }
     }
 }

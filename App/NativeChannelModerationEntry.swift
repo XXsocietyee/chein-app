@@ -31,7 +31,7 @@ import SwiftUI
                                 NativeChannelFlowNotice(title:Text("d7.channelModeration.unknown"),symbol:"clock.arrow.circlepath")
                             }
                             if flow.state == .unavailable { NativeChannelFlowNotice(title:Text("d7.channelModeration.unavailableState"),symbol:"lock.shield") }
-                            if flow.state == .loading || flow.state == .submitting { ProgressView().frame(maxWidth:.infinity) }
+                            if flow.state == .loading || flow.state == .submitting { CYLoadingState() }
                             if let result = flow.result {
                                 NativeChannelFlowNotice(title:Text("d7.channelModeration.saved"),symbol:"checkmark.circle")
                                 LabeledContent("d7.channelModeration.action") { typeText(result.type) }
@@ -61,7 +61,7 @@ import SwiftUI
                                     TextField(text:$deleteMessageSeconds,prompt:Text(verbatim:"0")) { Text("d7.channelModeration.deleteMessages") }
                                         .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                                 }
-                                Text("d7.channelModeration.deleteWarning").foregroundStyle(.red).fixedSize(horizontal:false,vertical:true)
+                                Text("d7.channelModeration.deleteWarning").foregroundStyle(CYColor.dangerText).fixedSize(horizontal:false,vertical:true)
                             }
                             Picker("d7.channelModeration.reasonType",selection:$reasonCode) {
                                 Text("d7.channelModeration.reason.NOISE").tag("NOISE")
@@ -70,7 +70,7 @@ import SwiftUI
                                 }
                             }
                             TextField("d7.channelModeration.details",text:$reason,axis:.vertical).lineLimit(3...7)
-                            if invalidDraft { Text("d7.channelModeration.invalid").foregroundStyle(.red).fixedSize(horizontal:false,vertical:true) }
+                            if invalidDraft { Text("d7.channelModeration.invalid").foregroundStyle(CYColor.dangerText).fixedSize(horizontal:false,vertical:true) }
                         }
                         Section {
                             Button("d7.channelModeration.review") {
@@ -86,7 +86,7 @@ import SwiftUI
                         Section { Button("d7.channelModeration.cancel") { flow.cancelReview() } }
                     }
                     Section("d7.channelModeration.history") {
-                        if flow.readingCurrent { ProgressView().frame(maxWidth:.infinity) }
+                        if flow.readingCurrent { CYLoadingState() }
                         if flow.currentReadFailed { Text("d7.channelModeration.historyFailed").foregroundStyle(.secondary) }
                         ForEach(flow.actions) { action in
                             VStack(alignment:.leading,spacing:Theme.Space.s1) {
@@ -107,9 +107,9 @@ import SwiftUI
                             }
                         }
                         if flow.state == .ready && flow.actions.isEmpty && !flow.readingCurrent && !flow.currentReadFailed {
-                            Text("d7.channelModeration.historyEmpty").foregroundStyle(.secondary)
+                            ContentUnavailableView("d7.channelModeration.historyEmpty", systemImage: "clock.arrow.circlepath")
                         }
-                        if flow.canReadMore { Button("d7.channelModeration.loadMore") { Task { await flow.loadMore() } } }
+                        if flow.canReadMore { CYLoadMoreRow("d7.channelModeration.loadMore") { Task { await flow.loadMore() } } }
                     }
                 }
                 .refreshable { await flow.refresh() }
@@ -122,11 +122,13 @@ import SwiftUI
             } else if unavailable {
                 ContentUnavailableView {
                     Label("d7.channelModeration.unavailable",systemImage:"lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelModeration.tryAgain") { Task { await open() } }
-                }
+                } }
             } else {
-                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .nativeChannelFlowPage()

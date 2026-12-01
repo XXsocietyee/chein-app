@@ -75,7 +75,7 @@
     },
     {
       "key": "official.summary.search %@ %lld",
-      "en": "“%1$@” · %2$lld results",
+      "en": "“%1$@” · %#@results@",
       "zh-Hans": "「%1$@」%2$lld 个结果"
     },
     {
@@ -150,7 +150,7 @@
     },
     {
       "key": "official.failed",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载"
     },
     {
@@ -230,8 +230,8 @@
     },
     {
       "key": "official.card.collectiveUnknown",
-      "en": "City lit up —",
-      "zh-Hans": "全城已点亮 —"
+      "en": "City lit up --%",
+      "zh-Hans": "全城已点亮 --%"
     },
     {
       "key": "official.countdown.start",

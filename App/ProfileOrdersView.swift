@@ -25,6 +25,12 @@ struct ProfileOrdersView: View {
     /// G-052: local search text; matches only rows already read, never sends a request.
     @State private var orderQuery = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var payButtonsTypeSize
+    @Environment(\.locale) private var rowLocale
+    @Environment(\.openURL) private var rowOpenURL
+    private var payButtonsLayout: AnyLayout {
+        payButtonsTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @State private var orderEntry: SupportLookupEntry?
     @State private var lookedUpOrderID: Int64?
     /// Pages after the first `orderHistory` page. The first page stays on `ProfileReadScreen`.
@@ -37,22 +43,109 @@ struct ProfileOrdersView: View {
     @State private var historyGeneration = 0
     /// R7-MEM-16-1: the order whose card 取消订单 / 取消报名 opened the cancel sheet.
     @State private var cardExit: ProfileOrderCardExit?
+    /// Gap #28: bumped when the order card sheet closes, so cancel / cancel-refund / re-pay show at once.
+    @State private var ordersReloadToken = 0
     /// R7-MEM-16-1: MP index.wxml:84-90 shows 取消订单 on unpaid cards and 取消报名 on free registered cards.
-    /// 立即支付 and 取消并退款 are money and stay on the detail page behind the gate.
+    /// fix-r10: money is on in Release, so the card also shows 立即支付 (unpaid) and 取消并退款 (paid, refundable)
+    /// like the MP, each while its own money switch is on. Both open the same lifecycle sheet, which owns the pay
+    /// section and the reviewed refund confirm.
     @ViewBuilder private func cardExitButton(_ order: ProfileOrder) -> some View {
-        if let key = order.selfServiceExitKey, key != "profile.orderExit.refund", let lifecycleCoordinator,
+        if let lifecycleCoordinator,
            lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate {
-            Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
-                Label(LocalizedStringKey(key), systemImage: "xmark.circle")
+            if order.cardPayNowShown {
+                Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                    Label("profile.orderExit.payNow", systemImage: "creditcard")
+                }
+                .tint(CYColor.brand)
+                .accessibilityIdentifier("profile.order.cardPay.\(order.id)")
             }
-            .accessibilityIdentifier("profile.order.cardExit.\(order.id)")
+            if let key = order.cardExitKey {
+                Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                    Label(LocalizedStringKey(key), systemImage: "xmark.circle")
+                }
+                .accessibilityIdentifier("profile.order.cardExit.\(order.id)")
+            }
         }
+    }
+    /// One history row: the card link, the NIT-R11-1 visible menu, and the R7-MEM-16-1 swipe / context actions.
+    @ViewBuilder private func orderListRow(_ order: ProfileOrder, now: Date) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+        HStack {
+            NavigationLink { ProfileOrderDetailView(id: order.id, reader: reader, lifecycleCoordinator: lifecycleCoordinator, mediaScope: mediaScope, makeExternalMaps: makeExternalMaps, ticketReader: ticketReader, orderSupport: orderSupport, lookedUpOrderID: lookedUpOrderID, onOpenedOrder: { [owner = filterOwner] in lookupOpenedOrder($0, expectedOwner: owner) }) } label: {
+                ProfileOrderRow(order: order, historyState: order.historyState(now: now), statusKey: order.historyTagKey(now: now), showsPayButtons: showsPayButtons(order))
+            }
+            // G6-a11y: the card's address button sits inside the link label, which VoiceOver reads as one element;
+            // the map hand-off stays reachable as a named action on the card.
+            .accessibilityActions { orderRowMapAction(order) }
+            .accessibilityIdentifier("profile.order.\(order.id)")
+            // NIT-R11-1: MP order-history card shows its buttons (index.wxml:84-90); a visible menu makes them discoverable.
+            if hasCardAction(order), !showsPayButtons(order) {
+                Menu { cardExitButton(order) } label: {
+                    Label("profile.orderExit.more", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("a11y.label.moreFor \(orderRowTitle(order))"))
+                .accessibilityIdentifier("profile.order.cardMenu.\(order.id)")
+            }
+        }
+        // mp-mine r3: MP order-history pending card bottom row (index.wxml:83-86): 取消订单 then 立即支付, both on the card.
+        // They open the same reviewed lifecycle sheet as the swipe action, which owns the pay section.
+        if showsPayButtons(order) {
+            payButtonsLayout {
+                if let key = order.cardExitKey {
+                    Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                        Text(LocalizedStringKey(key))
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
+                }
+                Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                    Text("profile.orderExit.payNow")
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
+            }
+            // a11y-dt r3: was .small (~28 pt tall); .large keeps each button at least 44 pt, stacked at accessibility sizes.
+            .controlSize(.large)
+        }
+        }
+        // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the native
+        // swipe action and context menu; it opens the reviewed cancel flow (MP confirm + 处理中).
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { cardExitButton(order) }
+        .contextMenu { cardExitButton(order) }
+    }
+    /// G6-a11y: names the order on its per-row ⋯ menu ("More for X"), since every row has one.
+    private func orderRowTitle(_ order: ProfileOrder) -> String {
+        if let title = order.title, !title.isEmpty { return title }
+        return appLocalized("profile.orders.untitled", locale: rowLocale)
+    }
+    @ViewBuilder private func orderRowMapAction(_ order: ProfileOrder) -> some View {
+        if let location = order.addressName?.trimmingCharacters(in: .whitespaces), !location.isEmpty,
+           location.lowercased() != "null", let url = ProfileOrderRow.mapURL(location) {
+            Button { rowOpenURL(url) } label: {
+                Text(verbatim: CoreLoopCopy(locale: rowLocale).t("在地图中打开", "Open in Maps"))
+            }
+        }
+    }
+    private func showsPayButtons(_ order: ProfileOrder) -> Bool {
+        hasCardAction(order) && order.cardPayNowShown
+    }
+    private func hasCardAction(_ order: ProfileOrder) -> Bool {
+        guard let lifecycleCoordinator,
+              lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate else { return false }
+        return order.cardPayNowShown || order.cardExitKey != nil
     }
     private var filterOwner: ProfileOrderFilterOwner {
         .init(readerID: ObjectIdentifier(reader), identity: reader.identity, isConfigured: reader.isConfigured)
     }
     var body: some View {
-        ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.orders", issueCopy: .orders, onSignIn: onSignIn, load: {
+        ordersOuter
+    }
+    private var ordersScreen: some View {
+        ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.orders", issueCopy: .orders, onSignIn: onSignIn, load: loadFirstOrders, content: ordersContent)
+    }
+    private func loadFirstOrders() async throws -> [ProfileOrder] {
             if let paged = reader as? ProfileOrderPageReading {
                 let page = try await paged.profileOrderHistory(pageNum: 1)
                 await MainActor.run {
@@ -71,13 +164,19 @@ struct ProfileOrdersView: View {
                 historyGeneration += 1
             }
             return try await reader.profileOrders()
-        }) { loaded in
+            }
+    @ViewBuilder private func ordersContent(_ loaded: [ProfileOrder]) -> some View {
             let orders = displayedOrders(loaded)
             if orders.isEmpty {
                 // G-052: an empty List keeps ProfileReadScreen's pull-to-refresh on the empty state too.
-                List {}
-                .listStyle(.insetGrouped)
-                .overlay {
+                // mp-mine r3: MP scene-member-order-history keeps the filter tabs above the body, so they show here too.
+                let owner = filterOwner
+                List {
+                ProfileOrderFilterSection(selection: Binding(
+                    get: { filterSelection.value(for: filterOwner) },
+                    set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
+                    isEmpty: false)
+                Section {
                 ContentUnavailableView {
                     Label("profile.orders.sourceEmpty", systemImage: "tray")
                 } actions: {
@@ -93,6 +192,8 @@ struct ProfileOrdersView: View {
                 }
                 .accessibilityIdentifier("profile.orders.empty")
                 }
+                }
+                .listStyle(.insetGrouped)
             } else {
                 // Local time may move an already-loaded order between categories.
                 // No timer-triggered read or financial action is performed here.
@@ -113,23 +214,20 @@ struct ProfileOrdersView: View {
                         }
                         Section {
                             ForEach(matches) { order in
-                                NavigationLink { ProfileOrderDetailView(id: order.id, reader: reader, lifecycleCoordinator: lifecycleCoordinator, mediaScope: mediaScope, makeExternalMaps: makeExternalMaps, ticketReader: ticketReader, orderSupport: orderSupport, lookedUpOrderID: lookedUpOrderID, onOpenedOrder: { [owner = filterOwner] in lookupOpenedOrder($0, expectedOwner: owner) }) } label: {
-                                    ProfileOrderRow(order: order, historyState: order.historyState(now: clock.date), statusKey: order.historyTagKey(now: clock.date))
-                                }
-                                .accessibilityIdentifier("profile.order.\(order.id)")
-                                // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the native
-                                // swipe action and context menu; it opens the reviewed cancel flow (MP confirm + 处理中).
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) { cardExitButton(order) }
-                                .contextMenu { cardExitButton(order) }
+                                orderListRow(order, now: clock.date)
                             }
                             if historyMore, ProfileOrderSearch.isIdle(orderQuery) {
                                 Group {
                                     if historyLoading {
-                                        ProgressView().accessibilityLabel(Text("profile.loading"))
+                                        ProgressView { Text("profile.loading") }
                                             .frame(maxWidth: .infinity, minHeight: 44)
                                     } else if historyPageFailed {
-                                        Button("action.retry") { loadNextHistoryPage() }
-                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                        CYSectionFailure {
+                                            Text("profile.orders.more.failed")
+                                        } actions: {
+                                            Button("action.retry") { loadNextHistoryPage() }
+                                                .accessibilityIdentifier("profile.orders.more.retry")
+                                        }
                                     } else {
                                         Color.clear.frame(height: 1).onAppear { loadNextHistoryPage() }
                                     }
@@ -145,14 +243,19 @@ struct ProfileOrdersView: View {
                     .accessibilityIdentifier("profile.orders.list")
                 }
             }
-        }
+            }
+
+    private var ordersChrome: some View {
+        ordersScreen
+
         .environment(\.profileReadShowsRefreshButton, false)
-        .cySheet(item: $cardExit) { exit in
+        .environment(\.profileReadReloadToken, ordersReloadToken)
+        .cySheet(item: $cardExit, onDismiss: { ordersReloadToken += 1 }) { exit in
             if let lifecycleCoordinator {
                 NavigationStack {
                     OrderLifecycleView(id: exit.id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope)
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
+                            ToolbarItem(placement: .confirmationAction) {
                                 Button("action.done") { cardExit = nil }
                             }
                         }
@@ -162,6 +265,9 @@ struct ProfileOrdersView: View {
             }
         }
         .appNavigationTitle("profile.orders.title").navigationBarTitleDisplayMode(.inline)
+    }
+    private var ordersOuter: some View {
+        ordersChrome
         .cyPushedChrome(domain: .player)
         .onAppear { appearOrderSupport() }
         .onChange(of: filterOwner) { _, _ in
@@ -291,10 +397,22 @@ private struct ProfileOrderRow: View {
     let order: ProfileOrder
     let historyState: OrderLifecycleState
     let statusKey: String
+    /// mp-mine r3: the list draws 取消订单 / 立即支付 under the card, so the card drops its 查看详情 pill.
+    var showsPayButtons: Bool = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: the MP order-card icons grow with the .subheadline text beside them (were fixed 16 pt at AX5).
+    @ScaledMetric(relativeTo: .subheadline) private var metaIconSide: CGFloat = 16
     @Environment(\.openURL) private var openURL
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    static func spokenTimeRange(start: String?, end: String?) -> Text? {
+        guard let ends = ProfileOrderTimeRangeText.moments(start: start, end: end) else { return nil }
+        func spoken(_ moment: ProfileOrderTimeRangeText.Moment) -> String {
+            PageTemplateVoiceOver.monthDay(month: moment.month, day: moment.day)
+                + " " + String(format: "%02d:%02d", moment.hour, moment.minute)
+        }
+        return Text("official.w206.window.range.spoken \(spoken(ends.start)) \(spoken(ends.end))")
+    }
     static func mapURL(_ address: String) -> URL? {
         var parts = URLComponents(string: "https://maps.apple.com/")
         parts?.queryItems = [URLQueryItem(name: "q", value: address)]
@@ -342,8 +460,10 @@ private struct ProfileOrderRow: View {
                 // Source row shows the owner's MM.dd HH:mm range; otherwise keep the literal date.
                 if let range = ProfileOrderTimeRangeText.text(start: order.startDate, end: order.endDate) {
                     meta(Text(verbatim: range).monospacedDigit(), mp: MPAsset.FeatureIcon.dOrderIcon).accessibilityIdentifier("profile.orderRow.timeRange")
+                        // G6-a11y: "05.01 10:00 - 05.03 18:00" is spoken with month-day names ("… to …"), not as decimals.
+                        .accessibilityLabel(Self.spokenTimeRange(start: order.startDate, end: order.endDate) ?? Text(verbatim: range))
                 } else if let date = order.participateDate ?? order.startDate, !date.isEmpty {
-                    meta(Text(verbatim: date), mp: MPAsset.FeatureIcon.dOrderIcon)
+                    meta(Text(verbatim: LocaleDisplay.civil(date, locale: locale)), mp: MPAsset.FeatureIcon.dOrderIcon)
                 }
                 if let location = order.addressName?.trimmingCharacters(in: .whitespaces), !location.isEmpty, location.lowercased() != "null" {
                     // FIN-16-7: MP onAddressTap opens the address in the map app; the card tap still opens the detail.
@@ -357,10 +477,7 @@ private struct ProfileOrderRow: View {
                         meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2)
                     }
                 }
-                // FIN-16-5: 待付款 with payment held behind the release switch says where to pay instead of staying silent.
-                if historyState == .pendingPayment, !ReleaseMoneyWriteSwitch.paymentEnabled {
-                    meta(Text("profile.orders.payElsewhere"), "info.circle").accessibilityIdentifier("profile.orderRow.payElsewhere")
-                }
+                // Owner 2026-12-01 (v1 without IAP): the 待付款 status stands alone; no payment note or pointer is added.
             }
         }
     }
@@ -370,7 +487,7 @@ private struct ProfileOrderRow: View {
             // HANDOFF-R1 MC-35 / §2 Status: blue is not used for status or tags.
             Text("profile.orders.mode.city").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
         case .freeExplore?:
-            Text("profile.orders.mode.free").font(.caption.weight(.semibold)).foregroundStyle(.green)
+            Text("profile.orders.mode.free").font(.caption.weight(.semibold)).foregroundStyle(CYColor.successText)
         case nil: EmptyView()
         }
     }
@@ -381,9 +498,14 @@ private struct ProfileOrderRow: View {
     /// MP order card icons (`d_orderIcon.png` time, `d_orderIcon2.png` address), drawn as shipped.
     private func meta(_ text: Text, mp icon: Image) -> some View {
         Label { text.fixedSize(horizontal: false, vertical: true) } icon: {
-            icon.resizable().scaledToFit().frame(width: 16, height: 16).accessibilityHidden(true)
+            icon.resizable().scaledToFit().frame(width: metaIconSide, height: metaIconSide).accessibilityHidden(true)
         }
         .font(.subheadline).foregroundStyle(.secondary)
+    }
+    private var footerAmountSpoken: Text {
+        let amount: Decimal? = order.registrationStatus == 1 ? order.pendingPayAmount : order.actualPaidAmount
+        guard let amount else { return Text("activity.priceUnknown") }
+        return Text(verbatim: ProfileOrderYuan.text(amount))
     }
     private var footer: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
@@ -392,16 +514,23 @@ private struct ProfileOrderRow: View {
             // Source 实付款 ¥x; an unknown amount shows "—", never a currency caveat.
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 // Source: 待付款 while registrationStatus == 1, otherwise 实付款.
+                // MP OR-021: 待付款 reads pendingPayAmount and hides the whole line when it is missing.
+                if order.registrationStatus != 1 || order.pendingPayAmount != nil {
                 Text(order.registrationStatus == 1 ? "u9cde.orders.payable" : "profile.orders.paid").font(.subheadline).foregroundStyle(.secondary)
-                Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
-                    .font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(.primary)
+                Text(verbatim: (order.registrationStatus == 1 ? order.pendingPayAmount : order.actualPaidAmount).map(ProfileOrderYuan.text) ?? "—")
+                    .cyText(.numericTitle).foregroundStyle(.primary)
                     .cyWrapText()
+                    // a11y-dt r3: an unknown amount was spoken "dash".
+                    .accessibilityLabel(footerAmountSpoken)
+                }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             // Visual label only: the whole card is the NavigationLink, so there is a single control.
             // Source shows 查看详情 for pending/registered orders, 查看退款详情 for refunds, and nothing on closed orders.
-            // 立即支付 / 取消订单 stay on the detail page behind the payment gate.
-            if historyState == .refunding || historyState == .refunded {
+            // mp-mine r3: with payment on, the pending card's 取消订单 / 立即支付 are drawn by the list under the card.
+            if showsPayButtons {
+                EmptyView()
+            } else if historyState == .refunding || historyState == .refunded {
                 OrderPillLabel(title: Text(verbatim: c.t("查看退款详情", "View refund details")))
             } else if historyState == .manualRefund {
                 // FIN-16-7: MP manual_refund reads 查看处理进度.
@@ -449,72 +578,99 @@ struct ProfileOrderDetailView: View {
     @State private var copyToast: LocalizedStringKey?
     @State private var copyTone: CYToastTone = .success
     var body: some View {
-        ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.order.detail", issueCopy: .orderDetail, load: { try await reader.profileOrder(id: id) }) { order in
+        orderDetailOuter
+    }
+    private var orderDetailScreen: some View {
+        ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.order.detail", issueCopy: .orderDetail, load: { try await reader.profileOrder(id: id) }, content: orderDetailContent)
+    }
+    private var orderDetailChrome: some View {
+        orderDetailScreen
+
+        .environment(\.profileReadShowsRefreshButton, false)
+        .appNavigationTitle("profile.orders.detail")
+        .navigationBarTitleDisplayMode(.inline)
+        .cyPushedChrome(domain: .player)
+        .background {
+            if orderLocator != nil {
+                Color.clear.frame(width: 0, height: 0)
+                    .accessibilityIdentifier(openedOrderID == Int64(id) ? "profile.order.readback.opened.\(id)" : "profile.order.readback.closed")
+            }
+        }
+        .task(id: id) {
+            readBackHeldOrder()
+            if orderLocator == nil { onOpenedOrder?(id) }
+        }
+    }
+    private var orderDetailWatch: some View {
+        orderDetailChrome
+        .navigationDestination(item: $ticketTarget) { target in
+            if let ticketReader, target.registrationID == id, target.matches(origin: reader, tickets: ticketReader) {
+                ProfileOrderTicketDestination(target: target, origin: reader, tickets: ticketReader)
+                    .id(target.id)
+            } else { ProfileOrderTicketUnavailableView() }
+        }
+        .onAppear { ticketEntryVisible = true; ticketPresentationID = UUID() }
+        // A push must not remove its destination. Retire only activation callbacks here.
+        .onDisappear { ticketEntryVisible = false; ticketPresentationID = UUID() }
+        .onChange(of: reader.identity) { _, _ in retireTicketEntry() }
+        .onChange(of: reader.isConfigured) { _, _ in retireTicketEntry() }
+        .onChange(of: ObjectIdentifier(reader)) { _, _ in retireTicketEntry() }
+    }
+    private var orderDetailOuter: some View {
+        orderDetailWatch
+        .onChange(of: ticketReader.map { ObjectIdentifier($0) }) { _, _ in retireTicketEntry() }
+        .onChange(of: ticketReader?.scope) { _, _ in retireTicketEntry() }
+        .onChange(of: ticketReader?.isAuthenticated) { _, _ in retireTicketEntry() }
+        .onChange(of: ticketReader?.isConfigured) { _, _ in retireTicketEntry() }
+        .onChange(of: id) { _, _ in retireTicketEntry() }
+        .cyToast(message: $copyToast, tone: copyTone)
+    }
+    @ViewBuilder private func orderDetailContent(_ order: ProfileOrder) -> some View {
             ProfileOrderMeetingPointHost(order: order, requestedID: id, reader: reader) { meetingPointEntry in
             List {
                 ProfileOrderHeroSection(order: order)
                 ProfileOrderStateNoticeSection(order: order)
+                // G8 wallet-orders: MP 订单明细 is four rows (scene-member-order-detail wxml:66-87): 订单号 / 票种 × 数量 /
+                // 日期与时间 / 集合点 · 查看. Title and status are on the hero, the hint is on the state card, the amount is 合计
+                // under 支付明细, the organizer is in 退款与客服, and 复制订单号 sits with 联系客服 at the foot.
                 Section(LocalizedStringKey("profile.orderParity.section.order")) {
-                    if let title = order.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        ProfileOptionalRow(key: "profile.orders.name", value: title)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityValue(Text(verbatim: title))
-                            .accessibilityIdentifier("profile.order.detail.name")
-                    }
                     ProfileOptionalRow(key: "profile.orders.number", value: order.registrationNo)
-                    ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
-                        copyTone = ok ? .success : .warning
-                        copyToast = ok ? "localCopy.copied" : "localCopy.failed"
-                    }
-                    LabeledContent("profile.orders.state") { ProfileOrderStatus(order: order) }
-                    ProfileOptionalRow(key: "profile.orders.serverHint", value: order.orderHint)
-                    LabeledContent("profile.orders.amount") { ProfileOrderAmountLabel(amount: order.payableAmount) }
-                    ProfileOptionalRow(key: "profile.orders.ticket", value: order.ticketName)
-                    if let count = order.orderNum { LabeledContent("profile.orders.quantity", value: String(count)) }
-                    ProfileOptionalRow(key: "profile.orders.organizer", value: order.organizerName)
-                }
-                Section("profile.orders.schedule") {
-                    ProfileOrderTicketScheduleRows(order: order)
-                    ProfileOptionalRow(key: "profile.orders.location", value: order.addressName)
+                    ProfileOptionalRow(key: "profile.orders.ticket", value: order.sourceTicketQuantityText)
+                    if !order.isSelfPlayPass { ProfileOrderTicketScheduleRows(order: order) }
                     if let makeExternalMaps {
                         PlatformExternalMapHost(destination: .init(name: order.meetingPoint ?? "", address: order.meetingPoint, latitude: order.gatherLatitude, longitude: order.gatherLongitude), scope: mediaScope, makeModel: makeExternalMaps)
                     } else {
                         meetingPointEntry
                     }
-                }
-                Section("profile.orders.records") {
-                    if let code = order.verificationStatus {
-                        LabeledContent("profile.orders.verification") {
-                            if code == 1 { Text("profile.orders.verified") }
-                            else if code == 0 { Text("profile.orders.notVerified") }
-                            else { Text("profile.orders.unknown") }
-                        }
-                    }
                     // Keep status dimensions distinct; never infer settlement/refund from registration.
                     if let explanation = UnknownPaymentState.explanation(payment: order.paymentStatus, registration: order.registrationStatus) {
                         Text(verbatim: explanation).accessibilityIdentifier("profile.order.detail.unknownPayment")
-                    } else if let code = order.paymentStatus {
-                        LabeledContent("profile.orderParity.payment") { ProfileOrderCodeText(label: .payment(code)) }
-                    }
-                    if let code = order.refundPayoutStatus {
-                        LabeledContent("profile.orders.refund") { ProfileRefundStatus(code: code) }
                     }
                 }
+                // G8 wallet-orders: MP 支付明细 / 费用明细 (wxml:92-117): 积分抵扣（N 积分）, 微信实付 / 微信待付, 合计, and 退款
+                // only while no 退款进度 block carries the amount. 票价 needs the ticket price snapshot (not in ProfileOrder).
                 Section(LocalizedStringKey(order.paymentSectionTitleKey)) {
-                    if let amount = order.wechatPaymentAmount { LabeledContent("profile.orders.cashAmount") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let count = order.pointUsed { LabeledContent("profile.orders.pointsUsed", value: String(count)) }
-                    if let amount = order.pointDeductAmount { LabeledContent("profile.orders.pointsDeduction") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let amount = order.pointPaymentAmount { LabeledContent("profile.orders.pointsMoney") { ProfileOrderAmountLabel(amount: amount) } }
-                    // The source shows only the payment method label; a bare method code is not shown.
-                    if let amount = order.refundAmount { LabeledContent("profile.orders.refundAmount") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let code = order.refundApplicationStatus {
-                        LabeledContent("profile.orderParity.refundApplication") { ProfileOrderCodeText(label: .refundApplication(code)) }
+                    if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
+                        LabeledContent {
+                            Text(verbatim: "-" + ProfileOrderYuan.text(amount)).monospacedDigit()
+                        } label: {
+                            if let used = order.pointUsed, used > 0 { Text("g8.wo.order.pointDeduction.count \(used)") }
+                            else { Text("g8.wo.order.pointDeduction") }
+                        }
                     }
-                    ProfileOptionalRow(key: "profile.orders.manualRefund", value: order.manualRefundCaseStatus)
+                    if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
+                        LabeledContent(LocalizedStringKey(order.paymentStatus == 2 || order.isRefundStateForPaidLabel ? "profile.orderParity.wechatPaid" : "g8.wo.order.wechatPending")) {
+                            ProfileOrderAmountLabel(amount: amount)
+                        }
+                    }
+                    LabeledContent("g8.wo.order.total") { ProfileOrderAmountLabel(amount: order.payableAmount) }
+                        .font(.body.weight(.semibold))
+                        .accessibilityIdentifier("profile.order.detail.total")
+                    if let amount = order.refundAmount, amount > .zero, !order.settlementView.show {
+                        LabeledContent("g8.wo.order.refund") { ProfileOrderAmountLabel(amount: amount) }
+                    }
                 }
-                ProfileOrderSourceDetailSections(order: order)
-                ProfileOrderTeamSeatClubSection(order: order)
-                ProfileOrderConsentSection(order: order)
+                // G8 wallet-orders: MP 退款进度 (wxml:120-133) follows 支付明细 directly, before team and the timeline.
                 if order.settlementView.show {
                     Section("profile.order.settlement") {
                         if !order.settlementView.stage.isEmpty {
@@ -527,7 +683,11 @@ struct ProfileOrderDetailView: View {
                     }
                     .accessibilityIdentifier("profile.order.settlement")
                 }
-                ProfileOrderInvoiceSection(order: order)
+                // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
+                ProfileOrderSourceDetailSections(order: order)
+                    .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
+                             beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
+                             beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
                 // FIN-16-1 / FIN-17-1: the MP's only self-service money exit. The lifecycle screen (fresh read +
                 // reviewed confirm sheet) opens when a reviewed writer is mounted for this reader; payment stays gated
                 // inside it. Without a writer the support section says where to go instead of staying silent.
@@ -535,7 +695,7 @@ struct ProfileOrderDetailView: View {
                     Section {
                         NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope) } label: {
                             if let key = order.selfServiceExitKey {
-                                Label(LocalizedStringKey(key), systemImage: "xmark.circle").foregroundStyle(.red)
+                                Label(LocalizedStringKey(key), systemImage: "xmark.circle").foregroundStyle(CYColor.dangerText)
                             } else {
                                 Label("orderLifecycle.title", systemImage: "list.bullet.rectangle")
                             }
@@ -546,6 +706,7 @@ struct ProfileOrderDetailView: View {
                     Section { ticketEntry(order: order, tickets: ticketReader) }
                 }
                 ExploreCompletionEntry(order: order, requestedID: id, origin: reader)
+                ProfileOrderRecordSection(order: order)
                 FreeExploreBundleReadEntry(order: order, requestedID: id, origin: reader)
                 BundleCommerceOrderEntry(order: order, requestedID: id, origin: reader)
                 // Source 退款与客服 (报名与客服 when free): 联系客服 opens the read-only support page.
@@ -555,6 +716,11 @@ struct ProfileOrderDetailView: View {
                     NavigationLink { ParticipationSupportView() } label: {
                         Label("profile.orderP2.contactSupport", systemImage: "message")
                     }.accessibilityIdentifier("profile.order.detail.support")
+                    // G8 wallet-orders: MP sec-pair (wxml:339-343) 联系客服 · 复制订单号 at the foot, not inside 订单明细.
+                    ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
+                        copyTone = ok ? .success : .warning
+                        copyToast = ok ? "localCopy.copied" : "localCopy.failed"
+                    }
                     if order.selfServiceExitKey != nil, lifecycleCoordinator?.hasReviewedWriter != true {
                         Text("profile.orderExit.viaSupport").font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("profile.order.detail.exitViaSupport")
@@ -571,40 +737,8 @@ struct ProfileOrderDetailView: View {
                 }
             }
             }
-        }
-        .environment(\.profileReadShowsRefreshButton, false)
-        .appNavigationTitle("profile.orders.detail")
-        .navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .player)
-        .background {
-            if orderLocator != nil {
-                Color.clear.frame(width: 0, height: 0)
-                    .accessibilityIdentifier(openedOrderID == Int64(id) ? "profile.order.readback.opened.\(id)" : "profile.order.readback.closed")
             }
-        }
-        .task(id: id) {
-            readBackHeldOrder()
-            if orderLocator == nil { onOpenedOrder?(id) }
-        }
-        .navigationDestination(item: $ticketTarget) { target in
-            if let ticketReader, target.registrationID == id, target.matches(origin: reader, tickets: ticketReader) {
-                ProfileOrderTicketDestination(target: target, origin: reader, tickets: ticketReader)
-                    .id(target.id)
-            } else { ProfileOrderTicketUnavailableView() }
-        }
-        .onAppear { ticketEntryVisible = true; ticketPresentationID = UUID() }
-        // A push must not remove its destination. Retire only activation callbacks here.
-        .onDisappear { ticketEntryVisible = false; ticketPresentationID = UUID() }
-        .onChange(of: reader.identity) { _, _ in retireTicketEntry() }
-        .onChange(of: reader.isConfigured) { _, _ in retireTicketEntry() }
-        .onChange(of: ObjectIdentifier(reader)) { _, _ in retireTicketEntry() }
-        .onChange(of: ticketReader.map { ObjectIdentifier($0) }) { _, _ in retireTicketEntry() }
-        .onChange(of: ticketReader?.scope) { _, _ in retireTicketEntry() }
-        .onChange(of: ticketReader?.isAuthenticated) { _, _ in retireTicketEntry() }
-        .onChange(of: ticketReader?.isConfigured) { _, _ in retireTicketEntry() }
-        .onChange(of: id) { _, _ in retireTicketEntry() }
-        .cyToast(message: $copyToast, tone: copyTone)
-    }
+
     /// One locateByOrderId for the id this page already holds. The returned first
     /// ORDER id must equal that id. A different id is not opened.
     private func readBackHeldOrder() {
@@ -644,6 +778,7 @@ struct ProfileOrderTicketScheduleRows: View {
         let schedule = ProfileOrderSchedulePresentation(order)
         if schedule.isTicket {
             Text("profileTicketSchedule.title").font(.body.weight(.medium))
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("profile.order.ticketSchedule")
             ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start)
             ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end)
@@ -694,6 +829,7 @@ struct ProfileOrderTicketTimeRow: View {
 /// FIN-17-5 (handoff MC-35, MP hero 578:2298): paid amount, then the order name and a status chip, before any row.
 private struct ProfileOrderHeroSection: View {
     let order: ProfileOrder
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var title: String? {
         let value = order.title?.trimmingCharacters(in: .whitespacesAndNewlines)
         return value?.isEmpty == false ? value : nil
@@ -718,15 +854,17 @@ private struct ProfileOrderHeroSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 // Unknown money is an em dash, never ¥0.
                 Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
-                    .font(.largeTitle.weight(.bold)).monospacedDigit().foregroundStyle(.primary)
+                    .cyText(.dataXL).foregroundStyle(.primary)
+                    .accessibilityLabel(order.actualPaidAmount.map { Text(verbatim: ProfileOrderYuan.text($0)) } ?? Text("activity.priceUnknown"))
                 if let title {
                     Text(verbatim: title).font(.headline).foregroundStyle(.primary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
-                Group {
-                    if let statusText { Text(verbatim: statusText) } else { Text(stateKey) }
-                }
-                .font(.footnote).foregroundStyle(.secondary)
+                // G8 wallet-orders: MP hero pill is `info.statusText = summary.text` (index.js:1019), the same
+                // utils/order-status word as the list card (待支付 / 未开始 / 正在退款 / 退款成功 …), not the raw registration state.
+                Text(LocalizedStringKey(order.historyTagKey()))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("profile.order.detail.statusPill")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -771,16 +909,22 @@ private struct ProfileRefundStatus: View {
 /// Source STATE_TITLE card: title, server orderHint and the projected state tag.
 private struct ProfileOrderStateNoticeSection: View {
     let order: ProfileOrder
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: title and state tag stack at accessibility sizes instead of squeezing side by side.
+    private var headerLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
     var body: some View {
         // Evaluated on render like the source detail; the card never triggers a read.
         if let notice = order.stateNotice() {
             Section {
                 // Native r2: system text styles; the state tag is secondary text, not a capsule.
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
+                    headerLayout {
                         Text(LocalizedStringKey(notice.titleKey)).font(.headline)
+                            .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("profile.order.detail.stateTitle")
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Text(LocalizedStringKey(notice.tagKey)).font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("profile.order.detail.stateTag")
                     }
@@ -797,6 +941,14 @@ private struct ProfileOrderRefundPolicyText: View {
     let order: ProfileOrder
     @Environment(\.locale) private var locale
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    /// MP index.js:1047-1048: a topic order (ownerType 1) names its 主理人, a session its 主办方.
+    private var organizerLine: String {
+        let topic = order.ownerType == 1
+        let label = topic ? c.t("主理人", "Host") : c.t("主办方", "Organizer")
+        let named = order.organizerName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = named?.isEmpty == false ? named! : (topic ? c.t("主题主理人", "Theme host") : c.t("活动主办方", "Event organizer"))
+        return label + c.t("：", ": ") + name
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
@@ -809,6 +961,9 @@ private struct ProfileOrderRefundPolicyText: View {
                 Text(verbatim: c.t("本单未收取费用。如需咨询报名安排，请联系客服。", "This order was free. For questions about your booking, contact support."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            // G8 wallet-orders: MP refund-org (wxml:333) 主理人 / 主办方：name, with the source fallback names.
+            Text(verbatim: organizerLine).font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("profile.order.detail.organizer")
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -822,7 +977,7 @@ private struct ProfileOrderCodeText: View {
     var body: some View {
         switch label {
         case .key(let key): Text(LocalizedStringKey(key))
-        case .raw: Text(verbatim: "—")
+        case .raw: Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
         }
     }
 }
@@ -830,7 +985,13 @@ private struct ProfileOrderCodeText: View {
 /// Owner decision #9 (11-24): money shows two decimals (¥12.50) through the one shared formatter.
 /// `OwnedOrderMoneyText` keeps the exact decimal digits; `MoneyDisplay.text` pads them lexically (no Double).
 enum ProfileOrderYuan {
-    static func text(_ amount: Decimal) -> String { "¥" + MoneyDisplay.text(OwnedOrderMoneyText.string(amount)) }
+    static func text(_ amount: Decimal) -> String { text(amount, locale: .current) }
+    /// i18n r1: Chinese keeps `¥x`; other languages go through `LocaleDisplay.money` (narrow `¥x`).
+    static func text(_ amount: Decimal, locale: Locale) -> String {
+        let raw = OwnedOrderMoneyText.string(amount)
+        guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(text: raw, locale: locale) }
+        return "¥" + MoneyDisplay.text(raw)
+    }
 }
 
 /// FIN-17-2: real money reads "¥x" like the MP and the list row, with no currency caveat.
@@ -844,6 +1005,18 @@ private struct ProfileOrderAmountLabel: View {
 }
 
 extension ProfileOrder {
+    /// G8 wallet-orders: MP 票种 row value `{ticketName} × {orderQty}` (orderQty = orderNum when > 0, else 1). Nil without a name.
+    var sourceTicketQuantityText: String? {
+        guard let name = ticketName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        let quantity = (orderNum ?? 0) > 0 ? (orderNum ?? 1) : 1
+        return name + " × " + String(quantity)
+    }
+    /// G8 wallet-orders: MP 微信实付 also labels refunding / refunded orders (wxml:103); otherwise 微信待付.
+    var isRefundStateForPaidLabel: Bool {
+        let state = historyState()
+        return state == .refunding || state == .refunded
+    }
+
     /// MP `cancelRegistration` label by state: unpaid → 取消订单, paid free → 取消报名, paid and refundable → 申请退款.
     /// Nil when no self-service exit applies (verified, closed, refund already applied, or unknown state).
     var selfServiceExitKey: String? {
@@ -854,6 +1027,19 @@ extension ProfileOrder {
             return refundable == true ? "profile.orderExit.refund" : nil
         }
         return nil
+    }
+
+    /// R7-MEM-16-1 card label (MP order-history index.wxml:84-90). A refundable paid order reads 取消并退款 and
+    /// shows only while the refund switch is on; the other exits keep the detail label.
+    var cardExitKey: String? {
+        guard let key = selfServiceExitKey else { return nil }
+        guard key == "profile.orderExit.refund" else { return key }
+        return ReleaseMoneyWriteSwitch.refundEnabled ? "profile.orderExit.cancelRefund" : nil
+    }
+
+    /// R7-MEM-16-1: MP index.wxml:84-90 立即支付 on an unpaid card, while the payment switch is on.
+    var cardPayNowShown: Bool {
+        verificationStatus == 0 && registrationStatus == 1 && paymentStatus == 1 && ReleaseMoneyWriteSwitch.paymentEnabled
     }
 }
 
@@ -881,7 +1067,7 @@ extension EnvironmentValues {
                 LabeledContent("profile.orderInvoice.state") { Text(stateKey(state)) }
                     .accessibilityIdentifier("profile.order.invoice.state")
                 if state == .issued, let number = order.invoiceNo {
-                    LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().textSelection(.enabled) }
+                    LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
                 }
                 if let makeInvoice, let model = makeInvoice() {
                     if state == .notApplied {

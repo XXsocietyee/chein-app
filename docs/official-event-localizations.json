@@ -330,7 +330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account does not have official publishing permission"
+            "value": "Your account doesn't have official publishing permission"
           }
         },
         "zh-Hans": {
@@ -381,7 +381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official-event content could not be loaded"
+            "value": "Couldn't load the official event"
           }
         },
         "zh-Hans": {
@@ -1333,7 +1333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rewards follow the event’s server-side rules. This page does not confirm fulfillment."
+            "value": "Rewards follow the event’s rules. This page doesn’t mean a reward has been given."
           }
         },
         "zh-Hans": {

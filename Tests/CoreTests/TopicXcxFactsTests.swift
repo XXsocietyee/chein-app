@@ -62,6 +62,12 @@ final class TopicXcxFactsTests: XCTestCase {
         XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-13 19:30:00", end: "2026-12-13 21:00:00"), "12-13 19:30–21:00")
         XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-13 19:30:00", end: "2026-12-14 09:00:00"), "12-13 19:30 ~ 12-14 09:00")
         XCTAssertNil(TopicXcxFacts.sessionTime(start: "bad", end: nil))
+        // MP wave2 768cf0b1 (audit-f06-topic-index.test.js): no 00:00 for a date-only side.
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-01", end: "2026-12-01 20:30:00"), "12-01–20:30")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-03 09:05:00", end: "2026-12-03"), "12-03 09:05")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-04", end: "2026-12-05"), "12-04 ~ 12-05")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: nil, end: "2026-12-05 10:00:00"), "12-05 10:00")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-05T10:00:00", end: nil), "12-05 10:00")
     }
 
     func testActionStatesAndOwnerPricingRedirect() throws {
@@ -91,6 +97,25 @@ final class TopicXcxFactsTests: XCTestCase {
         let lineup = TopicXcxFacts.lineup(value)
         XCTAssertEqual(lineup.first, .init(kind: .club, targetID: 4, name: "Synthetic club"))
         XCTAssertLessThanOrEqual(lineup.filter { $0.kind == .merchant }.count, 1)
+    }
+
+    /// MP wave2 5b29f5a7 topicLikeFlag: first present of isLike / isLiked / liked; none → unknown.
+    func testDetailLikeFlagSeedsFavorite() throws {
+        XCTAssertEqual(try topic(["isLike": 1]).likedFlag, true)
+        XCTAssertEqual(try topic(["isLike": 0]).likedFlag, false)
+        XCTAssertEqual(try topic(["isLike": NSNull(), "isLiked": true]).likedFlag, true)
+        XCTAssertEqual(try topic(["isLiked": "", "liked": "1"]).likedFlag, true)
+        XCTAssertEqual(try topic(["liked": false]).likedFlag, false)
+        XCTAssertNil(try topic([:]).likedFlag)
+    }
+
+    /// MP wave2 8a7e1589 canReportTopic: only public topics the viewer does not own.
+    func testTopicReportableOnlyWhenPublicAndNotOwned() throws {
+        XCTAssertTrue(try topic(["userStatus": 1, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["isOwner": 1, "userStatus": 1, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["userStatus": 0, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["userStatus": 1, "status": 2]).reportableTopic)
+        XCTAssertFalse(try topic([:]).reportableTopic)
     }
 
     func testOwnerReviewChipAndPublisherMatchTheTopicPage() throws {

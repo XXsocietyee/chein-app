@@ -14,8 +14,9 @@ class PlayExperienceReturnMountChecks(unittest.TestCase):
   s=(ROOT/'App/PlayExperienceView.swift').read_text()
   self.assertIn('Text("playx.disabled").accessibilityIdentifier("playx.disabled")',s)
   self.assertIn('Text("playx.disabled").font(CYTypography.bodyCompact).foregroundStyle(CYColor.textSecondary)\n                                .accessibilityIdentifier("playx.disabled")',s)
-  # Loading is a skeleton leaf carrying its own id (the earlier ProgressView was replaced).
-  self.assertIn('CYSkeleton().padding(CYSpacing.lg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)\n                        .accessibilityIdentifier("playMode.loading")',s)
+  # Loading is a skeleton leaf carrying its own id and the page's words (one indicator, P42; mp-journey 11-29).
+  self.assertIn('CYSkeleton(label: "topic.loading")\n                        .padding(CYSpacing.lg)\n                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)\n                        .accessibilityIdentifier("playMode.loading")',s)
+  self.assertNotIn('Label("designR2Play.run.loading", systemImage: "hourglass")',s)
   self.assertNotIn('.padding().accessibilityIdentifier("playMode.loading")',s)
  def test_original_real_ui_journeys_remain(self):
   s=(ROOT/'Tests/AppUITests/PlayExperienceFlowTests.swift').read_text()

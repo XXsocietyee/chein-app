@@ -33,42 +33,99 @@ import SwiftUI
     @State private var code = ""
     @State private var route: TeamInvitationPresentation?
     @State private var invalid = false
+    /// MP PG-014 `_backToCodeEntry`: a code the server cannot resolve comes back to this field with the reason.
+    @State private var lookupReason: LocalizedStringKey?
+    @State private var looking = false
+    /// Counts rejected codes (format or lookup) so each rejection plays one warning haptic.
+    @State private var rejectTicks = 0
     private static let maxCodeLength = 40
+    /// The preset values let design fixtures open the page on a typed code with its MP error showing;
+    /// every app caller leaves them at their defaults (empty field, no error).
+    init(makeCoordinator: @escaping () -> TeamCoordinator, onLogin: (() -> Void)? = nil,
+         onOpen: ((TeamInvitationRoute) -> Void)? = nil, presetCode: String = "", presetInvalid: Bool = false,
+         presetReason: LocalizedStringKey? = nil) {
+        self.makeCoordinator = makeCoordinator
+        self.onLogin = onLogin
+        self.onOpen = onOpen
+        _code = State(initialValue: presetCode)
+        _invalid = State(initialValue: presetInvalid)
+        _lookupReason = State(initialValue: presetReason)
+    }
     private func open() {
-        guard let value = try? TeamInvitationRoute(code: code) else { invalid = true; return }
-        invalid = false
+        guard !looking else { return }
+        guard let value = try? TeamInvitationRoute(code: code) else { invalid = true; lookupReason = nil; rejectTicks += 1; return }
+        invalid = false; lookupReason = nil
+        Task { await lookUp(value) }
+    }
+    private func lookUp(_ value: TeamInvitationRoute) async {
+        let coordinator = makeCoordinator()
+        // Signed out or unconfigured: the invitation page owns those states (sign-in action, unconfigured copy).
+        guard coordinator.authenticated, coordinator.configured else { proceed(value); return }
+        looking = true
+        await coordinator.loadDetail(.invitation(value.code))
+        looking = false
+        guard value.code == (try? TeamInvitationRoute(code: code))?.code else { return }
+        if coordinator.detail != nil || coordinator.messageKey == "team.signIn" { proceed(value); return }
+        lookupReason = Self.reason(coordinator)
+        rejectTicks += 1
+    }
+    private func proceed(_ value: TeamInvitationRoute) {
         if let onOpen { onOpen(value) } else { route = TeamInvitationPresentation(route: value) }
+    }
+    /// MP team/join index.js:154 and :168 reasons, in the same precedence.
+    private static func reason(_ coordinator: TeamCoordinator) -> LocalizedStringKey {
+        if coordinator.readFailure == .network { return "mpr3.team.joinCodeNetwork" }
+        if coordinator.readFailure == .forbidden { return "mpr3.team.joinCodeForbidden" }
+        if coordinator.readRefused { return "team.invite.unavailable" }
+        return "team.page.inviteUnavailable"
     }
     var body: some View {
         Form {
-            // MP team/join `?entry=code` (C-J1): 加入码 field (≤ 40), then 下一步 to the invitation page.
+            // MP team/join `?entry=code` (C-J1, wxml:24-30): the 加入码 field (≤ 40) with its error under it,
+            // then 下一步 as the page's one primary button, which opens the invitation page.
             Section {
                 LabeledContent {
                     TextField("nativeNav.team.codePlaceholder", text: $code)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .onChange(of: code) { _, value in if value.count > Self.maxCodeLength { code = String(value.prefix(Self.maxCodeLength)) } }
+                        .onChange(of: code) { _, value in
+                            if value.count > Self.maxCodeLength { code = String(value.prefix(Self.maxCodeLength)) }
+                            invalid = false; lookupReason = nil
+                        }
                         .submitLabel(.next).onSubmit(open)
                         .accessibilityIdentifier("nativeNav.team.code")
                 } label: { Text("nativeNav.team.code") }
             } footer: {
-                VStack(alignment: .leading) {
-                    if invalid { Text("nativeNav.invalid").foregroundStyle(.red) }
-                    Text("nativeNav.team.notice")
+                if invalid {
+                    Label("mpr3.team.joinCodeInvalid", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("nativeNav.team.codeError")
+                } else if let lookupReason {
+                    Label(lookupReason, systemImage: "exclamationmark.circle")
+                        .foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("nativeNav.team.codeLookupError")
                 }
             }
+            Section {
+                Button(action: open) {
+                    // P10: while the code is looked up the button says so.
+                    Group {
+                        if looking { ProgressView { Text("mpr3.team.joinCodeLooking") } } else { Text("nativeNav.team.next") }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(looking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("nativeNav.team.next")
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("nativeNav.team.next", action: open)
-                        .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("nativeNav.team.next")
-                }
-            }
             .cyPageTitle("team.invitation")
             .navigationDestination(item: $route) { item in
                 TeamInvitationDestination(route: item.route, makeCoordinator: makeCoordinator, onLogin: onLogin)
             }
             .privacySensitive()
+            .cyHaptic(.warning, trigger: rejectTicks)
         .cyDomainScreen(.player)
     }
 }

@@ -42,13 +42,25 @@ enum TopicScreenIssue {
     }
 }
 struct TopicIssueView: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let issue: TopicScreenIssue
     var retry: (() -> Void)? = nil
+    /// mp-states r3: the one state pattern — ContentUnavailableView with one bordered 重试.
+    /// k60-states F26: signed out / expired shows one 登录 (root sheet, else the 我的 tab) instead of a retry that can't load.
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(issue.key, systemImage: "exclamationmark.circle")
-            if let retry { Button("topic.retry", action: retry).buttonStyle(.bordered).frame(minHeight: 44) }
-        }.accessibilityIdentifier("topic.error")
+        ContentUnavailableView {
+            Label(issue.key, systemImage: "exclamationmark.triangle")
+        } actions: {
+            if issue == .unauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("topic.signIn")
+            } else if let retry {
+                Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+            }
+        }
+        .accessibilityIdentifier("topic.error")
     }
 }
 
@@ -61,7 +73,10 @@ struct TopicTotalStops: View {
     var body: some View {
         LabeledContent("topic.totalStops") {
             if let count { Text(verbatim: String(count)).accessibilityIdentifier(identifier) }
-            else if let unknownMark { Text(verbatim: unknownMark).accessibilityIdentifier(identifier) }
+            // a11y-dt r3: VoiceOver says the unknown copy, not "dash".
+            else if let unknownMark {
+                Text(verbatim: unknownMark).accessibilityLabel(Text("topic.countUnknown")).accessibilityIdentifier(identifier)
+            }
             else { Text("topic.countUnknown").accessibilityIdentifier(identifier) }
         }
     }

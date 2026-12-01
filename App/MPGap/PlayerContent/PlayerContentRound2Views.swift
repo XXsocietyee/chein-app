@@ -64,7 +64,7 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
                 } footer: {
                     HStack {
                         Spacer()
-                        Text("\(content.count)/\(maxChars)")
+                        Text("\(content.count)/\(maxChars)").accessibilityLabel(Text("a11y.value.characters \(Int(content.count)) \(Int(maxChars))"))
                             .cyText(.meta, monospacedDigit: true)
                     }
                 }
@@ -123,7 +123,7 @@ public struct MerchantApplySuccessSummaryView: View {
                     Text(verbatim: line).foregroundStyle(.secondary)
                 }
             }
-        } actions: {
+        } actions: { CYStateActions {
             if let onViewProgress {
                 Button("merchantApply.success.viewProgress", action: onViewProgress)
                     .buttonStyle(.borderedProminent)
@@ -134,7 +134,7 @@ public struct MerchantApplySuccessSummaryView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("merchantApply.success.backHome")
             }
-        }
+        } }
     }
 }
 
@@ -199,10 +199,11 @@ public struct ActivityCancelledStateView: View {
 
     public var body: some View {
         ContentUnavailableView {
-            Label("activity.cancelled.title", systemImage: "calendar.badge.exclamationmark")
+            // MP scene-play-activity-detail/index.wxml:5-6: title 活动已取消, sub 退款进度见订单.
+            Label("activity.cta.cancelled", systemImage: "calendar.badge.exclamationmark")
         } description: {
-            Text("activity.cancelled.subtitle")
-        } actions: {
+            Text("activity.cancelled.stateSubtitle")
+        } actions: { CYStateActions {
             // R9-PC-C1-1: one CTA, as the MP cy-empty (scene-play-activity-detail/index.wxml:5-6):
             // 查看我的订单 with an own order, otherwise 返回活动列表.
             if canViewOwnOrders {
@@ -212,7 +213,7 @@ public struct ActivityCancelledStateView: View {
                 Button("activity.cancelled.backToList", action: onBack)
                     .buttonStyle(.borderedProminent)
             }
-        }
+        } }
     }
 }
 
@@ -275,6 +276,10 @@ private struct SocialArticleRemoteImage: View {
                 .frame(maxWidth: .infinity)
                 .aspectRatio(CYCachedAsyncImageRole.cover.aspectRatio, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                // R9-PC-D3-1: CMS images carry no alt text; VoiceOver names them as article images.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("social.article.image"))
+                .accessibilityAddTraits(.isImage)
             }
         }
         .task(id: url) {
@@ -308,7 +313,7 @@ public struct IMComposerPlusMenuButton: View {
             }
         } label: {
             Image(systemName: "plus.circle")
-                .accessibilityLabel(Text(verbatim: "更多"))
+                .accessibilityLabel(Text("更多"))
                 .cyText(.sectionTitle)
                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }

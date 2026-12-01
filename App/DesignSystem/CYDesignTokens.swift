@@ -201,6 +201,10 @@ public enum CYColor {
     public static let rareFg = resolved { $0.rareFg }
     public static let rareSoft = resolved { $0.rareSoft }
 
+    /// Rating stars and the "starred" mark (reviews, place rating, starred friend): one hue on every page (ADA audit
+    /// §3 accent colours). System orange keeps contrast on light grouped backgrounds, where yellow does not.
+    public static let ratingStar = Color.orange
+
     /// Medal podium tiers (`--cy-color-medal-*`).
     public static let medalGold = resolved { $0.medalGold }
     public static let medalSilver = resolved { $0.medalSilver }
@@ -233,7 +237,7 @@ public enum CYColor {
 enum CYTextStyle: String, CaseIterable {
     case display, pageTitle, sheetTitle, sectionTitle, cardTitle, button
     case body, bodyMedium, bodyCompact, label, meta, caption, micro
-    case numericBody, dataXL, data2XL
+    case numericBody, numericTitle, dataXL, data2XL
 }
 
 /// One row of the scale.
@@ -334,6 +338,8 @@ extension CYTextStyle {
         case .micro: return CYTypeSpec(.caption, .medium)
         // Inline numbers: price, points, counts in rows (rounded dropped so it matches row text).
         case .numericBody: return CYTypeSpec(.body, .semibold, monospacedDigit: true)
+        // Card stat / price one step below the hero number (offer price, points in a card, runner stat).
+        case .numericTitle: return CYTypeSpec(.title3, .semibold, monospacedDigit: true)
         // Stat hero number (wallet, leaderboard).
         case .dataXL: return CYTypeSpec(.largeTitle, .bold, design: .rounded, monospacedDigit: true)
         // Balance / settlement total: the ONLY fixed size (42), scaled with `.largeTitle` by `.cyText(_:)`.
@@ -564,6 +570,8 @@ public enum CYRadius {
     public static let hero: CGFloat = Theme.Radius.hero
     /// `8pt` thumbnails inside a card (concentric: card radius minus the inset; native restyle r1).
     public static let inner: CGFloat = Theme.Radius.sm
+    /// `18pt` Messages-style bubbles: chat / comment bubbles, in-chat cards, the message composer field.
+    public static let bubble: CGFloat = 18
     /// `24pt` bottom sheets & modal dialogs.
     public static let sheet: CGFloat = 24
     /// Full capsule pills & primary CTAs (`Theme.Radius.pill`, `--cy-radius-pill`; prefer `Capsule()`).

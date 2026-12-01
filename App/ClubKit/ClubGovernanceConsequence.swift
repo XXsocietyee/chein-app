@@ -27,18 +27,34 @@ enum ClubGovernanceConsequence: Equatable {
         }
     }
 
+    /// Two lines for transfer / end topic; mp-club r3 pass 8 (MP utils/danger-actions.js `club.dissolve`): 解散 lists the
+    /// MP's three consequences in order (members removed, events taken down without automatic refunds, cannot be undone).
+    private func defaultConsequences(_ text: (String) -> String) -> [CYConfirmConsequence] {
+        var lines = [
+            CYConfirmConsequence(systemImage: symbols.0, text: text("line1")),
+            CYConfirmConsequence(systemImage: symbols.1, text: text("line2")),
+        ]
+        if self == .dissolve {
+            lines.append(CYConfirmConsequence(systemImage: "exclamationmark.triangle", text: text("line3")))
+        }
+        return lines
+    }
+
     private var symbols: (String, String) {
         switch self {
         case .ban: return ("clock.badge.xmark", "bell.slash")
         case .transferOwner: return ("crown", "person.crop.circle.badge.minus")
         case .revokeRole: return ("shield.slash", "person.2")
-        case .dissolve: return ("trash", "person.3.sequence")
-        case .endTopic: return ("calendar.badge.minus", "arrow.uturn.backward.circle")
+        case .dissolve: return ("person.2.slash", "calendar.badge.minus")
+        // mp-club r3 (MP cy/club-topic-end-confirm): 停止售卖并退票, then the lighter alternative 下架就够了; confirm 结束并退款.
+        case .endTopic: return ("arrow.uturn.backward.circle", "eye.slash")
         }
     }
 
-    /// `name`: the member (ban) or the role (revoke) the MP names in its title; nil keeps the generic title.
-    func sheet(locale: Locale, name: String? = nil, onConfirm: @escaping () -> Void) -> ClubConsequenceSheet {
+    /// `name`: the member (ban) or the role (revoke) the MP names in its title, or the topic (结束主题) it names
+    /// above the body; nil keeps the generic sheet.
+    /// `alternative`: mp-club r3 pass 17 (MP utils/danger-actions.js `club.dissolve.alt`): the lighter 改为转让主理人 for 解散.
+    func sheet(locale: Locale, name: String? = nil, alternative: (() -> Void)? = nil, onConfirm: @escaping () -> Void) -> ClubConsequenceSheet {
         let named = name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmptyForConsequence
         let text: (String) -> String = { OpsR3Text.string("r3club.consequence.\(key).\($0)", locale: locale) }
         switch self {
@@ -67,13 +83,18 @@ enum ClubGovernanceConsequence: Equatable {
                 confirmTitle: mp("confirm"),
                 onConfirm: onConfirm)
         default:
+            // mp-club r3 pass 8 (MP club-topic-end-confirm, CU-C-154): the title stays 结束主题; the topic name is the
+            // first line above the consequences, not part of the title. Only 结束主题 passes a name here.
+            // mp-club r3 pass 10 (MP danger-actions `club.dissolve`): 解散「name」？ when the edit page passed the name.
+            let dissolveTitle = self == .dissolve ? named.map { appLocalized("club.gov.consequence.dissolve.titleNamed \($0)", locale: locale) } : nil
             return ClubConsequenceSheet(
-                title: text("title"),
-                consequences: [
-                    CYConfirmConsequence(systemImage: symbols.0, text: text("line1")),
-                    CYConfirmConsequence(systemImage: symbols.1, text: text("line2")),
-                ],
+                title: dissolveTitle ?? text("title"),
+                objectName: self == .endTopic ? named : nil,
+                consequences: defaultConsequences(text),
                 confirmTitle: text("confirm"),
+                alternativeTitle: self == .dissolve && alternative != nil ? appLocalized("改为转让主理人", locale: locale) : nil,
+                alternativeHint: self == .dissolve && alternative != nil ? appLocalized("club.ops.dissolve.transferHint", locale: locale) : nil,
+                onAlternative: self == .dissolve ? alternative : nil,
                 onConfirm: onConfirm)
         }
     }

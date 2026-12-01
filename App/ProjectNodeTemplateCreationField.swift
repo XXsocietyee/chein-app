@@ -26,16 +26,25 @@ extension EnvironmentValues {
     let model: ProjectEditModel
     let selector: ProjectStoryTemplatePresentation
     let chapterID: String, nodeID: String
+    /// parity/g1-template: true creates a story game inserted into the chapter (MP opening-chapter 玩法) instead of
+    /// binding a template to an existing node.
+    let insertsStoryGame: Bool
     @Published private(set) var opening: Opening?
     @Published private(set) var returned: TemplateAuthoringSavedDraft?
     @Published private(set) var unavailable = false
     init(model: ProjectEditModel, chapterID: String, nodeID: String) {
-        self.model = model; self.chapterID = chapterID; self.nodeID = nodeID; selector = .init(editor: model)
+        self.model = model; self.chapterID = chapterID; self.nodeID = nodeID; insertsStoryGame = false; selector = .init(editor: model)
     }
-    var available: Bool { opening == nil && selector.captureNode(chapterID: chapterID, nodeID: nodeID) != nil }
+    init(model: ProjectEditModel, storyGameChapterID chapterID: String) {
+        self.model = model; self.chapterID = chapterID; nodeID = ""; insertsStoryGame = true; selector = .init(editor: model)
+    }
+    private func captureTarget() -> ProjectStoryTemplatePresentation.Opening? {
+        insertsStoryGame ? selector.capture(chapterID: chapterID, before: nil) : selector.captureNode(chapterID: chapterID, nodeID: nodeID)
+    }
+    var available: Bool { opening == nil && captureTarget() != nil }
     /// Called only by the user's explicit Create action. Never automatically clears a pending mutation.
     func open(_ make: (@MainActor () -> ProjectNodeTemplateCreationLaunch?)?) {
-        guard available, let node = selector.captureNode(chapterID: chapterID, nodeID: nodeID), let launch = make?() else { unavailable = true; return }
+        guard available, let node = captureTarget(), let launch = make?() else { unavailable = true; return }
         launch.coordinator.open()
         guard selector.isCurrent(node), let session = launch.coordinator.session, session.accountID == node.lease.session.accountID,
               session.ownerKey.utf8.elementsEqual(node.lease.session.ownerKey.utf8), session.epoch == node.lease.session.epoch else { unavailable = true; return }
@@ -55,7 +64,9 @@ extension EnvironmentValues {
         saved.identity == original.authorIdentity && saved.ownerKey.utf8.elementsEqual(original.authorSession.ownerKey.utf8)
     }
     @discardableResult func accept(_ saved: TemplateAuthoringSavedDraft, original: Opening) -> Task<Void, Never>? {
-        guard canReturn(saved, original: original), let task = selector.openCreatedNode(original.node, id: saved.memberTemplateID) else { return nil }
+        guard canReturn(saved, original: original), let task = insertsStoryGame
+                ? selector.openCreatedStoryGame(original.node, id: saved.memberTemplateID)
+                : selector.openCreatedNode(original.node, id: saved.memberTemplateID) else { return nil }
         returned = saved; return task
     }
     private func authorizes(_ saved: TemplateAuthoringSavedDraft, original: Opening) -> Bool {
@@ -72,7 +83,8 @@ extension EnvironmentValues {
     }
     func retryRead(_ original: Opening) {
         guard isCurrent(original), let returned, selector.review == nil else { return }
-        _ = selector.refreshCreatedNode(original.node, id: returned.memberTemplateID)
+        if insertsStoryGame { _ = selector.refreshCreatedStoryGame(original.node, id: returned.memberTemplateID) }
+        else { _ = selector.refreshCreatedNode(original.node, id: returned.memberTemplateID) }
     }
     func close(_ original: Opening) {
         guard opening?.id == original.id else { return }
@@ -90,6 +102,10 @@ extension EnvironmentValues {
     @Environment(\.projectNodeTemplateCreationFactory) private var factory
     init(model: ProjectEditModel, chapterID: String, nodeID: String) {
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, chapterID: chapterID, nodeID: nodeID))
+    }
+    /// Opening-chapter story game: create a play template and insert it as a story game (no location).
+    init(model: ProjectEditModel, storyGameChapterID chapterID: String) {
+        self.model = model; _controller = StateObject(wrappedValue: .init(model: model, storyGameChapterID: chapterID))
     }
     var body: some View {
         let original = controller.opening
@@ -116,7 +132,6 @@ extension EnvironmentValues {
                     NavigationStack {
                         Form {
                             Text("projectNodeCreate.returnScope", tableName: "ProjectNodeTemplateCreation")
-                            Text(verbatim: "#" + String(returned.memberTemplateID.rawValue))
                             if let review = selector.review, review.source.row.id == returned.memberTemplateID {
                                 Text(verbatim: review.source.row.title)
                                 Button(action: { _ = controller.apply(review, original: original) },
@@ -145,5 +160,33 @@ extension EnvironmentValues {
         }
         .onChange(of: selector.opening?.id) { _, current in if controller.returned != nil && current == nil { controller.close(original) } }
         .onDisappear { controller.close(original) }
+    }
+}
+
+/// parity/g1-template (MP fabu index.js:1710 `insertStoryGameAt` → 「选择或创建玩法模板」): the opening chapter's 玩法 can
+/// create a new play template and insert it as a story game. The add bar flips `request`; this host owns the same
+/// authoring → read-back → apply sheet the node creation field uses.
+@MainActor struct ProjectStoryGameCreationHost: View {
+    @ObservedObject private var model: ProjectEditModel
+    @Binding var request: Bool
+    @StateObject private var controller: ProjectNodeTemplateCreationController
+    @Environment(\.projectNodeTemplateCreationFactory) private var factory
+    init(model: ProjectEditModel, chapterID: String, request: Binding<Bool>) {
+        self.model = model; _request = request
+        _controller = StateObject(wrappedValue: .init(model: model, storyGameChapterID: chapterID))
+    }
+    /// False when this account or chapter cannot create here; the bar then offers selection only.
+    var canCreate: Bool { factory != nil && controller.available }
+    var body: some View {
+        let original = controller.opening
+        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+            .onChange(of: request) { _, asked in
+                guard asked else { return }
+                request = false
+                controller.open(factory)
+            }
+            .cySheet(item: controller.binding(original)) { original in Group { ProjectNodeTemplateCreationHost(controller: controller, selector: controller.selector, original: original) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
+            .onChange(of: model.editorIncarnation) { _, _ in if let original { controller.close(original) } }
+            .onDisappear { if let original { controller.close(original) } }
     }
 }

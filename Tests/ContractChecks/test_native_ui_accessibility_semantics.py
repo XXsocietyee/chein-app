@@ -101,7 +101,10 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
         # disabled, and the container keeps its own id (native r2 ContentUnavailableView).
         self.assertRegex(view, r'ContentUnavailableView \{\s*Label \{ Text\("verificationCode\.ticket\.title"\)\.accessibilityIdentifier\("orderLifecycle\.pass\.preview"\) \}'
                                r' icon: \{ Image\(systemName: "ticket"\) \}\s*\} description: \{\s*Text\("verificationCode\.phase\.disabled"\)\s*\}'
+                               r' actions: \{[\s\S]*?\}\s*\}'
                                r'\s*\.accessibilityIdentifier\("verificationCode\.disabled"\)')
+        # k60-states #827: the pushed disabled state offers 返回 / Back (F11), never a dead end.
+        self.assertIn('accessibilityIdentifier("verificationCode.disabled.back")', view)
 
     def test_shelf_account_event_is_delivered_inside_active_review(self):
         fixture = source('App/TemplateAuthoringFixtureSupport.swift')
@@ -169,7 +172,9 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
 
     def test_object_menu_keeps_native_action_and_asserts_category_translation(self):
         view = source('App/ObjectCardViews.swift')
-        self.assertIn('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)', view)
+        # OCARDS-3b (r10, MP subpackageP3/object-cards/index/index.wxml:14-16): the category Menu is a toolbar item.
+        self.assertIn('ToolbarItem(placement: .topBarTrailing)', view)
+        self.assertIn('.accessibilityIdentifier("objects.filter")', view)
         self.assertIn('await model.load(category: category, reader: reader)', view)
         tests = source('Tests/AppUITests/ObjectCardFlowTests.swift')
         self.assertIn('app.descendants(matching: .any)["objects.filter"].firstMatch', tests)

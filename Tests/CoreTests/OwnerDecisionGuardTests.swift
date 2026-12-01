@@ -130,6 +130,23 @@ final class OwnerDecisionGuardTests: XCTestCase {
         let governance = try source("App/ClubGovernanceViews.swift")
         XCTAssertTrue(governance.contains("ClubPayoutReceiverLink(clubID: clubID)"))
         XCTAssertFalse(governance.contains("ClubPayoutReceiverEntry"))
+        // G4-wp10: the hand-off sends nothing. The native bind button needs a WeChat code and the payout area;
+        // unbind stays behind the payout area. Owner 2026-12-01 (v1 without IAP, f3c8ef282, docs/parity-g9/noiap.md
+        // row 37): with payouts off there is no mini-program hand-off either, so it now sits behind the payout area too.
+        let receiver = try source("App/ClubPayoutReceiverView.swift")
+        let handoffLine = "if PayoutReceiverBridge.payoutOpen(session), status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {"
+        let handoff = try XCTUnwrap(receiver.range(of: handoffLine))
+        let gated = try XCTUnwrap(receiver.range(of: "if PayoutReceiverBridge.payoutOpen(session) { Section {"))
+        XCTAssertLessThan(handoff.lowerBound, gated.lowerBound)
+        let handoffBody = String(receiver[handoff.upperBound..<gated.lowerBound])
+        XCTAssertTrue(handoffBody.contains("payoutReceiver.bind.mpOnly"))
+        XCTAssertTrue(handoffBody.contains("OwnerDecisionReceiverCopy.miniProgramPath"))
+        XCTAssertFalse(handoffBody.contains("Task {"), "the hand-off must not start a request")
+        let gatedBody = String(receiver[gated.upperBound...])
+        XCTAssertTrue(gatedBody.contains("if let key = status.bindKey, PayoutReceiverBridge.weChatCode != nil {"))
+        XCTAssertTrue(gatedBody.contains("payoutReceiver.unbind"))
+        let catalog = try source("Resources/Localizable.xcstrings")
+        XCTAssertTrue(catalog.contains("\"value\": \"" + OwnerDecisionReceiverCopy.bindHandoff + "\""))
     }
 
     func testOWND05bMerchantAccountIsReadOnlyBehindFinanceRead() throws {
@@ -182,7 +199,7 @@ final class OwnerDecisionGuardTests: XCTestCase {
                                                    payoutOpen: true, merchantWritesOpen: true)
         let awaited4 = await testClient.saveAccount()
         XCTAssertEqual(awaited4, .notSent)
-        XCTAssertTrue(transport.requests.isEmpty)
+        XCTAssertEqual(transport.requests.count, 1) // still only the unbind above: the save sent nothing
         XCTAssertFalse(lease.contains("api/merchant/payout-account/save"))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/merchant/payout-account/save"))
         for path in ChinaReviewedRouteCapability.ownerDecisionGuardGrant {
@@ -243,6 +260,24 @@ final class OwnerDecisionGuardTests: XCTestCase {
         let seed = try draft.professionalSeed()
         XCTAssertEqual(seed.preserved["aiTraceId"], .string("trace-1"))
         XCTAssertTrue(seed.description.contains("[AI 辅助生成]"))
+        // G4-wp10 (`mp:pages/club/utils/aiPlanToDraft.js:36`): AI output without a traceId keeps the mark through
+        // the sentinel, and the sentinel is never saved or exposed as a trace id.
+        XCTAssertEqual(OwnerDecisionAILabel.draftTraceID(nil, hasAIContent: true), OwnerDecisionAILabel.sentinelTraceID)
+        XCTAssertEqual(OwnerDecisionAILabel.draftTraceID("  ", hasAIContent: true), OwnerDecisionAILabel.sentinelTraceID)
+        XCTAssertNil(OwnerDecisionAILabel.draftTraceID(nil, hasAIContent: false))
+        XCTAssertEqual(OwnerDecisionAILabel.draftTraceID("trace-1", hasAIContent: true), "trace-1")
+        XCTAssertNil(OwnerDecisionAILabel.persistedTraceID(OwnerDecisionAILabel.sentinelTraceID))
+        let untraced = try PublishingAIThemeDraft(.object(["draft": .object([
+            "title": .string("Synthetic route"), "storyline": .string("Story"),
+            "nodes": .array([.object(["merchantName": .string("Stop"), "task": .string("Observe")])])
+        ])]), product: .city)
+        XCTAssertNil(untraced.traceID)
+        XCTAssertEqual(untraced.draft.aiTraceID, OwnerDecisionAILabel.sentinelTraceID)
+        var untracedDraft = untraced.draft
+        untracedDraft.nodes[0].confirmedPlace = try .init(id: "local", name: "Stop", address: "Street", latitude: 31, longitude: 121)
+        let untracedSeed = try untracedDraft.professionalSeed()
+        XCTAssertTrue(untracedSeed.description.hasSuffix("  [AI 辅助生成]"))
+        XCTAssertNil(untracedSeed.preserved["aiTraceId"])
         let story = try source("App/ClubGovernanceViews.swift")
         XCTAssertTrue(story.contains("ai_simple"))
         XCTAssertTrue(story.contains("club.story.aigc"))

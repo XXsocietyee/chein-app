@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This unpublishes the occurrence, processes refunds and ends the waitlist. Parts already checked in are not refunded."
+            "value": "This unpublishes the occurrence, processes refunds and ends the waitlist. Parts already checked in aren't refunded."
           }
         },
         "zh-Hans": {
@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This occurrence is cancelled"
+            "value": "This occurrence is canceled"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld orders refunded"
+            "value": "Refunded orders: %lld"
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date list (including past and cancelled occurrences)"
+            "value": "Date list (including past and canceled occurrences)"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refund status awaiting readback"
+            "value": "Checking refund status…"
           }
         },
         "zh-Hans": {
@@ -822,7 +822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The refund window is counted as “24 hours before the meeting time”."
+            "value": "The refund window is counted as “24 hours before the meeting time.”"
           }
         },
         "zh-Hans": {
@@ -918,7 +918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This occurrence’s roster · %lld people"
+            "value": "This occurrence’s roster · %lld"
           }
         },
         "zh-Hans": {
@@ -1121,34 +1121,34 @@
         }
       }
     },
-    "clubOpsEvent.series.seriesID %lld": {
+    "clubOpsEvent.series.seriesID %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Series #%lld"
+            "value": "Series #%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系列 #%lld"
+            "value": "系列 #%@"
           }
         }
       }
     },
-    "clubOpsEvent.series.topicID %lld": {
+    "clubOpsEvent.series.topicID %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic #%lld"
+            "value": "Topic #%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 #%lld"
+            "value": "主题 #%@"
           }
         }
       }
@@ -1238,13 +1238,272 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ends waiting list promotions and processes eligible refunds; checked-in items are not refunded."
+            "value": "Ends waiting list promotions and processes eligible refunds; checked-in items aren't refunded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "终止候补队列并处理退款；已核销的部分不退。"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.recurrence.topic": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择主题"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.series.allDates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date list (including past and canceled occurrences)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期清单（含已过去与已取消的场次）"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.series.editFuture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit future occurrences"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑未来场次"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.series.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the series list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系列列表加载失败"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.recurrence.noTopic": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No topics to schedule yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无可开场的主题"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.unnamed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.dateUnknown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates TBD"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期未定"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.own": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自有"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.partner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.price %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket ¥%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票价 ¥%@"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.free": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.topic.meetingPoint %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting point: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集合点 %@"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.WAITING": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the waitlist"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候补排队中"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.OFFERED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot offered, awaiting payment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名额已发放，待支付"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.CLAIMED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registration order created"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已生成报名订单"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waitlisted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候补中"
           }
         }
       }

@@ -50,6 +50,8 @@ import SwiftUI
 private struct ClubActivityCard: View {
     let row: ClubActivityRow
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         // CLB-detail-39 (MP detail wxml:166-212, `.ev-*`): the cover (130 pt), then the status and details as plain
         // system text. The list row is the card.
@@ -63,21 +65,42 @@ private struct ClubActivityCard: View {
                 }
             }
             .frame(maxWidth: .infinity).frame(height: 130)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
             .accessibilityHidden(true)
             Label {
                 Text(LocalizedStringKey("club.activityList.status." + row.status.rawValue))
             } icon: {
                 Image(systemName: "circle.fill").imageScale(.small)
-                    .foregroundStyle(row.status == .live ? Color.green : (row.status == .ended ? Color.secondary : Color.blue))
+                    .foregroundStyle(row.status == .live ? CYColor.successText : (row.status == .ended ? Color.secondary : CYColor.infoText))
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("club.activityList.status.\(row.id)")
-            if let name = row.name { Text(verbatim: name).font(.headline) }
-            else { Text("club.calendar.untitled").font(.headline) }
+            // a11y-dt r3: VoiceOver reads the activity name first, then its status and facts (visual order unchanged).
+            Group {
+                if let name = row.name { Text(verbatim: name).font(.headline) }
+                else { Text("club.calendar.untitled").font(.headline) }
+            }
+            .accessibilitySortPriority(1)
             if let value = timeText { Text(verbatim: value) }
             else { Text("club.calendar.dateUnknown") }
+            if let start = soonStart {
+                // Design pass P2 / P1: inside the last hour the start time is a live 距开始 mm:ss (system timer text,
+                // same clock as the Live Activity), and reads 进行中 once it passes.
+                // a11y-dt r3: system orange text was ~2:1 on white → `CYColor.warningText` (≥ 4.5:1); the label and the
+                // timer stack at accessibility sizes instead of running off the row.
+                let startsLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: 4))
+                startsLayout {
+                    Text("comp.kit.startsIn")
+                    CYCountdown(until: start, style: nil, tint: nil, endedKey: "comp.kit.countdown.started")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(CYColor.warningText)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("club.activityList.startsIn.\(row.id)")
+            }
             if let address = row.address {
                 Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -98,19 +121,28 @@ private struct ClubActivityCard: View {
     @ViewBuilder private var stats: some View {
         if let count = row.signups { stat(count, title: "club.activityList.signups") }
         if let count = row.stations { stat(count, title: "club.activityList.stations") }
-        if let distance = row.mileageKM { stat(distance, title: "club.activityList.kilometers") }
+        if let distance = row.mileageKM { stat(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), title: LocaleDisplay.usesMiles(locale) ? "club.activityList.miles" : "club.activityList.kilometers") }
     }
     private func stat(_ value: Double, title: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value, format: .number).font(.headline)
+            // Design pass P2: counts roll when a refresh changes them.
+            Text(value, format: .number).font(.headline).monospacedDigit()
+                .contentTransition(.numericText(value: value))
+                .animation(reduceMotion ? nil : .snappy, value: value)
             Text(title).font(.footnote).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
     }
+    /// The start date when a recruiting activity starts within the hour (date-only starts never count down).
+    private var soonStart: Date? {
+        guard row.status == .recruiting, !row.dateOnly, let start = row.start else { return nil }
+        let left = start.timeIntervalSinceNow
+        return left > 0 && left <= 3600 ? start : nil
+    }
     private var timeText: String? {
-        guard let date = row.start else { return row.sourceStart.map { String($0.prefix(16)).replacingOccurrences(of: "T", with: " ") } }
+        guard let date = row.start else { return row.sourceStart.map { LocaleDisplay.civil(String($0.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: locale) } }
         let formatter = DateFormatter(); formatter.locale = locale
         formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
-        formatter.setLocalizedDateFormatFromTemplate(row.dateOnly ? "EEE MMMd" : "EEE MMMd HHmm")
+        formatter.setLocalizedDateFormatFromTemplate(row.dateOnly ? "EEE MMMd" : "EEE MMMd jmm")
         return formatter.string(from: date)
     }
 }

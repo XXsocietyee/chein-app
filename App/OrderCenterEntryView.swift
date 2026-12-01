@@ -46,50 +46,120 @@ import QuestifyCore
     /// A deep link fills this and loads at once, as the mini-program page does.
     var initialOutTradeNo: String = ""
     @Environment(\.mpParity) private var parity
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var number = ""
 
+    /// MP `order-center-entry` is a deep-link page: it has no number field. The field only shows
+    /// when the page is opened from 设置 without a number (native lookup entry).
+    private var isDeepLink: Bool { !initialOutTradeNo.isEmpty }
+
     var body: some View {
+        Group {
+            // MP wxml:2 `cy-scene-member-order-detail wx:if="{{id}}"`: a registration order shows its detail in place.
+            if isDeepLink, case .ready(let summary) = model.phase, summary.kind == .registration, let detail = parity.orderDetail {
+                detail(summary.id)
+            } else {
+                form
+            }
+        }
+        .cyDomainScreen(.player)
+        .task {
+            guard !initialOutTradeNo.isEmpty, number.isEmpty else { return }
+            number = initialOutTradeNo
+            await model.load(initialOutTradeNo)
+        }
+    }
+
+    /// mp-states r3: MP order-center-entry `onEntryAction` — 登录后查看订单 offers 登录, 链接已失效 / 当前身份不能查看此订单
+    /// offer 返回, every other failure offers 重试.
+    @ViewBuilder private func failureAction(_ key: String) -> some View {
+        if key == "orderCenter.issue.signIn" {
+            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("orderCenter.signIn")
+            }
+        } else if key == "orderCenter.issue.forbidden" || key == "orderCenter.issue.link" {
+            Button("common.back") { dismiss() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("orderCenter.back")
+        } else {
+            Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private var form: some View {
         Form {
-            Section {
-                TextField(text: $number) { Text("orderCenter.number", tableName: "CreatorEditorUI") }
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .accessibilityIdentifier("orderCenter.number")
-                Button { Task { await model.load(number) } } label: { Text("orderCenter.lookup", tableName: "CreatorEditorUI") }
-                    .disabled(!OrderCenterDetailService.validOutTradeNo(number.trimmingCharacters(in: .whitespacesAndNewlines)))
-                    .accessibilityIdentifier("orderCenter.lookup")
+            if !isDeepLink {
+                Section {
+                    TextField(text: $number) { Text("orderCenter.number", tableName: "CreatorEditorUI") }
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { lookUp() }
+                        .accessibilityIdentifier("orderCenter.number")
+                    Button { lookUp() } label: { Text("orderCenter.lookup", tableName: "CreatorEditorUI") }
+                        .disabled(!canLookUp)
+                        .accessibilityIdentifier("orderCenter.lookup")
+                }
             }
             switch model.phase {
             case .idle: EmptyView()
-            case .loading: Section { ProgressView().frame(maxWidth: .infinity) }
+            case .loading:
+                // MP `cy-empty kind="loading"` 加载中.
+                Section { CYSkeleton(variant: .row, label: "cy.state.loading") }
+                    .listRowBackground(Color.clear)
             case .failed(let key):
+                // MP `cy-empty` title + one action (重试).
                 Section {
-                    Text(LocalizedStringKey(key), tableName: "CreatorEditorUI")
-                    Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
-                }.accessibilityIdentifier("orderCenter.issue")
+                    ContentUnavailableView {
+                        Label { Text(LocalizedStringKey(key), tableName: "CreatorEditorUI") } icon: {
+                            Image(systemName: "doc.text.magnifyingglass").accessibilityHidden(true)
+                        }
+                    } actions: { CYStateActions { failureAction(key) } }
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("orderCenter.issue")
             case .ready(let summary):
                 if summary.kind == .registration, let detail = parity.orderDetail {
                     Section { NavigationLink { detail(summary.id) } label: { Text("orderCenter.openRegistration", tableName: "CreatorEditorUI") } }
                 } else {
+                    // MP order-center-entry card order: title → status → 金额 → 订单号 → 创建时间.
                     Section {
                         LabeledContent { Text(verbatim: summary.title) } label: { Text("orderCenter.title", tableName: "CreatorEditorUI") }
-                        LabeledContent { Text(verbatim: summary.orderNo) } label: { Text("orderCenter.orderNo", tableName: "CreatorEditorUI") }
                         LabeledContent { Text(verbatim: summary.statusText) } label: { Text("orderCenter.status", tableName: "CreatorEditorUI") }
-                        LabeledContent { Text(verbatim: summary.amountText).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
+                        // MP order-center-entry wxml:9 `money.amount(summary.amountText)`: the amount carries ¥.
+                        LabeledContent { Text(verbatim: MemberBalanceDisplay.text(summary.amountText, locale: locale)).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
+                        // MP wxml:10 `user-select`: the order number can be copied.
+                        LabeledContent { Text(verbatim: summary.orderNo).textSelection(.enabled) } label: { Text("orderCenter.orderNo", tableName: "CreatorEditorUI") }
                         if let created = summary.createdAtText {
-                            LabeledContent { Text(verbatim: created) } label: { Text("orderCenter.created", tableName: "CreatorEditorUI") }
+                            LabeledContent { Text(verbatim: LocaleDisplay.civil(created, locale: locale)) } label: { Text("orderCenter.created", tableName: "CreatorEditorUI") }
                         }
                     }.accessibilityIdentifier("orderCenter.summary")
+                    // MP `entry-button open-type="contact"` 联系客服 under the summary card.
+                    Section {
+                        NavigationLink { ParticipationSupportView() } label: {
+                            Label("participationSupport.title", systemImage: "message")
+                        }.accessibilityIdentifier("orderCenter.support")
+                    }
                 }
             }
         }
         .listStyle(.insetGrouped)
         .cyPushedChrome(domain: .player)
         .navigationTitle(Text("orderCenter.navigation", tableName: "CreatorEditorUI")).navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard !initialOutTradeNo.isEmpty, number.isEmpty else { return }
-            number = initialOutTradeNo
-            await model.load(initialOutTradeNo)
-        }
-        .cyDomainScreen(.player)
+    }
+
+    private var canLookUp: Bool {
+        OrderCenterDetailService.validOutTradeNo(number.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func lookUp() {
+        guard canLookUp else { return }
+        Task { await model.load(number) }
     }
 }

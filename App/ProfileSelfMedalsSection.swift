@@ -5,7 +5,11 @@ import SwiftUI
     let accountReader: any SocialAccountReading
     let profileReader: any ProfileReading
     var isCurrent: @MainActor () -> Bool = { true }
+    /// 11-28 continue 56 (P30, MP pull-down only): the host's pull to refresh bumps this; there is no refresh row.
+    var refreshTrigger: Int = 0
     @State private var model = ProfileSelfMedalsController()
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var context: ProfileSelfMedalsContext? {
         .capture(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent())
     }
@@ -13,33 +17,45 @@ import SwiftUI
         Group {
             if let context {
                 Section("profile.selfMedals.title") {
-                    if model.context != context { ProgressView("social.loading") }
-                    else {
-                        if model.isLoading { ProgressView("social.loading") }
-                        if let issue = model.issue {
-                            Text(LocalizedStringKey(issue == .signIn ? "social.signIn" : "profile.selfMedals.failed"))
-                                .accessibilityIdentifier("profile.selfMedals.issue")
-                            if model.medals != nil { Text("profile.selfMedals.retained").cyText(.meta) }
-                            Button("action.retry") { Task { await load() } }.disabled(model.isLoading)
-                                .accessibilityIdentifier("profile.selfMedals.retry")
+                    if model.context != context {
+                        CYSkeleton(variant: .row, label: "social.loading")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        if model.isLoading {
+                            if model.medals == nil && model.issue == nil {
+                                CYSkeleton(variant: .row, label: "social.loading")
+                                    .listRowBackground(Color.clear)
+                            } else {
+                                ProgressView("social.loading")
+                            }
                         }
+                        if let issue = model.issue { issueRows(signedOut: issue == .signIn) }
                         if let medals = model.medals {
-                            LabeledContent("profile.selfMedals.loadedCount", value: String(medals.count))
-                            if medals.isEmpty { Text("profile.selfMedals.empty").accessibilityIdentifier("profile.selfMedals.empty") }
+                            // Design pass me (P1): the medal count is the one number here: label small above,
+                            // value large and monospaced; it rolls when a refresh brings a new medal.
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("profile.selfMedals.loadedCount").cyText(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: String(medals.count)) // the loaded rows, never an invented total
+                                    .cyText(.dataXL, monospacedDigit: true)
+                                    .contentTransition(.numericText(value: Double(medals.count)))
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("profile.selfMedals.loadedCount"))
+                            .accessibilityValue(Text(verbatim: String(medals.count)))
+                            .accessibilityIdentifier("profile.selfMedals.count")
+                            if medals.isEmpty { ContentUnavailableView("profile.selfMedals.empty", systemImage: "medal").accessibilityIdentifier("profile.selfMedals.empty") }
                             ForEach(Array(medals.enumerated()), id: \.offset) { index, medal in
                                 Label {
                                     if medal.medalName.isEmpty { Text("profile.badges.medals") }
                                     else { Text(verbatim: medal.medalName) }
                                 } icon: {
-                                    // HANDOFF-R1 MC-30: each medal shows its own art, not one shared glyph.
-                                    ClubBadgeArt(name: medal.medalName, seed: "\(index)-\(medal.medalName)", category: .achievement, size: 28)
+                                    // ds-consistency run 58 (ADA "one collection object"): the medal's own server art
+                                    // (MP `medalImg`), drawn by the same tile as the badge wall and the Me records row.
+                                    ObjectBadgeTileArtwork(url: medal.medalImage, locked: false)
+                                        .frame(width: 28, height: 28)
                                 }
                                 .accessibilityIdentifier("profile.selfMedals.row.\(index)")
                             }
-                        }
-                        if model.issue == nil {
-                            Button("profile.selfMedals.refresh") { Task { await load() } }.disabled(model.isLoading)
-                                .accessibilityIdentifier("profile.selfMedals.refresh")
                         }
                     }
                     NavigationLink {
@@ -52,6 +68,34 @@ import SwiftUI
         }
         .task(id: context) { await load() }
         .onDisappear { model.suspend() }
+        .onChange(of: refreshTrigger) { _, _ in
+            guard !model.isLoading else { return }
+            Task { await load() }
+        }
+    }
+    /// mp-states r3 (MP global require-login · 登录; cy-error · 重试): a guest gets 登录, never a retry that reads
+    /// the same signed-out answer again; a failed read keeps 重试. One row pattern: glyph label + one system button.
+    @ViewBuilder private func issueRows(signedOut: Bool) -> some View {
+        Label {
+            Text(LocalizedStringKey(signedOut ? "social.signIn" : "profile.selfMedals.failed"))
+                .accessibilityIdentifier("profile.selfMedals.issue")
+        } icon: {
+            Image(systemName: signedOut ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+        }
+        if model.medals != nil { Text("profile.selfMedals.retained").cyText(.meta) }
+        if signedOut {
+            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("profile.selfMedals.signIn")
+            }
+        } else {
+            Button("action.retry") { Task { await load() } }
+                .buttonStyle(.bordered)
+                .disabled(model.isLoading)
+                .accessibilityIdentifier("profile.selfMedals.retry")
+        }
     }
     private func load() async {
         await model.load(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent)
@@ -72,7 +116,11 @@ import SwiftUI
         Group {
             if scopedReader.identity == context.owner, scopedReader.isConfigured {
                 ObjectBadgeWallView(reader: scopedReader)
-            } else { Text("social.changed") }
+            } else {
+                // mp-states r3: a wall link opened after the account changed is a state, not a bare line.
+                ContentUnavailableView("social.changed", systemImage: "arrow.uturn.backward.circle")
+                    .accessibilityIdentifier("profile.selfMedals.wall.changed")
+            }
         }
     }
 }

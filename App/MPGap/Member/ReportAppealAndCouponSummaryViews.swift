@@ -47,7 +47,7 @@ public struct ReportAppealSheetView: View {
                             Text("reportAppeal.reasonPlaceholder")
                                 .cyText(.meta)
                             Spacer()
-                            Text("\(reason.count)/\(ReportAppealValidator.maxReasonLength)")
+                            Text("\(reason.count)/\(ReportAppealValidator.maxReasonLength)").accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(ReportAppealValidator.maxReasonLength))"))
                                 .cyText(.meta, monospacedDigit: true)
                         }
                     }
@@ -89,7 +89,7 @@ public struct ReportAppealSheetView: View {
                         }
                         Text("reportAppeal.okDetail")
                             .cyText(.body)
-                        Button("common.done", action: onClose)
+                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                             .buttonStyle(.cyPrimary)
                             .frame(maxWidth: .infinity)
                     }
@@ -101,7 +101,7 @@ public struct ReportAppealSheetView: View {
                         Button("reportAppeal.retry", action: onSubmit)
                             .buttonStyle(.cyPrimary)
                             .frame(maxWidth: .infinity)
-                        Button("common.done", action: onClose)
+                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                             .frame(maxWidth: .infinity)
                     }
 
@@ -201,7 +201,7 @@ public struct PlatformPassOrderCancelRefundSheetView: View {
                     } footer: {
                         HStack {
                             Spacer()
-                            Text("\(reason.count)/\(maxLength)")
+                            Text("\(reason.count)/\(maxLength)").accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(maxLength))"))
                                 .cyText(.meta, monospacedDigit: true)
                         }
                     }

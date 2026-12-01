@@ -115,7 +115,7 @@ struct ProjectChapterAtmosphereHostIdentity: Hashable {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(LocalizedStringKey("projectChapterAtmosphere.color." + preset.rawValue)))
                 .accessibilityValue(Text(LocalizedStringKey(selected == preset ? "projectChapterAtmosphere.selected" : "projectChapterAtmosphere.notSelected")))
-                .accessibilityAddTraits(selected == preset ? .isSelected : [])
+                .accessibilityAddTraits(selected == preset ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("projectChapterAtmosphere.choose." + preset.rawValue)
             }
             if let selected {
@@ -135,7 +135,7 @@ struct ProjectChapterAtmosphereHostIdentity: Hashable {
             }
             if controller.saveUnconfirmed {
                 Label("projectChapterAtmosphere.saveUnconfirmed", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("projectChapterAtmosphere.saveUnconfirmed")
             }
         } header: {

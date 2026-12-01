@@ -36,7 +36,7 @@
   },
   {
     "key": "merchant.access.pending",
-    "en": "Application under review",
+    "en": "Request under review",
     "zh-Hans": "申请审核中"
   },
   {
@@ -326,7 +326,7 @@
   },
   {
     "key": "merchant.role.marketing",
-    "en": "Operations",
+    "en": "Ops",
     "zh-Hans": "运营"
   },
   {
@@ -336,7 +336,7 @@
   },
   {
     "key": "merchant.signIn",
-    "en": "Sign in to view your merchant information",
+    "en": "Sign in to view your merchant info",
     "zh-Hans": "登录后查看商家信息"
   },
   {
@@ -391,7 +391,7 @@
   },
   {
     "key": "merchant.todo.scan",
-    "en": "Scans awaiting confirmation",
+    "en": "Scans awaiting check",
     "zh-Hans": "扫码待确认"
   },
   {

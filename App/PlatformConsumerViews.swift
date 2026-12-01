@@ -24,8 +24,11 @@ import SwiftUI
         .onAppear { model.select(source) }
         .onChange(of: source) { _, next in review = false; model.select(next) }
         .onChange(of: scenePhase) { _, next in if next != .active { review = false; model.suspend() } }
-        .onDisappear { review = false; model.dispose() }
+        // PLAY-r11-1: narration ducks the play music while it is audible (MP pages/play/index.js:4092-4098 `_duckBgm`).
+        .onChange(of: model.state) { _, next in PlayBackgroundMusic.shared.duck(duckSource, next == .playing) }
+        .onDisappear { review = false; model.dispose(); PlayBackgroundMusic.shared.duck(duckSource, false) }
     }
+    private var duckSource: String { "narration-" + String(UInt(bitPattern: ObjectIdentifier(model).hashValue)) }
 }
 @MainActor struct PlatformExternalMapButton: View {
     @Bindable var model: PlatformExternalMaps
@@ -38,14 +41,19 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 8) {
             CYPillButton("platform.map.open", style: .secondary) { review = true }.disabled(model.state == .gated || model.state == .opening)
                 .accessibilityIdentifier("platform.map.open")
-            Text(LocalizedStringKey("platform.map." + String(describing: model.state))).cyText(.meta)
-                .accessibilityIdentifier("platform.map.state")
+            // P1-21: the driver is live now; the resting state needs no caption, only results do.
+            if model.state != .idle {
+                Text(LocalizedStringKey("platform.map." + String(describing: model.state))).cyText(.meta)
+                    .accessibilityIdentifier("platform.map.state")
+            }
             if model.state == .launchFailed || model.state == .copyFailed || model.state == .noCoordinates {
                 CYPillButton("platform.map.copy", style: .tertiary) { model.copySelectedAddress() }.accessibilityIdentifier("platform.map.copy")
             }
         }
-        .confirmationDialog("platform.map.review", isPresented: $review, titleVisibility: .visible) {
-            Button("platform.map.open") { let selected = destination; Task { await model.openReviewedDestination(selected) } }
+        .confirmationDialog(PlatformMapApp.reviewTitle(model.apps), isPresented: $review, titleVisibility: .visible) {
+            ForEach(model.apps, id: \.self) { app in
+                Button(PlatformMapApp.label(app, among: model.apps)) { open(in: app) }
+            }
             Button("platform.cancel", role: .cancel) {}
         } message: { Text(verbatim: destination.copyText) }
         .onAppear { model.select(destination) }
@@ -53,6 +61,27 @@ import SwiftUI
         .onChange(of: scope) { _, _ in review = false; model.select(destination) }
         .onChange(of: scenePhase) { _, next in if next != .active { review = false; model.invalidate() } else { model.select(destination) } }
         .onDisappear { review = false; model.invalidate() }
+    }
+    private func open(in app: PlatformMapApp) {
+        let selected = destination
+        Task { await model.openReviewedDestination(selected, in: app) }
+    }
+}
+/// P1-21: one wording for the map-app choice everywhere the review dialog appears.
+extension PlatformMapApp {
+    var titleKey: LocalizedStringKey {
+        switch self {
+        case .apple: return "platform.map.app.apple"
+        case .amap: return "platform.map.app.amap"
+        case .baidu: return "platform.map.app.baidu"
+        }
+    }
+    /// Only Apple Maps installed keeps the old single "Open in Maps" button.
+    static func label(_ app: PlatformMapApp, among apps: [PlatformMapApp]) -> LocalizedStringKey {
+        apps.count > 1 ? app.titleKey : "platform.map.open"
+    }
+    static func reviewTitle(_ apps: [PlatformMapApp]) -> LocalizedStringKey {
+        apps.count > 1 ? "platform.map.choose" : "platform.map.review"
     }
 }
 

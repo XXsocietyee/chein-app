@@ -11,7 +11,7 @@ func playerFactOrDash(_ raw: String?) -> String {
 @MainActor struct MemberScoreAppealSettingsEntry: View {
     @ObservedObject var session: AppSession
     var body: some View {
-        Section {
+        SettingsEntrySection {
             NavigationLink { MemberScoreAppealListView(session: session) } label: {
                 // MP shezhi 我的申诉 = icon_privacy.
                 Label { memberScoreText("score.mine.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPrivacy) }
@@ -42,10 +42,17 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
         let rendered = readIntent()
         List {
             if let flow, flow.isCurrent {
-                if let reputation = flow.reputation, flow.loaded, flow.failure == nil {
+                // mp-mine r3: MP appeal-mine keeps 账号信誉 above every list state (loading, error, empty) with an arrow.
+                if let reputation = flow.reputation {
                     Button { showsReputation = true } label: {
-                        MemberScoreReputationRow(reputation: reputation)
+                        HStack {
+                            MemberScoreReputationRow(reputation: reputation)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("score.mine.reputation")
                 }
                 if flow.failure != nil {
@@ -64,7 +71,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     } label: {
                         memberScoreText("score.mine.title")
                     }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
                     .accessibilityIdentifier("score.mine.filter")
                     let shown = visibleRows(flow.rows)
                     if shown.isEmpty {
@@ -89,14 +96,14 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     }
                 }
             } else if session.account == nil {
-                // Signed out: 登录后查看申诉, primary 微信登录, through the existing sign-in.
+                // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
                 ContentUnavailableView {
                     Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
                 } actions: {
-                    Button { showsSignIn = true } label: { Text("auth.wechat.signIn") }
+                    Button { showsSignIn = true } label: { Text("mp.common.signIn") }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .accessibilityIdentifier("score.mine.signIn")
-                }
+                }.listRowBackground(Color.clear)
             } else {
                 failedState { start() }
             }
@@ -120,10 +127,9 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     }
 
     private var listSkeleton: some View {
-        ProgressView()
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("score.mine.loading", tableName: "MemberScoreAppealList"))
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .accessibilityIdentifier("score.mine.loading")
+            .listRowBackground(Color.clear)
     }
 
     private func emptyState(_ key: String) -> some View {
@@ -137,11 +143,11 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
             Label {
                 memberScoreText("score.mine.failed").accessibilityIdentifier("score.mine.status")
             } icon: { Image(systemName: "exclamationmark.triangle") }
-        } actions: {
+        } actions: { CYStateActions {
             Button(action: retry) { memberScoreText("score.mine.retry") }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("score.mine.retry")
-        }
+        } }
     }
 
     /// Same split as the mini program: open stays in 处理中, accepted and rejected are 已有结论.
@@ -207,7 +213,7 @@ private struct MemberScoreReputationRow: View {
     var body: some View {
         LabeledContent {
             memberScoreText(reputation == .normal ? "score.reputation.sheet.normal" : "score.reputation.sheet.restricted")
-                .foregroundStyle(reputation == .normal ? Color.green : Color.secondary)
+                .foregroundStyle(reputation == .normal ? CYColor.successText : Color.secondary)
         } label: {
             memberScoreText("score.reputation.sheet.title")
                 .foregroundStyle(.primary)
@@ -259,7 +265,14 @@ private struct MemberScoreAppealMineRow: View {
     }
 
     private var title: some View {
-        memberScoreText("score.kind.\(row.kind.rawValue)")
+        // MP wave2 dbbb159f (appeal-mine/view.js:33): an appeal with a node reads 计分申诉 · 第 N 个节点.
+        Group {
+            if row.kind == .appeal, let node = row.nodeID, node > 0 {
+                Text("score.kind.appeal.node \(node)", tableName: "MemberScoreAppealList")
+            } else {
+                memberScoreText("score.kind.\(row.kind.rawValue)")
+            }
+        }
             .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -386,19 +399,8 @@ struct MemberScoreChipChrome<Label: View>: View {
             label()
         }
         .font(.footnote)
-        .foregroundStyle(foreground)
+        .foregroundStyle(CYStatusChip.systemStyle(for: tone))
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
-    }
-
-    private var foreground: Color {
-        switch tone {
-        case .neutral: return .secondary
-        case .success: return .green
-        case .warning: return .orange
-        case .danger: return .red
-        case .info: return .blue
-        case .rare: return .indigo
-        }
     }
 }

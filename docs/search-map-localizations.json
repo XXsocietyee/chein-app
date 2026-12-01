@@ -25,7 +25,7 @@
   },
   "searchMap.loading": {
     "en": "Loading…",
-    "zh-Hans": "正在加载…"
+    "zh-Hans": "加载中…"
   },
   "searchMap.offline": {
     "en": "Example content",
@@ -84,12 +84,12 @@
     "zh-Hans": "去登录"
   },
   "searchMap.partialFailure": {
-    "en": "Some results couldn't be refreshed",
-    "zh-Hans": "部分结果未能更新"
+    "en": "Some searches didn't finish. Results may be incomplete.",
+    "zh-Hans": "部分搜索没有完成，结果可能不全"
   },
   "searchMap.allFailed": {
-    "en": "Couldn't load search results",
-    "zh-Hans": "搜索结果加载失败"
+    "en": "Search is unavailable right now. Try again.",
+    "zh-Hans": "搜索服务暂不可用，请重试"
   },
   "searchMap.retry": {
     "en": "Retry",
@@ -116,7 +116,7 @@
     "zh-Hans": "请重新登录后继续"
   },
   "searchMap.failed": {
-    "en": "Results could not be loaded",
+    "en": "Results couldn't be loaded",
     "zh-Hans": "结果未能加载"
   },
   "searchMap.invalidInput": {
@@ -128,20 +128,20 @@
     "zh-Hans": "取消"
   },
   "searchMap.apply": {
-    "en": "Apply",
-    "zh-Hans": "应用"
+    "en": "Search",
+    "zh-Hans": "搜索"
   },
   "searchMap.dates": {
     "en": "Dates",
     "zh-Hans": "日期"
   },
   "searchMap.startDate": {
-    "en": "Start date (YYYY-MM-DD)",
-    "zh-Hans": "开始日期（YYYY-MM-DD）"
+    "en": "Start date",
+    "zh-Hans": "开始日期"
   },
   "searchMap.endDate": {
-    "en": "End date (YYYY-MM-DD)",
-    "zh-Hans": "结束日期（YYYY-MM-DD）"
+    "en": "End date",
+    "zh-Hans": "结束日期"
   },
   "searchMap.dateFormat": {
     "en": "Use YYYY-MM-DD. Leave a field empty for no limit.",
@@ -252,7 +252,7 @@
     "zh-Hans": "未提供位置"
   },
   "searchMap.routeNodeDomain": {
-    "en": "This is a route stop. Its node ID is not a city POI ID.",
+    "en": "This is a route stop, not a city place.",
     "zh-Hans": "这是路线站点，其节点编号不等于城市地点编号"
   },
   "searchMap.nodeDetail": {
@@ -340,8 +340,8 @@
     "zh-Hans": "直线预览"
   },
   "searchMap.roadRoute": {
-    "en": "Provided road-route preview",
-    "zh-Hans": "已提供的道路路线预览"
+    "en": "Route details",
+    "zh-Hans": "路线详情"
   },
   "searchMap.eta": {
     "en": "Estimated time",
@@ -352,12 +352,12 @@
     "zh-Hans": "虚线仅为地理连线，并非可步行或驾车的道路路线，暂无用时或转弯指引"
   },
   "searchMap.transitNotice": {
-    "en": "Transit transfers and step-by-step guidance are not available here.",
+    "en": "Transit transfers and step-by-step guidance aren't available here.",
     "zh-Hans": "此处暂不提供公交换乘及分步指引"
   },
   "searchMap.routeBoundary": {
-    "en": "Live route planning, location tracking and external navigation aren't available right now.",
-    "zh-Hans": "实时路线规划、位置跟踪及外部导航暂不可用"
+    "en": "Route preview only, without live navigation.",
+    "zh-Hans": "仅预览路线，不含实时导航"
   },
   "searchMap.routeFailed": {
     "en": "The supplied route could not be loaded",
@@ -435,6 +435,10 @@
     "en": "City search options",
     "zh-Hans": "城市搜索选项"
   },
+  "searchMap.merchantDiscovery": {
+    "en": "Find shops",
+    "zh-Hans": "商家发现"
+  },
   "searchMap.w208.allCategories": {
     "en": "All categories",
     "zh-Hans": "全部品类"
@@ -452,7 +456,7 @@
     "zh-Hans": "探索标签"
   },
   "searchMap.w208.merchantDiscovery": {
-    "en": "Merchant discovery",
+    "en": "Shop discovery",
     "zh-Hans": "商家发现"
   },
   "searchMap.w208.merchantNodeFallback": {
@@ -484,8 +488,8 @@
     "zh-Hans": "换个关键词，或拖动地图看看别处"
   },
   "searchMap.w208.sheet.failed": {
-    "en": "Activities couldn't be loaded",
-    "zh-Hans": "活动没能加载出来"
+    "en": "Couldn't load activities",
+    "zh-Hans": "活动加载失败"
   },
   "searchMap.w208.sheet.refreshFailed": {
     "en": "This refresh didn't succeed",
@@ -500,8 +504,8 @@
     "zh-Hans": "正在更新地图结果…"
   },
   "searchMap.w208.sheet.refreshingNodes": {
-    "en": "Updating merchant spots…",
-    "zh-Hans": "正在更新商家点位…"
+    "en": "Updating merchant nodes…",
+    "zh-Hans": "正在更新商家节点…"
   },
   "searchMap.w208.sheet.title": {
     "en": "Search results",
@@ -536,8 +540,8 @@
     "zh-Hans": "更多查找方式"
   },
   "searchMap.placeholder.player": {
-    "en": "Search topics, activities and clubs",
-    "zh-Hans": "搜索主题、活动和俱乐部"
+    "en": "Search topics, activities, clubs and merchants",
+    "zh-Hans": "搜索主题、活动、俱乐部、商家"
   },
   "searchMap.routes.recent": {
     "en": "Recent routes",
@@ -598,5 +602,37 @@
   "searchMap.unified.header": {
     "en": "Topics, activities and posts",
     "zh-Hans": "主题、活动与帖文"
+  },
+  "searchMap.place.details": {
+    "en": "View details",
+    "zh-Hans": "查看详情"
+  },
+  "searchMap.clearFilters": {
+    "en": "Clear filters",
+    "zh-Hans": "清除筛选"
+  },
+  "searchMap.filteredEmpty": {
+    "en": "Nothing here matches your filters. Clear them to see everything in this area.",
+    "zh-Hans": "当前筛选条件下没有结果，清除筛选后可查看这一带的全部内容。"
+  },
+  "searchMap.unified.type.topic": {
+    "en": "Topic",
+    "zh-Hans": "主题"
+  },
+  "searchMap.unified.type.activity": {
+    "en": "Activity",
+    "zh-Hans": "活动"
+  },
+  "searchMap.unified.type.post": {
+    "en": "Post",
+    "zh-Hans": "帖文"
+  },
+  "searchMap.category.selected": {
+    "en": "Selected category",
+    "zh-Hans": "已选分类"
+  },
+  "searchMap.partialFailureNoResults": {
+    "en": "Some searches didn't finish. Try again before trusting these results.",
+    "zh-Hans": "部分搜索没有完成，请重试后再确认结果"
   }
 }

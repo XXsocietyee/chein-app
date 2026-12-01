@@ -1605,7 +1605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Canceled"
           }
         },
         "zh-Hans": {
@@ -1656,7 +1656,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment is not open in this release; only a free sign-up can be submitted."
+            "value": "Payments aren’t available yet. You can register for free events only."
           }
         },
         "zh-Hans": {
@@ -1679,7 +1679,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查支付服务..."
+            "value": "检查支付服务…"
           }
         }
       }
@@ -1816,6 +1816,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "导出失败，请重试"
+          }
+        }
+      }
+    },
+    "clubSettlement.refreshFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement data did not refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算数据没刷新成功"
           }
         }
       }

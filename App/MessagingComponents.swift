@@ -36,22 +36,56 @@ struct MessagingLoadIssue {
 struct MessagingIssueView: View {
     let issue: MessagingLoadIssue
     let identifier: String
+    /// The page's own MP cy-error title for a retryable read failure (e.g. im/list 加载失败).
+    var failureTitleKey: String? = nil
     let retry: () -> Void
+    @Environment(\.rootSignIn) private var rootSignIn
+    init(issue: MessagingLoadIssue, identifier: String, failureTitleKey: String? = nil, retry: @escaping () -> Void) {
+        self.issue = issue; self.identifier = identifier; self.failureTitleKey = failureTitleKey; self.retry = retry
+    }
+    private var needsSignIn: Bool { issue.titleKey == "messaging.signInRequired" }
+    private var titleKey: String { issue.canRetry ? (failureTitleKey ?? issue.titleKey) : issue.titleKey }
     var body: some View {
         ContentUnavailableView {
-            Label { Text(LocalizedStringKey(issue.titleKey)).accessibilityIdentifier(identifier) }
+            Label { Text(LocalizedStringKey(titleKey)).accessibilityIdentifier(identifier) }
                 icon: { Image(systemName: issue.canRetry ? "exclamationmark.circle" : "lock") }
         } description: {
+            // MP im/list cy-empty no-permission: 登录后查看消息 carries no sub; the 登录 button says it.
             if let message = issue.message { Text(verbatim: message) }
-            else { Text(LocalizedStringKey(issue.detailKey)) }
+            else if !(needsSignIn && rootSignIn.isAvailable) { Text(LocalizedStringKey(issue.detailKey)) }
         } actions: {
-            if issue.canRetry {
+            if needsSignIn && rootSignIn.isAvailable {
+                Button("mp.common.signIn") { rootSignIn() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier(identifier + ".signIn")
+            } else if issue.canRetry {
                 Button(action: retry) { Label("messaging.retry", systemImage: "arrow.clockwise") }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier(identifier + ".retry")
             }
         }
+    }
+}
+
+/// MP im/list index.wxml:25-26 `cy-inline-error kind="network"` + 重试: under the tabs, above every row, while the
+/// earlier rows stay on screen.
+struct MessagingRefreshKeptNotice: View {
+    let identifier: String
+    let retry: () -> Void
+    var body: some View {
+        // ds-consistency r3 run 69: rows kept, refresh failed = the kit offline section look.
+        CYSectionFailure(offline: true) {
+            Text("im.list.refreshKeptFailed")
+        } actions: {
+            Button("messaging.retry", action: retry)
+                .accessibilityIdentifier(identifier + ".retry")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -95,6 +129,10 @@ struct MessagingReadScreenToken: Equatable {
     /// Bumps when a server snapshot is published so the visible rows are recreated,
     /// not patched in place. A same-input reread still has to reappear.
     @Published private(set) var snapshotToken: UInt64 = 0
+    /// MP im/list index.js:172-174 `refreshError`: a pull-to-refresh that fails (not sign-in / access) keeps the
+    /// loaded rows and says 没刷新成功，显示的是之前的消息 above them.
+    @Published private(set) var refreshIssue: MessagingLoadIssue?
+    private var keptRefresh: MessagingReadScreenToken?
     private(set) var input: MessagingReadScreenInput?
     private var reader: (any MessagingReading)?
     private var queued: MessagingReadScreenToken?
@@ -134,6 +172,19 @@ struct MessagingReadScreenToken: Equatable {
         clearSnapshot(); isLoading = true
         return token
     }
+    /// MP im/list index.js:111-112 `preserveConfirmed`: a pull-to-refresh of the same loaded input keeps the rows on
+    /// screen (正在刷新消息) instead of clearing them; anything else is an ordinary `prepareRefresh`.
+    func preparePullRefresh(appearance expected: UUID?, input expectedInput: MessagingReadScreenInput) -> MessagingReadScreenToken? {
+        guard value != nil, loadedInput == expectedInput, issue == nil, !isLoading else {
+            return prepareRefresh(appearance: expected, input: expectedInput)
+        }
+        guard let expected, appearance == expected, input == expectedInput,
+              matchesLiveReader(expectedInput) else { return nil }
+        let token = MessagingReadScreenToken(id: UUID(), appearance: expected, input: expectedInput)
+        queued = token; currentRequest = token; keptRefresh = token
+        refreshIssue = nil
+        return token
+    }
     func perform(_ token: MessagingReadScreenToken, load: () async throws -> Value) async {
         guard queued == token, hasCurrentBinding(token) else { return }
         queued = nil
@@ -148,6 +199,7 @@ struct MessagingReadScreenToken: Equatable {
             guard isCurrent(token) else { return }
             if Task.isCancelled { finishFailure(CancellationError(), token: token); return }
             value = result; loadedInput = token.input; issue = nil; isLoading = false
+            refreshIssue = nil; keptRefresh = nil
             snapshotToken &+= 1
             currentRequest = nil
         } catch { finishFailure(error, token: token) }
@@ -164,11 +216,12 @@ struct MessagingReadScreenToken: Equatable {
         return true
     }
     func disappear() {
-        appearance = nil; queued = nil; currentRequest = nil; isLoading = false
+        appearance = nil; queued = nil; currentRequest = nil; isLoading = false; keptRefresh = nil
         // Completed data remains scoped to loadedInput for Back navigation only.
     }
     private func clearSnapshot() {
         value = nil; loadedInput = nil; issue = nil; isLoading = false
+        refreshIssue = nil; keptRefresh = nil
     }
     private func matchesLiveReader(_ expected: MessagingReadScreenInput) -> Bool {
         guard let reader else { return false }
@@ -183,7 +236,14 @@ struct MessagingReadScreenToken: Equatable {
     }
     private func finishFailure(_ error: Error, token: MessagingReadScreenToken) {
         guard isCurrent(token) else { return }
-        value = nil; loadedInput = nil; issue = MessagingLoadIssue(error); isLoading = false
+        let failure = MessagingLoadIssue(error)
+        // MP im/list _setConversationError: sign-in / access failures still clear the list; others keep it.
+        if keptRefresh == token, value != nil, loadedInput == token.input, !failure.isTerminal {
+            keptRefresh = nil; currentRequest = nil
+            if !(error is CancellationError) { refreshIssue = failure }
+            return
+        }
+        value = nil; loadedInput = nil; issue = failure; isLoading = false
         currentRequest = nil
     }
 }
@@ -195,13 +255,15 @@ struct MessagingReadScreen<Value, Content: View>: View {
     let refreshRevision: UInt64
     let load: () async throws -> Value
     let content: (Value) -> Content
+    let failureTitleKey: String?
     @StateObject private var model: MessagingReadScreenModel<Value>
+    @Environment(\.scenePhase) private var scenePhase
 
-    init(reader: any MessagingReading, accessibilityPrefix: String, refreshRevision: UInt64 = 0,
+    init(reader: any MessagingReading, accessibilityPrefix: String, refreshRevision: UInt64 = 0, failureTitleKey: String? = nil,
          model: MessagingReadScreenModel<Value>? = nil,
          load: @escaping () async throws -> Value, @ViewBuilder content: @escaping (Value) -> Content) {
         self.reader = reader; self.accessibilityPrefix = accessibilityPrefix
-        self.refreshRevision = refreshRevision
+        self.refreshRevision = refreshRevision; self.failureTitleKey = failureTitleKey
         _model = StateObject(wrappedValue: model ?? MessagingReadScreenModel<Value>())
         self.load = load; self.content = content
     }
@@ -210,8 +272,10 @@ struct MessagingReadScreen<Value, Content: View>: View {
         let appearance = model.appearance
         Group {
             if isShowingLoad(input: input) {
-                ProgressView { Text("messaging.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // k60-states row 21 (P42): first load shows redacted conversation rows, not a spinner.
+                CYSkeleton(variant: .row, label: "messaging.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier(accessibilityPrefix + ".loading")
             } else {
                 readBody(input: input, appearance: appearance)
@@ -219,10 +283,18 @@ struct MessagingReadScreen<Value, Content: View>: View {
         }
         .privacySensitive()
         .refreshable {
-            guard let token = model.prepareRefresh(appearance: appearance, input: input) else { return }
+            guard let token = model.preparePullRefresh(appearance: appearance, input: input) else { return }
             await model.perform(token, load: load)
         }
-        .onAppear { queue(model.appear(reader: reader, refreshRevision: refreshRevision)) }
+        .onAppear {
+            // MP im/list index.js:54-65 onShow → loadConversations(true): a return to the list re-reads quietly,
+            // keeping the rows (没刷新成功 keeps them) so unread counts and last messages are not stale.
+            if let token = model.appear(reader: reader, refreshRevision: refreshRevision) { queue(token) }
+            else { queue(model.preparePullRefresh(appearance: model.appearance, input: input)) }
+        }
+        .onChange(of: scenePhase) { old, new in
+            if new == .active, old == .background { queue(model.preparePullRefresh(appearance: model.appearance, input: input)) }
+        }
         .onChange(of: input) { _, _ in
             queue(model.updateInput(reader: reader, refreshRevision: refreshRevision, appearance: appearance))
         }
@@ -249,11 +321,18 @@ struct MessagingReadScreen<Value, Content: View>: View {
             } else if model.isLoading {
                 Color.clear
             } else if let issue = model.issue {
-                MessagingIssueView(issue: issue, identifier: accessibilityPrefix + ".error") {
+                MessagingIssueView(issue: issue, identifier: accessibilityPrefix + ".error", failureTitleKey: failureTitleKey) {
                     queue(model.prepareRefresh(appearance: appearance, input: input))
                 }
             } else if let value = model.value, model.loadedInput == input {
-                content(value).id(model.snapshotToken)
+                VStack(spacing: 0) {
+                    if model.refreshIssue != nil {
+                        MessagingRefreshKeptNotice(identifier: accessibilityPrefix + ".refreshError") {
+                            queue(model.preparePullRefresh(appearance: appearance, input: input))
+                        }
+                    }
+                    content(value).id(model.snapshotToken)
+                }
             } else {
                 Color.clear
             }

@@ -13,10 +13,9 @@ import SwiftUI
         List {
             switch model.state {
             case .idle, .loading where model.items.isEmpty:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                CYSkeleton(variant: .ticket)
                     .accessibilityLabel(text("shelf.loading"))
+                    .listRowBackground(Color.clear)
             case .unavailable:
                 ContentUnavailableView {
                     Label {
@@ -33,10 +32,10 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await model.refresh() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }
+                } }
                 .listRowBackground(Color.clear)
             default:
                 if model.items.isEmpty {
@@ -89,7 +88,7 @@ private struct BundleShelfRow: View {
     }
     /// The server cover photo when there is one; otherwise the SF Symbol (no generated art).
     private var cover: some View {
-        AsyncImage(url: coverURL) { phase in
+        CYAsyncImage(url: coverURL) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {
@@ -97,7 +96,7 @@ private struct BundleShelfRow: View {
             }
         }
         .frame(width: thumb, height: thumb)
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: CYRadius.inner))
         .accessibilityHidden(true)
     }
     private var text: some View {
@@ -111,7 +110,7 @@ private struct BundleShelfRow: View {
                 }
             }
             if let days = item.validityDays {
-                Label(copy.t("\(days) 天有效", "Valid \(days) days"), systemImage: "calendar.badge.clock")
+                Label { Text("shelf.card.validDays \(days)", tableName: "BundleCommerce") } icon: { Image(systemName: "calendar.badge.clock") }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

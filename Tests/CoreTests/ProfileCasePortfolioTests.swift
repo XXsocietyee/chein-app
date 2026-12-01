@@ -37,7 +37,8 @@ final class ProfileCasePortfolioTests: XCTestCase {
         let payload = try ProfileEditPayload(draft: draft, preserving: original), json = try object(payload)
         XCTAssertNil(json["caseIntroduction"])
         XCTAssertEqual(Array(try XCTUnwrap(json["caseIntroducton"] as? String).utf8), Array(text.utf8))
-        XCTAssertEqual(Set(json.keys), Set(["name", "introduction", "avatar", "wechat", "casePics", "tagIds", "caseIntroducton"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(json.keys), Set(["introduction", "avatar", "wechat", "casePics", "tagIds", "caseIntroducton"]))
     }
     func testExplicitEmptyClearsAndMissingSnapshotCannotBeOverwritten() throws {
         let original = try snapshot(); var draft = original.draft; draft.caseIntroduction = ""

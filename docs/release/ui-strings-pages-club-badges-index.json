@@ -13,7 +13,7 @@
     },
     "loading": {
       "en": "Loading…",
-      "zh-Hans": "正在读取…"
+      "zh-Hans": "加载中…"
     },
     "readError": {
       "en": "Could not read the current details.",

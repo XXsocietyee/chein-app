@@ -1,5 +1,28 @@
 import Foundation
 
+/// One tile the walk first saw in this process, with the device time it was collected.
+/// The durable journal never stores these times.
+public struct RoamSettledTileRecord: Equatable, Sendable {
+    public let tile: String
+    public let collectedAt: Int64
+    public init(tile: String, collectedAt: Int64) {
+        self.tile = tile
+        self.collectedAt = collectedAt
+    }
+}
+
+/// The finished walk's session-record batch. Present only while the in-memory finish route is.
+public struct RoamSettledSessionArchive: Equatable, Sendable {
+    public let sessionID: Int
+    public let clientSessionKey: String
+    public let records: [RoamSettledTileRecord]
+    public init(sessionID: Int, clientSessionKey: String, records: [RoamSettledTileRecord]) {
+        self.sessionID = sessionID
+        self.clientSessionKey = clientSessionKey
+        self.records = records
+    }
+}
+
 /// Foreground state machine; an active walk continues in the background only while its provider holds a
 /// session background hold (OWN-D-07). Opening a screen performs no location/network work.
 /// Uncertain writes survive cancellation/relaunch; recovery is read-only and never awards locally.
@@ -20,6 +43,9 @@ import Foundation
     public private(set) var error: Error?
     public private(set) var presenceError = false
     public private(set) var presenceEnabled = false
+    /// ROAM-r11-7: the shop this walk just found for the first time; the screen clears it after showing the card.
+    public private(set) var firstShopDiscovery: RoamPlace?
+    public func consumeFirstShopDiscovery() { firstShopDiscovery = nil; changed() }
     public private(set) var foreground = true
     public private(set) var busy = false
     public var onChange: (() -> Void)?
@@ -34,6 +60,11 @@ import Foundation
     public var pendingActionCount: Int { record?.unresolvedActions.count ?? 0 }
     public var explorationPercent: Int { min(99, Int((Double(grid.count) / 400 * 100).rounded())) }
     private let service: (any RoamLiveServing)?
+    /// A walk screen can be built before a service exists. Missing service is a refusal, not a crash.
+    private func requireService() throws -> any RoamLiveServing {
+        guard let service else { throw RoamLiveFailure.unavailable }
+        return service
+    }
     private let location: (any RoamDeviceLocationProviding)?
     private let journal: RoamLiveJournal
     private let history: RoamHistoryStore?
@@ -51,19 +82,35 @@ import Foundation
         let clientSessionKey: String
         let reference: RoamFinishedHistoryReference
         let points: [RoamHistoryPoint]
+        let sessionRecords: [RoamSettledTileRecord]
     }
-    /// Only points retained in this controller after a fully archived settlement.
-    /// An empty result means no route is available, never a reconstructed or zero-distance walk.
-    public var finishedRouteTrack: [RoamHistoryPoint]? {
+    private enum RetainedFinish { case unavailable, mismatch, ready(FinishedRoute) }
+    private func retainedFinish() -> RetainedFinish {
         guard phase == .finished, foreground, !busy, isAvailable, record == nil,
               let identity = service?.identity, identity == boundIdentity,
               let reference = completedHistory, let fact = settlement,
               fact.hasCompleteSettlement, fact.sessionID == reference.serverSessionID else {
-            capturedFinishedRoute = nil; return nil
+            capturedFinishedRoute = nil
+            return .unavailable
         }
         guard let captured = capturedFinishedRoute, captured.identity == identity,
-              captured.reference == reference, fact.clientSessionKey == captured.clientSessionKey else { return [] }
-        return captured.points
+              captured.reference == reference, fact.clientSessionKey == captured.clientSessionKey else { return .mismatch }
+        return .ready(captured)
+    }
+    /// Only points retained in this controller after a fully archived settlement.
+    /// An empty result means no route is available, never a reconstructed or zero-distance walk.
+    public var finishedRouteTrack: [RoamHistoryPoint]? {
+        switch retainedFinish() {
+        case .unavailable: return nil
+        case .mismatch: return []
+        case .ready(let route): return route.points
+        }
+    }
+    /// Tiles this process saw, with their first-seen times. A restored walk has none: times are not invented.
+    public var settledSessionArchive: RoamSettledSessionArchive? {
+        guard case .ready(let route) = retainedFinish(), !route.sessionRecords.isEmpty else { return nil }
+        return RoamSettledSessionArchive(sessionID: route.reference.serverSessionID,
+                                          clientSessionKey: route.clientSessionKey, records: route.sessionRecords)
     }
     private var capturedPlaceMemory: CapturedPlaceMemory?
     private struct CapturedPlaceMemory {
@@ -100,6 +147,8 @@ import Foundation
     private var previousFix: RoamDeviceFix?
     private var origin: RoamCoordinate?
     private var grid: Set<String> = []
+    /// First-seen collection times for tiles of the current walk. Memory only; never written to the journal.
+    private var tileSeenAt: [String: Int64] = [:]
     private var lastReveal: Date?
     private var lastPresence: Date?
     private var lastPlaces: Date?
@@ -190,6 +239,7 @@ import Foundation
             phase = .acquiring; error = nil; changed()
             let raw = try await location.currentFix(); try check(token)
             let fix = try accepted(raw)
+            tileSeenAt = [:]
             let draft = RoamLiveRecord(scope: identity.scope, clientSessionKey: key(), startedAt: now())
             try journal.write(draft); record = draft
             presenceEnabled = presenceAccepted && presenceAvailable
@@ -210,7 +260,7 @@ import Foundation
             if lastPlaces == nil || now().timeIntervalSince(lastPlaces!) >= 30 { try await refreshPlaces(fix, token: token) }
             if presenceEnabled, let id = record?.sessionID, lastPresence == nil || now().timeIntervalSince(lastPresence!) >= 30 {
                 lastPresence = now()
-                do { try await service!.presence(sessionID: id, fix: fix, explorationPercent: explorationPercent); try check(token); presenceError = false }
+                do { try await requireService().presence(sessionID: id, fix: fix, explorationPercent: explorationPercent); try check(token); presenceError = false }
                 catch { try check(token); presenceError = true } // No claim of disappearance; server expiry is five minutes.
             }
         } catch { fail(error, token: token, locationFailure: true) }
@@ -234,6 +284,13 @@ import Foundation
     }
     /// Active walk whose location provider holds background updates.
     public var continuesInBackground: Bool { phase == .active && location?.continuesInBackground == true }
+    /// ROAM-r11-5: the server confirmed a mid-session 附近的人位置分享 change; the next fix reports (or stops reporting) presence.
+    public func setPresenceSharing(_ visible: Bool) {
+        guard phase == .active || phase == .paused else { return }
+        presenceEnabled = visible && presenceAvailable
+        lastPresence = nil
+        changed()
+    }
     public func resume(purposeAccepted: Bool, presenceAccepted: Bool = false) async {
         guard phase == .paused, record?.finishRequested == false else { return }
         guard purposeAccepted else { error = RoamLiveFailure.consentRequired; changed(); return }
@@ -256,7 +313,7 @@ import Foundation
             else { unstartedSnapshot = nil }
             try check(token) // Storage callbacks cannot switch the owner before the fact request.
             phase = .recovering; error = nil; changed()
-            let fact = try await service!.fact(key: record.clientSessionKey); try check(token)
+            let fact = try await requireService().fact(key: record.clientSessionKey); try check(token)
             try validate(fact, record: record)
             if fact.state == .finished { try archive(fact); return }
             // A missing server row is not permission to erase an uncertain local write.
@@ -328,9 +385,10 @@ import Foundation
             while record?.pendingTiles.isEmpty == false { try await flushReveal(token) }
             guard let id = record?.sessionID else { throw RoamLiveFailure.recoveryRequired }
             draft = record!; draft.pendingWrite = .finish; try persist(draft)
-            try await service!.finish(sessionID: id, poiIDs: draft.confirmedPOIIDs, distanceMeters: Int(draft.distanceMeters.rounded()))
+            try await requireService().finish(sessionID: id, poiIDs: draft.confirmedPOIIDs, distanceMeters: Int(draft.distanceMeters.rounded()),
+                                      track: track.map(\.coordinate))
             try check(token)
-            let fact = try await service!.fact(key: draft.clientSessionKey); try check(token)
+            let fact = try await requireService().fact(key: draft.clientSessionKey); try check(token)
             try validate(fact, record: draft); guard fact.state == .finished else { throw RoamLiveFailure.recoveryRequired }
             try archive(fact)
         } catch { fail(error, token: token) }
@@ -396,11 +454,13 @@ import Foundation
             draft.unresolvedActions.append(action); try persist(draft) // Before dispatch, even if canceled or killed.
             var receivedMeaning: String?
             if shop {
-                let receipt = try await service!.shopVisit(sessionID: id, sourceType: 1, sourceID: place.id, fix: fix)
+                let receipt = try await requireService().shopVisit(sessionID: id, sourceType: 1, sourceID: place.id, fix: fix)
                 try check(token); guard receipt.recorded else { throw RoamLiveFailure.unresolvedVisit }
                 draft.confirmedShops.append(action)
+                // ROAM-r11-7: a shop found for the first time raises the 首次发现 card (MP pages/roam/index.js:4643-4652).
+                if place.found != true { firstShopDiscovery = place }
             } else {
-                let receipt = try await service!.discover(sessionID: id, poiID: place.id, fix: fix)
+                let receipt = try await requireService().discover(sessionID: id, poiID: place.id, fix: fix)
                 try check(token); guard receipt.poiId == place.id else { throw APIError.malformedResponse }
                 receivedMeaning = receipt.meaning
                 draft.confirmedPOIIDs.append(place.id)
@@ -441,7 +501,7 @@ import Foundation
             guard registeredShopGap(shop) == 0 else { throw RoamLiveFailure.outOfRange }
             let action = "shop:2:\(shop.id)"
             draft.unresolvedActions.append(action); try persist(draft)
-            let receipt = try await service!.shopVisit(sessionID: id, sourceType: 2, sourceID: shop.id, fix: fix)
+            let receipt = try await requireService().shopVisit(sessionID: id, sourceType: 2, sourceID: shop.id, fix: fix)
             try check(token); guard receipt.recorded else { throw RoamLiveFailure.unresolvedVisit }
             draft.confirmedShops.append(action); draft.unresolvedActions.removeAll { $0 == action }; try persist(draft); error = nil
         } catch { guard operation == token else { return }; self.error = error }
@@ -463,9 +523,17 @@ import Foundation
         }
         previousFix = fix; lastFix = fix
         if origin == nil { origin = fix.coordinate }
-        if !draft.allTiles.contains(tile) { draft.allTiles.append(tile); draft.pendingTiles.append(tile) }
+        if !draft.allTiles.contains(tile) {
+            draft.allTiles.append(tile); draft.pendingTiles.append(tile)
+            let millis = Int64((fix.measuredAt.timeIntervalSince1970 * 1000).rounded())
+            if millis > 0 { tileSeenAt[tile] = millis }
+        }
         try persist(draft)
-        track.append(RoamHistoryPoint(coordinate: fix.coordinate)); if track.count > 2000 { track.removeFirst() }
+        track.append(RoamHistoryPoint(coordinate: fix.coordinate))
+        // MP 72d72eb7 (L05-068, roam-track-simplify.js `limitTrack`): past 180 points the live track is simplified
+        // (both ends kept, largest deviations first, 8 m epsilon), never by dropping the oldest point. The newest
+        // fix is the tail, so it stays. Distance lives on `record.distanceMeters`, not on the track.
+        if track.count > RoamLiveTrackBudget.maxPoints { track = RoamLiveTrackBudget.limit(track) }
         updateGrid(fix.coordinate)
         return true
     }
@@ -484,16 +552,16 @@ import Foundation
         guard draft.pendingWrite == nil else { throw RoamLiveFailure.recoveryRequired }
         let batch = Array(draft.pendingTiles.prefix(200))
         draft.pendingWrite = .reveal; try persist(draft)
-        let receipt = try await service!.reveal(sessionID: draft.sessionID, clientSessionKey: draft.clientSessionKey, tiles: batch)
+        let receipt = try await requireService().reveal(sessionID: draft.sessionID, clientSessionKey: draft.clientSessionKey, tiles: batch)
         try check(token)
         guard draft.sessionID == nil || receipt.sessionId == draft.sessionID else { throw APIError.malformedResponse }
         draft.sessionID = receipt.sessionId; draft.pendingTiles.removeFirst(batch.count); draft.pendingWrite = nil
         try persist(draft); lastReveal = now()
     }
     private func refreshPlaces(_ fix: RoamDeviceFix, token: UUID) async throws {
-        do { let values = try await service!.places(fix: fix); try check(token); places = values; lastPlaces = now(); placesReadError = nil }
+        do { let values = try await requireService().places(fix: fix); try check(token); places = values; lastPlaces = now(); placesReadError = nil }
         catch { try check(token); placesReadError = error } // This source owns only its own read failure, never a visit/location/finish error.
-        do { let values = try await service!.registeredShops(fix: fix); try check(token); registeredShops = values; registeredShopsReadError = nil }
+        do { let values = try await requireService().registeredShops(fix: fix); try check(token); registeredShops = values; registeredShopsReadError = nil }
         catch { try check(token); registeredShopsReadError = error }
     }
     private func validate(_ fact: RoamSessionFact, record: RoamLiveRecord) throws {
@@ -504,6 +572,10 @@ import Foundation
         guard let record, fact.hasCompleteSettlement, record.pendingTiles.isEmpty, let id = fact.sessionID else { throw RoamExperienceFailure.incompleteSettlement }
         let routeIdentity = boundIdentity, routeGeneration = generation, routeOperation = operation
         let routePoints = track
+        let sessionRecords = record.allTiles.compactMap { tile -> RoamSettledTileRecord? in
+            guard let at = tileSeenAt[tile], at > 0 else { return nil }
+            return RoamSettledTileRecord(tile: tile, collectedAt: at)
+        }
         settlement = fact
         guard let history, history.scope == record.scope else { throw RoamLiveFailure.journalUnavailable }
         var fields: [String: Any] = ["ts": Int64(record.startedAt.timeIntervalSince1970 * 1000), "serverSessionID": id,
@@ -521,7 +593,8 @@ import Foundation
            isAvailable, foreground, fact.clientSessionKey == record.clientSessionKey,
            let reference = completedHistory {
             capturedFinishedRoute = .init(identity: identity, clientSessionKey: record.clientSessionKey,
-                reference: reference, points: routePoints)
+                reference: reference, points: routePoints, sessionRecords: sessionRecords)
+            tileSeenAt = [:]
         }
     }
     private func persist(_ draft: RoamLiveRecord) throws { try journal.write(draft); record = draft }
@@ -554,6 +627,7 @@ import Foundation
         placesReadError = nil; registeredShopsReadError = nil
         completedHistory = nil
         generation += 1; operation = nil; busy = false; location?.stop(); record = nil; settlement = nil; places = []; registeredShops = []; track = []
+        tileSeenAt = [:]
         lastFix = nil; previousFix = nil; origin = nil; grid = []; boundIdentity = nil; presenceEnabled = false; error = nil; phase = .unavailable; changed()
     }
     private func changed() { onChange?(); publishLiveActivity() }
@@ -606,4 +680,20 @@ public struct RoamLivePlaceMemory: Equatable, Identifiable {
     public let poiID: Int
     public let placeName: String
     public let text: String
+}
+
+/// MP `utils/roam-track-simplify.js` `limitTrack` (`DEFAULT_MAX_POINTS` 180, `DEFAULT_EPSILON_METERS` 8), sharing the
+/// `TeamWalkedTrail.simplify` port of `simplifyTrack`.
+public enum RoamLiveTrackBudget {
+    public static let maxPoints = 180
+    public static let epsilonMeters = 8.0
+
+    public static func limit(_ track: [RoamHistoryPoint]) -> [RoamHistoryPoint] {
+        guard track.count > maxPoints else { return track }
+        let points = track.map { TeamTrailPoint(latitude: $0.lat, longitude: $0.lng) }
+        let kept = TeamWalkedTrail.simplify(points, maxPoints: maxPoints, epsilonMeters: epsilonMeters)
+        return kept.compactMap { point in
+            RoamCoordinate(latitude: point.latitude, longitude: point.longitude).map(RoamHistoryPoint.init(coordinate:))
+        }
+    }
 }

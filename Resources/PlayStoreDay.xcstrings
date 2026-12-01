@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is a queue. Consider another store first."
+            "value": "There's a queue. Consider another store first."
           }
         },
         "zh-Hans": {
@@ -237,6 +237,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "更多"
+          }
+        }
+      }
+    },
+    "playStoreDay.cta.navigateHere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航去这里"
           }
         }
       }
@@ -353,6 +369,23 @@
         }
       }
     },
+    "playStoreDay.cta.supplyAdjusting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store being updated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "门店调整中"
+          }
+        }
+      }
+    },
     "playStoreDay.cta.verify": {
       "localizations": {
         "en": {
@@ -428,7 +461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还是没核对上，网络恢复后点这里再试 · 期间请勿重复核销"
+            "value": "还是没确认上，网络恢复后点这里再试 · 期间请勿重复核销"
           }
         }
       }
@@ -540,7 +573,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还是没核对上，网络恢复后点这里再试 · 期间请勿重复提交"
+            "value": "还是没确认上，网络恢复后点这里再试 · 期间请勿重复提交"
           }
         }
       }
@@ -838,7 +871,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@”. No other store is authorized, and you can withdraw at any time."
+            "value": "For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@.” No other store is authorized, and you can withdraw at any time."
           }
         },
         "zh-Hans": {
@@ -998,7 +1031,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store authorization was not granted, so the redemption code was not opened"
+            "value": "Store authorization wasn't granted, so the redemption code wasn't opened"
           }
         },
         "zh-Hans": {
@@ -1030,7 +1063,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store authorization is not confirmed, so the redemption code was not opened"
+            "value": "Store authorization isn't confirmed, so the redemption code wasn't opened"
           }
         },
         "zh-Hans": {
@@ -1046,13 +1079,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store authorization could not be saved, so the redemption code was not opened"
+            "value": "Store authorization couldn't be saved, so the redemption code wasn't opened"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "门店授权写入失败，核销码未打开"
+            "value": "门店授权失败，核销码未打开"
           }
         }
       }
@@ -1062,7 +1095,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store authorization is not yet connected in the app, so the redemption code was not opened"
+            "value": "Store authorization isn't yet connected in the app, so the redemption code wasn't opened"
           }
         },
         "zh-Hans": {
@@ -1078,7 +1111,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scanning and photo capture are not available on this device"
+            "value": "Scanning and photo capture aren't available on this device"
           }
         },
         "zh-Hans": {
@@ -1158,7 +1191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This store’s identity is not confirmed, so the redemption code cannot be shown"
+            "value": "This store’s identity isn't confirmed, so the redeem code can't be shown"
           }
         },
         "zh-Hans": {
@@ -1270,7 +1303,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The preference task could not be opened. Go back to the theme page and try again."
+            "value": "The preference task couldn't be opened. Go back to the theme page and try again."
           }
         },
         "zh-Hans": {
@@ -1350,7 +1383,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The redemption code could not be opened. Go back to your ticket wallet and try again."
+            "value": "The redemption code couldn't be opened. Go back to your ticket wallet and try again."
           }
         },
         "zh-Hans": {

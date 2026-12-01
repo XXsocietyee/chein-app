@@ -169,58 +169,63 @@ struct RoamBrowserView: View {
             return query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
         }
     }
-    var body: some View {
+    // Split out of `body` so the type checker stays within its limit (CI: expression too complex).
+    @ViewBuilder private var browserHome: some View {
         let reader = effectiveReader
-        NavigationStack {
-            Group {
-                if mapMode {
-                    results
-                } else {
-                    VStack(spacing: 0) {
-                        RoamHomeTabPicker(selection: $homeTab).padding(.horizontal).padding(.top, 6)
-                        if homeTab == .passport {
-                            passportView
-                        } else {
-                            ZStack {
-                                if !reader.isConfigured {
-                                    statusWithStartHeader(.notConfigured)
-                                } else if reader.identity == nil {
-                                    statusWithStartHeader(.unauthorized)
-                                } else if reader.searchArea == nil {
-                                    statusWithStartHeader(.areaRequired)
-                                } else {
-                                    results
-                                }
+        Group {
+            if mapMode {
+                results
+            } else {
+                VStack(spacing: 0) {
+                    RoamHomeTabPicker(selection: $homeTab).padding(.horizontal).padding(.top, 6)
+                    if homeTab == .passport {
+                        passportView
+                    } else {
+                        ZStack {
+                            if !reader.isConfigured {
+                                statusWithStartHeader(.notConfigured)
+                            } else if reader.identity == nil {
+                                statusWithStartHeader(.unauthorized)
+                            } else if reader.searchArea == nil {
+                                statusWithStartHeader(.areaRequired)
+                            } else {
+                                results
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
-            .cySheet(item: $entryCard) { selection in Group {
-                RoamEntryActivitySheet(card: selection.card, eventDestination: nearbyEventDestination ?? eventDestination,
-                    teamDestination: nearbyTeamDestination, readOnly: nearbyEventDestination != nil,
-                    isCurrent: { selection.mayRemainOpen(in: entryScope) })
-            }.cySheet(detents: [.large]) }
-            .onChange(of: entryScope) { _, _ in entryCard = nil }
-            .onChange(of: recoveryReadOwner) { _, _ in
-                recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
-            }
-            .onChange(of: liveDestination != nil) { _, _ in
-                recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
-            }
-            .onChange(of: homeTab) { _, tab in
-                if tab == .start { recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil) }
-            }
-            .onAppear {
-                if presentedAsSheet && !appliedSheetDefaults { appliedSheetDefaults = true; homeTab = .passport }
-                guard !trackedRoamStart else { return }
-                trackedRoamStart = true
-                MiniProgramAnalytics.track(analytics, "roam_start", bizType: "roam", pagePath: "/pages/roam/index")
-            }
-            .onChange(of: recoveryScenePhase) { _, phase in
-                recoveryEntry.setForeground(phase == .active, reader: experienceReader, hasDestination: liveDestination != nil)
-            }
+        }
+        .cySheet(item: $entryCard) { selection in Group {
+            RoamEntryActivitySheet(card: selection.card, eventDestination: nearbyEventDestination ?? eventDestination,
+                teamDestination: nearbyTeamDestination, readOnly: nearbyEventDestination != nil,
+                isCurrent: { selection.mayRemainOpen(in: entryScope) })
+        }.cySheet(detents: [.large]) }
+        .onChange(of: entryScope) { _, _ in entryCard = nil }
+        .onChange(of: recoveryReadOwner) { _, _ in
+            recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+        .onChange(of: liveDestination != nil) { _, _ in
+            recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+        .onChange(of: homeTab) { _, tab in
+            if tab == .start { recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil) }
+        }
+        .onAppear {
+            if presentedAsSheet && !appliedSheetDefaults { appliedSheetDefaults = true; homeTab = .passport }
+            guard !trackedRoamStart else { return }
+            trackedRoamStart = true
+            MiniProgramAnalytics.track(analytics, "roam_start", bizType: "roam", pagePath: "/pages/roam/index")
+        }
+        .onChange(of: recoveryScenePhase) { _, phase in
+            recoveryEntry.setForeground(phase == .active, reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            browserHome
             .navigationDestination(item: $recoveryEntry.target) { target in
                 Group {
                     if recoveryEntry.matches(target, reader: experienceReader, hasDestination: liveDestination != nil), let liveDestination {
@@ -233,8 +238,7 @@ struct RoamBrowserView: View {
             }
             // verify-r1 2.5 / N-12: the same root header as the other tabs (large title on the left), not a centred one.
             // ROAM-3: as a sheet, the system inline sheet title + ✕ instead of a second large 漫游 root title.
-            .modifier(RoamBrowserHeader(asSheet: presentedAsSheet, onClose: { dismiss() }))
-            .toolbar(mapMode ? .hidden : .automatic, for: .navigationBar)
+            .modifier(RoamBrowserHeader(asSheet: presentedAsSheet, inline: mapMode, onClose: { dismiss() }))
             .modifier(RoamSearchableUnlessMap(enabled: !mapMode, text: $query))
             .task(id: requestKey) {
                 guard !Task.isCancelled else { return }
@@ -363,20 +367,22 @@ struct RoamBrowserView: View {
             }
         }
         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-        .background(Color.white.opacity(0.09), in: Capsule(style: .continuous))
+        // N-ROAM-MAP (r10): system search-field fill (same as UISearchBar) instead of a white-alpha capsule.
+        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.sm)
     }
     /// Collapsed sheet line: "Nearby activities N" (em dash while the count is unknown).
     private func peekLine(count: Int?) -> some View {
         HStack(spacing: CYSpacing.sm) {
             Text(entryReader != nil ? "roam.w208.entry.title" : "roam.browse.header")
-                .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                .cyText(.bodyMedium).foregroundStyle(.primary)
             Spacer(minLength: 0)
             Group { if let count { Text(count, format: .number) } else { Text(verbatim: "—").accessibilityLabel(Text("roam.peek.countUnknown")) } }
-                .cyText(.bodyMedium, monospacedDigit: true).foregroundStyle(CYColor.textSecondary)
-            Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
+                .cyText(.bodyMedium, monospacedDigit: true).foregroundStyle(.primary)
+            Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
         }
-        .padding(.horizontal, CYSpacing.xl).frame(maxWidth: .infinity, minHeight: 44)
+        // Sweep 00:50: the panel itself is the system material now, so the collapsed line needs no pill of its own.
+        .padding(.horizontal, CYSpacing.lg).frame(maxWidth: .infinity, minHeight: 44)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("roam.sheet.peek")
     }
@@ -465,7 +471,7 @@ struct RoamBrowserView: View {
         .accessibilityIdentifier("roam.layer")
         Picker("roam.radius", selection: Binding(get: { effectiveRadiusM }, set: { radiusM = $0 })) {
             ForEach(radiusOptions, id: \.self) { radius in
-                Text(verbatim: "\(radius / 1000) km").tag(radius)
+                Text(verbatim: radiusLabel(radius)).tag(radius)
             }
         }
         .accessibilityIdentifier("roam.radius")
@@ -474,14 +480,19 @@ struct RoamBrowserView: View {
                 ForEach(RoamPlaceFilter.allCases, id: \.self) { value in
                     Text(LocalizedStringKey("roam.filter." + String(value.rawValue))).tag(value)
                 }
-            }.pickerStyle(.segmented).labelsHidden()
+            }.cyAdaptiveSegmented().labelsHidden()
         } else if layer == .events {
             Picker("roam.eventFilter", selection: $eventFilter) {
                 ForEach(RoamEventFilter.allCases, id: \.self) { value in
                     Text(LocalizedStringKey("roam.filter." + String(value.rawValue))).tag(value)
                 }
-            }.pickerStyle(.segmented).labelsHidden()
+            }.cyAdaptiveSegmented().labelsHidden()
         }
+    }
+    /// Radius choice in the reader's units text (1 km / 1公里); VoiceOver no longer spells a hard-coded "km".
+    private func radiusLabel(_ meters: Int) -> String {
+        let distance = Measurement(value: Double(meters) / 1000, unit: UnitLength.kilometers)
+        return distance.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(locale))
     }
     private var results: some View {
         let renderedKey = presentationKey
@@ -493,36 +504,39 @@ struct RoamBrowserView: View {
                 let count = entryReader != nil ? peekCount : (loadedKey == requestKey && !loading && issue == nil ? renderedItems.count : nil)
                 CYMapScaffold(detent: Self.initialDetent, peek: AnyView(peekLine(count: count)), map: {
                     // Keeps its camera state through loading, errors and empty filters; pins follow visibleItems.
-                    if reader.isOfflineExample { CYMapStreetGrid() } else { roamMap(scope: scope, key: renderedKey, items: renderedItems) }
+                    if reader.isOfflineExample { CYMapPlaceholder() } else { roamMap(scope: scope, key: renderedKey, items: renderedItems) }
                 }, controls: {
-                    // Title top-left; the ONE overflow menu top-right (area, list, account, passport tools, refresh).
-                    HStack(alignment: .center) {
-                        Text("roam.title").cyText(.pageTitle).foregroundStyle(.white)
-                            .lineLimit(2).layoutPriority(1)
-                            .shadow(color: .black.opacity(0.5), radius: 6).accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: 0)
-                        overflowMenu { CYGlassLabel(systemImage: "ellipsis") }
-                    }
+                    // N-ROAM-MAP (r10): title and the ONE overflow menu live in the system navigation bar
+                    // (MP pages/roam/index.wxml nav title); nothing is drawn over the map.
+                    EmptyView()
                 }, floating: {
                     // Mini-program layout: rules (info) · GO · open map. Three floating controls, no more.
-                    HStack(spacing: CYSpacing.xxl) {
-                        NavigationLink { RoamPreflightRulesView().cyPushedChrome() } label: { CYGlassLabel(systemImage: "info") }
-                            .buttonStyle(.plain).accessibilityLabel(Text("roam.preflightRules.availability"))
+                    // N-ROAM-MAP (r10): system bordered buttons; the start is the one `.borderedProminent`.
+                    HStack(spacing: CYSpacing.xl) {
+                        NavigationLink { RoamPreflightRulesView().cyPushedChrome() } label: {
+                            Label("roam.preflightRules.availability", systemImage: "info").labelStyle(.iconOnly)
+                                .modifier(RoamMapGlassControl())
+                        }
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("roam.rules")
-                        NavigationLink { startDestination().cyPushedChrome() } label: { CYGoLabel() }
-                            .buttonStyle(CYGoPressStyle())
-                            .accessibilityLabel(Text("roam.w208.intro.start"))   // ROAM-12: 走起, not a spelled-out "G O"
+                        NavigationLink { startDestination().cyPushedChrome() } label: {
+                            Label("roam.w208.intro.start", systemImage: "figure.walk")   // ROAM-12: 走起
+                        }
+                            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
                             .accessibilitySortPriority(10)   // the one primary action is read before rules / open map
                             .accessibilityIdentifier("roam.go")
                         if let nearbyTeamsDestination {
-                            NavigationLink { nearbyTeamsDestination().cyPushedChrome() } label: { CYGlassLabel(systemImage: "map") }
-                                .buttonStyle(.plain).accessibilityLabel(Text("nearby.title"))
+                            NavigationLink { nearbyTeamsDestination().cyPushedChrome() } label: {
+                                Label("nearby.title", systemImage: "map").labelStyle(.iconOnly)
+                                    .modifier(RoamMapGlassControl())
+                            }
+                                .buttonStyle(.plain)
                                 .accessibilityIdentifier("roam.openMap")
-                        } else {
-                            CYGlassLabel(systemImage: "map").opacity(0).accessibilityHidden(true)
                         }
                     }
                 }, panel: { mapPanel })
+                // Sweep 00:50: rows use semantic text colours, so the panel is the system material (light / dark like the map).
+                .environment(\.cyMapPanelFollowsAppearance, true)
             } else {
                 resultsList(renderedKey: renderedKey, renderedItems: renderedItems)
             }
@@ -596,7 +610,7 @@ struct RoamBrowserView: View {
         .modifier(RoamMapListStyle(plain: mapMode))
         .listRowBackground(Color.clear)
         .scrollContentBackground(.hidden)
-        .background(mapMode ? cyMapPanelColor : CYColor.bgPage)
+        .background(mapMode ? Color.clear : CYColor.bgPage)
         .contentMargins(.bottom, mapMode ? 24 : 0, for: .scrollContent)
         .refreshable { await load() }
         .accessibilityIdentifier("roam.content")
@@ -724,7 +738,10 @@ private struct RoamSearchableUnlessMap: ViewModifier {
 /// ROAM-3: tab-root header on the page, inline sheet title + one ✕ cancellation item in the sheet.
 private struct RoamBrowserHeader: ViewModifier {
     let asSheet: Bool
+    /// N-ROAM-MAP (r10): on the map the system bar stays visible with an inline title (MP pages/roam/index.json nav bar).
+    var inline: Bool = false
     let onClose: () -> Void
+    @Environment(\.locale) private var locale
     @ViewBuilder func body(content: Content) -> some View {
         if asSheet {
             content
@@ -736,8 +753,42 @@ private struct RoamBrowserHeader: ViewModifier {
                     }
                 }
         } else {
-            content.cyRootHeader(.roam)
+            content
+                .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: RootTab.roam.titleKey), locale: locale))
+                .navigationBarTitleDisplayMode(inline ? .inline : .large)
+                .modifier(RoamMapBarMaterial(enabled: inline))
         }
+    }
+}
+
+/// design-r2-roam (en sweep d2-roam): over the map the inline bar sits on the `.bar` material (mp-roam r3 sweep 19:50:
+/// same chrome as the d6-roam fixture), so the system title and the
+/// overflow button keep their semantic `.primary` colour on any map style (the dark map made a black title unreadable).
+private struct RoamMapBarMaterial: ViewModifier {
+    let enabled: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content
+                .toolbarBackground(.bar, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        } else { content }
+    }
+}
+
+/// design-r2-roam (en sweep d2-roam): a floating map control (rules / open map) is a 50 pt material circle with a
+/// `.primary` glyph, readable on light and dark map tiles alike. The one start action keeps `.borderedProminent`.
+/// a11y-dt r3: the circle scales with Dynamic Type but stops at 72 pt so the rules · GO · map row fits 375 pt at AX5.
+struct RoamMapGlassControl: ViewModifier {
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 50
+    func body(content: Content) -> some View {
+        content
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(width: min(side, 72), height: min(side, 72))
+            .background(.regularMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+            .contentShape(Circle())
     }
 }
 

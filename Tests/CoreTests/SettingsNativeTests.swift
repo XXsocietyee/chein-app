@@ -215,16 +215,17 @@ final class SettingsNativeTests: XCTestCase {
         XCTAssertNil(SettingsSourceContact.phone(market: .unitedStates)); XCTAssertNil(SettingsSourceContact.phone(market: nil))
     }
     func testSourceCreditsAreOfflineAndUnmodified() {
-        XCTAssertEqual(SettingsSourceAttribution.all.count, 2)
+        XCTAssertEqual(SettingsSourceAttribution.all.count, 3)
+        XCTAssertEqual(SettingsSourceAttribution.all[2].title, "Lucide 图标 · ISC License")
         XCTAssertEqual(SettingsSourceAttribution.all[0].sourceURL, "https://game-icons.net/")
         XCTAssertEqual(SettingsSourceAttribution.all[1].title, "像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0")
     }
     func testAttributionCopyUsesDistinctLabelsAndExactOfflineSourceAddresses() {
         let attributions = SettingsSourceAttribution.all
-        XCTAssertEqual(attributions.map(\.id), ["game-icons", "ansimuz"])
-        XCTAssertEqual(attributions.map(\.sourceURL), ["https://game-icons.net/", "https://ansimuz.itch.io/"])
+        XCTAssertEqual(attributions.map(\.id), ["game-icons", "ansimuz", "lucide"])
+        XCTAssertEqual(attributions.map(\.sourceURL), ["https://game-icons.net/", "https://ansimuz.itch.io/", "https://lucide.dev/license"])
         XCTAssertEqual(attributions.map(\.copyTitleKey), [
-            "settingsNative.attribution.copy.game-icons", "settingsNative.attribution.copy.ansimuz"
+            "settingsNative.attribution.copy.game-icons", "settingsNative.attribution.copy.ansimuz", "settingsNative.attribution.copy.lucide"
         ])
         XCTAssertEqual(Set(attributions.map(\.copyTitleKey)).count, attributions.count)
     }

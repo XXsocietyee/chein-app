@@ -28,7 +28,11 @@ public struct SettingsSourceAttribution: Identifiable, Equatable {
         .init(id: "game-icons", title: "game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）",
               detail: "作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", sourceURL: "https://game-icons.net/"),
         .init(id: "ansimuz", title: "像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0",
-              detail: "底图：Synth Cities、Warped City、Warped Miami Synth", sourceURL: "https://ansimuz.itch.io/")
+              detail: "底图：Synth Cities、Warped City、Warped Miami Synth", sourceURL: "https://ansimuz.itch.io/"),
+        // MP pages/shezhi/about/index.wxml:39-43: the app ships the Lucide feature icons (icon_lc_*), so the ISC credit stays.
+        .init(id: "lucide", title: "Lucide 图标 · ISC License",
+              detail: "Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。",
+              sourceURL: "https://lucide.dev/license")
     ]
 }
 public enum SettingsSourceContact {

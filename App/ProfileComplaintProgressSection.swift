@@ -14,6 +14,13 @@ import SwiftUI
                     if case .denied(let message?) = issue { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(.secondary) }
                     else { Text(LocalizedStringKey(issue.detailKey)).cyText(.bodyCompact).foregroundStyle(.secondary) }
                 }
+            } else if model.loadFailed {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("profile.complaintProgress.failed.title").cyText(.bodyMedium)
+                    Text("profile.complaintProgress.failed.detail").cyText(.bodyCompact).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("profile.complaintProgress.failed")
             }
             ForEach(model.rows) { row in
                 VStack(alignment: .leading, spacing: 4) {

@@ -90,9 +90,16 @@ public enum ClubBadgeMutationOutcome {
             // application error inside HTTP 200 is not proof of rollback/non-execution.
             // Keep the durable original identity locked for status recovery, including 5xx.
             guard envelope.code == 200 else { return .unknown }
-            let value = try JSONDecoder().decode(Value<ClubBadgeOriginalReceipt>.self, from: data).data
+            if let value = try? JSONDecoder().decode(Value<ClubBadgeOriginalReceipt>.self, from: data).data {
+                try value.validate(entry)
+                guard value.isTerminal else { return .unknown }; return .confirmed(value)
+            }
+            // The deployed backend's own success shape (see ClubBadgeOriginalReceipt.source). Anything else stays UNKNOWN.
+            let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            guard let value = ClubBadgeOriginalReceipt.source(entry, message: envelope.msg, data: object?["data"] as? [String: Any],
+                                                              appliedAt: Int64(Date().timeIntervalSince1970 * 1000)) else { return .unknown }
             try value.validate(entry)
-            guard value.isTerminal else { return .unknown }; return .confirmed(value)
+            return .confirmed(value)
         } catch { return .unknown }
     }
     private func makeRequest(_ path: String, fields: [String: Any]) throws -> URLRequest {

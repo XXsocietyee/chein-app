@@ -13,14 +13,26 @@ import QuestifyCore
     static let shared = CityDeepLinks()
     /// The territory whose property sheet should open on the map.
     @Published private(set) var pendingProperty: String?
+    /// mp-nav r3: the pending link asks for the shield step (the 开护盾 notification action), not the property sheet.
+    private(set) var pendingShield = false
 
-    func openProperty(_ territoryId: String) { pendingProperty = territoryId }
+    func openProperty(_ territoryId: String, shield: Bool = false) {
+        pendingShield = shield
+        pendingProperty = territoryId
+    }
 
     /// Hands the pending territory to the root once and clears it.
     func consume() -> String? {
         let id = pendingProperty
         pendingProperty = nil
         return id
+    }
+
+    /// Whether the territory just consumed asked for the shield step; cleared on read.
+    func consumeShield() -> Bool {
+        let shield = pendingShield
+        pendingShield = false
+        return shield
     }
 }
 
@@ -39,7 +51,7 @@ struct CityTerritoryNoticeCard: View {
     var body: some View {
         if let territoryId = notice.territoryId {
             Button { open(territoryId) } label: { card(chevron: true) }
-                .buttonStyle(CityNoticePressStyle())
+                .buttonStyle(QuestifyCardButtonStyle())
                 .accessibilityHint(Text(verbatim: copy("打开这块地的地契", "Opens the place's deed")))
                 .accessibilityIdentifier("city.notice.\(notice.kind.rawValue.lowercased())")
         } else {
@@ -119,12 +131,3 @@ struct CityTerritoryNoticeCard: View {
     }
 }
 
-/// Press feedback for the card (CYMotion press 0.97 / release), interruptible.
-private struct CityNoticePressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? CYMotion.Scale.press : 1)
-            .animation(configuration.isPressed ? CYMotion.press : CYMotion.release, value: configuration.isPressed)
-    }
-}

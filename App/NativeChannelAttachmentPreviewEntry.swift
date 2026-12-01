@@ -26,7 +26,7 @@ import ImageIO
                         switch flow.visibleState {
                         case .idle: status("preview.idle")
                         case .loading:
-                            ProgressView { Text("preview.loading", tableName: "NativeChannelAttachmentPreview") }
+                            CYSkeleton(variant: .detail, labelText: Text("preview.loading", tableName: "NativeChannelAttachmentPreview"))
                                 .accessibilityIdentifier("attachmentPreview.loading")
                         case .pending: status("preview.pending")
                         case .rejected: status("preview.rejected")
@@ -48,7 +48,7 @@ import ImageIO
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if current() && flow.isCurrent {
-                    if flow.enabled && flow.visibleState != .loading && flow.visibleState != .displayed {
+                    if flow.enabled && Self.offersLoad(flow.visibleState) {
                         Button {
                             loadTask?.cancel()
                             loadTask = Task {
@@ -57,7 +57,7 @@ import ImageIO
                                 await flow.load()
                             }
                         } label: {
-                            Text("preview.load", tableName: "NativeChannelAttachmentPreview")
+                            Text(Self.loadKey(flow.visibleState), tableName: "NativeChannelAttachmentPreview")
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity)
                         }.nativeChannelPrimaryAction()
@@ -77,6 +77,15 @@ import ImageIO
         .onChange(of: current()) { _,value in if !value {clear()} }
         .onChange(of: flow.isCurrent) { _,value in if !value {clear()} }
         .onChange(of: scenePhase) { _,phase in if phase != .active {clear()} }
+    }
+    private static func offersLoad(_ state: NativeChannelAttachmentPreviewFlow.State) -> Bool {
+        switch state {
+        case .loading, .displayed, .rejected, .unsupported: return false
+        default: return true
+        }
+    }
+    private static func loadKey(_ state: NativeChannelAttachmentPreviewFlow.State) -> LocalizedStringKey {
+        state == .idle ? "preview.load" : "preview.retry"
     }
     private func status(_ key: LocalizedStringKey) -> some View {
         Text(key, tableName: "NativeChannelAttachmentPreview")

@@ -55,6 +55,12 @@ public struct MerchantClaimSubmitDTO: Encodable, Equatable, Sendable {
         self.statement = statement
         self.proofs = proofs
     }
+
+    /// Wire shape of `proofs`: each non-empty uploaded image URL becomes `{proofType: "PHOTO", assetId}`.
+    public var proofObjects: [[String: String]] {
+        proofs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            .map { ["proofType": "PHOTO", "assetId": $0] }
+    }
 }
 
 /// `MC7-11-2`: Daily heat grid cell + 俱乐部合作 pool card on AI Insight.
@@ -107,10 +113,13 @@ public struct CoopInviteLockedTarget: Equatable, Sendable {
 public struct CoopNearbyTopicContext: Equatable, Sendable {
     public let topicID: Int
     public let topicName: String
+    /// MP coop/nearby/index.js:179 `operationScope`: the link's `scope=MERCHANT` (coop/list/index.js:820).
+    public let merchantScope: Bool
 
-    public init(topicID: Int, topicName: String) {
+    public init(topicID: Int, topicName: String, merchantScope: Bool = false) {
         self.topicID = topicID
         self.topicName = topicName
+        self.merchantScope = merchantScope
     }
 }
 
@@ -144,7 +153,8 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/merchant/list",
-            body: ["keyword": keyword],
+            // MP merchant-claim-sheet/index.js:79 posts `{name: kw}`; MerchantSearchQuery has no `keyword` field.
+            body: ["name": keyword],
             token: token
         )
     }
@@ -159,7 +169,11 @@ public struct MerchantRound4Client {
     }
 
     public func submitClaim(_ dto: MerchantClaimSubmitDTO, token: String) async throws {
-        guard dto.merchantId > 0, !dto.requestId.isEmpty else { throw APIError.invalidRequest }
+        guard dto.merchantId > 0, !dto.requestId.isEmpty, dto.requestId.count <= 64 else { throw APIError.invalidRequest }
+        // G2-wp-money: backend SubmitRequest.proofs is 1–10 `{proofType, assetId}` (MP merchant-claim.js buildSubmitBody,
+        // PROOF_TYPE "PHOTO"); a bare string array is rejected.
+        let proofs = dto.proofObjects
+        guard (1...10).contains(proofs.count) else { throw APIError.invalidRequest }
         try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
@@ -170,21 +184,22 @@ public struct MerchantRound4Client {
                 "contactName": dto.contactName,
                 "contactPhone": dto.contactPhone,
                 "statement": dto.statement,
-                "proofs": dto.proofs
+                "proofs": proofs
             ],
             token: token
         )
     }
 
-    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept` with `inviteToken`.
-    public func acceptOperatorInvite(inviteToken: String, token: String) async throws {
+    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept`.
+    /// MP team/index.js:815 and `MerchantOperatorAcceptRequest` use `{token, requestId}`.
+    public func acceptOperatorInvite(inviteToken: String, requestID: String = UUID().uuidString.lowercased(), token: String) async throws {
         let trimmed = inviteToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw APIError.invalidRequest }
+        guard !trimmed.isEmpty, !requestID.isEmpty else { throw APIError.invalidRequest }
         try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
             path: "api/merchant/operators/invite/accept",
-            body: ["inviteToken": trimmed],
+            body: ["token": trimmed, "requestId": requestID],
             token: token
         )
     }
@@ -197,7 +212,8 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/create/app",
-            body: ["id": coopID],
+            // ApiCoopController.java:211-224 reads `inviteId` from the JSON body.
+            body: ["inviteId": coopID],
             token: token
         )
         return true
@@ -205,14 +221,15 @@ public struct MerchantRound4Client {
 
     public func depositStatus(coopID: Int, token: String) async throws -> String {
         guard coopID > 0 else { throw APIError.invalidRequest }
-        struct StatusPayload: Decodable { let status: String? }
-        let payload: StatusPayload = try await MPGapHTTP.getJSON(
+        // MP coop/list/index.js:890 / ApiCoopController.java:159: POST JSON `{inviteId}` → `{inviteId, paymentStatus}`.
+        struct StatusPayload: Decodable { let paymentStatus: String? }
+        let payload: StatusPayload = try await MPGapHTTP.postJSON(
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/status",
-            queryItems: [URLQueryItem(name: "id", value: String(coopID))],
+            body: ["inviteId": coopID],
             token: token
         )
-        return payload.status ?? ""
+        return payload.paymentStatus ?? ""
     }
 }

@@ -14,6 +14,8 @@ struct H5PlatformShellView: View {
     let source: any WorkshopOriginalInstallReading
     let onClose: () -> Void
     @State private var flow: H5ShellParentFlow
+    /// k60-states #400: a failed install-receipt read is shown with 重试 instead of being swallowed.
+    @State private var receiptFailed = false
 
     init(shellURL: URL?,
          launch: H5LaunchDescription?,
@@ -54,13 +56,31 @@ struct H5PlatformShellView: View {
                 }
             }.padding(.horizontal, CYSpacing.sm)
             Divider().overlay(CYColor.borderSubtle)
+            if receiptFailed {
+                receiptFailure
+            }
             if let shellURL, let request {
                 H5ShellContainer(request: request, shellURL: shellURL)
             } else {
-                CYEmptyState(systemImage: "hourglass", "h5.launchTicket").frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "h5.launchTicket")
+                    .padding(.horizontal, CYSpacing.md)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .accessibilityIdentifier("h5.launchTicket.loading")
             }
         }
         .task(id: requestID) { await readReceipt() }
+    }
+
+    private var receiptFailure: some View {
+        CYSectionFailure {
+            Text("h5.receiptFailed")
+        } actions: {
+            Button { Task { await readReceipt() } } label: { Text("action.retry") }
+                .accessibilityIdentifier("h5.receipt.retry")
+        }
+        .padding(.horizontal, CYSpacing.md)
+        .padding(.vertical, CYSpacing.xs)
+        .accessibilityIdentifier("h5.receipt.failed")
     }
 
     /// The shell request is already built. The receipt read uses that same request id.
@@ -71,8 +91,9 @@ struct H5PlatformShellView: View {
         guard current.open(shellURL: shellURL, launch: launch) != nil else { return }
         do {
             _ = try await current.readOriginalReceipt(identity: identity, source: source)
+            receiptFailed = false
         } catch {
-            return
+            receiptFailed = true
         }
     }
 }
@@ -108,6 +129,6 @@ private struct H5ShellContainer: UIViewRepresentable {
 private struct H5ShellContainer: View {
     let request: URLRequest
     let shellURL: URL
-    var body: some View { CYEmptyState(systemImage: "hourglass", "h5.launchTicket") }
+    var body: some View { CYSkeleton(variant: .detail, label: "h5.launchTicket") }
 }
 #endif

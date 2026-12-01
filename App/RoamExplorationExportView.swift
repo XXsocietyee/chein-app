@@ -155,6 +155,7 @@ private struct RoamExportFileSaveLink: View {
     /// The save currently presented. Its own view owns the callback; a later save does not inherit it.
     @State private var saveTicket: RoamExportSaveTicket?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
@@ -170,6 +171,10 @@ private struct RoamExportFileSaveLink: View {
         switch kind { case .last30Days: return "roam.export.range.30"; case .thisYear: return "roam.export.range.year"; case .lastYear: return "roam.export.range.365" }
     }
     private var prepared: Bool { model.checkpoint != nil }
+    /// A configured reader prepares only while its approval is live. An unconfigured reader stays tappable so the closed approval can be shown without a request.
+    private var exportPrepareEnabled: Bool {
+        !model.isBusy && RoamExportContract.isValidRange(start: startDate, end: endDate) && (owner.active || !tools.isConfigured)
+    }
     /// The preset's name when the chosen dates are exactly that preset, else the two dates as chosen.
     private var fileRangeText: Text {
         if let value = model.presets.first(where: { $0.kind == preset }),
@@ -231,7 +236,9 @@ private struct RoamExportFileSaveLink: View {
                     guard RoamExportHandoff.callbackMatches(lease, current: model.deliveryLease) else { return }
                     saveTicket = nil
                     switch result {
-                    case .success: saveResult = "roam.export.saved"
+                    case .success:
+                        // Motion r3: one success tap when the file lands (MP 已保存 toast).
+                        saveResult = "roam.export.saved"; HapticsService.shared.play(.success)
                     case .failure(let error):
                         let cancelled = (error as? CocoaError)?.code == .userCancelled
                         saveResult = cancelled ? "roam.export.cancelled" : "roam.export.saveFailed"
@@ -248,7 +255,7 @@ private struct RoamExportFileSaveLink: View {
                                         guard shareOffer?.id == offer.id else { return }
                                         if owner.active, model.fileForDelivery(foreground: scenePhase == .active) != nil,
                                            RoamExportHandoff.callbackMatches(offer.lease, current: model.deliveryLease) {
-                                            if saved { saveResult = "roam.export.saved" }
+                                            if saved { saveResult = "roam.export.saved"; HapticsService.shared.play(.success) }
                                             else { model.revokeDelivery() }
                                         }
                                         shareOffer = nil
@@ -309,7 +316,7 @@ private struct RoamExportFileSaveLink: View {
         Section {
             Picker("roam.export.range", selection: Binding(get: { preset }, set: { use($0) })) {
                 ForEach(RoamExportRangePreset.Kind.allCases, id: \.self) { Text(presetKey($0)).tag($0) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("roam.export.rangePicker")
+            }.cyAdaptiveSegmented().accessibilityIdentifier("roam.export.rangePicker")
             DatePicker("roam.export.start", selection: Binding(get: { RoamShanghaiPicker.date(startDate) }, set: { startDate = RoamShanghaiPicker.text($0) }), displayedComponents: .date)
                 .environment(\.timeZone, RoamShanghaiPicker.timeZone).accessibilityIdentifier("roam.export.startDate")
             DatePicker("roam.export.end", selection: Binding(get: { RoamShanghaiPicker.date(endDate) }, set: { endDate = RoamShanghaiPicker.text($0) }),
@@ -320,18 +327,34 @@ private struct RoamExportFileSaveLink: View {
             }
         }.disabled(model.isBusy)
         Section {
-            CYPillButton("roam.export.prepare") { saveResult = nil; owner.prepare(startDate: startDate, endDate: endDate) }
-                .listRowBackground(Color.clear)
-                .disabled(!owner.active || model.isBusy || !RoamExportContract.isValidRange(start: startDate, end: endDate)).accessibilityIdentifier("roam.export.prepare")
-            if model.phase == .preparing { CYSkeleton() }
+            // N-TOOLS (r10): a plain Form button row (MP subpackageTools export 生成).
+            Button("roam.export.prepare") { saveResult = nil; owner.prepare(startDate: startDate, endDate: endDate) }
+                .frame(maxWidth: .infinity)
+                // Unconfigured readers still offer prepare. The tap records the closed approval and does not dispatch.
+                .disabled(!exportPrepareEnabled)
+                .accessibilityIdentifier("roam.export.prepare")
+                .background {
+                    if exportPrepareEnabled {
+                        RoamHostedAccessibilityAnchor(identifier: "roam.export.prepare") {
+                            saveResult = nil
+                            owner.prepare(startDate: startDate, endDate: endDate)
+                        }
+                    }
+                }
+            if model.phase == .preparing { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }  // N-TOOLS (r10)
         }
     }
     @ViewBuilder private var progress: some View {
         Section {
-            HStack(alignment: .firstTextBaseline) {
+            // a11y-dt r3: at accessibility sizes the read count goes under the percent instead of squeezing it, and
+            // VoiceOver says "Read 3 of 10" instead of "3 slash 10".
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                 Text(verbatim: "\(model.percent)%").cyText(.pageTitle).monospacedDigit()
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityLabel(Text("roam.export.readCount.a11y \(model.read) \(model.expected)"))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("roam.export.progress")
             ProgressView(value: Double(model.percent), total: 100).accessibilityLabel(Text("roam.export.title"))
         }
@@ -349,7 +372,7 @@ private struct RoamExportFileSaveLink: View {
                             Text(verbatim: file.fileName).cyText(.meta).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }
-                    } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold) }
+                    } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold).accessibilityHidden(true) }
                 }.accessibilityIdentifier("roam.export.file")
                 CYPillButton("roam.export.share") {
                     if owner.active, let lease = model.deliveryLease, model.fileForDelivery(foreground: scenePhase == .active) != nil {
@@ -375,7 +398,7 @@ private struct RoamExportFileSaveLink: View {
         }
         Section {
             if model.phase == .reading {
-                CYSkeleton().accessibilityLabel(Text("roam.export.reading")).accessibilityIdentifier("roam.export.reading")
+                CYSkeleton(label: "roam.export.reading").accessibilityIdentifier("roam.export.reading")
             } else if model.phase != .complete {
                 CYPillButton(LocalizedStringKey(model.read > 0 ? "roam.export.readNext" : "roam.export.startReading")) { owner.readNext() }
                     .listRowBackground(Color.clear)
@@ -445,7 +468,10 @@ private struct RoamExportFileSaveLink: View {
         }
     }
     func prepare(startDate: String, endDate: String) {
-        guard canRead, !model.isBusy else { return }
+        guard !model.isBusy else { return }
+        // A missing approval stays on this page: say so, and do not prepare or read.
+        guard tools.isConfigured else { model.closeWithoutDispatch(); return }
+        guard canRead else { return }
         deliveryContext.cleanupTemporary()
         run { await $0.prepare(startDate: startDate, endDateExclusive: endDate) }
     }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 // WP-01. Ports mini-program pages/club/payout-receiver, pages/club/settlement (mine list and personal summary)
-// and components/cy/club-direct-ledger. Every page stays visible; when the payout area is closed (production host,
-// Release) it shows one sentence and sends nothing.
+// and components/cy/club-direct-ledger. Every page stays visible; the payout area is open on any installed host in
+// every build (owner 11-26); without a host it shows one sentence and sends nothing.
 
 enum PayoutPageState<Value: Equatable>: Equatable {
     case loading
@@ -27,6 +27,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
     /// Round 4 copy: MP 绑定失败，请重试 / 解除失败，请重试 (payout-receiver index.js) name the action that failed.
     @State private var noticeFromUnbind = false
     @State private var bound = false
+    @State private var mpPathCopied = false
     @State private var generation = 0
     /// CLB-r7-D-03 (fix-r3-club-b): no club id and no `mine` — retrying can never succeed, so 返回 only.
     @State private var missingClub = false
@@ -65,13 +66,13 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             Text(verbatim: String(localized: LocalizedStringResource("clubR3b.payout.unbindDetail", locale: locale)))
         }
         .appSwitcherPrivacyShield()
-        .cyDomainScreen(.player)
+        .themeDomain(.player) // CLB-r10-nat-settlement-01: List draws the system background.
     }
 
     @ViewBuilder private var content: some View {
         switch state {
         case .loading:
-            Section { ProgressView().frame(maxWidth: .infinity) }.accessibilityIdentifier("payoutReceiver.loading")
+            Section { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }.accessibilityIdentifier("payoutReceiver.loading")
         case .empty:
             // CLB-r7-D-04 (fix-r3-club-b): MP 还没有自己的俱乐部 offers 创建俱乐部.
             Section {
@@ -83,10 +84,10 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             Section {
                 ContentUnavailableView {
                     Label { Text("clubR3b.payout.clubMissing").accessibilityIdentifier("payoutReceiver.clubMissing") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("clubR3b.checkin.back") }
                         .buttonStyle(.borderedProminent)
-                }
+                } }
             }
         case .failed(let issue):
             // CLB-r9-native-03: the read failure is a system ContentUnavailableView (title, the reason, 重新加载).
@@ -95,11 +96,11 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     Label { Text("payoutReceiver.loadFailed", tableName: "PayoutReceiver") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
                     PayoutReceiverIssueText(issue: issue, fallbackKey: "payoutReceiver.statusUnavailable")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("payoutReceiver.reload")
-                }
+                } }
             }
         case .ready(let status):
             Section {
@@ -118,28 +119,40 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         .accessibilityIdentifier("payoutReceiver.payoutPending")
                 }
             }
-            if PayoutReceiverBridge.payoutOpen(session) { Section {
-                if let key = status.bindKey {
-                    if PayoutReceiverBridge.weChatCode != nil {
-                        Button { if !busy { confirmingBind = true } } label: { Text(LocalizedStringKey(key), tableName: "PayoutReceiver") }
-                            .disabled(busy).accessibilityIdentifier("payoutReceiver.bind")
-                    } else {
-                        // CLB-r9-payout-receiver-02 (MP payout-receiver/index.js:106-112): binding needs the MP-only wx.login
-                        // code, so without it the row points to the mini-program instead of a button that always fails.
-                        Label("payoutReceiver.bind.mpOnly", systemImage: "info.circle")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("payoutReceiver.bind.mpOnly")
+            // OWN-D-05.a: bind needs the MP-only wx.login code (MP payout-receiver/index.js:95-121). Without it the page
+            // hands off to the mini-program. The hand-off sends nothing, so it shows whether or not the payout area is open.
+            // Owner 2026-12-01 (v1 without IAP): with payouts off there is no mini-program hand-off either.
+            if PayoutReceiverBridge.payoutOpen(session), status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {
+                // CLB-r9-payout-receiver-02: a row that points to the mini-program instead of a button that always fails.
+                Label("payoutReceiver.bind.mpOnly", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("payoutReceiver.bind.mpOnly")
+                // CLB-payout-receiver-01 interim (blocked on WeChat Open Platform + backend): copy the MP page path for this club.
+                if let club = resolvedClubID ?? clubID {
+                    Button {
+                        LocalPasteboard.copy("\(OwnerDecisionReceiverCopy.miniProgramPath)?clubId=\(club)", lifetime: 600)
+                        mpPathCopied = true
+                    } label: { Label("payoutReceiver.bind.copyMPPath", systemImage: "doc.on.doc") }
+                        .accessibilityIdentifier("payoutReceiver.bind.copyMPPath")
+                    if mpPathCopied {
+                        Text("payoutReceiver.bind.mpPathCopied").font(.footnote).foregroundStyle(.secondary)
                     }
+                }
+            } }
+            if PayoutReceiverBridge.payoutOpen(session) { Section {
+                if let key = status.bindKey, PayoutReceiverBridge.weChatCode != nil {
+                    Button { if !busy { confirmingBind = true } } label: { Text(LocalizedStringKey(key), tableName: "PayoutReceiver") }
+                        .disabled(busy).accessibilityIdentifier("payoutReceiver.bind")
                 }
                 if status.pageState != .unbound, status.canUnbind {
                     Button(role: .destructive) { if !busy { confirmingUnbind = true } } label: { Text("payoutReceiver.unbind", tableName: "PayoutReceiver") }
                         .disabled(busy).accessibilityIdentifier("payoutReceiver.unbind")
                 }
                 if busy { ProgressView() }
-                if bound { Label(payoutText("payoutReceiver.bound", locale), systemImage: "checkmark").foregroundStyle(.green) }
+                if bound { Label(payoutText("payoutReceiver.bound", locale), systemImage: "checkmark").foregroundStyle(CYColor.successText) }
                 if let notice {
                     PayoutReceiverIssueText(issue: notice, fallbackKey: noticeFromUnbind ? "payoutReceiver.unbindFailed" : "payoutReceiver.bindFailed")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("payoutReceiver.notice")
                 }
             } }
@@ -200,15 +213,20 @@ enum PayoutPageState<Value: Equatable>: Equatable {
 
 /// Mini-program `pages/club/settlement?mine=1`: the owner's clubs; each opens that club's personal settlement.
 @MainActor struct ClubSettlementMineView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: AppSession
     @State private var state: PayoutPageState<[PayoutSettlementClub]> = .loading
+    // G2-wp-money: same quiet foreground re-read and account-switch reset as the club view (MP settlement?mine=1).
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var reads = ClubSettlementReadEpoch()
+    @State private var toastMessage: String?
     var body: some View {
         List {
             if !PayoutReceiverBridge.readsOpen(session) {
                 PayoutAreaClosedNote()
             } else {
                 switch state {
-                case .loading: Section { ProgressView().frame(maxWidth: .infinity) }
+                case .loading: Section { CYLoadingState() }
                 case .empty:
                     Section { ClubMPEmptyState(title: Text("clubSettlement.empty", tableName: "PayoutReceiver"), messageIdentifier: "clubSettlement.mine.empty") }
                 case .failed(let issue):
@@ -216,10 +234,10 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         // CLB-r9-native-03: system failure state with 重新加载.
                         ContentUnavailableView {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }
+                        } }
                     }
                 case .ready(let clubs):
                     Section {
@@ -234,16 +252,28 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task { await load() }
-        .cyDomainScreen(.player)
+        .task(id: session.sessionRevision) { await load() }
+        .onChange(of: scenePhase) { old, phase in
+            if old == .background, phase == .active { Task { await load(background: true) } }
+        }
+        .cyToast(verbatimMessage: $toastMessage)
+        .themeDomain(.player) // CLB-r10-nat-settlement-01: List draws the system background.
     }
-    private func load() async {
+    private func load(background: Bool = false) async {
         guard PayoutReceiverBridge.readsOpen(session) else { return }
-        state = .loading
+        let hasData: Bool
+        switch state { case .ready, .empty: hasData = true; default: hasData = false }
+        let ticket = reads.begin(revision: session.sessionRevision, background: background, hasData: hasData)
+        if !ticket.quiet { state = .loading }
         do {
             let clubs = try await PayoutReceiverBridge.call(session) { try await $0.settlementClubs(token: $1) }
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
             state = clubs.isEmpty ? .empty : .ready(clubs)
-        } catch { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        } catch {
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
+            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        }
     }
 }
 
@@ -257,6 +287,11 @@ enum PayoutPageState<Value: Equatable>: Equatable {
     @State private var state: PayoutPageState<ClubSettlementSummaryView> = .loading
     @State private var fundsAvailability: ClubOwnerFundsAvailability = .unknown
     @State private var complaintWaiting = false
+    // G2-wp-money (MP settlement/index.js:131-139, 158-175): back from the background the page re-reads quietly and
+    // keeps what it shows; a failed quiet read only toasts 结算数据没刷新成功. Another account drops the old rows.
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var reads = ClubSettlementReadEpoch()
+    @State private var toastMessage: String?
     var body: some View {
         // CLB-settlement-03 (fix-r3-club-b): the club view (`?clubId=` without personal=1) is the same page as
         // 管理 → 俱乐部结算, so it renders that one implementation (summary card, sessions, ledger, funds, topic rows).
@@ -277,17 +312,17 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 PayoutAreaClosedNote()
             } else {
                 switch state {
-                case .loading: Section { ProgressView().frame(maxWidth: .infinity) }
+                case .loading: Section { CYLoadingState() }
                 case .empty: Section { ClubMPEmptyState(title: Text("clubSettlement.empty", tableName: "PayoutReceiver")) }
                 case .failed(let issue):
                     Section {
                         // CLB-r9-native-03: system failure state with 重新加载.
                         ContentUnavailableView {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }
+                        } }
                     }
                 case .ready(let summary): ready(summary)
                 }
@@ -296,8 +331,12 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task { await load() }
-        .cyDomainScreen(.player)
+        .task(id: session.sessionRevision) { await load() }
+        .onChange(of: scenePhase) { old, phase in
+            if old == .background, phase == .active { Task { await load(background: true) } }
+        }
+        .cyToast(verbatimMessage: $toastMessage)
+        .themeDomain(.player) // CLB-r10-nat-settlement-01: List draws the system background.
     }
 
     @ViewBuilder private func ready(_ summary: ClubSettlementSummaryView) -> some View {
@@ -316,24 +355,47 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             Section {
                 // CLB-settlement-07 (fix-r3-club-b), MC-29: the same card as 管理 → 结算: an unverified total is "—"
                 // (VoiceOver: 金额待核验) and the unverified count is a warning chip.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("clubSettlement.settled", tableName: "PayoutReceiver").font(.subheadline).foregroundStyle(.secondary)
+                // CLB-r10-nat-settlement-02: a LabeledContent row (amount `.monospacedDigit()`), the warning as plain text.
+                LabeledContent {
                     if let amount = summary.settledAmountText {
-                        Text(verbatim: ClubMoneyText.display(amount)).font(.largeTitle.weight(.semibold)).monospacedDigit()
+                        Text(verbatim: ClubMoneyText.display(amount)).monospacedDigit()
                     } else {
-                        Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).font(.largeTitle.weight(.semibold)).monospacedDigit()
+                        Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).monospacedDigit()
                             .accessibilityLabel(Text("clubSettlement.amountUnverified", tableName: "PayoutReceiver"))
                     }
-                    if summary.unverifiedSettledCount > 0 {
-                        Label(String(localized: LocalizedStringResource("clubSettlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "PayoutReceiver", locale: locale)),
-                              systemImage: "questionmark.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(.orange)
-                    }
+                } label: {
+                    Text("clubSettlement.settled", tableName: "PayoutReceiver")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("clubSettlement.settledCard")
+                if summary.unverifiedSettledCount > 0 {
+                    Label(String(localized: LocalizedStringResource("clubSettlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "PayoutReceiver", locale: locale)),
+                          systemImage: "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(CYColor.warningText)
+                }
+            }
+        }
+        // mp-club r3 pass 87 (MP settlement wxml:31-51): 联系平台客服提现 sits right under the 已入账分润 card, before
+        // 各场次结算 / 各主题结算, and only in the ready state (the MP empty state shows no withdraw button).
+        if !summary.isEmpty {
+            Section {
+                // CLB-settlement-06 (MP settlement wxml:43-49): 联系平台客服提现 is disabled unless the funds stages read a
+                // positive withdrawable amount. No write is sent either way; withdrawal is a support hand-off.
+                NavigationLink { WithdrawalSupportContactView() } label: { Text("clubSettlement.withdrawSupport", tableName: "PayoutReceiver") }
+                    .disabled(!fundsAvailability.allowsWithdraw)
+                    .accessibilityIdentifier("clubSettlement.withdrawSupport")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if fundsAvailability == .zero && complaintWaiting {
+                        // MP wxml:48 客诉期结束后可提现.
+                        Text("clubSettlement.withdraw.complaintWaiting").accessibilityIdentifier("clubSettlement.withdraw.complaintWaiting")
+                    } else if fundsAvailability == .unknown && !summary.isOwner && !summary.personal {
+                        // MP wxml:49 仅主理人可发起提现.
+                        Text("clubOps.settlement.withdraw.ownerOnly", tableName: "ClubOpsCustomer")
+                    }
+                    Text("clubSettlement.withdrawSupportHint", tableName: "PayoutReceiver")
+                }
             }
         }
         ClubSettlementSessionsSection(sessions: summary.sessions)
@@ -361,7 +423,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         if row.showsPaidText { Text(verbatim: row.paidText).font(.subheadline).foregroundStyle(.secondary) }
                         Text(verbatim: payoutText(row.chipKey, locale))
                             .font(.subheadline)
-                            .foregroundStyle(row.status == "settled" && row.amountText != nil ? Color.green : Color.secondary)
+                            .foregroundStyle(row.status == "settled" && row.amountText != nil ? CYColor.successText : Color.secondary)
                     }
                     }
                     .accessibilityElement(children: .combine)
@@ -369,33 +431,23 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 }
             } header: { Text("clubSettlement.topics", tableName: "PayoutReceiver") }
         }
-        Section {
-            // CLB-settlement-06 (MP settlement wxml:43-49): 联系平台客服提现 is disabled unless the funds stages read a
-            // positive withdrawable amount. No write is sent either way; withdrawal is a support hand-off.
-            NavigationLink { WithdrawalSupportContactView() } label: { Text("clubSettlement.withdrawSupport", tableName: "PayoutReceiver") }
-                .disabled(!fundsAvailability.allowsWithdraw)
-                .accessibilityIdentifier("clubSettlement.withdrawSupport")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if fundsAvailability == .zero && complaintWaiting {
-                    // MP wxml:48 客诉期结束后可提现.
-                    Text("clubSettlement.withdraw.complaintWaiting").accessibilityIdentifier("clubSettlement.withdraw.complaintWaiting")
-                } else if fundsAvailability == .unknown && !summary.isOwner && !summary.personal {
-                    // MP wxml:49 仅主理人可发起提现.
-                    Text("clubOps.settlement.withdraw.ownerOnly", tableName: "ClubOpsCustomer")
-                }
-                Text("clubSettlement.withdrawSupportHint", tableName: "PayoutReceiver")
-            }
-        }
     }
 
-    private func load() async {
+    private func load(background: Bool = false) async {
         guard PayoutReceiverBridge.readsOpen(session) else { return }
-        state = .loading
+        let hasData: Bool
+        if case .ready = state { hasData = true } else { hasData = false }
+        let ticket = reads.begin(revision: session.sessionRevision, background: background, hasData: hasData)
+        if !ticket.quiet { state = .loading }
         do {
             let summary = try await PayoutReceiverBridge.call(session) { try await $0.settlementSummary(clubID: clubID, personal: personal, token: $1) }
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
             state = .ready(summary)
-        } catch { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        } catch {
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
+            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        }
     }
 }
 
@@ -430,11 +482,14 @@ struct ClubSettlementSessionsSection: View {
 struct ClubPayoutReceiverLink: View {
     let clubID: Int
     var body: some View {
+        // Owner 2026-12-01 (v1 without IAP): payouts are off, so the receiver entry is not built.
+        if ReleaseMoneyWriteSwitch.payoutEnabled {
         Section {
             NavigationLink { ClubPayoutReceiverView(clubID: clubID) } label: {
                 Label { Text("payoutReceiver.title", tableName: "PayoutReceiver") } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
             }
             .accessibilityIdentifier("clubSettlement.openPayoutReceiver")
+        }
         }
     }
 }
@@ -462,7 +517,7 @@ struct ClubPayoutReceiverLink: View {
             } else {
                 Section {
                     switch state {
-                    case .loading, .empty: ProgressView().frame(maxWidth: .infinity)
+                    case .loading, .empty: CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear)
                     case .failed:
                         HStack {
                             Text("directLedger.failed", tableName: "PayoutReceiver").foregroundStyle(.secondary)
@@ -499,7 +554,7 @@ struct ClubPayoutReceiverLink: View {
                     Text("directLedger.redemption \(String(row.redemptionID))", tableName: "PayoutReceiver").font(.headline)
                     HStack(spacing: 4) {
                         Text(verbatim: row.timeText)
-                        Text(verbatim: "·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                         Text(LocalizedStringKey(row.statusKey), tableName: "PayoutReceiver")
                     }.font(.subheadline).foregroundStyle(.secondary)
                     if let claim = row.claimNumber { Text("directLedger.claim \(claim)", tableName: "PayoutReceiver").font(.subheadline) }
@@ -543,6 +598,10 @@ struct ClubPayoutReceiverLink: View {
     enum Audience { case club, merchant }
     let audience: Audience
     var body: some View {
+        // Owner 2026-12-01 (v1 without IAP): settlement, payout-receiver and payout-account entries follow the payout switch.
+        if ReleaseMoneyWriteSwitch.payoutEnabled { links }
+    }
+    @ViewBuilder private var links: some View {
         switch audience {
         case .club:
             NavigationLink { ClubSettlementMineView() } label: {

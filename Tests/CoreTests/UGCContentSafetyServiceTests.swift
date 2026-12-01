@@ -149,9 +149,11 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertEqual(UGCSafetyReportTarget.comment(id: 1).routePath, "api/comment/report")
         XCTAssertEqual(UGCSafetyReportTarget.clubPost(clubID: 2, postID: 3).routePath, "api/club/post/report")
         XCTAssertEqual(UGCSafetyReportTarget.clubPostComment(commentID: 4).routePath, "api/club/post/comment/report")
-        XCTAssertEqual(UGCSafetyReportTarget.community(targetType: .club, targetID: 5).routePath, "api/v1/community/reports")
-        XCTAssertEqual(UGCSafetyReportTarget.member(memberID: 6).routePath, "api/v1/community/reports")
-        XCTAssertEqual(UGCSafetyReportTarget.activity(activityID: 7).routePath, "api/v1/community/reports")
+        XCTAssertEqual(UGCSafetyReportTarget.community(targetType: .content, targetID: 5).routePath, "api/v1/community/reports")
+        XCTAssertEqual(UGCSafetyReportTarget.community(targetType: .comment, targetID: 5).routePath, "api/v1/community/reports")
+        XCTAssertEqual(UGCSafetyReportTarget.community(targetType: .club, targetID: 5).routePath, "api/community-trust/reports/submit")
+        XCTAssertEqual(UGCSafetyReportTarget.member(memberID: 6).routePath, "api/community-trust/reports/submit")
+        XCTAssertEqual(UGCSafetyReportTarget.activity(activityID: 7).routePath, "api/community-trust/reports/submit")
         XCTAssertEqual(UGCSafetyReportTarget.team(teamID: 8).routePath, "api/team/report")
         XCTAssertEqual(UGCSafetyReportTarget.mod(modID: 9).routePath, "api/mod-owned-report")
     }
@@ -286,9 +288,20 @@ final class UGCContentSafetyServiceTests: XCTestCase {
             XCTAssertTrue(evidence.isEmpty)
             let requestID = try XCTUnwrap(body["requestId"] as? String)
             XCTAssertEqual(requestID, requestID.lowercased())
-            XCTAssertEqual(transport.requests.last?.url?.path, "/api/v1/community/reports")
+            let postReport = targetType == "CONTENT" || targetType == "COMMENT"
+            XCTAssertEqual(transport.requests.last?.url?.path, postReport ? "/api/v1/community/reports" : "/api/community-trust/reports/submit")
             XCTAssertEqual(intValue(body["targetId"]), Optional(targetID))
         }
+
+        // G2-api-player: a retry carries the same caller-held key (MP report-sheet `_requestId`); a bad key is replaced.
+        for _ in 0..<2 {
+            _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: "",
+                                           policyVersion: "", token: token, requestID: "report-retry-key-01")
+            XCTAssertEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String, "report-retry-key-01")
+        }
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: "",
+                                       policyVersion: "", token: token, requestID: "short")
+        XCTAssertNotEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String, "short")
 
         _ = try await api.submitReport(
             target: .mod(modID: 27), reason: reason(), details: "补充", policyVersion: "POLICY-9", token: token
@@ -547,8 +560,11 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), token)
         let body = try jsonObject(request)
-        XCTAssertEqual(body["content"] as? String, "hello")
-        XCTAssertEqual(body["scene"] as? String, "comment")
+        // fix/1128c-ai-showcase (H-08b, deliberate): the wire is the backend AiSafetyPrecheckReq, not {content, scene}.
+        XCTAssertEqual(Set(body.keys), ["title", "subtitle", "description", "nodes"])
+        XCTAssertEqual(body["description"] as? String, "hello")
+        XCTAssertEqual((body["nodes"] as? [Any])?.count, 0)
+        XCTAssertNil(body["scene"])
 
         let passFlag = UGCRecordingTransport(#"{"code":200,"data":{"pass":false,"reason":""}}"#)
         let passed = try await service(passFlag).precheckContent(text: "x", scene: "chat", token: token)
@@ -558,7 +574,7 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         let allowedWins = UGCRecordingTransport(#"{"code":0,"data":{"allowed":true,"pass":false}}"#)
         let allowed = try await service(allowedWins).precheckContent(text: "x", scene: "", token: token)
         XCTAssertEqual(allowed, UGCPrecheckResult(allowed: true, message: nil))
-        XCTAssertEqual(try jsonObject(try XCTUnwrap(allowedWins.requests.first))["scene"] as? String, "")
+        XCTAssertEqual(try jsonObject(try XCTUnwrap(allowedWins.requests.first))["description"] as? String, "x")
 
         let numericZero = UGCRecordingTransport(#"{"code":0,"msg":"held"}"#)
         let held = try await service(numericZero).precheckContent(text: "x", scene: "feed", token: token)

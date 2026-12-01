@@ -12,6 +12,10 @@ public enum RegistrationUIBlock: Equatable {
     case sessionChanged, quotingDisabled, creationDisabled, invalidForm, missingConsent
     case signupClosed, soldOut, quoteUnavailable, confirmationChanged, intentAlreadySubmitted, waitlistUnavailable
     case paymentRequired
+    /// R7-PC-C2-1: MP baoming.js:1714-1719 — a family ticket without a picked 儿童年龄 does not submit (请选择儿童年龄).
+    case childAgeRequired
+    /// R11-PC-C-5: MP quote-view.js:79-84 / baoming.js:1425 — the quote lists channels without the app's; pay stays closed (支付通道未就绪).
+    case paymentChannelUnavailable
 }
 
 /// Immutable review snapshot. This is local UI confirmation, not legal consent evidence.
@@ -41,9 +45,14 @@ public final class RegistrationUIFlow {
     public private(set) var draft = RegistrationUIFormDraft()
     public private(set) var participants: [ProfileParticipant] = []
     public private(set) var participantsState: RegistrationUIParticipantsState = .idle
+    /// MP baoming.wxml:41-43 `participantState === 'staleError'`: a re-read failed while the rows already shown
+    /// for this account stay usable; the sheet reads 参与人信息暂未更新 + 重试 above them.
+    public private(set) var participantsStale = false
     public private(set) var selectedParticipantID: Int?
     public private(set) var selectedTicketID: Int?
     public private(set) var usePoints = false
+    /// R7-PC-C2-1: the picked 儿童年龄 (MP baoming.wxml:155-161). Cleared on ticket change; a change re-quotes.
+    public private(set) var childAge: Int?
     /// OWN-D-01.b: why the server quoted 0 for points after the toggle was on. Cleared by the next toggle or ticket change.
     public private(set) var pointsRefusal: RegistrationPointsRefusal?
     /// The viewer's point balance (`userInfo.point`). Nil when unknown, as in `baoming.js:1240`.
@@ -90,7 +99,7 @@ public final class RegistrationUIFlow {
             draft = .init(); participantSuppliedDraft = false; invalidateConfirmation()
         }
         participantProjectionIdentity = nil; participants = []; selectedParticipantID = nil
-        participantsState = .idle; changed()
+        participantsState = .idle; participantsStale = false; changed()
     }
     private let onReadback: (RegistrationStatusSnapshot) -> Void
     private var openedIdentity: ProfileReadIdentity?
@@ -128,6 +137,8 @@ public final class RegistrationUIFlow {
         hasCurrentSession && coordinator.selection == expectedSelection ? coordinator.quoteState : .idle
     }
     public var creationState: RegistrationCreationState { hasCurrentSession ? coordinator.creationState : .idle }
+    /// R11-PC-C-2: MP quote-view.js CONFLICT_TEXT — 优惠已变化或与本单不一致… or 价格已更新，请重新确认.
+    public var createConflictMessage: String? { hasCurrentSession ? coordinator.createConflictMessage : nil }
     public var readbackState: RegistrationReadbackState { hasCurrentSession ? coordinator.readbackState : .idle }
     public var canReadStatus: Bool {
         guard hasCurrentSession, !isReadingStatus else { return false }
@@ -155,12 +166,16 @@ public final class RegistrationUIFlow {
             if !fresh { return .quoteUnavailable }
             if case .received(let quote) = quoteState {
                 guard let amount = quote.payAmount else { return .quoteUnavailable }
-                if amount != .zero { return .paymentRequired }
+                // fix/1128-cn-pay P0-1: a paid quote confirms while the payment switch is on (MP baoming create → pay).
+                if amount != .zero, !coordinator.acceptsPaidOrders { return .paymentRequired }
             } else {
                 return .quoteUnavailable
             }
         }
+        if case .received(let quote) = quoteState, quote.paymentChannelUnavailable { return .paymentChannelUnavailable }
         if draft.validation != nil { return .invalidForm }
+        // MP baoming.js:1716 (`familyTicket.isFamily(selectedTicket) && childAge == null`).
+        if selectedTicket?.childAgeRange != nil && childAge == nil { return .childAgeRequired }
         if !consented { return .missingConsent }
         if isQuoting || !coordinator.canConfirm { return .quoteUnavailable }
         return nil
@@ -174,7 +189,7 @@ public final class RegistrationUIFlow {
         openedIdentity = currentIdentity()
         guard hasCurrentSession else { block = .sessionChanged; changed(); return }
         if let intent = coordinator.retainedIntent {
-            selectedTicketID = intent.selection.ticketID; usePoints = intent.selection.usePoints
+            selectedTicketID = intent.selection.ticketID; usePoints = intent.selection.usePoints; childAge = intent.selection.childAge
         } else {
             selectedTicketID = activity.tickets.first?.id; usePoints = false
             applySelection()
@@ -220,7 +235,15 @@ public final class RegistrationUIFlow {
     @discardableResult public func selectTicket(id: Int?) -> Bool {
         guard canEdit, (id == nil ? activity.tickets.isEmpty : activity.tickets.contains(where: { $0.id == id })) else { return false }
         guard selectedTicketID != id else { return false }
-        selectedTicketID = id; pointsRefusal = nil; resetWaitlist(); refreshCreationLock(); applySelection(); changed(); return true
+        selectedTicketID = id; childAge = nil; pointsRefusal = nil; resetWaitlist(); refreshCreationLock(); applySelection(); changed(); return true
+    }
+    @discardableResult public func setChildAge(_ value: Int?) -> Bool {
+        guard canEdit, value != childAge else { return false }
+        if let value {
+            guard let range = activity.tickets.first(where: { $0.id == selectedTicketID })?.childAgeRange,
+                  range.options.contains(value) else { return false }
+        }
+        childAge = value; applySelection(); changed(); return true
     }
     @discardableResult public func setUsePoints(_ value: Bool) -> Bool {
         guard canEdit, value != usePoints else { return false }
@@ -238,13 +261,14 @@ public final class RegistrationUIFlow {
         participantGeneration &+= 1
         let stamp = generation, participantStamp = participantGeneration
         let registrationIdentity = openedIdentity
+        let hadRows = participantsState == .received && !participants.isEmpty
         participantsState = .loading; changed()
         do {
             let rows = try await participantReader.profileParticipants()
             guard matches(stamp, registrationIdentity), participantStamp == participantGeneration,
                   participantReader.identity == participantIdentity, !Task.isCancelled else { return }
             participantProjectionIdentity = participantIdentity
-            participants = rows; participantsState = .received
+            participants = rows; participantsState = .received; participantsStale = false
             if canEdit, !manuallyEdited, selectedParticipantID == nil,
                draft.realName.isEmpty, draft.phone.isEmpty,
                let preferred = rows.first(where: \.isDefault) ?? rows.first {
@@ -253,7 +277,11 @@ public final class RegistrationUIFlow {
         } catch {
             guard matches(stamp, registrationIdentity), participantStamp == participantGeneration,
                   participantReader.identity == participantIdentity, !Task.isCancelled else { return }
-            participantProjectionIdentity = nil; participants = []; participantsState = .unavailable
+            if hadRows, participantProjectionIdentity == participantIdentity {
+                participantsState = .received; participantsStale = true
+            } else {
+                participantProjectionIdentity = nil; participants = []; participantsState = .unavailable; participantsStale = false
+            }
         }
         changed()
     }
@@ -301,7 +329,14 @@ public final class RegistrationUIFlow {
         confirmation = nil; isSubmitting = true; changed()
         _ = await coordinator.confirm(review.draft.details(waitlistOffer: review.selection.waitlistOffer))
         guard matches(stamp, identity) else { return }
-        isSubmitting = false; changed()
+        isSubmitting = false
+        // R11-PC-C-2: MP baoming.js:1492-1498 — after a quote-conflict 409 the coordinator has re-quoted.
+        // Stamp the new quote and re-read the durable lock (cleared for this refusal) so confirm reopens.
+        if coordinator.createConflictMessage != nil {
+            if case .received = coordinator.quoteState { quoteReceivedAt = now() } else { quoteReceivedAt = nil }
+            refreshCreationLock()
+        }
+        changed()
     }
     public func readKnownStatus() async {
         guard canReadStatus else { return }
@@ -509,7 +544,8 @@ public final class RegistrationUIFlow {
         waitlistOutcomeUnknown = false; isReadingWaitlist = false; isMutatingWaitlist = false; isRecordingConsent = false
     }
     private var expectedSelection: RegistrationQuoteRequest? {
-        try? RegistrationQuoteRequest(ownerID: activity.summary.id, ticketID: selectedTicketID, usePoints: usePoints, waitlistOffer: activeWaitlistOffer)
+        try? RegistrationQuoteRequest(ownerID: activity.summary.id, ticketID: selectedTicketID, usePoints: usePoints, waitlistOffer: activeWaitlistOffer,
+                                       childAge: childAge)
     }
     /// `baoming.js` turns the toggle off when the quote deducts nothing, and says why.
     private func applySelection() {
@@ -526,8 +562,8 @@ public final class RegistrationUIFlow {
     private func invalidateConfirmation() { confirmation = nil; waitlistCancellation = nil; block = nil }
     private func clearForm() {
         resetWaitlist(); quoteReceivedAt = nil; durableCreation = .none; durableStatus = nil; durableStatusFailed = false
-        draft = .init(); participantSuppliedDraft = false; participants = []; participantProjectionIdentity = nil; participantsState = .idle; selectedParticipantID = nil
-        selectedTicketID = nil; usePoints = false; pointsRefusal = nil; consented = false; confirmation = nil; block = nil
+        draft = .init(); participantSuppliedDraft = false; participants = []; participantProjectionIdentity = nil; participantsState = .idle; participantsStale = false; selectedParticipantID = nil
+        selectedTicketID = nil; usePoints = false; childAge = nil; pointsRefusal = nil; consented = false; confirmation = nil; block = nil
         manuallyEdited = false; isQuoting = false; isSubmitting = false; isReadingStatus = false
     }
     private func changed() { onChange?() }

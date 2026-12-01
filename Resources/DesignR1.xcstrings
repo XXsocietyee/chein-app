@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Level %1$lld → %2$lld"
+            "value": "Lv.%1$lld → Lv.%2$lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lv%1$lld → Lv%2$lld"
+            "value": "Lv.%1$lld → Lv.%2$lld"
           }
         }
       }

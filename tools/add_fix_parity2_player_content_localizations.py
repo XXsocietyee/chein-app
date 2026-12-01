@@ -25,7 +25,7 @@ S = {
     'myProject.more': ('More', '项目操作'),
     # PC-A-7-3: MP topic-detail CTA, disabled with a reason while the copy write is gated.
     'topicTemplate.useCta': ('Use this template', '用这个模板'),
-    'topicTemplate.useUnavailable': ('Copying a template is not available in this version yet.', '当前版本暂未开放复制模板'),
+    'topicTemplate.useUnavailable': ('Copying a template isn\'t available in version yet.', '当前版本暂未开放复制模板'),
     # PC-D-5-4: MP scene-asset-earnings empty CTA.
     'wallet.earnings.goPublish': ('Publish a route', '去发布路线'),
     # PC-C-1-4: MP host label for shop-hosted activities.

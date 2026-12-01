@@ -19,6 +19,8 @@ import QuestifyCore
     var feedbackCursor: String?
     var tickets: [CreatorMaintenanceTicket] = []
     var ticketsCursor: String?
+    var feedbackLoadingMore = false
+    var ticketsLoadingMore = false
     var feedbackPhase: Phase = .idle
     var ticketsPhase: Phase = .idle
     var selected: Set<Int> = []
@@ -53,7 +55,8 @@ import QuestifyCore
     }
 
     func moreFeedback() async {
-        guard let topicID, let cursor = feedbackCursor else { return }
+        guard let topicID, let cursor = feedbackCursor, !feedbackLoadingMore else { return }
+        feedbackLoadingMore = true; defer { feedbackLoadingMore = false }
         guard let page = try? await service.feedback(topicID: topicID, cursor: cursor), topicID == self.topicID else { return }
         feedback += page.items; feedbackCursor = page.hasMore ? page.nextCursor : nil
     }
@@ -68,7 +71,9 @@ import QuestifyCore
     }
 
     func moreTickets() async {
-        guard let cursor = ticketsCursor, let page = try? await service.tickets(cursor: cursor) else { return }
+        guard let cursor = ticketsCursor, !ticketsLoadingMore else { return }
+        ticketsLoadingMore = true; defer { ticketsLoadingMore = false }
+        guard let page = try? await service.tickets(cursor: cursor) else { return }
         tickets += page.items; ticketsCursor = page.hasMore ? page.nextCursor : nil
     }
 
@@ -130,7 +135,7 @@ import QuestifyCore
                 Picker("creatorStudio.maintenance.tab", selection: $tab) {
                     Text("creatorStudio.maintenance.tab.feedback").tag(CreatorMaintenanceModel.Tab.feedback)
                     Text("creatorStudio.maintenance.tab.tickets").tag(CreatorMaintenanceModel.Tab.tickets)
-                }.pickerStyle(.segmented).accessibilityIdentifier("creatorStudio.maintenance.tab")
+                }.cyAdaptiveSegmented().accessibilityIdentifier("creatorStudio.maintenance.tab")
             } footer: { Text("creatorStudio.maintenance.flow") }
             if tab == .feedback { feedbackSections } else { ticketSections }
         }
@@ -160,7 +165,7 @@ import QuestifyCore
         }
         Section {
             switch model.feedbackPhase {
-            case .idle, .loading: ProgressView().frame(maxWidth: .infinity)
+            case .idle, .loading: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             case .failed(let failure): CreatorStudioIssueView(failure: failure) { Task { await model.reloadFeedback() } }
             case .loaded:
                 if model.topicID == nil { ContentUnavailableView("creatorStudio.issue.noTopics", systemImage: "square.stack.3d.up.slash") }
@@ -168,10 +173,11 @@ import QuestifyCore
                 ForEach(model.feedback) { item in
                     Button { model.toggle(item) } label: { CreatorFeedbackRow(item: item, selected: model.selected.contains(item.feedbackId)) }
                         .buttonStyle(.plain).disabled(item.ticketId != nil)
+                        .accessibilityAddTraits(model.selected.contains(item.feedbackId) ? .isSelected : [])
                         .accessibilityIdentifier("creatorStudio.feedback.\(item.feedbackId)")
                 }
                 if model.feedbackCursor != nil {
-                    Button("creatorStudio.more") { Task { await model.moreFeedback() } }
+                    CYLoadMoreRow("creatorStudio.more", isLoading: model.feedbackLoadingMore) { Task { await model.moreFeedback() } }
                 }
             }
         } header: { Text("creatorStudio.feedback.header") } footer: { Text("creatorStudio.feedback.privacy") }
@@ -186,10 +192,17 @@ import QuestifyCore
     @ViewBuilder private var ticketSections: some View {
         Section {
             switch model.ticketsPhase {
-            case .idle, .loading: ProgressView().frame(maxWidth: .infinity)
+            case .idle, .loading: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             case .failed(let failure): CreatorStudioIssueView(failure: failure) { Task { await model.reloadTickets() } }
             case .loaded:
-                if model.tickets.isEmpty { ContentUnavailableView("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver") }
+                if model.tickets.isEmpty {
+                    ContentUnavailableView {
+                        Label("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver")
+                    } actions: {
+                        CYStateActionButton(style: .secondary, action: { Task { await model.reloadTickets() } }) { Text("action.reload") }
+                            .accessibilityIdentifier("creatorStudio.tickets.empty.reload")
+                    }
+                }
                 ForEach(model.tickets) { ticket in
                     NavigationLink { CreatorTicketDetailView(model: model, ticketID: ticket.ticketId) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -204,7 +217,7 @@ import QuestifyCore
                     }.accessibilityIdentifier("creatorStudio.ticket.\(ticket.ticketId)")
                 }
                 if model.ticketsCursor != nil {
-                    Button("creatorStudio.more") { Task { await model.moreTickets() } }
+                    CYLoadMoreRow("creatorStudio.more", isLoading: model.ticketsLoadingMore) { Task { await model.moreTickets() } }
                 }
             }
         } header: { Text("creatorStudio.tickets.header") }
@@ -245,10 +258,10 @@ struct CreatorTicketStageChip: View {
     let stage: CreatorMaintenanceTicket.Stage?
     var body: some View {
         switch stage {
-        case .reported?: Text("creatorStudio.stage.reported").font(.footnote).foregroundStyle(.orange)
+        case .reported?: Text("creatorStudio.stage.reported").font(.footnote).foregroundStyle(CYColor.warningText)
         case .fixDrafted?: Text("creatorStudio.stage.fixDrafted").font(.footnote).foregroundStyle(.tint)
         case .fixPublished?: Text("creatorStudio.stage.fixPublished").font(.footnote).foregroundStyle(.tint)
-        case .retested?: Text("creatorStudio.stage.retested").font(.footnote).foregroundStyle(.green)
+        case .retested?: Text("creatorStudio.stage.retested").font(.footnote).foregroundStyle(CYColor.successText)
         case .closed?: Text("creatorStudio.stage.closed").font(.footnote).foregroundStyle(.secondary)
         case nil: Text("creatorStudio.stage.unknown").font(.footnote).foregroundStyle(.secondary)
         }
@@ -267,7 +280,7 @@ struct CreatorTicketStageChip: View {
             Form {
                 if let pending = model.pendingOpen {
                     Section {
-                        Label("creatorStudio.write.unknown", systemImage: "questionmark.circle").foregroundStyle(.orange)
+                        Label("creatorStudio.write.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText)
                         Text(verbatim: pending.request.title).font(.headline)
                     }
                 } else {
@@ -280,7 +293,7 @@ struct CreatorTicketStageChip: View {
                         TextField("creatorStudio.ticket.notePlaceholder", text: $note, axis: .vertical).lineLimit(3...6)
                     } header: { Text("creatorStudio.ticket.noteField") } footer: { Text("creatorStudio.ticket.selected \(model.selected.count)") }
                 }
-                if let issue = model.writeIssue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(.red) } }
+                if let issue = model.writeIssue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(CYColor.dangerText) } }
                 Section {} footer: { Text("creatorStudio.ticket.baselineNote") }
             }
             .navigationTitle("creatorStudio.ticket.open").navigationBarTitleDisplayMode(.inline)
@@ -325,7 +338,7 @@ struct CreatorStudioWriteIssueText: View {
 
     var body: some View {
         List {
-            if loading && ticket == nil { ProgressView().frame(maxWidth: .infinity) }
+            if loading && ticket == nil { CYSkeleton(variant: .detail, label: "cy.state.loading").listRowBackground(Color.clear) }
             else if let ticket { content(ticket) }
             else { CreatorStudioIssueView(failure: failure) { Task { await load() } } }
         }
@@ -397,7 +410,10 @@ struct CreatorStudioWriteIssueText: View {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle.dashed")
                     .foregroundStyle(done ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
             }
-        }.accessibilityElement(children: .combine)
+        }
+        .accessibilityElement(children: .combine)
+        // a11y-dt r3: done / not done was only the glyph; VoiceOver says it before the stage detail.
+        .accessibilityValue(Text(done ? "a11y.value.done" : "a11y.value.notDone") + (detail.map { Text(verbatim: ", ") + $0 } ?? Text(verbatim: "")))
     }
 }
 
@@ -433,8 +449,8 @@ struct CreatorTicketCloseChoice: Identifiable {
                     TextField(resolution == .fixed ? "creatorStudio.close.reasonOptional" : "creatorStudio.close.reasonRequired", text: $reason, axis: .vertical)
                         .lineLimit(2...5).disabled(pending != nil).accessibilityIdentifier("creatorStudio.close.reasonField")
                 }
-                if unknown { Section { Label("creatorStudio.write.unknown", systemImage: "questionmark.circle").foregroundStyle(.orange) } }
-                if let issue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(.red) } }
+                if unknown { Section { Label("creatorStudio.write.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText) } }
+                if let issue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(CYColor.dangerText) } }
             }
             .navigationTitle(resolution == .fixed ? "creatorStudio.close.fixed" : "creatorStudio.close.noChange").navigationBarTitleDisplayMode(.inline)
             .toolbar {

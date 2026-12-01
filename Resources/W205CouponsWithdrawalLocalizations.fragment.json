@@ -362,7 +362,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Fetch again"
+          "value": "Get a new code"
         }
       },
       "zh-Hans": {
@@ -396,7 +396,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Coupon code display is currently unavailable. Contact the administrator."
+          "value": "Coupon code display isn't open right now. Check with the organizer or administrator."
         }
       },
       "zh-Hans": {

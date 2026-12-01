@@ -51,6 +51,16 @@ public struct TopicAttributeDefinition: Equatable {
     public let minValue: Int
     public let maxValue: Int
     public let visible: Bool
+    /// MP `attribute-binding.js` `fields`: every compared field (registry name → value), so the
+    /// 定义差异 list can show 显示方式 / 颜色 / 图标 / 排序 / 显示规则 too.
+    public var fields: [String: TopicAttributeFieldValue] = [:]
+}
+
+/// One registry field as the MP compares it (`stable(value)`) and shows it (`String(value)`, `null` → 未设置).
+public struct TopicAttributeFieldValue: Equatable, Sendable {
+    public let canonical: String
+    public let display: String?
+    public init(canonical: String, display: String?) { self.canonical = canonical; self.display = display }
 }
 
 public struct TopicAttributeRegistry: Equatable {
@@ -106,6 +116,10 @@ public struct TopicStateKeyRow: Equatable {
     public let label: String
     /// The row exactly as read; a rename sends it back with only `label` replaced.
     public let raw: [String: PlayWireValue]
+    /// MP `normalizeKey`: the places a key is used in, when the list read carries them.
+    public var usedIn: [String] { (PlayWireValue.object(raw)["usedIn"].array ?? []).compactMap(\.text).filter { !$0.isEmpty } }
+    /// `clue` / `tag` / `counter` / `relation`, from the key name prefix.
+    public var kind: String { id.split(separator: ".", maxSplits: 1).first.map(String.init) ?? "" }
 }
 
 public struct TopicInviteChapter: Equatable {
@@ -245,6 +259,18 @@ public struct TopicChapterSupplyTerms: Equatable {
         var key = row.raw; key["label"] = .string(name)
         _ = try await write(.stateKey, method: "PUT", path: "api/topic/state-keys/" + encoded,
             json: ["topicId": .integer(topicID), "scope": scope.map(PlayWireValue.string) ?? .null, "key": .object(key)])
+    }
+
+    /// `topic-state-keys onConfirmDelete`: DELETE ?topicId&scope&key (the server reads query parameters only).
+    /// A key used elsewhere is refused with `…引用位置：A、B` (see `ProjectEditTopicKeys.usedIn(fromRefusal:)`).
+    public func deleteStateKey(topicID: Int64, key: String) async throws {
+        guard ChinaReviewedRouteCapability.isTopicStateKey(key) else { throw TopicCreatorEditorIssue.invalid }
+        var request = try request(TopicCreatorEditorRoute.stateKeys.rawValue, method: "DELETE")
+        var parts = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+        parts?.queryItems = topicQuery(topicID) + [URLQueryItem(name: "key", value: key)]
+        guard let url = parts?.url else { throw TopicCreatorEditorIssue.invalid }
+        request.url = url
+        _ = try await send(.stateKeys, request: request, write: true)
     }
 
     /// Server-draft publish: POST {id, scope, configVersion?, registryVersion?, publishRequestId?}.
@@ -391,7 +417,8 @@ public struct TopicChapterSupplyTerms: Equatable {
                   let maximum = row["maxValue"].integer, minimum <= initial, initial <= maximum,
                   let visible = row["visible"].bool else { throw TopicCreatorEditorIssue.malformed }
             return TopicAttributeDefinition(stateKey: key, label: row["label"].text ?? "", keyType: row["keyType"].text ?? "",
-                scope: scope, persistScope: persist, initialValue: initial, minValue: minimum, maxValue: maximum, visible: visible)
+                scope: scope, persistScope: persist, initialValue: initial, minValue: minimum, maxValue: maximum, visible: visible,
+                fields: ProjectAttributeBinding.registryFields(row))
         }
         return TopicAttributeRegistry(topicID: String(topicID), configVersion: configVersion,
                                       registryVersion: registryVersion, definitions: definitions)

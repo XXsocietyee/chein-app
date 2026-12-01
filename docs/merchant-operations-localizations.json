@@ -60,7 +60,7 @@
     "zh-Hans": "网站"
   },
   "merchant.operations.preference": {
-    "en": "Preferences",
+    "en": "Choices",
     "zh-Hans": "偏好"
   },
   "merchant.operations.logo": {
@@ -352,7 +352,7 @@
     "zh-Hans": "生成失败"
   },
   "merchant.operations.providerAvailable": {
-    "en": "Available",
+    "en": "Ready",
     "zh-Hans": "可用"
   },
   "merchant.operations.providerUnavailable": {
@@ -377,7 +377,7 @@
   },
   "merchant.operations.discardTitle": {
     "en": "Discard local changes?",
-    "zh-Hans": "放弃本地修改？"
+    "zh-Hans": "还没有保存"
   },
   "merchant.operations.discard": {
     "en": "Discard changes",
@@ -389,7 +389,7 @@
   },
   "merchant.operations.discardBody": {
     "en": "These changes have not been sent to your store.",
-    "zh-Hans": "这些修改尚未发送到门店。"
+    "zh-Hans": "离开后，本次修改不会保留。"
   },
   "merchant.operations.exampleBoundary": {
     "en": "Example content. Edits won't change any real store, review result, order or resource.",
@@ -652,7 +652,7 @@
     "zh-Hans": "时"
   },
   "merchant.operations.hoursMinute": {
-    "en": "Minute",
+    "en": "Min",
     "zh-Hans": "分"
   },
   "merchant.operations.businessStatus": {

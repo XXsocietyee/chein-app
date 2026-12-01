@@ -83,10 +83,10 @@ final class TeamPagePresentationTests: XCTestCase {
 
     func testInvitationMemberCountUnknownIsEmDashAndZeroStaysZero() throws {
         XCTAssertEqual(TeamPagePresentation.unknownCountText, "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: nil), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: 4), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: nil), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: -1, maximum: 4), "—")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: nil), nil, "neither known: the 当前成员 cell is hidden (MP ec6bda99)")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: 4), "4", "one known side shows alone (MP ec6bda99)")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: nil), "2")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: -1, maximum: 4), "4", "a negative side is unknown")
         XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 0, maximum: 4), "0 / 4")
         XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: 4), "2 / 4")
         XCTAssertNotEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: 4), "0")
@@ -104,7 +104,7 @@ final class TeamPagePresentationTests: XCTestCase {
         let unknown = try JSONDecoder().decode(TeamDetail.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertNil(unknown.team.joinedCount)
         XCTAssertNil(unknown.team.maxMembers)
-        XCTAssertEqual(TeamPagePresentation.memberCountText(unknown.team), "—")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(unknown.team), nil)
         XCTAssertTrue(TeamPagePresentation.rosterIsEmpty(unknown))
     }
 
@@ -141,15 +141,15 @@ final class TeamPagePresentationTests: XCTestCase {
 
     func testMemberCountUnknownIsEmDashAndLiteralZeroStaysZero() throws {
         XCTAssertEqual(TeamPagePresentation.unknownMetricDisplay, "\u{2014}")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: 4), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: nil), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: nil), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: -1, maximum: 4), "—")
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: 0), "—")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: 4), "4", "one known side shows alone (MP ec6bda99)")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: nil), "2")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: nil, maximum: nil), nil, "neither known: the 当前成员 cell is hidden (MP ec6bda99)")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: -1, maximum: 4), "4", "a negative side is unknown")
+        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: 0), "2 / 0", "a literal 0 stays (MP finite)")
         XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 0, maximum: 4), "0 / 4")
         XCTAssertEqual(TeamPagePresentation.memberCountText(joined: 2, maximum: 4), "2 / 4")
         let omitted = try detail(joined: nil, leader: nil, joinedCount: nil, maxMembers: nil)
-        XCTAssertEqual(TeamPagePresentation.memberCountText(joined: omitted.team.joinedCount, maximum: omitted.team.maxMembers), "—")
+        XCTAssertNil(TeamPagePresentation.memberCountText(joined: omitted.team.joinedCount, maximum: omitted.team.maxMembers))
         XCTAssertNotEqual(TeamPagePresentation.memberCountText(joined: omitted.team.joinedCount, maximum: omitted.team.maxMembers), "0")
         XCTAssertNotEqual(TeamPagePresentation.memberCountText(joined: omitted.team.joinedCount, maximum: omitted.team.maxMembers), "0 / 0")
         XCTAssertNil(TeamPagePresentation.joinRouteCode(omitted))

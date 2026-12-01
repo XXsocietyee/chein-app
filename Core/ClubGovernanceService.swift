@@ -134,7 +134,7 @@ public struct ClubGovernanceService {
         if let productionTransport {
             guard let authorization else { throw ClubGovernanceFailure.notConfigured }
             request = try productionTransport.request(for: command, token: session.token, authorization: authorization)
-        } else { request = try self.request(path: command.operation.path, fields: command.fields, form: [.chapterRecruit, .chapterFinish].contains(command.operation), token: session.token) }
+        } else { request = try self.request(path: command.operation.path, fields: command.fields, form: command.operation.usesForm, token: session.token) }
         try check()
         // Once send starts, ANY ambiguous transport, cancellation or malformed receipt
         // may have committed. Never automatically repeat, replace the key, or reset it.
@@ -350,8 +350,12 @@ public extension ClubGovernanceAccess {
         guard let session = currentSession(), session.identity == review.identity, session.storageNamespace == review.storageNamespace else { throw ClubGovernanceFailure.staleReview }
         guard authorizationGeneration == review.authorizationGeneration else { throw ClubGovernanceFailure.staleReview }
         let command = review.command
-        let snapshot = try await service.read(command.operation.reviewRead, scope: command.scope, options: command.reviewOptions, session: session) { try self.check(session); try reviewCheck() }
-        try command.validateReview(snapshot, accountID: session.identity.accountID ?? 0)
+        let snapshot: ClubGovernanceSnapshot
+        if command.skipsReviewRead { snapshot = command.unreadReviewSnapshot }
+        else {
+            snapshot = try await service.read(command.operation.reviewRead, scope: command.scope, options: command.reviewOptions, session: session) { try self.check(session); try reviewCheck() }
+            try command.validateReview(snapshot, accountID: session.identity.accountID ?? 0)
+        }
         guard snapshot == review.snapshot else { throw ClubGovernanceFailure.staleReview }
         if [.createSeries, .updateSeries, .assignRole].contains(command.operation) {
             let members = try await service.read(.members, scope: command.scope, session: session) { try self.check(session); try reviewCheck() }

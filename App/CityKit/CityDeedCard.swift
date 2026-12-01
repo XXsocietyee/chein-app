@@ -92,7 +92,7 @@ struct CityDeedPhoto: View {
                 Group {
                     placeholder
                     if let https {
-                        AsyncImage(url: https) { phase in
+                        CYAsyncImage(url: https) { phase in
                             if case .success(let image) = phase { image.resizable().scaledToFill() }
                         }
                     }
@@ -154,6 +154,7 @@ struct CityNoPhotoCover: View {
     var cover: CityDeedPhoto.Cover = .large
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 36
 
     var body: some View {
@@ -174,7 +175,7 @@ struct CityNoPhotoCover: View {
                     Text(verbatim: copy.title(place))
                         .font(cover == .large ? Font.title3.weight(.bold) : CYTypography.label.weight(.semibold))
                         .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                     if cover == .large {
                         Text(verbatim: copy("拍下第一张照片", "Take the first photo"))
                             .cyText(.caption).foregroundStyle(palette.textSecondary).lineLimit(1)
@@ -198,6 +199,8 @@ struct CityDeedCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var bandHeight: CGFloat = 32
+    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 22 pt circle.
+    @ScaledMetric(relativeTo: .caption) private var ownerAvatar: CGFloat = 22
 
     private var copy: CityCopy { CityCopy(locale: locale) }
     private var unlit: Bool { place.ownership == .fogged }
@@ -237,7 +240,7 @@ struct CityDeedCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.bgElevated)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
         .overlay(outline(corner: 20))
     }
 
@@ -265,7 +268,7 @@ struct CityDeedCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // Inside a sheet the deed is a plain fill with no outline (xrefs-1 B.1, N08–N12): the sheet's edge is the box.
         .background(palette.bgRaised)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
     }
 
     @ViewBuilder private var row: some View {
@@ -276,7 +279,7 @@ struct CityDeedCard: View {
             }
             .padding(CYSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .overlay(outline(corner: 12))
         } else {
             HStack(spacing: CYSpacing.md) {
@@ -286,7 +289,7 @@ struct CityDeedCard: View {
             }
             .padding(CYSpacing.md)
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .overlay(outline(corner: 12))
         }
     }
@@ -310,12 +313,13 @@ struct CityDeedCard: View {
     private var mini: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: copy.district(place) ?? copy("城市", "City"))
-                .cyText(.caption, weight: .semibold).foregroundStyle(bandText).lineLimit(1)
+                .cyText(.caption, weight: .semibold).foregroundStyle(bandText).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                 .background(bandColor)
             CityDeedPhoto(url: place.photoURL, place: place, cover: .thumb).frame(height: 58).clipped()
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: copy.title(place)).cyText(.label, weight: .semibold).foregroundStyle(palette.textPrimary).lineLimit(1)
+                Text(verbatim: copy.title(place)).cyText(.label, weight: .semibold).foregroundStyle(palette.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 HStack(spacing: 4) {
                     CityCoin()
                     Text(verbatim: place.rentPerVisit.map { "+\($0) / " + copy("次", "visit") } ?? "—")
@@ -326,7 +330,7 @@ struct CityDeedCard: View {
         }
         .frame(width: typeSize.isAccessibilitySize ? 160 : 112)
         .background(palette.bgElevated)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
         .overlay(outline(corner: 12))
     }
 
@@ -388,7 +392,7 @@ struct CityDeedCard: View {
     private func avatar(_ letter: String, mine: Bool) -> some View {
         Text(verbatim: letter).cyText(.caption, weight: .bold)
             .foregroundStyle(mine ? CityTokens.bandInk : palette.textPrimary)
-            .frame(width: 22, height: 22)
+            .frame(width: ownerAvatar, height: ownerAvatar)
             .background(mine ? CityTokens.mine : palette.bgRaised, in: Circle())
             .accessibilityHidden(true)
     }
@@ -441,7 +445,7 @@ struct CityDeedCard: View {
         var parts = [copy.title(place)]
         if let district = copy.district(place) { parts.append(district) }
         if !unlit, place.ownership != .open { parts.append(copy.level(place.level)) }
-        if let rent = place.rentPerVisit, !unlit { parts.append(copy("每次到访 \(rent) 积分", "\(rent) points per visit")) }
+        if let rent = place.rentPerVisit, !unlit { parts.append(copy("每次到访 \(rent) 积分", rent == 1 ? "1 point per visit" : "\(rent) points per visit")) }
         switch place.ownership {
         case .mine: parts.append(copy("你持有", "yours"))
         case .other: parts.append(copy("\(place.holderName ?? "玩家") 持有", "held by \(place.holderName ?? "a player")"))

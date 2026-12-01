@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Health contains fields outside the original resource contract. They will not be deleted."
+            "value": "Health contains fields outside the original resource contract. They won't be deleted."
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original recovery.stationEndIfHurt exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts are not changed automatically."
+            "value": "Original recovery.stationEndIfHurt exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts aren't changed automatically."
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original recovery.stageRestHpFloor exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts are not changed automatically."
+            "value": "Original recovery.stageRestHpFloor exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts aren't changed automatically."
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original recovery.exhaustRestHp exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts are not changed automatically."
+            "value": "Original recovery.exhaustRestHp exceeds the new health maximum. The original value is preserved and preview is blocked; recovery amounts aren't changed automatically."
           }
         },
         "zh-Hans": {

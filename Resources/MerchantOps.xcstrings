@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yesterday"
+            "value": "Last day"
           }
         },
         "zh-Hans": {
@@ -228,7 +228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Full refund can be requested before redemption and the deadline"
+            "value": "Full refund can requested before redeem deadline"
           }
         },
         "zh-Hans": {
@@ -721,7 +721,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registration refund"
+            "value": "Sign-up refund"
           }
         },
         "zh-Hans": {
@@ -1078,7 +1078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yesterday"
+            "value": "Last day"
           }
         },
         "zh-Hans": {
@@ -1146,7 +1146,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exception"
+            "value": "Error"
           }
         },
         "zh-Hans": {
@@ -1299,7 +1299,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To be determined"
+            "value": "Pending"
           }
         },
         "zh-Hans": {
@@ -1418,7 +1418,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corporate settlement"
+            "value": "Corporate payout"
           }
         },
         "zh-Hans": {
@@ -1520,7 +1520,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paid to your personal account with the theme settlement"
+            "value": "Paid to your personal account with the theme payout"
           }
         },
         "zh-Hans": {
@@ -1622,7 +1622,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redemption status to be confirmed"
+            "value": "Redeem status to be confirmed"
           }
         },
         "zh-Hans": {
@@ -1809,7 +1809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adjustment"
+            "value": "Change"
           }
         },
         "zh-Hans": {
@@ -1962,7 +1962,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pending theme settlement"
+            "value": "Pending theme payout"
           }
         },
         "zh-Hans": {
@@ -2183,7 +2183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cooperation opportunities"
+            "value": "Collab"
           }
         },
         "zh-Hans": {
@@ -2761,7 +2761,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld prediction rounds are waiting for your answer"
+            "value": "%lld guess rounds are waiting for your answer"
           }
         },
         "zh-Hans": {

@@ -39,7 +39,7 @@ import SwiftUI
                                 NativeChannelFlowNotice(title:Text("d7.channelRoles.unknown"),symbol:"clock.arrow.circlepath")
                             }
                             if flow.state == .unavailable { NativeChannelFlowNotice(title:Text("d7.channelRoles.unavailable"),symbol:"lock.shield") }
-                            if flow.state == .loading || flow.state == .submitting { ProgressView().frame(maxWidth:.infinity) }
+                            if flow.state == .loading || flow.state == .submitting { CYLoadingState() }
                             if !flow.result.isEmpty { Text(flow.result).fixedSize(horizontal:false,vertical:true) }
                         }
                     }
@@ -80,7 +80,7 @@ import SwiftUI
                                 }
                             }
                         }
-                        if flow.canReadMoreMembers { Button("d7.channelRoles.loadMore") { Task { await flow.readMembers(roleID:filterRole.isEmpty ? nil : filterRole,more:true) } } }
+                        if flow.canReadMoreMembers { CYLoadMoreRow("d7.channelRoles.loadMore") { Task { await flow.readMembers(roleID:filterRole.isEmpty ? nil : filterRole,more:true) } } }
                     }
                     if !flow.hasPending {
                         Section("d7.channelRoles.change") {
@@ -153,12 +153,12 @@ import SwiftUI
                                 Toggle("d7.channelRoles.wholeSpace",isOn:$options.guildScope)
                                 Toggle("d7.channelRoles.setExpiry",isOn:$timed)
                                 if timed { DatePicker("d7.channelRoles.expires",selection:$expiry,in:Date()...,displayedComponents:[.date,.hourAndMinute]) }
-                                Text("d7.channelRoles.replaceWarning").foregroundStyle(.red).fixedSize(horizontal:false,vertical:true)
+                                Text("d7.channelRoles.replaceWarning").foregroundStyle(CYColor.dangerText).fixedSize(horizontal:false,vertical:true)
                             }
                         }
                         Section {
                             TextField("d7.channelRoles.reason",text:$reason,axis:.vertical).lineLimit(2...6)
-                            if localIssue { Text("d7.channelRoles.invalid").foregroundStyle(.red).fixedSize(horizontal:false,vertical:true) }
+                            if localIssue { Text("d7.channelRoles.invalid").foregroundStyle(CYColor.dangerText).fixedSize(horizontal:false,vertical:true) }
                         }
                         Section {
                             Button("d7.channelRoles.review") {
@@ -188,9 +188,9 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("d7.channelRoles.loadFailed",systemImage:"person.badge.key")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelRoles.tryAgain") { Task { await open() } }
-                }
+                } }
             }
         }
         .nativeChannelFlowPage()

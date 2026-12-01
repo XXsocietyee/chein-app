@@ -50,27 +50,27 @@ import SwiftUI
                     }
                     if flow.state == .ready,
                        (flow.source == .lifecycle ? flow.operations.isEmpty : flow.rows.isEmpty) {
-                        ContentUnavailableView { Label("d7.channelAudit.empty", systemImage: "doc.text.magnifyingglass") }
+                        ContentUnavailableView { Label("d7.channelAudit.empty", systemImage: "doc.text.magnifyingglass") }.listRowBackground(Color.clear)
                     }
-                    if flow.state == .loading { ProgressView().frame(maxWidth: .infinity) }
+                    if flow.state == .loading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
                     if flow.state == .unavailable {
                         ContentUnavailableView {
                             Label("d7.channelAudit.loadFailed", systemImage: "exclamationmark.triangle")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("d7.channelAudit.tryAgain") { Task { await flow.refresh() } }
-                        }
+                        } }.listRowBackground(Color.clear)
                     }
-                    if flow.canLoadMore { Button("d7.channelAudit.loadMore") { Task { await flow.more() } } }
+                    if flow.canLoadMore, flow.state != .unavailable { CYLoadMoreRow("d7.channelAudit.loadMore") { Task { await flow.more() } } }
                 }
                 .refreshable { await flow.refresh() }
             } else if unavailable {
                 ContentUnavailableView {
                     Label("d7.channelAudit.unavailable", systemImage: "lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelAudit.tryAgain") { Task { await open() } }
-                }
+                } }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYLoadingState().frame(maxHeight: .infinity)
             }
         }
         .nativeChannelFlowPage()
@@ -113,7 +113,7 @@ private struct NativeChannelAuditRow: View {
         VStack(alignment: .leading, spacing: Theme.Space.s1) {
             Text(verbatim: action).cyText(.sectionTitle).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline) {
-                if let actor { Text("d7.channelAudit.byMember \(actor)") } else { Text(verbatim: "—") }
+                if let actor { Text("d7.channelAudit.byMember \(actor)") } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 Spacer(minLength: Theme.Space.s2)
                 Text(verbatim: date)
             }
@@ -133,7 +133,7 @@ private struct NativeChannelAuditDetail: View {
             Section {
                 LabeledContent("d7.channelAudit.action") { Text(verbatim: row.action) }
                 LabeledContent("d7.channelAudit.by") {
-                    if let actor = row.actorID { Text("d7.channelAudit.byMember \(actor)") } else { Text(verbatim: "—") }
+                    if let actor = row.actorID { Text("d7.channelAudit.byMember \(actor)") } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 }
                 LabeledContent("d7.channelAudit.date") { Text(verbatim: row.createdAt) }
                 if let reason = row.reason, !reason.isEmpty {
@@ -143,7 +143,7 @@ private struct NativeChannelAuditDetail: View {
             Section("d7.channelAudit.changes") {
                 if let changes = row.changes {
                     Text(changes).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                } else { Text(verbatim: "—") }
+                } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 if row.redacted { Text("d7.channelAudit.redacted").foregroundStyle(.secondary) }
             }
         }

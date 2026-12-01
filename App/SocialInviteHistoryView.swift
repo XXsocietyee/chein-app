@@ -9,6 +9,7 @@ import SwiftUI
     @StateObject private var model = SocialInviteHistoryModel()
     /// A2-03: re-applied on each pushed profile so 发消息 opens the chat in place.
     @Environment(\.socialConversationDestination) private var conversationDestination
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var groups: [(String, [SocialInvitedMember])] {
         (model.timeline(reader)?.months ?? []).map { ($0.id, $0.members) }
     }
@@ -30,7 +31,7 @@ import SwiftUI
             if reader.isOfflineExample { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             if reader.identity.accountID == nil { ProfileInviteHistoryIssueView(error: APIError.unauthorized) }
             else if !reader.isConfigured { SocialIssueView(error: APIError.notConfigured) }
-            else if !model.matches(reader) { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("social.loading")) }
+            else if !model.matches(reader) { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
             else if model.accessDenied, let error = model.error {
                 ProfileInviteHistoryIssueView(error: error)
             }
@@ -40,10 +41,13 @@ import SwiftUI
                     inviteHistoryIssue(error, permit: permit)
                 }
                 // FIN-20-2: one hero (首购奖励积分 / 已邀请 N 人 · 已到账 M 人); no duplicate 累计邀请 row.
+                // mp-mine r3: MP myinvite shows the hero only once there are invitees (`groups.length`); none = the empty state alone.
+                if !groups.isEmpty {
                 ProfileInviteRewardReviewSection(review: .init(scan: model.scan), total: model.pagination.total,
                                                  coverageIncomplete: ProfileInviteHistoryPageReady.rewardCoverage(model.scan) != .complete,
                                                  isLoading: model.loading) {
                     model.start(reader, permit: permit, reset: true)
+                }
                 }
                 // R7-MEM-20-1: the latest real first-purchase reward (MP ir-earn), without the scan animation.
                 if let latest = latestEarn { ProfileInviteLatestEarnCard(member: latest.0, reward: latest.1) }
@@ -53,24 +57,25 @@ import SwiftUI
                             NavigationLink {
                                 SocialPublicProfileView(memberID: member.id, reader: reader, squareReader: squareReader, actions: actions)
                                     .environment(\.socialConversationDestination, conversationDestination) // A2-03 发消息
+                                    .cyPushedChrome(domain: .player)
                             } label: { memberRow(member) }.accessibilityIdentifier("social.invite.\(member.id)")
                         }
                     } header: {
-                        HStack(alignment: .top) {
+                        // a11y-dt r3: month and its reward stack at accessibility sizes (same order).
+                        memberColumns {
                             if group.0.isEmpty { Text("social.invites.otherMonth") }
                             else { Text(verbatim: group.0) }
-                            Spacer()
+                            if !typeSize.isAccessibilitySize { Spacer() }
                             ProfileInviteMonthReward(month: ProfileInviteRewardReview(scan: model.scan).month(members: group.1))
                         }
                     }
                 }
                 if !model.loading && model.pagination.members.isEmpty && model.error == nil { ProfileInviteHistoryEmptyView() }
-                if model.loading { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("social.loading")) }
-                if let error = model.error, !model.pagination.members.isEmpty {
-                    // MP myinvite: the failure copy stays where 加载更多 sits; the button below is that same entry.
-                    ProfileInviteHistoryIssueView(error: error)
-                }
-                if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
+                else if model.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
+                // K50 myinvite (MP scene-member-invite-history wxml:57-59): a next-page failure is one row where 加载更多
+                // sat, 没加载出来 · 重试, which reads the same page again (no second error card above it).
                 if !model.loading && model.pagination.hasMore && (model.error == nil || !model.pagination.members.isEmpty) {
                     samePageEntry(permit: permit, failed: model.error != nil)
                 }
@@ -104,7 +109,7 @@ import SwiftUI
     }
     /// Next-page failure keeps the 加载更多 entry and reads that same page again.
     private func samePageEntry(permit: SocialInviteHistoryModel.LoadPermit?, failed: Bool) -> some View {
-        let title: LocalizedStringKey = failed ? "action.retry" : "wallet.loadMore"
+        let title: LocalizedStringKey = failed ? "social.invites.moreFailed" : "wallet.loadMore"
         return Button { model.start(reader, permit: permit, reset: false) } label: { Text(title) }
             .accessibilityIdentifier("social.invites.more")
     }
@@ -113,23 +118,33 @@ import SwiftUI
         let earned = model.pagination.members.compactMap { member in rewards[String(member.id)].map { (member, $0) } }
         return earned.max { ($0.1.createdAt ?? "") < ($1.1.createdAt ?? "") }
     }
+    private var memberColumns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
     private func memberRow(_ member: SocialInvitedMember) -> some View {
         // Source myinvite row: initial avatar, name over the timeline line, reward chip on the right.
-        HStack(alignment: .top, spacing: 12) {
-            CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
-            VStack(alignment: .leading, spacing: 4) {
-                if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
-                else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }
-                ProfileInviteTimelineDates(invitationTime: member.createdAt,
-                    reward: model.scan?.rewards[String(member.id)])
+        // a11y-dt r3: at accessibility sizes the reward goes under the name and dates (same order) instead of
+        // squeezing the name to a few letters a line.
+        memberColumns {
+            HStack(alignment: .top, spacing: 12) {
+                CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
+                    .accessibilityHidden(true) // G6-a11y: the row already reads the name; the avatar's label repeated it.
+                VStack(alignment: .leading, spacing: 4) {
+                    if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    ProfileInviteTimelineDates(invitationTime: member.createdAt,
+                        reward: model.scan?.rewards[String(member.id)])
+                }
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
                 if let reward = model.scan?.rewards[String(member.id)] {
                     // Source reward: +N 积分.
                     Text("u9cde.invite.points \(NSDecimalNumber(decimal: reward.points).stringValue)")
                         .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Label("social.invites.earned", systemImage: "checkmark").font(.caption).foregroundStyle(.green)
+                    Label("social.invites.earned", systemImage: "checkmark").font(.caption).foregroundStyle(CYColor.successText)
                 } else {
                     Label(LocalizedStringKey(model.scan?.isComplete == true ? "social.invites.pending" : "social.invites.synchronizing"), systemImage: "clock")
                         .font(.caption).foregroundStyle(.secondary)

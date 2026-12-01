@@ -1,0 +1,26 @@
+{
+ "g6a11y.compliance.step %lld %lld": [
+  "Step %1$lld of %2$lld",
+  "第 %1$lld 步，共 %2$lld 步"
+ ],
+ "g6a11y.official.collective.ofGoal %lld %lld": [
+  "%1$lld of %2$lld",
+  "%1$lld，目标 %2$lld"
+ ],
+ "g6a11y.official.tasksOf %lld %lld": [
+  "%1$lld of %2$lld",
+  "%1$lld 项，共 %2$lld 项"
+ ],
+ "g6a11y.square.share.brand": [
+  "Chein",
+  "城瘾Hub"
+ ],
+ "g6a11y.team.members.ofMax %lld %lld": [
+  "%1$lld of %2$lld",
+  "%1$lld 人，上限 %2$lld 人"
+ ],
+ "g6a11y.ticketWallet.redeemed %lld %lld": [
+  "Redeemed: %1$lld of %2$lld",
+  "已核销 %1$lld 家，共 %2$lld 家"
+ ]
+}

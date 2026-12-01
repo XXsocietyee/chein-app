@@ -48,13 +48,9 @@ import SwiftUI
                     RoamExperienceNotice(offline: reader.isOfflineExample)
                 }
                 .padding(CYSpacing.lg).frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    // Night hero: indigo ground falling to ink, no lantern (light is for discovery, not chrome).
-                    LinearGradient(colors: [CYNight.indigo, CYNight.ink1], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+                // native-r3-b: system secondary background (light + dark) instead of the decorative indigo gradient + edge.
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).strokeBorder(LinearGradient(colors: [CYNight.glassEdgeTop, CYNight.glassEdgeBottom], startPoint: .top, endPoint: .bottom), lineWidth: 1))
                 .padding(.vertical, 4)
             }
             RoamPassportOverviewView(phase: passport.phase(reader: reader), retry: { passport.load(reader: reader) },
@@ -135,9 +131,15 @@ import SwiftUI
 @MainActor struct RoamTileMemoryView: View {
     let reader: any RoamExperienceReading
     var showsLiveUnavailable = false
+    /// Captured at init, so a revoked/reissued grant on the same reader instance is a changed view input. Computed in
+    /// `body` only, SwiftUI skipped the body (same reader reference) and kept the stale disabled page alive.
+    private let owner: RoamTileMemoryPageOwner
+    init(reader: any RoamExperienceReading, showsLiveUnavailable: Bool = false) {
+        self.reader = reader; self.showsLiveUnavailable = showsLiveUnavailable; owner = .init(reader: reader)
+    }
     var body: some View {
         RoamTileMemoryContent(reader: reader, showsLiveUnavailable: showsLiveUnavailable)
-            .id(RoamTileMemoryPageOwner(reader: reader))
+            .id(owner)
     }
 }
 /// This owner describes only the existing read capability, never location/reveal authority.
@@ -246,22 +248,27 @@ struct RoamTileMemoryPageOwner: Equatable, Hashable {
                             .accessibilityIdentifier("roam.experience.tiles.denied")
                     } else { RoamExperienceIssue(error: error, retry: read) }
                 }
-                if presentation.loading { CYSkeleton().accessibilityLabel(Text("roam.loading")) }
+                if presentation.loading { CYSkeleton(label: "roam.loading") }
                 if !presentation.loading && pager.hasMore {
                     CYPillButton(pager.loaded ? "roam.experience.loadMore" : "roam.experience.readTiles", style: .secondary, action: read)
                         .listRowBackground(Color.clear)
                         .disabled(reader.identity == nil || !reader.isConfigured)
                         .accessibilityIdentifier("roam.experience.tiles.load")
                 }
-                if reader.identity == nil { Text("roam.signInRequired") }
+                if reader.identity == nil { RoamExperienceIssue(error: APIError.unauthorized) }
                 else if !reader.isConfigured { Text("roam.notConfigured") }
-                } else { CYSkeleton().accessibilityLabel(Text("roam.loading")) }
+                } else { CYSkeleton(label: "roam.loading") }
             }
         }.cyGroupedSurface().navigationTitle(showsLiveUnavailable ? "roam.experience.live" : "roam.experience.tileMemory").navigationBarTitleDisplayMode(.inline)
             .refreshable { await refresh() }
-            .onAppear { presentation.appear(foreground: scenePhase == .active) }
-            .onChange(of: scenePhase) { _, phase in presentation.setForeground(phase == .active) }
+            .onAppear { presentation.appear(foreground: scenePhase != .background) }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase != .inactive else { return }
+                presentation.setForeground(phase == .active)
+            }
             .onDisappear { presentation.disappear() }
+            // Same as the hub (73a06a74f): iOS 27 only exposes a screen-level identifier on an accessibility container.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier(showsLiveUnavailable ? "roam.experience.live" : "roam.experience.tileMemory")
     }
 }

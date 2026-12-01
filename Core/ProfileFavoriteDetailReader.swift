@@ -81,7 +81,14 @@ import Observation
         // never expose comments if the selected detail is denied or unavailable.
         if pendingDetail != nil || confirmedAccess != access.revision { _ = try await detail() }
         guard confirmedAccess == access.revision, activeAccess() === access else { throw CancellationError() }
-        let page = try await read { try await $0.comments(postID: postID, pageNumber: pageNumber, token: $1) }
+        // Legacy routes keep `api/comment/list`; a v1 bookmark reads its root thread (`SquareService.comments(route:)`).
+        let route = selection.route
+        let page = try await read { (service: SquareService, token: String) async throws -> SquareCommentPage in
+            if route.generation == .legacySquare {
+                return try await service.comments(postID: postID, pageNumber: pageNumber, token: token)
+            }
+            return try await service.comments(route: route, pageNumber: pageNumber, token: token)
+        }
         guard confirmedAccess == access.revision, activeAccess() === access else { throw CancellationError() }
         if pageNumber == 1 || confirmedComments?.access != access.revision {
             confirmedComments = (access.revision, page.items)

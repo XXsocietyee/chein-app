@@ -27,11 +27,20 @@ public struct ClubChannelMessagingView: View {
     @State private var showRulesSheet: Bool = false
     @State private var showMemberRosterSheet: Bool = false
     @State private var showReportChannelDialog: Bool = false
+    /// mp-club r3 pass 118: the channel-row 举报该频道 names its own channel (not always the open one).
+    @State private var reportChannelTargetID: Int64?
+    @State private var reportChannelTargetName: String = ""
+    /// mp-club r3 pass 118 (MP `onReportPost` / `onReportComment`: 确认举报？平台将尽快处理。; delete behind a confirm):
+    /// message report / block / delete wait for a confirmation instead of acting on the first tap.
+    @State private var pendingMessageReport: MessagingMessage?
+    @State private var pendingMessageDelete: MessagingMessage?
+    @State private var pendingBlockAuthorID: Int?
     @State private var unreadByChannelID: [Int64: Int] = [:]
     @State private var mentionByChannelID: [Int64: Int] = [:]
     @Environment(\.locale) private var locale
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var composerTypeSize
     @Environment(\.ugcSafetyContext) private var ugcSafety
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
@@ -195,39 +204,32 @@ public struct ClubChannelMessagingView: View {
                 // iPhone: the channel list is its own screen; the conversation is full width.
                 channelCategorySidebar
             } else {
-                channelTopBar
-                Divider()
-                if !moderationCoordinator.hasAcceptedRules {
-                    channelRulesGateRow
-                    Divider()
-                }
-                if isCompact {
-                    channelTranscriptColumn
-                } else {
-                    HStack(spacing: 0) {
-                        channelCategorySidebar
-                            .frame(width: 260)
-                        Divider()
-                        channelTranscriptColumn
-                    }
-                }
+                conversationColumn
+                    .toolbar { channelTopBar }
+                    // Discord: an open channel is read. The first channel opens without `selectChannel`, so clear it here too.
+                    .onAppear { markOpenChannelRead() }
             }
         }
         .confirmationDialog(
-            copy("举报频道「#\(selectedChannel?.name ?? "")」", "Report Channel #\(selectedChannel?.name ?? "")"),
+            copy("举报频道「#\(reportDialogChannelName)」", "Report channel #\(reportDialogChannelName)"),
             isPresented: $showReportChannelDialog,
             titleVisibility: .visible
         ) {
             Button(appLocalized("club.channel.report.spam", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "SPAM_SCAM", detail: "Spam or scam content in channel")
+                submitChannelReport(reasonCode: "SPAM_SCAM", detail: "频道内容涉及垃圾广告或诈骗")
             }
             Button(appLocalized("club.channel.report.harassment", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "HARASSMENT", detail: "Harassment or abusive content in channel")
+                submitChannelReport(reasonCode: "HARASSMENT", detail: "频道内容涉及骚扰或辱骂")
             }
             Button(appLocalized("club.channel.report.illegal", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "OBJECT_CONTENT", detail: "Illegal or objectionable content in channel")
+                submitChannelReport(reasonCode: "OBJECT_CONTENT", detail: "频道内容违法或令人反感")
             }
             Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: copy("平台将尽快处理。", "We'll review it as soon as possible."))
+        }
+        .onChange(of: showReportChannelDialog) { _, isShown in
+            if !isShown { reportChannelTargetID = nil }
         }
         .cySheet(isPresented: $showRulesSheet) {
             NavigationStack {
@@ -236,7 +238,7 @@ public struct ClubChannelMessagingView: View {
                         Text(verbatim: rulesFullText)
                     }
                 }
-                .navigationTitle(copy("俱乐部频道公约与安全守则", "Club Channel Rules & Safety EULA"))
+                .navigationTitle(copy("俱乐部频道公约与安全守则", "Club channel rules & safety EULA"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -247,7 +249,7 @@ public struct ClubChannelMessagingView: View {
                             moderationCoordinator.acceptChannelRules(locale: locale)
                             showRulesSheet = false
                         }
-                        .accessibilityLabel(Text(verbatim: copy("我已阅读并同意频道公约", "Accept Channel Rules & EULA")))
+                        .accessibilityLabel(Text(verbatim: copy("我已阅读并同意频道公约", "Accept the channel rules & EULA")))
                         .accessibilityIdentifier("club.channel.rulesGate.accept")
                     }
                 }
@@ -269,7 +271,7 @@ public struct ClubChannelMessagingView: View {
         HStack(spacing: CYSpacing.sm) {
             Image(systemName: banner.isError ? "exclamationmark.triangle.fill" : "checkmark.shield.fill")
                 .accessibilityHidden(true)
-                .foregroundStyle(banner.isError ? Color.red : Color.green)
+                .foregroundStyle(banner.isError ? CYColor.dangerText : CYColor.successText)
             Text(banner.message)
                 .font(.footnote)
             Spacer()
@@ -284,8 +286,12 @@ public struct ClubChannelMessagingView: View {
                 .controlSize(.small)
                 .accessibilityIdentifier("club.channel.moderation.retryButton")
             }
-            Button(copy("关闭", "Dismiss")) {
+            Button {
                 moderationCoordinator.clearBanner()
+            } label: {
+                Text(copy("关闭", "Dismiss"))
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .font(.footnote)
@@ -297,10 +303,33 @@ public struct ClubChannelMessagingView: View {
         .accessibilityIdentifier("club.channel.moderation.banner")
     }
 
+    private var selectedChannelName: String { selectedChannel?.name ?? "" }
+
+    private var reportDialogChannelName: String {
+        reportChannelTargetID == nil ? selectedChannelName : reportChannelTargetName
+    }
+
+    /// mp-club r3 pass 27 (sweep ad55acd94, d4-channel-chat): in a read-only announcement channel a member cannot post,
+    /// so the rules gate (which only unlocks posting) is not asked twice; the composer says who can post instead.
+    private var isReadOnlyForViewer: Bool {
+        selectedChannel?.isReadOnlyAnnouncement == true && !safetyPolicy.canModerateMessages
+    }
+
+    private var composerPlaceholder: String {
+        guard let name = selectedChannel?.name else { return copy("发送消息…", "Message…") }
+        return copy("在 #\(name) 发送消息…", "Message #\(name)…")
+    }
+
+    private func replyLine(_ target: MessagingMessage) -> String {
+        let id = target.senderID ?? 0
+        let name = target.senderName ?? copy("成员 #\(id)", "Member #\(id)")
+        let body = target.content ?? ""
+        return copy("回复 \(name)：\(body)", "Replying to \(name): \(body)")
+    }
+
     private var rulesFullText: String {
         copy(
-            "参与频道发言与治理前，请确认遵守社区安全准则：严禁发布违法违规、骚扰辱骂、欺诈广告及令人反感的内容。被举报内容将在 24 小时内由安全团队审核并处理，违规成员将被删帖并移出或封禁。",
-            "Before posting or moderating, you must agree to our zero-tolerance policy against objectionable content, harassment, and spam. Reported content is reviewed within 24 hours and violators will be removed or banned."
+            "参与频道发言与治理前，请确认遵守社区安全准则：严禁发布违法违规、骚扰辱骂、欺诈广告及令人反感的内容。被举报内容将在 24 小时内由安全团队审核并处理，违规成员将被删帖并移出或封禁。", "Before posting or moderating, you must agree to our zero-tolerance policy against objectionable content, harassment, and spam. Reported content is reviewed within 24 hours and violators will be removed or banned."
         )
     }
 
@@ -313,6 +342,7 @@ public struct ClubChannelMessagingView: View {
         .padding(.horizontal)
         .padding(.vertical, CYSpacing.sm)
         .background(.bar)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.channel.rulesGate")
     }
 
@@ -324,7 +354,7 @@ public struct ClubChannelMessagingView: View {
                 .lineLimit(horizontal ? 1 : nil)
                 .fixedSize(horizontal: !horizontal ? false : true, vertical: true)
         } icon: {
-            Image(systemName: "hand.raised.shield.fill").foregroundStyle(.orange)
+            Image(systemName: "hand.raised.shield.fill").foregroundStyle(CYColor.warningText)
         }
         let button = Button {
             showRulesSheet = true
@@ -333,7 +363,7 @@ public struct ClubChannelMessagingView: View {
                 .frame(maxWidth: horizontal ? nil : .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .controlSize(horizontal ? .small : .regular)
+        .controlSize(.regular)
         .accessibilityIdentifier("club.channel.rulesGate.review")
         if horizontal {
             HStack(spacing: CYSpacing.sm) { label; Spacer(minLength: CYSpacing.sm); button }
@@ -342,10 +372,31 @@ public struct ClubChannelMessagingView: View {
         }
     }
 
+    /// ADA 1128 d4-channel-chat: one header only. The channel name, list button and ··· live in the navigation bar
+    /// (`channelTopBar`), so no second bar sits under it.
+    @ViewBuilder private var conversationColumn: some View {
+        VStack(spacing: 0) {
+            if !moderationCoordinator.hasAcceptedRules && !isReadOnlyForViewer {
+                channelRulesGateRow
+                Divider()
+            }
+            if isCompact {
+                channelTranscriptColumn
+            } else {
+                HStack(spacing: 0) {
+                    channelCategorySidebar
+                        .frame(width: 260)
+                    Divider()
+                    channelTranscriptColumn
+                }
+            }
+        }
+    }
+
     // MARK: - Top Header Bar
 
-    private var channelTopBar: some View {
-        HStack(spacing: CYSpacing.sm) {
+    @ToolbarContentBuilder private var channelTopBar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
             if isCompact {
                 Button {
                     showChannelList = true
@@ -359,16 +410,17 @@ public struct ClubChannelMessagingView: View {
                 .accessibilityLabel(copy("频道列表", "Channel list"))
                 .accessibilityIdentifier("club.channel.backToList")
             }
-
+        }
+        ToolbarItem(placement: .principal) {
             if let channel = selectedChannel {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .center, spacing: 0) {
                     HStack(spacing: 6) {
                         Image(systemName: channel.symbolName)
                             .accessibilityHidden(true)
                             .foregroundStyle(.secondary)
                         Text(channel.name)
                             .font(.headline)
-                            .cyWrapText()
+                            .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
                     }
                     if channel.isReadOnlyAnnouncement {
                         Text(copy("公告 · 只读", "Announcement · read only"))
@@ -379,13 +431,19 @@ public struct ClubChannelMessagingView: View {
                         Text(copy("已开启免打扰", "Muted"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .cyWrapText()
+                            .lineLimit(2)
                     }
                 }
+                .multilineTextAlignment(.center)
+                // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
+                // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
-
-            Spacer(minLength: CYSpacing.sm)
-
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button {
                     guard let channel = selectedChannel else { return }
@@ -428,9 +486,6 @@ public struct ClubChannelMessagingView: View {
             .accessibilityLabel(copy("更多", "More"))
             .accessibilityIdentifier("club.channel.overflowMenu")
         }
-        .padding(.horizontal)
-        .padding(.vertical, CYSpacing.xs)
-        .background(.bar)
     }
 
     // MARK: - Category-Grouped Sidebar
@@ -449,7 +504,8 @@ public struct ClubChannelMessagingView: View {
                         if group.totalMentionCount > 0 {
                             Text(verbatim: "@\(group.totalMentionCount)")
                                 .monospacedDigit()
-                                .foregroundStyle(.red)
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityLabel(Text(verbatim: mentionSpoken(group.totalMentionCount)))
                         }
                     }
                 }
@@ -471,36 +527,55 @@ public struct ClubChannelMessagingView: View {
                         .cyWrapText()
                 } icon: {
                     Image(systemName: channel.symbolName)
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(isSelected ? CYColor.brand : Color.secondary)
                 }
-                .foregroundStyle(.primary)
+                // Discord: unread channels in full ink and semibold, read or muted ones dimmed; never link-blue.
+                .foregroundStyle(isUnread || (isSelected && !isCompact) ? Color.primary : Color.secondary)
                 Spacer()
                 if badgeText == nil && channel.isMuted {
                     Image(systemName: "bell.slash")
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("messaging.muted"))
                 }
             }
             .contentShape(Rectangle())
         }
+        .tint(Color.primary)
         .badge(badgeText.map { Text(verbatim: $0) })
-        .listRowBackground(isSelected ? Color(uiColor: .tertiarySystemFill) : nil)
+        // The selected-row fill only means something beside an open conversation (iPad); on iPhone the list is its own screen.
+        .listRowBackground(isSelected && !isCompact ? Color(uiColor: .tertiarySystemFill) : nil)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
         .contextMenu {
             Button(role: .destructive) {
-                Task {
-                    _ = await moderationCoordinator.reportChannel(
-                        channelID: Int(channel.id),
-                        channelName: channel.name,
-                        reasonCode: "OBJECT_CONTENT",
-                        detail: "Reported channel #\(channel.name)",
-                        locale: locale
-                    )
-                }
+                reportChannelTargetID = channel.id
+                reportChannelTargetName = channel.name
+                showReportChannelDialog = true
             } label: {
                 Label(copy("举报该频道", "Report channel"), systemImage: "flag")
             }
             .accessibilityLabel(Text(verbatim: copy("举报该频道", "Report channel")))
             .accessibilityIdentifier("club.channel.report")
         }
+    }
+
+    /// a11y-dt r3 run 41: VoiceOver read the badge as a bare "2" / "@2" ("at 2"); speak what the count means.
+    private func mentionSpoken(_ count: Int) -> String {
+        copy("\(count) 条@提及", count == 1 ? "1 mention" : "\(count) mentions")
+    }
+
+    private func channelSpokenValue(_ channel: ChannelDiscordItemProjection) -> String {
+        if channel.mentionBadgeText != nil {
+            return mentionSpoken(channel.mentionCount)
+        }
+        if channel.unreadBadgeText != nil {
+            let unread = channel.unreadCount ?? 0
+            return copy("\(unread) 条未读", "\(unread) unread")
+        }
+        if channel.isMuted {
+            return copy("免打扰", "Muted")
+        }
+        return ""
     }
 
     // MARK: - Transcript + Paging Up + New-Message Jump + Composer
@@ -546,39 +621,13 @@ public struct ClubChannelMessagingView: View {
                                         retryFailedMessage(clientMessageID: clientMessageID)
                                     },
                                     onReportMessage: { msg in
-                                        Task {
-                                            _ = await moderationCoordinator.reportMessage(
-                                                message: msg,
-                                                reason: "Objectionable content",
-                                                activeChannelID: Int(selectedChannelID),
-                                                locale: locale
-                                            )
-                                        }
+                                        pendingMessageReport = msg
                                     },
                                     onBlockAuthor: { authorID in
-                                        let nickname = effectiveMemberRoster.first(where: { $0.memberID == authorID })?.nickname
-                                            ?? copy("成员 #\(authorID)", "Member #\(authorID)")
-                                        Task {
-                                            let didBlock = await moderationCoordinator.blockUser(
-                                                targetMemberID: authorID,
-                                                nickname: nickname,
-                                                shouldBlock: true,
-                                                activeChannelID: Int(selectedChannelID),
-                                                locale: locale
-                                            )
-                                            if didBlock {
-                                                ugcSafety?.blockedStore.recordLocalBlock(memberID: authorID, authorName: nickname)
-                                            }
-                                        }
+                                        pendingBlockAuthorID = authorID
                                     },
                                     onDeleteMessage: { msg in
-                                        Task {
-                                            _ = await moderationCoordinator.deleteMessage(
-                                                channelID: Int(selectedChannelID),
-                                                message: msg,
-                                                locale: locale
-                                            )
-                                        }
+                                        pendingMessageDelete = msg
                                     }
                                 )
                             }
@@ -613,7 +662,67 @@ public struct ClubChannelMessagingView: View {
 
             Divider()
             channelComposerBar
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.bar)
+        }
+        .modifier(messageModerationPrompts)
+    }
+
+    private var messageModerationPrompts: ChannelMessageModerationPrompts {
+        ChannelMessageModerationPrompts(
+            pendingReport: $pendingMessageReport,
+            pendingDelete: $pendingMessageDelete,
+            pendingBlockAuthorID: $pendingBlockAuthorID,
+            viewerMemberID: viewerMemberID,
+            authorName: { authorID in blockNickname(authorID) },
+            onReport: { msg, reason in submitMessageReport(msg, reason: reason) },
+            onDelete: { msg in submitMessageDelete(msg) },
+            onBlock: { authorID in submitBlock(authorID) }
+        )
+    }
+
+    private func blockNickname(_ authorID: Int) -> String {
+        effectiveMemberRoster.first(where: { $0.memberID == authorID })?.nickname
+            ?? copy("成员 #\(authorID)", "Member #\(authorID)")
+    }
+
+    private func submitMessageReport(_ msg: MessagingMessage, reason: String) {
+        let channelID = Int(selectedChannelID)
+        Task {
+            _ = await moderationCoordinator.reportMessage(
+                message: msg,
+                reason: reason,
+                activeChannelID: channelID,
+                locale: locale
+            )
+        }
+    }
+
+    private func submitMessageDelete(_ msg: MessagingMessage) {
+        let channelID = Int(selectedChannelID)
+        Task {
+            _ = await moderationCoordinator.deleteMessage(
+                channelID: channelID,
+                message: msg,
+                locale: locale
+            )
+        }
+    }
+
+    private func submitBlock(_ authorID: Int) {
+        let nickname = blockNickname(authorID)
+        let channelID = Int(selectedChannelID)
+        Task {
+            let didBlock = await moderationCoordinator.blockUser(
+                targetMemberID: authorID,
+                nickname: nickname,
+                shouldBlock: true,
+                activeChannelID: channelID,
+                locale: locale
+            )
+            if didBlock {
+                ugcSafety?.blockedStore.recordLocalBlock(memberID: authorID, authorName: nickname)
+            }
         }
     }
 
@@ -624,12 +733,12 @@ public struct ClubChannelMessagingView: View {
                     Image(systemName: "arrowshape.turn.up.left.fill")
                         .accessibilityHidden(true).font(.caption)
                         .foregroundStyle(.tint)
-                    Text(copy("回复 \(replyTarget.senderName ?? "成员 #\(replyTarget.senderID ?? 0)")：\(replyTarget.content ?? "")", "Replying to \(replyTarget.senderName ?? "Member #\(replyTarget.senderID ?? 0)"): \(replyTarget.content ?? "")"))
+                    Text(replyLine(replyTarget))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(composerTypeSize.isAccessibilitySize ? 4 : 2)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
+                    Spacer(minLength: 0)
                     Button {
                         activeReplyTarget = nil
                     } label: {
@@ -641,22 +750,24 @@ public struct ClubChannelMessagingView: View {
                     .contentShape(Rectangle())
                     .accessibilityLabel(copy("取消回复", "Cancel reply"))
                 }
+                .accessibilityElement(children: .contain)
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
             }
 
-            if !moderationCoordinator.hasAcceptedRules {
+            if !moderationCoordinator.hasAcceptedRules && !isReadOnlyForViewer {
                 HStack(spacing: 6) {
                     Image(systemName: "lock.shield")
-                        .accessibilityHidden(true).foregroundStyle(.orange)
+                        .accessibilityHidden(true).foregroundStyle(CYColor.warningText)
                     Text(copy("请先在上方阅读并同意《俱乐部频道公约》后再发言。", "Please accept the Channel Rules & EULA above before sending messages."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.channel.composer.rulesLocked")
-            } else if selectedChannel?.isReadOnlyAnnouncement == true && !safetyPolicy.canModerateMessages {
+            } else if isReadOnlyForViewer {
                 HStack(spacing: 6) {
                     Image(systemName: "megaphone")
                         .accessibilityHidden(true).foregroundStyle(.secondary)
@@ -666,9 +777,11 @@ public struct ClubChannelMessagingView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
             } else {
-                HStack(spacing: 8) {
-                    TextField(copy("在 #\(selectedChannel?.name ?? "频道") 发送消息…", "Message #\(selectedChannel?.name ?? "channel")…"), text: $composerText)
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField(composerPlaceholder, text: $composerText, axis: .vertical)
+                        .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
                         .textFieldStyle(.roundedBorder)
 
                     Button {
@@ -676,7 +789,7 @@ public struct ClubChannelMessagingView: View {
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.title)
-                            .frame(width: 44, height: 44)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
@@ -692,11 +805,21 @@ public struct ClubChannelMessagingView: View {
     // MARK: - Actions
 
     private func submitChannelReport(reasonCode: String, detail: String) {
-        guard let channel = selectedChannel else { return }
+        let targetID: Int64
+        let targetName: String
+        if let rowID = reportChannelTargetID {
+            targetID = rowID
+            targetName = reportChannelTargetName
+        } else if let channel = selectedChannel {
+            targetID = channel.id
+            targetName = channel.name
+        } else {
+            return
+        }
         Task {
             _ = await moderationCoordinator.reportChannel(
-                channelID: Int(channel.id),
-                channelName: channel.name,
+                channelID: Int(targetID),
+                channelName: targetName,
                 reasonCode: reasonCode,
                 detail: detail,
                 locale: locale
@@ -713,6 +836,13 @@ public struct ClubChannelMessagingView: View {
         let nextMessages = messagesByChannelID[channelID] ?? []
         viewportState = ChannelTranscriptViewportState(initialMessages: nextMessages, hasMoreOlderPages: true)
         sendStateMachine = ChannelSendStateMachine(conversationID: Int(channelID))
+        refreshDirectoryProjection()
+    }
+
+    private func markOpenChannelRead() {
+        guard (unreadByChannelID[selectedChannelID] ?? -1) != 0 || (mentionByChannelID[selectedChannelID] ?? -1) != 0 else { return }
+        unreadByChannelID[selectedChannelID] = 0
+        mentionByChannelID[selectedChannelID] = 0
         refreshDirectoryProjection()
     }
 
@@ -829,8 +959,15 @@ private struct ChannelBurstGroupCard: View {
     let onBlockAuthor: (Int) -> Void
     let onDeleteMessage: (MessagingMessage) -> Void
     @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .subheadline) private var initialSide: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    /// a11y-dt r3: header / reply / attachment / send-state lines stack at AX sizes instead of squeezing side by side.
+    private var lineLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -842,39 +979,56 @@ private struct ChannelBurstGroupCard: View {
                         .foregroundStyle(.secondary)
                     VStack { Divider() }
                 }
+                // a11y-dt r3 run 77: the date divider is a heading, so the VoiceOver headings rotor jumps by day.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.vertical, 4)
             }
 
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(spacing: CYSpacing.sm) {
-                    Circle()
-                        .fill(group.isSystemGroup ? Color.orange.opacity(0.2) : Color(uiColor: .systemGray5))
-                        .frame(width: 28, height: 28)
-                        .overlay(
-                            Text(String(group.senderName.prefix(1)))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(group.isSystemGroup ? Color.orange : Color.primary)
-                        )
-                        .accessibilityHidden(true)
-                    Text(group.senderName)
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let badge = group.senderRoleBadge, !badge.isEmpty {
-                        Text(badge)
-                            .font(.caption)
-                            .foregroundStyle(.tint)
+                HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CYSpacing.sm) {
+                    if group.isSystemGroup {
+                        Circle()
+                            .fill(Color.orange.opacity(0.2))
+                            .frame(width: min(initialSide, 48), height: min(initialSide, 48))
+                            .overlay(
+                                Text(String(group.senderName.prefix(1)))
+                                    .font(.subheadline.weight(.medium))
+                                    .minimumScaleFactor(0.5)
+                                    .foregroundStyle(CYColor.warningText)
+                            )
+                            .accessibilityHidden(true)
+                    } else {
+                        // MP im/chat `cy-avatar src="{{item.senderAvatar || '/images/d_profile.png'}}"`: the sender's
+                        // photo or the one default face, never a letter monogram.
+                        ClubMPAvatar(url: QuestifyCardArtwork.safeURL(group.senderAvatar), name: group.senderName, size: .sm)
+                            .accessibilityHidden(true)
                     }
-                    Text(group.headerTimestampText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .cyWrapText()
+                    lineLayout {
+                        Text(group.senderName)
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let badge = group.senderRoleBadge, !badge.isEmpty {
+                            Text(badge)
+                                .font(.caption)
+                                .foregroundStyle(.tint)
+                        }
+                        // Discord: every author header shows its time; the day lives in the divider.
+                        Text(group.headerTimestampText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .cyWrapText()
+                    }
                 }
+                // a11y-dt r3: author, role and time read as one header element before the messages.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
 
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     ForEach(group.items) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             if let reply = item.replyReference {
-                                HStack(spacing: 4) {
+                                lineLayout {
                                     Image(systemName: "arrowshape.turn.up.left")
                                         .accessibilityHidden(true).font(.caption)
                                         .foregroundStyle(.secondary)
@@ -897,7 +1051,7 @@ private struct ChannelBurstGroupCard: View {
                                 .fixedSize(horizontal: false, vertical: true)
 
                             ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, attachment in
-                                HStack(spacing: 6) {
+                                lineLayout {
                                     Image(systemName: attachment.kind == .image ? "photo" : "link")
                                         .accessibilityHidden(true).font(.caption)
                                         .foregroundStyle(.secondary)
@@ -915,7 +1069,7 @@ private struct ChannelBurstGroupCard: View {
                             }
 
                             if let sendState = item.transcriptMessage.sendState {
-                                HStack(spacing: 6) {
+                                lineLayout {
                                     switch sendState {
                                     case ChannelOutboundSendPhase.pending.rawValue,
                                          ChannelOutboundSendPhase.sending.rawValue,
@@ -927,17 +1081,19 @@ private struct ChannelBurstGroupCard: View {
                                             .foregroundStyle(.secondary)
                                     case ChannelOutboundSendPhase.failed.rawValue:
                                         Image(systemName: "exclamationmark.circle.fill")
-                                            .accessibilityHidden(true).foregroundStyle(.red)
+                                            .accessibilityHidden(true).foregroundStyle(CYColor.dangerText)
                                             .font(.caption)
                                         Text(copy("发送失败", "Failed to send"))
                                             .font(.caption)
-                                            .foregroundStyle(.red)
+                                            .foregroundStyle(CYColor.dangerText)
                                         if let cid = item.transcriptMessage.clientMessageID {
                                             Button(copy("重试（先核对回执）", "Retry (check receipt first)")) {
                                                 onRetrySend(cid)
                                             }
                                             .font(.caption.weight(.semibold))
                                             .buttonStyle(.borderless)
+                                            .frame(minHeight: CYSpacing.minTouchTarget)
+                                            .contentShape(Rectangle())
                                         }
                                     default:
                                         EmptyView()
@@ -946,6 +1102,10 @@ private struct ChannelBurstGroupCard: View {
                             }
                         }
                         .id(item.id)
+                        // a11y-dt r3: Reply is reachable from the VoiceOver actions rotor, not only the long-press menu.
+                        .accessibilityAction(named: Text(verbatim: copy("回复", "Reply"))) {
+                            onReply(item.message)
+                        }
                         .contextMenu {
                             Button {
                                 onReply(item.message)
@@ -996,8 +1156,23 @@ public struct ClubChannelMemberRosterSheet: View {
     @ObservedObject public var coordinator: ClubChannelModerationCoordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var pendingRemoval: ChannelMemberRoleItem?
+    @State private var pendingBan: ChannelMemberRoleItem?
+    @State private var banReason = ""
+    @State private var pendingUnban: ChannelModerationBanRecord?
+    @State private var unbanNote = ""
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    /// a11y-dt r3: name + role tag (and the ban row's Unban button) stack at AX sizes.
+    private var tagLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+    }
+
+    private var banRowLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout())
+    }
 
     public init(
         clubName: String,
@@ -1021,7 +1196,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                 Text(banner.message)
                             } icon: {
                                 Image(systemName: banner.isError ? "exclamationmark.triangle.fill" : "checkmark.shield.fill")
-                                    .foregroundStyle(banner.isError ? Color.red : Color.green)
+                                    .foregroundStyle(banner.isError ? CYColor.dangerText : CYColor.successText)
                             }
                             if banner.canRetry {
                                 Button(copy("重试", "Retry")) {
@@ -1041,16 +1216,10 @@ public struct ClubChannelMemberRosterSheet: View {
                         Section(section.title) {
                             ForEach(section.members) { member in
                                 HStack(spacing: 10) {
-                                    Circle()
-                                        .fill(Color(uiColor: .systemGray5))
-                                        .frame(width: 32, height: 32)
-                                        .overlay(
-                                            Text(String(member.nickname.prefix(1)))
-                                                .font(.subheadline.weight(.semibold))
-                                        )
+                                    ClubMPAvatar(url: QuestifyCardArtwork.safeURL(member.avatar), name: member.nickname, size: .sm)
                                         .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
+                                        tagLayout {
                                             Text(member.nickname)
                                             Text(member.badgeLabel)
                                                 .font(.caption)
@@ -1058,7 +1227,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                             if coordinator.blockedSenderIDs.contains(member.memberID) {
                                                 Text(copy("已拉黑", "Blocked"))
                                                     .font(.caption)
-                                                    .foregroundStyle(.red)
+                                                    .foregroundStyle(CYColor.dangerText)
                                             }
                                         }
                                         if let expires = member.expiresText, !expires.isEmpty {
@@ -1069,6 +1238,8 @@ public struct ClubChannelMemberRosterSheet: View {
                                     }
                                     Spacer()
                                 }
+                                // a11y-dt r3: one VoiceOver element per member; swipe actions stay as custom actions.
+                                .accessibilityElement(children: .combine)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     if member.memberID != policy.viewerMemberID {
                                         let isBlocked = coordinator.blockedSenderIDs.contains(member.memberID)
@@ -1083,7 +1254,8 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 )
                                             }
                                         }
-                                        .tint(.orange)
+                                        // a11y-dt r3: white swipe label on orange was ~2.2:1; dark grey keeps it above 4.5:1.
+                                        .tint(Color(uiColor: .darkGray))
                                         .accessibilityLabel(Text(verbatim: isBlocked ? copy("取消拉黑", "Unblock") : copy("拉黑", "Block")))
                                         .accessibilityIdentifier("club.channel.roster.block")
 
@@ -1099,31 +1271,20 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 )
                                             }
                                         }
-                                        .tint(.yellow)
+                                        // a11y-dt r3: white swipe label on yellow was ~1.5:1; indigo is ~6:1 (light) / ~5:1 (dark).
+                                        .tint(.indigo)
                                         .accessibilityLabel(Text(verbatim: copy("举报", "Report")))
                                         .accessibilityIdentifier("club.channel.roster.report")
 
                                         if policy.canRemoveOrBanMembers {
+                                            // mp-club r3 pass 117 (MP governance banMember modal / club detail remove): confirm first.
                                             Button(copy("移除", "Remove"), role: .destructive) {
-                                                Task {
-                                                    _ = await coordinator.removeMember(
-                                                        target: member,
-                                                        activeChannelID: activeChannelID,
-                                                        locale: locale
-                                                    )
-                                                }
+                                                pendingRemoval = member
                                             }
 
                                             Button(copy("封禁", "Ban"), role: .destructive) {
-                                                Task {
-                                                    _ = await coordinator.banMember(
-                                                        target: member,
-                                                        reasonCode: "HARASSMENT",
-                                                        reasonText: "Banned by club administrator for violating channel safety rules",
-                                                        activeChannelID: activeChannelID,
-                                                        locale: locale
-                                                    )
-                                                }
+                                                banReason = ""
+                                                pendingBan = member
                                             }
                                         }
                                     }
@@ -1135,28 +1296,23 @@ public struct ClubChannelMemberRosterSheet: View {
                     if policy.canRemoveOrBanMembers && !coordinator.activeBans.isEmpty {
                         Section(copy("封禁名单（管理员）", "Active Bans (Admin)")) {
                             ForEach(coordinator.activeBans) { ban in
-                                HStack {
+                                banRowLayout {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
+                                        tagLayout {
                                             Text(ban.nickname)
                                             Text(ban.platformOnly ? copy("平台封禁", "Platform Ban") : copy("俱乐部封禁", "Club Ban"))
                                                 .font(.caption)
-                                                .foregroundStyle(.red)
+                                                .foregroundStyle(CYColor.dangerText)
                                         }
-                                        Text(verbatim: "\(ban.reasonCode): \(ban.reasonText)")
+                                        Text(verbatim: ChannelBanReasonCopy.line(code: ban.reasonCode, text: ban.reasonText, locale: locale))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
-                                    Spacer()
+                                    .accessibilityElement(children: .combine)
+                                    Spacer(minLength: 0)
                                     Button(copy("解除封禁", "Unban")) {
-                                        Task {
-                                            _ = await coordinator.unbanMember(
-                                                banRow: ban,
-                                                reason: "Unbanned by club admin",
-                                                activeChannelID: activeChannelID,
-                                                locale: locale
-                                            )
-                                        }
+                                        unbanNote = ""
+                                        pendingUnban = ban
                                     }
                                     .buttonStyle(.bordered)
                                     .disabled(ban.platformOnly)
@@ -1172,6 +1328,118 @@ public struct ClubChannelMemberRosterSheet: View {
                     Button(copy("完成", "Done")) { dismiss() }
                 }
             }
+            .modifier(
+                ChannelRosterModerationPrompts(
+                    pendingRemoval: $pendingRemoval,
+                    pendingBan: $pendingBan,
+                    banReason: $banReason,
+                    pendingUnban: $pendingUnban,
+                    unbanNote: $unbanNote,
+                    activeChannelID: activeChannelID,
+                    coordinator: coordinator
+                )
+            )
+        }
+    }
+}
+
+/// mp-club r3 pass 117: the roster's remove / ban / unban each ask first, as the MP does
+/// (`pages/club/governance` banMember: consequence + required reason, 确认封禁; unbanMember: optional 复核说明).
+/// Before this, one swipe removed or banned a member at once with a canned reason.
+private struct ChannelRosterModerationPrompts: ViewModifier {
+    @Binding var pendingRemoval: ChannelMemberRoleItem?
+    @Binding var pendingBan: ChannelMemberRoleItem?
+    @Binding var banReason: String
+    @Binding var pendingUnban: ChannelModerationBanRecord?
+    @Binding var unbanNote: String
+    let activeChannelID: Int
+    @ObservedObject var coordinator: ClubChannelModerationCoordinator
+    @Environment(\.locale) private var locale
+
+    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    private var removalName: String { pendingRemoval?.nickname ?? "" }
+    private var banName: String { pendingBan?.nickname ?? "" }
+    private var unbanName: String { pendingUnban?.nickname ?? "" }
+
+    private var trimmedBanReason: String { banReason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func flag(_ item: Binding<ChannelMemberRoleItem?>) -> Binding<Bool> {
+        Binding(get: { item.wrappedValue != nil }, set: { shown in if !shown { item.wrappedValue = nil } })
+    }
+
+    private var unbanShown: Binding<Bool> {
+        Binding(get: { pendingUnban != nil }, set: { shown in if !shown { pendingUnban = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                Text(verbatim: copy("移出 \(removalName)？", "Remove \(removalName)?")),
+                isPresented: flag($pendingRemoval)
+            ) {
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingRemoval = nil }
+                Button(copy("移出", "Remove"), role: .destructive) { confirmRemoval() }
+            } message: {
+                Text(verbatim: copy("对方会离开俱乐部和群聊，之后可以重新申请加入。", "They leave the club and its chats. They can apply to join again later."))
+            }
+            .alert(
+                Text(verbatim: copy("确认封禁 \(banName)", "Ban \(banName)?")),
+                isPresented: flag($pendingBan)
+            ) {
+                TextField(copy("填写封禁原因（必填）", "Reason for the ban (required)"), text: $banReason)
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingBan = nil }
+                Button(copy("确认封禁", "Ban"), role: .destructive) { confirmBan() }
+                    .disabled(trimmedBanReason.isEmpty)
+            } message: {
+                Text(verbatim: copy("封禁后对方立即失去成员身份与群聊入口；解封只恢复申请资格，成员身份不会自动恢复。", "They lose membership and chat access at once. Lifting the ban only lets them apply again; membership is not restored."))
+            }
+            .alert(
+                Text(verbatim: copy("解除 \(unbanName) 的封禁", "Lift the ban on \(unbanName)?")),
+                isPresented: unbanShown
+            ) {
+                TextField(copy("填写复核说明（可选）", "Review note (optional)"), text: $unbanNote)
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingUnban = nil }
+                Button(copy("解除封禁", "Unban")) { confirmUnban() }
+            }
+    }
+
+    private func confirmRemoval() {
+        guard let member = pendingRemoval else { return }
+        pendingRemoval = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.removeMember(target: member, activeChannelID: channel, locale: viewLocale)
+        }
+    }
+
+    private func confirmBan() {
+        guard let member = pendingBan else { return }
+        let reason = trimmedBanReason
+        guard !reason.isEmpty else { return }
+        pendingBan = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.banMember(
+                target: member,
+                reasonCode: "HARASSMENT",
+                reasonText: reason,
+                activeChannelID: channel,
+                locale: viewLocale
+            )
+        }
+    }
+
+    private func confirmUnban() {
+        guard let ban = pendingUnban else { return }
+        let note = unbanNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        pendingUnban = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.unbanMember(banRow: ban, reason: note, activeChannelID: channel, locale: viewLocale)
         }
     }
 }
@@ -1226,23 +1494,21 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         Group {
             switch phase {
             case .idle, .loading, .empty:
-                ProgressView {
-                    Text(copy("正在加载俱乐部频道…", "Loading club channels…"))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "clubChannels.loading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):
-                let titleText = copy("暂时无法加载频道", "Couldn't load channels")
+                let titleText = copy("频道加载失败", "Couldn't load channels")
                 let retryText = copy("重试", "Retry")
                 ContentUnavailableView {
                     Label(titleText, systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(verbatim: message)
-                } actions: {
+                } actions: { CYStateActions {
                     Button(retryText) { reloadRevision &+= 1 }
                         .buttonStyle(.bordered)
-                }
+                } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("club.channels.error")
 
@@ -1381,5 +1647,94 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         } catch {
             phase = .failed(copy("无法加载俱乐部频道列表，请点击重试。", "Failed to load club channels. Tap Retry to try again."), retry: nil)
         }
+    }
+}
+
+/// mp-club r3 pass 118: confirmations for the channel chat message menu. MP `pages/club/detail` reports a post or comment
+/// only after 确认举报？平台将尽快处理。 and deletes behind a confirm; the app adds the reason choice the toolbar
+/// 举报当前频道 already offers, and the reason text sent is the fixed Chinese label the review desk reads.
+struct ChannelMessageModerationPrompts: ViewModifier {
+    @Binding var pendingReport: MessagingMessage?
+    @Binding var pendingDelete: MessagingMessage?
+    @Binding var pendingBlockAuthorID: Int?
+    let viewerMemberID: Int
+    let authorName: (Int) -> String
+    let onReport: (MessagingMessage, String) -> Void
+    let onDelete: (MessagingMessage) -> Void
+    let onBlock: (Int) -> Void
+
+    @Environment(\.locale) private var locale
+
+    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    private var reportShown: Binding<Bool> {
+        Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } })
+    }
+
+    private var deleteShown: Binding<Bool> {
+        Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
+    }
+
+    private var blockShown: Binding<Bool> {
+        Binding(get: { pendingBlockAuthorID != nil }, set: { if !$0 { pendingBlockAuthorID = nil } })
+    }
+
+    private var deleteIsOwn: Bool {
+        (pendingDelete?.senderID ?? 0) == viewerMemberID
+    }
+
+    private var blockName: String {
+        authorName(pendingBlockAuthorID ?? 0)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                copy("举报该消息", "Report message"),
+                isPresented: reportShown,
+                titleVisibility: .visible,
+                presenting: pendingReport
+            ) { msg in
+                Button(copy("垃圾广告或诈骗", "Spam or scam"), role: .destructive) {
+                    onReport(msg, "垃圾广告或诈骗")
+                }
+                Button(copy("骚扰或辱骂", "Harassment or abuse"), role: .destructive) {
+                    onReport(msg, "骚扰或辱骂")
+                }
+                Button(copy("违法或令人反感的内容", "Illegal or objectionable content"), role: .destructive) {
+                    onReport(msg, "违法或令人反感的内容")
+                }
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("确认举报？平台将尽快处理。", "Report this message? We'll review it as soon as possible."))
+            }
+            .confirmationDialog(
+                deleteIsOwn ? copy("撤回这条消息？", "Recall this message?") : copy("删除这条消息？", "Delete this message?"),
+                isPresented: deleteShown,
+                titleVisibility: .visible,
+                presenting: pendingDelete
+            ) { msg in
+                Button(deleteIsOwn ? copy("撤回", "Recall") : copy("删除", "Delete"), role: .destructive) {
+                    onDelete(msg)
+                }
+                .accessibilityIdentifier("club.channel.message.deleteConfirm")
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("频道里的所有人都将看不到这条消息，此操作无法撤销。", "Everyone in the channel will stop seeing it. This can't be undone."))
+            }
+            .confirmationDialog(
+                copy("拉黑 \(blockName)？", "Block \(blockName)?"),
+                isPresented: blockShown,
+                titleVisibility: .visible,
+                presenting: pendingBlockAuthorID
+            ) { authorID in
+                Button(copy("拉黑", "Block"), role: .destructive) {
+                    onBlock(authorID)
+                }
+                .accessibilityIdentifier("club.channel.message.blockConfirm")
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("你将不再看到 TA 的消息。", "You won't see their messages anymore."))
+            }
     }
 }

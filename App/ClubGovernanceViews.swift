@@ -2,7 +2,7 @@ import SwiftUI
 
 /// P044 keyword-only scheduling. The view still owns authorization and response fences.
 @MainActor final class ClubCustomerKeywordDebounce {
-    static let delayNanoseconds: UInt64 = 300_000_000
+    nonisolated static let delayNanoseconds: UInt64 = 300_000_000
     private var pending: Task<Void, Never>?
     private var revision: UInt64 = 0
     private let sleep: @MainActor @Sendable () async throws -> Void
@@ -187,6 +187,7 @@ struct ClubGovernanceReadView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismissPage
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let operation: ClubGovernanceRead
     let scope: ClubGovernanceScope
     let identity: ClubReadIdentity?
@@ -196,8 +197,16 @@ struct ClubGovernanceReadView: View {
     /// CLB-topic-story-01: `pages/club/topic-story/index` opens the story directly. The topic overview stays the
     /// host that owns the read; once it has loaded, the story is pushed one time.
     var opensStoryOnLoad = false
+    /// mp-club r3 (MP event-ops wxml:178-238): the hub's 重复方式 card already chose the topic, so the topics read opens
+    /// the 重复方式 form for `scope.topicID` once, as soon as it has loaded (no second pick in the list).
+    var opensSeriesCreationOnLoad = false
+    /// mp-club r3: members the 对成员执行 card loaded (nil until loaded); 0 with no ban records = MP 暂无可治理成员.
+    @State private var governanceMemberCount: Int? = nil
     @State private var storyAutoOpen = false
+    /// CLB-r10-apply-01: 切换到商家端 (MP reLaunch) presents the merchant home as a new root.
+    @State private var merchantRelaunch = false
     @State private var storyAutoOpened = false
+    @State private var seriesCreationAutoOpened = false
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var customerPager = ClubOpsCustomerPager()
     @StateObject private var attendanceReturn = ClubAttendanceCorrectionReturn()
@@ -227,9 +236,14 @@ struct ClubGovernanceReadView: View {
     @State private var feedClub: ClubFeedClubRoute?
     /// CLB-topic-detail-07 (MP CU-C-79, wxml:684-700): 去选一场 opens a 选择场次 sheet; the picked session opens its event ops.
     @State private var sessionPickerVisible = false
+    /// mp-club r3 (MP topic-detail wxml:321-326, :676-683): 退出与暂停规则 opens as a half sheet from the bottom bar.
+    @State private var topicRulesVisible = false
     @State private var pickedSession: ClubGovernanceScope?
     /// CLB-topic-detail-04: /api/club/crm/topic-manage-stats read beside the topic overview (MP loadManageStats).
     @State private var topicStats: ClubGovernanceValue?
+    /// 1128 gap #13: the topic-manage-stats read failed (not a role refusal), so the console shows a retry row.
+    @State private var topicStatsFailed = false
+    @State private var topicStatsAttempt = 0
     /// CLB-G12: the reviewed MP page the topic 更多 menu opens.
     @State private var topicMoreRoute: ClubTopicMoreRoute?
     /// CLB-topic-detail-05: the half sheet a topic round action opened.
@@ -263,6 +277,11 @@ struct ClubGovernanceReadView: View {
     @State private var page = 1
     @State private var editor: ClubGovernanceFormRoute?
     private var title: LocalizedStringKey { LocalizedStringKey("club.gov." + operation.rawValue) }
+    /// 1128 gap #13: re-run the topic-manage-stats read after a failure.
+    private func retryTopicStats() {
+        topicStatsFailed = false
+        topicStatsAttempt += 1
+    }
     /// The failure's reason line: the server sentence when it sent one, else the generic key.
     private func failureReason(_ failure: ClubGovernanceFailure) -> Text {
         if let message = failure.message { return Text(verbatim: message) }
@@ -286,6 +305,19 @@ struct ClubGovernanceReadView: View {
                 storyAutoOpened = true
                 storyAutoOpen = true
             }
+            .onChange(of: seriesCreationAutoOpenReady, initial: true) { _, ready in
+                openSeriesCreationOnLoad(ready)
+            }
+    }
+    private var seriesCreationAutoOpenReady: Bool {
+        opensSeriesCreationOnLoad && operation == .eventTopics && seriesHostVisible && !loading &&
+            snapshot != nil && snapshotContext == readContext
+    }
+    private func openSeriesCreationOnLoad(_ ready: Bool) {
+        guard ready, !seriesCreationAutoOpened, scenePhase == .active, let topicID = scope.topicID,
+              let source = seriesCreationSource(topicID: topicID) else { return }
+        seriesCreationAutoOpened = true
+        seriesCreationReturn.open(source, visible: seriesHostVisible, active: true)
     }
     private var storyDestination: some View {
         ClubGovernanceStoryView(snapshot: $snapshot, snapshotContext: $snapshotContext, snapshotGeneration: $snapshotGeneration,
@@ -643,16 +675,12 @@ struct ClubGovernanceReadView: View {
             // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
             if loading, operation == .nodeAnswer {
                 // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
-                ProgressView { Text("club.story.answer.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.gov.loading")
+                CYSkeleton(variant: .row, label: "club.story.answer.loading")
+                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             } else if loading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("club.loading"))
-                    .accessibilityIdentifier("club.gov.loading")
+                // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
+                CYSkeleton(variant: .row, label: "club.loading")
+                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             }
             if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
                readback.source.live(context: readContext, access: access) {
@@ -673,13 +701,15 @@ struct ClubGovernanceReadView: View {
                     Label { Text("club.host.signIn.title").accessibilityIdentifier("club.host.signIn") } icon: {
                         Image(systemName: "person.crop.circle.badge.plus")
                     }
-                } actions: {
-                    if rootTabSwitch.isAvailable {
-                        Button { dismissPage(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
+                } actions: { CYStateActions {
+                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismissPage(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }
+                } }.listRowBackground(Color.clear)
             } else if operation == .nodeAnswer, let failure, failure != .forbidden, failure != .signedOut {
                 // CLB-topic-story-03: 答案没取到 + 重试, with the server reason when it sent one.
                 ContentUnavailableView {
@@ -690,13 +720,13 @@ struct ClubGovernanceReadView: View {
                     if let message = failure.message {
                         Text(verbatim: message).accessibilityIdentifier("club.story.answer.reason")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if !loading {
                         Button("action.retry") { Task { await load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.gov.refresh")
                     }
-                }
+                } }.listRowBackground(Color.clear)
             } else if case .checkin = operation, let failure, failure != .signedOut {
                 // Round 4 (CLB-checkin-detail-03): a failed read clears the snapshot, so the MP full-page states
                 // (核销记录不可见 / the server sentence + 返回 / 核销凭证加载失败 + 重新加载) are drawn here, not the generic block.
@@ -736,7 +766,7 @@ struct ClubGovernanceReadView: View {
                                 .accessibilityIdentifier("club.gov.customers.filter." + value)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
                     .labelsHidden()
                 }
             }
@@ -750,15 +780,17 @@ struct ClubGovernanceReadView: View {
                         .onChange(of: topicCustomerFilter) { _, _ in Task { await load() } }
                     Text("club.gov.topicCustomers.countScope").font(.footnote).foregroundStyle(.secondary)
                 }
-                if let clubID = scope.clubID, let topicID = scope.topicID {
-                    ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
-                }
             }
             if operation == .leaderboard {
                 Picker("club.gov.sort", selection: $sort) { ForEach(["composite", "mileage", "pace", "duration"], id: \.self) { Text(LocalizedStringKey("club.gov.sort." + $0)).tag($0) } }
                     .onChange(of: sort) { _, _ in Task { await load() } }
             }
             if let snapshot, snapshotContext == readContext, identity == access.identity { content(snapshot) }
+            // K50 club/topic-detail wxml:629-640 (BL-98): the 按参与日期 trend comes last in the 报名参与者 sheet, after the
+            // participant rows and 定向广播.
+            if operation == .topicCustomers, let clubID = scope.clubID, let topicID = scope.topicID {
+                ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
+            }
             if operation == .posts, snapshot != nil {
                 Section {
                     HStack {
@@ -795,8 +827,8 @@ struct ClubGovernanceReadView: View {
             ClubOpsEventView(scope: target, identity: identity, access: access, coordinator: coordinator)
         }
         // Round 4 copy: MP customer-detail bar title is 客户 (wxml:8); the member action sheet keeps 客户详情.
-        .cyPageTitle(String.LocalizationValue(stringLiteral: operation == .customer ? "clubR3b.customer.title" : "club.gov." + operation.rawValue))
-        .cyHaptic(.impactMedium, trigger: editor?.id) { _, opened in opened != nil }
+        .cyPageTitle(String.LocalizationValue(stringLiteral: pageTitleKey))
+        .cyHaptic(.impactMedium, trigger: editor?.id, where: CYHapticTransition.isSet)
         // CLB-r7-D-02 (fix-r3-club-b): MP customers onShow re-reads the list, so a tag/remark saved on the
         // customer page shows when the owner comes back.
         .onAppear { rereadCustomersOnReturn() }
@@ -804,7 +836,9 @@ struct ClubGovernanceReadView: View {
             NavigationStack { ClubGovernanceCommandForm(route: route, identity: identity, access: access, coordinator: coordinator)
                 // CLB-group-code-04 (MP group-code wxml:38-39): the topic-detail 出示团码 carries its session label.
                 .environment(\.clubRoleActivityLabel, groupCodeSessionLabel(route)) }
-                .cyDomainSheet(detents: [.full])
+                // CLB-r10-nat-topic-detail-04: system detents for the editor sheet.
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .background {
             if let item = seriesUpdateReturn.item {
@@ -857,6 +891,7 @@ struct ClubGovernanceReadView: View {
                         squareReader: profile.squareReader, actions: profile.actions,
                         isCurrent: { current(target) })
                         .id(target.id)
+                        .cyPushedChrome()
                 } else { Color.clear }
             }
             // This destination remains active while the leaderboard is covered.
@@ -1276,6 +1311,11 @@ struct ClubGovernanceReadView: View {
               identity == access.identity, !loading else { return }
         Task { await load() }
     }
+    /// CLB-customer-detail-04 (MP customer-detail/index.wxml:83-118): the tags and remark edit in place.
+    private func customerInlineEditor(_ value: ClubGovernanceValue, rows: AnyView) -> AnyView {
+        AnyView(ClubCustomerInlineEditor(value: value, scope: scope, identity: identity, coordinator: coordinator,
+                                         display: rows, onSaved: { rereadCustomerAfterEditor() }))
+    }
     @MainActor private func rereadCustomerAfterEditor() {
         guard operation == .customer, scenePhase == .active, snapshot != nil, snapshotContext == readContext,
               identity == access.identity, !loading else { return }
@@ -1356,17 +1396,18 @@ struct ClubGovernanceReadView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey("club.gov." + target.rawValue))
                 if operation == .access, let meta = Self.subline(target) {
-                    Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary)
+                    Text(LocalizedStringKey(meta)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         } icon: { Image(systemName: Self.symbol(target)) }
     }
     /// Mini-program settings-sheet rows carry a one-line description under the title (workspace list only).
+    /// Returns the catalog key; the row resolves it with `Text`, so it follows the in-app language switch.
     static func subline(_ read: ClubGovernanceRead) -> String? {
         switch read {
         case .customers, .stats, .settlement, .eventTopics, .series, .topics, .editions, .leaderboard,
              .posts, .roles, .bans, .cases, .audienceCounts, .dissolutionBlockers:
-            return String(localized: String.LocalizationValue("club.gov.sub." + read.rawValue))
+            return "club.gov.sub." + read.rawValue
         default: return nil
         }
     }
@@ -1441,6 +1482,114 @@ struct ClubGovernanceReadView: View {
     @ViewBuilder private func content(_ snapshot: ClubGovernanceSnapshot) -> some View {
         let value = snapshot.value
         if operation == .access {
+            contentAccess(snapshot)
+        } else if operation == .hostStatus {
+            contentHostStatus(snapshot)
+        } else if operation == .roster {
+            contentRoster(snapshot)
+        } else if operation == .roles {
+            contentRoles(snapshot)
+        } else if operation == .bans, let bans = try? ClubOpsBanList(snapshot: snapshot) {
+            contentBans(snapshot, bans)
+        } else if operation == .members, let members = try? ClubOpsGovernanceMembers(snapshot: snapshot) {
+            contentMembers(snapshot, members)
+        } else if operation == .cases, let cases = try? ClubOpsCaseList(snapshot: snapshot) {
+            contentCases(snapshot, cases)
+        } else if operation == .recruit {
+            contentRecruit(snapshot)
+        } else if operation == .topicOverview {
+            contentTopicOverview(snapshot)
+        } else if operation == .audienceCounts {
+            contentAudienceCounts(snapshot)
+        } else if operation == .dissolutionBlockers {
+            contentDissolutionBlockers(snapshot)
+        } else if operation == .settlement {
+            let settlementSummary = try? ClubOpsSettlementSummary(value: value, scope: scope)
+            if let settlementSummary, settlementSummary.hasTopics { ClubOpsSettlementSummaryCard(summary: settlementSummary) }
+            // CLB-settlement-01: the same /settlement/summary carries F-16 sessions; show 各场次结算 here too.
+            if let sessions = ClubSettlementSummaryView(governanceValue: value)?.sessions { ClubSettlementSessionsSection(sessions: sessions) }
+            // WP-01: cy-club-direct-ledger and the owner's 个人收款 entry (mini-program openPayoutReceiver).
+            // mp-club r3 (MP settlement wxml:9): the direct ledger is the owner's only (`summary.isOwner`). The 已入账 card
+            // stays above the funds section because that section carries the withdraw button the MP puts under the card.
+            if let clubID = scope.clubID, clubID > 0, settlementSummary?.isOwner == true {
+                ClubDirectLedgerSection(scope: .club(clubID: clubID, topicID: nil))
+                ClubPayoutReceiverLink(clubID: clubID)
+            }
+            if let target = ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) {
+                let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
+                ClubOwnerFundsSection(target: target, access: access, context: ownerFunds, sourceGeneration: sourceGeneration,
+                    sourceIsCurrent: {
+                        snapshotContext == sourceContext && readContext == sourceContext && snapshotGeneration == sourceGeneration &&
+                        generation == sourceGeneration && identity == access.identity && sourceNamespace == access.storageNamespace
+                    }, workflow: ownerFundsParent.workflow, parent: ownerFundsParent,
+                    currentSource: { ownerFundsSource }, otherPresented: { settlementReturn.retainsChild }).id(sourceContext)
+            } else if let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {
+                ClubOpsSettlementOwnerOnlyWithdraw()
+            }
+            if let presentation = try? ClubSettlementDetailPresentation(snapshot: snapshot, context: readContext) {
+                let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
+                let source = ClubSettlementReturnOwner.Source(presentation: presentation, context: sourceContext,
+                    generation: sourceGeneration, namespace: sourceNamespace)
+                Section {
+                ClubSettlementRows(presentation: presentation, context: sourceContext, snapshotGeneration: sourceGeneration,
+                    namespace: sourceNamespace, identity: identity, access: access,
+                    sourceIsCurrent: {
+                        snapshotContext == sourceContext && readContext == sourceContext && snapshotGeneration == sourceGeneration &&
+                        generation == sourceGeneration && identity == access.identity && sourceNamespace == access.storageNamespace
+                    }, source: source, owner: settlementReturn, currentSource: { settlementSource }, active: { scenePhase == .active })
+                    .disabled(ownerFundsParent.retainsContact || ownerFundsParent.workflow.loading)
+                } header: { Text("clubOps.settlement.topicsHeader", tableName: "ClubOpsCustomer") } footer: { if !presentation.records.isEmpty { ClubOpsSettlementFootnote() } }
+            } else { Text("club.gov.malformed").accessibilityIdentifier("club.settlementDetail.malformed") }
+        } else if operation == .feed {
+            contentFeed(snapshot)
+        } else if operation == .nodeAnswer {
+            ClubNodeAnswerContent(value: value)
+        } else if operation == .customer {
+            let customerPage = ClubCustomerDetailPage.project(value: value, memberID: scope.memberID, capability: .init(permissions: snapshot.permissions, scope: scope))
+            if let detail = customerPage.detail ?? (try? ClubOpsCustomerDetailPresentation(value: value, memberID: scope.memberID)) {
+                ClubOpsCustomerDetailContent(detail: detail, page: customerPage, topicAction: { record in
+                    customerTopicRoute(record.source).map { target in (id: target.topicID, open: { selectCustomerTopic(target) }) }
+                }, editSection: detail.canEdit ? { rows in customerInlineEditor(value, rows: rows) } : nil)
+            } else if !customerPage.hidden, let metrics = customerPage.metrics {
+                Section {
+                    ClubOpsCustomerMetricTile(value: metrics.arrived, label: "clubOps.customer.arrived")
+                    ClubOpsCustomerMetricTile(value: metrics.pending, label: "clubOps.customer.pending")
+                    ClubOpsCustomerMetricTile(value: metrics.refunded, label: "clubOps.customer.refunded")
+                    if let paid = customerPage.paidAmount?.displayText {
+                        Text(verbatim: paid).monospacedDigit().accessibilityIdentifier(ClubCustomerDetailPage.Accessibility.paidAmount)
+                    }
+                }
+            } else { Text("club.gov.malformed").accessibilityIdentifier("clubOps.customer.malformed") }
+        } else if operation == .notificationStatus, let campaign = try? ClubOpsNotifyCampaign(value: value) {
+            let delivery = ClubNotifyDeliveryPage.project(value: value, capability: .init(permissions: snapshot.permissions, scope: scope))
+            Section { ClubOpsNotifyCampaignRows(campaign: campaign, delivery: delivery.hidden ? nil : delivery) } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.status.title") }
+            if campaign.canRetryFailed {
+                // CLB-notify-09/-10 (fix-r3-club-b): the retry button itself reads 只重试失败项 (fragment value of
+                // club.gov.action.retryNotification), so the separate footnote is gone.
+                Text("club.gov.deliveryPending").cyText(.meta).foregroundStyle(.secondary)
+                if delivery.retryOffered { edit(.retryNotification) }
+            }
+        } else {
+            if operation == .customers {
+                if let list = try? ClubOpsCustomerListPresentation(value: value) {
+                    let pageFilters = snapshotCustomerFilters ?? customerFilters
+                    ClubOpsCustomerListContent(first: list, filtered: snapshotCustomerFilters?.isFiltered == true,
+                        filterKey: pageFilters.filter + "|" + pageFilters.keyword, pager: customerPager,
+                        readPage: { pageNum in
+                            try await access.read(.customers, scope: scope, options: [
+                                "filter": .string(pageFilters.filter), "keyword": .string(pageFilters.keyword),
+                                "pageNum": .integer(pageNum), "pageSize": .integer(ClubOpsCustomerListPresentation.pageSize)]).value
+                        }) { id in
+                        AnyView(ClubGovernanceReadView(operation: .customer, scope: .init(clubID: scope.clubID, memberID: id), identity: identity, access: access, coordinator: coordinator))
+                    }
+                } else { Text("club.gov.malformed").accessibilityIdentifier("clubOps.customers.malformed") }
+            } else {
+                contentOtherReads(snapshot)
+            }
+        }
+    }
+
+    @ViewBuilder private func contentAccess(_ snapshot: ClubGovernanceSnapshot) -> some View {
             // Viewer's own roles, by name. Unrecognised internal codes are not shown.
             let knownRoles = (snapshot.permissions?.roleCodes ?? []).filter { ["CLUB_OWNER", "CLUB_CO_OWNER", "CLUB_OPERATOR", "CLUB_MEMBER", "EVENT_LEAD", "EVENT_CHECKIN"].contains($0) }
             if !knownRoles.isEmpty {
@@ -1473,7 +1622,7 @@ struct ClubGovernanceReadView: View {
                 }
                 if snapshot.permissions?.permissions.contains("club:member:manage") == true,
                    snapshot.permissions?.canGovernMembers != true {
-                    Text(verbatim: ClubGovernancePermissions.memberGovernanceDenial)
+                    Text("club.memberGovernance.denied")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.memberGovernance.denied")
                 }
@@ -1483,12 +1632,16 @@ struct ClubGovernanceReadView: View {
                     ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                         if let activityID = event["activityId"].int, let topicID = event["topicId"].int {
                             let target = ClubGovernanceScope(clubID: scope.clubID, topicID: topicID, activityID: activityID)
-                            NavigationLink { ClubGovernanceEventView(scope: target, identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(activityID)") }
+                            NavigationLink { ClubGovernanceEventView(scope: target, identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(activityID.description)") }
                         }
                     }
                 }
             }
-        } else if operation == .hostStatus {
+        
+    }
+
+    @ViewBuilder private func contentHostStatus(_ snapshot: ClubGovernanceSnapshot) -> some View {
+        let value = snapshot.value
             // Mini-program club/apply: intro → form; merchant accounts get a blocked state; hosts see the done card.
             if value["accountRole"] == .string("merchant") {
                 // CLB-apply-04 (r9, MP apply js:94-96, 108, 159-163): a merchant-role account is an active merchant
@@ -1500,12 +1653,28 @@ struct ClubGovernanceReadView: View {
                 // CLB-apply-04 (MP apply wxml:30-33, js:157-162): the way out is the merchant side, plus 返回.
                 Section {
                     if PlayerLaunch.merchantCenterEnabled { // Lane G: 切换到商家端 / 查看商家入驻 hidden in Release
-                    NavigationLink {
-                        MPReviewedPageScreen(page: merchantActive ? "pages/merchant/index/index" : "pages/merchant/apply/index", query: [:])
-                    } label: {
-                        Text(LocalizedStringKey(merchantActive ? "club.host.merchant.switch" : "club.host.merchant.viewApply"))
+                    if merchantActive {
+                        // CLB-r10-apply-01 (MP apply js:159-162 wx.reLaunch): 切换到商家端 replaces the club stack with the
+                        // merchant home as a new root (full-screen cover) instead of pushing it on top of 成为主理人.
+                        Button("club.host.merchant.switch") { merchantRelaunch = true }
+                            .accessibilityIdentifier("club.host.merchant.switch")
+                            .cyFullScreenCover(isPresented: $merchantRelaunch) {
+                                NavigationStack {
+                                    MPReviewedPageScreen(page: "pages/merchant/index/index", query: [:])
+                                        .toolbar {
+                                            ToolbarItem(placement: .cancellationAction) {
+                                                Button("common.close") { merchantRelaunch = false }
+                                            }
+                                        }
+                                }
+                            }
+                    } else {
+                        // MP apply js:108 navigateTo pages/merchant/apply/index: a push.
+                        NavigationLink { MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:]) } label: {
+                            Text("club.host.merchant.viewApply")
+                        }
+                        .accessibilityIdentifier("club.host.merchant.viewApply")
                     }
-                    .accessibilityIdentifier(merchantActive ? "club.host.merchant.switch" : "club.host.merchant.viewApply")
                     }
                     Button("action.back") { dismissPage() }
                         .accessibilityIdentifier("club.host.merchant.back")
@@ -1513,11 +1682,10 @@ struct ClubGovernanceReadView: View {
             } else if value["accountRole"] == .string("club") {
                 // Source club/apply done card: page title 成为主理人, an 已生效 chip, then the 可建俱乐部 row.
                 Section {
-                    Label { Text("club.host.done.active") } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    // CLB-r10-nat-apply-02 (MP apply wxml:173-176 状态 · 已生效): a plain LabeledContent row, no chip.
+                    LabeledContent("club.host.done.status") {
+                        Label("club.host.done.active", systemImage: "checkmark.circle.fill")
                     }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("club.host.done.status")).accessibilityValue(Text("club.host.done.active"))
                     // CLB-apply-11 (MP apply wxml:177): 主理人 <leaderName> when the status read carries it.
                     if let leader = value["leaderName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
                         LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
@@ -1539,7 +1707,10 @@ struct ClubGovernanceReadView: View {
                     edit(.hostApply, role: .primary)
                 }
             }
-        } else if operation == .roster {
+        
+    }
+
+    @ViewBuilder private func contentRoster(_ snapshot: ClubGovernanceSnapshot) -> some View {
             if let roster = try? ClubRosterPresentation(snapshot: snapshot, context: readContext) {
                 let source = attendanceSource
                 ClubRosterBucketContent(roster: roster, context: readContext, snapshotGeneration: snapshotGeneration,
@@ -1549,17 +1720,32 @@ struct ClubGovernanceReadView: View {
                     attendanceReturn.open(target, source: source, access: access, active: scenePhase == .active)
                 }.disabled(attendanceReturn.retainsReturn)
             } else { Text("club.gov.malformed").accessibilityIdentifier("club.roster.malformed") }
-        } else if operation == .roles {
+        
+    }
+
+    @ViewBuilder private func contentRoles(_ snapshot: ClubGovernanceSnapshot) -> some View {
             ClubOpsRoleSection(roles: snapshot, context: readContext, access: access, assign: AnyView(edit(.assignRole))) { row in
                 AnyView(edit(.revokeRole, seed: row.revokeSeed, role: .inlineDestructive))
             }
             ClubRoleRevocationRecoverySection(recovery: coordinator.roleRevocation, context: readContext, access: access) { Task { await load() } }
             ClubRoleAssignmentRecoverySection(recovery: coordinator.roleAssignment, context: readContext, access: access) { Task { await load() } }
             // CLB-roles-05: the MP roles page has no 可委派角色 list; the role choice lives in the assign picker.
-        } else if operation == .bans, let bans = try? ClubOpsBanList(snapshot: snapshot) {
-            ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .inlineLink)) }
+        
+    }
+
+    @ViewBuilder private func contentBans(_ snapshot: ClubGovernanceSnapshot, _ bans: ClubOpsBanList) -> some View {
+            if bans.rows.isEmpty, governanceMemberCount == 0 {
+                // MP governance wxml:18 (state === 'empty'): nobody to govern and no records is one full-page 暂无可治理成员.
+                ContentUnavailableView {
+                    Label { ClubOpsGovernanceCopy.text("clubOpsGov.members.empty") } icon: { Image(systemName: "person.2") }
+                }
+                .accessibilityIdentifier("clubOpsGov.empty")
+            } else {
+                ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .inlineLink)) }
+            }
             // CLB-governance-01 (MP governance wxml:61-122): records, then the 对成员执行 card on the same page.
             ClubOpsMemberActionCard(clubID: scope.clubID, identity: identity, access: access,
+                onLoaded: { governanceMemberCount = $0 },
                 ban: { member, days in
                     var seed = member.seed
                     seed["banDays"] = .string(String(days))
@@ -1567,21 +1753,34 @@ struct ClubGovernanceReadView: View {
                 },
                 transfer: { AnyView(edit(.transferOwner, seed: $0.seed, role: .inlineDestructive)) },
                 fallback: AnyView(link(.members)))
-        } else if operation == .members, let members = try? ClubOpsGovernanceMembers(snapshot: snapshot) {
+        
+    }
+
+    @ViewBuilder private func contentMembers(_ snapshot: ClubGovernanceSnapshot, _ members: ClubOpsGovernanceMembers) -> some View {
             ClubOpsGovernanceMembersSection(roster: members, ban: { AnyView(edit(.ban, seed: $0.seed, role: .inlineDestructive)) }, transfer: { AnyView(edit(.transferOwner, seed: $0.seed, role: .inlineDestructive)) },
                 scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value,
                 showsBan: snapshot.permissions?.canGovernMembers == true,
                 memberGovernanceDenial: snapshot.permissions?.permissions.contains("club:member:manage") == true && snapshot.permissions?.canGovernMembers != true
                     ? ClubGovernancePermissions.memberGovernanceDenial : nil)
-        } else if operation == .cases, let cases = try? ClubOpsCaseList(snapshot: snapshot) {
+        
+    }
+
+    @ViewBuilder private func contentCases(_ snapshot: ClubGovernanceSnapshot, _ cases: ClubOpsCaseList) -> some View {
             ClubOpsCaseSection(list: cases, report: cases.canReport ? AnyView(edit(.report)) : nil, appeal: cases.canAppeal ? AnyView(edit(.appeal)) : nil,
                 scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value)
-        } else if operation == .recruit {
+        
+    }
+
+    @ViewBuilder private func contentRecruit(_ snapshot: ClubGovernanceSnapshot) -> some View {
             ClubTopicMerchantContent(snapshot: snapshot, context: readContext, snapshotGeneration: snapshotGeneration, readGeneration: generation, access: access)
-        } else if operation == .topicOverview {
+        
+    }
+
+    @ViewBuilder private func contentTopicOverview(_ snapshot: ClubGovernanceSnapshot) -> some View {
+        let value = snapshot.value
             let terminalContext = readContext, terminalGeneration = snapshotGeneration
             // Mini-program club/topic-detail order: title + status → quick entries → 未通过原因 →
-            // 剧情与玩法 → 接下来 (sessions) → director (terminal sessions) → rules.
+            // 剧情与玩法 → 接下来 (sessions) → director (terminal sessions); rules sit in the bottom bar (topicRulesNote).
             // CLB-topic-detail-04: MP resolveStateKey on the numeric cms_topic.status, then the manage stats'
             // sessionStatus for viewers without the director (MP applyVerifyVisibility).
             let stats = topicStats ?? .null
@@ -1589,6 +1788,12 @@ struct ClubGovernanceReadView: View {
             let canDirect = stats["canDirect"] == .bool(true)
             let topicDisplay = canDirect ? ClubTopicDetailPort.Display(state: topicState, cancelled: false)
                 : ClubTopicDetailPort.display(audit: topicState, sessionStatus: stats["sessionStatus"].string)
+        contentTopicHeader(value: value, stats: stats, topicDisplay: topicDisplay)
+            contentTopicQuick(value: value, stats: stats, canDirect: canDirect)
+        contentTopicTail(snapshot, value: value, stats: stats, topicDisplay: topicDisplay, canDirect: canDirect, terminalContext: terminalContext, terminalGeneration: terminalGeneration)
+    }
+
+    @ViewBuilder private func contentTopicHeader(value: ClubGovernanceValue, stats: ClubGovernanceValue, topicDisplay: ClubTopicDetailPort.Display) -> some View {
             Section {
                 // CLB-topic-detail-08 (MP wxml:28-61): cover (none → no block), merchant logo, status, the name as the
                 // page title, one date-range line and the verify-mode line.
@@ -1596,7 +1801,7 @@ struct ClubGovernanceReadView: View {
                     (value["imgUrl"].string?.split(separator: ",").first.map(String.init)) ?? value["cover"].string ?? value["coverUrl"].string)
                 let logoURL = QuestifyCardArtwork.safeURL(value["merchantLogo"].string)
                 if let coverURL {
-                    AsyncImage(url: coverURL) { phase in
+                    CYAsyncImage(url: coverURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
                     }
                     .frame(height: 160).frame(maxWidth: .infinity).clipped()
@@ -1605,14 +1810,14 @@ struct ClubGovernanceReadView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     if let logoURL {
-                        AsyncImage(url: logoURL) { phase in
+                        CYAsyncImage(url: logoURL) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
                         }
                         .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .clipped()
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
-                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                         .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -1623,7 +1828,7 @@ struct ClubGovernanceReadView: View {
                         } icon: {
                             Image(systemName: chipState == .rejected ? "xmark.circle.fill" : "circle.fill")
                                 .imageScale(.small)
-                                .foregroundStyle(chipState == .rejected ? Color.red : (chipState == .running ? Color.green : Color.secondary))
+                                .foregroundStyle(chipState == .rejected ? CYColor.dangerText : (chipState == .running ? CYColor.successText : Color.secondary))
                         }
                         .font(.subheadline)
                         .accessibilityIdentifier("club.topic.status")
@@ -1635,6 +1840,8 @@ struct ClubGovernanceReadView: View {
                     if !dateRange.isEmpty {
                         Label { Text(verbatim: dateRange.joined(separator: " ~ ")) } icon: { Image(systemName: "calendar") }
                             .font(.subheadline).foregroundStyle(.secondary)
+                            // G6-a11y: VoiceOver reads "from … to …", not the tilde.
+                            .accessibilityLabel(dateRange.count == 2 ? Text("official.w206.window.range.spoken \(dateRange[0]) \(dateRange[1])") : Text(verbatim: dateRange.joined(separator: " ~ ")))
                     }
                     if let verifyMode = value["verifyModeText"].text, !verifyMode.isEmpty {
                         Label { Text(verbatim: verifyMode) } icon: { Image(systemName: "clock") }
@@ -1656,16 +1863,21 @@ struct ClubGovernanceReadView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("club.topic.chips")
                 }
+                if topicStatsFailed { ClubTopicStatsRetryRow(retry: retryTopicStats) }
             }
-            .task(id: snapshotGeneration) {
-                guard scope.clubID != nil, scope.topicID != nil else { topicStats = nil; return }
+            .task(id: ClubTopicStatsLoadKey(generation: snapshotGeneration, attempt: topicStatsAttempt)) {
+                guard scope.clubID != nil, scope.topicID != nil else { topicStats = nil; topicStatsFailed = false; return }
                 let expected = readContext
-                let read = try? await access.read(.topicStats, scope: scope, options: [:]).value
+                let outcome = await ClubTopicStatsLoad.run(access: access, scope: scope)
                 guard expected == readContext, !Task.isCancelled else { return }
-                topicStats = read
+                topicStats = outcome.value
+                topicStatsFailed = outcome.retryable
             }
             // CLB-G12 rows (编辑主题内容 / 确认终价 / 承接审核) live in the 更多 sheet (CLB-r9-topic-detail-02: one 更多 entry).
             .navigationDestination(item: $topicMoreRoute) { route in MPReviewedPageScreen(page: route.page, query: route.query) }
+    }
+
+    @ViewBuilder private func contentTopicQuick(value: ClubGovernanceValue, stats: ClubGovernanceValue, canDirect: Bool) -> some View {
             // CLB-topic-detail-05 (MP wxml:63-80): 商家 · 报名参与者 · 团码 · 更多 as round actions that open half sheets.
             // 商家 goes to the merchantinfo recruit layer when the stats grant canReviewChapterApplications (MP ROUND4).
             Section {
@@ -1699,9 +1911,26 @@ struct ClubGovernanceReadView: View {
                             ClubGovernanceReadView(operation: .topicCustomers, scope: scope, identity: identity, access: access, coordinator: coordinator)
                         case .more:
                             List {
-                                Section { link(.topicStats); link(.topicSettings); enrollmentLink(focusTopicID: scope.topicID) }
-                                // CLB-topic-detail-05 (MP wxml:454-470): 场次管理 for canManageSessions, then 退出与暂停规则.
+                                // mp-club r3 (MP topic-detail wxml:430-470, Figma J9): 剧情与玩法 → 结束活动 (self-run, director
+                                // active) → 核销记录 → 场次管理 → 退出与暂停规则; then the topic's settings rows.
                                 Section {
+                                    NavigationLink { ClubGovernanceStoryView(snapshot: $snapshot, snapshotContext: $snapshotContext, snapshotGeneration: $snapshotGeneration, loading: $loading, failure: $failure, context: readContext, identity: identity, access: access, coordinator: coordinator, reload: { await load() }) } label: {
+                                        Label("club.topic.more.story", systemImage: "book")
+                                    }
+                                    .accessibilityIdentifier("club.topic.more.story")
+                                    // CLB-G13b (MP wxml:436-442): 结束活动 for a self-run session the director has taken over.
+                                    if ClubTopicDetailPort.stateKey(value) == .selfrun, directorActive {
+                                        Button("club.topic.primary.running", role: .destructive) {
+                                            directorEndAfterSheet = true
+                                            topicQuickSheet = nil
+                                        }
+                                        .accessibilityIdentifier("club.topic.more.endSession")
+                                    }
+                                    if let topicLedger {
+                                        NavigationLink { topicLedger } label: { Label("club.topic.more.ledger", systemImage: "list.clipboard") }
+                                            .accessibilityIdentifier("club.topic.more.ledger")
+                                    }
+                                    // CLB-topic-detail-05 (MP wxml:454-470): 场次管理 for canManageSessions, then 退出与暂停规则.
                                     if stats["canManageSessions"] == .bool(true), scope.clubID != nil {
                                         NavigationLink {
                                             ClubOpsEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID), identity: identity, access: access, coordinator: coordinator)
@@ -1711,6 +1940,7 @@ struct ClubGovernanceReadView: View {
                                     NavigationLink { ClubOperatingRulesView() } label: { Label("club.topic.more.rules", systemImage: "list.bullet.rectangle") }
                                         .accessibilityIdentifier("club.topic.more.rules")
                                 }
+                                Section { link(.topicSettings); link(.topicStats); enrollmentLink(focusTopicID: scope.topicID) }
                                 // CLB-r9-topic-detail-02 / CLB-G12 (MP topic-detail wxml:426-500): one 更多; 编辑主题内容 (fabu ?id),
                                 // 确认终价 while pricing (lifecycle 2, organiser's canDirect), 承接审核 with canReviewChapterApplications.
                                 if let topicID = scope.topicID, scope.clubID != nil, canDirect || stats["canReviewChapterApplications"] == .bool(true) {
@@ -1733,33 +1963,33 @@ struct ClubGovernanceReadView: View {
                                     }
                                     .accessibilityIdentifier("club.topic.more")
                                 }
-                                // CLB-G13b (MP wxml:436-442): 结束活动 for a self-run session the director has taken over.
-                                if ClubTopicDetailPort.stateKey(value) == .selfrun, directorActive {
-                                    Section {
-                                        Button("club.topic.primary.running", role: .destructive) {
-                                            directorEndAfterSheet = true
-                                            topicQuickSheet = nil
-                                        }
-                                        .accessibilityIdentifier("club.topic.more.endSession")
-                                    }
-                                }
                             }
                             .cyPageTitle("club.topic.quick.more")
                         }
                     }
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("club.gov.close") { topicQuickSheet = nil } } }
                 }
-                .cyDomainSheet(detents: [.half, .full])
+                // CLB-r10-nat-topic-detail-04: system detents for the quick sheet.
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
+    }
+
+    @ViewBuilder private func contentTopicTail(_ snapshot: ClubGovernanceSnapshot, value: ClubGovernanceValue, stats: ClubGovernanceValue, topicDisplay: ClubTopicDetailPort.Display, canDirect: Bool, terminalContext: ClubGovernanceReadContext, terminalGeneration: UInt64) -> some View {
             // Mini 核销 card: only for running/ended, uncancelled sessions the server granted `canViewVerify`;
             // the counts come from topic-manage-stats. Missing counts render as an em dash.
+            // mp-club r3 (MP topic-detail wxml:86-109): 未通过原因 comes before 核销 + 台账.
+            if let reason = value["rejectReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
+                Section("club.topic.rejectReason") { Text(verbatim: reason).foregroundStyle(CYColor.dangerText) }
+            }
+            // MP topic-detail wxml:92 (C-11, Figma D9): once the director has ended the topic the page is a review;
+            // the in-progress blocks (核销 / 主题 / 接下来) are not drawn.
+            let directorReview = directorActive && topicDisplay.state == .ended
+            if !directorReview {
             if ClubTopicDetailPort.showsVerify(topicDisplay, canViewVerify: stats["canViewVerify"].bool) {
                 ClubTopicVerifySummarySection(metrics: ClubTopicDetailPort.verifyMetrics(
                     pending: stats["pendingVerifyCount"].int, verifiedByMe: stats["verifiedByMeCount"].int, headcount: stats["sessionHeadcount"].int),
                     ledger: topicLedger)
-            }
-            if let reason = value["rejectReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
-                Section("club.topic.rejectReason") { Text(verbatim: reason).foregroundStyle(.red) }
             }
             // CLB-r8-topic-detail-01 (MP wxml:106-125): the 主题 card (cover when present, name, 「N 章 · N 站 · 玩法」, the
             // 剧情已写 chip, 打开剧情与玩法) is the story entry.
@@ -1768,10 +1998,12 @@ struct ClubGovernanceReadView: View {
                     ClubTopicStoryCard(value: value, nodeCount: stats["nodeCount"].int)
                 }.accessibilityIdentifier("club.gov.openStory")
             } header: { Text("club.topic.card.title") }
-            Section("club.topic.upcoming") {
+            // mp-club r3 (MP topic-detail wxml:134): 接下来 appears only when there are sessions (no empty placeholder);
+            // the 管理场次 link keeps the section for those who may add one.
+            if !(value["activityList"].array ?? []).isEmpty || (scope.clubID != nil && stats["canManageSessions"] == .bool(true)) {
+            Section {
                 let sessions = value["activityList"].array ?? []
                 let groupCodePage = ClubGroupCodePage.project(value: value, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope))
-                if sessions.isEmpty { ContentUnavailableView("club.topic.noSessions", systemImage: "calendar") }
                 // CLB-topic-detail-07: 接下来 links to event ops (MP 管理场次 → pages/club/event-ops), only when the
                 // manage stats grant `canManageSessions` (MP wxml:684-700).
                 if scope.clubID != nil, stats["canManageSessions"] == .bool(true) {
@@ -1795,26 +2027,25 @@ struct ClubGovernanceReadView: View {
                                     // CLB-r8-topic-detail-02 (MP wxml:142-148, js:783-785): the eta line is the session's addressName;
                                     // the kind chip stays out because the server sends no session kind (MP kindText '').
                                     if let eta = row["addressName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !eta.isEmpty {
-                                        Text(verbatim: eta).font(.subheadline).foregroundStyle(.tertiary)
+                                        Text(verbatim: eta).font(.subheadline).foregroundStyle(.secondary)
                                     }
-                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id)") }
+                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 if let issued { Text(verbatim: issued.headcount.displayText).foregroundStyle(.secondary).monospacedDigit() }
                             }
                             .accessibilityElement(children: .combine)
                         }
-                        // Mini-program club/group-code: pick the session, then issue. One tap here; the reviewed
-                        // command still checks check-in permission and the provider gate before any request.
-                        if let issued { edit(.issueGroupCode, scope: target).accessibilityValue(Text(verbatim: issued.headcount.displayText)) }
-                        SharedRunControlEntry(activityID: id)
-                        if let startDate = row["startDate"].string, ClubOpsTimeRequest.date(startDate) != nil {
-                            NavigationLink("context.ops.title") {
-                                ClubOpsTimeView(activityID: id, original: startDate, owner: opsTimeFactory?(id)) { Task { await load() } }
-                            }.accessibilityIdentifier("club.context.editOps.\(id)")
-                        }
+                        // mp-club r3 (MP topic-detail wxml:142-152): 接下来 rows carry only when / who / eta. 团码 is the round
+                        // action (wxml:63-80), 集合时间 is one row in the director block (wxml:190-200), and the shared-run
+                        // control lives on the director page (ROUTE), so no per-session rows here.
                     }
                 }
+            } header: { Text("club.topic.upcoming") } footer: {
+                // CLB-r11-topic-detail-02 (MP topic-detail/index.js:419, wxml:316): paidSessionsBlocked → paymentNotice.
+                if stats["paidSessionsBlocked"] == .bool(true) { Text("club.topic.paidSessionsBlocked") }
+            }
+            }
             }
             ClubTerminalSessionEntry(snapshot: snapshot, context: terminalContext, snapshotGeneration: terminalGeneration,
                 host: terminalSessions, access: access, sourceIsCurrent: {
@@ -1823,10 +2054,37 @@ struct ClubGovernanceReadView: View {
                 }, presentation: terminalPresentation)
             // CLB-G13 (MP topic-detail wxml:160-500): with an activityId the topic detail carries the director block
             // (K8 banner, 准备总览, director tools, 排行榜), only where topic-manage-stats grants canDirect.
-            if let activityID = scope.activityID, canDirect { ClubTopicDirectorEmbeddedMount(activityID: activityID, topicID: scope.topicID) }
-            Section { NavigationLink("context.rules.title") { ClubOperatingRulesView() }.accessibilityIdentifier("club.context.openRules") }
+            if let activityID = scope.activityID, canDirect {
+                topicOpsTimeRow(activityID: activityID, sessions: value["activityList"].array ?? [], ended: topicDisplay.state == .ended)
+                ClubTopicDirectorEmbeddedMount(activityID: activityID, topicID: scope.topicID)
+            }
             // CLB-topic-detail-02: the phase primary is the pinned footer (`topicPrimaryFooter`), not the last row.
-        } else if operation == .audienceCounts {
+        
+    }
+
+    /// MP topic-detail wxml:190-200 (HO-26): one 集合时间 row for the director's session, only when its start parses and
+    /// the topic has not ended; 修改 opens the edit-ops form (the server keeps the sold-session lock, CR-63).
+    @ViewBuilder private func topicOpsTimeRow(activityID: Int, sessions: [ClubGovernanceValue], ended: Bool) -> some View {
+        if !ended, let row = sessions.first(where: { $0["id"].int == activityID }),
+           let startDate = row["startDate"].string, ClubOpsTimeRequest.date(startDate) != nil {
+            Section {
+                NavigationLink {
+                    ClubOpsTimeView(activityID: activityID, original: startDate, owner: opsTimeFactory?(activityID)) { Task { await load() } }
+                } label: {
+                    LabeledContent {
+                        Text(verbatim: ClubGroupCodePort.formatStart(date: startDate, time: row["startTime"].string)).monospacedDigit()
+                    } label: {
+                        Text("club.topic.opsTime")
+                    }
+                }
+                .accessibilityHint(Text("context.ops.title"))
+                .accessibilityIdentifier("club.context.editOps.\(activityID)")
+            }
+        }
+    }
+
+    @ViewBuilder private func contentAudienceCounts(_ snapshot: ClubGovernanceSnapshot) -> some View {
+        let value = snapshot.value
             let notifyPage = ClubNotifyPage.project(value: value, capability: .init(permissions: snapshot.permissions, scope: scope))
             Section {
                 if let rows = try? ClubOpsNotifyPresentation.audienceRows(value) { ClubOpsNotifyAudienceRows(rows: rows) }
@@ -1834,46 +2092,18 @@ struct ClubGovernanceReadView: View {
                 if !notifyPage.hidden, notifyPage.broadcastOffered { edit(.sendNotification) }
             } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.audience.title") }
             .accessibilityValue(Text(verbatim: notifyPage.hidden ? ClubNotifyPage.unknownDisplay : (notifyPage.rows?.map(\.count.displayText).joined(separator: " ") ?? ClubNotifyPage.unknownDisplay)))
-        } else if operation == .dissolutionBlockers {
+        
+    }
+
+    @ViewBuilder private func contentDissolutionBlockers(_ snapshot: ClubGovernanceSnapshot) -> some View {
+        let value = snapshot.value
             Section("club.gov.deposits") { dataRows(value["deposits"].array ?? []) }
             Section("club.gov.settlements") { dataRows(value["settlements"].array ?? []) }
             edit(.dissolve, role: .destructive)
-        } else if operation == .settlement {
-            let settlementSummary = try? ClubOpsSettlementSummary(value: value, scope: scope)
-            if let settlementSummary, settlementSummary.hasTopics { ClubOpsSettlementSummaryCard(summary: settlementSummary) }
-            // CLB-settlement-01: the same /settlement/summary carries F-16 sessions; show 各场次结算 here too.
-            if let sessions = ClubSettlementSummaryView(governanceValue: value)?.sessions { ClubSettlementSessionsSection(sessions: sessions) }
-            // WP-01: cy-club-direct-ledger and the owner's 个人收款 entry (mini-program openPayoutReceiver).
-            if let clubID = scope.clubID, clubID > 0 {
-                ClubDirectLedgerSection(scope: .club(clubID: clubID, topicID: nil))
-                if settlementSummary?.isOwner == true { ClubPayoutReceiverLink(clubID: clubID) }
-            }
-            if let target = ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) {
-                let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
-                ClubOwnerFundsSection(target: target, access: access, context: ownerFunds, sourceGeneration: sourceGeneration,
-                    sourceIsCurrent: {
-                        snapshotContext == sourceContext && readContext == sourceContext && snapshotGeneration == sourceGeneration &&
-                        generation == sourceGeneration && identity == access.identity && sourceNamespace == access.storageNamespace
-                    }, workflow: ownerFundsParent.workflow, parent: ownerFundsParent,
-                    currentSource: { ownerFundsSource }, otherPresented: { settlementReturn.retainsChild }).id(sourceContext)
-            } else if let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {
-                ClubOpsSettlementOwnerOnlyWithdraw()
-            }
-            if let presentation = try? ClubSettlementDetailPresentation(snapshot: snapshot, context: readContext) {
-                let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
-                let source = ClubSettlementReturnOwner.Source(presentation: presentation, context: sourceContext,
-                    generation: sourceGeneration, namespace: sourceNamespace)
-                Section {
-                ClubSettlementRows(presentation: presentation, context: sourceContext, snapshotGeneration: sourceGeneration,
-                    namespace: sourceNamespace, identity: identity, access: access,
-                    sourceIsCurrent: {
-                        snapshotContext == sourceContext && readContext == sourceContext && snapshotGeneration == sourceGeneration &&
-                        generation == sourceGeneration && identity == access.identity && sourceNamespace == access.storageNamespace
-                    }, source: source, owner: settlementReturn, currentSource: { settlementSource }, active: { scenePhase == .active })
-                    .disabled(ownerFundsParent.retainsContact || ownerFundsParent.workflow.loading)
-                } header: { Text("clubOps.settlement.topicsHeader", tableName: "ClubOpsCustomer") } footer: { if !presentation.records.isEmpty { ClubOpsSettlementFootnote() } }
-            } else { Text("club.gov.malformed").accessibilityIdentifier("club.settlementDetail.malformed") }
-        } else if operation == .feed {
+        
+    }
+
+    @ViewBuilder private func contentFeed(_ snapshot: ClubGovernanceSnapshot) -> some View {
             if let feed = try? ClubFeedPresentation(snapshot: snapshot) {
                 if feed.posts.isEmpty {
                     if feed.clubCount == 0 {
@@ -1888,47 +2118,12 @@ struct ClubGovernanceReadView: View {
                         openClub: target.map { route in { selectFeedClub(route) } })
                 }
             } else { Text("club.gov.malformed").accessibilityIdentifier("club.feed.malformed") }
-        } else if operation == .nodeAnswer {
-            ClubNodeAnswerContent(value: value)
-        } else if operation == .customer {
-            let customerPage = ClubCustomerDetailPage.project(value: value, memberID: scope.memberID, capability: .init(permissions: snapshot.permissions, scope: scope))
-            if let detail = customerPage.detail ?? (try? ClubOpsCustomerDetailPresentation(value: value, memberID: scope.memberID)) {
-                ClubOpsCustomerDetailContent(detail: detail, page: customerPage, topicAction: { record in
-                    customerTopicRoute(record.source).map { target in (id: target.topicID, open: { selectCustomerTopic(target) }) }
-                }, editButton: detail.canEdit ? AnyView(edit(.saveCustomer, seed: ["remark": value["remark"], "tags": value["tags"]]).accessibilityLabel(Text("club.gov.action.saveCustomer"))) : nil)
-            } else if !customerPage.hidden, let metrics = customerPage.metrics {
-                Section {
-                    ClubOpsCustomerMetricTile(value: metrics.arrived, label: "clubOps.customer.arrived")
-                    ClubOpsCustomerMetricTile(value: metrics.pending, label: "clubOps.customer.pending")
-                    ClubOpsCustomerMetricTile(value: metrics.refunded, label: "clubOps.customer.refunded")
-                    if let paid = customerPage.paidAmount?.displayText {
-                        Text(verbatim: paid).monospacedDigit().accessibilityIdentifier(ClubCustomerDetailPage.Accessibility.paidAmount)
-                    }
-                }
-            } else { Text("club.gov.malformed").accessibilityIdentifier("clubOps.customer.malformed") }
-        } else if operation == .notificationStatus, let campaign = try? ClubOpsNotifyCampaign(value: value) {
-            let delivery = ClubNotifyDeliveryPage.project(value: value, capability: .init(permissions: snapshot.permissions, scope: scope))
-            Section { ClubOpsNotifyCampaignRows(campaign: campaign, delivery: delivery.hidden ? nil : delivery) } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.status.title") }
-            if campaign.canRetryFailed {
-                // CLB-notify-09/-10 (fix-r3-club-b): the retry button itself reads 只重试失败项 (fragment value of
-                // club.gov.action.retryNotification), so the separate footnote is gone.
-                Text("club.gov.deliveryPending").cyText(.meta).foregroundStyle(.secondary)
-                if delivery.retryOffered { edit(.retryNotification) }
-            }
-        } else {
-            if operation == .customers {
-                if let list = try? ClubOpsCustomerListPresentation(value: value) {
-                    let pageFilters = snapshotCustomerFilters ?? customerFilters
-                    ClubOpsCustomerListContent(first: list, filtered: snapshotCustomerFilters?.isFiltered == true, pager: customerPager,
-                        readPage: { pageNum in
-                            try await access.read(.customers, scope: scope, options: [
-                                "filter": .string(pageFilters.filter), "keyword": .string(pageFilters.keyword),
-                                "pageNum": .integer(pageNum), "pageSize": .integer(ClubOpsCustomerListPresentation.pageSize)]).value
-                        }) { id in
-                        AnyView(ClubGovernanceReadView(operation: .customer, scope: .init(clubID: scope.clubID, memberID: id), identity: identity, access: access, coordinator: coordinator))
-                    }
-                } else { Text("club.gov.malformed").accessibilityIdentifier("clubOps.customers.malformed") }
-            } else if operation == .checkin {
+        
+    }
+
+    @ViewBuilder private func contentOtherReads(_ snapshot: ClubGovernanceSnapshot) -> some View {
+        let value = snapshot.value
+            if operation == .checkin {
                 let page = ClubCheckinDetailPage.bind(clientCapabilityPresent: access.isConfigured, loading: loading, failure: failure, value: value)
                 // CLB-checkin-detail-03 (fix-r3-club-b): an error phase is one full-page state (drawn by the rail view), no rows.
                 let isErrorPhase: Bool = { if case .error(_)? = page.phase { return true }; return false }()
@@ -1957,7 +2152,16 @@ struct ClubGovernanceReadView: View {
                     .accessibilityIdentifier("club.gov.customers.clearFilters")
             }
             if operation == .topicSettings {
-                if value["canManage"] == .bool(true) { edit(.saveTopicSettings, seed: ["coopOpen": value["coopOpen"], "pinned": value["pinned"], "memberOnly": value["memberOnly"]]); edit(.endTopic) }
+                if value["canManage"] == .bool(true) {
+                    // CLB-topic-detail-06 (MP topic-detail/index.wxml:503-530): three inline switches, not a pushed form.
+                    ClubTopicSettingsInlineToggles(value: value, scope: scope, coordinator: coordinator)
+                    // mp-club r3 pass 8 (MP topic-detail wxml:648 topic-name, club-topic-end-confirm js observers): the topic name
+                    // heads the 结束主题 confirm. Display only: the draft keeps just the cancellationEpoch anchor.
+                    edit(.endTopic, seed: ["cancellationEpoch": value["cancellationEpoch"], "topicName": value["topicName"]])
+                    // G2 pages-ops (MP topic-detail/index.wxml:535,539): row sub line + foot under 结束主题.
+                    Text("club.gov.endTopic.subtitle").font(.footnote).foregroundStyle(.secondary)
+                    Text("club.gov.endTopic.footer").font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("club.gov.chapters") { ForEach(Array((value["chapters"].array ?? []).enumerated()), id: \.offset) { _, row in
                     ClubGovernanceFactRows(value: row, fields: ["name", "category", "recruiting", "merchantCount", "finishTime"])
                     if let id = row["chapterId"].int, value["canManage"] == .bool(true) {
@@ -1968,34 +2172,40 @@ struct ClubGovernanceReadView: View {
             }
             if operation == .topicCustomers {
                 ClubGovernanceFactRows(value: value, fields: ["soldCount", "pendingCount", "verifiedCount"], showUnknown: true)
-                ForEach(Array((value["sessions"].array ?? []).enumerated()), id: \.offset) { _, session in
+                // K50 club/topic-detail wxml:594: one empty state when no session has a row; a filter adds 换个筛选试试.
+                if (value["sessions"].array ?? []).allSatisfy({ ($0["rows"].array ?? []).isEmpty }) {
+                    ClubTopicCustomersEmpty(filtered: topicCustomerFilter != .all) { topicCustomerFilter = .all }
+                }
+                ForEach(Array((value["sessions"].array ?? []).filter({ !($0["rows"].array ?? []).isEmpty }).enumerated()), id: \.offset) { _, session in
                 ClubGovernanceFactRows(value: session, fields: ["timeText", "name"])
                 // CLB-topic-detail-10: MP cli-row (avatar initial, masked phone, 拨号 when callable, status chip).
                 let rows = session["rows"].array ?? []
-                if rows.isEmpty { ContentUnavailableView("club.gov.empty", systemImage: "tray") }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     ClubTopicCustomerRow(row: row, sessionTime: session["timeText"].string)
                 }
             } }
             // CLB-topic-detail-10 (MP topic-detail wxml:609-625, js:1094-1100): 定向广播 under the participants when the
             // director runs this session; the projection offers BROADCAST or the row is dimmed with the reason.
+            // r10: the disabled row stays visible and dimmed; MP `broadcastDisabledText` (wxml:621-624) sits in the footer.
             if operation == .topicCustomers, let projection = sessionDirector?.projection {
+                // MP director.js: canBroadcast = hasAction(BROADCAST) && !projection.broadcastBlocker (club-game-director-adapter.js
+                // reads `club.broadcastBlocker`, NOT_RUNNING / NO_RECIPIENT).
+                let blocker = (projection.club["broadcastBlocker"].text ?? "").uppercased()
+                let canBroadcast = projection.availableActions.contains(PlayDirectorAction.broadcast.rawValue) && blocker.isEmpty
                 Section {
-                    if projection.availableActions.contains(PlayDirectorAction.broadcast.rawValue) {
-                        Button { opensDirectorBroadcast = true } label: {
-                            Label("club.topic.broadcast", systemImage: "megaphone")
-                        }
-                        .accessibilityIdentifier("club.topic.broadcast")
-                    } else {
-                        VStack(alignment: .leading) {
-                            Text("club.topic.broadcast")
-                            Text("club.topic.broadcast.disabled \(appLocalized(String.LocalizationValue(stringLiteral: Self.sessionStatusKey(projection.status)), locale: locale))")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .foregroundStyle(.secondary)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("club.topic.broadcast.disabled")
+                    Button { opensDirectorBroadcast = true } label: {
+                        Label("club.topic.broadcast", systemImage: "megaphone")
+                    }
+                    .disabled(!canBroadcast)
+                    .accessibilityIdentifier("club.topic.broadcast")
+                } footer: {
+                    // MP director.js broadcastBlockerText: NO_RECIPIENT has its own sentence with the next step.
+                    if !canBroadcast && blocker == "NO_RECIPIENT" {
+                        Text("club.topic.broadcast.noRecipient")
+                            .accessibilityIdentifier("club.topic.broadcast.disabledReason")
+                    } else if !canBroadcast {
+                        Text("club.topic.broadcast.disabled \(appLocalized(String.LocalizationValue(stringLiteral: Self.sessionStatusKey(projection.status)), locale: locale))")
+                            .accessibilityIdentifier("club.topic.broadcast.disabledReason")
                     }
                 }
             }
@@ -2007,8 +2217,9 @@ struct ClubGovernanceReadView: View {
                     return nil
                 }()
                 if checkinPage.showsContent {
+                    // mp-club r3 (MP checkin-detail wxml:13-16): the server's errorText is the missing title / denied sub-line.
                     ClubCheckinRailView(rail: .init(railStep: value["railStep"], statusCode: value["statusCode"]), stateKind: checkinKind,
-                                        onReload: { Task { await load() } })
+                                        onReload: { Task { await load() } }, reason: failure?.message)
                 }
                 // CLB-checkin-detail-01: the entry follows server canRefund; dispatch stays behind the coordinator's TEST-only gate.
                 Section {
@@ -2029,8 +2240,10 @@ struct ClubGovernanceReadView: View {
             if operation == .cases { edit(.report); edit(.appeal) }
             if operation == .bans { link(.members) }
             if operation == .notificationStatus && (value["failedCount"].int ?? 0) > 0 { Text("club.gov.deliveryPending"); edit(.retryNotification) }
-        }
+        
     }
+
+
     /// CLB-topic-detail-02 (MP wxml:322-341 `cy-bottom-bar`): the topic page's one primary stays pinned above the
     /// home indicator on a system bar material while the page scrolls. Only a loaded, current topic overview shows it.
     @ViewBuilder private var topicPrimaryFooter: some View {
@@ -2038,17 +2251,49 @@ struct ClubGovernanceReadView: View {
             let stats = topicStats ?? .null
             let sessions = snapshot.value["activityList"].array ?? []
             let state = ClubTopicDetailPort.stateKey(snapshot.value)
-            if topicPrimaryPlan(state: state, stats: stats, sessions: sessions) != ClubTopicDetailPort.Primary.none {
-                VStack(spacing: 0) {
-                    Divider()
+            let hasPrimary = topicPrimaryPlan(state: state, stats: stats, sessions: sessions) != ClubTopicDetailPort.Primary.none
+            // CLB-r10-nat-topic-detail-03: a `.borderedProminent` primary in the safe-area inset on the system bar
+            // material; no drawn Divider overlay. mp-club r3 (MP wxml:321-326 `ctd-footbar__note`): the 退出与暂停规则
+            // note sits in the same bar above the primary and opens the rules as a half sheet (MP wxml:676).
+            VStack(spacing: CYSpacing.sm) {
+                topicRulesNote
+                if hasPrimary {
                     topicPrimary(state: state, stats: stats, sessions: sessions)
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
                 }
-                .background(.bar)
             }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.bar)
+            .cySheet(isPresented: $topicRulesVisible) { topicRulesSheet }
         }
+    }
+    private var topicRulesNote: some View {
+        Button {
+            topicRulesVisible = true
+        } label: {
+            HStack(spacing: CYSpacing.xs) {
+                Image(systemName: "info.circle").accessibilityHidden(true)
+                Text("context.rules.title")
+                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+            }
+            .font(.footnote)
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("club.context.openRules")
+    }
+    private var topicRulesSheet: some View {
+        NavigationStack {
+            ClubOperatingRulesView()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.close") { topicRulesVisible = false }
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
     }
     /// CLB-topic-detail-07 (MP topic-detail wxml:684-700): 选择场次, one row per session (when over who); a pick closes
     /// the sheet and opens that session's event ops (MP event-ops?activityId=).
@@ -2066,7 +2311,7 @@ struct ClubGovernanceReadView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             if !when.isEmpty { Text(verbatim: when).monospacedDigit() }
                             if !who.isEmpty { Text(verbatim: who).font(.subheadline).foregroundStyle(.secondary) }
-                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id)") }
+                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
                         }
                         .foregroundStyle(Color.primary)
                     }
@@ -2111,6 +2356,14 @@ struct ClubGovernanceReadView: View {
     }
     /// MP `_directorActivityId` (topic-detail js:587-592): the page was opened on one session and the director runs it.
     private var directorActive: Bool { directorModel != nil }
+    /// Inline bar title. MP governance js:224: `mode=appeal` titles the page 封禁申诉 (was an in-content headline).
+    private var pageTitleKey: String {
+        if operation == .customer { return "clubR3b.customer.title" }
+        if operation == .cases, let snapshot, let cases = try? ClubOpsCaseList(snapshot: snapshot), cases.appealMode {
+            return "club.gov.casesAppeal"
+        }
+        return "club.gov." + operation.rawValue
+    }
     /// MP `onPrepareSession` / `onStartSession` / `onFinishSession` (director.js:1431-1438): one command at the
     /// projection's revision; the projection refuses what the server does not offer (当前不能结束活动).
     private func sendDirector(_ action: PlayDirectorAction) {
@@ -2245,7 +2498,7 @@ struct ClubGovernanceReadView: View {
                     }
                 }
                 if operation == .occurrences, let id = row["activityId"].int {
-                    NavigationLink { ClubGovernanceEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID, activityID: id), identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(id)") }
+                    NavigationLink { ClubGovernanceEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID, activityID: id), identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(id.description)") }
                 }
                 if operation == .members, let id = row["memberId"].int, row["isOwner"] == .bool(false) {
                     if snapshot?.permissions?.canGovernMembers == true { edit(.ban, seed: ["targetMemberId": .integer(id)]) }
@@ -2334,6 +2587,11 @@ struct ClubGovernanceEventView: View {
     @State private var hostAnswerTarget: ClubStoryHostAnswerTarget?
     @State private var storyToastMessage: String?
     @State private var mediaScope = UUID()
+    /// parity/g1-template: signed-out viewers read the public topic projection (MP topic-story index.js:174).
+    @State private var guestPresentation: ClubStoryPresentation?
+    @State private var guestAIGC = false
+    @State private var guestFailed = false
+    private var signedOut: Bool { identity?.isSignedIn != true || identity != access.identity }
 
     private var sourceIsCurrent: Bool {
         identity?.isSignedIn == true && identity == access.identity && access.isConfigured &&
@@ -2341,7 +2599,24 @@ struct ClubGovernanceEventView: View {
         context.authorizationGeneration == access.authorizationGeneration &&
         context.accessIdentity == ObjectIdentifier(access) && context.readerIdentity == templates.readerIdentity
     }
+    /// MP topic-story `load()`: one public read; failure keeps the retry (剧情与玩法加载失败，请重试 / 网络异常，请重试).
+    private func loadGuest() async {
+        guard signedOut, let read = templates.guestTopicBody, let topicID = context.scope.topicID, topicID > 0 else { return }
+        guestFailed = false
+        do {
+            let body = try await read(topicID)
+            guard !Task.isCancelled, signedOut else { return }
+            guestPresentation = try ClubStoryPresentation(guestTopicBody: body, topicID: topicID)
+            let mode = (try? JSONDecoder().decode(ClubGovernanceValue.self, from: body))?["data"]["publishMode"].string
+            guestAIGC = mode?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple"
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled else { return }
+            guestFailed = true
+        }
+    }
     private var presentation: ClubStoryPresentation? {
+        if signedOut { return guestPresentation }
         guard sourceIsCurrent, let snapshot else { return nil }
         // A club snapshot ignores the host scope; a clubless (merchant) snapshot needs it (CLB-topic-story-05).
         return try? ClubStoryPresentation(snapshot: snapshot, hostScope: snapshot.scope.clubID == nil ? hostAnswer.scope : nil)
@@ -2360,15 +2635,28 @@ struct ClubGovernanceEventView: View {
     var body: some View {
         List {
             // CLB-topic-story-07 (parity r2): inline bar title (MP nav-bar title), no hero in the content.
-            if identity?.isSignedIn != true || identity != access.identity {
+            if signedOut && templates.guestTopicBody == nil {
                 Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
-            } else if loading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("club.story.loading"))
-                    .accessibilityIdentifier("club.story.loading")
-            } else if let failure {
+            } else if signedOut && guestPresentation == nil {
+                if guestFailed {
+                    ContentUnavailableView {
+                        Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
+                    } actions: { CYStateActions {
+                        Button("action.retry") { Task { await loadGuest() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("club.story.guestRetry")
+                    } }
+                    .listRowBackground(Color.clear)
+                } else {
+                    CYSkeleton(variant: .detail, label: "club.story.loading")
+                        .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
+                }
+            } else if !signedOut && loading {
+                CYSkeleton(variant: .detail, label: "club.story.loading")
+                    .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
+            } else if !signedOut, let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
                 ContentUnavailableView {
                     Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
@@ -2376,19 +2664,19 @@ struct ClubGovernanceEventView: View {
                     }
                 } description: {
                     Text(LocalizedStringKey(failure.localizationKey))
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await reload() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.refresh")
-                }
-                    .disabled(loading)
+                } }
+                    .disabled(loading).listRowBackground(Color.clear)
             } else if let presentation {
                 Picker("club.story.sections", selection: $tab) {
                     Text("club.story.route").tag(ClubStoryTab.route).accessibilityIdentifier("club.story.tab.route")
                     Text("club.story.play").tag(ClubStoryTab.play).accessibilityIdentifier("club.story.tab.play")
-                }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("club.story.tabs")
+                }.cyAdaptiveSegmented().labelsHidden().accessibilityIdentifier("club.story.tabs")
                 // Mini topic-story `story-aigc` (P0-14): explicit generative-AI label when publishMode is ai_simple.
-                if snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple" {
+                if (signedOut ? guestAIGC : snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple") {
                     Label { Text("story.aigc", tableName: "SocialParity") } icon: { Image(systemName: "sparkles") }
                         .font(.subheadline).foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.story.aigc")
@@ -2421,6 +2709,7 @@ struct ClubGovernanceEventView: View {
         }
         .cyPageTitle("club.gov.story")
         .accessibilityIdentifier("club.gov.story")
+        .task(id: signedOut) { if signedOut { await loadGuest() } else { guestPresentation = nil } }
         .navigationDestination(item: $selectedTemplate) { selection in
             Group {
                 if current(selection), let destination = templates.destination {
@@ -2448,10 +2737,20 @@ struct ClubGovernanceEventView: View {
         }
         .cySheet(item: $answerSheetTarget) { target in
             PlayCloseSheetHost(
-                title: [appLocalized("club.story.answerTitle", locale: locale), answerSheetName].compactMap { $0 }.joined(separator: " · "),
+                title: appLocalized("club.story.answerTitle", locale: locale),
                 detents: [.half, .full],
                 onClose: { answerSheetTarget = nil }
             ) {
+                // MP topic-story wxml:117 (CU-C-152): the sheet title is just 答案; the play name is a wrapping sub line.
+                if let name = answerSheetName, !name.isEmpty {
+                    Text(verbatim: name)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYSpacing.lg)
+                        .accessibilityIdentifier("club.story.answer.nodeName")
+                }
                 if current(target) {
                     ClubGovernanceReadView(operation: .nodeAnswer, scope: target.scope, identity: identity, access: access, coordinator: coordinator)
                         .id(target.id)
@@ -2463,10 +2762,19 @@ struct ClubGovernanceEventView: View {
         }
         .cySheet(item: $hostAnswerTarget) { target in
             PlayCloseSheetHost(
-                title: [appLocalized("club.story.answerTitle", locale: locale), target.name].compactMap { $0 }.joined(separator: " · "),
+                title: appLocalized("club.story.answerTitle", locale: locale),
                 detents: [.half, .full],
                 onClose: { hostAnswerTarget = nil }
             ) {
+                if let name = target.name, !name.isEmpty {
+                    Text(verbatim: name)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYSpacing.lg)
+                        .accessibilityIdentifier("club.story.answer.nodeName")
+                }
                 ClubStoryHostAnswerSheetContent(topicID: target.topicID, nodeID: target.nodeID, context: hostAnswer)
                     .id(target.id)
             }
@@ -2514,7 +2822,7 @@ struct ClubGovernanceEventView: View {
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
-                    .tint(selected ? Color.accentColor : Color.secondary)
+                    .tint(selected ? CYColor.brand : Color.secondary)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("club.story.chapter.\(chapter.id)")
                 }
@@ -2532,6 +2840,8 @@ struct ClubGovernanceEventView: View {
                     .accessibilityIdentifier("club.story.description")
                 Button(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand")) { storyExpanded.toggle() }
                     .accessibilityIdentifier("club.story.expand")
+                    // MP aria-label 收起本章剧情 / 展开本章剧情全文 (the visible arrows are not read).
+                    .accessibilityLabel(Text(LocalizedStringKey(storyExpanded ? "club.story.collapse.a11y" : "club.story.expand.a11y")))
             } else { Text("club.story.noStory").foregroundStyle(.secondary) }
         } header: {
             VStack(alignment: .leading) { Text("club.story.chapterStory"); ClubStoryChapterTitle(chapter: chapter) }
@@ -2564,7 +2874,7 @@ struct ClubGovernanceEventView: View {
                                     storyToastMessage = appLocalized("club.story.sourceUnavailable", locale: locale)
                                     return
                                 }
-                                answerSheetName = play.nodeName ?? play.title
+                                answerSheetName = play.title ?? play.nodeName
                                 answerSheetTarget = target
                             }
                             .accessibilityIdentifier("club.story.answer.\(play.id)")
@@ -2583,7 +2893,15 @@ struct ClubGovernanceEventView: View {
                     .buttonStyle(.borderless)
                 }.id("\(mediaScope).play.\(play.id)")
             }
-        } header: { Text("club.story.chapterPlays \(chapter.gameplay.count)") }
+        } header: {
+            // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side.
+            HStack {
+                Text("club.story.chapterPlaysTitle")
+                Spacer(minLength: 0)
+                Text("club.story.playCount \(chapter.gameplay.count)")
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
     private func templateSelection(_ play: ClubStoryGameplay) -> ClubStoryTemplateSelection? {
         guard sourceIsCurrent, let snapshot else { return nil }

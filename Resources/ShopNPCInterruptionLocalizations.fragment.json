@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your conversation is hidden while paused. Restore it after the current account and node access are checked. Restoring never sends a message."
+            "value": "The chat is hidden while paused. When you restore it, your account and access to this spot are checked first. Restoring doesn't send anything."
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping only ends local waiting. The server may have received the request. A confirmed retry uses the same request ID; it does not prove that the earlier request was cancelled."
+            "value": "Stopping only stops waiting on this device. The shop may have received your question. Retrying resends the same question; it doesn't cancel the earlier one."
           }
         },
         "zh-Hans": {

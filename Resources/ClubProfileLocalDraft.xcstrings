@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local profile draft"
+            "value": "Profile draft"
           }
         },
         "zh-Hans": {
@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current club details before editing."
+            "value": "Load the club details before editing."
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Protected draft storage is unavailable. The existing record was not overwritten. Keep this editor open if your latest input has not been retained."
+            "value": "Drafts can’t be saved on this device right now. Nothing was overwritten. Keep this editor open so you don’t lose your latest changes."
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes will be retained only on this device for this account and club."
+            "value": "Changes are saved as a draft on this device only, for this account and club."
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A draft for this account and club was found. Choose Restore or Discard; nothing has been applied or submitted."
+            "value": "You have a saved draft for this club. Restore or discard it; nothing has been changed or submitted."
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draft retained securely on this device. Not submitted."
+            "value": "Draft saved on this device. Not submitted yet."
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current details or editing permissions have changed. Compare below, then discard the old draft and read again before editing. It will not be submitted automatically."
+            "value": "The club details or your editing permissions changed. Compare below, then discard the old draft and reload before editing. Nothing is sent automatically."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This local record could not be verified. It has been preserved and cannot be overwritten or silently deleted."
+            "value": "This draft couldn’t be read. It’s kept as is and won’t be overwritten or deleted."
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local draft changed in another editor or could not be replaced. Its newer record is preserved. Do not close if your latest input is not retained."
+            "value": "This draft was changed in another editor or couldn’t be updated. The newer version is kept. Don’t close yet if your latest changes aren’t in it."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original save result is not confirmed. The draft is retained and will not be replayed. Reading matching details does not resolve an unknown write; its original protection remains."
+            "value": "We haven’t confirmed whether your last save went through. Your draft is kept and won’t be sent again."
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original save was acknowledged. Current source details must match before this exact local draft can be cleared. No second save will be sent."
+            "value": "Your save went through. The draft will be cleared once the club details are reloaded and match. Nothing will be saved twice."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save confirmed and current details read back. This exact local draft was cleared."
+            "value": "Saved. Club details updated and the draft was cleared."
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restored to the form only. Review and confirm separately to save."
+            "value": "Draft restored to the form. Review and confirm to save it."
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current source"
+            "value": "Current"
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The retained image differs from the current source image. References are not displayed or treated as renewed upload authorization."
+            "value": "The draft image is different from the current image."
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restored image references have no live upload receipt. Select the images again through the existing uploader, or explicitly keep the current source images."
+            "value": "Restored drafts don’t include uploaded images. Choose the images again, or keep the current ones."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use current source images"
+            "value": "Keep current images"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current details and draft again"
+            "value": "Reload details and draft"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local user content only, not a server version or write receipt. Restoring never saves. Discarding never clears an unknown operation."
+            "value": "This draft is only on this device. Restoring it doesn’t save it, and discarding it doesn’t cancel a save in progress."
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current source details will be read again. Server data and all pending/unknown write intents are unchanged."
+            "value": "The club details will be reloaded. Saved club details and any saves still being checked won’t change."
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep your protected local draft for an explicit restore later, or discard only that draft. Unknown writes remain protected."
+            "value": "Keep your draft on this device to restore later, or discard it. Saves still being checked aren’t affected."
           }
         },
         "zh-Hans": {

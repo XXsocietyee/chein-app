@@ -9,7 +9,7 @@ import SwiftUI
     @State private var presented = false
     var body: some View {
         if let coordinator = session.squareGovernance() {
-            Section {
+            SettingsEntrySection {
                 Button { presented = true } label: {
                     Label { Text("mpd.postGov.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcShieldAlert) }
                 }
@@ -50,10 +50,10 @@ struct PostGovernanceRow: Identifiable, Equatable {
     }
     /// `timeText`: ISO strings cut to minutes, epoch millis formatted; anything else empty.
     static func time(_ value: SquareGovernanceJSON) -> String {
-        if let text = value.string { return String(text.prefix(16)).replacingOccurrences(of: "T", with: " ") }
+        if let text = value.string { return LocaleDisplay.civil(String(text.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: .current) }
         if let millis = value.int, millis > 0 {
-            let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd HH:mm"
-            return formatter.string(from: Date(timeIntervalSince1970: Double(millis) / 1000))
+            // i18n r1: Chinese keeps `yyyy-MM-dd HH:mm`; English reads `Nov 27, 2026, 3:05 PM`.
+            return LocaleDisplay.dayTime(Date(timeIntervalSince1970: Double(millis) / 1000), locale: .current)
         }
         return ""
     }
@@ -85,9 +85,11 @@ struct PostGovernanceRow: Identifiable, Equatable {
     let access: any SquareGovernanceAccess
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var phase: Phase = .loading
     @State private var snapshot: SquareGovernanceSnapshot?
     @State private var pages = 1
+    @State private var loadingMore = false
     @State private var editingID: Int?
     @State private var reason = ""
     @State private var submitting = false
@@ -95,6 +97,27 @@ struct PostGovernanceRow: Identifiable, Equatable {
     @State private var toastMessage: LocalizedStringKey?
     @State private var generation = UUID()
     private static let reasonMax = 500
+
+    @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+
+    /// MP global 登录 from a sheet: close this sheet first, then open the root sign-in once the dismissal finished
+    /// (same hand-off as `ParticipantFormView.signInFromSheet`).
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
+    }
+
+    /// MP `done(requestError(res, '申诉未提交'))`: the server's own refusal sentence when it is safe to show.
+    /// Server text is Chinese, so English keeps the fixed copy instead of mixing languages.
+    static func refusalNotice(_ message: String?, locale: Locale) -> LocalizedStringKey {
+        guard let message, locale.language.languageCode?.identifier == "zh" else { return "mpd.postGov.submitFailed" }
+        return "\(message)"
+    }
 
     enum Phase: Equatable { case loading, signedOut, failed, ready }
 
@@ -109,7 +132,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 if let notice {
                     Section {
                         Label { Text(notice) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("settings.postGov.notice")
                     }
                 }
@@ -131,23 +154,37 @@ struct PostGovernanceRow: Identifiable, Equatable {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity)
-                .accessibilityLabel(Text("mpd.common.loading")).accessibilityIdentifier("settings.postGov.loading")
+            CYSkeleton(variant: .row, label: "mpd.common.loading") // k60 #24, P42 (label is the VoiceOver text)
+                .accessibilityIdentifier("settings.postGov.loading")
         case .signedOut:
-            ContentUnavailableView("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
-                .accessibilityIdentifier("settings.postGov.signedOut")
+            ContentUnavailableView {
+                Label("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
+            } actions: { CYStateActions {
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { signInFromSheet() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("settings.postGov.signIn")
+                }
+            } }
+            .accessibilityIdentifier("settings.postGov.signedOut")
         case .failed:
-            ContentUnavailableView("mpd.postGov.loadFailed", systemImage: "wifi.exclamationmark")
-                .accessibilityIdentifier("settings.postGov.error")
-            Button("mpd.common.retry") { Task { await reload() } }.accessibilityIdentifier("settings.postGov.retry")
+            ContentUnavailableView {
+                Label("mpd.postGov.loadFailed", systemImage: "wifi.exclamationmark")
+            } actions: { CYStateActions {
+                Button("mpd.common.retry") { Task { await reload() } }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("settings.postGov.retry")
+            } }
+            .accessibilityIdentifier("settings.postGov.error")
         case .ready:
             let rows = PostGovernanceRow.rows(snapshot?.enforcements ?? [])
             if rows.isEmpty {
                 ContentUnavailableView("mpd.postGov.empty", systemImage: "checkmark.shield").accessibilityIdentifier("settings.postGov.empty")
             } else {
                 ForEach(rows) { row in rowView(row) }
-                if (snapshot?.enforcements.count ?? 0) >= pages * 30 {
-                    Button("mpd.postGov.more") { pages += 1; Task { await reload() } }
+                if loadingMore || (snapshot?.enforcements.count ?? 0) >= pages * 30 {
+                    // mp-mine r3: MP pg-more 加载更多 / 加载中… on the shared paging row (loads when it scrolls in).
+                    CYLoadMoreRow("mpd.postGov.more", isLoading: loadingMore) { loadMore() }
                         .accessibilityIdentifier("settings.postGov.more")
                 }
             }
@@ -183,10 +220,24 @@ struct PostGovernanceRow: Identifiable, Equatable {
             if !row.decisionReason.isEmpty {
                 Text("mpd.postGov.decision \(row.decisionReason)").font(.subheadline).foregroundStyle(.secondary)
             }
-            if row.canAppeal { appealArea(row) }
+            if row.canAppeal, pendingUnknown(row) {
+                // MP pg-warn `pendingUnknown`: an appeal went out but the server shows none yet.
+                // The native journal never re-sends an unknown dispatch, so the row asks for a
+                // pull-to-refresh check instead of offering a second submit.
+                Label { Text("mpd.postGov.pendingRow") } icon: { Image(systemName: "clock.badge.questionmark") }
+                    .font(.footnote).foregroundStyle(CYColor.warningText)
+                    .accessibilityIdentifier("settings.postGov.pending.\(row.id)")
+            } else if row.canAppeal {
+                appealArea(row)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings.postGov.row.\(row.id)")
+    }
+
+    private func pendingUnknown(_ row: PostGovernanceRow) -> Bool {
+        guard let snapshot else { return false }
+        return coordinator.dispatched(.appeal(enforcementID: row.id, reason: ""), snapshot: snapshot)
     }
 
     @ViewBuilder private func appealArea(_ row: PostGovernanceRow) -> some View {
@@ -202,8 +253,17 @@ struct PostGovernanceRow: Identifiable, Equatable {
                     .onChange(of: reason) { _, value in if value.count > Self.reasonMax { reason = String(value.prefix(Self.reasonMax)) } }
                     .submitLabel(.done)
                     .accessibilityIdentifier("settings.postGov.reason")
-                HStack {
-                    Spacer()
+                // a11y-dt: count, 取消 and 提交 stack at accessibility sizes so 提交 never wraps inside its capsule.
+                let actionLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                actionLayout {
+                    // MP pg-count: {{reason.length}}/{{reasonMax}} under the textarea.
+                    Text(verbatim: "\(reason.count)/\(Self.reasonMax)")
+                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(Self.reasonMax))"))
+                        .accessibilityIdentifier("settings.postGov.count")
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button("action.cancel") { editingID = nil; reason = "" }.buttonStyle(.borderless).disabled(submitting)
                         .accessibilityIdentifier("settings.postGov.cancel")
                     Button { Task { await submit(action) } } label: {
@@ -217,6 +277,16 @@ struct PostGovernanceRow: Identifiable, Equatable {
                     Text("mpd.postGov.liveDisabled").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    /// MP `loadMore()`: one next-page read at a time.
+    private func loadMore() {
+        guard !loadingMore else { return }
+        loadingMore = true; pages += 1
+        Task {
+            await reload()
+            loadingMore = false
         }
     }
 
@@ -238,7 +308,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
     }
 
     private func submit(_ action: SquareGovernanceAction) async {
-        guard case .appeal(_, let text) = action else { return }
+        guard case .appeal(let enforcementID, let text) = action else { return }
         if text.isEmpty { notice = "mpd.postGov.reasonRequired"; return }
         guard access.identity != nil else { notice = "mpd.postGov.signInFirst"; return }
         guard let snapshot, !submitting else { return }
@@ -250,9 +320,15 @@ struct PostGovernanceRow: Identifiable, Equatable {
             editingID = nil; reason = ""; notice = "mpd.postGov.submitted"
             await reload()
         } catch SquareGovernanceFailure.unknown, SquareGovernanceFailure.outcomeLocked {
-            // Result unknown: read back first; resubmitting is idempotent server-side.
-            notice = "mpd.postGov.unknown"
+            // Result unknown: read back first (MP `unknown()`). A row that no longer takes an appeal
+            // means it landed; otherwise the row keeps the pending warning.
+            editingID = nil; reason = ""
+            notice = "mpd.postGov.confirming"
             await reload()
+            let landed = PostGovernanceRow.rows(self.snapshot?.enforcements ?? []).first { $0.id == enforcementID }.map { !$0.canAppeal } ?? false
+            notice = landed ? nil : "mpd.postGov.unconfirmed"
+        } catch SquareGovernanceFailure.appealRefused(let message) {
+            notice = Self.refusalNotice(message, locale: locale)
         } catch {
             notice = "mpd.postGov.submitFailed"
         }

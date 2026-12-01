@@ -28,10 +28,15 @@ import SwiftUI
     @State private var chapterFilter: Int?
     @State private var showsSheet = false
     @State private var detent: PresentationDetent = .medium
+    /// Peek of the stops sheet; grows with Dynamic Type so the first row is readable at accessibility sizes.
+    @ScaledMetric(relativeTo: .body) private var peekScaled: CGFloat = 120
+    private var peekDetent: PresentationDetent { .height(min(peekScaled, 300)) }
     @State private var pendingStore: Int?
     @State private var selectedStore: Int?
     @State private var arrivalStore: Int?
     @State private var showChapterPicker = false
+    /// Design pass roam (P4): the 已完成 (n) fold of the stop list.
+    @State private var showsDoneStops = false
     @State private var showEmergencyHelp = false
     @State private var arrival: PlayArrivalService?
     /// Motion r1: the store path draws on when the map appears.
@@ -46,8 +51,8 @@ import SwiftUI
     var body: some View {
         map
             .ignoresSafeArea(edges: .bottom)
+            // MP maps set show-location="{{false}}": no locate-me button (fix-r11 N-r11-2).
             .mapControls {
-                MapUserLocationButton()
                 MapCompass()
                 MapScaleView()
             }
@@ -82,7 +87,7 @@ import SwiftUI
             .onChange(of: mapSelection) { _, id in
                 guard let id else { return }
                 focusedStore = id
-                if detent == .height(120) { detent = .medium }
+                if detent == peekDetent { detent = .medium }
             }
             .onChange(of: model.identity) { _, _ in reset() }
             .onChange(of: model.gameplayMode) { _, mode in if mode != nil && mode != .freeExploration { reset() } }
@@ -181,7 +186,7 @@ import SwiftUI
             UserAnnotation()
             if mappedStops.count > 1 {
                 MapPolyline(coordinates: NativeR2RoutePath.prefix(mappedStops.map(\.coordinate), progress: draw.progress))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
             }
             if let snapshot {
                 ForEach(mappedStops) { stop in
@@ -203,7 +208,7 @@ import SwiftUI
         let color: Color
         switch state {
         case .done: symbol = "checkmark.circle.fill"; color = Color.green
-        case .next: symbol = "location.circle.fill"; color = Color.accentColor
+        case .next: symbol = "location.circle.fill"; color = CYColor.brand
         case .locked: symbol = "lock.circle.fill"; color = Color.secondary
         case .open: symbol = "mappin.circle.fill"; color = Color.red
         }
@@ -248,7 +253,7 @@ import SwiftUI
             sheetList
                 .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.height(120), .medium, .large], selection: $detent)
+        .presentationDetents([peekDetent, .medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
@@ -276,17 +281,17 @@ import SwiftUI
     private var sheetList: some View {
         List {
             if model.phase == .loading && model.snapshot == nil {
-                Section { ProgressView("playx.loading").frame(maxWidth: .infinity) }
+                Section { CYSkeleton(variant: .routeTimeline, label: "playx.loading").listRowBackground(Color.clear).accessibilityIdentifier("playFree.loading") }
             }
             if let issue = model.issue { Section { PlayExperienceIssueView(issue: issue) } }
             if !model.available {
-                ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled"))
+                ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled")).listRowBackground(Color.clear)
             }
             if let snapshot {
                 if snapshot.availability == .registrationRequired {
                     Section { Label("playFree.registrationRequired", systemImage: "ticket") }
                 } else if stores.isEmpty {
-                    ContentUnavailableView("playFree.stores.empty", systemImage: "storefront")
+                    ContentUnavailableView("playFree.stores.empty", systemImage: "storefront").listRowBackground(Color.clear)
                 } else {
                     nextStopSection(snapshot)
                     progressSection(snapshot)
@@ -313,6 +318,16 @@ import SwiftUI
         if let node = nextStore {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
+                    // Design pass roam (P1): the distance to the next store leads, large and rolling (P2).
+                    if let meters = distance(to: node) {
+                        distanceText(meters)
+                            .cyText(.dataXL, monospacedDigit: true)
+                            .contentTransition(.numericText(value: meters))
+                            .animation(reduceMotion ? nil : .default, value: meters)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .accessibilityIdentifier("nativeR2.freeExplore.next.distance")
+                    }
                     FreeExplorationStoreName(name: node.name).font(.title3.weight(.semibold))
                     Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
                         .font(.subheadline)
@@ -325,19 +340,11 @@ import SwiftUI
                             .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
-                    // P-070: distance to the next store, rolling as the walker moves.
-                    if let meters = distance(to: node) {
-                        Label { distanceText(meters) } icon: { Image(systemName: "location.fill") }
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: meters))
-                            .animation(reduceMotion ? nil : .default, value: meters)
-                            .accessibilityIdentifier("nativeR2.freeExplore.next.distance")
-                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("nativeR2.freeExplore.next")
+                // P3: the one primary action comes first; 步行前往 / 跳过 sit under it, quieter.
+                primaryAction(node)
                 HStack {
                     NativeFreeExploreWalkButton(destination: .init(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
                                                                    latitude: node.latitude, longitude: node.longitude),
@@ -352,15 +359,14 @@ import SwiftUI
                     .disabled(openStores(snapshot).count < 2)
                     .accessibilityIdentifier("nativeR2.freeExplore.skip")
                 }
-                .controlSize(.large)
-                primaryAction(node)
+                .controlSize(.regular)
             } header: {
                 Text("nativeR2.freeExplore.map.next")
             }
         } else if FreeExplorationPresentation(snapshot: snapshot)?.isFullyRedeemed == true {
             Section {
                 Label("nativeR2.freeExplore.map.allDone", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(CYColor.successText)
             }
         }
     }
@@ -393,13 +399,13 @@ import SwiftUI
                 ProgressView(value: Double(done), total: Double(max(total, 1))) {
                     Text("nativeR2.freeExplore.map.progress")
                 } currentValueLabel: {
-                    Text(verbatim: "\(done)/\(total)").monospacedDigit()
+                    Text(verbatim: "\(done)/\(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))"))
                 }
                 .accessibilityIdentifier("playFree.redeemed.count")
             }
             if !facts.isPerkOnly, let unlocked = facts.storyUnlocked, let total = facts.storyTotal {
                 LabeledContent("nativeR2.freeExplore.map.storyUnlocked") {
-                    Text(verbatim: "\(unlocked)/\(total)").monospacedDigit()
+                    Text(verbatim: "\(unlocked)/\(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: unlocked)) \(String(describing: total))"))
                 }
                 .accessibilityIdentifier("playFree.story.unlocked.count")
             }
@@ -412,53 +418,22 @@ import SwiftUI
     // MARK: All stops
 
     private func allStopsSection(_ snapshot: PlaySnapshot) -> some View {
-        Section {
-            ForEach(stores) { node in
-                HStack {
-                Button { open(node.id) } label: {
-                    LabeledContent {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
-                            if let meters = distance(to: node) {
-                                distanceText(meters).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                            }
-                        }
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                FreeExplorationStoreName(name: node.name)
-                                if let title = node.gameTitle, !title.isEmpty {
-                                    Text(verbatim: title).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                if let status = node.openStatus, !status.isEmpty {
-                                    Text(verbatim: status).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                        } icon: {
-                            stopPin(state(of: node, in: snapshot), font: .body)
-                        }
+        // Design pass roam (P4): what is left stays in view; finished stores fold into 已完成 (n).
+        let pending = stores.filter { !snapshot.isDone($0) }
+        let done = stores.filter { snapshot.isDone($0) }
+        return Section {
+            ForEach(pending) { node in stopRow(node, snapshot) }
+            if !done.isEmpty {
+                DisclosureGroup(isExpanded: $showsDoneStops) {
+                    ForEach(done) { node in stopRow(node, snapshot) }
+                } label: {
+                    Label {
+                        Text("design.roam.doneSection \(done.count)")
+                    } icon: {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                 }
-                .buttonStyle(.borderless)
-                .tint(.primary)
-                .accessibilityIdentifier("playFree.store.\(node.id)")
-                // P-070: 我已到达 is a visible button on the row when the store offers it (was only a swipe action).
-                if arrival?.offer(for: node.id) != nil {
-                    Button { arrivalStore = node.id } label: {
-                        Label("playArrival.action", systemImage: "location.fill").labelStyle(.iconOnly)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("playArrival.action.\(node.id)")
-                }
-                }
-                .swipeActions(edge: .trailing) {
-                    if arrival?.offer(for: node.id) != nil {
-                        Button("playArrival.action") { arrivalStore = node.id }.tint(.accentColor)
-                    }
-                }
-                .contextMenu {
-                    Button("nativeR2.freeExplore.map.showOnMap", systemImage: "map") { focus(node) }
-                }
+                .accessibilityIdentifier("nativeR2.freeExplore.doneStops")
             }
         } header: {
             Text("nativeR2.freeExplore.map.allStops")
@@ -466,6 +441,54 @@ import SwiftUI
             if stores.contains(where: { Self.coordinate($0) == nil }) {
                 Text("nativeR2.freeExplore.map.noCoordinates")
             }
+        }
+    }
+
+    @ViewBuilder private func stopRow(_ node: PlayNode, _ snapshot: PlaySnapshot) -> some View {
+        HStack {
+        Button { open(node.id) } label: {
+            LabeledContent {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
+                    if let meters = distance(to: node) {
+                        distanceText(meters).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        FreeExplorationStoreName(name: node.name)
+                        if let title = node.gameTitle, !title.isEmpty {
+                            Text(verbatim: title).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let status = node.openStatus, !status.isEmpty {
+                            Text(verbatim: status).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    stopPin(state(of: node, in: snapshot), font: .body)
+                }
+            }
+        }
+        .buttonStyle(.borderless)
+        .tint(.primary)
+        .accessibilityIdentifier("playFree.store.\(node.id)")
+        // P-070: 我已到达 is a visible button on the row when the store offers it (was only a swipe action).
+        if arrival?.offer(for: node.id) != nil {
+            Button { arrivalStore = node.id } label: {
+                Label("playArrival.action", systemImage: "location.fill").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("playArrival.action.\(node.id)")
+        }
+        }
+        .swipeActions(edge: .trailing) {
+            if arrival?.offer(for: node.id) != nil {
+                Button("playArrival.action") { arrivalStore = node.id }.tint(CYColor.brand)
+            }
+        }
+        .contextMenu {
+            Button("nativeR2.freeExplore.map.showOnMap", systemImage: "map") { focus(node) }
         }
     }
 
@@ -495,7 +518,18 @@ import SwiftUI
                 ForEach(snapshot.visibleNodes.filter(snapshot.isDone)) { node in
                     Label { FreeExplorationStoreName(name: node.name) } icon: { Image(systemName: "checkmark.seal") }
                 }
-                Button("playFree.ending.read") { Task { await model.loadFreeExplorationEnding() } }
+                // mp-journey-b r3: read by itself at completion (MP `loadEnding`); a failure is a soft line + 重新加载.
+                if model.freeEndingUnavailable {
+                    LabeledContent {
+                        Button("action.reload") { Task { await model.loadFreeExplorationEnding() } }
+                            .accessibilityIdentifier("playFree.ending.retry")
+                    } label: {
+                        Text("playx.freeEnding.failed").foregroundStyle(.secondary)
+                    }
+                } else if model.ending == nil {
+                    CYSkeleton(variant: .detail, label: "playx.freeEnding.loading").accessibilityIdentifier("playFree.ending.loading")
+                        .task { await model.loadFreeExplorationEnding() }
+                }
                 if let ending = model.ending {
                     if !ending.opener.isEmpty { Text(verbatim: ending.opener) }
                     ForEach(Array(ending.fragments.enumerated()), id: \.offset) { _, fragment in
@@ -503,6 +537,7 @@ import SwiftUI
                             Text(verbatim: fragment.name).font(.headline)
                             if let text = fragment.text, !text.isEmpty { Text(verbatim: text) }
                         }
+                            .accessibilityElement(children: .combine)
                     }
                     if let castConfig {
                         CastEndingSection(config: castConfig, result: CastEndingResult(raw: castEnding))
@@ -535,7 +570,7 @@ import SwiftUI
     private func focus(_ node: PlayNode) {
         focusedStore = node.id
         if let coordinate = Self.coordinate(node) {
-            withAnimation { position = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 600, longitudinalMeters: 600)) }
+            withAnimation(reduceMotion ? nil : .default) { position = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 600, longitudinalMeters: 600)) }
         }
     }
 
@@ -595,19 +630,20 @@ import SwiftUI
 /// Offline or expired chapters (`FreeExplorationArchiveCards`), as plain list sections.
 @MainActor struct NativeFreeExploreArchiveSections: View {
     let model: PlayExperienceCoordinator
+    @Environment(\.locale) private var locale
     var body: some View {
         if let archive = model.storyArchive {
             Section {
                 if let unlocked = archive.storyUnlocked, let total = archive.storyTotal {
                     LabeledContent("nativeR2.freeExplore.map.storyUnlocked") {
-                        Text(verbatim: "\(unlocked)/\(total)").monospacedDigit()
+                        Text(verbatim: "\(unlocked)/\(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: unlocked)) \(String(describing: total))"))
                     }
                 }
                 ForEach(archive.places) { place in
                     VStack(alignment: .leading, spacing: 6) {
                         FreeExplorationStoreName(name: place.name).font(.headline)
                         if let time = place.visitTimeText {
-                            Text("playFree.story.visitedOn \(time)").font(.subheadline).foregroundStyle(.secondary)
+                            Text("playFree.story.visitedOn \(FreeExplorationVisitDate.dayText(time, chinese: locale.language.languageCode?.identifier == "zh") ?? LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
                         }
                         ForEach(Array(place.paragraphs.enumerated()), id: \.offset) { _, paragraph in
                             Text(verbatim: paragraph)

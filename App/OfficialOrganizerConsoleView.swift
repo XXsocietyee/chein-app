@@ -1,11 +1,12 @@
 import SwiftUI
+import UIKit
 
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
 /// Not a top-level page: it is pushed from the official event detail and from 我发布的 rows. Permission
 /// truth is the server's `publish-check`; every command is idempotent through a stored request id, and
 /// only the server receipt (never a later state read) says whether it applied.
 @MainActor final class OfficialOrganizerConsoleModel: ObservableObject {
-    enum Phase: Equatable { case loading, denied(String?), error, ready }
+    enum Phase: Equatable { case loading, signedOut, denied(String?), error, ready }
     struct Intent: Codable, Equatable { var requestId: String; var action: String; var fields: [String: String] }
     enum Outcome: Equatable { case applied(OfficialOrganizerAction), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
 
@@ -23,6 +24,8 @@ import SwiftUI
     @Published var busy = false
     @Published var outcome: Outcome?
     @Published var unconfirmedMessage: String?
+    /// Request id kept on the recovery card until the player confirms a terminal result.
+    @Published var recoveryRequestID: String?
     /// True when the event-state read returned no event (page-ready empty phase).
     @Published var eventMissing = false
     private var loadSeq = 0
@@ -31,6 +34,7 @@ import SwiftUI
         self.eventID = eventID; self.access = access; self.defaults = defaults
         for f in OfficialOrganizerRules.pauseFields { pause[f] = OfficialOrganizerPauseEntry() }
         intent = loadIntent()
+        recoveryRequestID = intent?.requestId
     }
     var availability: [OfficialOrganizerAction: OfficialOrganizerAvailability] { OfficialOrganizerRules.availability(state) }
     /// pages/activity/official-organizer/index projection. Unknown facts are an em dash; a server 0 stays "0".
@@ -39,7 +43,7 @@ import SwiftUI
         switch phase {
         case .loading: load = .loading
         case .error: load = .failed
-        case .denied: load = .denied
+        case .denied, .signedOut: load = .denied
         case .ready: load = .allowed(check, eventMissing ? nil : state)
         }
         return OfficialOrganizerConsoleSnapshot.resolve(enabled: true, load: load)
@@ -60,6 +64,10 @@ import SwiftUI
     func load() async {
         loadSeq += 1; let seq = loadSeq
         let hadSnapshot = phase == .ready
+        if access.accountID == nil {
+            // k60-states #110: a signed-out player gets the sign-in state, not the organizer denial.
+            state = nil; phase = .signedOut; return
+        }
         if hadSnapshot { refreshing = true } else { phase = .loading }
         defer { if seq == loadSeq { refreshing = false } }
         do {
@@ -77,6 +85,9 @@ import SwiftUI
             state = s ?? OfficialOrganizerEventState(status: nil, control: nil)
             phase = .ready
         } catch is CancellationError {
+        } catch OfficialOrganizerFailure.unauthorized {
+            guard seq == loadSeq else { return }
+            state = nil; phase = .signedOut
         } catch {
             guard seq == loadSeq else { return }
             if !hadSnapshot { phase = .error }
@@ -103,12 +114,21 @@ import SwiftUI
         guard canStart(action), validate(action) else { return }
         outcome = nil; unconfirmedMessage = nil
         let fields = OfficialOrganizerRules.payload(action, pause: pause, resumeReason: resumeReason)
-        saveIntent(Intent(requestId: OfficialOrganizerCommand.newRequestID(), action: action.rawValue, fields: fields))
+        let requestID = OfficialOrganizerCommand.newRequestID()
+        recoveryRequestID = requestID
+        saveIntent(Intent(requestId: requestID, action: action.rawValue, fields: fields))
         await send(.submit)
+    }
+    /// Terminal card (`APPLIED` / `REJECTED` / `CANCELLED`, and a read-back that still disagrees).
+    /// An unknown request stays; only the result card goes away.
+    func acknowledgeRecovery() {
+        outcome = nil
+        if intent == nil { recoveryRequestID = nil }
     }
     func send(_ mode: OfficialOrganizerCommandMode) async {
         guard let intent, let action = OfficialOrganizerAction(rawValue: intent.action), !busy else { return }
         busy = true; defer { busy = false }
+        recoveryRequestID = intent.requestId
         let command = OfficialOrganizerCommand(eventID: eventID, action: action, requestId: intent.requestId, fields: intent.fields)
         let receipt = try? await access.command(command, mode: mode)
         guard let receipt else {
@@ -142,6 +162,7 @@ struct OfficialOrganizerConsoleView: View {
     @State private var confirming: OfficialOrganizerAction?
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     @Environment(\.dismiss) private var dismissConsole
+    @Environment(\.rootSignIn) private var rootSignIn
     /// MP `cy-field maxlength="200" show-count` on every organizer text field (R7-PC-C7-1).
     private static let fieldLimit = 200
 
@@ -153,30 +174,45 @@ struct OfficialOrganizerConsoleView: View {
         Group {
             switch model.phase {
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text(c.t("正在读取主办权限…", "Checking organizer access…")))
+                // MP cy-state-shell kind="loading" title="正在确认主办身份": say what is loading.
+                CYSkeleton(variant: .detail, label: "activityR3.official.organizer.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("official.organizer.loading")
+            case .signedOut:
+                ContentUnavailableView {
+                    Label { Text("activityR3.official.organizer.signedOutTitle") } icon: { Image(systemName: "person.crop.circle") }
+                } description: {
+                    Text("activityR3.official.organizer.signedOutDetail")
+                } actions: { CYStateActions {
+                    if rootSignIn.isAvailable {
+                        Button { rootSignIn() } label: { Text("action.goSignIn") }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("official.organizer.signIn")
+                    }
+                    Button { Task { await model.load() } } label: { Text("action.retry") }
+                        .buttonStyle(.bordered)
+                } }
+                    .accessibilityIdentifier("official.organizer.signedOut")
             case .denied(let reason):
                 // R7-PC-C7-2 (MP official-organizer/index.wxml:26 primary="返回").
                 ContentUnavailableView {
-                    Label { Text(verbatim: c.t("无权管理这场活动", "You can't manage this event")) } icon: { Image(systemName: "lock") }
+                    Label { Text("activityR3.official.organizer.deniedTitle") } icon: { Image(systemName: "lock") }
                 } description: {
-                    Text(verbatim: reason.map(c.tr) ?? c.t("当前账号不是这场活动的主办方", "This account is not a host of this event"))
-                } actions: {
+                    if let reason { Text(verbatim: c.tr(reason)) } else { Text("activityR3.official.organizer.deniedDefault") }
+                } actions: { CYStateActions {
                     Button { dismissConsole() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
-                }
+                } }
                     .accessibilityIdentifier("official.organizer.denied")
             case .error:
                 ContentUnavailableView {
-                    Label { Text(verbatim: c.t("没有读到主办状态", "Couldn't load organizer status")) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text("activityR3.official.organizer.errorTitle") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
-                    Text(verbatim: c.t("检查网络后再试一次", "Check your connection and try again."))
-                } actions: {
-                    Button { Task { await model.load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
+                    Text("activityR3.official.organizer.errorDetail")
+                } actions: { CYStateActions {
+                    Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
-                }
+                } }
                     .accessibilityIdentifier("official.organizer.error")
             case .ready: content
             }
@@ -196,10 +232,13 @@ struct OfficialOrganizerConsoleView: View {
         } message: { action in
             Text(verbatim: ([confirmMessage(action)] + confirmConsequences(for: action).map(\.text)).joined(separator: "\n"))
         }
+        .modifier(OfficialOrganizerOutcomeHaptics(outcome: model.outcome))
     }
 
     private var content: some View {
         List {
+            // MP order: the command-recovery card sits at the top of the page, above the head card.
+            if model.hasPendingIntent { recoverySection }
             // PC-C-7-3: say why controls are locked while the platform record is re-read (MP oo-sync line).
             if model.refreshing {
                 Label("official.organizer.refreshing", systemImage: "arrow.triangle.2.circlepath")
@@ -209,7 +248,6 @@ struct OfficialOrganizerConsoleView: View {
             headerSection
             snapshotSection
             if let o = model.outcome { outcomeSection(o) }
-            if model.hasPendingIntent { recoverySection }
             publishSection
             // PC-C-7-2: only the form that applies (MP wx:if view.paused): paused → resume, running → pause.
             if model.state?.control == .paused { resumeSection } else { pauseSection }
@@ -221,51 +259,68 @@ struct OfficialOrganizerConsoleView: View {
     private var headerSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: model.state?.title.isEmpty == false ? model.state!.title : c.t("未命名官方活动", "Untitled official event"))
-                    .font(.headline)
-                HStack(spacing: 8) {
-                    Text(LocalizedStringKey(OfficialPublishedPresentation.ownerStatusKey(model.state?.status)))
-                    Text(verbatim: "·")
-                    Text(verbatim: controlText)
-                }.font(.subheadline).foregroundStyle(.secondary)
+                // MP oo-head: title with the control badge on one row (stacked when it doesn't fit), then 生命周期.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        headerTitle
+                        Spacer(minLength: 8)
+                        controlBadge
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        headerTitle
+                        controlBadge
+                    }
+                }
+                (Text("activityR3.official.organizer.lifecycle")
+                    + Text(LocalizedStringKey(OfficialPublishedPresentation.ownerStatusKey(model.state?.status))))
+                    .font(.subheadline).foregroundStyle(.secondary)
                 // R7-PC-C7-2 (MP index.wxml:38-39): 暂停原因 while paused; 最近恢复说明 while running.
                 if model.state?.control == .paused {
                     if let r = model.state?.pausedReason, !r.isEmpty {
-                        Text(verbatim: c.t("暂停原因：", "Pause reason: ") + r).font(.footnote)
+                        Text(verbatim: appLocalized("activityR3.official.organizer.pausedReasonPrefix", locale: locale) + r).font(.footnote)
                     }
                 } else if let n = model.state?.resumeNote, !n.isEmpty {
-                    Text(verbatim: c.t("最近恢复说明：", "Latest resume note: ") + n).font(.footnote)
+                    Text(verbatim: appLocalized("activityR3.official.organizer.resumeNotePrefix", locale: locale) + n).font(.footnote)
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("official.organizer.header")
         }
     }
-    /// Page-model facts: blocker and risk counts, plus the empty / unknown notice.
-    private var snapshotSection: some View {
+    private var headerTitle: some View {
+        Text(verbatim: model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.untitled", locale: locale))
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    /// MP cy-badge: warning tone while paused, neutral otherwise.
+    private var controlBadge: some View {
+        Text(verbatim: controlText)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(model.state?.control == .paused ? CYColor.warningText : Color.secondary)
+            // An unread control state is drawn as "—"; VoiceOver says "Unknown" instead of "dash".
+            .accessibilityLabel(model.state?.control == nil ? Text("growth.unknownValue") : Text(verbatim: controlText))
+    }
+    /// Page-model empty / unknown notice. R3: the blocker/risk count line is gone (the MP lists them in 发布活动).
+    @ViewBuilder private var snapshotSection: some View {
         let snapshot = model.snapshot
-        return Section {
-            Text("official.organizer.counts \(snapshot.blockerCountText) \(snapshot.riskCountText)")
-                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                .accessibilityIdentifier("official.organizer.counts")
-            switch snapshot.state {
-            case .empty:
+        if snapshot.state == .empty {
+            Section {
                 Label("official.organizer.emptyNotice", systemImage: "tray")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(snapshot.accessibilityIdentifier ?? "")
-            case .unknown:
+            }
+        } else if snapshot.state == .unknown {
+            Section {
                 Label("official.organizer.unknownNotice", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(snapshot.accessibilityIdentifier ?? "")
-            default:
-                EmptyView()
             }
         }
     }
     private var controlText: String {
         switch model.state?.control {
-        case .normal: return c.t("正常运行", "Running normally")
-        case .paused: return c.t("已暂停", "Paused")
+        case .normal: return appLocalized("activityR3.official.organizer.control.normal", locale: locale)
+        case .paused: return appLocalized("activityR3.official.organizer.control.paused", locale: locale)
         case nil: return "—"
         }
     }
@@ -274,54 +329,81 @@ struct OfficialOrganizerConsoleView: View {
         Section {
             switch outcome {
             case .applied(let a):
-                Label(appliedText(a), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label(appliedText(a), systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
             case .notConfirmed(let a):
-                Label(c.t("平台已受理「\(actionName(a))」，但回读状态还没更新，请下拉刷新确认。",
-                          "The platform accepted “\(actionName(a))”, but the refreshed state doesn't show it yet. Pull to refresh."),
-                      systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Label(String(format: appLocalized("activityR3.official.organizer.result.notConfirmed %@", locale: locale), actionName(a)),
+                      systemImage: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
             case .rejected(let message):
-                Label(message.isEmpty ? c.t("平台拒绝了这次操作", "The platform rejected this action") : c.tr(message),
-                      systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                Label(message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message),
+                      systemImage: "xmark.octagon.fill").foregroundStyle(CYColor.dangerText)
             case .cancelled:
-                Label(c.t("原请求已取消", "The original request was cancelled"), systemImage: "minus.circle")
+                Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
             }
-            Button(c.t("知道了", "Dismiss")) { model.outcome = nil }.frame(minHeight: 44)
+            if let id = model.recoveryRequestID { requestIDRow(id) }
+            Button(appLocalized("activityR3.official.organizer.recovery.acknowledge", locale: locale)) { model.acknowledgeRecovery() }.frame(minHeight: 44)
+                .accessibilityIdentifier("official.organizer.recovery.acknowledge")
         }
         .accessibilityIdentifier("official.organizer.result")
     }
 
     private var recoverySection: some View {
         Section {
-            Text(c.t("原请求的结果还没确认。你填写的内容已保留，请先查询结果，不要重复提交。",
-                     "The result of your earlier request isn't confirmed. Your input is kept; check the result first instead of submitting again."))
+            Text(appLocalized("activityR3.official.organizer.recovery.intro", locale: locale))
                 .font(.subheadline)
+            if let id = model.intent?.requestId ?? model.recoveryRequestID { requestIDRow(id) }
             if model.unconfirmedMessage != nil {
-                Text(c.t("暂时无法确认，请稍后再查询", "Can't confirm right now. Check again shortly.")).font(.subheadline).foregroundStyle(.secondary)
+                Text(appLocalized("activityR3.official.organizer.recovery.unconfirmed", locale: locale)).font(.subheadline).foregroundStyle(.secondary)
             }
-            Button(c.t("查询结果", "Check result")) { Task { await model.send(.query) } }.frame(minHeight: 44)
-            Button(c.t("按原请求重试", "Retry the original request")) { Task { await model.send(.submit) } }.frame(minHeight: 44)
-            Button(c.t("取消原请求", "Cancel the original request"), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
-        } header: { Text(c.t("待确认的操作", "Unconfirmed action")) }
+            Button(appLocalized("activityR3.official.organizer.recovery.query", locale: locale)) { Task { await model.send(.query) } }.frame(minHeight: 44)
+            Button(appLocalized("activityR3.official.organizer.recovery.retry", locale: locale)) { Task { await model.send(.submit) } }.frame(minHeight: 44)
+            Button(appLocalized("activityR3.official.organizer.recovery.cancel", locale: locale), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
+            Text(appLocalized("activityR3.official.organizer.recovery.cancelNote", locale: locale))
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } header: { Text(appLocalized("activityR3.official.organizer.recovery.header", locale: locale)) }
         .disabled(model.busy)
         .accessibilityIdentifier("official.organizer.recovery")
     }
 
+    /// The kept request id, and a local-only copy. Shown for an unknown request and a terminal result.
+    @ViewBuilder private func requestIDRow(_ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: id)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+                .accessibilityIdentifier("official.organizer.recovery.request")
+            Button {
+                UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
+                                              options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+            } label: {
+                Text(verbatim: appLocalized("activityR3.official.organizer.recovery.copy", locale: locale)).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .accessibilityIdentifier("official.organizer.recovery.copy")
+        }
+    }
+
     private var publishSection: some View {
         Section {
+            // MP oo-card: intro, then the check result (passed, or 未通过 + blockers), then 风险 lines.
+            Text("activityR3.official.organizer.publishIntro").font(.subheadline).foregroundStyle(.secondary)
             if !model.check.known {
-                Label(c.t("发布检查没读到，请下拉刷新", "Publish check wasn't loaded. Pull to refresh."), systemImage: "questionmark.circle")
+                Label("activityR3.official.organizer.checkUnknown", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
+            } else if model.check.pass {
+                Label(appLocalized("activityR3.official.organizer.checkPassed", locale: locale), systemImage: "checkmark.seal").foregroundStyle(CYColor.successText)
+            } else {
+                Text("activityR3.official.organizer.checkFailed").font(.subheadline)
             }
             ForEach(Array(model.check.blockers.enumerated()), id: \.offset) { _, text in
-                Label(text, systemImage: "xmark.circle").foregroundStyle(.red)
+                Label(text, systemImage: "xmark.circle").foregroundStyle(CYColor.dangerText)
             }
             ForEach(Array(model.check.risks.enumerated()), id: \.offset) { _, text in
-                Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label { Text("activityR3.official.organizer.risk \(text)") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    .foregroundStyle(CYColor.warningText)
             }
-            if model.check.pass { Label(c.t("发布检查已通过", "Publish check passed"), systemImage: "checkmark.seal").foregroundStyle(.green) }
             hintText(.schedule)
             actionButton(.schedule)
-        } header: { Text(c.t("发布活动", "Publish event")) }
+        } header: { Text(appLocalized("activityR3.official.organizer.action.schedule", locale: locale)) }
     }
 
     private var pauseSection: some View {
@@ -330,20 +412,25 @@ struct OfficialOrganizerConsoleView: View {
             formErrorText(.pause)
             hintText(.pause)
             actionButton(.pause)
-        } header: { Text(c.t("暂停活动", "Pause event")) }
+        } header: { Text("activityR3.official.organizer.pauseResumeHeader") }
     }
     private var resumeSection: some View {
         Section {
-            TextField(c.t("风险处理说明（必填）", "How the risk was handled (required)"),
+            // MP official-organizer/index.wxml:71 cy-field label 风险处理说明 (required) above the textarea.
+            HStack(spacing: 2) {
+                Text("activityR3.official.organizer.resume.label").font(.subheadline.weight(.semibold))
+                Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
+            }.accessibilityHidden(true)
+            TextField(appLocalized("activityR3.official.organizer.resume.placeholder", locale: locale),
                       text: Binding(get: { model.resumeReason }, set: { model.resumeReason = String($0.prefix(Self.fieldLimit)) }), axis: .vertical)
                 .lineLimit(2...5).disabled(model.controlsLocked)
-                .accessibilityLabel(c.t("风险处理说明", "Risk handling note"))
+                .accessibilityLabel(appLocalized("activityR3.official.organizer.resume.label", locale: locale))
                 .accessibilityIdentifier("official.organizer.resume.reason")
             counter(model.resumeReason)
             formErrorText(.resume)
             hintText(.resume)
             actionButton(.resume)
-        } header: { Text(c.t("恢复活动", "Resume event")) }
+        } header: { Text("activityR3.official.organizer.pauseResumeHeader") }
     }
 
     private func pauseField(_ field: String) -> some View {
@@ -353,7 +440,7 @@ struct OfficialOrganizerConsoleView: View {
             // R7-PC-C7-1 (MP index.wxml:71 `oo-chips`, one tap picks a preset, a second clears it): the Apple control is a
             // menu Picker whose "—" row clears the preset.
             Picker(selection: Binding(get: { binding.wrappedValue.preset }, set: { binding.wrappedValue.preset = $0 })) {
-                Text(verbatim: "—").tag("")
+                Text(verbatim: appLocalized("activityR3.official.organizer.preset.none", locale: locale)).tag("")
                 ForEach(Array(presets.enumerated()), id: \.offset) { i, zh in
                     Text(verbatim: presetLabel(field, i, zh)).tag(zh)
                 }
@@ -361,7 +448,7 @@ struct OfficialOrganizerConsoleView: View {
                 Text(verbatim: fieldLabel(field))
             }
             .pickerStyle(.menu)
-            TextField(c.t("补充说明（没有合适选项时必填）", "Add details (required if no preset fits)"),
+            TextField(appLocalized("activityR3.official.organizer.pause.extraPlaceholder", locale: locale),
                       text: Binding(get: { binding.wrappedValue.extra }, set: { binding.wrappedValue.extra = String($0.prefix(Self.fieldLimit)) }),
                       axis: .vertical)
                 .lineLimit(1...4)
@@ -396,32 +483,38 @@ struct OfficialOrganizerConsoleView: View {
     }
     @ViewBuilder private func formErrorText(_ action: OfficialOrganizerAction) -> some View {
         if let (a, e) = model.formError, a == action {
-            Text(formErrorCopy(e)).font(.footnote).foregroundStyle(.red)
-                .accessibilityIdentifier("official.organizer.formError")
+            // MP cy-inline-error title="还不能提交" + the rule that failed.
+            VStack(alignment: .leading, spacing: 2) {
+                Text("activityR3.official.organizer.formErrorTitle").font(.footnote.weight(.semibold))
+                Text(formErrorCopy(e)).font(.footnote)
+            }
+            .foregroundStyle(CYColor.dangerText)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("official.organizer.formError")
         }
     }
 
     // MARK: copy
     private func actionName(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("发布活动", "Publish event")
-        case .pause: return c.t("暂停活动", "Pause event")
-        case .resume: return c.t("恢复活动", "Resume event")
+        case .schedule: return appLocalized("activityR3.official.organizer.action.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.action.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.action.resume", locale: locale)
         }
     }
     private func appliedText(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("活动已发布", "Event published")
-        case .pause: return c.t("活动已暂停", "Event paused")
-        case .resume: return c.t("活动已恢复", "Event resumed")
+        case .schedule: return appLocalized("activityR3.official.organizer.applied.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.applied.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.applied.resume", locale: locale)
         }
     }
     private func confirmTitle(for action: OfficialOrganizerAction) -> String {
-        let name = model.state?.title.isEmpty == false ? model.state!.title : c.t("这场活动", "this event")
+        let name = model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.thisEvent", locale: locale)
         switch action {
-        case .schedule: return c.t("发布「\(name)」?", "Publish “\(name)”?")
-        case .pause: return c.t("暂停「\(name)」?", "Pause “\(name)”?")
-        case .resume: return c.t("恢复「\(name)」?", "Resume “\(name)”?")
+        case .schedule: return String(format: appLocalized("activityR3.official.organizer.confirm.schedule %@", locale: locale), name)
+        case .pause: return String(format: appLocalized("activityR3.official.organizer.confirm.pause %@", locale: locale), name)
+        case .resume: return String(format: appLocalized("activityR3.official.organizer.confirm.resume %@", locale: locale), name)
         }
     }
     private func confirmConsequences(for action: OfficialOrganizerAction) -> [CYConfirmConsequence] {
@@ -448,40 +541,37 @@ struct OfficialOrganizerConsoleView: View {
     private func confirmButton(_ a: OfficialOrganizerAction) -> String { actionName(a) }
     private func confirmMessage(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("通过发布检查后对报名可见，按设定的报名与开始时间自动推进。此操作不可撤销，发布后无法退回草稿。",
-                                   "After the publish check it becomes visible for registration and advances automatically on its set times. This can't be undone: it can't go back to draft.")
-        case .pause: return c.t("暂停期间不能报名，到达证据不计入；填写的通知策略不会自动群发，需要另行通知。原定结束时间不变。",
-                                "While paused, registration and arrival evidence are blocked. The notification plan is not sent automatically; notify players yourself. The end time doesn't change.")
-        case .resume: return c.t("平台会先重新做发布检查，不通过会拒绝恢复并给出原因。如果活动已过结束时间，会转入待结算。",
-                                 "The platform re-runs the publish check first and refuses to resume with a reason if it fails. If the end time has passed, the event moves to settlement.")
+        case .schedule: return appLocalized("activityR3.official.organizer.confirmMessage.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.confirmMessage.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.confirmMessage.resume", locale: locale)
         }
     }
     private func hintCopy(_ h: OfficialOrganizerHint) -> String {
         switch h {
-        case .stateUnknown: return c.t("活动状态没读到，刷新后再操作", "The event status wasn't loaded. Refresh, then try again.")
-        case .alreadyPublished: return c.t("活动已发布，只有草稿需要发布", "Already published; only drafts need publishing.")
-        case .alreadyPaused: return c.t("活动已暂停", "The event is already paused.")
-        case .notPaused: return c.t("活动未暂停", "The event isn't paused.")
-        case .publishFirst: return c.t("活动发布后才能暂停", "Publish the event before pausing it.")
-        case .ended: return c.t("活动已进入结算或已结束，不能再调整", "The event is settling or ended and can't be changed.")
-        case .controlUnknown: return c.t("控制状态待确认，已停用暂停/恢复", "Control state isn't confirmed; pause/resume are off.")
+        case .stateUnknown: return appLocalized("activityR3.official.organizer.hint.stateUnknown", locale: locale)
+        case .alreadyPublished: return appLocalized("activityR3.official.organizer.hint.alreadyPublished", locale: locale)
+        case .alreadyPaused: return appLocalized("activityR3.official.organizer.hint.alreadyPaused", locale: locale)
+        case .notPaused: return appLocalized("activityR3.official.organizer.hint.notPaused", locale: locale)
+        case .publishFirst: return appLocalized("activityR3.official.organizer.hint.publishFirst", locale: locale)
+        case .ended: return appLocalized("activityR3.official.organizer.hint.ended", locale: locale)
+        case .controlUnknown: return appLocalized("activityR3.official.organizer.hint.controlUnknown", locale: locale)
         }
     }
     private func formErrorCopy(_ e: OfficialOrganizerFormError) -> String {
         switch e {
-        case .pauseIncomplete: return c.t("暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", "Choose an option or write a few words for the reason, scope, alternative plan and notification plan.")
-        case .pauseTooLong: return c.t("每项最多 \(OfficialOrganizerRules.planLimit) 字", "Each item can be at most \(OfficialOrganizerRules.planLimit) characters.")
-        case .resumeMissing: return c.t("恢复必须填写风险处理说明", "Describe how the risk was handled before resuming.")
-        case .resumeTooLong: return c.t("风险处理说明最多 \(OfficialOrganizerRules.reasonLimit) 字", "The note can be at most \(OfficialOrganizerRules.reasonLimit) characters.")
-        case .unknownAction: return c.t("未知操作", "Unknown action")
+        case .pauseIncomplete: return appLocalized("activityR3.official.organizer.form.pauseIncomplete", locale: locale)
+        case .pauseTooLong: return String(format: appLocalized("activityR3.official.organizer.form.pauseTooLong %lld", locale: locale), OfficialOrganizerRules.planLimit)
+        case .resumeMissing: return appLocalized("activityR3.official.organizer.form.resumeMissing", locale: locale)
+        case .resumeTooLong: return String(format: appLocalized("activityR3.official.organizer.form.resumeTooLong %lld", locale: locale), OfficialOrganizerRules.reasonLimit)
+        case .unknownAction: return appLocalized("activityR3.official.organizer.form.unknownAction", locale: locale)
         }
     }
     private func fieldLabel(_ f: String) -> String {
         switch f {
-        case "reason": return c.t("暂停原因", "Pause reason")
-        case "impactScope": return c.t("影响范围", "Impact scope")
-        case "alternativePlan": return c.t("替代方案", "Alternative plan")
-        default: return c.t("通知策略", "Notification plan")
+        case "reason": return appLocalized("activityR3.official.organizer.field.reason", locale: locale)
+        case "impactScope": return appLocalized("activityR3.official.organizer.field.impactScope", locale: locale)
+        case "alternativePlan": return appLocalized("activityR3.official.organizer.field.alternativePlan", locale: locale)
+        default: return appLocalized("activityR3.official.organizer.field.notificationPlan", locale: locale)
         }
     }
     private func presetLabel(_ field: String, _ index: Int, _ zh: String) -> String {
@@ -501,11 +591,28 @@ struct OfficialOrganizerConsoleView: View {
 struct OfficialOrganizerEntryRow: View {
     let eventID: Int
     let access: (any OfficialOrganizerAccess)?
+    /// MP official-detail: the entry is its own 主办控制台 section with an explanation and an 打开主办控制台 action.
+    var detailSection = false
     @State private var allowed = false
     @Environment(\.locale) private var locale
     var body: some View {
         Group {
-            if allowed, let access {
+            if allowed, let access, detailSection {
+                Section {
+                    Text("activityR3.official.detail.organizerEntry.copy")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    NavigationLink {
+                        OfficialOrganizerConsoleView(eventID: eventID, access: access)
+                    } label: {
+                        Label("activityR3.official.detail.organizerEntry.open", systemImage: "slider.horizontal.3")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("official.organizer.entry.\(eventID)")
+                } header: {
+                    Text("official.organizer.title")
+                }
+            } else if allowed, let access {
                 NavigationLink {
                     OfficialOrganizerConsoleView(eventID: eventID, access: access)
                 } label: {
@@ -540,6 +647,8 @@ struct OfficialOrganizerEntryRow: View {
                     if let onOpenRoam {
                         onOpenRoam(event.id, nil)
                     } else if rootTabSwitch.isAvailable {
+                        // ROAM-r11-1: carry the event into the live roam (MP goRoam `?eventId=&missionCode=`).
+                        RoamOfficialEventHandoff.shared.hand(eventID: event.id, missionCode: nil)
                         rootTabSwitch(.roam)
                     }
                 } label: {
@@ -578,6 +687,8 @@ struct OfficialOrganizerEntryRow: View {
                 if let onOpenRoam {
                     onOpenRoam(event.id, code)
                 } else if rootTabSwitch.isAvailable {
+                    // ROAM-r11-1: carry the event and mission into the live roam (MP goRoam).
+                    RoamOfficialEventHandoff.shared.hand(eventID: event.id, missionCode: code)
                     rootTabSwitch(.roam)
                 }
             } label: {
@@ -605,4 +716,25 @@ private struct OfficialOrganizerActionButtonStyle: ViewModifier {
 
 extension OfficialOrganizerAction: @retroactive Identifiable {
     public var id: String { rawValue }
+}
+
+/// Next round item 2: publish / pause / resume receipts were silent. `.success` when the server applies the
+/// command, `.warning` when it refuses it; cancelled and unknown stay silent (typed static conditions).
+struct OfficialOrganizerOutcomeHaptics: ViewModifier {
+    enum Kind: Equatable { case silent, applied, refused }
+    let outcome: OfficialOrganizerConsoleModel.Outcome?
+    private var kind: Kind {
+        switch outcome {
+        case .applied?, .notConfirmed?: return .applied
+        case .rejected?: return .refused
+        default: return .silent
+        }
+    }
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: kind, where: Self.applied)
+            .cyHaptic(.warning, trigger: kind, where: Self.refused)
+    }
+    private static func applied(_ old: Kind, _ new: Kind) -> Bool { old != new && new == .applied }
+    private static func refused(_ old: Kind, _ new: Kind) -> Bool { old != new && new == .refused }
 }

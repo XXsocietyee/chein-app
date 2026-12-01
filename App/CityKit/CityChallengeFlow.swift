@@ -154,7 +154,7 @@ struct CityChallengeSheet: View {
                 }
                 // When the last check passes the button fills in place (surface-3 → cta) and the reason fades.
                 .cyAnimation(CYMotion.standard, value: canStart)
-                .cyHaptic(.selection, trigger: canStart) { _, new in new }
+                .cyHaptic(.selection, trigger: canStart, where: CYHapticTransition.isOn)
                 Text(verbatim: copy("没掷够，挑战费的 30% 给守方，其余销毁。", "If you miss, 30% of the fee goes to the holder and the rest is burned."))
                     .cyText(.caption).foregroundStyle(palette.textTertiary).frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
@@ -192,11 +192,12 @@ struct CityShieldSheet: View {
     @State private var phase: CYResultPhase = .idle
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let copy = CityCopy(locale: locale)
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            CitySheetTitle(title: copy("给 ", "Shield ") + copy.title(place) + copy(" 开护盾", ""), onClose: onClose)
+            CitySheetTitle(title: copy("给 \(copy.title(place)) 开护盾", "Shield \(copy.title(place))"), onClose: onClose)
             if let until {
                 CityBanner(text: copy("护盾已开，保护到 ", "Shield on, protected until ") + copy.clock(until), symbol: "shield.fill", tone: .ok)
             } else {
@@ -214,12 +215,12 @@ struct CityShieldSheet: View {
                 Task {
                     phase = .loading
                     if let result = await store.shield(place) {
-                        withAnimation(CYMotion.standard) { until = result }
+                        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { until = result }
                         phase = .done
                         try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                         onClose()
                     } else {
-                        withAnimation(CYMotion.release) { phase = .idle }
+                        withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { phase = .idle }
                     }
                 }
             }
@@ -242,6 +243,7 @@ struct CityUpgradeSheet: View {
     @StateObject private var sampler = CityPresenceSampler()
     @State private var phase: CYResultPhase = .idle
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let copy = CityCopy(locale: locale)
@@ -274,7 +276,7 @@ struct CityUpgradeSheet: View {
                                 try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                                 onMoment(.upgraded(store.place(id: place.id) ?? place, fromLevel: from))
                             } else {
-                                withAnimation(CYMotion.release) { phase = .idle }
+                                withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { phase = .idle }
                             }
                         }
                     }
@@ -354,8 +356,7 @@ struct CityClaimedMoment: View {
         let copy = CityCopy(locale: locale)
         CityMomentView(
             headline: copy("圈下了", "Claimed"),
-            line: copy("\(copy.title(place))现在是你的。每个到访的人都会给你留下 \(place.rentPerVisit ?? 0) 积分。",
-                       "\(copy.title(place)) is yours. Every visitor leaves you \(place.rentPerVisit ?? 0) points."),
+            line: copy("\(copy.title(place))现在是你的。每个到访的人都会给你留下 \(place.rentPerVisit ?? 0) 积分。", "\(copy.title(place)) is yours. Every visitor leaves you \(place.rentPerVisit ?? 0) points."),
             chips: [copy("−\(price) 积分", "−\(price) pts"), copy("保护到 ", "Protected to ") + copy.clock(Date().addingTimeInterval(TimeInterval(protectionHours * 3600)))],
             primary: copy("去看看我的地盘", "See my places"), secondary: copy("好", "Done"),
             onPrimary: onMine, onSecondary: onDone,
@@ -390,7 +391,7 @@ struct CityClaimedMoment: View {
                 landed = true
             }
         }
-        .sensoryFeedback(.success, trigger: landed) { _, new in new }
+        .sensoryFeedback(.success, trigger: landed, condition: CYHapticTransition.isOn)
     }
 
     /// The one moving lead: the claim photo, from the thumbnail's frame to the deed's photo slot.
@@ -574,8 +575,7 @@ struct CityUpgradedMoment: View {
     var body: some View {
         let copy = CityCopy(locale: locale)
         CityMomentView(headline: copy("升到 ", "Now ") + copy.level(place.level),
-                       line: copy("每次到访的租金从 \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(fromLevel))) 提到 \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(place.level)))。",
-                                  "Rent per visit goes from \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(fromLevel))) to \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(place.level)))."),
+                       line: copy("每次到访的租金从 \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(fromLevel))) 提到 \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(place.level)))。", "Rent per visit goes from \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(fromLevel))) to \(CityMonopolyFormat.multiplier(CityMonopolyRules.levelMultiplier(place.level)))."),
                        primary: copy("好", "Done"), onPrimary: onDone) { beat in
             CityDeedCard(place: place, size: .full).padding(.horizontal, CYSpacing.lg).opacity(beat >= .stage ? 1 : 0)
         }

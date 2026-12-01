@@ -3,27 +3,52 @@ import MapKit
 
 /// S12/S14 finish summary (Fitness workout summary) with the run ranking.
 /// Same reads as the medal screen it replaces: the run snapshot, the reward medals, the server
-/// result word (U08-01, passed in as `titleKey`) and the existing ending/leaderboard read, which
-/// is only sent when the player taps "结局与同行者榜", as before.
+/// result word (U08-01, passed in as `titleKey`) and the existing ending/leaderboard read.
+/// fix-1128b #16 (P30): the ranking is a preview read once when the screen opens, with the player's row pinned; a
+/// failed read is a quiet retry row (MP board `error`), never an error page.
 @MainActor struct CityOrientationFinishSummaryView: View {
     @Bindable var model: PlayExperienceCoordinator
     let titleKey: String
     let subtitle: String
     let medals: [CYMedalItem]
     let shareText: String
+    /// mp-nav r3: MP settle `onShareAppMessage` fallback path `/pages/topic/index/index?id=` (no referral issued here).
+    /// Nil shares the text alone.
+    var shareURL: URL? = nil
     let walkedMeters: Double
     var reportDestination: AnyView? = nil
+    /// mp-journey r3: MP finsheet 本局成绩 (`finish-journal-entry`, chapter finish of a mode 1 run with an orient session),
+    /// right before 本局战报. Nil hides the row.
+    var scoreDestination: AnyView? = nil
+    /// MP `fje-v`: 暂列第 N 名 / 第 N 名 on the 本局成绩 row; nil shows the row without a value.
+    var scoreRank: CityOrientationScoreRank? = nil
+    /// The MP badge collection for the first medal earned here (P8: "see the collection"); nil hides the link.
+    var collectionDestination: AnyView? = nil
+    /// MP index.wxml:1492-1496 本局结局: the player game module's story ending (title + summary); nil hides it.
+    var gameEnding: PlayFinishGameEnding? = nil
+    /// MP index.wxml:1498-1505 他们怎么看你: the cast ending section (cast routes only); nil hides it.
+    var castEnding: AnyView? = nil
+    /// MP index.wxml:1614-1620 回看旅程手记 (the 旅程手记 rows); nil hides the row.
+    var journalRows: [PlayJournalRow]? = nil
+    var journalAttributes: [PlayRouteAttribute] = []
     let onClose: () -> Void
     @State private var loadingBoard = false
     /// P-059: the route draws itself on the thumbnail and the metrics roll up from zero once, on appear.
     @State private var draw = NativeR2DrawOn()
     @State private var revealed = false
+    /// OWNER RULE 3 (celebration, run finished): one confetti burst while the record reveals; never under Reduce Motion
+    /// (the reveal is instant there) and `CYBurst` itself draws nothing in Low Power (`CYLightBudget`).
+    @State private var burst = false
+    /// design-r2-play P16: when the finish screen opened, for the record's "date · place" line.
+    @State private var finishedAt = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
     private struct Metric: Identifiable {
         let id: String
         let value: String
+        /// mp-journey-b r3: MP `fst__sub` under 解谜分 (个人最佳 N); nil shows nothing.
+        var personalBest: Int? = nil
     }
 
     private var route: PlayRouteMapPresentation? {
@@ -32,71 +57,182 @@ import MapKit
     }
 
     /// Only values the run can read. A missing value drops its cell instead of showing a guess.
+    /// mp-journey r3: MP finsheet grid order (mode 1) — 点亮站点 (done count, > 0), 用时, 距离, 解谜分. The rank and
+    /// score stay in the ranking section below, as in MP.
     private var metrics: [Metric] {
         var items: [Metric] = []
+        if let snapshot = model.snapshot {
+            let done = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+            if done > 0 { items.append(.init(id: "playx.finish.lit", value: String(done))) }
+        }
         let seconds = model.clock.elapsedSeconds
         if seconds > 0 { items.append(.init(id: "medalScreen.stat.time", value: PlayRunElapsedText.format(seconds))) }
-        if let snapshot = model.snapshot, !snapshot.visibleNodes.isEmpty {
-            let done = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
-            items.append(.init(id: "medalScreen.stat.nodes", value: "\(done)/\(snapshot.visibleNodes.count)"))
-        }
-        if walkedMeters > 0 { items.append(.init(id: "nativeR2.city.metric.distance", value: CityOrientationFormat.distance(walkedMeters))) }
-        if let me = model.leaderboard?.me {
-            if let rank = me.rank { items.append(.init(id: "nativeR2.city.finish.rank", value: String(rank))) }
-            items.append(.init(id: "nativeR2.city.finish.score", value: String(me.score)))
+        if walkedMeters > 0 { items.append(.init(id: "nativeR2.city.metric.distance", value: CityOrientationFormat.distance(walkedMeters, locale: locale))) }
+        if let snapshot = model.snapshot {
+            let puzzle = PlayPuzzleSummary(snapshot: snapshot)
+            if puzzle.count > 0 {
+                let best = PlayPuzzleSummary.personalBest(result: snapshot.result, receipt: model.reward)
+                items.append(.init(id: "playx.finish.puzzleScore", value: String(puzzle.score), personalBest: best))
+            }
         }
         return items
     }
 
+    /// P16 record title: the route's name (MP topicName); the server result word stays the nav title.
+    private var recordTitle: String? {
+        let name = model.snapshot?.result.topicName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? nil : name
+    }
+    /// MP index.wxml:26 `finishHeader` eyebrow: the date only (the topic is the title of a finished run).
+    private var dateAndPlace: String {
+        finishedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
+    }
+    /// MP index.wxml:28 `finsheet__result`: the result word under the title; nil when it is the title already.
+    private var resultWord: String? {
+        guard recordTitle != nil, !titleKey.isEmpty else { return nil }
+        let word = appLocalized(String.LocalizationValue(titleKey), locale: locale)
+        return word.isEmpty || word == recordTitle ? nil : word
+    }
+    /// 2 columns for 2 or 4 values, otherwise 3; one column at accessibility sizes (P12).
+    private func metricColumns(_ count: Int, accessibility: Bool) -> [GridItem] {
+        let n = accessibility ? 1 : (count == 2 || count == 4 ? 2 : min(3, max(1, count)))
+        return Array(repeating: GridItem(.flexible(), alignment: .leading), count: n)
+    }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private func metricAccessibilityValue(_ metric: Metric) -> Text {
+        guard let best = metric.personalBest else { return Text(verbatim: metric.value) }
+        return Text(verbatim: metric.value + ", ") + Text("playx.finish.puzzleBest \(best)")
+    }
+
+    private var doneCount: Int {
+        guard let snapshot = model.snapshot else { return 0 }
+        return snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+    }
+    private var totalCount: Int { model.snapshot?.visibleNodes.count ?? 0 }
+
     var body: some View {
         NavigationStack {
             List {
-                if !subtitle.isEmpty {
-                    Section { Text(verbatim: subtitle).foregroundStyle(.secondary) }
-                }
-                if !metrics.isEmpty {
-                    Section {
-                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                                  alignment: .leading, spacing: 12) {
-                            ForEach(metrics) { metric in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(LocalizedStringKey(metric.id)).font(.caption).foregroundStyle(.secondary)
-                                    Text(verbatim: revealed ? metric.value : Self.zeroed(metric.value))
-                                        .font(.title2.monospacedDigit())
-                                        .nativeR2RollingNumber(revealed ? 1 : 0)
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(LocalizedStringKey(metric.id)))
-                                .accessibilityValue(Text(verbatim: metric.value))
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        .accessibilityIdentifier("nativeR2.city.finish.metrics")
-                    }
-                }
+                // design-r2-play P16: a finished run is a named record. Route on the map first, then the title,
+                // "date · place", the stats grid; share + Done stay in the top bar.
                 if let route, !route.mappedStops.isEmpty {
                     Section {
                         routeThumbnail(route)
                         replayLink(route)
                     }
                 }
+                Section {
+                    // MP index.wxml:25-29 order: date eyebrow → title → result word.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("nativeR2.city.finish.datePlace")
+                        Text(verbatim: recordTitle ?? appLocalized(String.LocalizationValue(titleKey), locale: locale))
+                            .font(.title2.bold())
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        if let resultWord {
+                            Text(verbatim: resultWord).font(.headline).foregroundStyle(.tint)
+                                .accessibilityIdentifier("nativeR2.city.finish.result")
+                        }
+                        if !subtitle.isEmpty {
+                            Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                if !metrics.isEmpty {
+                    Section {
+                        LazyVGrid(columns: metricColumns(metrics.count, accessibility: typeSize.isAccessibilitySize),
+                                  alignment: .leading, spacing: 12) {
+                            ForEach(metrics) { metric in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(LocalizedStringKey(metric.id)).font(.caption).foregroundStyle(.secondary)
+                                    Text(verbatim: revealed ? metric.value : Self.zeroed(metric.value))
+                                        .font(.title2.bold().monospacedDigit())
+                                        .lineLimit(1).minimumScaleFactor(0.7)
+                                        .nativeR2RollingNumber(revealed ? 1 : 0)
+                                    if let best = metric.personalBest {
+                                        Text("playx.finish.puzzleBest \(best)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                    }
+                                }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text(LocalizedStringKey(metric.id)))
+                                .accessibilityValue(metricAccessibilityValue(metric))
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .accessibilityIdentifier("nativeR2.city.finish.metrics")
+                    }
+                }
+                if let gameEnding {
+                    Section("playx.finish.gameEnding") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let title = gameEnding.title { Text(verbatim: title).font(.headline) }
+                            if let summary = gameEnding.summary {
+                                Text(verbatim: summary).font(.body).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playx.finish.gameEnding")
+                    }
+                }
+                if let castEnding { castEnding }
+                // Motion r2 R8/R11/R12: mood hero + completion flame at the finish line (P7 moment, under the record).
+                MotionR2FinishHeroSection(walkedMeters: walkedMeters, elapsedSeconds: model.clock.elapsedSeconds,
+                                          doneCount: doneCount, total: totalCount)
                 if let route { CityOrientationLegsSection(route: route) }
                 if !medals.isEmpty {
+                    // Design pass roam (P8 rewards are objects you keep): each medal is a tile with its name and the
+                    // fact behind it, a share exit on the row, and one link to the whole collection below.
+                    // MP index.wxml:1511-1513: section 「成就」 opens with the stacked deck 「本次获得 · N 枚」.
                     Section("nativeR2.city.finish.medals") {
-                        ForEach(medals) { medal in
-                            Label {
-                                Text(verbatim: medal.name)
-                            } icon: {
-                                if let art = medal.mpDefault, !art.isSprite {
-                                    art.image.resizable().scaledToFit().frame(width: 28, height: 28)
-                                } else {
-                                    Image(systemName: medal.systemImage)
-                                }
+                        CYMedalDeck(items: medals)
+                            .padding(.vertical, 4)
+                            .accessibilityIdentifier("nativeR2.city.finish.medalDeck")
+                        ForEach(medals) { medal in medalRow(medal) }
+                        if let collectionDestination {
+                            NavigationLink { collectionDestination } label: {
+                                Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
                             }
+                            .accessibilityIdentifier("nativeR2.city.finish.collection")
                         }
                     }
                 }
                 rankingSection
+                // MP pages/play/index.wxml:1457-1474 城市探索: the cumulative-theme milestone rail; no read, no rail.
+                if let milestone = model.milestone { PlayMilestoneSection(milestone: milestone) }
+                branchPathSection
+                photosSection
+                if let journalRows, journalRows.contains(where: { $0.opensStory }), doneCount > 0 {
+                    // MP index.wxml:1614-1620, recap.js:8: shown once a stop is done.
+                    Section {
+                        NavigationLink {
+                            PlayJournalListView(rows: journalRows, attributes: journalAttributes)
+                        } label: {
+                            Label("playx.finish.replayJournal", systemImage: "book.pages")
+                        }
+                        .accessibilityIdentifier("playx.finish.replayJournal")
+                    }
+                }
+                if let scoreDestination {
+                    Section {
+                        NavigationLink { scoreDestination } label: {
+                            LabeledContent {
+                                if let scoreRank {
+                                    if scoreRank.provisional {
+                                        Text("playx.finish.rankProvisional \(scoreRank.rank)").monospacedDigit()
+                                    } else {
+                                        Text("playTools.boardRank \(scoreRank.rank)").monospacedDigit()
+                                    }
+                                }
+                            } label: {
+                                Label("playx.finish.sessionScore", systemImage: "list.number")
+                            }
+                        }
+                        .accessibilityIdentifier("playx.finish.sessionScore")
+                    }
+                }
                 if let reportDestination {
                     Section {
                         NavigationLink { reportDestination } label: {
@@ -106,10 +242,12 @@ import MapKit
                     }
                 }
             }
+            .task { await model.loadMilestone() }
             .navigationTitle(Text(LocalizedStringKey(titleKey)))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ShareLink(item: shareText) { Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up") }
+                ToolbarItem(placement: .primaryAction) {
+                    shareButton(text: shareText) { Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up") }
                         .accessibilityIdentifier("medalScreen.share")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -119,7 +257,113 @@ import MapKit
             }
         }
         .accessibilityIdentifier("medalScreen")
+        .motionR2EdgeGlowOnAppear()
+        .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: 1.4, style: .confetti, reach: 220) } }
+        // P30: the finish moment fires one success haptic when the record is revealed (also under Reduce Motion,
+        // where the reveal is instant).
+        .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
         .task { await reveal() }
+        .task { await loadBoardOnce() }
+    }
+
+    /// MP index.wxml:1552-1566 你走过的路: the branch decisions of this run (from → to, time); no record, no block.
+    @ViewBuilder private var branchPathSection: some View {
+        if let snapshot = model.snapshot {
+            let path = PlayBranchHistoryPresentation(snapshot: snapshot)
+            if path.state == .recorded {
+                Section("playx.finish.branchPath") {
+                    ForEach(path.rows) { row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                if let from = row.fromName {
+                                    Text(verbatim: from)
+                                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                                }
+                                Text(verbatim: row.toName ?? "—")
+                            }
+                            if let time = row.time { Text(verbatim: time).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .accessibilityIdentifier("playx.finish.branchPath")
+            }
+        }
+    }
+
+    /// MP index.wxml:1599-1605, recap.js:4-7 我的旅途照片: the done stops' photos (at most 12), each with a check.
+    @ViewBuilder private var photosSection: some View {
+        let photos = model.snapshot.map { Array(PlayRunKeepsakes.photos(in: $0).prefix(12)) } ?? []
+        if !photos.isEmpty {
+            Section("playx.finish.photos") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYSpacing.sm) {
+                        ForEach(photos) { photo in
+                            PlayStationArtwork(image: PlayStationImage(source: photo.url, tier: .station), title: photo.title ?? "",
+                                               aspectRatio: 1, cornerRadius: CYRadius.sm)
+                                .frame(width: 88, height: 88)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
+                                        .padding(4).accessibilityHidden(true)
+                                }
+                                .accessibilityElement()
+                                .accessibilityLabel(Text(verbatim: photo.title ?? ""))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("playx.finish.photos")
+            }
+        }
+    }
+
+    /// fix-1128b #16: one automatic ranking read per open; the retry row covers a failure.
+    private func loadBoardOnce() async {
+        guard model.leaderboard == nil, !loadingBoard else { return }
+        loadingBoard = true
+        await model.loadEndingAndLeaderboard()
+        loadingBoard = false
+    }
+
+    /// The topic link with the text as the message when it exists, else the text alone.
+    @ViewBuilder private func shareButton<Content: View>(text: String, @ViewBuilder label: () -> Content) -> some View {
+        if let shareURL {
+            ShareLink(item: shareURL, message: Text(verbatim: text), label: label)
+        } else {
+            ShareLink(item: text, label: label)
+        }
+    }
+
+    private func medalRow(_ medal: CYMedalItem) -> some View {
+        HStack(spacing: CYSpacing.md) {
+            Group {
+                if let art = medal.mpDefault, !art.isSprite {
+                    art.image.resizable().scaledToFit()
+                } else {
+                    Image(systemName: medal.systemImage)
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                        .symbolEffect(.bounce, value: revealed && !reduceMotion)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(.tint.opacity(0.12)))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: medal.name).font(.headline)
+                if let subtitle = medal.subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: CYSpacing.sm)
+            shareButton(text: medal.name + " · " + shareText) {
+                Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("nativeR2.city.finish.medal.share.\(medal.id)")
+        }
+        .padding(.vertical, 2)
     }
 
     /// Reduce Motion (or the motion flag off): final values and the whole route at once.
@@ -127,7 +371,10 @@ import MapKit
         guard !revealed else { return }
         guard NativeR2Flags.motion, !reduceMotion else { revealed = true; await draw.run(reduceMotion: true); return }
         withAnimation(.smooth(duration: 1.2)) { revealed = true }
+        burst = true
         await draw.run(reduceMotion: reduceMotion)
+        try? await Task.sleep(for: .seconds(1.6))
+        burst = false
     }
 
     /// The starting frame of a rolling value: every digit reads 0 ("00:12:40" → "00:00:00", "3/8" → "0/8" keeps the total).
@@ -147,7 +394,7 @@ import MapKit
                     CLLocationCoordinate2D(latitude: segment.end.latitude, longitude: segment.end.longitude),
                     index: route.segments.firstIndex(where: { $0.id == segment.id }) ?? 0,
                     count: route.segments.count, progress: draw.progress))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             ForEach(route.mappedStops) { stop in
                 if let point = stop.coordinate {
@@ -185,15 +432,22 @@ import MapKit
             }
             Section("playx.leaderboard") {
                 if board.entries.isEmpty {
-                    Text("nativeR2.city.finish.boardEmpty").foregroundStyle(.secondary)
+                    ContentUnavailableView("nativeR2.city.finish.boardEmpty", systemImage: "list.number")
                 }
                 ForEach(board.entries) { row in
                     rankRow(rank: row.rank, name: row.name, score: row.score, mine: row.id == board.me.id)
                 }
             }
+            .motionR2RankMoves(board.entries.map(\.id))
             .accessibilityIdentifier("nativeR2.city.finish.board")
         } else {
             Section {
+                if model.leaderboardUnavailable, !loadingBoard {
+                    Text("playx.leaderboard.unavailable")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("playx.leaderboard.unavailable")
+                }
                 Button {
                     loadingBoard = true
                     Task { await model.loadEndingAndLeaderboard(); loadingBoard = false }
@@ -212,7 +466,14 @@ import MapKit
 
     private func rankRow(rank: Int?, name: String?, score: Int, mine: Bool) -> some View {
         HStack {
-            Text(verbatim: rank.map(String.init) ?? "—").monospacedDigit().frame(width: 32, alignment: .leading)
+            Group {
+                if NativeR2Flags.motion2 {
+                    MotionR2RankText(rank: rank) // R14
+                } else {
+                    Text(verbatim: rank.map(String.init) ?? "—").monospacedDigit()
+                }
+            }
+            .frame(minWidth: 32, alignment: .leading)
             if mine, name == nil {
                 Text("playx.leaderboard.me")
             } else if let name, !name.isEmpty {
@@ -224,5 +485,57 @@ import MapKit
             Spacer()
             Text(verbatim: String(score)).monospacedDigit().foregroundStyle(.secondary)
         }
+    }
+}
+
+/// mp-journey r3: the 本局成绩 rank on the finish sheet (MP `sessStats.rank` / `provisional`).
+struct CityOrientationScoreRank: Equatable {
+    let rank: Int
+    let provisional: Bool
+}
+
+/// MP play-milestone.js + pages/play/index.wxml:1461-1473: 「你已完成第 N 个主题」, the next-tier line and a rail over
+/// 1 / 5 / 10 / 30 / 100 with past / current / future tiers.
+@MainActor struct PlayMilestoneSection: View {
+    let milestone: PlayMilestone
+    @Environment(\.locale) private var locale
+    var body: some View {
+        Section("playMilestone.section") {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                Text(verbatim: milestone.title).font(.body.weight(.medium))
+                Text(verbatim: milestone.nextText).font(.subheadline).foregroundStyle(.secondary)
+                ProgressView(value: Double(milestone.progress), total: 100)
+                    .tint(CYColor.brand)
+                    .accessibilityHidden(true)
+                HStack {
+                    ForEach(milestone.tiers, id: \.value) { tier in
+                        Text(verbatim: String(tier.value))
+                            .font(.caption.weight(tier.state == .current ? .bold : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(tier.state == .future ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+                        if tier.value != milestone.tiers.last?.value { Spacer(minLength: 0) }
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: appJoinedPair(milestone.title, milestone.nextText, locale: locale)))
+            .accessibilityIdentifier("playMilestone.rail")
+        }
+    }
+}
+
+/// MP pages/play/index.wxml:1492-1496 `gameModule.story.ending`: the 本局结局 title and summary.
+struct PlayFinishGameEnding: Equatable {
+    let title: String?
+    let summary: String?
+    init?(story: PlayWireValue?) {
+        guard let ending = story?["ending"].object else { return nil }
+        let title = ending["title"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let summary = (ending["summary"]?.text ?? ending["text"]?.text)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.title = title?.isEmpty == false ? title : nil
+        self.summary = summary?.isEmpty == false ? summary : nil
+        if self.title == nil && self.summary == nil { return nil }
     }
 }

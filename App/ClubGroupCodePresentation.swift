@@ -9,11 +9,12 @@ import UIKit
     /// CLB-group-code-03 (fix-r3-club-b): re-issue in place once the code has expired. Nil while busy.
     var onReissue: (() -> Void)? = nil
     /// CLB-group-code-04 (fix-r3-club-b round 3): MP wxml:38-39 names the session under the code
-    /// (「活动名 · 开始时间」). Nil when the entry did not carry a label; the card then shows the code alone.
+    /// (「活动名 · 开始时间」), between the code and 保存到相册 (club-game-code-sheet wxml:21). Nil when the entry did not carry a label; the card then shows the code alone.
     var sessionName: String? = nil
     @Environment(\.scenePhase) private var scenePhase
     @State private var savedBrightness: CGFloat?
     @State private var autoReissuedFor: Date?
+    @ScaledMetric(relativeTo: .body) private var codeSide: CGFloat = 240
     private var autoReissueKey: String {
         "\(value.expiresAt.timeIntervalSince1970)|\(current)|\(scenePhase == .active)|\(onReissue != nil)"
     }
@@ -21,13 +22,20 @@ import UIKit
         TimelineView(.periodic(from: value.receivedAt, by: 1)) { timeline in
             if current, scenePhase == .active, value.isActive(at: timeline.date) {
                 if let bytes = value.inlinePNG, let image = UIImage(data: bytes) {
-                    // Mini `club-game-code-sheet` card: code on white inside an ink card, then 保存.
+                    // CLB-r10-nat-group-code-01 (MP club-game-code-sheet): the QR image in a plain row. It keeps a white
+                    // quiet zone so scanners read it in Dark Mode; no custom ink card. The session name is the Section header.
                     VStack(spacing: 8) {
                         Text("club.gov.codeAvailable").font(.headline)
-                        CYClubGameCodeCard(state: .ready, name: sessionName) {
-                            Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
-                                .accessibilityLabel(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"))
-                                .privacySensitive().accessibilityIdentifier("club.gov.groupCode")
+                        Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                            .frame(maxWidth: codeSide, maxHeight: codeSide)
+                            .padding(12)
+                            .background(Color.white)
+                            .accessibilityLabel(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"))
+                            .privacySensitive().accessibilityIdentifier("club.gov.groupCode")
+                        // mp-club r3 pass 8 (MP club-game-code-sheet wxml:9-24): code card, then the session name, then save.
+                        if let sessionName, !sessionName.isEmpty {
+                            Text(verbatim: sessionName).font(.subheadline).foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                         Text("club.gov.codeExpires \(Text(value.expiresAt, style: .timer))")
                             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
@@ -40,7 +48,19 @@ import UIKit
                         .accessibilityIdentifier("club.groupCode.save")
                     }.frame(maxWidth: .infinity)
                 } else {
-                    Text("groupCode.imageUnavailable", tableName: "ClubGroupCodeDisplay")
+                    // mp-club r3 pass 87 (MP club-game-code-sheet wxml:15-19 error state): the sentence plus 重试
+                    // (aria 重新出码), so a code whose image cannot be read is not a dead end.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("groupCode.imageUnavailable", tableName: "ClubGroupCodeDisplay")
+                        if let onReissue {
+                            Button(action: onReissue) {
+                                Label("clubR8b.retry", systemImage: "arrow.clockwise").frame(minHeight: 44)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel(Text("clubR3b.groupCode.reissue"))
+                            .accessibilityIdentifier("club.groupCode.imageRetry")
+                        }
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {

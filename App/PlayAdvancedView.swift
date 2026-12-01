@@ -27,15 +27,30 @@ import SwiftUI
     @State private var kitDirty = false
     @State private var albumCapture = false
     @State private var showingAlbumRetry = false
+    /// MP album completion: one pick (camera or library) → upload → SUBMIT_ALBUM, with its upload state.
+    @State private var albumUpload: PlayKitAlbumUploadState = .none
+    @State private var albumUploadedURL: String?
+    @State private var albumSourceChoice = false
     @State private var toastMessage: String?
     @Environment(\.locale) private var locale
     @Environment(\.nativePlatformRuntime) private var nativePlatform
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
+    private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
     @ViewBuilder var body: some View {
-        if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
-        else { currentContent }
+        Group {
+            if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
+            else { currentContent }
+        }
+        // PLAY-r11-1: station 背景音乐 (`playKit.backgroundMusic`, MP pages/play/index.js:4175-4192, :1513-1518).
+        .task(id: PlayThemeMusicKey(url: model.state?.playKit["backgroundMusic"]["audioUrl"].text, enabled: stationBGMOn)) {
+            let music = model.state?.playKit["backgroundMusic"]
+            PlayBackgroundMusic.shared.syncStation(rawURL: music?["audioUrl"].text, loop: music?["loop"].bool != false,
+                                                   enabled: stationBGMOn, approvedHosts: approvedArtworkHosts)
+        }
+        .onDisappear { PlayBackgroundMusic.shared.stopStation() }
     }
     private var currentContent: some View {
         List {
@@ -81,18 +96,24 @@ import SwiftUI
             }
             if let state = model.state {
                 Section("playx.advanced.authority") {
-                    // Mini-program summary strip: status word, then the score.
-                    HStack(spacing: CYSpacing.xl) {
-                        let phase = state.status.lowercased()
-                        if PlayAdvancedStatusWord.known.contains(phase) { PlayRuntimePhaseText(phase: phase) }
-                        else { Text(verbatim: state.status.isEmpty ? "—" : state.status) }
-                        if let score = state.score { Text("playx.advanced.scoreLine \(score)").monospacedDigit() }
+                    // Mini-program summary strip (advanced-game index.wxml:20): the MP status word for
+                    // RUNNING / COMPLETED / FAILED / EXPIRED only (else nothing, never "—" or the raw enum),
+                    // then 得分 only when the score is above 0.
+                    let statusKey = PlayAdvancedStatusWord.key(for: state.status)
+                    let shownScore = state.score.flatMap { $0 > 0 ? $0 : nil }
+                    if statusKey != nil || shownScore != nil {
+                        HStack(spacing: CYSpacing.xl) {
+                            if let statusKey { Text(statusKey) }
+                            if let shownScore { Text("playx.advanced.scoreLine \(shownScore)").monospacedDigit() }
+                        }
+                        .cyText(.body)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playx.advanced.summary")
                     }
-                    .cyText(.body)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("playx.advanced.summary")
                     if state.deadlineAt != nil {
-                        LabeledContent("playx.advanced.remaining") { Text(verbatim: "—") }
+                        Label("playkit.timedRound", systemImage: "timer")
+                            .cyText(.label).foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("playx.advanced.timedRound")
                     }
                     if state.readyForBase {
                         CYPillButton("playx.advanced.continue") {
@@ -141,7 +162,7 @@ import SwiftUI
                     Section("advancedBoard.title") { PlayAdvancedLeaderboardView(model: model, surfaceID: teamSurfaceID) }
                 }
             }
-        }.cyGroupedSurface().privacySensitive().navigationTitle("playx.advanced").accessibilityIdentifier("playx.advanced.view")
+        }.cyGroupedSurface().privacySensitive().navigationTitle("playx.advanced").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.advanced.view")
         .onAppear { teamSurfaceVisible = true; model.beginTeamSurface(id: teamSurfaceID) }
         .task(id: model.state?.version) { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) }
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
@@ -204,6 +225,7 @@ extension PlayAdvancedView {
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
                         segment: segment, nodeID: model.state?.nodeID)
                         .padding()
+                        .nativeGameStageSurface(.qadark) // G8-kits: MP hangman stage skin="qadark"
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
@@ -212,13 +234,23 @@ extension PlayAdvancedView {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
                     ScrollView {
                         if NativeR2Flags.games {
-                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
+                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil },
+                                            upload: albumUpload, reselect: albumFinish == nil ? nil : { albumUpload = .none; albumSourceChoice = true })
                         } else {
                             PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
                         }
                         albumCapturePanel
                         if let issue = model.issue { PlayExperienceIssueView(issue: issue).padding(.horizontal) }
                     }
+                    // MP `wx.chooseMedia` sourceType camera + album, one photo.
+                    .confirmationDialog(Text("playkit.album.complete"), isPresented: $albumSourceChoice, titleVisibility: .hidden) {
+                        Button("playkit.album.source.camera") { albumChoose(library: false) }
+                        if device?.supportsLibraryPhotos == true {
+                            Button("playkit.album.source.library") { albumChoose(library: true) }
+                        }
+                        Button("playkit.cancel", role: .cancel) {}
+                    }
+                    .onChange(of: albumIdentity) { _, _ in albumUpload = .none; albumUploadedURL = nil }
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
@@ -244,7 +276,44 @@ extension PlayAdvancedView {
         guard model.phase != "unknown", model.pending?.action != PlayKitPublishedWrites.albumAction,
               let state = model.state, let album = PlayKitAlbumProjection(state: state),
               album.completionEnabled, !album.done, model.canInteract else { return nil }
-        return { albumCapture = true }
+        return { albumCTA() }
+    }
+
+    /// MP `onCta`: review_pending → the review modal; uploaded → resubmit the same evidence; retry → upload the
+    /// same photo again; otherwise pick a photo. Without a device provider the gated capture panel shows instead.
+    private func albumCTA() {
+        guard device != nil else { albumCapture = true; return }
+        switch albumUpload {
+        case .reviewPending: showingAlbumRetry = true
+        case .uploaded:
+            if let url = albumUploadedURL { submitAlbum(url: url) } else { albumSourceChoice = true }
+        case .retry: Task { await albumUploadAndSubmit() }
+        case .none, .rejected, .reselect: albumSourceChoice = true
+        }
+    }
+
+    private func albumChoose(library: Bool) {
+        guard let device else { albumCapture = true; return }
+        albumUpload = .none; albumUploadedURL = nil
+        Task {
+            await device.capture(.photo, usePhotoLibrary: library)
+            guard device.output != nil else {
+                if device.issue != nil { albumUpload = .reselect }
+                return
+            }
+            await albumUploadAndSubmit()
+        }
+    }
+
+    private func albumUploadAndSubmit() async {
+        guard let device else { return }
+        if device.reviewedPhoto() == nil { await device.uploadPhoto() }
+        guard case .photo(uploadedURL: let url)? = device.reviewedPhoto() else {
+            albumUpload = PlayKitAlbumUploadState.failure(device.issue)
+            return
+        }
+        albumUploadedURL = url; albumUpload = .uploaded
+        submitAlbum(url: url)
     }
 
     @ViewBuilder private var albumCapturePanel: some View {
@@ -332,6 +401,14 @@ private struct PlayAdvancedKitSheetChrome: ViewModifier {
 }
 
 enum PlayAdvancedStatusWord {
-    /// Server statuses that have a localized playx.phase word.
-    static let known: Set<String> = ["running", "completed", "paused", "ended", "failed", "idle", "ready", "done"]
+    /// MP advanced-game status words (index.wxml:20); any other status shows no word.
+    static func key(for status: String) -> LocalizedStringKey? {
+        switch status.uppercased() {
+        case "RUNNING": return "playx.advanced.status.running"
+        case "COMPLETED": return "playx.advanced.status.completed"
+        case "FAILED": return "playx.advanced.status.failed"
+        case "EXPIRED": return "playx.advanced.status.expired"
+        default: return nil
+        }
+    }
 }

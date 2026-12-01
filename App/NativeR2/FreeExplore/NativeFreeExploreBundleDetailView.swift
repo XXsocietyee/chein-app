@@ -36,9 +36,10 @@ enum NativeFreeExploreBundleState: Equatable {
     @ViewBuilder private var content: some View {
         switch state {
         case .loading:
-            placeholderList
-                .redacted(reason: .placeholder)
-                .disabled(true)
+            // mp-journey r3 (k60-states row 254, P42): the page skeleton with the loading words.
+            CYSkeleton(variant: .detail, label: "cy.state.loading")
+                .padding(.horizontal)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("freeBundle.topicCatalog.loading")
         case .signedOut:
             ContentUnavailableView {
@@ -56,14 +57,14 @@ enum NativeFreeExploreBundleState: Equatable {
                 } else {
                     Label("freeBundle.catalog.loadFailed", systemImage: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 // R11 F-7: 刷新 is hidden when the server says BUNDLE_LEDGER_OFF.
                 if !ledgerOff {
                     Button("刷新", action: onReload)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("freeBundle.topicCatalog.reload")
                 }
-            }
+            } }
             .accessibilityIdentifier("freeBundle.topicCatalog.failed")
         case .ready(let catalog):
             list(catalog)
@@ -105,7 +106,7 @@ enum NativeFreeExploreBundleState: Equatable {
                 Text("nativeR2.freeExplore.bundle.routeNote")
             }
             if catalog.items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront")
+                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront").listRowBackground(Color.clear)
             }
             ForEach(Array(catalog.items.enumerated()), id: \.offset) { _, item in
                 Section {
@@ -120,15 +121,22 @@ enum NativeFreeExploreBundleState: Equatable {
         .listStyle(.insetGrouped)
     }
 
+    /// MP `voucherView.merchantName || '合作商家'`: an unnamed store reads as a partner store, never a bare dash.
+    private func storeName(_ raw: String?) -> Text {
+        let name = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if name.isEmpty { return Text("nativeR2.freeExplore.bundle.store.unnamed") }
+        return Text(verbatim: name)
+    }
+
     private func storeRow(_ store: FreeExploreLaunchCatalog.Item.Store) -> some View {
         LabeledContent {
             Text(LocalizedStringKey(store.available ? "nativeR2.freeExplore.bundle.store.available" : "freeBundle.catalog.storeClosed"))
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: store.merchantName ?? "—")
+                    storeName(store.merchantName)
                     if let end = store.validEnd, !end.isEmpty {
-                        Text(verbatim: appLocalized("nativeR2.freeExplore.bundle.validEnd", locale: locale) + " " + end)
+                        Text(verbatim: appLocalized("nativeR2.freeExplore.bundle.validEnd", locale: locale) + " " + LocaleDisplay.civil(end, locale: locale))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -142,7 +150,7 @@ enum NativeFreeExploreBundleState: Equatable {
 
     /// MP `{{name || '章节'}} · 每人N次` (`次数待确认` when the count is not positive), the same keyed copy as before.
     private func chapterHeader(_ item: FreeExploreLaunchCatalog.Item) -> String {
-        let chapter = item.name?.isEmpty == false ? item.name! : appLocalized("freeBundle.catalog.chapterFallback", locale: locale)
+        let chapter = item.name.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("freeBundle.catalog.chapterFallback", locale: locale)
         let units = item.unitsPerHolder > 0
             ? appLocalized("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)", locale: locale)
             : appLocalized("freeBundle.catalog.unitsUnknown", locale: locale)
@@ -153,7 +161,7 @@ enum NativeFreeExploreBundleState: Equatable {
         ToolbarItemGroup(placement: .bottomBar) {
             Group {
                 if let priceText {
-                    Text(verbatim: priceText).font(.headline).monospacedDigit()
+                    Text(verbatim: LocaleDisplay.yuanAmounts(in: priceText, locale: locale)).font(.headline).monospacedDigit()
                 } else if catalog.saleEnabled {
                     Text("nativeR2.freeExplore.bundle.sale.on").foregroundStyle(.secondary)
                 } else {

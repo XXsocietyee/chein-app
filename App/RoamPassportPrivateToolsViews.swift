@@ -96,8 +96,7 @@ private struct RoamPassportTileLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title)
-                    Text("roam.private.new").cyText(.caption, weight: .bold).padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(Color.accentColor.opacity(0.15), in: Capsule())
+                    CYStatusChip("roam.private.new", tone: .info).singleLine()
                 }
                 Text(subtitle).cyText(.meta).foregroundStyle(.secondary)
             }
@@ -109,6 +108,8 @@ struct RoamPrivateIssueView: View {
     let issue: RoamPrivateToolIssue
     var retry: (() -> Void)? = nil
     var dismiss: (() -> Void)? = nil
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     private var text: Text {
         switch issue {
         case .signInRequired: return Text("roam.signInRequired")
@@ -129,6 +130,10 @@ struct RoamPrivateIssueView: View {
             HStack {
                 if let retry, issue != .signInRequired, issue != .notConfigured {
                     Button("action.retry", action: retry).buttonStyle(.borderless).accessibilityIdentifier("roam.private.retry")
+                }
+                // mp-states r3: a signed-out private tool offers the global 登录 (MP require-login) instead of a dead end.
+                if issue == .signInRequired, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("mp.common.signIn", action: signIn).buttonStyle(.borderless).accessibilityIdentifier("roam.private.signIn")
                 }
                 if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.borderless).accessibilityIdentifier("roam.private.dismiss") }
             }
@@ -265,6 +270,7 @@ struct RoamPrivatePageScope: Hashable {
     let allowsWrites: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.locale) private var locale
     @StateObject private var page: RoamPrivatePageOwner
     @State private var model: RoamCapsuleCoordinator
     @State private var composing = false
@@ -272,12 +278,21 @@ struct RoamPrivatePageScope: Hashable {
     @State private var unlockDate = ""
     @State private var custom = false
     @State private var lockedTip = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// G6-a11y: the three unlock presets stack at accessibility sizes instead of truncating side by side.
+    private var presetLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+    }
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool, allowsWrites: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
         self.allowsWrites = allowsWrites
         _page = StateObject(wrappedValue: RoamPrivatePageOwner(tools: tools))
         _model = State(initialValue: RoamCapsuleCoordinator(tools: tools))
+    }
+    /// Spoken form of a capsule date; a missing date (shown "—") reads "Unknown" / "未知".
+    private func spokenDate(_ value: String?) -> String {
+        value ?? String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
     }
     private var options: [RoamCapsuleUnlockOption] { RoamCapsuleUnlockOption.options(now: tools.now) }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
@@ -325,9 +340,10 @@ struct RoamPrivatePageScope: Hashable {
             if let opened = model.opened {
                 Section {
                     Text("roam.capsule.openedMeta \(opened.unlockDateText ?? "—") \(opened.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("roam.capsule.openedMeta \(spokenDate(opened.unlockDateText)) \(spokenDate(opened.createdDateText))"))
                     Text(verbatim: capsuleText(opened.body)).cyText(.body).textSelection(.enabled).accessibilityIdentifier("roam.capsule.body")
                     if let photo = opened.photoURL, let url = URL(string: photo), url.scheme == "https" {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
+                        CYAsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
                             .accessibilityLabel(Text("roam.capsule.photo"))
                     }
                     Button("roam.capsule.keep") { page.read { await model.closeOpened() } }.accessibilityIdentifier("roam.capsule.keep")
@@ -499,10 +515,10 @@ struct RoamPrivatePageScope: Hashable {
         Section {
             LabeledContent("roam.capsule.unlockLabel") { Text(verbatim: unlockDate).monospacedDigit() }
                 .accessibilityIdentifier("roam.capsule.unlockDate")
-            HStack {
+            presetLayout {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? Color.accentColor : Color.secondary)
+                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? CYColor.brand : Color.secondary)
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }
@@ -515,7 +531,7 @@ struct RoamPrivatePageScope: Hashable {
         }
         Section {
             Button("roam.capsule.seal") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(body: text, unlockDate: unlockDate) }
-                .buttonStyle(.questifyPrimary)
+                .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockDate.isEmpty || model.pending != nil || !model.canWrite)
                 .accessibilityIdentifier("roam.capsule.seal")
             Button("roam.capsule.later") { composing = false }.disabled(model.isBusy).accessibilityIdentifier("roam.capsule.later")
@@ -523,12 +539,13 @@ struct RoamPrivatePageScope: Hashable {
     }
     @ViewBuilder private var list: some View {
         Section {
-            if model.isBusy && model.items.isEmpty { CYSkeleton().accessibilityLabel(Text("roam.private.loading")) }
+            if model.isBusy && model.items.isEmpty { CYSkeleton(label: "roam.private.loading") }
             ForEach(model.items) { item in
                 if item.state == .open {
                     Button { page.read { await model.open(item) } } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("roam.capsule.openReady \(item.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.tint)
+                                .accessibilityLabel(Text("roam.capsule.openReady \(spokenDate(item.createdDateText))"))
                             Text("roam.capsule.openIt").cyText(.cardTitle)
                         }
                     }.accessibilityIdentifier("roam.capsule.row.open")
@@ -536,17 +553,19 @@ struct RoamPrivatePageScope: Hashable {
                     Button { lockedTip = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("roam.capsule.writtenOn \(item.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("roam.capsule.writtenOn \(spokenDate(item.createdDateText))"))
                             Text("roam.capsule.daysLeft \(item.daysLeft(now: tools.now))").cyText(.sheetTitle).monospacedDigit()
                             Text("roam.capsule.unlocksOn \(item.unlockDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("roam.capsule.unlocksOn \(spokenDate(item.unlockDateText))"))
                         }.accessibilityElement(children: .combine)
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.capsule.row.locked")
                 }
             }
             if !model.isBusy && model.items.isEmpty && model.phase == .ready {
-                Text("roam.capsule.empty").foregroundStyle(.secondary).accessibilityIdentifier("roam.capsule.empty")
+                ContentUnavailableView("roam.capsule.empty", systemImage: "archivebox").accessibilityIdentifier("roam.capsule.empty")
             }
-            if model.hasMore && !model.isBusy {
-                Button("roam.tools.loadMore") { page.read { await model.load(more: true) } }.accessibilityIdentifier("roam.capsule.more")
+            if model.hasMore && !model.isBusy && model.phase == .ready {
+                CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }.accessibilityIdentifier("roam.capsule.more")
             }
         } header: {
             HStack { Text("roam.capsule.mine"); Spacer(); if !model.items.isEmpty { Text("roam.capsule.count.items \(model.items.count)") } }
@@ -613,6 +632,7 @@ extension RoamGoalState {
     @State private var period: RoamGoalPeriod.Kind = .month
     @State private var startDate = ""
     @State private var endDate = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool, allowsWrites: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
@@ -627,11 +647,18 @@ extension RoamGoalState {
         metric == .distinctRoutes ? Text("roam.goals.unit.routes \(value)") : Text("roam.goals.unit.days \(value)")
     }
     /// MP list row: `progress + " / " + target` when the count arrived, otherwise target and unit only.
+    /// G1-collect: the row unit is MP METRIC[...][1] (条路线 / 个探索日), not the form's 条不同路线.
     private func goalCount(_ row: RoamExplorationGoal) -> Text {
+        let amount = row.metric == .distinctRoutes ? Text("roam.goals.rowUnit.routes \(row.target)") : Text("roam.goals.unit.days \(row.target)")
         if let progress = row.progress {
-            return Text(verbatim: "\(progress) / ") + amountText(row.metric, row.target)
+            return Text(verbatim: "\(progress) / ") + amount
         }
-        return amountText(row.metric, row.target)
+        return amount
+    }
+    /// a11y-dt r3: VoiceOver read "3 / 5" as "3 slash 5"; spoken "3 of 5 Distinct routes" / "3，共 5 不同路线数".
+    private func goalCountSpoken(_ metric: RoamGoalMetric, progress: Int?, target: Int) -> Text {
+        guard let progress else { return amountText(metric, target) }
+        return Text("a11y.value.ofTotal \(progress) \(target)") + Text(verbatim: " ") + Text(metric.titleKey)
     }
     var body: some View {
         List {
@@ -668,13 +695,22 @@ extension RoamGoalState {
             if let detail = model.detail { detailSection(detail) }
             if creating { form }
             Section {
-                if model.isBusy && model.rows.isEmpty { CYSkeleton().accessibilityLabel(Text("roam.private.loading")) }
+                if model.isBusy && model.rows.isEmpty {
+                    // N-TOOLS (r10); mp-roam-b r3 (k60-states #52): MP `tu-loading` 正在读取… → P42 row skeleton, same words for VoiceOver.
+                    CYSkeleton(variant: .row, label: "roam.private.loading")
+                        .accessibilityIdentifier("roam.goals.loading")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(model.rows) { row in
                     Button { page.read { await model.open(row.id) } } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            HStack {
+                            // a11y-dt r3: at accessibility sizes the state chip goes under the count instead of squeezing it.
+                            (typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                                : AnyLayout(HStackLayout())) {
                                 goalCount(row).cyText(.cardTitle).monospacedDigit()
-                                Spacer()
+                                    .accessibilityLabel(goalCountSpoken(row.metric, progress: row.progress, target: row.target))
+                                if !typeSize.isAccessibilitySize { Spacer() }
                                 CYStatusChip(row.state.titleKey, tone: row.state == .achieved ? .success : .neutral)
                             }
                             if let percent = row.knownPercent {
@@ -691,8 +727,8 @@ extension RoamGoalState {
                                  actionTitle: canCreate ? "roam.goals.new" : nil, actionIdentifier: "roam.goals.emptyNew",
                                  action: canCreate ? { startCreating() } : nil)
                 }
-                if model.hasMore && !model.isBusy {
-                    Button("roam.tools.loadMore") { page.read { await model.load(more: true) } }
+                if model.hasMore && !model.isBusy && model.phase == .ready {
+                    CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }
                         .accessibilityLabel(Text("roam.goals.more.a11y")).accessibilityIdentifier("roam.goals.more")
                 }
             } header: {
@@ -726,23 +762,8 @@ extension RoamGoalState {
             if configured { activate() } else { retire() }
         }
         .onDisappear { retire(leaving: true) }
-        .confirmationDialog("roam.goals.confirmTitle", isPresented: Binding(get: { model.review != nil }, set: { if !$0 { model.cancelCreateReview() } }), titleVisibility: .visible) {
-            Button("roam.goals.create") {
-                page.settle(write: true, {
-                    await SessionOfflineSyncModel.shared.performWriteOptIn(
-                        environmentSession: offlineWriteSession.session,
-                        routes: ["/api/exploration-goals/create"]
-                    ) {
-                        await model.confirmCreate()
-                    }
-                }, refresh: { await model.load() }) { saved in if saved { creating = false } }
-            }.accessibilityIdentifier("roam.goals.confirmCreate")
-            Button("roam.private.notNow", role: .cancel) { model.cancelCreateReview() }
-        } message: {
-            if let review = model.review { amountText(review.metric, review.target) + Text(verbatim: " · \(review.startDate) – \(review.endDateExclusive)") }
-        }
         .confirmationDialog("roam.goals.cancelTitle", isPresented: Binding(get: { model.cancelReview != nil }, set: { if !$0 { model.keepGoal() } }), titleVisibility: .visible) {
-            Button("roam.goals.cancelGoal", role: .destructive) { page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }) }.accessibilityIdentifier("roam.goals.confirmCancel")
+            Button("roam.goals.cancelGoal", role: .destructive) { page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }, finished: Self.cancelSettled(model)) }.accessibilityIdentifier("roam.goals.confirmCancel")
             Button("roam.goals.keep", role: .cancel) { model.keepGoal() }
         } message: { Text("roam.goals.cancelMessage") }
         .background { RoamHostedAccessibilityGroup(items: goalsAccessibilityItems) }
@@ -810,6 +831,12 @@ extension RoamGoalState {
         if leaving { creating = false; startDate = ""; endDate = "" }
     }
     private func isRejection(_ issue: RoamPrivateToolIssue) -> Bool { if case .rejected = issue { return true }; return false }
+    /// Motion r3: one success tap once the server confirms the cancellation (detail reads 已取消).
+    private static func cancelSettled(_ model: RoamGoalsCoordinator) -> @MainActor (Void) -> Void {
+        return { (_: Void) in
+            if model.detail?.state == .cancelled { HapticsService.shared.play(.success) }
+        }
+    }
     private func usePeriod(_ kind: RoamGoalPeriod.Kind) {
         guard let value = model.periods.first(where: { $0.kind == kind }) else { return }
         period = kind; startDate = value.startDate; endDate = value.endDateExclusive
@@ -819,7 +846,9 @@ extension RoamGoalState {
         Section {
             (Text(detail.metric.titleKey) + Text(verbatim: " · ") + Text(detail.state.titleKey)).cyText(.meta).foregroundStyle(.secondary)
             (Text(verbatim: "\(detail.progress ?? 0)").cyText(.dataXL) + Text(verbatim: " / \(detail.target)").cyText(.sheetTitle))
-                .monospacedDigit().accessibilityIdentifier("roam.goals.detail.progress")
+                .monospacedDigit()
+                .accessibilityLabel(goalCountSpoken(detail.metric, progress: detail.progress ?? 0, target: detail.target))
+                .accessibilityIdentifier("roam.goals.detail.progress")
             ProgressView(value: Double(detail.percent), total: 100).accessibilityLabel(Text(detail.metric.titleKey))
             Text("roam.goals.range \(detail.startDate) \(detail.endDateExclusive)").cyText(.meta).foregroundStyle(.secondary)
             Button("roam.goals.collapse") { model.closeDetail() }.accessibilityIdentifier("roam.goals.collapse")
@@ -832,14 +861,14 @@ extension RoamGoalState {
         Section {
             Picker("roam.goals.metric", selection: $metric) {
                 ForEach(RoamGoalMetric.allCases) { Text($0.titleKey).tag($0) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("roam.goals.metricPicker")
+            }.cyAdaptiveSegmented().accessibilityIdentifier("roam.goals.metricPicker")
             Stepper(value: $target, in: 1...100) { amountText(metric, target).monospacedDigit() }
                 .accessibilityIdentifier("roam.goals.target")
         }.disabled(model.isBusy || model.pending != nil)
         Section {
             Picker("roam.goals.period", selection: Binding(get: { period }, set: { usePeriod($0) })) {
                 ForEach(RoamGoalPeriod.Kind.allCases, id: \.self) { Text(periodKey($0)).tag($0) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("roam.goals.periodPicker")
+            }.cyAdaptiveSegmented().accessibilityIdentifier("roam.goals.periodPicker")
             DatePicker("roam.goals.start", selection: Binding(get: { RoamShanghaiPicker.date(startDate) }, set: { startDate = RoamShanghaiPicker.text($0) }),
                        in: RoamShanghaiPicker.date(model.today)..., displayedComponents: .date)
                 .environment(\.timeZone, RoamShanghaiPicker.timeZone).accessibilityIdentifier("roam.goals.startDate")
@@ -853,7 +882,23 @@ extension RoamGoalState {
             Section { RoamPrivateIssueView(issue: issue, dismiss: { model.dismissIssue() }) }
         }
         Section {
-            Button("roam.goals.create") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(metric: metric, target: target, startDate: startDate, endDateExclusive: endDate) }
+            // TGOALS-r11-1: create writes at once, no 创建这个目标？ dialog (MP subpackageTools/exploration-goals/index.js:35).
+            Button("roam.goals.create") {
+                guard page.acceptsInput, !page.settlementInFlight else { return }
+                model.prepareCreate(metric: metric, target: target, startDate: startDate, endDateExclusive: endDate)
+                guard model.review != nil else { return }
+                page.settle(write: true, {
+                    await SessionOfflineSyncModel.shared.performWriteOptIn(
+                        environmentSession: offlineWriteSession.session,
+                        routes: ["/api/exploration-goals/create"]
+                    ) {
+                        await model.confirmCreate()
+                    }
+                }, refresh: { await model.load() }) { (saved: Bool) in
+                    // Motion r3: one success tap when the goal is created (the form closes on the new detail).
+                    if saved { creating = false; HapticsService.shared.play(.success) }
+                }
+            }
                 .disabled(model.isBusy || model.pending != nil || !model.canWrite).accessibilityIdentifier("roam.goals.create")
             Button("roam.goals.later") { creating = false; model.dismissIssue() }.disabled(model.isBusy).accessibilityIdentifier("roam.goals.later")
         }

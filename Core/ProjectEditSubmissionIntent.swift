@@ -30,6 +30,10 @@ public enum ProjectEditSubmissionIntent: String, Codable, Equatable {
         if draft.endDate.isEmpty && (baseline?.draft.endDate.isEmpty ?? true) { absent.insert("end") }
         if draft.recruitDeadline.isEmpty && (baseline?.draft.recruitDeadline.isEmpty ?? true) { absent.insert("deadline") }
         if draft.chapters.isEmpty { absent.insert("chapters") }
+        // MP draftView: a draft drops clues whose unlock chapter is gone instead of stopping the save.
+        absent.insert("castClueChapter")
+        // MP index.js:7743: a cloud draft skips the runtime-structure check (运行结局 included).
+        absent.insert(ProjectEditRuntimeEndings.issueID)
         for (index, chapter) in draft.chapters.enumerated() {
             if !chapter.hasRealStory { absent.insert("story\(index)") }
             if chapter.nodes.isEmpty { absent.insert("nodes\(index)") }

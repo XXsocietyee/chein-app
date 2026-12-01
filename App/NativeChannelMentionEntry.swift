@@ -15,7 +15,10 @@ import SwiftUI
             if source.isCurrent {
                 if source.busy || source.issue != nil || !canApply() {
                     Section {
-                        if source.busy { ProgressView() }
+                        if source.busy && source.members.isEmpty && source.roles.isEmpty {
+                            CYSkeleton(variant: .row)
+                                .listRowBackground(Color.clear)
+                        }
                         if let issue = source.issue {
                             Text(LocalizedStringKey(issue == "原角色来源不可用；没有从权限名称猜造角色编号。" ? "d7.channelMention.rolesFailed" : "d7.channelMention.membersFailed"))
                                 .foregroundStyle(.secondary)
@@ -28,7 +31,7 @@ import SwiftUI
                         Toggle(isOn: selection(row.id, in: $members)) { Text(verbatim: row.name) }
                             .disabled(members.count >= 20 && !members.contains(row.id))
                     }
-                    if source.canReadMore { Button("d7.channelMention.loadMore") { Task { await source.readMembers(next: true) } } }
+                    if source.canReadMore { CYLoadMoreRow("d7.channelMention.loadMore", isLoading: source.busy) { Task { await source.readMembers(next: true) } } }
                     else if source.members.isEmpty { Button("d7.channelMention.loadMembers") { Task { await source.readMembers() } }.disabled(!source.canReadMembers) }
                 } header: { Text("d7.channelMention.members") }
                 Section {
@@ -44,7 +47,7 @@ import SwiftUI
                     }
                 }
                 Section {
-                    if rejected { Text("d7.channelMention.rejected").foregroundStyle(.red) }
+                    if rejected { Text("d7.channelMention.rejected").foregroundStyle(CYColor.dangerText) }
                     Button("d7.channelMention.apply") {
                         let orderedMembers=members.sorted { $0.rawValue < $1.rawValue },orderedRoles=roles.sorted { $0.rawValue < $1.rawValue }
                         if canApply() && apply(orderedMembers,orderedRoles,everyone) { dismiss() } else { rejected=true }
@@ -55,7 +58,8 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelMention.unavailable", systemImage: "at")
+                RouteUnavailableState(identifier: "d7.channelMention.unavailable", title: Text("d7.channelMention.unavailable"))
+                    .listRowBackground(Color.clear)
             }
         }
         .nativeChannelScreen()

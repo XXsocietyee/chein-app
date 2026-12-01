@@ -204,9 +204,10 @@ import SwiftUI
                         .foregroundStyle(palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button(role: .destructive) { confirm(captured) } label: {
-                        Text("cityAcquire.confirm.pay", tableName: table)
+                        Text("cityAcquire.confirm.pay", tableName: table).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(CYDestructiveButtonStyle(isFullWidth: true))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .disabled(!interactive || !controller.canWrite || !captured.unexpired)
                     .accessibilityLabel(Text("cityAcquire.confirm.pay", tableName: table))
                     CYPillButton("cityAcquire.confirm.cancel", style: .secondary, tableName: table) { controller.cancelConfirmation() }
@@ -304,12 +305,19 @@ import SwiftUI
             }
             CYNoteBanner(text: Text(Self.status(t.status), tableName: table), symbol: "seal", tone: titleTone(t.status))
             CYFactRow(label: Text("cityAcquire.quote.team", tableName: table), value: cloud06Shown(t.ownerTeamId))
-            CYFactRow(label: Text("cityAcquire.title.debit", tableName: table), value: t.pointCost.map { String($0) } ?? "—")
-            CYFactRow(label: Text("cityAcquire.title.after", tableName: table), value: t.pointsAfter.map { String($0) } ?? "—")
-            CYFactRow(label: Text("cityAcquire.quote.actions", tableName: table), value: t.actionCost.map { String($0) } ?? "—")
+            optionalFactRow("cityAcquire.title.debit", t.pointCost.map { String($0) })
+            optionalFactRow("cityAcquire.title.after", t.pointsAfter.map { String($0) })
+            optionalFactRow("cityAcquire.quote.actions", t.actionCost.map { String($0) })
             Text(verbatim: cloud06Shown(t.titleId)).cyText(.caption).foregroundStyle(palette.textTertiary).textSelection(.enabled)
         }
         .accessibilityElement(children: .contain)
+    }
+    /// A fact with no server value shows "—" but is spoken "Unknown" / "未知", not "dash".
+    private func optionalFactRow(_ key: LocalizedStringKey, _ value: String?) -> some View {
+        let shown: String = value ?? "—"
+        let spoken: Text = value.map { Text(verbatim: $0) } ?? Text("growth.unknownValue")
+        return CYFactRow(label: Text(key, tableName: table), value: shown)
+            .accessibilityValue(spoken)
     }
     private func titleTone(_ value: String) -> CYStatusTone {
         switch value {

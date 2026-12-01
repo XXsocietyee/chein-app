@@ -9,7 +9,8 @@ import SwiftUI
 /// Bilingual copy from the voice guide (ux-strategy 4.6). Numbers are never formatted here; unknown stays a dash.
 struct CYCelebrationCopy {
     let copy: CYKitCopy
-    init(locale: Locale) { copy = CYKitCopy(locale: locale) }
+    let locale: Locale
+    init(locale: Locale) { copy = CYKitCopy(locale: locale); self.locale = locale }
 
     var stampLine: String { copy("Stamped. You were here.", "盖章成功，算你来过") }
     var stampEyebrow: String { copy("City stamp", "城市印章") }
@@ -18,7 +19,12 @@ struct CYCelebrationCopy {
     var shareBadge: String { copy("Share badge", "分享徽章") }
     var keepBadge: String { copy("Keep in passport", "收进护照") }
     var walkTitle: String { copy("This walk", "这一趟") }
-    var kmUnit: String { copy("km", "公里") }
+    /// US English reads miles, like Growth and the City map (`LocaleDisplay.usesMiles`); Chinese keeps 公里.
+    var kmUnit: String { LocaleDisplay.usesMiles(locale) ? "mi" : copy("km", "公里") }
+    /// The walked kilometres as the number beside `kmUnit`.
+    func roadNumber(_ kilometers: Double?) -> Double? {
+        kilometers.map { LocaleDisplay.roadNumber(kilometers: $0, locale: locale) }
+    }
     var tilesUnit: String { copy("tiles", "格") }
     var stampsUnit: String { copy("stamps", "枚章") }
     var tilesLit: String { copy("tiles lit", "格已点亮") }
@@ -33,7 +39,7 @@ struct CYCelebrationCopy {
     func badgeLine(name: String) -> String { "\(badgeEyebrow) · \(CYUnknown.text(name))" }
 
     func roamLine(_ p: CYRoamSummaryPayload) -> String {
-        let km = "\(CYUnknown.decimal(p.kilometers)) \(kmUnit)"
+        let km = "\(CYUnknown.decimal(roadNumber(p.kilometers))) \(kmUnit)"
         let tiles = "\(CYUnknown.count(p.tiles)) \(tilesUnit)"
         let stamps = "\(CYUnknown.count(p.stamps)) \(stampsUnit)"
         return "\(walkTitle)\(copy(": ", "：")) \(km) · \(tiles) · \(stamps)"
@@ -257,6 +263,8 @@ struct CYStampSlamView: View {
     let onDismiss: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
+    /// Passport book tile: the `.title2` glyph outgrew a fixed 48 pt tile at AX sizes (a11y-dt r3); scales, capped at 88.
+    @ScaledMetric(relativeTo: .title2) private var bookTile: CGFloat = 48
     @State private var start = Date()
     @State private var finished = false
     @State private var countShown = false
@@ -396,7 +404,7 @@ struct CYStampSlamView: View {
                     Image(systemName: "book.closed.fill")
                         .font(.system(.title2, weight: .semibold))
                         .foregroundStyle(CYNight.lanternHot)
-                        .frame(width: 48, height: 48)
+                        .frame(width: min(bookTile, 88), height: min(bookTile, 88))
                         .background(CYNight.ink2, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                         .rotation3DEffect(.degrees(360 * flip), axis: (x: 0, y: 1, z: 0))
                 }
@@ -480,7 +488,7 @@ struct CYBadgeUnlockCover: View {
     static func span(_ e: Double, _ from: Double, _ to: Double) -> Double { min(max((e - from) / (to - from), 0), 1) }
 
     private var isZh: Bool { locale.identifier.hasPrefix("zh") }
-    private var nameFont: Font { .system(size: 34, weight: isZh ? .semibold : .heavy, design: isZh ? .default : .rounded) }
+    private var nameFont: Font { .system(.largeTitle, design: isZh ? .default : .rounded, weight: isZh ? .semibold : .heavy) }
 
     var body: some View {
         let copy = CYCelebrationCopy(locale: locale)
@@ -549,8 +557,6 @@ struct CYBadgeUnlockCover: View {
         return VStack(spacing: CYSpacing.sm) {
             Text(verbatim: copy.badgeEyebrow)
                 .cyText(.label)
-                .textCase(.uppercase)
-                .tracking(isZh ? 1 : 0.6)
                 .foregroundStyle(CYNight.lantern)
             Text(verbatim: CYUnknown.text(payload.name))
                 .font(nameFont)
@@ -614,11 +620,10 @@ struct CYRoamSummaryView: View {
         VStack(spacing: CYSpacing.xl) {
             Text(verbatim: copy.walkTitle)
                 .cyText(.label)
-                .textCase(.uppercase)
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, CYSpacing.xxl)
-            CYRollingStat(target: payload.kilometers, fractionDigits: 1, unit: copy.kmUnit, delay: 0, emphasis: .hero)
+            CYRollingStat(target: copy.roadNumber(payload.kilometers), fractionDigits: 1, unit: copy.kmUnit, delay: 0, emphasis: .hero)
             CYRoamRouteCard(payload: payload, copy: copy)
                 .frame(maxHeight: .infinity)
             HStack(spacing: CYSpacing.md) {
@@ -673,7 +678,7 @@ struct CYRoamRouteCard: View {
             if payload.route.isEmpty {
                 VStack(spacing: CYSpacing.sm) {
                     Image(systemName: "cloud.fog.fill")
-                        .font(.system(size: 44, weight: .regular))
+                        .font(.largeTitle)
                         .foregroundStyle(palette.textTertiary)
                         .accessibilityHidden(true)
                     Text(verbatim: "\(CYUnknown.count(payload.tiles)) \(copy.tilesLit)")

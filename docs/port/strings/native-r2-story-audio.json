@@ -5,9 +5,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld stamps collected"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stamp collected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld stamps collected"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -24,7 +36,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See All"
+            "value": "View all"
           }
         },
         "zh-Hans": {

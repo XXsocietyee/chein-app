@@ -178,7 +178,7 @@ public final class ClubPostImageDisabledUploader: ClubPostImageUploading {
 @MainActor
 public final class ClubPostImageUploadClient: ClubPostImageUploading {
     nonisolated public static let path = "api/common/uploadOSS"
-    nonisolated public static let businessType = "club_post_image"
+    nonisolated public static let businessType = "COMMUNITY_POST" // MP post-compose:448; backend UploadImagePolicy rejects other bizTypes
 
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
@@ -579,7 +579,7 @@ public final class ClubPostImageDraftController: ObservableObject {
 }
 
 /// Exact composition-root route recognizer for `ClubPostImageUploadClient` (`POST api/common/uploadOSS`
-/// with `ClubPostImage-` multipart boundary and `bizType=club_post_image`).
+/// with `ClubPostImage-` multipart boundary and `bizType=COMMUNITY_POST`).
 public struct ClubPostImageUploadCompositionRoute: Equatable, Sendable {
     public init?(request: URLRequest, baseURL: URL) {
         guard Self.matches(request, baseURL: baseURL) else {

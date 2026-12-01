@@ -1,6 +1,7 @@
 import SwiftUI
 
 @MainActor struct NativeNotificationDeliveryLogView: View {
+    @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var phase
     let makeFlow: () -> NativeNotificationDeliveryLogCoordinator?
     @State private var model: NativeNotificationDeliveryLogCoordinator?
@@ -23,7 +24,7 @@ import SwiftUI
                 }
                 if let page = model.page {
                     if page.list.isEmpty {
-                        ContentUnavailableView("d7.deliveryLog.empty", systemImage: "bell")
+                        ContentUnavailableView("d7.deliveryLog.empty", systemImage: "bell").listRowBackground(Color.clear)
                     } else {
                         Section {
                             ForEach(page.list) { row in
@@ -31,11 +32,11 @@ import SwiftUI
                                     Text(resultKey(row))
                                 } label: {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(verbatim: row.event ?? "—").font(.headline)
+                                        Text(verbatim: row.event ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.event)).font(.headline)
                                         HStack(spacing: 4) {
                                             Text(row.channel == "wx" ? LocalizedStringKey("d7.deliveryLog.channel.wx") : LocalizedStringKey("d7.deliveryLog.channel.push"))
-                                            Text(verbatim: "·")
-                                            Text(verbatim: String(row.createTime.prefix(16)))
+                                            Text(verbatim: "·").accessibilityHidden(true)
+                                            Text(verbatim: LocaleDisplay.civil(String(row.createTime.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: locale))
                                         }
                                         .font(.footnote).foregroundStyle(.secondary)
                                         if let reason = row.reason { Text(verbatim: reason).font(.footnote).foregroundStyle(.secondary) }
@@ -49,20 +50,27 @@ import SwiftUI
                         }
                     }
                 }
-                if model.state == .loading { ProgressView().frame(maxWidth: .infinity) }
+                if model.state == .loading {
+                    // k60-states row 137 (P42): the first page loads as redacted rows; a reread keeps the inline spinner.
+                    if model.page == nil {
+                        CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
+                    } else {
+                        ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
+                }
                 if model.state == .unavailable {
                     ContentUnavailableView {
                         Label("d7.deliveryLog.failed", systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("d7.deliveryLog.retry") { performRead { await $0.rereadPage() } }
                             .disabled(!model.canRead || readTask != nil)
-                    }
+                    } }.listRowBackground(Color.clear)
                 }
             } else if model?.state == .idle {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             } else if attempted {
-                ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle")
-            } else { ProgressView().frame(maxWidth: .infinity) }
+                ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle").listRowBackground(Color.clear)
+            } else { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("d7.deliveryLog.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()

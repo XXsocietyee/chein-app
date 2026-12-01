@@ -82,7 +82,28 @@ final class ChannelDiscordMessagingTests: XCTestCase {
         XCTAssertEqual(groups[0].senderID, 501)
         XCTAssertEqual(groups[1].senderID, 502)
         XCTAssertEqual(groups[2].senderID, 502)
-        XCTAssertNotNil(groups[2].precedingDividerText)
+        // Discord rule (owner 11-29): a 6-minute gap starts a new group but no divider inside the same day;
+        // the first group carries the day divider and every header carries its own time.
+        XCTAssertNotNil(groups[0].precedingDividerText)
+        XCTAssertNil(groups[1].precedingDividerText)
+        XCTAssertNil(groups[2].precedingDividerText)
+        XCTAssertFalse(groups[2].headerTimestampText.isEmpty)
+    }
+
+    func testDayDividerOnlyWhereTheDayChanges() throws {
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-04-17T14:10:00"))
+        let messages = [
+            ChannelTranscriptMessage.make(id: 301, conversationID: 10, senderID: 501, senderName: "米娜", type: 1,
+                                          content: "昨晚", createdAt: "2026-04-16T23:50:00"),
+            ChannelTranscriptMessage.make(id: 302, conversationID: 10, senderID: 502, senderName: "阿泽", type: 1,
+                                          content: "早", createdAt: "2026-04-17T08:00:00"),
+            ChannelTranscriptMessage.make(id: 303, conversationID: 10, senderID: 501, senderName: "米娜", type: 1,
+                                          content: "中午见", createdAt: "2026-04-17T12:00:00")
+        ]
+        let groups = ChannelMessageBurstGrouper.group(messages: messages,
+                                                      contentFilter: ChannelContentFilterHook(locale: Locale(identifier: "zh-Hans")),
+                                                      now: now)
+        XCTAssertEqual(groups.map { $0.precedingDividerText }, ["昨天", "今天", nil])
     }
 
     func testSystemMessagesAndRecalledMessagesDoNotMergeIntoUserBurst() throws {
@@ -582,8 +603,11 @@ final class ChannelDiscordMessagingTests: XCTestCase {
         XCTAssertEqual(ChannelMemberRoleTier.owner.sectionTitle(locale: en), "Owner")
         XCTAssertEqual(ChannelMemberRoleTier.owner.sectionTitle(locale: zh), ChannelMemberRoleTier.owner.sectionTitle)
         XCTAssertEqual(filter.evaluate(message: hidden.wireMessage).displayText, "x")
-        XCTAssertEqual(ChannelMessageBurstGrouper.formatDivider(.today(clock: "08:30"), locale: en), "Today 08:30")
+        // en-layout r3: English follows the locale hour cycle ("Today 8:30 AM"); Chinese keeps the MP HH:mm.
+        XCTAssertTrue(ChannelMessageBurstGrouper.formatDivider(.today(clock: "08:30"), locale: en).hasPrefix("Today 8:30"))
         XCTAssertEqual(ChannelMessageBurstGrouper.formatDivider(.today(clock: "08:30")), "今天 08:30")
+        XCTAssertTrue(ChannelMessageBurstGrouper.formatDivider(.date(month: 11, day: 7, clock: "09:00"), locale: en).hasPrefix("Nov 7, 9:00"))
+        XCTAssertEqual(ChannelMessageBurstGrouper.formatDivider(.date(month: 11, day: 7, clock: "09:00"), locale: zh), "11月7日 09:00") // mp-club r3 pass 39: locale date, not raw MM-dd
     }
 
     func testClubRecordDecodesMyJoinReviewReasonAndTrimsBlank() throws {
@@ -1290,5 +1314,18 @@ final class ChannelSafetyFailClosedTests: XCTestCase {
         XCTAssertNotEqual(CoreClubChannelSafetyService.stableIdempotencyID(for: other), ids[0])
         let hex = String(repeating: "ab", count: 16)
         XCTAssertEqual(CoreClubChannelSafetyService.stableIdempotencyID(for: hex), hex)
+    }
+
+    // mp-club r3: ban rows read 封禁原因：<sentence> (MP club/governance), never "CODE: text".
+    func testBanReasonLineDropsCodeAndFollowsLocale() {
+        let en = Locale(identifier: "en")
+        let zh = Locale(identifier: "zh-Hans")
+        let legacy = "HARASSMENT: " + ChannelBanReasonCopy.legacyDefaultSentence
+        XCTAssertEqual(ChannelBanReasonCopy.line(code: "VIOLATION", text: legacy, locale: zh), "封禁原因：违反频道安全规则，已被管理员封禁")
+        XCTAssertEqual(ChannelBanReasonCopy.line(code: "VIOLATION", text: legacy, locale: en), "Reason: " + ChannelBanReasonCopy.legacyDefaultSentence)
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "SPAM", text: "SPAM: Repeated spam flooding", locale: en), "Repeated spam flooding")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "HARASSMENT", text: "", locale: zh), "骚扰或辱骂")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "X", text: "平台风控封禁", locale: zh), "平台风控封禁")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "X", text: "Note: keep calm", locale: en), "Note: keep calm")
     }
 }

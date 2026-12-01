@@ -118,12 +118,6 @@ struct MapPublicStoryNodeDetailView: View {
                 }
                 .e1HeroRow()
                 CYStatusChip(verbatim: layerString("mapPublicLayers.source.story_node"), tone: .info, systemImage: "book.pages")
-                Text(verbatim: "node #\(node.id) · topic #\(detail.id) · chapter #\(chapter.id)")
-                    .cyText(.meta)
-                    .monospacedDigit()
-                    .foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("mapPublicLayers.storyNode.domainIDs")
                 if let address = node.address ?? destination.address {
                     let shown = address.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !shown.isEmpty {
@@ -215,22 +209,21 @@ struct MapPublicStoryNodeDetailView: View {
 
     private func parentBlock(detail: TopicDetail, chapter: TopicChapter) -> some View {
         let theme = detail.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let chapterTitle = display(chapter.title)
+        let chapterTitle = chapter.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // mp-home r3 continue 106: a missing theme or chapter name is left out, never printed as "—".
         return VStack(alignment: .leading, spacing: CYSpacing.md) {
-            if theme.isEmpty {
-                Text(verbatim: "—")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYColor.textPrimary)
-                    .accessibilityIdentifier("mapPublicLayers.storyNode.parentThemeName")
-            } else {
+            if !theme.isEmpty {
                 CYImageCard(verbatim: theme, fallback: "mapPublicLayers.storyNode.parentSection", imageURL: httpsURL(detail.imageURL))
                     .accessibilityIdentifier("mapPublicLayers.storyNode.parentThemeName")
             }
-            Text(verbatim: chapterTitle)
-                .cyText(.body)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("mapPublicLayers.storyNode.parentChapterTitle")
+            if !chapterTitle.isEmpty {
+                Text(verbatim: chapterTitle)
+                    .cyText(.body)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(chapterTitle, locale: locale))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("mapPublicLayers.storyNode.parentChapterTitle")
+            }
             if let chapterDesc = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines), !chapterDesc.isEmpty {
                 Text(verbatim: chapterDesc)
                     .cyText(.meta)
@@ -244,6 +237,7 @@ struct MapPublicStoryNodeDetailView: View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text(verbatim: display(template.title))
                 .cyText(.cardTitle)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(display(template.title), locale: locale))
                 .foregroundStyle(CYColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let duration = template.duration {
@@ -268,7 +262,7 @@ struct MapPublicStoryNodeDetailView: View {
             .aspectRatio(16.0 / 10.0, contentMode: .fit)
             .overlay {
                 if let url = httpsURL(rawURL) {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { CYCoverArt(seed: seed, symbol: "book.pages") }
                     }
                 } else {

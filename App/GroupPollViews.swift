@@ -78,9 +78,11 @@ import SwiftUI
         }
         .interactiveDismissDisabled(creating && draftChanged && owner.visiblePoll == nil)
         .onAppear { model.observe(); sourceActive = true; owner.resume() }
-        .confirmationDialog("仅重试已保存的原投票草稿与相同 clientPollKey，不根据 NOT_FOUND 新建投票或变更截止时间。",isPresented:$confirmOriginalRetry) {
-            Button("确认重试原投票创建") { run(.retry) }
-            Button("取消",role:.cancel) {}
+        .confirmationDialog("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
+            Button("poll.retryCreate.confirm") { run(.retry) }
+            Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text("poll.retryCreate.confirmMessage")
         }
         .task(id: entryCurrent) {
             guard entryCurrent else { return }
@@ -139,7 +141,7 @@ import SwiftUI
             } header: {
                 Text("poll.question")
             } footer: {
-                Text(verbatim: "\(question.utf16.count) / 200").monospacedDigit()
+                Text(verbatim: "\(question.utf16.count) / 200").monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(question.utf16.count)) \(Int(200))"))
             }
             Section {
                 ForEach(options.indices, id: \.self) { index in
@@ -147,8 +149,9 @@ import SwiftUI
                         TextField("poll.optionPrompt", text: $options[index], axis: .vertical).focused($focused)
                             .accessibilityIdentifier("poll.option.\(index)")
                         if options.count > 2 {
-                            Button { options.remove(at: index) } label: { Image(systemName: "minus.circle") }
+                            Button { options.remove(at: index) } label: { Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless).accessibilityLabel(Text("poll.removeOption"))
+                                .accessibilityValue(Text(verbatim: options[index]))
                                 .accessibilityIdentifier("poll.remove.\(index)")
                         }
                     }
@@ -193,7 +196,7 @@ import SwiftUI
                     }
                     if poll.hasResults, let count = option.voteCount, let total = poll.totalVoters {
                         ProgressView(value: Double(count), total: Double(max(total, 1))).accessibilityLabel(Text(verbatim: option.content))
-                            .accessibilityValue(Text(verbatim: "\(count) / \(total)"))
+                            .accessibilityValue(Text("a11y.value.ofTotal \(count) \(total)"))
                     }
                     if owner.canVote {
                         Button { selectedOption = option.id } label: {

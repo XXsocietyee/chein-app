@@ -26,29 +26,97 @@ enum DesignFixtureRegistry {
         case "kit-merchant": return AnyView(KitGalleryFixture(domain: .merchant))
         case "d2-home": return AnyView(D2Fixture(screen: .home))
         case "d2-home-offline": return AnyView(D2Fixture(screen: .homeOffline))
+        case "d2-home-empty": return AnyView(D2Fixture(screen: .homeEmpty))
+        case "d2-home-failed": return AnyView(D2Fixture(screen: .homeSectionFailed))
+        case "rep3-activity-list": return AnyView(HomeActivityListFixture(failing: false))
+        case "rep3-activity-list-failed": return AnyView(HomeActivityListFixture(failing: true))
+        case "rep3-activity-list-empty": return AnyView(ActivityListEmptyFixture())
+        case "t5-official-detail": return AnyView(OfficialDetailDesignFixture(mode: .running))
+        case "t5-official-detail-signup": return AnyView(OfficialDetailDesignFixture(mode: .signup))
+        case "t5-official-detail-paused": return AnyView(OfficialDetailDesignFixture(mode: .paused))
+        case "t5-official-detail-ended": return AnyView(OfficialDetailDesignFixture(mode: .ended))
+        case "t5-official-detail-unavailable": return AnyView(OfficialDetailDesignFixture(mode: .unavailable))
+        case "t5-official-detail-error": return AnyView(OfficialDetailDesignFixture(mode: .failure))
+        case "t5-coop-invite-detail": return AnyView(CoopInviteDetailDesignFixture(mode: .pending))
+        case "t5-coop-invite-detail-accepted": return AnyView(CoopInviteDetailDesignFixture(mode: .accepted))
+        case "t5-coop-invite-detail-ended": return AnyView(CoopInviteDetailDesignFixture(mode: .ended))
+        case "t5-coop-invite-detail-unavailable": return AnyView(CoopInviteDetailDesignFixture(mode: .unavailable))
+        case "t5-coop-invite-detail-error": return AnyView(CoopInviteDetailDesignFixture(mode: .failure))
+        case "t5-coop-nearby": return AnyView(CoopNearbyDesignFixture(mode: .content))
+        case "t5-coop-nearby-empty": return AnyView(CoopNearbyDesignFixture(mode: .empty))
+        case "t5-coop-nearby-error": return AnyView(CoopNearbyDesignFixture(mode: .failure))
+        case "t5-coop-nearby-location-denied": return AnyView(CoopNearbyDesignFixture(mode: .locationDenied))
+        case "t5-coop-nearby-no-permission": return AnyView(CoopNearbyDesignFixture(mode: .noPermission))
+        case "t5-coop-settlement": return AnyView(CoopSettlementDesignFixture(mode: .credited))
+        case "t5-coop-settlement-awaiting": return AnyView(CoopSettlementDesignFixture(mode: .awaiting))
+        case "t5-coop-settlement-unsettled": return AnyView(CoopSettlementDesignFixture(mode: .unsettled))
+        case "t5-coop-settlement-missing": return AnyView(CoopSettlementDesignFixture(mode: .missing))
+        case "t5-coop-settlement-error": return AnyView(CoopSettlementDesignFixture(mode: .failure))
+        case "t5-coop-settlement-no-permission": return AnyView(CoopSettlementDesignFixture(mode: .noPermission))
+        case "t5-coop-settlement-signed-out": return AnyView(CoopSettlementDesignFixture(mode: .signedOut))
+        case "t5-coop-settlement-loading": return AnyView(CoopSettlementDesignFixture(mode: .loading))
+        case "t5-coop-invite": return AnyView(CoopInviteDesignFixture(mode: .content))
+        case "t5-coop-invite-no-topics": return AnyView(CoopInviteDesignFixture(mode: .noTopics))
+        case "t5-coop-invite-no-targets": return AnyView(CoopInviteDesignFixture(mode: .noTargets))
+        case "t5-coop-invite-error": return AnyView(CoopInviteDesignFixture(mode: .failure))
+        case "t5-coop-invite-no-permission": return AnyView(CoopInviteDesignFixture(mode: .noPermission))
+        case "t5-coop-invite-signed-out": return AnyView(CoopInviteDesignFixture(mode: .signedOut))
+        case "t5-coop-invite-loading": return AnyView(CoopInviteDesignFixture(mode: .loading))
+        case "t5-coop-list": return AnyView(CoopListDesignFixture(mode: .content))
+        case "t5-coop-list-empty": return AnyView(CoopListDesignFixture(mode: .empty))
+        case "t5-coop-list-error": return AnyView(CoopListDesignFixture(mode: .failure))
+        case "t5-coop-list-signed-out": return AnyView(CoopListDesignFixture(mode: .signedOut))
+        case "t5-coop-list-no-permission": return AnyView(CoopListDesignFixture(mode: .noPermission))
+        case "t5-coop-list-loading": return AnyView(CoopListDesignFixture(mode: .loading))
+        case "t5-coop-list-partial": return AnyView(CoopListDesignFixture(mode: .partial))
+        case "t5-official-inbox": return AnyView(OfficialInboxDesignFixture(mode: .content))
+        case "t5-official-inbox-empty": return AnyView(OfficialInboxDesignFixture(mode: .empty))
+        case "t5-official-inbox-error": return AnyView(OfficialInboxDesignFixture(mode: .failure))
+        case "t5-official-inbox-signed-out": return AnyView(OfficialInboxDesignFixture(mode: .signedOut))
+        case "t5-official-mine": return AnyView(OfficialPublishedDesignFixture(mode: .content))
+        case "t5-official-mine-empty": return AnyView(OfficialPublishedDesignFixture(mode: .empty))
+        case "t5-official-mine-error": return AnyView(OfficialPublishedDesignFixture(mode: .failure))
+        case "t5-official-mine-signed-out": return AnyView(OfficialPublishedDesignFixture(mode: .signedOut))
+        case "t5-official-organizer": return AnyView(OfficialOrganizerDesignFixture(mode: .draft))
+        case "t5-official-organizer-blocked": return AnyView(OfficialOrganizerDesignFixture(mode: .blocked))
+        case "t5-official-organizer-paused": return AnyView(OfficialOrganizerDesignFixture(mode: .paused))
+        case "t5-official-organizer-error": return AnyView(OfficialOrganizerDesignFixture(mode: .failure))
         case "d2-search": return AnyView(D2Fixture(screen: .search))
         case "d2-search-results": return AnyView(D2Fixture(screen: .searchResults))
+        case "d2-search-empty": return AnyView(D2Fixture(screen: .searchEmpty))
+        case "d2-search-failed": return AnyView(D2Fixture(screen: .searchFailed))
         case "d2-search-offline": return AnyView(D2Fixture(screen: .searchOffline))
         case "d2-square": return AnyView(D2Fixture(screen: .square))
         case "d2-square-empty": return AnyView(D2Fixture(screen: .squareEmpty))
+        case "d2-square-failed": return AnyView(D2Fixture(screen: .squareFailed))
+        case "d2-square-detail": return AnyView(SquareDetailDesignFixtureHost(scenario: .content))
+        case "d2-square-detail-no-comments": return AnyView(SquareDetailDesignFixtureHost(scenario: .empty))
+        case "d2-square-detail-comments-failed": return AnyView(SquareDetailDesignFixtureHost(scenario: .partial))
+        case "d2-square-detail-unavailable": return AnyView(SquareDetailDesignFixtureHost(scenario: .unavailable))
+        case "d2-square-detail-failed": return AnyView(SquareDetailDesignFixtureHost(scenario: .failure))
         case "d2-play": return AnyView(D2Fixture(screen: .play))
         case "d2-city": return AnyView(D2Fixture(screen: .city))
         case "d2-npc": return AnyView(D2Fixture(screen: .npc))
         case "d2-inbox": return AnyView(D2Fixture(screen: .inbox))
         case "d2-inbox-empty": return AnyView(D2Fixture(screen: .inboxEmpty))
+        case "d2-inbox-error": return AnyView(D2Fixture(screen: .inboxError))
+        case "d2-inbox-signed-out": return AnyView(D2Fixture(screen: .inboxSignedOut))
+        case "d2-inbox-loading": return AnyView(D2Fixture(screen: .inboxLoading))
         case "nearby-empty": return AnyView(NearbyTeamFixtureRoot(emptyMine: true).themeDomain(.player))
         case "d2-me": return AnyView(D2Fixture(screen: .me))
-        case "d2-roam": return AnyView(D2Fixture(screen: .roam))
+        // mp-roam r3 (ADA 1128 d2-roam P0): the shipping 漫游 tab root (map home), not the legacy roam browser.
+        case "d2-roam": return AnyView(RoamMapHomeFixture())
         // Wave 3 B2: Today card tap with a self-playing synthetic finger (loops every 2.6 s).
         case "wave-today-roam": return AnyView(WaveTodayFixture(kind: .roam))
         case "wave-today-ticket": return AnyView(WaveTodayFixture(kind: .ticket))
         case "wave-today-club": return AnyView(WaveTodayFixture(kind: .club))
         case "e5b-unlock": return AnyView(E5bMomentFixture(kind: .unlock))
-        case "e5b-stamp": return AnyView(E5bMomentFixture(kind: .stamp))
+        // mp-roam r3 (ADA 11-28 e5b-stamp): the real citystamp slip, collected (MP 换票), not the generic moment.
+        case "e5b-stamp": return AnyView(RoamStampCollectedFixture())
         case "e5b-checkin": return AnyView(E5bMomentFixture(kind: .checkIn))
         case "e5b-badge-wall": return AnyView(E5bBadgeWallFixture())
         case "a11y-roam-ax5": return AnyView(A11yRoamAX5Fixture())
-        case "a11y-badges-ax5": return AnyView(A11yPassportAX5Fixture())
+        case "a11y-badges-ax5": return AnyView(A11yBadgesAX5Fixture())
         case "a11y-passport-ax5": return AnyView(A11yPassportAX5Fixture())
         case "e5b-join": return AnyView(E5bJoinFixture())
         // Activity detail collapse (W3-3): synthetic ActivityFixtureReader data, pinned pill on.
@@ -59,10 +127,10 @@ enum DesignFixtureRegistry {
         case "ia-tabs": return AnyView(IATabsFixture())
         case "ia-explore-create": return AnyView(IAExploreCreateFixture(hasPublishingSession: true))
         case "ia-explore-no-create": return AnyView(IAExploreCreateFixture(hasPublishingSession: false))
-        case "ia-passport": return AnyView(IAPassportFixture(count: 3, badges: [PassportBadge(id: 0, name: "Night Owl"), PassportBadge(id: 1, name: "First Roam"), PassportBadge(id: 2, name: nil)]))
+        case "ia-passport": return AnyView(IAPassportFixture(count: 3, badges: [PassportBadge(id: 0, name: iaFixtureText("Night Owl", "夜猫子")), PassportBadge(id: 1, name: iaFixtureText("First Stamp", "第一枚印章")), PassportBadge(id: 2, name: iaFixtureText("Market Regular", "菜场常客"))], badgeTotal: 6))
         case "ia-passport-no-badges": return AnyView(IAPassportFixture(count: 3, badges: []))
         case "ia-passport-unknown": return AnyView(IAPassportFixture(count: nil))
-        case "ia-passport-ax5": return AnyView(IAPassportFixture(count: 3, badges: [PassportBadge(id: 0, name: "Night Owl"), PassportBadge(id: 1, name: "First Roam")]).environment(\.dynamicTypeSize, .accessibility5))
+        case "ia-passport-ax5": return AnyView(IAPassportFixture(count: 3, badges: [PassportBadge(id: 0, name: iaFixtureText("Night Owl", "夜猫子")), PassportBadge(id: 1, name: iaFixtureText("First Stamp", "第一枚印章"))]).environment(\.dynamicTypeSize, .accessibility5))
         case "ia-deeplinks": return AnyView(IADeepLinksFixture())
         case "welcome": return AnyView(WelcomeFixture())
         case "welcome-menu": return AnyView(WelcomeMenuFixture())
@@ -108,6 +176,8 @@ enum DesignFixtureRegistry {
         case "d4-ops-create": return AnyView(D4ClubOpsFixture(screen: .operations(create: true)))
         case "d4-ops-facts": return AnyView(D4ClubOpsFixture(screen: .operationsFacts(unknown: false)))
         case "d4-ops-facts-unknown": return AnyView(D4ClubOpsFixture(screen: .operationsFacts(unknown: true)))
+        case "d4-event-ops": return AnyView(D4ClubOpsFixture(screen: .eventOps(emptySeries: false)))
+        case "d4-event-ops-empty": return AnyView(D4ClubOpsFixture(screen: .eventOps(emptySeries: true)))
         // D5 merchant console (synthetic data, light, real views under .roleTheme(.merchant))
         case "merchant-home": return merchantConsoleFixture(.home)
         case "merchant-home-unknown": return merchantConsoleFixture(.homeUnknown)
@@ -118,7 +188,43 @@ enum DesignFixtureRegistry {
         case "merchant-coupons": return merchantCouponFixture()
         case "d6-play": return AnyView(D6MapFixture(kind: .play))
         case "d6-play-loading": return AnyView(D6MapFixture(kind: .playLoading))
-        case "d6-roam": return AnyView(D6MapFixture(kind: .roam))
+        // mp-roam r3: the same map home with nothing nearby (MP P-26 empty 附近活动 peek).
+        case "d6-roam": return AnyView(RoamMapHomeFixture(nearbyEmpty: true))
+        // mp-roam r3: 漫游记录 (subpackageRoam/history) content / empty / error states for the sweep.
+        case "r3-roam-history": return AnyView(NavigationStack { RoamHistoryView(reader: RoamExperienceFixtureReader(scenario: .content), toolsReader: RoamPassportToolsFixtureReader(scenario: .content)) })
+        case "r3-roam-history-empty": return AnyView(NavigationStack { RoamHistoryView(reader: RoamExperienceFixtureReader(scenario: .empty)) })
+        case "r3-roam-history-error": return AnyView(NavigationStack { RoamHistoryView(reader: RoamExperienceFixtureReader(scenario: .failure)) })
+        // mp-roam r3: 本次漫游 (scene-roam-session) content / not-found / error states for the sweep.
+        case "r3-roam-session": return AnyView(NavigationStack { RoamHistoryDetailView(reader: RoamExperienceFixtureReader(scenario: .content), timestamp: 1_700_000_000_000) })
+        case "r3-roam-session-missing": return AnyView(NavigationStack { RoamHistoryDetailView(reader: RoamExperienceFixtureReader(scenario: .content), timestamp: 1) })
+        case "r3-roam-session-error": return AnyView(NavigationStack { RoamHistoryDetailView(reader: RoamExperienceFixtureReader(scenario: .failure), timestamp: 1_700_000_000_000) })
+        // mp-roam r3: 集邮册 (scene-roam-stamp-album) empty / error states for the sweep (content = e2-stamp-album).
+        case "r3-roam-stamp-album-empty": return AnyView(NavigationStack { RoamStampAlbumView(reader: RoamExperienceFixtureReader(scenario: .empty)) })
+        case "r3-roam-stamp-album-error": return AnyView(NavigationStack { RoamStampAlbumView(reader: RoamExperienceFixtureReader(scenario: .failure)) })
+        // mp-roam r3: 官方线路 (subpackageRoam/official-routes) list / empty / error on the shipping map-home list.
+        case "r3-roam-routes": return RoamR3RoutesFixture.make(.content)
+        case "r3-roam-routes-empty": return RoamR3RoutesFixture.make(.empty)
+        case "r3-roam-routes-error": return RoamR3RoutesFixture.make(.failure)
+        case "r3-roam-route": return RoamR3RoutesFixture.makeDetail(.content)
+        case "r3-roam-route-error": return RoamR3RoutesFixture.makeDetail(.failure)
+        case "r3-roam-route-notfound": return RoamR3RoutesFixture.makeDetail(.notFound)
+        // mp-roam r3: 地点详情 (subpackageRoam/poi-detail → scene-roam-poi-detail) node card / error / unavailable / missing.
+        case "r3-roam-poi": return RoamR3PoiFixture.make(.content)
+        case "r3-roam-poi-error": return RoamR3PoiFixture.make(.failure)
+        case "r3-roam-poi-unavailable": return RoamR3PoiFixture.make(.unavailable)
+        case "r3-roam-poi-missing": return RoamR3PoiFixture.make(.missing)
+        // mp-roam r3: 附近 (subpackageRoam/nearby) team list / 附近暂无节点 / 附近信息获取失败 on the shipping NearbyTeamsView.
+        case "r3-roam-nearby": return RoamR3NearbyFixture.make(.content)
+        case "r3-roam-nearby-empty": return RoamR3NearbyFixture.make(.empty)
+        case "r3-roam-nearby-error": return RoamR3NearbyFixture.make(.failure)
+        case "r3-roam-my-teams": return RoamR3NearbyFixture.make(.mine)
+        case "r3-roam-my-teams-empty": return RoamR3NearbyFixture.make(.mineEmpty)
+        case "r3-roam-my-teams-error": return RoamR3NearbyFixture.make(.mineFailure)
+        case "r3-roam-my-teams-signedout": return RoamR3NearbyFixture.make(.mineSignedOut)
+        // mp-roam r3: 官方活动 (scene-roam-task-list) list / cy-empty 暂无进行中的活动 / cy-error 活动列表没能打开 + 重试.
+        case "r3-roam-tasks": return AnyView(NavigationStack { RoamOfficialTasksView(roamReader: RoamExperienceFixtureReader(scenario: .content), reader: OfficialFixtureReader(scenario: .content)) })
+        case "r3-roam-tasks-empty": return AnyView(NavigationStack { RoamOfficialTasksView(roamReader: RoamExperienceFixtureReader(scenario: .content), reader: OfficialFixtureReader(scenario: .empty)) })
+        case "r3-roam-tasks-error": return AnyView(NavigationStack { RoamOfficialTasksView(roamReader: RoamExperienceFixtureReader(scenario: .content), reader: OfficialFixtureReader(scenario: .failure)) })
         case "d6-search": return AnyView(D6MapFixture(kind: .search))
         case "d6-live": return AnyView(D6MapFixture(kind: .live))
         // REAL RoamLiveSessionView on the synthetic RoamLiveFixture controller (offline example, no GPS/network).
@@ -167,6 +273,8 @@ enum DesignFixtureRegistry {
             if let qr = MainActor.assumeIsolated({ QRScanFixtures.make(name) }) { return qr }
             // G1 / G7-G8 / parity-b player views on a synthetic transport (GParityFixtures): g-<view>[-<non-happy state>]
             if let g = MainActor.assumeIsolated({ GParityFixtures.make(name) }) { return g }
+            // G8-shots: MP-vs-app comparison screens (ParityShotsFixtures): shots-<screen>
+            if let shots = MainActor.assumeIsolated({ ParityShotsFixtures.make(name) }) { return shots }
             // Handovers 59–62: error sentences, permission primers, compliance pages, search filters.
             if let cur6 = MainActor.assumeIsolated({ CurFixtures6.make(name) }) { return cur6 }
             if let preview = MainActor.assumeIsolated({ IMRecipientPreviewFixtures.make(name) }) { return preview }
@@ -216,6 +324,10 @@ enum E4Fixtures {
         case "e4-deregister-blocked": return wrap(E4ComplianceFixture(kind: .deregisterBlocked))
         case "e4-marketing": return wrap(E4ComplianceFixture(kind: .marketing))
         case "e4-tickets": return wrap(TicketWalletFixtureHostView())
+        // mp-mine r3 (Next round 3): MP signup empty / error / no-permission shells, one action each.
+        case "e4-tickets-empty": return wrap(TicketWalletFixtureHostView(scenario: .empty))
+        case "e4-tickets-error": return wrap(TicketWalletFixtureHostView(scenario: .failure))
+        case "e4-tickets-guest": return wrap(TicketWalletFixtureHostView(scenario: .guest))
         case "e4-profile-edit": return wrap(ProfileEditFixtureHost(scenario: "success"))
         case "e4-profile-edit-error": return wrap(ProfileEditFixtureHost(scenario: "rejected"))
         case "e4-settings-support": return wrap(SettingsFixtureHostView())
@@ -226,26 +338,38 @@ enum E4Fixtures {
         case "e4-collection": return wrap(AccountCollectionFixtureHostView())
         case "e4-creator-apply": return wrap(PublisherLifecycleFixtureRoot(creatorOnly: true))
         case "e4-complaint": return wrap(ProfileComplaintPreparationFixtureView(scenario: "content"))
-        case "e4-member": return wrap(MemberHomeFixtureHost(scenario: "ready"))
+        // mp-mine r3 (01:10 sweep): the 我的 root in MP structure, on 关于 (当前权益), not a card + benefits without tabs.
+        case "e4-member": return wrap(D2MeFixture(initialTab: .about))
         case "e4-participants": return wrap(ParticipantFixtureHostView())
-        case "e4-self-projects": return wrap(ProfileSelfProjectsFixtureHost(scenario: "content"))
-        case "e4-self-growth": return wrap(ProfileSelfGrowthFixtureHost(scenario: "content"))
-        case "e4-self-medals": return wrap(ProfileSelfMedalsFixtureHost(scenario: "content"))
+        case "e4-self-projects": return wrap(ProfileSelfProjectsFixtureHost(scenario: "content", showsTestControls: false))
+        case "e4-self-projects-error": return wrap(ProfileSelfProjectsFixtureHost(scenario: "failure", showsTestControls: false))
+        case "e4-self-growth": return wrap(ProfileSelfGrowthFixtureHost(scenario: "content", showsTestControls: false))
+        case "e4-self-growth-zero": return wrap(ProfileSelfGrowthFixtureHost(scenario: "zero", showsTestControls: false))
+        case "e4-self-growth-error": return wrap(ProfileSelfGrowthFixtureHost(scenario: "failure", showsTestControls: false))
+        case "e4-self-medals": return wrap(ProfileSelfMedalsFixtureHost(scenario: "content", showsTestControls: false, initialTab: "achievements"))
         case "e4-template-mine": return wrap(TemplateAuthoringFixtureHostView())
         case "e4-wallet-income": return wrap(WalletCommerceFixtureHost(designPage: "income"))
+        case "e4-wallet-income-empty": return wrap(WalletCommerceFixtureHost(designPage: "income", stateArguments: ["--wallet-paged-ledger-empty"]))
         case "e4-wallet-points": return wrap(WalletCommerceFixtureHost(designPage: "points"))
+        case "e4-wallet-points-empty": return wrap(WalletCommerceFixtureHost(designPage: "points", stateArguments: ["--wallet-paged-ledger-empty"]))
+        case "e4-wallet-points-error": return wrap(WalletCommerceFixtureHost(designPage: "points", stateArguments: ["--wallet-paged-ledger-recover"]))
         case "e4-wallet-balance": return wrap(WalletCommerceFixtureHost(designPage: "balance"))
+        // mp-mine r3 (Next round 3): ledger empty and error (first read fails, 重试 recovers) for the sweep.
+        case "e4-wallet-balance-empty": return wrap(WalletCommerceFixtureHost(designPage: "balance", stateArguments: ["--wallet-ledger-empty"]))
+        case "e4-wallet-balance-error": return wrap(WalletCommerceFixtureHost(designPage: "balance", stateArguments: ["--wallet-ledger-recover"]))
         case "e4-wallet-assets": return wrap(WalletCommerceFixtureHost(designPage: "assets"))
         case "e4-wallet-analysis": return wrap(WalletCommerceFixtureHost(designPage: "analysis"))
         case "e4-wallet-bank": return wrap(WalletCommerceFixtureHost(designPage: "bank"))
         case "e4-wallet-withdrawals": return wrap(WalletCommerceFixtureHost(designPage: "withdrawals"))
+        case "e4-wallet-withdrawals-empty": return wrap(WalletCommerceFixtureHost(designPage: "withdrawals", stateArguments: ["--wallet-withdrawals-empty"]))
+        case "e4-wallet-withdrawals-error": return wrap(WalletCommerceFixtureHost(designPage: "withdrawals", stateArguments: ["--wallet-withdrawals-recover"]))
         case "e4-wallet-tasks": return wrap(WalletCommerceFixtureHost(designPage: "tasks"))
         default: return T12T13DesignFixtures.make(name)
         }
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).preferredColorScheme(.dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player))
     }
 }
 #endif
@@ -282,9 +406,12 @@ struct E4LoginFixture: View {
     let error: String?
     let working: Bool
     @StateObject private var session = AppSession()
+    /// Sweep 17:30 (zh): the state fixture showed only phone sign-in; render the shipped channel set like `login-player`.
+    @State private var channels = LoginFixture.approvedChannels()
     var body: some View {
         var view = LoginView(intent: .player)
-        view.designOverride = .init(showsPassword: false, username: "", errorKey: error, working: working)
+        view.designOverride = .init(showsPassword: false, username: "", errorKey: error, working: working,
+                                    authChannels: channels)
         return view.environmentObject(session)
     }
 }
@@ -295,7 +422,8 @@ struct E4SettingsFixture: View {
     @StateObject private var session = AppSession()
     var body: some View {
         var view = SettingsView()
-        view.designOverride = .init(nickname: "Mia Chen", level: 7, query: query)
+        // Same member as d2-me / e4-member, in the UI language (00:10 sweep: "Mia Chen" Lv.7 beside 示例会员 Lv.3).
+        view.designOverride = .init(nickname: iaFixtureText("Lin Yu", "林雨"), level: 3, query: query)
         return view.environmentObject(session).environmentObject(NativeOriginalUnreadBadgeState())
     }
 }
@@ -412,11 +540,15 @@ enum CoreGapPageFixtures {
 // MARK: T5 fixtures (DEBUG only, strictly offline synthetic data)
 
 enum T5PageFixtures {
+    /// Fixture data follows the UI language (coordinator 19:15: no Chinese data in the English UI).
+    private static func tt(_ en: String, _ zh: String) -> String {
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
+    }
     private static let samplePass = PassProductCard(
         id: "t5-pass-1",
-        name: "杭州老城三游通票",
+        name: tt("Hangzhou Old Town 3-Walk Pass", "杭州老城三游通票"),
         kind: .cityBundle,
-        city: "杭州",
+        city: tt("Hangzhou", "杭州"),
         validity: .daysAfterPurchase(30),
         seats: 2,
         cashPriceText: "¥168.00",
@@ -425,13 +557,21 @@ enum T5PageFixtures {
         giftAllowed: true,
         giftOnly: false,
         isExtraSeat: false,
-        faceText: "杭城通"
+        faceText: tt("HZ", "杭城通")
     )
 
     @MainActor static func make(_ name: String) -> AnyView? {
         switch name {
-        case "t5-baoming": return wrapPlayer(RegistrationFixtureHostView(scenario: .standard))
-        case "t5-baoming-error": return wrapPlayer(RegistrationFixtureHostView(scenario: .quoteError))
+        case "t5-baoming": return wrapPlayer(RegistrationFixtureHostView(scenario: .standard, hidesFixtureNotice: true))
+        case "t5-baoming-error": return wrapPlayer(RegistrationFixtureHostView(scenario: .quoteError, hidesFixtureNotice: true))
+        case "t5-baoming-paying": return wrapPlayer(RegistrationAppPayFixtureHost(paid: false))
+        case "t5-baoming-paid": return wrapPlayer(RegistrationAppPayFixtureHost(paid: true))
+        case "t5-team-detail": return wrapPlayer(TeamDetailDesignFixtureHost(mode: .leader))
+        case "t5-team-invite": return wrapPlayer(TeamDetailDesignFixtureHost(mode: .invitation))
+        case "t5-team-detail-error": return wrapPlayer(TeamDetailDesignFixtureHost(mode: .failure))
+        case "t5-team-join": return wrapPlayer(TeamJoinDesignFixtureHost(mode: .blank))
+        case "t5-team-join-invalid": return wrapPlayer(TeamJoinDesignFixtureHost(mode: .invalid))
+        case "t5-team-join-network": return wrapPlayer(TeamJoinDesignFixtureHost(mode: .network))
         case "t5-pricing": return wrapMerchant(T5PublisherPricingFixtureHost(failed: false))
         case "t5-pricing-error": return wrapMerchant(T5PublisherPricingFixtureHost(failed: true))
         case "t5-partner": return wrapMerchant(T5PublisherPartnerFixtureHost(failed: false))
@@ -446,9 +586,9 @@ enum T5PageFixtures {
                     samplePass,
                     PassProductCard(
                         id: "t5-pass-2",
-                        name: "西湖周末限时畅玩卡",
+                        name: tt("West Lake Weekend Pass", "西湖周末限时畅玩卡"),
                         kind: .timedPass,
-                        city: "杭州",
+                        city: tt("Hangzhou", "杭州"),
                         validity: .daysFromFirstPlay(7),
                         seats: nil,
                         cashPriceText: "¥88.00",
@@ -457,7 +597,7 @@ enum T5PageFixtures {
                         giftAllowed: false,
                         giftOnly: false,
                         isExtraSeat: false,
-                        faceText: "7日"
+                        faceText: tt("7 days", "7日")
                     )
                 ],
                 orders: [],
@@ -466,7 +606,7 @@ enum T5PageFixtures {
             )
             return wrapPlayer(NavigationStack {
                 PassMarketView(
-                    state: PassMarketState(content: .ready(content), pointBalance: 1280, member: .plans("¥19/mo"), refreshFailed: false),
+                    state: PassMarketState(content: .ready(content), pointBalance: 1280, member: .plans(tt("¥19/mo", "¥19/月")), refreshFailed: false),
                     initialTab: .shop,
                     onReload: { _ in },
                     onOpenProduct: { _ in },
@@ -480,7 +620,7 @@ enum T5PageFixtures {
             return wrapPlayer(NavigationStack {
                 PassMarketView(
                     state: PassMarketState(content: .ready(PassMarketContent(products: [samplePass], orders: [], giftsBought: [], giftsReceived: [])),
-                                           pointBalance: 1280, member: .plans("¥19/mo"), refreshFailed: false),
+                                           pointBalance: 1280, member: .plans(tt("¥19/mo", "¥19/月")), refreshFailed: false),
                     initialTab: .shop,
                     onReload: { _ in },
                     onOpenProduct: { _ in },
@@ -489,10 +629,26 @@ enum T5PageFixtures {
                     pointsDestination: { AnyView(WalletLedgerPointsFixturePage()) }
                 )
             })
-        case "t5-pass-market-error":
+        case "t5-pass-market-empty", "t5-pass-market-orders-empty", "t5-pass-market-loading":
+            // State fixtures for the sweep: nothing on sale (暂无在售通行证), no orders, and the first load.
+            let emptyContent = PassMarketContent(products: [], orders: [], giftsBought: [], giftsReceived: [])
             return wrapPlayer(NavigationStack {
                 PassMarketView(
-                    state: PassMarketState(content: .failed("Offline load error"), pointBalance: nil, member: nil, refreshFailed: false),
+                    state: PassMarketState(content: name == "t5-pass-market-loading" ? .loading : .ready(emptyContent),
+                                           pointBalance: nil, member: nil, refreshFailed: false),
+                    initialTab: name == "t5-pass-market-orders-empty" ? .orders : .shop,
+                    onReload: { _ in },
+                    onOpenProduct: { _ in },
+                    onOpenMembership: {},
+                    onOpenLibrary: nil,
+                    pointsDestination: nil
+                )
+            })
+        case "t5-pass-market-error":
+            // nil message: the page shows the localized MP load-failed copy, never fixture English in zh-Hans.
+            return wrapPlayer(NavigationStack {
+                PassMarketView(
+                    state: PassMarketState(content: .failed(nil), pointBalance: nil, member: nil, refreshFailed: false),
                     initialTab: .shop,
                     onReload: { _ in },
                     onOpenProduct: { _ in },
@@ -636,7 +792,7 @@ enum T5PageFixtures {
                     rank: JourneyRankState(),
                     rate: .idle,
                     shareURL: nil,
-                    topicName: "西湖夜游漫步",
+                    topicName: mpJourneyFixtureText("West Lake Night Walk", "西湖夜游漫步"),
                     onRetry: {},
                     onSignIn: {},
                     onLoadRank: {},
@@ -668,7 +824,7 @@ enum T5PageFixtures {
     }
 
     @MainActor private static func wrapPlayer<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().preferredColorScheme(.dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground())
     }
 
     @MainActor private static func wrapMerchant<V: View>(_ view: V) -> AnyView {
@@ -772,10 +928,15 @@ private actor T5OrderCenterTransport: HTTPTransport {
     let failed: Bool
     init(failed: Bool) { self.failed = failed }
     func send(_ request: URLRequest) async throws -> (Data, Int) {
+        // Fixture payload follows the UI language (coordinator 19:50: no Chinese data in the English UI).
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
         if failed {
-            return (Data(#"{"code":404,"msg":"订单不存在"}"#.utf8), 404)
+            let error = zh ? #"{"code":404,"msg":"订单不存在"}"# : #"{"code":404,"msg":"Order not found"}"#
+            return (Data(error.utf8), 404)
         }
-        let json = #"{"code":200,"msg":"ok","data":{"kind":"COMMERCE","id":"42","orderNo":"CY20260001","title":"杭州老城畅玩卡","statusText":"已支付","amountText":"168.00","createdAtText":"2026-11-14 10:00"}}"#
+        let json = zh
+            ? #"{"code":200,"msg":"ok","data":{"kind":"COMMERCE","id":"42","orderNo":"CY20260001","title":"杭州老城畅玩卡","statusText":"已支付","amountText":"168.00","createdAtText":"2026-11-14 10:00"}}"#
+            : #"{"code":200,"msg":"ok","data":{"kind":"COMMERCE","id":"42","orderNo":"CY20260001","title":"Hangzhou Old Town Play Pass","statusText":"Paid","amountText":"168.00","createdAtText":"2026-11-14 10:00"}}"#
         return (Data(json.utf8), 200)
     }
 }
@@ -820,12 +981,12 @@ private actor T5OrderCenterTransport: HTTPTransport {
         }
         func catalog(topicID: FreeExploreLaunchID) async throws -> FreeExploreLaunchCatalog {
             if failed { throw FreeExploreLaunchFailure.response(status: 503, code: 503, businessCode: nil, message: nil) }
-            return try decode(["topicId": 88, "topicName": "示例自由探索套票：河坊街茶韵线", "productType": 2, "saleEnabled": false, "reservationEnabled": true,
-                               "items": [["chapterId": 3, "name": "老城茶街章节", "unitsPerHolder": 1,
-                                          "stores": [["offerId": 29, "merchantName": "清河坊示范茶馆", "validEnd": "2026-12-31"]]]]])
+            return try decode(["topicId": 88, "topicName": mpJourneyFixtureText("Sample free-explore pass: Hefang Street tea trail", "示例自由探索套票：河坊街茶韵线"), "productType": 2, "saleEnabled": false, "reservationEnabled": true,
+                               "items": [["chapterId": 3, "name": mpJourneyFixtureText("Old Town Tea Street chapter", "老城茶街章节"), "unitsPerHolder": 1,
+                                          "stores": [["offerId": 29, "merchantName": mpJourneyFixtureText("Qinghefang sample teahouse", "清河坊示范茶馆"), "validEnd": "2026-12-31"]]]]])
         }
         func order(registrationID: FreeExploreLaunchID) async throws -> FreeExploreLaunchOrder {
-            try decode(["registrationId": 41, "bundle": [
+            try decode(["registrationId": 41, "registrationNo": "CY2026112700041", "paymentStatus": 2, "registrationStatus": 2, "bundle": [
                 "order": ["registrationId": 41, "holderMemberId": 7, "topicId": 88],
                 "units": [["id": 17, "registrationId": 41, "holderMemberId": 7, "chapterId": 3, "status": "AVAILABLE"]],
                 "reservations": []]])
@@ -920,7 +1081,8 @@ enum T12T13DesignFixtures {
     }
 
     @MainActor private static func player<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).preferredColorScheme(.dark))
+        // mp-journey r3 (sweep 19:15): player fixtures follow the system appearance, never a forced scheme.
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player))
     }
 
     @MainActor private static func operationsReader(denied: Bool) -> MerchantOperationsFixtureReader {
@@ -987,5 +1149,9 @@ private struct T12T13WithdrawalTransport: HTTPTransport {
     func command(_ command: OfficialOrganizerCommand, mode: OfficialOrganizerCommandMode) async throws -> OfficialOrganizerReceipt? {
         OfficialOrganizerReceipt(requestId: command.requestId, state: .applied, message: "ok")
     }
+}
+/// mp-journey r3 (sweep 19:15): journey fixture data follows the UI language.
+func mpJourneyFixtureText(_ en: String, _ zh: String) -> String {
+    Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
 }
 #endif

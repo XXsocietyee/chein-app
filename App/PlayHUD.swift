@@ -195,7 +195,9 @@ struct PlayHUDNextStopCard: View {
         var parts = [text("playHUD.a11y.next \(stop.name)")]
         if let distance = stop.distanceText { parts.append(distance) }
         if let degrees = stop.arrowDegrees { parts.append(text("playHUD.a11y.clock \(Self.clockPosition(degrees))")) }
-        if let caption { parts.append(caption) }
+        // Spoken caption: "Clues 3 / 6" read "slash", so the clue pair uses its own "3 of 6" phrase.
+        if let elapsed = stop.elapsedText { parts.append(text("playHUD.caption.time \(elapsed)")) }
+        if let clues = stop.clues { parts.append(text("playHUD.a11y.clues \(clues.done) \(clues.total)")) }
         return parts.joined(separator: ", ")
     }
 
@@ -284,7 +286,7 @@ struct PlayHUDBar<Team: View>: View {
 /// (`SessionBackgroundLocationTracker`), read every two seconds; nothing new is requested.
 @MainActor enum PlayHUDReading {
     static func nextStop(node: PlayNode, snapshot: PlaySnapshot, elapsedSeconds: Int, heading: Double?,
-                         fix: CLLocation?, chinese: Bool = false) -> PlayHUDNextStop {
+                         fix: CLLocation?, chinese: Bool = false, unnamed: String = "—") -> PlayHUDNextStop {
         var distance: Double?
         var bearing: Double?
         if let lat = node.latitude, let lng = node.longitude, lat.isFinite, lng.isFinite, let here = gcj02(fix) {
@@ -295,7 +297,7 @@ struct PlayHUDBar<Team: View>: View {
         let clues: (done: Int, total: Int)? = summary.completed.flatMap { done in summary.total.map { (done, $0) } }
         let name = node.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         return PlayHUDNextStop(
-            name: (name?.isEmpty == false ? name : nil) ?? "—",
+            name: (name?.isEmpty == false ? name : nil) ?? unnamed,
             distanceText: distance.map { PlayHUDGeometry.distanceText($0, chinese: chinese) },
             arrowDegrees: zip2(bearing, heading).map { pair in PlayHUDGeometry.steppedRotation(bearing: pair.0, heading: pair.1) },
             // PLAY-5: the run header already shows the dataXL clock; one timer on screen.
@@ -337,7 +339,8 @@ struct PlayHUDBar<Team: View>: View {
             let stop = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: elapsedSeconds,
                                                heading: heading.heading,
                                                fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
-                                               chinese: locale.language.languageCode?.identifier == "zh")
+                                               chinese: locale.language.languageCode?.identifier == "zh",
+                                               unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
             VStack(spacing: CYSpacing.md) {
                 Button(action: onOpenStop) { PlayHUDNextStopCard(stop: stop) }
                     .buttonStyle(.cyPressable)
@@ -352,4 +355,233 @@ struct PlayHUDBar<Team: View>: View {
         .onDisappear { heading.stop() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { heading.start() } else { heading.stop() } }
     }
+}
+
+// MARK: - Reader top stack
+
+/// What the play screen hands the chapter reader for its top stack. Nil (the default) keeps the reader as it was, so
+/// readers opened outside the city run (free exploration, previews) are unchanged.
+struct PlayReaderHUDContext {
+    /// The theme backpack the play screen already read (never read again here).
+    var backpack: PlayThemeBackpackCoordinator?
+    /// The play screen's own backpack page (theme or team); nil hides the 背包 entry.
+    var backpackDestination: (() -> AnyView)?
+    /// The play screen's 游玩工具 menu (MP `wxml:229` `more`); nil hides it.
+    var tools: (() -> AnyView)?
+}
+
+private struct PlayReaderHUDContextKey: EnvironmentKey { static let defaultValue: PlayReaderHUDContext? = nil }
+extension EnvironmentValues {
+    var playReaderHUD: PlayReaderHUDContext? {
+        get { self[PlayReaderHUDContextKey.self] }
+        set { self[PlayReaderHUDContextKey.self] = newValue }
+    }
+}
+
+/// MP `pages/play/index.wxml` top stack over the story flow: the lead bar (`:135-157`, outside `.chfull`), then the
+/// `theme-story-hud` row (`:202`): heart + 「{{names.hp}} {{hp}}/{{hpMax}}」, 「归零挑战」 while HP is at zero, the bag
+/// with 「used/capacity」, and the 「d/t」 progress pill with its fill bar; the 游玩工具 menu sits at the top right
+/// (`:229`). Reads only what the play screen already holds; it sends nothing.
+@MainActor struct PlayReaderHUD: View {
+    @Bindable var model: PlayExperienceCoordinator
+    @Environment(\.playReaderHUD) private var context
+
+    var body: some View {
+        if let context {
+            VStack(spacing: 0) {
+                PlayLeadBar(model: model)
+                row(context)
+            }
+            .toolbar {
+                if let tools = context.tools {
+                    ToolbarItem(placement: .topBarTrailing) { tools() }
+                }
+            }
+        }
+    }
+
+    private var progress: (done: Int, total: Int)? {
+        guard model.hasCurrentMediaSnapshot, let snapshot = model.snapshot, let total = snapshot.result.total, total > 0 else { return nil }
+        return (min(max(snapshot.displayedDoneCount ?? 0, 0), total), total)
+    }
+
+    @ViewBuilder private func row(_ context: PlayReaderHUDContext) -> some View {
+        let bag = context.backpack?.displayedBackpack
+        let hp = bag?.values.first { $0.key == "hp" }
+        let zero = hp?.zero == true || bag?.zeroHP != nil
+        if hp != nil || context.backpackDestination != nil || progress != nil {
+            HStack(spacing: CYSpacing.sm) {
+                if model.gameplayMode == .cityOrientation { PlayReaderCompass(model: model) }
+                if let hp {
+                    Label {
+                        Text(verbatim: "") + valueName(hp.name) + Text(verbatim: " \(hp.value)")
+                            + Text(verbatim: hp.max.map { "/\($0)" } ?? "").foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "heart.fill").foregroundStyle(CYColor.dangerText)
+                    }
+                    .monospacedDigit()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("playReaderHUD.hp")
+                }
+                if let destination = context.backpackDestination {
+                    if zero {
+                        NavigationLink { destination() } label: {
+                            Text(LocalizedStringKey("playx.backpack.zeroPolicy." + zeroPolicyKey(bag?.zeroHP?.policy)))
+                                .foregroundStyle(CYColor.dangerText)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("playReaderHUD.zeroHP")
+                    }
+                    NavigationLink { destination() } label: {
+                        Label {
+                            if let bag, bag.capacity > 0, bag.used > 0 || !bag.items.isEmpty || !bag.clues.isEmpty {
+                                Text(verbatim: "\(bag.used)/\(bag.capacity)").monospacedDigit()
+                            }
+                        } icon: { Image(systemName: "bag") }
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(Text("playx.backpack.title"))
+                    .accessibilityIdentifier("playReaderHUD.backpack")
+                }
+                Spacer(minLength: 0)
+                if let progress {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: "\(progress.done)/\(progress.total)").monospacedDigit()
+                        ProgressView(value: Double(progress.done), total: Double(progress.total))
+                            .frame(width: 48)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("a11y.value.ofTotal \(progress.done) \(progress.total)"))
+                    .accessibilityIdentifier("playReaderHUD.progress")
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.plain)
+            .padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial)
+        }
+    }
+
+    /// `zeroHpView.title || '归零挑战'`: the policy's own title, else CHALLENGE (归零挑战).
+    private func zeroPolicyKey(_ policy: String?) -> String {
+        guard let policy, ["WAIT", "CHALLENGE", "STEPS", "BLOCK_HP_COST", "BLOCK_PAID", "THEME_FAIL"].contains(policy) else { return "CHALLENGE" }
+        return policy
+    }
+
+    private func valueName(_ value: PlayThemeBackpack.ValueName) -> Text {
+        switch value {
+        case .server(let text): return Text(verbatim: text)
+        case .hp: return Text("playx.themeRecords.hp")
+        case .luck: return Text("playx.themeRecords.luck")
+        case .actions: return Text("playx.themeRecords.actions")
+        case .genericNumber: return Text("playx.backpack.genericNumber")
+        case .genericSupply: return Text("playx.backpack.genericSupply")
+        }
+    }
+}
+
+/// MP compass mini-map (`index.wxml:184-198`, `utils/play-topbar.js`): at the top left of the story, an arrow that
+/// turns toward the next stop with the heading, and the distance under it (`storyDistText`). Reads the session's fresh
+/// fix and the compass only when location is already allowed; it never asks. Reduce Motion snaps the arrow. The radar
+/// mode (a heading-rotated mini map) is not ported.
+@MainActor struct PlayReaderCompass: View {
+    @Bindable var model: PlayExperienceCoordinator
+    @State private var heading = PlayHUDHeadingSource()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var node: PlayNode? {
+        guard model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
+              let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID else { return nil }
+        return snapshot.visibleNodes.first { $0.id == id }
+    }
+
+    var body: some View {
+        if let node, let snapshot = model.snapshot {
+            TimelineView(.periodic(from: .now, by: 2)) { _ in
+                let stop = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading,
+                                                   fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
+                                                   chinese: locale.language.languageCode?.identifier == "zh",
+                                                   unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
+                if let distance = stop.distanceText {
+                    HStack(spacing: 4) {
+                        Image(systemName: stop.arrowDegrees == nil ? "location.north.circle" : "location.north.fill")
+                            .rotationEffect(.degrees(stop.arrowDegrees ?? 0))
+                            .animation(reduceMotion ? nil : CYMotion.standard, value: stop.arrowDegrees)
+                            .accessibilityHidden(true)
+                        Text(verbatim: distance).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("playReaderHUD.compass")
+                }
+            }
+            .onAppear { if scenePhase == .active { heading.start() } }
+            .onDisappear { heading.stop() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { heading.start() } else { heading.stop() } }
+        }
+    }
+}
+
+// MARK: - Corridor cue
+
+/// MP `.corridor-cue` (`index.wxml:2061-2064`, `wxss:2269-2271`, `index.js:4103-4130`): a walking-sync beat fires on a
+/// location fix and its line shows as a capsule, speaker (caption, bold, secondary) over the text; a tap closes it and
+/// it hides itself after 7 s. The beats come with the nodes read; nothing is sent. The beat's narration clip is not
+/// played here (the reader's mini player owns narration).
+struct PlayCorridorCueOverlay: ViewModifier {
+    let beats: [PlayCorridorBeat]
+    let latitude: Double?
+    let longitude: Double?
+    /// MP `doneCount / total`.
+    let progress: Double?
+    @State private var sync = PlayWalkingSync(beats: [])
+    @State private var cue: PlayWalkingSync.Hit?
+    @State private var cueToken = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if let cue {
+                    Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.cue = nil } } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !cue.speaker.isEmpty {
+                                Text(verbatim: cue.speaker).font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            Text(verbatim: cue.text).font(.body).multilineTextAlignment(.leading)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .frame(maxWidth: 360, alignment: .leading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(Color.primary.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 150)
+                    .transition(.opacity)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("play.corridorCue")
+                }
+            }
+            .onChange(of: beats, initial: true) { _, next in sync = PlayWalkingSync(beats: next); cue = nil }
+            .onChange(of: PlayCorridorCueFix(latitude: latitude, longitude: longitude)) { _, fix in
+                guard let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, progress: progress,
+                                            now: Date().timeIntervalSince1970), !hit.text.isEmpty else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = hit }
+                AccessibilityNotification.Announcement(hit.speaker.isEmpty ? hit.text : hit.speaker + ", " + hit.text).post()
+                cueToken += 1
+                let token = cueToken
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(7))
+                    if cueToken == token { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = nil } }
+                }
+            }
+    }
+}
+
+private struct PlayCorridorCueFix: Equatable {
+    let latitude: Double?
+    let longitude: Double?
 }

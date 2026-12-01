@@ -21,16 +21,17 @@ struct ClubGapPlayRecordPickerRow: View {
                         .accessibilityHidden(true)
                     Text(verbatim: selected.title)
                         .font(.subheadline)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Spacer(minLength: 0)
                     Button { self.selected = nil } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel(Text("club.postRef.clear"))
+                    .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityAction(named: Text("club.postRef.clear")) { self.selected = nil }
             }
             Button {
                 showPicker = true
@@ -62,15 +63,15 @@ struct ClubGapPlayRecordPickerRow: View {
     private var pickerContent: some View {
         switch state {
         case .idle, .loading:
-            ProgressView().frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
         case let .failed(message):
             ContentUnavailableView {
                 Label("club.postRef.loadFailed", systemImage: "exclamationmark.triangle")
             } description: {
                 if let message, !message.isEmpty { Text(verbatim: message) } else { Text("club.postRef.readFailed") }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.reload") { Task { await reload() } }
-            }
+            } }
         case let .ready(options):
             if options.isEmpty {
                 ContentUnavailableView { Label("club.postRef.empty", systemImage: "tray") }
@@ -198,20 +199,24 @@ public struct ClubGapEventOpsExtrasSection: View {
                 Section {
                     Label(windowWarning, systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                 }
             }
             Section {
-                LabeledContent(ClubEventOpsGapCopy.hostTipTitle, value: ClubEventOpsGapCopy.hostTipUnavailable)
+                LabeledContent {
+                    Text("clubOpsEvent.hostTip.unavailable")
+                } label: {
+                    Text("clubOpsEvent.hostTip.title")
+                }
             }
             if showsEmptyPublishCTA {
                 Section {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(ClubEventOpsGapCopy.emptyTopicsTitle), systemImage: "sparkles")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(LocalizedStringKey(ClubEventOpsGapCopy.publishTopicCTA), action: onTapPublishTopic)
                             .buttonStyle(.bordered)
-                    }
+                    } }
                 }
             }
         }

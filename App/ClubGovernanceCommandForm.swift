@@ -74,6 +74,29 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.clubOpsEventTopicFact) private var eventTopicFact
     @Environment(\.clubProfileDraftFlow) private var profileDraftFlow
+    @Environment(\.clubDissolvedReturn) private var dissolvedReturn
+    /// The object the consequence sheet names: the role (revoke), the member (ban), the topic (结束主题) or the club (解散).
+    private var consequenceObjectName: String? {
+        switch route.operation {
+        case .revokeRole: return route.seed["roleName"]?.string
+        case .ban: return route.seed["targetNickname"]?.string
+        case .endTopic: return route.seed["topicName"]?.string
+        case .dissolve: return dissolvedReturn?.clubName
+        default: return nil
+        }
+    }
+    /// mp-club r3 pass 17 (MP danger-actions `club.dissolve.alt`, edit js:35-39 goGovernance): the dissolve confirm's
+    /// 改为转让主理人 closes this form without dissolving and lets the edit page open 成员治理. Nil outside the edit page.
+    private var transferInsteadAction: (() -> Void)? {
+        guard route.operation == .dissolve, let transfer = dissolvedReturn?.transferInstead else { return nil }
+        return {
+            consequenceReview = nil
+            retirePresentation()
+            coordinator.cancelReview()
+            dismiss()
+            transfer()
+        }
+    }
     /// CLB-group-code-04 (fix-r3-club-b round 3): the session label the event tools pass in (never a command field).
     @Environment(\.clubRoleActivityLabel) private var sessionLabel
     @QuestifyReduceMotion private var reduceMotion
@@ -129,341 +152,16 @@ import SwiftUI
         let _ = bindRolePicker()
         let _ = bindSeriesLeadPicker()
         let _ = bindNotificationAudience()
+        commandFormOuter
+    }
+
+    private var commandFormBase: some View {
         Form {
-            // The internal draft/gate notes and the raw target IDs are no longer shown: users never chose them.
-            if ClubOpsGovernanceFormNotes.applies(route.operation) { Section { ClubOpsGovernanceFormNotes(operation: route.operation, seed: route.seed) } }
-            if route.operation == .hostApply {
-                // Mini-program club/apply: intro, then one of four steps. Cert upload stays hidden.
-                if applyStep == 0 {
-                    Section {
-                        Text(verbatim: ClubPlayerCopy.applyIntroTitle(locale))
-                            .cyText(.pageTitle)
-                            .accessibilityIdentifier("club.player.apply.intro")
-                    }
-                }
-                if applyStep == 1 {
-                    Section {
-                        ForEach(["leaderName", "phone", "identity", "coFounders"], id: \.self) { applyFieldRow($0) }
-                        if applyBlocked, (draft.text["leaderName"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: ClubPlayerCopy.applyNameGap(locale)).font(.footnote).foregroundStyle(.red)
-                                .accessibilityIdentifier("club.player.apply.nameGap")
-                        }
-                        if applyBlocked, (draft.text["phone"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: ClubPlayerCopy.applyPhoneGap(locale)).font(.footnote).foregroundStyle(.red)
-                                .accessibilityIdentifier("club.player.apply.phoneGap")
-                        }
-                    } header: { applyStepHeader(1) } footer: { Text("club.host.contactPrivate") }
-                        .disabled(busy || locked || review != nil)
-                }
-                if applyStep == 2 {
-                    Section {
-                        ForEach(["experience", "maxEventSize", "avgEventSize"], id: \.self) { applyFieldRow($0) }
-                        if applyBlocked, (draft.text["experience"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: ClubPlayerCopy.applyExperienceGap(locale)).font(.footnote).foregroundStyle(.red)
-                                .accessibilityIdentifier("club.player.apply.experienceGap")
-                        }
-                    } header: { applyStepHeader(2) }
-                        .disabled(busy || locked || review != nil)
-                }
-                if applyStep == 3 {
-                    Section {
-                        ForEach(["canDesignRoute", "canDesignTask", "canNpc", "canMerchantCoop"], id: \.self) { flagRow($0) }
-                        Text("club.host.skills.selectedCount \(ClubHostApplyPort.capabilityCount(draft.flags))").cyText(.bodyCompact).foregroundStyle(.secondary)
-                    } header: { applyStepHeader(3) }
-                        .disabled(busy || locked || review != nil)
-                }
-                if applyStep == 4 {
-                    Section {
-                        flagRow("hasGuideCert")
-                    } header: { applyStepHeader(4) }
-                        .disabled(busy || locked || review != nil)
-                    // CLB-apply-05: 资质 / 案例图, uploaded like the MP and sent as `certImages` (comma-joined URLs).
-                    ClubHostCertImagesSection(urlsText: textBinding("certImages"), disabled: busy || locked || review != nil)
-                }
-            } else if route.operation == .sendNotification {
-                // Mini-program club/notify: 选择受众 list, then 内容.
-                Section("club.gov.field.audienceType") {
-                    ClubNotificationAudienceView(context: audienceContext, access: access, model: notificationAudience,
-                        selection: textBinding("audienceType"), canEdit: { audienceIsCurrent && !busy && !locked && review == nil },
-                        isCurrent: { audienceIsCurrent })
-                }.disabled(busy || locked || review != nil)
-                Section {
-                    ClubOpsNotifyContentFields(title: textBinding("title"), content: textBinding("content"))
-                } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.content.section") }
-                    .disabled(busy || locked || review != nil)
-            } else {
-            Section {
-                if route.operation == .assignRole {
-                    ClubRoleAssignmentPicker(scope: route.scope, identity: identity, access: access, model: rolePicker,
-                        memberID: textBinding("targetMemberId"), roleCode: textBinding("roleCode"),
-                        canEdit: { !busy && !locked && review == nil },
-                        applySelection: { member, role in draft.applyClubRolePicker(memberID: member, roleCode: role) })
-                    if draft.flags["customerPhoneVisible"] != nil {
-                        Text("club.rolePicker.phoneVisible.hint").font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("club.rolePicker.phoneVisible.hint")
-                    }
-                }
-                if route.operation == .createSeries {
-                    ClubSeriesLeadPicker(scope: route.scope, identity: identity, access: access, model: seriesLeadPicker,
-                        memberID: textBinding("defaultLeadMemberId"), canEdit: { !busy && !locked && review == nil })
-                }
-                if isSeries {
-                    Button("club.schedule.title") {
-                        scheduleSession = .init(form: draft, identity: identity, access: access, now: Date())
-                    }.disabled(identity == nil || identity != access.identity || !access.isConfigured).accessibilityIdentifier("club.schedule.open")
-                    if !(draft.text["startDate"] ?? "").isEmpty {
-                        ClubGovernanceFactRows(value: .object(draft.text.filter { ClubSeriesScheduleDraft.fieldKeys.contains($0.key) }.mapValues(ClubGovernanceValue.string)),
-                            fields: ["recurrenceType", "startDate", "startTime", "occurrenceCount", "customDates"])
-                        if showsCustomDateConversion {
-                            Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
-                                .accessibilityIdentifier("club.schedule.formConversion")
-                        }
-                        if let issue = ClubSeriesScheduleDraft(form: draft, now: Date()).issue(now: Date()) {
-                            ClubSeriesScheduleIssueLabel(issue: issue, weeklyHorizon: ClubSeriesScheduleDraft(form: draft, now: Date()).weeklyHorizonMessage(now: Date()))
-                        }
-                    } else { Text("club.schedule.choose") }
-                }
-                if isSeries {
-                    ClubOpsEventSeriesFields(operation: route.operation, capacity: textBinding("capacity"), waitlist: flagBinding("waitlistEnabled"),
-                                             topicFact: eventTopicFact)
-                }
-                if isSeries {
-                    ClubSeriesOfferWindowField(minutes: textBinding("offerMinutes"))
-                        .clubOpsEventVisible(showsOfferWindow)
-                    ClubOpsEventOfferHelp(minutes: draft.text["offerMinutes"] ?? "", visible: showsOfferWindow)
-                }
-                if [.cancelOccurrence, .correctAttendance].contains(route.operation) {
-                    ClubOpsEventReasonField(operation: route.operation, reason: textBinding("reason"))
-                }
-                if route.operation == .saveCustomer {
-                    ClubOpsCustomerTagRemarkEditor(tagsText: textBinding("tags"), remark: textBinding("remark"))
-                }
-                if route.operation == .ban { ClubOpsBanDurationPicker(days: textBinding("banDays")) }
-                ForEach(Array(draft.text.keys).sorted().filter { key in
-                    (route.operation != .ban || key != "banDays") && (route.operation != .revokeRole || key != "reason") &&
-                    (route.operation != .hostApply || key != "certImages") &&
-                    (route.operation != .assignRole || !["targetMemberId", "roleCode"].contains(key)) &&
-                    (!isSeries || (!ClubSeriesScheduleDraft.fieldKeys.contains(key) && key != "offerMinutes")) &&
-                    (route.operation != .createSeries || key != "defaultLeadMemberId") &&
-                    (!isSeries || key != "capacity") && (route.operation != .updateSeries || key != "defaultLeadMemberId") &&
-                    (![.cancelOccurrence, .correctAttendance].contains(route.operation) || key != "reason") &&
-                    (route.operation != .sendNotification || key != "audienceType") &&
-                    (route.operation != .sendNotification || !["title", "content"].contains(key)) &&
-                    (route.operation != .saveCustomer || !["tags", "remark"].contains(key)) &&
-                    // CLB-governance-09 (parity r2): inside a club the report is anchored to that club (MP CU-C-139);
-                    // the user is never asked for a target type or a raw target id.
-                    (route.operation != .report || route.scope.clubID == nil || !["targetType", "targetId"].contains(key))
-                }, id: \.self) { key in fieldRow(key) }
-                ForEach(Array(draft.flags.keys).sorted().filter { !isSeries || $0 != "waitlistEnabled" }, id: \.self) { key in
-                    flagRow(key)
-                }
-            }.disabled(busy || locked || review != nil)
-            }
-            if let failure, route.operation == .issueGroupCode, ClubGroupCodePort.classify(failure) == .noPermission {
-                // Mini isPermissionDenial: terminal state with an exit, not a retry.
-                Section {
-                    Label("club.gov.groupCode.noPermission", systemImage: "lock").accessibilityIdentifier("club.gov.groupCode.noPermission")
-                    Button("club.gov.groupCode.backToClub") { dismiss() }.accessibilityIdentifier("club.gov.groupCode.back")
-                }
-            } else if let failure, route.operation == .saveCustomer {
-                // CLB-customer-detail-04 (fix-r3-club-b round 2): MP cy-inline-error 标签与备注没保存成功, the server
-                // sentence (or 请重试), and 重试保存. An unknown outcome (`locked`) never offers the retry.
-                Section {
-                    Label { Text("clubR3b.customer.saveFailed") } icon: { Image(systemName: "exclamationmark.circle") }
-                        .font(.headline).foregroundStyle(.red)
-                        .accessibilityIdentifier("club.gov.formError")
-                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
-                    else { Text("clubR3b.customer.saveFailedRetry").foregroundStyle(.secondary) }
-                    if !locked {
-                        Button("clubR3b.customer.retrySave") { Task { await submitDirectly() } }
-                            .disabled(busy || identity == nil)
-                            .accessibilityIdentifier("club.gov.customer.retrySave")
-                    }
-                }
-            } else if let failure, route.operation == .issueGroupCode {
-                // CLB-r8-group-code-02 (fix-r8-club): MP club-game-code-sheet error state (wxml:15-19): the server
-                // sentence or 团码暂时没能生成，请稍后重试, and 重试 inside the code card.
-                Section {
-                    Group {
-                        if let message = failure.message { Text(verbatim: message) }
-                        else { Text("clubR8b.groupCode.failed") }
-                    }
-                    .accessibilityIdentifier("club.gov.formError")
-                    if !locked {
-                        Button("clubR8b.retry") { Task { await reissueGroupCode() } }
-                            .disabled(busy || identity == nil)
-                            .accessibilityIdentifier("club.gov.groupCode.retry")
-                    }
-                }
-            } else if let failure, route.operation == .hostApply {
-                // CLB-r8-apply-01 (fix-r8-club): MP apply wxml:157 cy-inline-error 提交没有完成 + submitError + 重试.
-                Section {
-                    Label { Text("clubR8b.apply.submitFailed") } icon: { Image(systemName: "exclamationmark.circle") }
-                        .font(.headline).foregroundStyle(.red)
-                        .accessibilityIdentifier("club.gov.formError")
-                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
-                    else { Text(LocalizedStringKey(failure.localizationKey)).foregroundStyle(.secondary) }
-                    if !locked {
-                        Button("clubR8b.retry") {
-                            Task {
-                                if let pending = review { await confirm(pending) }
-                                else { await prepare(); if let pending = review { await confirm(pending) } }
-                            }
-                        }
-                        .disabled(busy || identity == nil || !hostMaterialsReady)
-                        .accessibilityIdentifier("club.player.apply.retrySubmit")
-                    }
-                }
-            } else if let failure { Section { Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.gov.formError"); if let message = failure.message { Text(verbatim: message) } } }
-            if busy, route.operation == .issueGroupCode, groupCode == nil {
-                // CLB-r8-group-code-01 (fix-r8-club): MP sheet state loading shows a 生成中 placeholder in the code slot.
-                Section {
-                    HStack {
-                        Text("clubR8b.groupCode.generating").foregroundStyle(.secondary)
-                            .accessibilityIdentifier("club.gov.groupCode.generating")
-                        Spacer()
-                        ProgressView()
-                    }
-                }
-            } else if busy { ProgressView() }
-            if let review, !(Self.directOperations.contains(route.operation) && consequenceReview?.id == review.id) {
-                Section {
-                    ClubGovernanceFactRows(value: .object(review.command.fields), fields: Array(review.command.fields.keys).sorted().filter { $0 != "expiresAtEpochMs" && $0 != "durationDays" && $0 != "id" && !$0.hasSuffix("Id") && !$0.hasSuffix("Ids") && !$0.hasSuffix("ID") }, showUnknown: true, localizesEnums: true)
-                    if route.operation == .createSeries, review.command.fields["defaultLeadMemberId"] == .null {
-                        LabeledContent("club.gov.field.defaultLeadMemberId") { Text("clubOpsEvent.lead.ownerDefault", tableName: "ClubOpsEvent") }
-                            .accessibilityIdentifier("clubOpsEvent.review.ownerDefault")
-                    }
-                    ClubOpsBanExpiryReview(fields: review.command.fields)
-                    if showsCustomDateConversion {
-                        Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
-                            .accessibilityIdentifier("club.schedule.reviewConversion")
-                    }
-                    if route.operation == .sendNotification { ClubGovernanceFactRows(value: review.snapshot.value, fields: ["inApp", "wechatSubscription"], localizesEnums: true) }
-                    if route.operation == .sendNotification { ClubOpsNotifyPreviewSummary(value: review.snapshot.value) }
-                    // CLB-notify-01 (fix-r3-club-b), MC-26: the send primary names the action and the head count.
-                    Button {
-                        if route.operation == .cancelOccurrence { cancelConfirmReview = review } else { Task { await confirm(review) } }
-                    } label: {
-                        if route.operation == .sendNotification, !access.allowsOfflineWrites,
-                           let count = ClubNotifyPage.previewRecipient(review.snapshot.value).literal {
-                            Text("clubR3b.notify.sendTo \(count)")
-                        } else if route.operation == .sendNotification, !access.allowsOfflineWrites {
-                            Text("clubR3b.notify.send")
-                        } else {
-                            Text(LocalizedStringKey(access.allowsOfflineWrites ? "club.gov.confirmOffline" : "club.gov.confirmProduction"))
-                        }
-                    }
-                        .disabled(!coordinator.canDispatch(review.command) || busy || locked).accessibilityIdentifier("club.gov.confirm")
-                    if ClubOpsEventWriteGate.state(canDispatch: coordinator.canDispatch(review.command), busy: busy, locked: locked).showsNotAvailableNote {
-                        Text("clubOpsEvent.write.notAvailable", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("clubOpsEvent.write.notAvailable")
-                    }
-                    Button("club.gov.cancelReview") { self.review = nil; coordinator.cancelReview() }.disabled(busy)
-                }
-            } else if receipt == nil {
-                if route.operation == .hostApply && applyStep < 4 { applyAdvanceButton }
-                if route.operation == .hostApply && applyStep > 1 {
-                    Button {
-                        guard !busy, !locked else { return }
-                        applyBlocked = false
-                        setApplyStep(applyStep - 1)
-                    } label: { Text(verbatim: locale.pick("上一步", "Back")) }
-                    .disabled(busy || locked)
-                    .accessibilityIdentifier("club.player.apply.back")
-                }
-                if route.operation == .hostApply && applyStep == 4 {
-                    // CLB-apply-03 (parity r2), MC-10: the last step submits directly as 提交申请; the fact-row review
-                    // stays only as the fallback when the submit could not finish.
-                    Button("club.host.submit") {
-                        Task {
-                            await prepare()
-                            if let pending = review { await confirm(pending) }
-                        }
-                    }
-                    .disabled(busy || locked || identity == nil || !hostMaterialsReady || !ClubHostApplyPort.canReview(text: draft.text))
-                    .accessibilityIdentifier("club.gov.prepare")
-                }
-                if route.operation == .saveCustomer || route.operation == .issueGroupCode {
-                    // CLB-customer-detail-04 / CLB-group-code-02 (fix-r3-club-b): MP 保存 and 出示团码 act on one tap;
-                    // the reviewed command still runs (prepare, then confirm), with no separate 下一步 → 确认 step.
-                    Button(LocalizedStringKey(route.operation == .saveCustomer ? "clubR3b.customer.save" : "clubR3b.groupCode.issue")) {
-                        Task { await submitDirectly() }
-                    }
-                    .disabled(busy || locked || identity == nil || !groupCodeCanIssue)
-                    .accessibilityIdentifier("club.gov.prepare")
-                } else if Self.directOperations.contains(route.operation) {
-                    // CLB-governance-03 / CLB-roles-04 (fix-r8-club): MP governance and roles act on one tap (governance
-                    // js:435-452, roles js:400-415). Heavy commands still stop once on the consequence sheet (MC-33);
-                    // 分配 stays tappable and names the missing field instead of greying out.
-                    if let directHint {
-                        Text(LocalizedStringKey(directHint)).font(.footnote).foregroundStyle(.red)
-                            .accessibilityIdentifier("club.gov.directHint")
-                    }
-                    Button(LocalizedStringKey("club.gov.action." + route.operation.rawValue)) {
-                        if let missing = directMissingField { directHint = missing; return }
-                        directHint = nil
-                        Task { await submitDirectly() }
-                    }
-                    .disabled(busy || locked || identity == nil)
-                    .accessibilityIdentifier("club.gov.prepare")
-                } else if route.operation != .hostApply {
-                // CLB-notify-01 (fix-r3-club-b): MP 预览受众 before the send, not a generic 下一步.
-                Button(LocalizedStringKey(route.operation == .sendNotification ? "clubR3b.notify.preview" : "club.gov.review")) { Task { await prepare() } }.disabled(busy || locked || identity == nil || !roleAssignmentReady || !seriesScheduleReady || !seriesLeadReady || !hostMaterialsReady || !notificationAudienceReady || (route.operation == .hostApply && !ClubHostApplyPort.canReview(text: draft.text))).accessibilityIdentifier("club.gov.prepare")
-                }
-            }
-            if route.operation == .createSeries {
-                ClubSeriesOriginalResultSection(scope: route.scope, identity: identity, access: access,
-                    coordinator: coordinator, formID: route.id)
-            }
-            if let groupCode {
-                Section {
-                    ClubGroupCodePresentation(value: groupCode,
-                        current: identity == access.identity && scenePhase == .active,
-                        onReissue: busy || locked ? nil : { Task { await reissueGroupCode() } },
-                        sessionName: ClubRoleActivityLabel.entry(sessionLabel))
-                }
-            }
-            if let receipt {
-                Section("club.gov.acknowledged") {
-                    ClubOpsGovernanceSuccess(operation: route.operation)
-                    if route.operation == .correctAttendance { Text("clubOpsEvent.correct.success", tableName: "ClubOpsEvent").accessibilityIdentifier("clubOpsEvent.correct.success") }
-                    // Campaign counts render once, in the notify card, when the receipt parses as a campaign.
-                    let campaignReceipt = [.sendNotification, .retryNotification].contains(route.operation) && (try? ClubOpsNotifyCampaign(value: receipt)) != nil
-                    ClubGovernanceFactRows(value: receipt, fields: campaignReceipt ? ["id"] : ["id", "activityId", "refundStatus", "totalCount", "successCount", "failedCount", "refundedOrders", "manualOrders"])
-                    if [.sendNotification, .retryNotification].contains(route.operation), let campaign = try? ClubOpsNotifyCampaign(value: refreshedCampaign ?? receipt) {
-                        ClubOpsNotifyCampaignRows(campaign: campaign, outcome: route.operation)
-                    }
-                    if [.sendNotification, .retryNotification].contains(route.operation), notifyCampaignID != nil {
-                        // CLB-notify-05: 投递状态 refreshes in place (MP `refreshCampaign`); no pushed status page.
-                        Button {
-                            Task { await refreshCampaign(silent: false) }
-                        } label: {
-                            Label(campaignRefreshing ? LocalizedStringKey("club.notify.refreshing") : LocalizedStringKey("club.notify.refresh"), systemImage: "arrow.clockwise")
-                        }
-                        .disabled(campaignRefreshing || busy)
-                        .accessibilityIdentifier("club.notify.refreshCampaign")
-                        if let campaignRefreshNotice {
-                            Text(campaignRefreshNotice)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("club.notify.refreshNotice")
-                        }
-                    }
-                    ForEach(Array((receipt["failedSessions"].array ?? []).enumerated()), id: \.offset) { _, value in Text(verbatim: value.string ?? "") }
-                    // CLB-G15 (MP event-ops wxml:200): the series-create receipt's windowWarning, the server's own sentence.
-                    if route.operation == .createSeries, let warning = receipt["windowWarning"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !warning.isEmpty {
-                        Label { Text(verbatim: warning) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(.orange)
-                            .accessibilityIdentifier("clubOpsEvent.series.windowWarning")
-                    }
-                    // CLB-apply-11 (MP apply/index.js:415, wxml:177): 主理人 comes from the submitted draft, not a status read.
-                    if route.operation == .hostApply, let leader = draft.text["leaderName"]?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
-                        LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
-                            .accessibilityIdentifier("club.host.receipt.leader")
-                    }
-                }
-                if route.operation == .hostApply { Section { ClubCreateMyClubLink(identity: identity) } }
-            }
+            commandOperationFields
+            commandFailureBlock
+            commandBusyBlock
+            commandReviewBlock
+            commandReceiptBlock
         }
         .background {
             if route.operation == .hostApply {
@@ -485,37 +183,25 @@ import SwiftUI
             if phase == .active { activateHostMaterials() } else { hostMaterials.retire() }
         }
         .navigationTitle(ClubOpsEventFormCopy.title(route)).navigationBarTitleDisplayMode(.inline)
-        .cySheet(isPresented: Binding(get: { cancelConfirmReview != nil }, set: { if !$0 { cancelConfirmReview = nil } })) {
-            NavigationStack {
-                List {
-                    Section {
-                        Label { Text("clubOpsEvent.cancel.consequence1", tableName: "ClubOpsEvent") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        Label { Text("clubOpsEvent.cancel.consequence2", tableName: "ClubOpsEvent") } icon: { Image(systemName: "person.2.slash") }
-                    } footer: {
-                        Text("clubOpsEvent.cancel.confirmBody", tableName: "ClubOpsEvent")
-                    }
-                }
-                .navigationTitle(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { cancelConfirmReview = nil } label: { Text("clubOpsEvent.cancel.keep", tableName: "ClubOpsEvent") }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(role: .destructive) {
-                            guard let pending = cancelConfirmReview, pending.id == review?.id else { cancelConfirmReview = nil; return }
-                            cancelConfirmReview = nil; Task { await confirm(pending) }
-                        } label: { Text("clubOpsEvent.cancel.confirmAction", tableName: "ClubOpsEvent") }
-                        .foregroundStyle(.red)
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
+        // mp-club r3 C-07b (MP event-ops wxml:278-281 `cy-modal compact`): a centered confirm with the MP title, one
+        // content line and 再想想 / 取消本场 (danger), no top bar and no swipe-away, so a system alert, not a sheet.
+        .alert(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"),
+               isPresented: Binding(get: { cancelConfirmReview != nil }, set: { if !$0 { cancelConfirmReview = nil } })) {
+            Button(role: .cancel) { cancelConfirmReview = nil } label: { Text("clubOpsEvent.cancel.keep", tableName: "ClubOpsEvent") }
+            Button(role: .destructive) {
+                guard let pending = cancelConfirmReview, pending.id == review?.id else { cancelConfirmReview = nil; return }
+                cancelConfirmReview = nil; Task { await confirm(pending) }
+            } label: { Text("clubOpsEvent.cancel.confirmAction", tableName: "ClubOpsEvent") }
+        } message: {
+            Text("clubOpsEvent.cancel.confirmBody", tableName: "ClubOpsEvent")
         }
+    }
+
+    private var commandFormSheets: some View {
+        commandFormBase
         .cySheet(isPresented: Binding(get: { consequenceReview != nil }, set: { if !$0 { consequenceReview = nil } })) {
             if let kind = ClubGovernanceConsequence(route.operation) {
-                kind.sheet(locale: locale, name: route.operation == .revokeRole ? route.seed["roleName"]?.string
-                                                 : (route.operation == .ban ? route.seed["targetNickname"]?.string : nil)) {
+                kind.sheet(locale: locale, name: consequenceObjectName, alternative: transferInsteadAction) {
                     guard let pending = consequenceReview, pending.id == review?.id else { consequenceReview = nil; return }
                     consequenceReview = nil; consequenceAccepted = pending.id; Task { await confirm(pending) }
                 }
@@ -558,6 +244,18 @@ import SwiftUI
             guard !Task.isCancelled, receipt != nil else { return }
             dismiss()
         }
+        // CLB-r11-edit-01 (MP edit/index.js:23-30 onDissolved): 俱乐部已解散, then after 0.5 s leave the form and the
+        // edit page (navigateBack).
+    }
+
+    private var commandFormLifecycle: some View {
+        commandFormSheets
+        .task(id: route.operation == .dissolve && receipt != nil) {
+            guard route.operation == .dissolve, receipt != nil else { return }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled, receipt != nil else { return }
+            if let dissolvedReturn { dissolvedReturn.leave() } else { dismiss() }
+        }
         .onChange(of: identity) { _, _ in scheduleSession = nil; retirePresentation(); review = nil; receipt = nil; groupCode = nil; coordinator.cancelReview(); draft = .init(operation: route.operation, scope: route.scope); failure = .staleReview; dismiss() }
         .task(id: rolePickerContext) {
             guard route.operation == .assignRole, let permit = rolePicker.activate(rolePickerContext) else { return }
@@ -572,6 +270,10 @@ import SwiftUI
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { notificationAudience.leave(audienceContext) }
         }
+    }
+
+    private var commandFormOuter: some View {
+        commandFormLifecycle
         .task(id: AudienceTrigger(context: audienceContext, visible: audienceVisible, active: scenePhase == .active)) {
             guard route.operation == .sendNotification, audienceIsCurrent,
                   let permit = notificationAudience.activate(audienceContext) else { return }
@@ -603,6 +305,354 @@ import SwiftUI
         }
         .onDisappear { groupCode = nil; if route.operation == .issueGroupCode { receipt = nil }; audienceVisible = false; notificationAudience.leave(audienceContext); seriesLeadPicker.leave(seriesLeadContext); scheduleSession = nil; retirePresentation(); coordinator.cancelReview(); rolePicker.leave(rolePickerContext) }
     }
+
+    @ViewBuilder private var commandOperationFields: some View {
+            // The internal draft/gate notes and the raw target IDs are no longer shown: users never chose them.
+            if ClubOpsGovernanceFormNotes.applies(route.operation) { Section { ClubOpsGovernanceFormNotes(operation: route.operation, seed: route.seed) } }
+            if route.operation == .hostApply {
+                // Mini-program club/apply: intro, then one of four steps. Cert upload stays hidden.
+                if applyStep == 0 {
+                    Section {
+                        Text(verbatim: ClubPlayerCopy.applyIntroTitle(locale))
+                            .cyText(.pageTitle)
+                            .accessibilityIdentifier("club.player.apply.intro")
+                    }
+                }
+                if applyStep == 1 {
+                    Section {
+                        ForEach(["leaderName", "phone", "identity", "coFounders"], id: \.self) { applyFieldRow($0) }
+                    } header: { applyStepHeader(1) } footer: { applyContactFooter }
+                        .disabled(busy || locked || review != nil)
+                }
+                if applyStep == 2 {
+                    Section {
+                        ForEach(["experience", "maxEventSize", "avgEventSize"], id: \.self) { applyFieldRow($0) }
+                    } header: { applyStepHeader(2) } footer: {
+                        // CLB-r10-nat-apply-03: the field error sits in the footer (MP apply js 请选择组织经验 toast).
+                        if applyBlocked, (draft.text["experience"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(verbatim: ClubPlayerCopy.applyExperienceGap(locale)).foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("club.player.apply.experienceGap")
+                        }
+                    }
+                        .disabled(busy || locked || review != nil)
+                }
+                if applyStep == 3 {
+                    Section {
+                        ForEach(["canDesignRoute", "canDesignTask", "canNpc", "canMerchantCoop"], id: \.self) { flagRow($0) }
+                        Text("club.host.skills.selectedCount \(ClubHostApplyPort.capabilityCount(draft.flags))").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    } header: { applyStepHeader(3) }
+                        .disabled(busy || locked || review != nil)
+                }
+                if applyStep == 4 {
+                    Section {
+                        flagRow("hasGuideCert")
+                    } header: { applyStepHeader(4) }
+                        .disabled(busy || locked || review != nil)
+                    // CLB-apply-05: 资质 / 案例图, uploaded like the MP and sent as `certImages` (comma-joined URLs).
+                    ClubHostCertImagesSection(urlsText: textBinding("certImages"), disabled: busy || locked || review != nil)
+                }
+            } else if route.operation == .sendNotification {
+                // Mini-program club/notify: 选择受众 list, then 内容.
+                Section("club.gov.field.audienceType") {
+                    ClubNotificationAudienceView(context: audienceContext, access: access, model: notificationAudience,
+                        selection: textBinding("audienceType"), canEdit: { audienceIsCurrent && !busy && !locked && review == nil },
+                        isCurrent: { audienceIsCurrent })
+                }.disabled(busy || locked || review != nil)
+                Section {
+                    ClubOpsNotifyContentFields(title: textBinding("title"), content: textBinding("content"))
+                } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.content.section") }
+                    .disabled(busy || locked || review != nil)
+            } else if route.operation == .createSeries {
+                // CLB-r10-nat-event-ops-04 (MP event-ops wxml:253): 容量 / 候补 are their own Section between the
+                // schedule rows and the remaining fields; the other operations keep one Section.
+                Section { commandLeadRows }.disabled(busy || locked || review != nil)
+                ClubOpsEventCapacitySection(capacity: textBinding("capacity"), waitlist: flagBinding("waitlistEnabled"),
+                                            showsCapacity: eventTopicFact?.showsCapacity ?? true)
+                    .disabled(busy || locked || review != nil)
+                Section { commandFieldRows }.disabled(busy || locked || review != nil)
+            } else {
+                Section {
+                    commandLeadRows
+                    commandFieldRows
+                }.disabled(busy || locked || review != nil)
+                // CLB-r10-nat-event-ops-04: the cancel / correct reason is its own Section with a footer.
+                if route.operation == .cancelOccurrence || route.operation == .correctAttendance {
+                    ClubOpsEventReasonField(operation: route.operation, reason: textBinding("reason"))
+                        .disabled(busy || locked || review != nil)
+                }
+            }
+    }
+
+    @ViewBuilder private var commandFailureBlock: some View {
+            if let failure, route.operation == .issueGroupCode, ClubGroupCodePort.classify(failure) == .noPermission {
+                // Mini isPermissionDenial: terminal state with an exit, not a retry.
+                Section {
+                    Label("club.gov.groupCode.noPermission", systemImage: "lock").accessibilityIdentifier("club.gov.groupCode.noPermission")
+                    // mp-club r3 (MP group-code wxml:28-31): the exit is 进入俱乐部管理 (goManage), not a plain back.
+                    NavigationLink { ClubGroupCodeMissingLinkView.manageDestination } label: { Text("gap.club.groupCode.enterManage") }
+                        .accessibilityIdentifier("club.gov.groupCode.back")
+                }
+            } else if let failure, route.operation == .saveCustomer {
+                // CLB-customer-detail-04 (fix-r3-club-b round 2): MP cy-inline-error 标签与备注没保存成功, the server
+                // sentence (or 请重试), and 重试保存. An unknown outcome (`locked`) never offers the retry.
+                Section {
+                    Label { Text("clubR3b.customer.saveFailed") } icon: { Image(systemName: "exclamationmark.circle") }
+                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("club.gov.formError")
+                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
+                    else { Text("clubR3b.customer.saveFailedRetry").foregroundStyle(.secondary) }
+                    if !locked {
+                        Button("clubR3b.customer.retrySave") { Task { await submitDirectly() } }
+                            .disabled(busy || identity == nil)
+                            .accessibilityIdentifier("club.gov.customer.retrySave")
+                    }
+                }
+            } else if let failure, route.operation == .issueGroupCode {
+                // CLB-r8-group-code-02 (fix-r8-club): MP club-game-code-sheet error state (wxml:15-19): the server
+                // sentence or 团码暂时没能生成，请稍后重试, and 重试 inside the code card.
+                Section {
+                    Group {
+                        if let message = failure.message { Text(verbatim: message) }
+                        else { Text("clubR8b.groupCode.failed") }
+                    }
+                    .accessibilityIdentifier("club.gov.formError")
+                    if !locked {
+                        Button("clubR8b.retry") { Task { await reissueGroupCode() } }
+                            .disabled(busy || identity == nil)
+                            .accessibilityIdentifier("club.gov.groupCode.retry")
+                    }
+                }
+            } else if let failure, route.operation == .hostApply {
+                // CLB-r8-apply-01 (fix-r8-club): MP apply wxml:157 cy-inline-error 提交没有完成 + submitError + 重试.
+                Section {
+                    Label { Text("clubR8b.apply.submitFailed") } icon: { Image(systemName: "exclamationmark.circle") }
+                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("club.gov.formError")
+                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).foregroundStyle(.secondary) }
+                    if !locked {
+                        Button("clubR8b.retry") {
+                            Task {
+                                if let pending = review { await confirm(pending) }
+                                else { await prepare(); if let pending = review { await confirm(pending) } }
+                            }
+                        }
+                        .disabled(busy || identity == nil || !hostMaterialsReady)
+                        .accessibilityIdentifier("club.player.apply.retrySubmit")
+                    }
+                }
+            } else if let failure, route.operation == .sendNotification, review == nil, receipt == nil {
+                // MP notify wxml:59-62: a failed 预览受众 is inline 受众预览失败 + the reason + 重试.
+                Section {
+                    Label { Text("club.notify.previewFailed") } icon: { Image(systemName: "exclamationmark.circle") }
+                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("club.gov.formError")
+                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).foregroundStyle(.secondary) }
+                    if !locked {
+                        Button("action.retry") { Task { await prepare() } }
+                            .disabled(busy || identity == nil || !notificationAudienceReady)
+                            .accessibilityIdentifier("club.notify.previewRetry")
+                    }
+                }
+            } else if let failure { Section { Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.gov.formError"); if let message = failure.message { Text(verbatim: message) } } }
+    }
+
+    @ViewBuilder private var commandBusyBlock: some View {
+            if busy, route.operation == .issueGroupCode, groupCode == nil {
+                // CLB-r8-group-code-01 (fix-r8-club): MP sheet state loading shows a 生成中 placeholder in the code slot.
+                // CLB-r10-nat-group-code-02: one system `ProgressView("生成中")`.
+                Section {
+                    ProgressView {
+                        Text("clubR8b.groupCode.generating")
+                            .accessibilityIdentifier("club.gov.groupCode.generating")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else if busy { ProgressView() }
+    }
+
+    @ViewBuilder private var commandReviewBlock: some View {
+            if let review, !(Self.directOperations.contains(route.operation) && consequenceReview?.id == review.id) {
+                Section {
+                    // mp-club r3 (MP notify wxml:55-64): the notify review is the preview card (N 人) only; 受众/标题/内容
+                    // stay visible in the form above, so they are not repeated as fact rows.
+                    if route.operation != .sendNotification {
+                    ClubGovernanceFactRows(value: .object(review.command.fields), fields: Array(review.command.fields.keys).sorted().filter { $0 != "expiresAtEpochMs" && $0 != "durationDays" && $0 != "id" && !$0.hasSuffix("Id") && !$0.hasSuffix("Ids") && !$0.hasSuffix("ID") }, showUnknown: true, localizesEnums: true)
+                    }
+                    if route.operation == .createSeries, review.command.fields["defaultLeadMemberId"] == .null {
+                        LabeledContent("club.gov.field.defaultLeadMemberId") { Text("clubOpsEvent.lead.ownerDefault", tableName: "ClubOpsEvent") }
+                            .accessibilityIdentifier("clubOpsEvent.review.ownerDefault")
+                    }
+                    ClubOpsBanExpiryReview(fields: review.command.fields)
+                    if showsCustomDateConversion {
+                        Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
+                            .accessibilityIdentifier("club.schedule.reviewConversion")
+                    }
+                    if route.operation == .sendNotification { ClubOpsNotifyPreviewSummary(value: review.snapshot.value) }
+                    // CLB-notify-01 (fix-r3-club-b), MC-26: the send primary names the action and the head count.
+                    Button {
+                        if route.operation == .cancelOccurrence { cancelConfirmReview = review } else { Task { await confirm(review) } }
+                    } label: {
+                        if route.operation == .sendNotification, !access.allowsOfflineWrites,
+                           let count = ClubNotifyPage.previewRecipient(review.snapshot.value).literal {
+                            Text("clubR3b.notify.sendTo \(count)")
+                        } else if route.operation == .sendNotification, !access.allowsOfflineWrites {
+                            Text("clubR3b.notify.send")
+                        } else {
+                            Text(LocalizedStringKey(access.allowsOfflineWrites ? "club.gov.confirmOffline" : "club.gov.confirmProduction"))
+                        }
+                    }
+                        .disabled(!coordinator.canDispatch(review.command) || busy || locked).accessibilityIdentifier("club.gov.confirm")
+                    if ClubOpsEventWriteGate.state(canDispatch: coordinator.canDispatch(review.command), busy: busy, locked: locked).showsNotAvailableNote {
+                        Text("clubOpsEvent.write.notAvailable", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("clubOpsEvent.write.notAvailable")
+                    }
+                    Button("club.gov.cancelReview") { self.review = nil; coordinator.cancelReview() }.disabled(busy)
+                }
+            } else if receipt == nil {
+                if route.operation == .hostApply && applyStep < 4 { applyAdvanceButton }
+                if route.operation == .hostApply && applyStep > 1 {
+                    Button {
+                        guard !busy, !locked else { return }
+                        applyBlocked = false
+                        setApplyStep(applyStep - 1)
+                    } label: { Text("publishModes.wizard.back") }
+                    .disabled(busy || locked)
+                    .accessibilityIdentifier("club.player.apply.back")
+                }
+                if route.operation == .hostApply && applyStep == 4 {
+                    // CLB-apply-03 (parity r2), MC-10: the last step submits directly as 提交申请; the fact-row review
+                    // stays only as the fallback when the submit could not finish.
+                    // mp-club r3 (MP apply wxml:164-165): the button reads 成为俱乐部主理人, 提交中… while it submits.
+                    Button(busy ? LocalizedStringKey("gap.club.coopPool.submitting") : LocalizedStringKey("settings.becomeClubHost")) {
+                        Task {
+                            await prepare()
+                            if let pending = review { await confirm(pending) }
+                        }
+                    }
+                    .disabled(busy || locked || identity == nil || !hostMaterialsReady || !ClubHostApplyPort.canReview(text: draft.text))
+                    .accessibilityIdentifier("club.gov.prepare")
+                }
+                if route.operation == .saveCustomer || route.operation == .issueGroupCode {
+                    // CLB-customer-detail-04 / CLB-group-code-02 (fix-r3-club-b): MP 保存 and 出示团码 act on one tap;
+                    // the reviewed command still runs (prepare, then confirm), with no separate 下一步 → 确认 step.
+                    Button(LocalizedStringKey(route.operation == .saveCustomer ? "clubR3b.customer.save" : "clubR3b.groupCode.issue")) {
+                        Task { await submitDirectly() }
+                    }
+                    .disabled(busy || locked || identity == nil || !groupCodeCanIssue)
+                    .accessibilityIdentifier("club.gov.prepare")
+                } else if Self.directOperations.contains(route.operation) {
+                    // CLB-governance-03 / CLB-roles-04 (fix-r8-club): MP governance and roles act on one tap (governance
+                    // js:435-452, roles js:400-415). Heavy commands still stop once on the consequence sheet (MC-33);
+                    // 分配 stays tappable and names the missing field instead of greying out.
+                    if let directHint {
+                        Text(LocalizedStringKey(directHint)).font(.footnote).foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("club.gov.directHint")
+                    }
+                    Button(LocalizedStringKey("club.gov.action." + route.operation.rawValue)) {
+                        if let missing = directMissingField { directHint = missing; return }
+                        directHint = nil
+                        Task { await submitDirectly() }
+                    }
+                    .disabled(busy || locked || identity == nil)
+                    .accessibilityIdentifier("club.gov.prepare")
+                } else if route.operation != .hostApply {
+                // CLB-notify-01 (fix-r3-club-b): MP 预览受众 before the send, not a generic 下一步.
+                Button(LocalizedStringKey(route.operation == .sendNotification ? "clubR3b.notify.preview" : "club.gov.review")) { Task { await prepare() } }.disabled(busy || locked || identity == nil || !roleAssignmentReady || !seriesScheduleReady || !seriesLeadReady || !hostMaterialsReady || !notificationAudienceReady || (route.operation == .hostApply && !ClubHostApplyPort.canReview(text: draft.text))).accessibilityIdentifier("club.gov.prepare")
+                }
+            }
+    }
+
+    @ViewBuilder private var commandReceiptBlock: some View {
+            if route.operation == .createSeries {
+                ClubSeriesOriginalResultSection(scope: route.scope, identity: identity, access: access,
+                    coordinator: coordinator, formID: route.id)
+            }
+            if let groupCode {
+                // mp-club r3 pass 8 (MP group-code wxml:38-39 → club-game-code-sheet wxml:9-24): 活动核验团码, the code,
+                // then the session name under it and 保存到相册; no name above the card.
+                Section {
+                    ClubGroupCodePresentation(value: groupCode,
+                        current: identity == access.identity && scenePhase == .active,
+                        onReissue: busy || locked ? nil : { Task { await reissueGroupCode() } },
+                        sessionName: ClubRoleActivityLabel.entry(sessionLabel))
+                }
+            }
+            if let receipt {
+                Section {
+                    ClubOpsGovernanceSuccess(operation: route.operation)
+                    if route.operation == .correctAttendance { Text("clubOpsEvent.correct.success", tableName: "ClubOpsEvent").accessibilityIdentifier("clubOpsEvent.correct.success") }
+                    // Campaign counts render once, in the notify card, when the receipt parses as a campaign.
+                    let campaignReceipt = [.sendNotification, .retryNotification].contains(route.operation) && (try? ClubOpsNotifyCampaign(value: receipt)) != nil
+                    ClubGovernanceFactRows(value: receipt, fields: campaignReceipt ? ["id"] : ["id", "activityId", "refundStatus", "totalCount", "successCount", "failedCount", "refundedOrders", "manualOrders"])
+                    ForEach(Array((receipt["failedSessions"].array ?? []).enumerated()), id: \.offset) { _, value in Text(verbatim: value.string ?? "") }
+                    if route.operation == .endTopic {
+                        // CLB-r11-topic-detail-01: MP topic-detail/index.js:1172 toast(endResultText(d)).
+                        Text(verbatim: endTopicResultText(receipt))
+                            .accessibilityIdentifier("club.gov.endTopic.result")
+                    }
+                    // CLB-G15 (MP event-ops wxml:200): the series-create receipt's windowWarning, the server's own sentence.
+                    if route.operation == .createSeries, let warning = receipt["windowWarning"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !warning.isEmpty {
+                        Label { Text(verbatim: warning) } icon: { Image(systemName: "exclamationmark.triangle") }
+                            .foregroundStyle(CYColor.warningText)
+                            .accessibilityIdentifier("clubOpsEvent.series.windowWarning")
+                    }
+                    // CLB-apply-11 (MP apply/index.js:415, wxml:177): 主理人 comes from the submitted draft, not a status read.
+                    // mp-club r3 pass 65 (MP apply wxml:173-178, js:407-411 mode done): 状态 已生效 above 主理人.
+                    if route.operation == .hostApply {
+                        LabeledContent("club.host.done.status") {
+                            Label("club.host.done.active", systemImage: "checkmark.circle.fill")
+                        }
+                        .accessibilityIdentifier("club.host.receipt.status")
+                    }
+                    if route.operation == .hostApply, let leader = draft.text["leaderName"]?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
+                        LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
+                            .accessibilityIdentifier("club.host.receipt.leader")
+                    }
+                    // MP apply wxml:178: 可建俱乐部 · 最多 2 个 (the server allowance when the receipt carries one).
+                    if route.operation == .hostApply {
+                        hostApplyAllowanceRow(receipt["allowance"])
+                    }
+                } header: {
+                    Text("club.gov.acknowledged")
+                }
+                if [.sendNotification, .retryNotification].contains(route.operation), let campaign = try? ClubOpsNotifyCampaign(value: refreshedCampaign ?? receipt) {
+                    // MP notify/index.wxml:72-111: 投递状态 is its own section, 刷新 / 刷新中… in the section head,
+                    // the five count rows, then 只重试失败项 under the card.
+                    Section {
+                        ClubOpsNotifyCampaignRows(campaign: campaign, outcome: route.operation)
+                        notifyRetryLink
+                        if let campaignRefreshNotice {
+                            Text(campaignRefreshNotice)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("club.notify.refreshNotice")
+                        }
+                    } header: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("club.notify.deliveryStatus")
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer(minLength: 8)
+                            if notifyCampaignID != nil { notifyRefreshButton }
+                        }
+                    }
+                }
+                if route.operation == .hostApply { Section { ClubCreateMyClubLink(identity: identity) } }
+            }
+    }
+
+    @ViewBuilder private func hostApplyAllowanceRow(_ allowance: ClubGovernanceValue) -> some View {
+        switch ClubHostApplyCount.parse(allowance) {
+        case .value(let number):
+            LabeledContent("club.host.done.limitLabel") { Text(verbatim: String(number)) }
+                .accessibilityIdentifier("club.host.receipt.allowance")
+        case .unknown:
+            LabeledContent("club.host.done.limitLabel") { Text("club.host.done.limitValue") }
+                .accessibilityIdentifier("club.host.receipt.allowance")
+        }
+    }
+
     private var hostMaterialsContext: ClubHostApplicationMaterials.Context {
         ClubHostApplicationMaterials.context(formID: route.id, scope: route.scope, identity: identity, access: access)
     }
@@ -627,6 +677,42 @@ import SwiftUI
         ClubNotificationAudienceReadModel.context(scope: route.scope, identity: identity, access: access)
     }
     private var notifyCampaignID: Int? { receipt?["id"].int }
+    /// CLB-notify-05: 投递状态 refreshes in place (MP `refreshCampaign`, wxml:76-78); 刷新中… with a system spinner while the read runs.
+    @ViewBuilder private var notifyRefreshButton: some View {
+        Button {
+            Task { await refreshCampaign(silent: false) }
+        } label: {
+            if campaignRefreshing {
+                Label { Text("club.notify.refreshing") } icon: { ProgressView() }
+            } else {
+                Label("club.notify.refresh", systemImage: "arrow.clockwise")
+            }
+        }
+        .buttonStyle(.borderless)
+        .font(.footnote)
+        .textCase(nil)
+        .disabled(campaignRefreshing || busy)
+        .accessibilityIdentifier("club.notify.refreshCampaign")
+    }
+    /// CLB-r11-notify-01 (MP notify/index.wxml:107-110, js retryFailed): 只重试失败项 under the receipt card while the
+    /// campaign has failed recipients, pushing the retry command as the status page does (ClubGovernanceViews `edit(.retryNotification)`).
+    @ViewBuilder private var notifyRetryLink: some View {
+        if [.sendNotification, .retryNotification].contains(route.operation), let shownReceipt = receipt,
+           let campaignID = notifyCampaignID,
+           (try? ClubOpsNotifyCampaign(value: refreshedCampaign ?? shownReceipt))?.canRetryFailed == true {
+            let retryScope = ClubGovernanceScope(clubID: route.scope.clubID, activityID: route.scope.activityID, campaignID: campaignID)
+            NavigationLink {
+                ClubGovernanceCommandForm(route: .init(operation: .retryNotification, scope: retryScope),
+                                          identity: identity, access: access, coordinator: coordinator)
+            } label: { Text("club.gov.action.retryNotification") }
+                .disabled(busy || campaignRefreshing)
+                .accessibilityIdentifier("club.notify.retryFailed")
+        }
+    }
+    private func endTopicResultText(_ receipt: ClubGovernanceValue) -> String {
+        ClubTopicEndSummary.parse(receipt, sentEpoch: draft.anchors["cancellationEpoch"]?.int ?? -1)
+            .resultText(chinese: AppLanguage.interfaceIsChinese(locale))
+    }
     /// MP notify `refreshCampaign` (js:300-325): one status read at a time; a failed read keeps the numbers shown.
     /// Silent reads (onShow) say nothing; the 刷新 button says 投递状态已更新 or 投递状态没读到.
     private func refreshCampaign(silent: Bool) async {
@@ -677,6 +763,74 @@ import SwiftUI
         route.operation != .createSeries || seriesLeadPicker.canPrepare(scope: route.scope, identity: identity, access: access,
             memberID: draft.text["defaultLeadMemberId"] ?? "")
     }
+    /// Role / lead pickers, the series schedule and the series notes (the first rows of the command Section).
+    @ViewBuilder private var commandLeadRows: some View {
+        if route.operation == .assignRole {
+            ClubRoleAssignmentPicker(scope: route.scope, identity: identity, access: access, model: rolePicker,
+                memberID: textBinding("targetMemberId"), roleCode: textBinding("roleCode"),
+                canEdit: { !busy && !locked && review == nil },
+                applySelection: { member, role in draft.applyClubRolePicker(memberID: member, roleCode: role) })
+            if draft.flags["customerPhoneVisible"] != nil {
+                flagRow("customerPhoneVisible")
+                Text("club.rolePicker.phoneVisible.hint").font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("club.rolePicker.phoneVisible.hint")
+            }
+        }
+        if route.operation == .createSeries {
+            ClubSeriesLeadPicker(scope: route.scope, identity: identity, access: access, model: seriesLeadPicker,
+                memberID: textBinding("defaultLeadMemberId"), canEdit: { !busy && !locked && review == nil })
+        }
+        if isSeries {
+            Button("club.schedule.title") {
+                scheduleSession = .init(form: draft, identity: identity, access: access, now: Date())
+            }.disabled(identity == nil || identity != access.identity || !access.isConfigured).accessibilityIdentifier("club.schedule.open")
+            if !(draft.text["startDate"] ?? "").isEmpty {
+                ClubGovernanceFactRows(value: .object(draft.text.filter { ClubSeriesScheduleDraft.fieldKeys.contains($0.key) }.mapValues(ClubGovernanceValue.string)),
+                    fields: ["recurrenceType", "startDate", "startTime", "occurrenceCount", "customDates"])
+                if showsCustomDateConversion {
+                    Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
+                        .accessibilityIdentifier("club.schedule.formConversion")
+                }
+                if let issue = ClubSeriesScheduleDraft(form: draft, now: Date()).issue(now: Date()) {
+                    ClubSeriesScheduleIssueLabel(issue: issue, weeklyHorizon: ClubSeriesScheduleDraft(form: draft, now: Date()).weeklyHorizonMessage(now: Date()))
+                }
+            } else { Text("club.schedule.choose") }
+        }
+        if isSeries {
+            ClubOpsEventSeriesFields(operation: route.operation, capacity: textBinding("capacity"), waitlist: flagBinding("waitlistEnabled"),
+                                     topicFact: eventTopicFact)
+        }
+    }
+    /// The remaining command inputs: offer window, reason, customer, ban, the generic text fields and flags.
+    @ViewBuilder private var commandFieldRows: some View {
+        if isSeries {
+            ClubSeriesOfferWindowField(minutes: textBinding("offerMinutes"))
+                .clubOpsEventVisible(showsOfferWindow)
+            ClubOpsEventOfferHelp(minutes: draft.text["offerMinutes"] ?? "", visible: showsOfferWindow)
+        }
+        if route.operation == .saveCustomer {
+            ClubOpsCustomerTagRemarkEditor(tagsText: textBinding("tags"), remark: textBinding("remark"))
+        }
+        if route.operation == .ban { ClubOpsBanDurationPicker(days: textBinding("banDays")) }
+        ForEach(Array(draft.text.keys).sorted().filter { key in
+            (route.operation != .ban || key != "banDays") && (route.operation != .revokeRole || key != "reason") &&
+            (route.operation != .hostApply || key != "certImages") &&
+            (route.operation != .assignRole || !["targetMemberId", "roleCode"].contains(key)) &&
+            (!isSeries || (!ClubSeriesScheduleDraft.fieldKeys.contains(key) && key != "offerMinutes")) &&
+            (route.operation != .createSeries || key != "defaultLeadMemberId") &&
+            (!isSeries || key != "capacity") && (route.operation != .updateSeries || key != "defaultLeadMemberId") &&
+            (![.cancelOccurrence, .correctAttendance].contains(route.operation) || key != "reason") &&
+            (route.operation != .sendNotification || key != "audienceType") &&
+            (route.operation != .sendNotification || !["title", "content"].contains(key)) &&
+            (route.operation != .saveCustomer || !["tags", "remark"].contains(key)) &&
+            // CLB-governance-09 (parity r2): inside a club the report is anchored to that club (MP CU-C-139);
+            // the user is never asked for a target type or a raw target id.
+            (route.operation != .report || route.scope.clubID == nil || !["targetType", "targetId"].contains(key))
+        }, id: \.self) { key in fieldRow(key) }
+        ForEach(Array(draft.flags.keys).sorted().filter { (!isSeries || $0 != "waitlistEnabled") && (route.operation != .assignRole || $0 != "customerPhoneVisible") }, id: \.self) { key in
+            flagRow(key)
+        }
+    }
     private var isSeries: Bool { [.createSeries, .updateSeries].contains(route.operation) }
     private var showsOfferWindow: Bool { route.operation == .createSeries && draft.flags["waitlistEnabled"] == true }
     private var showsCustomDateConversion: Bool {
@@ -713,6 +867,22 @@ import SwiftUI
     private var applyReady: Bool {
         applyStep == 0 || ClubHostApplyPort.canAdvance(step: applyStep, text: draft.text)
     }
+    /// CLB-r10-nat-apply-03 (MP apply wxml:63-80): which fields are required, the privacy note, then the field
+    /// errors, all in the step-1 footer instead of a red `*` and red rows between the inputs.
+    @ViewBuilder private var applyContactFooter: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("club.host.requiredFooter")
+            Text("club.host.contactPrivate")
+            if applyBlocked, (draft.text["leaderName"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: ClubPlayerCopy.applyNameGap(locale)).foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("club.player.apply.nameGap")
+            }
+            if applyBlocked, (draft.text["phone"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: ClubPlayerCopy.applyPhoneGap(locale)).foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("club.player.apply.phoneGap")
+            }
+        }
+    }
     private var applyAdvanceButton: some View {
         Button {
             guard applyReady else { applyBlocked = true; return }
@@ -727,8 +897,8 @@ import SwiftUI
     private func setApplyStep(_ next: Int) {
         if reduceMotion { applyStep = next } else { withAnimation(.easeInOut(duration: 0.2)) { applyStep = next } }
     }
-    /// CLB-apply-07 (MP apply wxml:63-113): a persistent label above each input (`*` on the two required fields;
-    /// the optional labels already read （选填）) and the MP placeholder inside it. Choice fields keep `fieldRow`.
+    /// CLB-apply-07 (MP apply wxml:63-113): a persistent label on each input (the optional labels already read （选填）)
+    /// and the MP placeholder inside it; the MP `*` became the step footer's required note (nat-apply-03). Choice fields keep `fieldRow`.
     @ViewBuilder private func applyFieldRow(_ key: String) -> some View {
         if key == "experience", let choices = draft.choices(key) {
             // CLB-apply-06 (MP apply wxml:94-101): 组织经验 is one radio card per option (create-wizard kit).
@@ -741,12 +911,8 @@ import SwiftUI
             fieldRow(key)
         } else {
             let required = ClubHostApplyFieldCopy.required.contains(key)
-            VStack(alignment: .leading, spacing: 4) {
-                (Text(LocalizedStringKey("club.gov.field." + key))
-                 + (required ? Text(verbatim: " *").foregroundColor(.red) : Text(verbatim: "")))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+            // CLB-r10-nat-apply-03: a system-labelled row (label leading, field trailing); required-ness is in the footer.
+            LabeledContent {
                 TextField(text: textBinding(key), prompt: Text(LocalizedStringKey("club.host.placeholder." + key))) {
                     Text(LocalizedStringKey("club.gov.field." + key))
                 }
@@ -754,8 +920,9 @@ import SwiftUI
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityHint(required ? Text("club.host.requiredHint") : Text("club.host.optionalHint"))
                 .accessibilityIdentifier("club.gov.input." + key)
+            } label: {
+                Text(LocalizedStringKey("club.gov.field." + key)).accessibilityHidden(true)
             }
-            .padding(.vertical, 2)
         }
     }
     @ViewBuilder private func fieldRow(_ key: String) -> some View {
@@ -771,7 +938,7 @@ import SwiftUI
             // Mini inline "reason required" copy; display only (the command validation still blocks blank reasons).
             if key == "reason", dirty, let mode = Self.reasonMode(route.operation), !ClubGovernanceReportPort.reasonIsValid(draft.text[key] ?? "") {
                 Text(LocalizedStringKey(ClubGovernanceReportPort.reasonRequiredKey(mode)), tableName: "ClubOpsGovernance")
-                    .font(.footnote).foregroundStyle(.red)
+                    .font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("club.gov.reasonRequired")
             }
         }
@@ -835,7 +1002,12 @@ import SwiftUI
             guard presentation.owns(activity, in: presentationContext), !Task.isCancelled, revision == generation, expected == identity, expected == access.identity else { return }
             guard seriesScheduleReady else { coordinator.cancelReview(); throw ClubGovernanceFailure.invalidRequest }
             review = pending
-        } catch { if presentation.owns(activity, in: presentationContext), !Task.isCancelled, revision == generation && expected == identity { failure = error as? ClubGovernanceFailure ?? .malformed } }
+        } catch {
+            if presentation.owns(activity, in: presentationContext), !Task.isCancelled, revision == generation && expected == identity {
+                failure = error as? ClubGovernanceFailure ?? .malformed
+                CYHaptics.warning.play()
+            }
+        }
     }
     private func confirm(_ review: ClubGovernanceReview) async {
         // MC-33: a heavy command stops here once to show its consequences; the sheet's confirm comes back in.
@@ -874,6 +1046,15 @@ import SwiftUI
             let value = try await coordinator.confirm(review)
             guard presentation.owns(activity, in: presentationContext), !Task.isCancelled, revision == generation, expected == identity, expected == access.identity else { return }
             receipt = value; self.review = nil; locked = true
+            if route.operation == .endTopic {
+                // CLB-r11-topic-detail-01 (MP topic-detail/index.js:1150-1176): failedSessions keeps the form open with
+                // 「N 场没能取消：…」; PENDING asks to read the original request back; only DONE shows the result line.
+                let summary = ClubTopicEndSummary.parse(value, sentEpoch: review.command.fields["cancellationEpoch"]?.int ?? -1)
+                if let message = summary.errorText(chinese: AppLanguage.interfaceIsChinese(locale)) {
+                    receipt = nil; locked = coordinator.isLocked(review.command, identity: review.identity)
+                    failure = .unknown(message: message)
+                }
+            }
             if route.operation == .dissolve { profileDraftFlow?.clearAfterConfirmedDissolve() }
             if returnsToRoster { attendanceReturn?.acknowledged(review, value) }
             caseSubmissionReturn?.acknowledged(review)
@@ -897,12 +1078,16 @@ import SwiftUI
                 groupCode = try ClubGovernanceGroupCode(receipt: value, receivedAt: Date(),
                     expectedClubID: review.command.scope.clubID, expectedActivityID: activityID)
             }
+            // mp-club r3 pass 29 (MP success toast / failure toast after every governance write): an acknowledged
+            // write plays success; an 结束主题 that left sessions uncancelled plays warning with its error line.
+            if failure == nil { CYHaptics.success.play() } else { CYHaptics.warning.play() }
         } catch {
             if presentation.owns(activity, in: presentationContext), !Task.isCancelled, revision == generation && expected == identity {
                 // Invalid original QR cannot render an acknowledged success card.
                 // This clears ephemeral presentation only, never the durable original request.
                 if route.operation == .issueGroupCode { groupCode = nil; receipt = nil }
                 failure = error as? ClubGovernanceFailure ?? .unknown(message: nil)
+                CYHaptics.warning.play()
                 self.review = nil; locked = coordinator.isLocked(review.command, identity: review.identity)
                 if route.operation == .updateSeries, submittedRequestID == draft.requestID, !locked, let definite = failure {
                     seriesUpdateReturn?.conflicted(review, definite)

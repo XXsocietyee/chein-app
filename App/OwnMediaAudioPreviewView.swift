@@ -242,8 +242,11 @@ private struct OwnMediaAudioPreviewViewIdentity: Hashable {
             }.accessibilityIdentifier("member.media.audioPreview.playPause")
             Slider(value: Binding(get: { model.position }, set: { model.seek(offered, operation: operation, to: $0) }), in: 0...max(1, model.duration)) {
                 Text("position", tableName: "OwnMediaAudioPreview")
-            }.accessibilityIdentifier("member.media.audioPreview.position")
+            }
+            .accessibilityValue(Text(verbatim: NR2StoryAudioTime.spoken(model.position)))
+            .accessibilityIdentifier("member.media.audioPreview.position")
             Text(verbatim: "\(Int(model.position)) / \(Int(model.duration)) s").monospacedDigit()
+                .accessibilityLabel(Text("a11y.value.ofTotal \(Int(model.position)) \(Int(model.duration))"))
         case .failed, .expired, .ended:
             Text(LocalizedStringKey(model.phase == .expired ? "expired" : model.phase == .ended ? "ended" : "failed"), tableName: "OwnMediaAudioPreview")
             CYPillButton("retry", style: .secondary, tableName: "OwnMediaAudioPreview") { model.retry(offered, operation: operation) }

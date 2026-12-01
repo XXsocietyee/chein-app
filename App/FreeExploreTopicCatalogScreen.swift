@@ -113,7 +113,11 @@ import SwiftUI
                 // R7-MEM-7-1: MP free-explore/index.wxml:23 prints `{{merchantName}} · 可用 / 暂不可用` for every store.
                 let availability = appLocalized(store.available ? "freeBundle.catalog.storeAvailable" : "freeBundle.catalog.storeUnavailable",
                                                 locale: Locale.current)
-                return FreeExploreCatalogMerchantItem(id: id, merchantName: store.merchantName ?? "—",
+                // MP `merchantName || '合作商家'`: an unnamed store reads 合作商家 / Partner store, never "—".
+                let storeName = store.merchantName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let merchantName = storeName.isEmpty
+                    ? appLocalized("nativeR2.freeExplore.bundle.store.unnamed", locale: Locale.current) : storeName
+                return FreeExploreCatalogMerchantItem(id: id, merchantName: merchantName,
                                                      chapterName: "\(chapter) · \(units)", perkSummary: availability)
             }
         }

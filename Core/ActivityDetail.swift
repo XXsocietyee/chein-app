@@ -13,6 +13,13 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
     /// Source PublicTicketVO.meetingPoint (oms_ticket.meeting_point): this session's gathering
     /// place, distinct from the activity venue. Blank or non-text values stay absent.
     public let meetingPoint: String?
+    /// R7-PC-C1-5: MP scene-play-activity-detail/index.wxml:89-96 lists who joined each session from the
+    /// ticket's `cmsRegistrationList`. A missing or malformed list is empty; rows without a nickname are dropped.
+    public let registrants: [TopicRegistrant]
+    /// R7-PC-C2-1: MP baoming.wxml:155-161 shows the 儿童年龄 picker for a ticket that includes a child
+    /// (`childCount > 0`) and carries `childAgeMin` / `childAgeMax`. Missing, malformed or zero counts hide it.
+    public let childCount: Int?
+    public let childAgeRange: ActivityChildAgeRange?
     /// Early UI guard mirrors the current activity create service, not a purchase grant.
     /// Zone-free timestamps use the existing Shanghai server-date parser. Missing or
     /// malformed ordinary timestamps cannot establish expiry. Self-guided tickets require
@@ -30,7 +37,7 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
         let boundary = startTime.flatMap(RegistrationWaitlistStatus.parseDeadline) ?? end
         return boundary.map { now >= $0 } ?? false
     }
-    private enum CodingKeys: String, CodingKey { case id,name,price,remainingInventory,description,startTime,endTime,selfGuided,signupDeadline,meetingPoint }
+    private enum CodingKeys: String, CodingKey { case id,name,price,remainingInventory,description,startTime,endTime,selfGuided,signupDeadline,meetingPoint,cmsRegistrationList,childCount,childAgeMin,childAgeMax }
     public init(from decoder:Decoder) throws {
         let c=try decoder.container(keyedBy:CodingKeys.self)
         id=try c.decode(Int.self,forKey:.id)
@@ -45,7 +52,23 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
         // Optional display text must not invalidate an otherwise valid ticket.
         let point = ((try? c.decodeIfPresent(String.self,forKey:.meetingPoint)) ?? nil)?.trimmingCharacters(in:.whitespacesAndNewlines)
         meetingPoint = point.flatMap { $0.isEmpty ? nil : $0 }
+        let rows = ((try? c.decodeIfPresent([TopicRegistrant].self,forKey:.cmsRegistrationList)) ?? nil) ?? []
+        registrants = rows.filter { !$0.nickname.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+        // Optional child fields never invalidate a ticket; numbers may arrive as text.
+        let count = Self.lenientInt(c, .childCount)
+        childCount = count
+        if (count ?? 0) > 0, let low = Self.lenientInt(c, .childAgeMin), let high = Self.lenientInt(c, .childAgeMax),
+           low >= 0, high >= 0, abs(high - low) <= 30 {
+            childAgeRange = ActivityChildAgeRange(minAge: low, maxAge: high)
+        } else {
+            childAgeRange = nil
+        }
         guard id > 0, price.map({ $0 >= .zero }) ?? true else { throw APIError.malformedResponse }
+    }
+    private static func lenientInt(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Int? {
+        if let value = (try? c.decodeIfPresent(Int.self, forKey: key)) ?? nil { return value }
+        if let text = (try? c.decodeIfPresent(String.self, forKey: key)) ?? nil { return Int(text.trimmingCharacters(in: .whitespaces)) }
+        return nil
     }
     public var isSoldOut: Bool { remainingInventory.map { $0 <= 0 } ?? false }
     /// A missing count is unknown. It is not zero and it is not sold out.
@@ -53,13 +76,15 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
     public var isConfirmedFree: Bool { price == Decimal.zero }
 }
 
-/// Three display fields already included in the allowed activity response.
-/// No template ID, private rules, answer, media URL or myinfo authority is retained.
+/// Display fields already included in the allowed activity response, plus a positive public
+/// template id when `memberTemplateList[].id` is one. imgUrl, answer and myinfo stay dropped.
 public struct ActivityAssociatedPlay: Decodable, Equatable {
     public let title: String?
     public let players: String?
     public let durationMinutes: Double?
-    private enum Keys: String, CodingKey { case title, players, duration }
+    /// Public `api/template/info` id. Nil when the row has no positive id (the row stays a label).
+    public let publicTemplateID: Int?
+    private enum Keys: String, CodingKey { case title, players, duration, id }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
         func text(_ key: Keys) -> String? {
@@ -74,6 +99,15 @@ public struct ActivityAssociatedPlay: Decodable, Equatable {
         if let duration = try? values.decode(Double.self, forKey: .duration), duration.isFinite, duration >= 0 {
             durationMinutes = duration
         } else { durationMinutes = nil }
+        publicTemplateID = Self.positiveID(values)
+    }
+    private static func positiveID(_ values: KeyedDecodingContainer<Keys>) -> Int? {
+        if let id = try? values.decode(Int.self, forKey: .id), id > 0 { return id }
+        if let text = try? values.decode(String.self, forKey: .id) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let id = Int(trimmed), id > 0, String(id) == trimmed { return id }
+        }
+        return nil
     }
 }
 
@@ -94,7 +128,10 @@ public struct ActivityDetail: Decodable, Equatable {
     /// PC-C-1-4 (MP check-1104 j1 F14): a shop-hosted activity names the shop as 主办方, not the creator member.
     public let organizerShopName: String?
     public let organizerShopLogo: String?
-    enum CodingKeys: String, CodingKey { case omsTicketList, memberId, memberTemplateList, isSignUp, cancelTime, cancelReason, organizerShopName, organizerShopLogo }
+    /// R7-PC-C2-1: MP baoming.js:760-764 reads the activity `merchantClosed` flag and shows 商家暂停营业.
+    /// Only an explicit `true` / `1` counts; anything else is open.
+    public let merchantClosed: Bool
+    enum CodingKeys: String, CodingKey { case omsTicketList, memberId, memberTemplateList, isSignUp, cancelTime, cancelReason, organizerShopName, organizerShopLogo, merchantClosed }
     public init(from decoder:Decoder) throws {
         publisherAuthoritySource = try? PublisherActivityAuthoritySource(from: decoder)
         summary=try ActivitySummary(from:decoder)
@@ -109,6 +146,8 @@ public struct ActivityDetail: Decodable, Equatable {
         cancelTime=Self.text(c,.cancelTime); cancelReason=Self.text(c,.cancelReason)
         organizerShopName=Self.text(c,.organizerShopName)
         organizerShopLogo=Self.text(c,.organizerShopLogo)
+        if let flag = (try? c.decodeIfPresent(Bool.self,forKey:.merchantClosed)) ?? nil { merchantClosed = flag }
+        else { merchantClosed = ((try? c.decodeIfPresent(Int.self,forKey:.merchantClosed)) ?? nil) == 1 }
     }
     private static func text(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {
         // Dates may arrive as text or epoch milliseconds; either one is a present cancellation.

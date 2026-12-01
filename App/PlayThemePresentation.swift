@@ -17,6 +17,36 @@ struct PlayThemePresentationFacts: Equatable {
     var skipsCardPack: Bool { productType.map { $0 != 2 } ?? false }
 }
 
+extension CYThemeLook {
+    /// The one mapping from the decoded `/api/play/nodes` `look` (`PlayThemeLookTokens`) to the painted look.
+    init?(tokens: PlayThemeLookTokens) {
+        self.init(style: tokens.style, palette: tokens.palette, neon: tokens.neon, climate: tokens.climate,
+                  volatility: tokens.volatility, transition: tokens.transition, storyFont: tokens.storyFont)
+    }
+}
+
+extension PlayThemePresentationFacts {
+    /// Facts of one `/api/play/nodes` response.
+    init(server: PlayThemeServerFacts) {
+        self.init(look: server.look.flatMap { CYThemeLook(tokens: $0) }, aiGenerated: server.aiGenerated,
+                  productType: server.productType, coverURL: server.coverURL)
+    }
+
+    /// G10-looks: the play page paints with the look of the response it is showing (MP index.js `_applyLook(d.look)`
+    /// on every nodes read). The session reader only fills what that response does not carry: before this, a run
+    /// opened without the activity page having read the nodes first found no facts and drew the legacy look.
+    @MainActor static func resolve(result: PlayNodesResult?, reader: (any PlayThemePresentationReading)?) -> PlayThemePresentationFacts? {
+        guard let result else { return nil }
+        var facts = PlayThemePresentationFacts(server: result.themeFacts)
+        guard let topicID = result.topicID, let read = reader?.facts(topicID: topicID) else { return facts }
+        if facts.look == nil { facts.look = read.look }
+        if read.aiGenerated { facts.aiGenerated = true }
+        if facts.productType == nil { facts.productType = read.productType }
+        if facts.coverURL == nil { facts.coverURL = read.coverURL }
+        return facts
+    }
+}
+
 @MainActor protocol PlayThemePresentationReading {
     func facts(topicID: Int) -> PlayThemePresentationFacts?
 }
@@ -69,7 +99,7 @@ enum PlayThemeIntro {
         ZStack {
             colors.bg.swiftUIColor.ignoresSafeArea()
             if let coverURL {
-                AsyncImage(url: coverURL) { image in
+                CYAsyncImage(url: coverURL) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { Color.clear }
                 .opacity(0.55).blur(radius: 2).saturation(0.5)
@@ -88,7 +118,7 @@ enum PlayThemeIntro {
                         Text("mpd.aigc.label").accessibilityIdentifier("play.titleCard.aigc")
                     }
                 }
-                .cyText(.caption).tracking(2)
+                .cyText(.caption)
                 .foregroundStyle(colors.mute.swiftUIColor)
                 .offset(y: shown || reduceMotion ? 0 : 12).opacity(shown ? 1 : 0)
                 Text(verbatim: title)
@@ -98,7 +128,7 @@ enum PlayThemeIntro {
                     .accessibilityAddTraits(.isHeader)
                     .offset(y: shown || reduceMotion ? 0 : 18).opacity(shown ? 1 : 0)
                 if !line.isEmpty {
-                    Text(verbatim: line).cyText(.body).lineSpacing(6)
+                    Text(verbatim: line).cyText(.body)
                         .foregroundStyle(colors.mute.swiftUIColor)
                         .offset(y: shown || reduceMotion ? 0 : 18).opacity(shown ? 1 : 0)
                 }

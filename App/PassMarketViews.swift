@@ -10,7 +10,8 @@ enum PassMarketTab: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
-        case .shop: "mp.pass.tab.shop"
+        // Owner 2026-12-01 (v1 without IAP): with purchases off the first tab is the player's own pass, not a shop.
+        case .shop: MPCommerceGate.purchasesEnabled ? "mp.pass.tab.shop" : "mp.pass.tab.mine"
         case .orders: "mp.pass.tab.orders"
         case .gifts: "mp.pass.tab.gifts"
         }
@@ -107,6 +108,8 @@ struct PassGiftRow: Identifiable, Equatable {
     let status: PassGiftStatus
     let claimDeadlineText: String?
     let timeText: String?
+    /// mp-mine r3: MP giftRow `name` (catalog product name). Nil keeps the state as the row title.
+    var name: String? = nil
 
     func stateText(bought: Bool) -> Text {
         switch status {
@@ -191,6 +194,8 @@ struct PassMarketState: Equatable {
 }
 
 struct PassMarketView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: PassMarketState
     var initialTab: PassMarketTab = .shop
     let onReload: (_ quiet: Bool) -> Void
@@ -221,7 +226,8 @@ struct PassMarketView: View {
                         Text(item.title).tag(item).accessibilityIdentifier("passMarket.tab.\(item.rawValue)")
                     }
                 } label: { EmptyView() }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
+                .sensoryFeedback(.selection, trigger: tab)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
@@ -231,9 +237,10 @@ struct PassMarketView: View {
             switch state.content {
             case .loading:
                 Section {
-                    ProgressView().frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("passMarket.loading")
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -242,7 +249,7 @@ struct PassMarketView: View {
                         .buttonStyle(.bordered).controlSize(.large)
                         .accessibilityIdentifier("passMarket.retry")
                 }
-                .accessibilityIdentifier("passMarket.error")
+                .accessibilityIdentifier("passMarket.error").listRowBackground(Color.clear)
             case .ready(let content):
                 switch tab {
                 case .shop: shop(content)
@@ -279,7 +286,7 @@ struct PassMarketView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("mp.pass.points").font(.subheadline).foregroundStyle(.secondary)
-                Text(verbatim: String(balance)).font(.largeTitle.weight(.semibold)).monospacedDigit()
+                Text(balance, format: .number).cyText(.dataXL)
                     .contentTransition(.numericText())
             }
         }
@@ -313,12 +320,18 @@ struct PassMarketView: View {
                     .accessibilityIdentifier("passMarket.member")
             }
         }
-        if content.products.isEmpty && state.member == nil {
+        // Owner 2026-12-01 (v1 without IAP): products on sale are listed only while purchases are on.
+        let listsProducts = MPCommerceGate.purchasesEnabled && !content.products.isEmpty
+        if !listsProducts && state.member == nil {
             ContentUnavailableView {
-                Label { Text("mp.pass.empty.shop").accessibilityIdentifier("passMarket.shop.empty") } icon: { Image(systemName: "tray") }
+                if MPCommerceGate.purchasesEnabled {
+                    Label { Text("mp.pass.empty.shop").accessibilityIdentifier("passMarket.shop.empty") } icon: { Image(systemName: "tray") }
+                } else {
+                    Label { Text("mp.pass.empty.mine").accessibilityIdentifier("passMarket.mine.empty") } icon: { Image(systemName: "key") }
+                }
             }
         }
-        if !content.products.isEmpty {
+        if listsProducts {
             Section {
                 ForEach(content.products) { product in
                     Group {
@@ -377,19 +390,35 @@ struct PassMarketView: View {
         }
     }
 
-    /// `market/passes` 通行证订单 group: name + sub, status (and refund progress), amount. Tap opens the order.
+    /// Order rows: name column beside amount + time; stacked (same order, leading) at accessibility sizes.
+    private var orderColumns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+    }
+
+    /// `market/passes` 通行证订单 group: name + sub, status (and refund progress), amount, then `time` under it. Tap opens the order.
     private func passOrders(_ rows: [PlatformPassSubscriptionOrder]) -> some View {
         ForEach(rows) { row in
-            let line = LabeledContent {
-                Text(verbatim: row.amount.isEmpty ? MPText.unknown : MPParityBindings.moneyText(row.amount)).monospacedDigit()
-            } label: {
+            // a11y-dt r3: at accessibility sizes amount + time go under the name (same order) instead of squeezing it;
+            // a missing amount is spoken "Unknown" / "未知", not "dash".
+            let line = orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: row.name)
                     Text(verbatim: [row.sub, row.refundText.isEmpty ? row.stateText : row.refundText]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    Text(verbatim: row.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)).monospacedDigit()
+                        .accessibilityLabel(row.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)))
+                    if !row.time.isEmpty {
+                        Text(verbatim: LocaleDisplay.civil(row.time, locale: locale)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
             }
+            .accessibilityElement(children: .combine)
             Group {
                 if let onOpenPassOrder {
                     actionRow({ onOpenPassOrder(row.orderNo) }) { line }
@@ -403,14 +432,14 @@ struct PassMarketView: View {
 
     private func catalogOrders(_ rows: [PassOrderRow]) -> some View {
         ForEach(rows) { row in
-            HStack(alignment: .top) {
+            orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
                     (row.name.map { Text(verbatim: $0) } ?? Text("mp.pass.order.fallbackName"))
                     row.state.text.font(.subheadline).foregroundStyle(.secondary)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    if let amount = row.amountText { Text(verbatim: amount).monospacedDigit() }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    if let amount = row.amountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: amount, locale: locale)).monospacedDigit() }
                     if let time = row.timeText { Text(verbatim: time).font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
@@ -442,8 +471,14 @@ struct PassMarketView: View {
         LabeledContent {
             if let time = row.timeText { Text(verbatim: time).monospacedDigit() }
         } label: {
+            // MP gift row: title = name || state; the state moves to the sub line when a name is known.
             VStack(alignment: .leading, spacing: 2) {
-                row.stateText(bought: bought)
+                if let name = row.name {
+                    Text(verbatim: name)
+                    row.stateText(bought: bought).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    row.stateText(bought: bought)
+                }
                 if let deadline = row.claimDeadlineText {
                     Text("mp.pass.gift.deadline \(deadline)").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -457,6 +492,29 @@ struct PassMarketView: View {
 /// Shop row content: kind + city line, name, validity, "includes N works · seats", price.
 struct PassProductCardView: View {
     let product: PassProductCard
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @ViewBuilder private var coverText: some View {
+        if product.coverCount > 0 {
+            if let seats = product.seats {
+                Text("mp.pass.coverSeats \(product.coverCount) \(seats)")
+            } else {
+                Text("mp.pass.cover \(product.coverCount)")
+            }
+        }
+    }
+
+    /// Sweep 8b103a0d8 en-t5-pass-market: the stacked foot put the price on the leading edge while the next card kept it
+    /// trailing, so prices in one list did not line up. Outside accessibility sizes the stacked price stays trailing
+    /// (MP `mk-card__foot` is `justify-content: space-between`); at accessibility sizes it reads leading.
+    private func stackedFoot(priceAlignment: Alignment) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            coverText
+            PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
+                .frame(maxWidth: .infinity, alignment: priceAlignment)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -469,27 +527,23 @@ struct PassProductCardView: View {
             Text(verbatim: product.name).font(.headline).foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)
             if let validity = product.validity { validity.text.font(.subheadline).foregroundStyle(.secondary) }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    if product.coverCount > 0 {
-                        if let seats = product.seats {
-                            Text("mp.pass.coverSeats \(product.coverCount) \(seats)")
-                        } else {
-                            Text("mp.pass.cover \(product.coverCount)")
+            // MP passes/index.wxml:34-36 mk-card__foot: cover line and price share one row when both fit on
+            // one line; otherwise (long English, large text) the price stacks under the cover line instead of
+            // breaking "Covers 3 plays · 2 people" mid-phrase.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    stackedFoot(priceAlignment: .leading)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            coverText
+                                .fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 8)
+                            PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
+                        stackedFoot(priceAlignment: .trailing)
                     }
-                    Spacer()
-                    PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    if product.coverCount > 0 {
-                        if let seats = product.seats {
-                            Text("mp.pass.coverSeats \(product.coverCount) \(seats)")
-                        } else {
-                            Text("mp.pass.cover \(product.coverCount)")
-                        }
-                    }
-                    PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
                 }
             }
             .font(.subheadline).foregroundStyle(.secondary)
@@ -501,11 +555,12 @@ struct PassProductCardView: View {
 
 /// Unit price only: "¥99.00 / 300 points"; nothing when both are missing.
 struct PassPriceText: View {
+    @Environment(\.locale) private var locale
     let cash: String?
     let points: Int?
     var body: some View {
         HStack(spacing: 4) {
-            if let cash { Text(verbatim: cash) }
+            if let cash { Text(verbatim: LocaleDisplay.yuanAmounts(in: cash, locale: locale)) }
             if cash != nil && points != nil { Text(verbatim: "/") }
             if let points { Text("mp.pass.points.amount \(points)") }
         }
@@ -522,6 +577,8 @@ enum PassBuyState: Equatable {
     case unavailable(reason: String?)
     /// Group / school products: go through the registration checkout (activity signup), not this page.
     case checkout(activityID: String?, ticketID: String?)
+    /// Group quote failed: MP `market/pass` buy.state `requote` (报价暂不可用 + 重试, index.js:108, wxml:42).
+    case requote
     /// Quote allows these pay modes. Drawn read-only while `MPCommerceGate.purchasesEnabled` is false.
     case buyable(payModes: [PassPayMode], cashReason: String?)
     /// Guest: 购买 asks to sign in first (`market/pass` index.js:80).
@@ -617,6 +674,8 @@ extension PassDetailBinding {
 }
 
 struct PassDetailView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     let state: PassDetailState
     let onRetry: () -> Void
     let onSetForGift: (Bool) -> Void
@@ -633,15 +692,25 @@ struct PassDetailView: View {
         Group {
             switch state.product {
             case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("passDetail.loading")
+                ScrollView {
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #88, P42
+                        .padding(.horizontal)
+                }
+                .accessibilityIdentifier("passDetail.loading")
             case .failed(let reason):
                 ContentUnavailableView {
                     Label { reason.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: {
-                    Button(action: onRetry) { Text("action.retry") }
-                        .buttonStyle(.bordered).controlSize(.large)
-                        .accessibilityIdentifier("passDetail.retry")
+                    // MP `market/pass` index.js:61: a server reason (off sale, not found …) takes 返回; a read failure takes 重试.
+                    if reason != nil {
+                        Button { dismiss() } label: { Text("action.back") }
+                            .buttonStyle(.bordered).controlSize(.large)
+                            .accessibilityIdentifier("passDetail.back")
+                    } else {
+                        Button(action: onRetry) { Text("action.retry") }
+                            .buttonStyle(.bordered).controlSize(.large)
+                            .accessibilityIdentifier("passDetail.retry")
+                    }
                 }
                 .accessibilityIdentifier("passDetail.error")
             case .ready(let product):
@@ -690,12 +759,16 @@ struct PassDetailView: View {
                                 .accessibilityIdentifier("passDetail.for.\(whom.rawValue)")
                         }
                     } label: { EmptyView() }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
+                    .sensoryFeedback(.selection, trigger: state.forGift)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
             }
-            if let groupQuote = state.groupQuote {
+            // Owner 2026-12-01 (v1 without IAP): no checkout summary, group quote or buy bar while purchases are off.
+            if !MPCommerceGate.purchasesEnabled {
+                EmptyView()
+            } else if let groupQuote = state.groupQuote {
                 Section {
                     GroupCheckoutPanel(phase: groupQuote, onRetry: onRetry)
                 }
@@ -714,12 +787,12 @@ struct PassDetailView: View {
                     }
                 } header: { Text("mp.pass.detail.checkout") }
             }
-            Section {
-                PassActivatePanel(topicID: state.activateTopicID)
-            }
+            // mp-mine r3: MP market/pass has no 首次使用时激活 block (wxml:10-48), so none is drawn here.
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) { bar }
+        .safeAreaInset(edge: .bottom) {
+            if MPCommerceGate.purchasesEnabled { bar }
+        }
     }
 
     private func facts(_ product: PassProductCard) -> [(Text, Text)] {
@@ -745,12 +818,21 @@ struct PassDetailView: View {
     @ViewBuilder private var barContent: some View {
         switch state.buy {
         case .loading:
-            ProgressView().frame(minHeight: 44).accessibilityIdentifier("passDetail.quoteLoading")
+            ProgressView { Text("mp.pass.buy.quotePending") }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("passDetail.quoteLoading")
         case .unavailable(let reason):
             (reason.map { Text(verbatim: $0) } ?? Text("mp.pass.buy.unavailable"))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityIdentifier("passDetail.unavailable")
+        case .requote:
+            Text("mp.pass.buy.requote")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            Button(action: onRetry) { Text("action.retry").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("passDetail.requote")
         case .signIn:
             Button { onSignIn?() } label: { Text("mp.pass.buy.signIn").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -772,12 +854,12 @@ struct PassDetailView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     ForEach(modes) { mode in
-                        Text(verbatim: mode.amountText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: mode.amountText, locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(modes) { mode in
-                        Text(verbatim: mode.amountText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: mode.amountText, locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             }
@@ -792,26 +874,40 @@ struct PassUnlockStepsView: View {
     let face: String
     let onDone: () -> Void
     @State private var index = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isLast: Bool { index >= steps.count - 1 }
 
     var body: some View {
         let step = steps[min(index, steps.count - 1)]
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             Rectangle().fill(.background).ignoresSafeArea()
+            if !isLast {
+                // MP pu__skip: 跳过 on every step but the last; it ends the reveal like 完成.
+                Button("mp.reveal.skip") { onDone() }
+                    .buttonStyle(.borderless)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("passDetail.unlock.skip")
+            }
             VStack(spacing: 24) {
                 PassTicketHero(face: face)
                 VStack(spacing: 8) {
                     Text(verbatim: step.eyebrow).font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     Text(verbatim: step.title).font(.title.weight(.bold)).foregroundStyle(.primary).multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                     if let line = step.line { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(step.rows, id: \.self) { Text(verbatim: $0).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 .id(step.id)
+                .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
+                // a11y-dt r3: the step progress is spoken "2 of 4" / "第 2 项，共 4 项" instead of a percentage.
                 ProgressView(value: Double(min(index, steps.count - 1) + 1), total: Double(max(steps.count, 1)))
                     .frame(maxWidth: 160)
-                    .accessibilityHidden(true)
+                    .accessibilityValue(Text("a11y.value.ofTotal \(Int(min(index, steps.count - 1) + 1)) \(Int(max(steps.count, 1)))"))
                 Button {
-                    if index < steps.count - 1 {
-                        index += 1
+                    if !isLast {
+                        withAnimation(reduceMotion ? nil : .snappy) { index += 1 }
                     } else {
                         onDone()
                     }
@@ -823,6 +919,7 @@ struct PassUnlockStepsView: View {
                 .accessibilityIdentifier("passDetail.unlock.next")
             }
             .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .cyHaptic(.success, trigger: index)
         .accessibilityIdentifier("passDetail.unlock")
@@ -948,7 +1045,7 @@ struct PassGiftClaimView: View {
                 .accessibilityIdentifier("passGift.status")
             } icon: {
                 Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
-                    .foregroundStyle(failedReason == nil ? (claimed ? Color.green : Color.accentColor) : Color.secondary)
+                    .foregroundStyle(failedReason == nil ? (claimed ? Color.green : CYColor.brand) : Color.secondary)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
@@ -1008,6 +1105,7 @@ struct PassGiftClaimView: View {
 }
 
 struct PassOrderDetailView: View {
+    @Environment(\.locale) private var locale
     let phase: MPLoad<PlatformPassSubscriptionOrder>
     let onRetry: () -> Void
     @State private var copied = false
@@ -1018,18 +1116,22 @@ struct PassOrderDetailView: View {
             switch phase {
             case .loading:
                 Section {
-                    ProgressView().frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
                         .accessibilityIdentifier("passOrder.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
+                // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
                 ContentUnavailableView {
-                    Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                } description: {
+                    if let message, !message.isEmpty { Text(verbatim: message) }
                 } actions: {
                     Button(action: onRetry) { Text("action.retry") }
                         .buttonStyle(.bordered).controlSize(.large)
                         .accessibilityIdentifier("passOrder.retry")
                 }
-                .accessibilityIdentifier("passOrder.error")
+                .accessibilityIdentifier("passOrder.error").listRowBackground(Color.clear)
             case .ready(let order):
                 content(order)
             }
@@ -1048,8 +1150,9 @@ struct PassOrderDetailView: View {
     @ViewBuilder private func content(_ order: PlatformPassSubscriptionOrder) -> some View {
         Section {
             LabeledContent {
-                Text(verbatim: order.amount.isEmpty ? MPText.unknown : MPParityBindings.moneyText(order.amount))
+                Text(verbatim: order.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale))
                     .font(.headline).monospacedDigit().foregroundStyle(.primary)
+                    .accessibilityLabel(order.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale)))
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: order.name)
@@ -1064,7 +1167,7 @@ struct PassOrderDetailView: View {
             }
             switch order.refundDetail {
             case .refunded(let amount, let time):
-                fact(Text("mp.passOrder.refundAmount"), Text(verbatim: MPParityBindings.moneyText(amount)))
+                fact(Text("mp.passOrder.refundAmount"), Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(amount), locale: locale)))
                 if !time.isEmpty {
                     fact(Text("mp.passOrder.refundTime"), Text(verbatim: time))
                 }
@@ -1089,7 +1192,7 @@ struct PassOrderDetailView: View {
                 fact(Text("mp.passOrder.validTo"), Text(verbatim: order.validTo))
             }
             if !order.time.isEmpty {
-                fact(Text("mp.passOrder.paidTime"), Text(verbatim: order.time))
+                fact(Text("mp.passOrder.paidTime"), Text(verbatim: LocaleDisplay.civil(order.time, locale: locale)))
             }
             Button {
                 LocalPasteboard.copy(order.orderNo)
@@ -1102,7 +1205,8 @@ struct PassOrderDetailView: View {
             .sensoryFeedback(.success, trigger: copied)
             .accessibilityIdentifier("passOrder.copy")
         }
-        if order.canResume || order.canCancel || order.canRefund {
+        // Owner 2026-12-01 (v1 without IAP): a write is drawn only when the app can send it; Release sends none.
+        if PassOrderRefusedWrites.offersAny(order) {
             Section {
                 PassOrderRefusedWrites(order: order, onWritten: onRetry)
             }
@@ -1120,28 +1224,42 @@ private struct PassOrderRefusedWrites: View {
     @State private var confirmCancel = false
     @State private var refunding = false
     @State private var reason = ""
+    /// MP pass-order `onRefundSubmit`: an empty reason keeps 提交申请 tappable and answers 请填写退款原因.
+    @State private var reasonMissing = false
     /// R8-MEM-5-1: MP `cy-inline-error` notice. A refused write says so instead of doing nothing.
     @State private var refusedNotice = false
 
+    static func offersResume(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canResume && PlatformPass.orderWriteEnabled(.confirm)
+    }
+    static func offersCancel(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canCancel && PlatformPass.orderWriteEnabled(.cancel)
+    }
+    static func offersRefund(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canRefund && PlatformPass.orderWriteEnabled(.refundApply)
+    }
+    static func offersAny(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        offersResume(order) || offersCancel(order) || offersRefund(order)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MPGatedNote(text: Text("mp.passOrder.gated"), identifier: "passOrder.gated")
             if refusedNotice {
-                Label { Text("mp.passOrder.refused") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                Label { Text("mp.passOrder.refused") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
                     .font(.subheadline)
                     .accessibilityIdentifier("passOrder.refused")
             }
-            if order.canResume {
+            if Self.offersResume(order) {
                 Button { refuse(.resume) } label: { Text("mp.passOrder.resume").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.resume")
             }
-            if order.canCancel {
+            if Self.offersCancel(order) {
                 Button(role: .destructive) { confirmCancel = true } label: { Text("mp.passOrder.cancel").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.cancel")
             }
-            if order.canRefund {
+            if Self.offersRefund(order) {
                 Button(role: .destructive) { refunding = true } label: { Text("mp.passOrder.refundApply").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.refund")
@@ -1166,22 +1284,29 @@ private struct PassOrderRefusedWrites: View {
                             .lineLimit(3...6)
                             .onChange(of: reason) { _, newValue in
                                 if newValue.count > 200 { reason = String(newValue.prefix(200)) }
+                                if reasonMissing, !newValue.isEmpty { reasonMissing = false }
                             }
                     } header: {
                         Text("mp.passOrder.refundApply.reason")
                     } footer: {
-                        Text(verbatim: "\(reason.count)/200").monospacedDigit()
+                        VStack(alignment: .leading, spacing: 4) {
+                            if reasonMissing {
+                                Label { Text("mp.passOrder.refundApply.placeholder") } icon: { Image(systemName: "exclamationmark.circle") }
+                                    .foregroundStyle(CYColor.dangerText)
+                                    .accessibilityIdentifier("passOrder.refund.reasonMissing")
+                            }
+                            Text(verbatim: "\(reason.count)/200").monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(200))"))
+                        }
                     }
                     Section {
                         Button(role: .destructive) {
                             let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !trimmed.isEmpty else { return }
+                            guard !trimmed.isEmpty else { reasonMissing = true; return }
                             refunding = false
                             refuse(.refund, reason: trimmed)
                         } label: {
                             Text("mp.passOrder.refundApply.submit")
                         }
-                        .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("passOrder.refund.submit")
                     }
                 }
@@ -1203,7 +1328,10 @@ private struct PassOrderRefusedWrites: View {
     /// R9-MEM-5-1: only a refusal shows 已拒绝; a TEST write that succeeds re-reads the order like the MP (index.js:70-127).
     private func refuse(_ write: Write, reason: String = "") {
         refusedNotice = false
-        guard PlatformPass.moneyEnabled == false, MPParityBindings.moneyEnabled == false else { refusedNotice = true; return }
+        // G2-wp-money: this used to also require `PlatformPass.moneyEnabled == false`. Money is on for every installed
+        // host (owner 2026-11-25), which made even the TEST order-write derivation unreachable. The send is still held by
+        // `PlatformPass.orderWriteEnabled` (always false in Release) and by `isPlatformPassOrderWrite` on the transport.
+        guard MPParityBindings.moneyEnabled == false else { refusedNotice = true; return }
         guard let session, let client = session.makePlatformPassReader() else { refusedNotice = true; return }
         let token = session.passReadToken() ?? ""
         let kind: PlatformPass.OrderWriteKind
@@ -1267,18 +1395,36 @@ extension EnvironmentValues {
     @State private var codeOn = false
     @State private var statusReady = false
     @State private var working = false
-    @State private var titleKey = "platformCode.title"
+    /// MP `codeTitle`: empty until a status or result says something (the nav title already reads 兑换码).
+    @State private var titleKey = ""
     @State private var claimed = false
+    /// MP `_reqId`: one request id per typed code, reused on retry, cleared when the code changes.
+    @State private var requestID: String?
+    @State private var lastSubmittedCode = ""
     @State private var topicID: Int?
     @State private var openingLibrary = false
     @State private var openingTopic = false
 
     var body: some View {
         Form {
+            // MP gf-hero: gift icon (check once claimed), dimmed on an error, with `codeTitle` under it when there is one.
             Section {
-                Text(LocalizedStringKey(titleKey))
-                    .font(.headline)
-                    .accessibilityIdentifier("platformCode.title")
+                VStack(spacing: CYSpacing.sm) {
+                    Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
+                        .font(.largeTitle)
+                        .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : CYColor.brand))
+                        .contentTransition(.symbolEffect(.replace))
+                        .accessibilityHidden(true)
+                    if !titleKey.isEmpty {
+                        Text(LocalizedStringKey(titleKey))
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.updatesFrequently)
+                            .accessibilityIdentifier("platformCode.title")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CYSpacing.sm)
             }
             if statusReady, codeOn, !claimed {
                 Section {
@@ -1288,6 +1434,9 @@ extension EnvironmentValues {
                         .submitLabel(.done)
                         .onChange(of: code) { _, value in
                             if value.count > 64 { code = String(value.prefix(64)) }
+                            // MP onCodeInput clears codeTitle / codeErr while typing, and a new code drops `_reqId`.
+                            if !working { titleKey = "" }
+                            if !working, value.trimmingCharacters(in: .whitespacesAndNewlines) != lastSubmittedCode { requestID = nil }
                         }
                         .accessibilityIdentifier("platformCode.input")
                 }
@@ -1306,6 +1455,7 @@ extension EnvironmentValues {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel(Text("platformCode.submit"))
                     .accessibilityIdentifier("platformCode.submit")
                 }
             }
@@ -1330,15 +1480,20 @@ extension EnvironmentValues {
         }
     }
 
+    private var codeError: Bool {
+        !titleKey.isEmpty && titleKey != "platformCode.success" && titleKey != "platformCode.replayed"
+    }
+
+    /// MP `loadCodeStatus` runs for guests too: the field shows, and 兑换 asks for sign-in (`ensureLoginFor`).
     private func loadStatus() async {
-        guard let token = session.token, AuthRequestBuilder.isValidToken(token),
-              let base = session.currentRuntimeDependencyContext?.baseURL,
+        guard let base = session.currentRuntimeDependencyContext?.baseURL,
               let configuration = try? APIConfiguration(baseURL: base) else {
             statusReady = true
             codeOn = false
-            titleKey = "platformCode.signIn"
+            titleKey = "platformCode.unavailable"
             return
         }
+        let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
         codeOn = (try? await source.status(token: token)) == true
         statusReady = true
@@ -1349,7 +1504,9 @@ extension EnvironmentValues {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard codeOn, !trimmed.isEmpty, trimmed.utf8.count <= 64 else { return }
         guard let token = session.token, AuthRequestBuilder.isValidToken(token) else {
+            // MP ensureLoginFor('登录后即可兑换'): say why and open sign-in; the typed code stays.
             titleKey = "platformCode.signIn"
+            PlayerJourneySignInBridge.shared.request()
             return
         }
         guard let base = session.currentRuntimeDependencyContext?.baseURL,
@@ -1357,29 +1514,38 @@ extension EnvironmentValues {
         working = true
         defer { working = false }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
+        if requestID == nil || lastSubmittedCode != trimmed { requestID = source.makePlatformCodeRequestID() }
+        lastSubmittedCode = trimmed
         do {
-            let envelope = try await source.redeemPlatformCode(code: trimmed, token: token)
+            let envelope = try await source.redeemPlatformCode(code: trimmed, token: token, requestID: requestID)
             apply(envelope)
         } catch {
             titleKey = "platformCode.unknown"
         }
+        // a11y-dt r3: the result line sits above the field, away from VoiceOver focus on 兑换; say it.
+        if !titleKey.isEmpty {
+            AccessibilityNotification.Announcement(String(localized: String.LocalizationValue(titleKey))).post()
+        }
     }
 
     private func apply(_ envelope: ChannelRedeemEnvelope) {
-        if envelope.ok {
-            claimed = true
-            topicID = Self.singleTopic(envelope.dataJSON)
-            let replayed = Self.replayed(envelope.dataJSON)
-            titleKey = replayed ? "platformCode.replayed" : "platformCode.success"
-            return
-        }
-        claimed = false
+        titleKey = Self.titleKey(for: envelope)
+        claimed = envelope.ok
+        guard envelope.ok else { return }
+        topicID = Self.singleTopic(envelope.dataJSON)
+    }
+
+    /// MP `redeemCode`: `fail` (no answer) is state `unknown` → 还在确认结果，再点一次看看, and the same
+    /// `requestId` is resent on the next tap. Any answered failure maps `reasonCode` through `CODE_REASON`.
+    static func titleKey(for envelope: ChannelRedeemEnvelope) -> String {
+        if envelope.netFail { return "platformCode.unknown" }
+        if envelope.ok { return replayed(envelope.dataJSON) ? "platformCode.replayed" : "platformCode.success" }
         switch envelope.reasonCode {
-        case "CODE_REQUIRED", "INVALID_CODE": titleKey = "platformCode.invalid"
-        case "CODE_EXPIRED": titleKey = "platformCode.expired"
-        case "ALREADY_REDEEMED_BY_OTHER": titleKey = "platformCode.used"
-        case "SUBJECT_MISMATCH": titleKey = "platformCode.mismatch"
-        default: titleKey = "platformCode.unavailable"
+        case "CODE_REQUIRED", "INVALID_CODE": return "platformCode.invalid"
+        case "CODE_EXPIRED": return "platformCode.expired"
+        case "ALREADY_REDEEMED_BY_OTHER": return "platformCode.used"
+        case "SUBJECT_MISMATCH": return "platformCode.mismatch"
+        default: return "platformCode.unavailable"
         }
     }
 

@@ -223,24 +223,24 @@ struct ClubOwnerFundsSection: View {
         Section("club.ownerFunds.title") {
             Text("club.ownerFunds.accountScope").font(.footnote).foregroundStyle(.secondary)
             if workflow.loading {
-                ProgressView { Text("wallet.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "wallet.loading")
+                    .listRowBackground(Color.clear)
             }
             if current, let value = workflow.funds, workflow.loadedScope == context.reader?.scope {
                 if !value.amountsKnown { Text("wallet.amountsUnknown").font(.footnote).foregroundStyle(.secondary) }
-                CYBalanceHeroLocal(
-                    label: "wallet.available",
-                    amount: value.amountsKnown ? amount(value.withdrawable, currency: value.currency) : "—",
-                    delta: value.amountsKnown ? amount(value.pendingSettlement, currency: value.currency) : "—"
-                )
+                // CLB-r10-nat-settlement-05 (MP settlement cy-funds-stages): plain `LabeledContent` rows, as
+                // ClubPersonalFundsStagesSection does; amounts are monospaced, no custom hero or motion.
+                moneyRow("wallet.available", detail: "",
+                         amount: value.amountsKnown ? amount(value.withdrawable, currency: value.currency) : "—")
+                    .accessibilityIdentifier("club.ownerFunds.available")
                 if value.pendingSettlement.value > 0 {
-                    CYMoneyRowLocal(title: "wallet.pendingSettlement", detail: "", amount: amount(value.pendingSettlement, currency: value.currency), incoming: true)
+                    moneyRow("wallet.pendingSettlement", detail: "", amount: amount(value.pendingSettlement, currency: value.currency))
                 }
                 ForEach(Array(value.complaintPeriod.enumerated()), id: \.offset) { _, item in
-                    CYMoneyRowLocal(title: "wallet.complaintPeriod", detail: item.availableDate, amount: amount(item.amount, currency: value.currency), incoming: true)
+                    moneyRow("wallet.complaintPeriod", detail: item.availableDate, amount: amount(item.amount, currency: value.currency))
                 }
                 if value.disputed.value > 0 {
-                    CYMoneyRowLocal(title: "wallet.disputed", detail: "", amount: amount(value.disputed, currency: value.currency), incoming: false)
+                    moneyRow("wallet.disputed", detail: "", amount: amount(value.disputed, currency: value.currency))
                 }
             }
             if let key = workflow.failure { Text(LocalizedStringKey(key)).accessibilityIdentifier("club.ownerFunds.error") }
@@ -250,6 +250,8 @@ struct ClubOwnerFundsSection: View {
                     .accessibilityIdentifier("clubOps.settlement.withdraw." + hint.rawValue)
             } else { Text("club.ownerFunds.manual").font(.footnote).foregroundStyle(.secondary) }
             // HANDOFF-R1 MC-29 (owner Q-C): withdrawal stays a support hand-off, named and explained.
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so neither the hand-off nor the contact is built.
+            if ReleaseMoneyWriteSwitch.withdrawalEnabled {
             ClubWithdrawalHandOffNote()
             Button {
                 guard let offered else { return }
@@ -258,6 +260,7 @@ struct ClubOwnerFundsSection: View {
             } label: { Text(verbatim: clubR1("funds.withdrawViaSupport", locale)) }
             .disabled(offered == nil || workflow.loading || workflow.availability != .positive || context.support == nil)
                 .accessibilityIdentifier("club.ownerFunds.contact")
+            }
             }
             Button("wallet.retry") {
                 guard let offered else { return }
@@ -268,59 +271,16 @@ struct ClubOwnerFundsSection: View {
                 .accessibilityIdentifier("club.ownerFunds.retry")
         }
     }
-    private func amount(_ value: WalletAmount, currency: String?) -> String {
-        value.text + " " + (currency ?? appLocalized("wallet.currencyUnknown", locale: locale))
-    }
-}
-
-/// G-034 (design P1): the available balance is a plain grouped row, as Wallet's Apple Cash card lists its balance:
-/// `LabeledContent` with the amount in a large monospaced title; the pending amount is its own row below.
-/// The amount rolls with `.numericText()` when a reload changes it (instant under Reduce Motion).
-private struct CYBalanceHeroLocal: View {
-    let label: LocalizedStringKey
-    let amount: String
-    let delta: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var body: some View {
+    private func moneyRow(_ title: LocalizedStringKey, detail: String, amount: String) -> some View {
         LabeledContent {
-            Text(verbatim: amount)
-                .font(.title.bold())
-                .monospacedDigit()
-                .contentTransition(reduceMotion ? .identity : .numericText())
-                .animation(reduceMotion ? nil : .default, value: amount)
-        } label: {
-            Text(label)
-            Text(verbatim: delta).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("club.ownerFunds.available")
-    }
-}
-
-private struct CYMoneyRowLocal: View {
-    let title: LocalizedStringKey
-    let detail: String
-    let amount: String
-    let incoming: Bool
-    var body: some View {
-        LabeledContent {
-            Text(verbatim: amount)
-                .monospacedDigit()
-                .foregroundStyle(incoming ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+            Text(verbatim: amount).monospacedDigit()
         } label: {
             Text(title)
-            if !detail.isEmpty {
-                Text(verbatim: detail)
-            }
+            if !detail.isEmpty { Text(verbatim: detail) }
         }
         .accessibilityElement(children: .combine)
     }
-}
-
-#Preview("Owner funds rows") {
-    List {
-        CYBalanceHeroLocal(label: "wallet.available", amount: "128.00", delta: "12.00")
-        CYMoneyRowLocal(title: "wallet.pendingSettlement", detail: "Synthetic", amount: "12.00", incoming: true)
-        CYMoneyRowLocal(title: "wallet.disputed", detail: "", amount: "—", incoming: false)
+    private func amount(_ value: WalletAmount, currency: String?) -> String {
+        value.text + " " + (currency ?? appLocalized("wallet.currencyUnknown", locale: locale))
     }
 }

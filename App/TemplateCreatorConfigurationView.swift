@@ -7,12 +7,16 @@ import Combine
     private var issues: [TemplateCreatorIssue] { model.draft.advanced.creatorIssues(family) }
     private var usesHotspotPlacement: Bool { family == .hiddenObject && TemplateHotspotPlacement(model.draft.advanced).isSupported && TemplateHotspotPlacement(model.draft.advanced).sceneURL != nil }
     private var usesPredictionPlan: Bool { family == .predict && TemplatePredictionPlan(model.draft.advanced).isSupported }
-    private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) } }
+    /// MP `editor-layout.js` `answerRuleRows`: 奖励分 / 次数上限 / 次数用完后 are edited in the editor's 高级设置 group
+    /// (`TemplateAuthoringAnswerRuleFields`), so this page leaves them out.
+    private var answerRuleFieldIDs: [String] { TemplateCreatorAnswerRules.fieldIDs(family, advanced: model.draft.advanced) }
+    private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) && !answerRuleFieldIDs.contains($0.id) } }
     var body: some View {
         Form {
             Section {
                 Toggle("templateAuthor.moduleEnabled", isOn: Binding(get: { model.draft.advanced.enabled(family.rawValue) }, set: { model.draft.advanced.setCreatorEnabled(family, $0) }))
-                Text(LocalizedStringKey(family.providerKey)).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityHint(Text(LocalizedStringKey(family.providerKey)))
+                Text(LocalizedStringKey(family.providerKey)).font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
             }
             if model.draft.advanced.enabled(family.rawValue) {
                 if family == .check {
@@ -36,17 +40,17 @@ import Combine
                 if !issues.isEmpty {
                     Section("templateAuthor.validationTitle") {
                         ForEach(issues) { issue in VStack(alignment: .leading) {
-                            Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                            Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
                         } }
                     }
                 }
             }
-        }.formStyle(.grouped).navigationTitle(LocalizedStringKey(family.labelKey)).disabled(!model.canEdit)
+        }.formStyle(.grouped).navigationTitle(LocalizedStringKey(family.labelKey)).navigationBarTitleDisplayMode(.inline).disabled(!model.canEdit)
             .accessibilityIdentifier("creator.form." + family.rawValue)
     }
 }
 
-@MainActor private struct TemplateCreatorFieldsView: View {
+@MainActor struct TemplateCreatorFieldsView: View {
     @ObservedObject var model: TemplateAuthoringModel
     let family: TemplateCreatorFamily
     let fields: [TemplateCreatorField]
@@ -101,6 +105,7 @@ import Combine
         if family == .hiddenObject && field.id == "r" { return true }
         if family == .photoCheck && path == [.field("frameOpacity")] && TemplatePhotoFrameConfiguration(model.draft.advanced).isSupported { return true }
         if family == .compare && field.id == "effects" { return true }
+        if family == .photoCheck && path.count == 1 && ["cardTitle", "cardStyle"].contains(field.id) && object["mode"]?.string != "CARD" { return true }
         if let step = branchStep {
             if ["outcomeCode", "outcomeLabel"].contains(field.id) && !step.terminal { return true }
             if field.id == "options" && step.terminal { return true }
@@ -139,8 +144,14 @@ import Combine
                 NavigationLink("templateFrame.title") { TemplatePhotoFrameEditor(model: model) }
             } else {
             VStack(alignment: .leading) {
-                TextField(LocalizedStringKey(field.labelKey), text: text, axis: .vertical).textInputAutocapitalization(.never)
-                HStack { if required { Text("creator.required") }; Spacer(); Text(verbatim: "\(text.wrappedValue.utf16.count)/\(max)") }.font(.footnote).foregroundStyle(.secondary)
+                // MP card: the label stays above the field when the MP gives its own placeholder.
+                if let promptKey = TemplateCreatorSchema.prompt(field, family: family, mode: object["mode"]?.string) {
+                    Text(LocalizedStringKey(field.labelKey)).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField(LocalizedStringKey(field.labelKey), text: text, prompt: Text(LocalizedStringKey(promptKey)), axis: .vertical).textInputAutocapitalization(.never)
+                } else {
+                    TextField(LocalizedStringKey(field.labelKey), text: text, axis: .vertical).textInputAutocapitalization(.never)
+                }
+                HStack { if required { Text("creator.required") }; Spacer(); Text(verbatim: "\(text.wrappedValue.utf16.count)/\(max)").accessibilityLabel(Text("a11y.value.characters \(Int(text.wrappedValue.utf16.count)) \(Int(max))")) }.font(.footnote).foregroundStyle(.secondary)
             }
             }
         case .number(let min, let max, let integer):
@@ -156,6 +167,7 @@ import Combine
                 if integer { Text("creator.integer").font(.footnote).foregroundStyle(.secondary) }
                 if family == .hiddenObject && ["x", "y"].contains(field.id) {
                     Slider(value: Binding(get: { current.number ?? 0.5 }, set: { write(.number($0)) }), in: 0...1)
+                        .accessibilityLabel(Text(LocalizedStringKey(field.labelKey)))
                 }
             }
         case .choice(let choices):

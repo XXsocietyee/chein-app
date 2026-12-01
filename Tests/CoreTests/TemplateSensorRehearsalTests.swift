@@ -31,8 +31,11 @@ final class TemplateSensorRehearsalTests: XCTestCase {
         var state = try make()
         state.advance(bearing: 0, accuracy: 0, peak: 0.1)
         XCTAssertGreaterThan(state.heldSeconds, 0)
+        let held = state.heldSeconds
+        // MP pages/playkit/components/playkit-compass/index.js:67-70: a numeric iOS heading accuracy is not a
+        // reliability grade, so it neither blocks alignment nor clears the hold (f68b774b6). Only a turn clears it.
         state.advance(bearing: 0, accuracy: 180, peak: 0.1)
-        XCTAssertEqual(state.feedback, .inaccurate); XCTAssertEqual(state.heldSeconds, 0)
+        XCTAssertEqual(state.feedback, .aligned); XCTAssertGreaterThan(state.heldSeconds, held)
         state.advance(bearing: 0, accuracy: 0, peak: 0.1)
         state.advance(bearing: 180, accuracy: 0, peak: 0.1)
         XCTAssertEqual(state.heldSeconds, 0)

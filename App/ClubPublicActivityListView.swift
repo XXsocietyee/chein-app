@@ -40,6 +40,11 @@ import SwiftUI
     /// CLB-detail-35 (MP wxml:192, 212, js:3072-3088): 出示团码 on each card for the owner, an admin or
     /// `club:event:checkin`; the host opens the 选择场次 step for that topic.
     var groupCode: ((Int) -> Void)? = nil
+    /// mp-club r3 pass 51 (P38): on 概览 the same public list draws only the next activity as one date-tile card.
+    /// Loading, failure, unavailable and empty draw nothing here; the 活动 tab owns those MP states.
+    var nextOnly = false
+    /// P38: 全部活动 under the card switches the club page to its 活动 tab.
+    var showAll: (() -> Void)? = nil
     /// Card actions: merchant 邀约承接 (CLB-G01) and manager 出示团码 (CLB-detail-35). Nil when neither applies.
     private var cardActions: ((ClubActivityRow) -> AnyView)? {
         guard undertake != nil || groupCode != nil else { return nil }
@@ -53,7 +58,8 @@ import SwiftUI
                 }
                 if let groupCode {
                     Button("club.activity.groupCode") { groupCode(row.id) }
-                        .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+                        .buttonStyle(.bordered)  // CLB-r10-nat-detail-09: system button, not a custom pill
+                        .controlSize(.small)
                         .accessibilityIdentifier("club.activity.groupCode.\(row.id)")
                 }
             }
@@ -90,7 +96,9 @@ import SwiftUI
             }
             // No issued reader, or a reader whose session no longer matches the scope (the grant is not issued in this
             // build, or the E2E host override), reads as unavailable, not as an endless loading row.
-            if scope == nil || source == nil || source?.scope(clubID: clubID) != scope {
+            if nextOnly {
+                nextOnlyContent
+            } else if scope == nil || source == nil || source?.scope(clubID: clubID) != scope {
                 Section { unavailableState }
             } else if let snapshot = accepted, !model.loading {
                 let renderedSnapshotID = model.snapshotID
@@ -99,13 +107,13 @@ import SwiftUI
                     Section {
                         ContentUnavailableView {
                             Label { Text("club.detail.events.empty").accessibilityIdentifier("club.detail.events.empty") } icon: { Image(systemName: "calendar") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             if let onPublish {
                                 Button("club.detail.events.publish", action: onPublish)
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("club.detail.events.emptyPublish")
                             }
-                        }
+                        } }
                     }
                 } else {
                     ClubActivityListContent(rows: rows, canOpen: visible && scenePhase == .active && opening == nil, open: { row in
@@ -116,6 +124,32 @@ import SwiftUI
                 issueSection(issue)
             } else {
                 Section { activityLoading }
+            }
+        }
+    }
+    @ViewBuilder private var nextOnlyContent: some View {
+        if scope != nil, source != nil, source?.scope(clubID: clubID) == scope,
+           let snapshot = accepted, !model.loading, let next = ClubNextActivity.pick(snapshot.rows) {
+            let renderedSnapshotID = model.snapshotID
+            Section {
+                ClubNextActivityCard(row: next, canOpen: visible && scenePhase == .active && opening == nil) {
+                    select(next, from: snapshot, snapshotID: renderedSnapshotID)
+                }
+                if let showAll {
+                    Button(action: showAll) {
+                        HStack {
+                            Text("club.detail.next.all")
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.detail.next.all")
+                }
+            } header: {
+                Text("club.detail.next.title")
             }
         }
     }
@@ -132,7 +166,7 @@ import SwiftUI
                 }
             }
             if selectedUnavailable {
-                Label { Text(verbatim: topicsCopy("publicTopics.removed")) } icon: { Image(systemName: "eye.slash").foregroundStyle(.orange) }
+                Label { Text(verbatim: topicsCopy("publicTopics.removed")) } icon: { Image(systemName: "eye.slash").foregroundStyle(CYColor.warningText) }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("club.publicTopics.selectionRevoked")
             }
@@ -153,13 +187,6 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .refreshable { await refresh() }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("club.refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
-                    .disabled(model.loading || scope == nil || !visible || scenePhase != .active)
-                    .accessibilityIdentifier("club.publicTopics.refresh")
-            }
-        }
         .navigationDestination(item: $destination) { target in
             if current(target) {
                 VStack(spacing: 0) {
@@ -226,9 +253,7 @@ import SwiftUI
         String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "ClubPublicTopics", locale: locale))
     }
     private var activityLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityIdentifier("club.publicTopics.loading")
     }
     private var unavailableState: some View {
@@ -238,25 +263,31 @@ import SwiftUI
             } icon: { Image(systemName: "lock.slash") }
         }
     }
+    /// MP `pages/club/detail/index.wxml:216` cy-error 活动列表加载失败 · 重新加载: one state, the action inside it.
+    private func issueTitleKey(_ issue: ClubLoadIssue) -> String {
+        issue.titleKey == "club.loadFailed" ? "club.detail.events.loadFailed" : issue.titleKey
+    }
     @ViewBuilder private func issueSection(_ issue: ClubLoadIssue) -> some View {
         Section {
-            Label {
-                Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: issue.titleKey), locale: locale)))
-            } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.red) }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.publicTopics.error")
-            if let message = issue.message {
-                Text(verbatim: message)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(LocalizedStringKey(issue.hintKey)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if issue.needsSignIn, let onSignIn {
-                Button(action: onSignIn) { Label("club.signIn", systemImage: "person.crop.circle") }
-            }
-            Button { Task { await refresh() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
-                .accessibilityIdentifier("club.publicTopics.retry")
+            ContentUnavailableView {
+                Label {
+                    Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: issueTitleKey(issue)), locale: locale)))
+                        .accessibilityIdentifier("club.publicTopics.error")
+                } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                if let message = issue.message {
+                    Text(verbatim: message)
+                }
+            } actions: { CYStateActions {
+                if issue.needsSignIn, let onSignIn {
+                    Button(action: onSignIn) { Text("club.signIn") }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button { Task { await refresh() } } label: { Text("action.reload") }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("club.publicTopics.retry")
+                }
+            } }
         }
     }
 }

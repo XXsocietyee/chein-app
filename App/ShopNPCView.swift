@@ -17,6 +17,8 @@ import SwiftUI
     @State private var sendGate = AIOutgoingSendGate<ShopNPCScope, UUID?>()
     @State private var sensitiveFindings: Set<AIOutgoingSensitiveKind> = []
     @State private var pendingSend: (current: () -> (String, UUID?)?, run: () -> Void)?
+    /// fix/1128c: on-device read-aloud of the reviewed reply text (voice out).
+    @State private var voice = AIVoiceOut()
     @FocusState private var typing: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -24,22 +26,30 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     private var sending: Bool { coordinator.busy }
+    private var aiBadge: String { AIStoryContent.text(.npcAIBadge, locale: locale) }
+    private var fallbackGreeting: String { AIStoryContent.text(.npcFallbackGreeting, locale: locale) }
     private var showsConversation: Bool { coordinator.active && !coordinator.isSuspended }
     private var canCompose: Bool {
         showsConversation && coordinator.grants.textAllowed && !sending && !recording && coordinator.pending == nil
     }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotionFigure
     var body: some View {
         let _ = revision
         VStack(spacing: 0) {
             // The identity/disclosure stays visible when the transcript scrolls.
             VStack(alignment: .leading, spacing: 4) {
                 if showsConversation {
+                    // MP npc-figure.js: the shop avatar stands on a small stage above its name.
+                    CYNPCFigure(reduceMotion: reduceMotionFigure)
+                        .frame(height: 180).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("shopNPC.figure")
                     HStack(spacing: CYSpacing.md) {
-                        CYAvatarView(name: name, size: .lg, isOnline: true)
+                        AINPCPresenceAvatar(name: name, active: sending || voice.speakingID != nil)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: name).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
                             HStack(spacing: CYSpacing.xs) {
-                                CYStatusChip(verbatim: ChannelCopy.text("AI 向导", "AI guide", locale: locale), tone: .info, systemImage: "sparkles")
+                                // fix/1128c: the identity line comes from the owner's script file (Resources/Story).
+                                if !aiBadge.isEmpty { CYStatusChip(verbatim: aiBadge, tone: .info, systemImage: "sparkles") }
                                 if let relation = coordinator.relation {
                                     CYStatusChip(
                                         LocalizedStringKey("journey.record.relation." + relation.state.rawValue),
@@ -54,6 +64,10 @@ import SwiftUI
                 }
                 else if coordinator.isSuspended { Text("shopNPC.paused") }
                 else { Text("shopNPC.stale") }
+                // MP wave2 d83ff472 (N1-04, npc-chat wxml:12-15): fixed AIGC line on the store track. The MP's second line
+                // 「AI 合成语音」 goes with its cloned-voice playback, which the app does not play.
+                Text("npc.aigc.generated").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    .accessibilityIdentifier("shopNPC.aigc")
                 Text("shopNPC.disclosure").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 SafetyDisclosureBanner(policy: safetyPolicy)
@@ -68,10 +82,8 @@ import SwiftUI
                                 ShopNPCScriptedGuideView(source: scriptedGuide, coordinator: coordinator, returnToNode: { dismiss() })
                             }
                             if let greeting, !greeting.isEmpty { NPCChatBubble(name: name, isOwn: false) { Text(verbatim: greeting) } }
-                            if (greeting ?? "").isEmpty, coordinator.messages.isEmpty, coordinator.grants.textAllowed {
-                                NPCChatBubble(name: name, isOwn: false) {
-                                    Text(verbatim: ChannelCopy.text("你好，想了解什么？点下面的问题或直接输入。", "Hi! Tap a question below or type your own.", locale: locale))
-                                }
+                            if (greeting ?? "").isEmpty, coordinator.messages.isEmpty, coordinator.grants.textAllowed, !fallbackGreeting.isEmpty {
+                                NPCChatBubble(name: name, isOwn: false) { Text(verbatim: fallbackGreeting) }
                             }
                             if !coordinator.grants.textAllowed { Text("shopNPC.disabled").accessibilityIdentifier("shopNPC.disabled") }
                             ForEach(coordinator.messages) { message in
@@ -79,8 +91,10 @@ import SwiftUI
                                     NPCChatBubble(name: name, isOwn: message.mine) {
                                         if message.voiceTranscriptMissing {
                                             Text("shopNPCQuestionReuse.noTranscript")
-                                        } else {
+                                        } else if message.mine {
                                             Text(verbatim: message.text).textSelection(.enabled)
+                                        } else {
+                                            AITypingRevealText(text: message.text, animates: message.id == coordinator.messages.last?.id)
                                         }
                                     }
                                     if message.mine, message.source == .voice {
@@ -104,6 +118,7 @@ import SwiftUI
                                                 }
                                             }
                                         }
+                                        AIReadAloudButton(id: message.id.uuidString, text: message.text, voice: voice)
                                         Button { typing = false; attempt { try coordinator.reviewRegeneration(answerID: message.id) } } label: {
                                             Label("shopNPC.regenerate", systemImage: "arrow.clockwise").cyText(.label).frame(minHeight: 44).contentShape(Rectangle())
                                         }.buttonStyle(.plain).foregroundStyle(CYColor.textSecondary)
@@ -164,6 +179,7 @@ import SwiftUI
         .modifier(AIOutgoingSensitiveConfirmation(findings: $sensitiveFindings, send: confirmedSend, cancel: cancelSensitiveConfirmation))
         .onChange(of: draft) { _, _ in cancelSensitiveConfirmation() }
         .onDisappear { cancelSensitiveConfirmation(); invalidate() }
+        .onDisappear { voice.stop() }
         .onChange(of: coordinator.active) { _, active in if !active { clearTransient() } }
         .onChange(of: coordinator.scope) { _, _ in clearTransient() }
         .onChange(of: coordinator.grants) { _, _ in clearTransient() }
@@ -176,7 +192,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 12) {
             Text("shopNPC.pauseNotice")
             Button("shopNPC.resume") { coordinator.resumeAfterInterruption(); localFailure = nil }
-                .buttonStyle(.questifyPrimary).controlSize(.large)
+                .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(scenePhase != .active).accessibilityIdentifier("shopNPC.resume")
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -201,7 +217,7 @@ import SwiftUI
                     .accessibilityIdentifier("shopNPC.discard")
             }
         }.padding(.horizontal, CYSpacing.lg).padding(.top, 10).padding(.bottom, 8)
-            .background(CYColor.bgPage.opacity(0.96).shadow(.drop(color: .black.opacity(0.4), radius: 8, y: -2)))
+            .background(.bar) // native-r3-b: system bar material instead of a page colour + custom drop shadow.
     }
     private var textReviewButton: some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -281,7 +297,7 @@ import SwiftUI
                     } label: {
                         Text(coordinator.failure == nil ? LocalizedStringKey("shopNPC.confirmSend") : LocalizedStringKey("shopNPC.retry"))
                     }
-                    .buttonStyle(.questifyPrimary).controlSize(.large).disabled(!coordinator.canConfirmPending || recording || !showsConversation)
+                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(!coordinator.canConfirmPending || recording || !showsConversation)
                     .accessibilityIdentifier("shopNPC.confirmSend")
                 }
             }

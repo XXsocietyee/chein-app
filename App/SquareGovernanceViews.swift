@@ -36,7 +36,11 @@ import SwiftUI
                     Button("square.gov.signIn", action: context.signIn).accessibilityIdentifier("square.gov.signIn")
                 }
             } else {
-                if loading { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("square.gov.loading") }
+                if loading, snapshot == nil {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("square.gov.loading").listRowBackground(Color.clear)
+                } else if loading {
+                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("square.gov.loading").listRowBackground(Color.clear)
+                }
                 if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("square.gov.message") }
                 if let snapshot {
                     Button("square.gov.drafts", action: context.openDrafts)
@@ -64,7 +68,7 @@ import SwiftUI
                 Form {
                     Text("square.gov.appealFacts")
                     TextField("square.gov.reason", text: $reason, axis: .vertical).lineLimit(3...6).accessibilityIdentifier("square.gov.reason")
-                    Text(verbatim: "\(reason.count)/1000").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: "\(reason.count)/1000").font(.footnote).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(1000))"))
                     Button("square.gov.review") {
                         pendingAppeal = .appeal(enforcementID: record.id, reason: reason)
                         appeal = nil
@@ -102,7 +106,7 @@ import SwiftUI
     }
     @ViewBuilder private func notificationSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
         Section("square.gov.notifications") {
-            if snapshot.notifications.isEmpty { Text("square.gov.emptyNotifications") }
+            if snapshot.notifications.isEmpty { ContentUnavailableView("square.gov.emptyNotifications", systemImage: "bell.slash") }
             ForEach(snapshot.notifications) { notice in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(LocalizedStringKey(notificationKey(notice.action)))
@@ -115,24 +119,26 @@ import SwiftUI
                 }
             }
             if snapshot.notifications.count >= notificationPages * 50 {
-                Button("square.gov.moreNotifications") { notificationPages += 1; Task { await reload() } }.disabled(loading)
+                CYLoadMoreRow("square.gov.moreNotifications", isLoading: loading) { notificationPages += 1; Task { await reload() } }
             }
         }
     }
     @ViewBuilder private func enforcementSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
         Section("square.gov.enforcements") {
-            if snapshot.enforcements.isEmpty { Text("square.gov.emptyEnforcements") }
+            if snapshot.enforcements.isEmpty { ContentUnavailableView("square.gov.emptyEnforcements", systemImage: "checkmark.shield") }
             ForEach(snapshot.enforcements) { record in
                 VStack(alignment: .leading) {
-                    Text(record.type); Text(record.rule); Text(record.status)
-                    if let status = record.appealStatus { Text(status) }
-                    else if record.canRequestReview {
+                    LabeledContent { Text(verbatim: record.type) } label: { Text("square.gov.enforcement.type") }
+                    if !record.rule.isEmpty { LabeledContent { Text(verbatim: record.rule) } label: { Text("square.gov.enforcement.rule") } }
+                    LabeledContent { Text(verbatim: record.status) } label: { Text("square.gov.enforcement.status") }
+                    if let status = record.appealStatus { LabeledContent { Text(verbatim: status) } label: { Text("square.gov.enforcement.appeal") } }
+                    else if record.canRequestReview, context.coordinator.service.allows(.appeal(enforcementID: record.id, reason: "review")) {
                         Button("square.gov.appeal") { reason = ""; appeal = record }.disabled(loading).accessibilityIdentifier("square.gov.appeal.\(record.id)")
                     }
                 }
             }
             if snapshot.enforcements.count >= enforcementPages * 30 {
-                Button("square.gov.moreEnforcements") { enforcementPages += 1; Task { await reload() } }.disabled(loading)
+                CYLoadMoreRow("square.gov.moreEnforcements", isLoading: loading) { enforcementPages += 1; Task { await reload() } }
             }
         }
     }
@@ -143,10 +149,10 @@ import SwiftUI
                 VStack(alignment: .leading) {
                     Text("#\(comment.postID) / #\(comment.id)")
                     Text(comment.approvalState ?? "UNKNOWN")
-                    if comment.canApprove(snapshot.identity) {
+                    if comment.canApprove(snapshot.identity), context.coordinator.service.allows(.approveComment(postID: comment.postID, commentID: comment.id)) {
                         Button("square.gov.approveComment") { prepare(.approveComment(postID: comment.postID, commentID: comment.id)) }.disabled(loading).accessibilityIdentifier("square.gov.approve.\(comment.id)")
                     }
-                    if comment.canDelete(snapshot.identity) {
+                    if comment.canDelete(snapshot.identity), context.coordinator.service.allows(.deleteOwnComment(commentID: comment.id)) {
                         Button("square.gov.deleteComment", role: .destructive) { prepare(.deleteOwnComment(commentID: comment.id)) }.disabled(loading).accessibilityIdentifier("square.gov.delete.\(comment.id)")
                     }
                     if !comment.canApprove(snapshot.identity) && !comment.canDelete(snapshot.identity) { Text("square.gov.unknownLocked") }
@@ -154,19 +160,27 @@ import SwiftUI
             }
         }
     }
+    /// Round 3 P0/P1: the confirm sheet names the change in words. It used to print the account id, "#<id>" targets and
+    /// the comment's expected version (−1 when unknown), which a player can't check against anything they see.
     @ViewBuilder private func reviewDetails(_ review: SquareGovernanceReview) -> some View {
-        Text("square.gov.account"); Text("#\(review.snapshot.identity.accountID)")
         switch review.action {
-        case .appeal(let id, let reason): Text("square.gov.appeal"); Text("#\(id)"); Text(reason)
-        case .markRead(let id): Text("square.gov.markRead"); Text("#\(id)")
+        case .appeal(_, let reason):
+            Text("square.gov.appeal").font(.headline)
+            LabeledContent { Text(verbatim: reason) } label: { Text("square.gov.reason") }
+        case .markRead(let id):
+            Text("square.gov.markRead").font(.headline)
+            if let notice = review.snapshot.notifications.first(where: { $0.id == id }) { Text(LocalizedStringKey(notificationKey(notice.action))) }
         case .preferences(let values):
             ForEach(SquarePreference.allCases, id: \.rawValue) { key in
-                if let value = values[key] { Text(LocalizedStringKey("square.gov." + key.rawValue)); Text(LocalizedStringKey(value ? "square.gov.enabled" : "square.gov.disabled")) }
+                if let value = values[key] {
+                    LabeledContent { Text(LocalizedStringKey(value ? "square.gov.enabled" : "square.gov.disabled")) } label: { Text(LocalizedStringKey("square.gov." + key.rawValue)) }
+                }
             }
-        case .approveComment(let post, let comment):
-            Text("square.gov.approveComment"); Text("#\(post) / #\(comment)")
-            Text("square.gov.version"); Text(String(review.snapshot.comments.first(where: { $0.id == comment })?.version ?? -1))
-        case .deleteOwnComment(let id): Text("square.gov.deleteComment"); Text("#\(id)"); Text("square.gov.deleteWarning")
+        case .approveComment:
+            Text("square.gov.approveComment").font(.headline)
+        case .deleteOwnComment:
+            Text("square.gov.deleteComment").font(.headline)
+            Text("square.gov.deleteWarning").foregroundStyle(.secondary)
         }
     }
     private func notificationKey(_ action: String) -> String {

@@ -35,7 +35,8 @@ import XCTest
     func testOnlyFourHundredsAreRefusals() {
         XCTAssertEqual(PlayHelpReply.classify(data: Data(#"{"code":409,"msg":"x","reasonCode":"POINTS_INSUFFICIENT"}"#.utf8), status: 200),
                        .refused(code: 409, reason: "POINTS_INSUFFICIENT", message: "x"))
-        XCTAssertEqual(PlayHelpReply.classify(data: Data(#"{"code":500,"msg":"x"}"#.utf8), status: 200), .unknown)
+        XCTAssertEqual(PlayHelpReply.classify(data: Data(#"{"code":500,"msg":"x"}"#.utf8), status: 200), .retryable(message: "x"))
+        XCTAssertEqual(PlayHelpReply.classify(data: Data(#"{"code":500}"#.utf8), status: 200), .unknown)
         XCTAssertEqual(PlayHelpReply.classify(data: Data(), status: 502), .unknown)
         XCTAssertEqual(PlayHelpReply.classify(data: Data(#"{"code":401}"#.utf8), status: 200), .unauthorized)
     }
@@ -75,10 +76,61 @@ import XCTest
         XCTAssertNil(model.row(1)?.content)
     }
 
-    func testLetterContentMustBeOneCharacter() {
+    func testRetryableUseKeepsTheRequestAndShowsTheSentence() async {
+        let store = PlayHelpMemoryRequestStore()
+        let client = PlayHelpClient(identity: identity, view: { self.envelope(self.view) },
+            use: { _, _ in .retryable(message: "积分服务忙") },
+            skip: { _ in .retryable(message: "跳过未确认") }, receipt: { .unknown })
+        let model = PlayHelpLadderModel(client: client, store: store)
+        await model.load()
+        await model.use(1)
+        XCTAssertEqual(model.row(1)?.problem, .pendingNote("积分服务忙"))
+        XCTAssertTrue(model.row(1)?.pending ?? false)
+        XCTAssertNotNil(store.requestID(for: identity.storageKey(.use, level: 1)))
+        await model.skip()
+        XCTAssertTrue(model.skipPending)
+        XCTAssertEqual(model.notice, .pendingNote("跳过未确认"))
+    }
+
+    /// MP play-help.wxml:15 draws LETTER / DIGIT content as given, whatever its length.
+    func testLetterContentIsShownAsGiven() {
         XCTAssertEqual(PlayHelpLadderModel.renderable(content: "E", type: "LETTER"), "E")
-        XCTAssertNil(PlayHelpLadderModel.renderable(content: "ENDLESS", type: "LETTER"))
+        XCTAssertEqual(PlayHelpLadderModel.renderable(content: "ENDLESS", type: "LETTER"), "ENDLESS")
+        XCTAssertEqual(PlayHelpLadderModel.renderable(content: "42", type: "DIGIT"), "42")
         XCTAssertNil(PlayHelpLadderModel.renderable(content: "x", type: "LOCATION"))
+    }
+
+    /// MP play-help-panel.js:268 (L02-078): 重看 on a row already showing its content sends no /use.
+    func testReviewRowWithContentDoesNotResend() async {
+        var uses = 0
+        let unlocked = view.replacingOccurrences(of: #""unlocked":false,"free":true,"costPoints":5"#, with: #""unlocked":true,"free":true,"costPoints":5"#)
+        let client = PlayHelpClient(identity: identity, view: { self.envelope(uses > 0 ? unlocked : self.view) },
+            use: { _, _ in uses += 1; return self.envelope(#"{"level":1,"type":"TEXT","content":"看门楣"}"#) },
+            skip: { _ in .unknown }, receipt: { .unknown })
+        let model = PlayHelpLadderModel(client: client, store: PlayHelpMemoryRequestStore())
+        await model.load()
+        await model.use(1)
+        XCTAssertEqual(model.row(1)?.state, .review)
+        XCTAssertEqual(uses, 1)
+        await model.use(1)
+        XCTAssertEqual(uses, 1)
+    }
+
+    /// MP play-help-panel.js:287 / :352: a request id that cannot be saved shows 「无法保存原请求，暂不提交」.
+    func testUnsavableRequestShowsSaveFailed() async {
+        @MainActor final class RefusingStore: PlayHelpRequestStore {
+            func requestID(for key: String) -> String? { nil }
+            func remember(_ requestID: String, for key: String) -> Bool { false }
+            func forget(_ key: String) {}
+        }
+        var uses = 0
+        let client = PlayHelpClient(identity: identity, view: { self.envelope(self.view) },
+            use: { _, _ in uses += 1; return .unknown }, skip: { _ in .unknown }, receipt: { .unknown })
+        let model = PlayHelpLadderModel(client: client, store: RefusingStore())
+        await model.load()
+        await model.use(1)
+        XCTAssertEqual(model.notice, .saveFailed)
+        XCTAssertEqual(uses, 0)
     }
 
     func testSkipSettlesOnlyOnServerFact() async {
@@ -191,4 +243,25 @@ import XCTest
 
 private extension PlayWireValue {
     subscript(_ index: Int) -> PlayWireValue { array?[index] ?? .null }
+}
+
+/// MP wave2 play-help-panel.js:42-72, 204-266 (hint charge ritual).
+final class PlayHintChargeTests: XCTestCase {
+    private func wire(_ s: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(s.utf8)) }
+    func testChallengeDecodeAndChargeRule() throws {
+        let view = try wire(#"{"enabled":true,"hintChallenge":{"enabled":true,"kind":"SHAKE","target":20,"prompt":"摇亮它"},"layers":[{"level":1,"type":"TEXT","usable":true,"free":true},{"level":2,"type":"TEXT","usable":true,"free":true,"hintChallenge":{"targetTaps":3}}]}"#)
+        let projection = PlayHelpProjection.project(view)
+        XCTAssertEqual(projection.hintChallenge, PlayHintChallenge(targetTaps: 12, prompt: "摇亮它"))   // capped at 12
+        XCTAssertEqual(projection.rows[0].hintChallenge?.targetTaps, 12)
+        XCTAssertEqual(projection.rows[1].hintChallenge, PlayHintChallenge(targetTaps: 3, prompt: nil))
+        XCTAssertNil(PlayHintChallenge(raw: .null))
+        XCTAssertEqual(try XCTUnwrap(PlayHintChallenge(raw: wire(#"{"target":0}"#))).targetTaps, 6)
+        var charge = PlayHintCharge(row: projection.rows[1], challenge: projection.rows[1].hintChallenge)
+        XCTAssertFalse(charge.tap()); XCTAssertEqual(charge.progress, 33)
+        XCTAssertFalse(charge.tap()); XCTAssertTrue(charge.tap()); XCTAssertEqual(charge.progress, 100)
+        XCTAssertEqual(PlayHintCharge(row: projection.rows[0], challenge: nil).targetTaps, 6)
+        XCTAssertTrue(PlayHintCharge.acceptsShake(x: 1.5, y: 1.2, z: 0, now: 1.0, last: nil))
+        XCTAssertFalse(PlayHintCharge.acceptsShake(x: 1.5, y: 1.2, z: 0, now: 1.1, last: 1.0))
+        XCTAssertFalse(PlayHintCharge.acceptsShake(x: 1, y: 0, z: 0, now: 5, last: nil))
+    }
 }

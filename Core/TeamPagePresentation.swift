@@ -131,8 +131,10 @@ public enum TeamPagePresentation {
     }
 
     /// Full-page state when there is no snapshot. `legacyTeamID` is the old `?teamId=` join link.
-    public static func blockingState(kind page: TeamPageKind, messageKey: String?, hasDetail: Bool, legacyTeamID: Bool = false, failure: TeamReadFailureKind? = nil) -> TeamPageState? {
+    public static func blockingState(kind page: TeamPageKind, messageKey: String?, hasDetail: Bool, legacyTeamID: Bool = false, failure: TeamReadFailureKind? = nil, refused: Bool = false) -> TeamPageState? {
         guard !hasDetail, let messageKey else { return nil }
+        // P0-8: a confirmed quit / disband retires the team; the page shows that result and returns, not an error.
+        if TeamAction.confirmedKeys.contains(messageKey) { return nil }
         let join = page == .invitation
         switch messageKey {
         case "team.invalidLink":
@@ -148,9 +150,19 @@ public enum TeamPagePresentation {
             return .init(kind: .changed, titleKey: "team.changed", detailKey: "team.page.changed.detail", action: .goBack)
         default:
             // Source: a 403 keeps the 登录后查看… explanation with 重新加载; a transport failure is 网络没连上.
+            if failure == .forbidden, !join {
+                // MP team/detail: an auth-denied read is 当前队伍无法查看 (no sub line) with 重新加载.
+                return .init(kind: .noPermission, titleKey: "g1tj.team.denied", detailKey: "", action: .reload)
+            }
             if failure == .forbidden {
                 return .init(kind: .noPermission, titleKey: join ? "team.page.signInInvite" : "team.page.signInTeam",
                              detailKey: join ? "team.page.signInInvite.detail" : "team.page.signInTeam.detail", action: .reload)
+            }
+            // G8-J (MP team/detail index.js:228-240, team/join index.js:158-168): a server refusal (not 401/403) is a
+            // business answer, not a load failure: 无法查看这支队伍 / 邀请已失效 · 请让队长重新分享, with 返回上一页.
+            if refused, failure != .network {
+                return .init(kind: .missingParameter, titleKey: join ? "team.invite.unavailable" : "g8jj.team.refused",
+                             detailKey: join ? "g8jj.team.reshare" : "", action: .goBack)
             }
             if failure == .network {
                 return .init(kind: .network, titleKey: "team.page.offline", detailKey: "team.page.offline.detail", action: .reload)
@@ -183,14 +195,20 @@ public enum TeamPagePresentation {
     /// Missing joined count or capacity stays unknown. The glyph is an em dash, never a substituted 0.
     public static let unknownCountText = "—"
 
-    /// `joined / max` from the server. A missing or negative side is an em dash.
-    /// A literal zero stays "0". This does not invent a count from the roster.
-    public static func memberCountText(joined: Int?, maximum: Int?) -> String {
-        guard let joined, let maximum, joined >= 0, maximum > 0 else { return unknownCountText }
-        return "\(joined) / \(maximum)"
+    /// MP ec6bda99 `pages/team/utils/member-count.wxs`: both known → `joined / max`; one known → that number alone;
+    /// neither → nil and the 当前成员 cell is not drawn. A literal 0 stays "0"; a negative side counts as unknown.
+    /// This does not invent a count from the roster.
+    public static func memberCountText(joined: Int?, maximum: Int?) -> String? {
+        let joined = joined.flatMap { $0 >= 0 ? $0 : nil }, maximum = maximum.flatMap { $0 >= 0 ? $0 : nil }
+        switch (joined, maximum) {
+        case let (j?, m?): return "\(j) / \(m)"
+        case let (j?, nil): return "\(j)"
+        case let (nil, m?): return "\(m)"
+        case (nil, nil): return nil
+        }
     }
 
-    public static func memberCountText(_ team: OwnedTeam) -> String {
+    public static func memberCountText(_ team: OwnedTeam) -> String? {
         memberCountText(joined: team.joinedCount, maximum: team.maxMembers)
     }
 
@@ -202,7 +220,8 @@ public enum TeamPagePresentation {
     public static func detailPhase(loading: Bool, detail: TeamDetail?, readFailed: Bool) -> TeamDetailPagePhase {
         if loading, detail == nil { return .loading }
         guard let detail else { return readFailed ? .error : .empty }
-        if memberCountText(joined: detail.team.joinedCount, maximum: detail.team.maxMembers) == unknownMetricDisplay {
+        // Both sides are needed for the phase to be known (unchanged); the header cell itself shows a lone known side.
+        guard (detail.team.joinedCount ?? -1) >= 0, (detail.team.maxMembers ?? 0) > 0 else {
             return .unknown
         }
         if detail.members.isEmpty { return .empty }

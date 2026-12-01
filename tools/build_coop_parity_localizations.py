@@ -38,10 +38,10 @@ STRINGS = {
     'cooperation.finance.status.awaitingCredit': ('Awaiting credit', '待入账'),
     'cooperation.finance.merchant.amountUnknown': ('Amount awaiting confirmation', '金额待确认'),
     'cooperation.finance.merchant.noMerchantShare': ('No merchant share', '无商家分润'),
-    'cooperation.finance.merchant.payoutUnknown': ('Payout status awaiting confirmation', '打款状态待确认'),
+    'cooperation.finance.merchant.payoutUnknown': ('Settlement status awaiting confirmation', '打款状态待确认'),
     'cooperation.finance.merchant.paid': ('Paid', '已打款'),
     'cooperation.finance.merchant.partiallyPaid': ('Partially paid', '部分打款'),
-    'cooperation.finance.merchant.unpaid': ('Awaiting payout', '待打款'),
+    'cooperation.finance.merchant.unpaid': ('Awaiting credit', '待打款'),
     'cooperation.finance.issue.auth.title': ('Sign in to view organizer profit share', '登录后查看主办分润'),
     'cooperation.finance.issue.auth.detail': ('After signing in you can see your actual organizer profit share', '登录后可查看你的真实主办分润'),
     'cooperation.finance.issue.denied.title': ('This account cannot view profit share', '当前账号无法查看分润'),
@@ -94,7 +94,7 @@ STRINGS = {
     'cooperation.settlement.line.income': ('My profit share', '我的分润'),
     'cooperation.settlement.line.totalSales': ('Total sales', '总销售额'),
     'cooperation.settlement.line.platform': ('Platform service fee', '平台服务费'),
-    'cooperation.settlement.line.merchant': ('Merchant receivable', '商家应收'),
+    'cooperation.settlement.line.merchant': ('Shop receivable', '商家应收'),
     'cooperation.settlement.step.created': ('Settlement record created', '结算记录已创建'),
     'cooperation.settlement.step.settled': ('Cooperation settled', '合作已结算'),
     'cooperation.settlement.step.payable': ('Expected credit', '预计入账'),
@@ -111,7 +111,7 @@ STRINGS = {
     'cooperation.settlement.step.merchantPayable': ('Merchant receivable creditable', '商家应收可入账'),
     'cooperation.settlement.step.merchantPaid': ('Merchant receivable paid', '商家应收已打款'),
     'cooperation.settlement.value.payee.club': ('Club profit share', '俱乐部分润'),
-    'cooperation.settlement.value.payee.merchant': ('Merchant profit share', '商家分润'),
+    'cooperation.settlement.value.payee.merchant': ('Shop profit share', '商家分润'),
     'cooperation.settlement.value.share.traffic': ('Traffic', '引流'),
     'cooperation.settlement.value.share.rate': ('Revenue share', '分成'),
     'cooperation.settlement.value.share.fixed': ('Fixed', '固定'),
@@ -137,7 +137,7 @@ STRINGS = {
     'cooperation.detail.contact.afterAcceptReceived': ('Contact details are visible after you accept', '接受合作后可查看联系方式'),
     'cooperation.detail.contact.afterAcceptSent': ('Contact details are visible after the other party accepts', '对方接受后可查看联系方式'),
     'cooperation.detail.contact.none': ('The other party left no contact details; use “Contact partner” below to chat in the app', '对方没有留联系方式，可用下方「联系合作方」站内沟通'),
-    'cooperation.detail.contact.ended': ('The invitation has ended; the other party cannot be contacted', '邀约已结束，无法联系对方'),
+    'cooperation.detail.contact.ended': ('The invite has ended; other party can\'t contacted', '邀约已结束，无法联系对方'),
     'cooperation.detail.share': ('Profit share', '分润'),
     'cooperation.detail.terms.share %@': ('Revenue share · ticket sales %@%%', '分成型 · 票款 %@%%'),
     'cooperation.detail.terms.fixed %@': ('Fixed · ¥%@ / redeemed participant', '固定型 · ¥%@ / 核销人头'),
@@ -169,7 +169,7 @@ STRINGS = {
     'cooperation.detail.deposit.pay': ('Pay deposit', '去缴纳保证金'),
     'cooperation.detail.footer.legacy': ('Older merchant-node invitations can only be viewed', '历史商家节点邀约仅供查看'),
     'cooperation.detail.footer.ongoing': ('Cooperation in progress', '合作进行中'),
-    'cooperation.detail.footer.ongoingFrozen': ('Cooperation in progress, terms frozen', '合作进行中，条款已冻结'),
+    'cooperation.detail.footer.ongoingFrozen': ('Cooperation in progress, terms locked', '合作进行中，条款已锁定'),
     'cooperation.detail.footer.inactive': ('This invitation is no longer active; no actions are available', '这条邀约已失效，没有可执行的操作'),
     'cooperation.party.merchant': ('Merchant', '商家'),
     'cooperation.party.club': ('Club', '俱乐部'),
@@ -183,11 +183,11 @@ STRINGS = {
     'cooperation.list.apply.replied': ('Invitation sent back', '已回邀约'),
     'cooperation.list.apply.partnerAccepted': ('Partner accepted', '对方已接受'),
     'cooperation.list.apply.viewCooperation': ('View cooperation details', '查看合作详情'),
-    'cooperation.list.incomplete': ('Invitation details are incomplete, so it can\'t be handled yet', '邀请信息不完整，暂不能处理'),
+    'cooperation.list.incomplete': ('Invite details are incomplete, so it can\'t be handled yet', '邀请信息不完整，暂不能处理'),
     'cooperation.list.sent.declinedHint': ('Declined by the other party; you can invite another merchant.', '对方已拒绝，可再邀其他商家。'),
     'cooperation.list.chapter.title': ('Chapter applications', '章节承接'),
     'cooperation.list.chapter.loading': ('Loading chapter application records…', '正在加载章节承接记录…'),
-    'cooperation.list.chapter.failed': ('Chapter application records were not fully updated', '章节承接记录未完整更新'),
+    'cooperation.list.chapter.failed': ('Chapter request records weren\'t fully updated', '章节承接记录未完整更新'),
     'cooperation.list.chapter.status.offerWithdrawn': ('Supply withdrawn', '已退出供给'),
     'cooperation.list.chapter.status.pendingReview': ('Pending review', '待审核'),
     'cooperation.list.chapter.status.rejected': ('Rejected', '已拒绝'),
@@ -224,22 +224,29 @@ STRINGS = {
     'cooperation.invite.feeUnit.merchant': ('/ person', '/ 人'),
     'cooperation.invite.defaultMessage.club': ('We invite your club to join this activity', '邀请贵俱乐部来参加活动'),
     'cooperation.invite.defaultMessage.merchant': ('We invite your shop to host this topic', '邀请贵店承接本主题合作'),
-    'cooperation.invite.members %lld': ('%lld members', '%lld 位成员'),
+    'cooperation.invite.members %lld': ('%lld members', '%lld 位成员', '%lld member'),
     'cooperation.invite.membersUnknown': ('Member count awaiting confirmation', '成员数待确认'),
     'cooperation.invite.openToHost': ('Open to hosting', '开放承接'),
     # pages/coop/nearby
     'cooperation.nearby.title': ('Nearby merchants', '附近商家'),
-    'cooperation.nearby.empty': ('No contactable merchants nearby', '附近暂无可联系商家'),
+    'cooperation.nearby.empty': ('No merchants nearby', '附近暂无商家'),
     'cooperation.nearby.empty.detail': ('No merchants were found for your current location; refreshing locates you again and searches once more', '按当前定位没找到商家，刷新会重新定位再找一遍'),
-    'cooperation.nearby.failed': ('Nearby merchants did not load', '附近商家没加载出来'),
+    'cooperation.nearby.failed': ("Nearby merchants didn't load", '附近商家加载失败'),
     'cooperation.nearby.failed.detail': ('Service temporarily unavailable. Try again later.', '服务暂时不可用，请稍后重试'),
     'cooperation.nearby.call': ('Call', '电话联系'),
 }
 
 
-def entry(en, zh):
+def entry(en, zh, en_one=None):
+    # en-layout r3: a third value is the English `one` form; English then varies by plural ("1 member").
+    english = {'stringUnit': {'state': 'translated', 'value': en}}
+    if en_one:
+        english = {'variations': {'plural': {
+            'one': {'stringUnit': {'state': 'translated', 'value': en_one}},
+            'other': {'stringUnit': {'state': 'translated', 'value': en}},
+        }}}
     return {'localizations': {
-        'en': {'stringUnit': {'state': 'translated', 'value': en}},
+        'en': english,
         'zh-Hans': {'stringUnit': {'state': 'translated', 'value': zh}},
     }}
 

@@ -44,6 +44,8 @@ import SwiftUI
     @State private var gate = SearchMapQueryGate()
     @State private var categoryGate = SearchMapQueryGate()
     @State private var preparedScope: UUID?
+    /// P41 清除筛选: bumped after the filters are cleared; the task re-searches the area once the onChange invalidations ran.
+    @State private var clearedFiltersRequest = 0
     init(reader: any SearchMapReading, mode: Mode, initialFilter: GlobalSearchQuery = .init(),
          initialArea: RoamSearchArea? = nil, onSignIn: (() -> Void)? = nil,
          destination: @escaping (SearchMapDestination) -> Destination) {
@@ -81,9 +83,8 @@ import SwiftUI
         ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if reader.isOfflineExample { Text("searchMap.offline").font(.caption).foregroundStyle(.secondary) }
-                SearchMapOfflineBannerView(state: offlineBanner, stillOffline: stillOffline, retry: retryConnection)
-                if let area, !area.label.isEmpty { Text(verbatim: area.label).font(.headline).accessibilityAddTraits(.isHeader) }
+                // MP pages/searchmap order: the search + 筛选 row (`smapso_bar`), then the offline bar under it,
+                // then the map and the result capsule.
                 if mode == .city {
                     // The keyword field is the navigation bar's system search field (`.searchable` below);
                     // place suggestions for the typed keyword still list here.
@@ -94,6 +95,9 @@ import SwiftUI
                     HStack(spacing: 12) { filterControls }
                     VStack(alignment: .leading, spacing: 8) { filterControls }
                 }
+                if reader.isOfflineExample { Text("searchMap.offline").font(.caption).foregroundStyle(.secondary) }
+                SearchMapOfflineBannerView(state: offlineBanner, stillOffline: stillOffline, retry: retryConnection)
+                if let area, !area.label.isEmpty { Text(verbatim: area.label).font(.headline).accessibilityAddTraits(.isHeader) }
                 if mode == .city { layerControls }
                 Button { startLoad() } label: { Text("searchMap.searchArea").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -133,7 +137,8 @@ import SwiftUI
                             .accessibilityIdentifier("searchMap.areaRequired")
                     }
                 }
-                else if loading { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("searchMap.loading")).accessibilityIdentifier("searchMap.loading") }
+                // P10 + P42: redacted rows with the loading words as the VoiceOver label.
+                else if loading { CYSkeleton(variant: .row, label: mode == .nearby ? "search.r3.loading.nearby" : "search.r3.loading.map").accessibilityIdentifier("searchMap.loading").listRowBackground(Color.clear) }
                 else if let issue { SearchMapIssue(key: issue) { startLoad() } }
                 if let result = visibleCityResults { cityContent(result) }
                 if let result = nearbyResults { nearbyContent(result) }
@@ -176,7 +181,10 @@ import SwiftUI
                                      failed: visibleCityResults?.activityFailure != nil,
                                      refreshing: refresh.isLoading, refreshFailed: refresh.retainedActivities,
                                      offline: reader.isOfflineExample, retry: { startLoad() },
-                                     open: { row in showsAllResults = false; openLayerActivity(row, rendered: renderedContext) })
+                                     open: { row in showsAllResults = false; openLayerActivity(row, rendered: renderedContext) },
+                                     hasMore: visibleCityResults != nil && pagination.nextPage != nil,
+                                     loadingMore: pagination.isLoading, pageFailed: pagination.failure != nil,
+                                     loadMore: { startLoadMore() })
                 .presentationDetents([.medium, .large])
         }
         .navigationDestination(item: $layerNavigation) { route in
@@ -189,8 +197,7 @@ import SwiftUI
                     SearchMapCityDetailView(id: row.id, reader: reader, origin: route.origin, destination: destination)
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .navigationDestination(item: $publicLayerNavigation) { route in
@@ -218,8 +225,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .onChange(of: publicLayerNavigation) { _, next in
@@ -257,6 +263,7 @@ import SwiftUI
         .onChange(of: tag) { _, _ in invalidate() }
         .onChange(of: cityRole) { _, _ in invalidate() }
         .onChange(of: sortType) { _, _ in invalidate() }
+        .task(id: clearedFiltersRequest) { reloadAfterClearingFilters() }
         .onChange(of: mapLayers.revision) { _, _ in selectedPin = nil; selectionFocused = false; layerNavigation = nil }
         .onChange(of: scenePhase) { _, _ in invalidateViewport() }
         .onChange(of: reader.manualAreaRevision) { _, _ in invalidateViewport() }
@@ -351,8 +358,13 @@ import SwiftUI
         } label: {
             Label(LocalizedStringKey(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace"), systemImage: selectedPin == id ? "checkmark.circle.fill" : "mappin")
         }.frame(minHeight: 44).accessibilityIdentifier("searchMap.select." + id)
-            .accessibilityLabel(Text(LocalizedStringKey(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace")) + Text(verbatim: ": " + title))
+            .accessibilityLabel(joinedLabel(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace", title))
             .accessibilityAddTraits(selectedPin == id ? .isSelected : [])
+    }
+    /// VoiceOver "action, place": the locale's own separator (a full-width comma in Chinese, never an English ": ").
+    private func joinedLabel(_ key: String, _ title: String) -> Text {
+        let action = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+        return Text(verbatim: appJoinedPair(action, title, locale: locale))
     }
     private var pins: [SearchMapPin] {
         var result: [SearchMapPin] = []
@@ -387,21 +399,46 @@ import SwiftUI
             Button { openLayerActivity(row, rendered: renderedContext) } label: {
                 SearchMapActivityCard(item: row, offline: reader.isOfflineExample)
             }.buttonStyle(.plain).accessibilityIdentifier("searchMap.selected.activity.\(row.id)")
+            // MP pages/searchmap `smap-sel-cta`: 查看活动详情 (primary), then 查看关联主题 (ghost) when linked.
+            Button { openLayerActivity(row, rendered: renderedContext) } label: {
+                Text("searchMap.w208.viewActivity").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("searchMap.selected.viewActivity.\(row.id)")
             if let topic = row.linkedTopicID {
-                Button { openLayerActivity(row, rendered: renderedContext, relatedTopic: true) } label: { Text("searchMap.relatedTopic") }.frame(minHeight: 44)
+                Button { openLayerActivity(row, rendered: renderedContext, relatedTopic: true) } label: {
+                    Text("searchMap.relatedTopic").frame(maxWidth: .infinity)
+                }.buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("searchMap.selected.topic.\(topic)")
             }
         } else if let node = visibleCityResults?.nodes.first(where: { "city-\($0.id)" == id }) {
-            if let subtitle = node.templateTitle ?? node.merchantName { Text(verbatim: subtitle).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            Button { openLayerCity(node, rendered: renderedContext) } label: { Label(node.name, systemImage: "storefront") }.frame(minHeight: 44)
+            // P45 place card: photo first (same card as the 商家节点 list), name, one fact line, one primary action.
+            Button { openLayerCity(node, rendered: renderedContext) } label: {
+                QuestifyImageEntityCard(imageSource: reader.isOfflineExample ? nil : node.imageURL, title: node.name, subtitle: node.templateTitle ?? node.merchantName, fallbackTitle: "searchMap.untitled", fallbackSymbol: "mappin", minimumHeight: 180) {
+                    Label("searchMap.cityNodes", systemImage: "storefront")
+                    if let distance = distanceText(to: node.coordinate) { Label { Text(verbatim: distance) } icon: { Image(systemName: "location") } }
+                }
+            }.buttonStyle(.plain).accessibilityIdentifier("searchMap.selected.city.\(node.id)")
+            Button { openLayerCity(node, rendered: renderedContext) } label: {
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("searchMap.selected.cityDetail.\(node.id)")
         } else if let node = nearbyResults?.nodes.first(where: { "nearby-\($0.id)" == id }) {
-            if let address = node.address { Text(verbatim: address).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            NavigationLink { nearbyDetail(node, area: area) } label: { Label(node.addressName, systemImage: "mappin") }.frame(minHeight: 44)
+            // P45: name, one fact line (distance · address), one primary action.
+            Label { Text(verbatim: node.addressName).font(.headline) } icon: { Image(systemName: "mappin") }
+            if let line = nearbyFactLine(node) { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            NavigationLink { nearbyDetail(node, area: area) } label: {
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("searchMap.selected.nearby.\(node.id)")
         } else if let key = MapPublicLayerCoordinator.parsePinID(id),
                   let item = reader.publicLayerCoordinator?.visibleReadyItems.first(where: { $0.key == key }) {
+            // P45: name with its kind symbol, then one primary action.
+            Label { Text(verbatim: item.title).font(.headline) } icon: { Image(systemName: MapPublicLayerSectionView<Destination>.itemSymbol(for: item.key.type)) }
             Button { openPublicLayerDetail(item) } label: {
-                Label(item.title, systemImage: MapPublicLayerSectionView<Destination>.itemSymbol(for: item.key.type))
-            }.frame(minHeight: 44).accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityLabel(joinedLabel("searchMap.place.details", item.title))
+                .accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
         }
     }
     private func openPublicLayerDetail(_ item: MapLayerItem) {
@@ -428,6 +465,22 @@ import SwiftUI
             if failure == .unauthorized, let onSignIn { Button("searchMap.signIn", action: onSignIn).frame(minHeight: 44) }
         }
     }
+    /// P41: a zero-result area with narrowing filters (category, date, price, city tag/role) offers 清除筛选. Sort never narrows.
+    private var filtersActive: Bool {
+        filter != GlobalSearchQuery(keyword: filter.keyword) || !tag.isEmpty || !cityRole.isEmpty
+    }
+    /// Same reset as the filter sheet's 重置 + 搜索, keyword and sort kept.
+    private func clearFilters() {
+        let cleared = GlobalSearchQuery(keyword: filter.keyword)
+        tag = ""
+        cityRole = ""
+        if filter != cleared { filter = cleared }
+        clearedFiltersRequest += 1
+    }
+    private func reloadAfterClearingFilters() {
+        guard clearedFiltersRequest > 0, area != nil, reader.isConfigured, !loading else { return }
+        startLoad()
+    }
     @ViewBuilder private func cityContent(_ value: CityNodeSearchResults) -> some View {
         let renderedContext = pinSelectionContext
         if mapLayers.shows(.activities) { failure(value.activityFailure, layer: "searchMap.kind.activity") }
@@ -437,7 +490,18 @@ import SwiftUI
             ContentUnavailableView {
                 Label(LocalizedStringKey(mapLayers.shows(.activities) && pagination.nextPage != nil ? "mapPagination.noMatchesYet" : "searchMap.empty"), systemImage: "mappin.slash")
             } description: {
-                if mapLayers.shows(.activities) && pagination.nextPage != nil { Text("mapPagination.filteredPage") }
+                if mapLayers.shows(.activities) && pagination.nextPage != nil {
+                    Text("mapPagination.filteredPage")
+                } else if filtersActive {
+                    Text("searchMap.filteredEmpty")
+                }
+            } actions: {
+                if filtersActive {
+                    Button("searchMap.clearFilters", action: clearFilters)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("searchMap.empty.clearFilters")
+                }
             }
         }
         if mapLayers.shows(.activities) {
@@ -460,6 +524,7 @@ import SwiftUI
                 Button { openLayerCity(row, rendered: renderedContext) } label: {
                     QuestifyImageEntityCard(imageSource: reader.isOfflineExample ? nil : row.imageURL, title: row.name, subtitle: row.templateTitle ?? row.merchantName, fallbackTitle: "searchMap.untitled", fallbackSymbol: "mappin", minimumHeight: 230) {
                         Label("searchMap.cityNodes", systemImage: "mappin")
+                        if let distance = distanceText(to: row.coordinate) { Label { Text(verbatim: distance) } icon: { Image(systemName: "location") } }
                     }
                 }.buttonStyle(.plain).accessibilityIdentifier("searchMap.city.node.\(row.id)")
                 if row.coordinate != nil { selectPlace("city-\(row.id)", title: row.name) }
@@ -468,7 +533,7 @@ import SwiftUI
     }
     @ViewBuilder private var refreshControls: some View {
         if refresh.isLoading {
-            ProgressView().accessibilityLabel(Text("mapRefresh.loading")).accessibilityIdentifier("mapRefresh.loading")
+            ProgressView("mapRefresh.loading").accessibilityIdentifier("mapRefresh.loading")
             Text("mapRefresh.previousWhileLoading")
                 .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("mapRefresh.previousWhileLoading")
@@ -493,29 +558,30 @@ import SwiftUI
     }
     @ViewBuilder private var activityPaginationControls: some View {
         if pagination.isLoading {
-            ProgressView().accessibilityLabel(Text("mapPagination.loading")).accessibilityIdentifier("mapPagination.loading")
+            ProgressView("mapPagination.loading").accessibilityIdentifier("mapPagination.loading")
         } else if let failure = pagination.failure {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(LocalizedStringKey(failure == .unauthorized ? "searchMap.partialSignIn" : "mapPagination.failed"), systemImage: "exclamationmark.circle")
-                Text("mapPagination.retained").font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            // ds-consistency r3 run 70: kit section failure; "rows kept" is its detail line.
+            CYSectionFailure(detail: Text("mapPagination.retained")) {
+                Text(LocalizedStringKey(failure == .unauthorized ? "searchMap.partialSignIn" : "mapPagination.failed"))
+            } actions: {
                 if failure == .unauthorized, let onSignIn {
-                    Button("searchMap.signIn", action: onSignIn).frame(minHeight: 44)
+                    Button("searchMap.signIn", action: onSignIn)
                 } else {
-                    Button("mapPagination.retry") { startLoadMore() }.frame(minHeight: 44)
+                    Button("mapPagination.retry") { startLoadMore() }
                         .disabled(refresh.isLoading)
                         .accessibilityIdentifier("mapPagination.retry")
                 }
-            }.accessibilityIdentifier("mapPagination.failure")
+            }
+            .accessibilityIdentifier("mapPagination.failure")
         } else if pagination.nextPage != nil {
-            Button("mapPagination.more") { startLoadMore() }
-                .buttonStyle(.bordered)
+            // ADA §3 paging: the MP onReachBottom; startLoadMore() guards loading / refresh / configuration itself.
+            CYLoadMoreRow("mapPagination.more") { startLoadMore() }
                 .disabled(loading || refresh.isLoading || !reader.isConfigured)
                 .accessibilityIdentifier("mapPagination.more")
         }
     }
     @ViewBuilder private func nearbyContent(_ value: SearchMapNearbyResults) -> some View {
-        if value.city.resolved { Text(verbatim: value.city.city).font(.headline) }
+        if value.city.resolved { Text(verbatim: value.city.city).font(.headline).accessibilityAddTraits(.isHeader) }
         else if value.city.manualInputRequired || value.cityFailed {
             Text(LocalizedStringKey(value.city.worthRetrying ? "searchMap.cityRateLimited" : "searchMap.cityManual")).font(.footnote)
         }
@@ -531,13 +597,26 @@ import SwiftUI
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: node.addressName).font(.headline).foregroundStyle(.primary)
-                    if let address = node.address { Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary) }
+                    // P18 result row: name, then distance · area on one quiet line.
+                    if let line = nearbyFactLine(node) { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary) }
                     if node.coordinate == nil { Label("searchMap.noCoordinates", systemImage: "mappin.slash").font(.caption).foregroundStyle(.secondary) }
                 }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("searchMap.nearby.node.\(node.id)")
             if node.coordinate != nil { selectPlace("nearby-\(node.id)", title: node.addressName) }
         }
+    }
+    /// "350 m · 黄浦区…": straight-line distance from the search center, then the node's address.
+    private func nearbyFactLine(_ node: RoamRouteNode) -> String? {
+        var parts: [String] = []
+        if let distance = distanceText(to: node.coordinate) { parts.append(distance) }
+        if let address = node.address, !address.isEmpty { parts.append(address) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// Straight-line distance from the search center in the locale's road unit (`350 m`, `0.2 mi`).
+    private func distanceText(to coordinate: RoamCoordinate?) -> String? {
+        guard let area, let coordinate else { return nil }
+        return LocaleDisplay.distance(meters: SearchRoutePreview.distance(area.coordinate, coordinate), locale: locale)
     }
     private func nearbyDetail(_ node: RoamRouteNode, area: RoamSearchArea) -> some View {
         List {

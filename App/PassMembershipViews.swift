@@ -86,6 +86,15 @@ enum PassMembershipPhase: Equatable {
 }
 
 struct PassMembershipView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the 92 pt glass key goes under the status text (same order) and the
+    /// plan "best" tag goes under the price, instead of squeezing the words to a few letters a line.
+    private var cardTop: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center))
+    }
     let phase: PassMembershipPhase
     let onRetry: () -> Void
     let onSelectPlan: (String) -> Void
@@ -95,18 +104,19 @@ struct PassMembershipView: View {
         Group {
             switch phase {
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .card, label: "cy.state.loading")
                     .accessibilityIdentifier("membership.loading")
+                    .padding(.horizontal, CYSpacing.lg)
+                    .frame(maxHeight: .infinity, alignment: .top)
             case .failed:
                 ContentUnavailableView {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry", action: onRetry)
                         .buttonStyle(.bordered)
-                }
+                } }
                 .accessibilityIdentifier("membership.error")
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "tray")
@@ -141,22 +151,30 @@ struct PassMembershipView: View {
                     .accessibilityIdentifier("membership.library")
                 }
             }
-            if !content.plans.isEmpty {
+            // Owner 2026-12-01 (v1 without IAP): plans, purchase terms and the buy label are sales surfaces. With
+            // purchases off the page is the player's own pass: status card and library only.
+            if MPCommerceGate.purchasesEnabled, !content.plans.isEmpty {
                 Section {
                     planButtons(content)
-                } footer: {
-                    if content.active { renewNote(content) }
                 }
-                termFacts(content)
             }
+            // mp-mine r3: MP membership wxml:51 shows the facts (续费, 退款规则 …) whether or not plans are on sale,
+            // with no 购买须知 header and no repeated buy label under the plans.
+            if MPCommerceGate.purchasesEnabled { termFacts(content) }
         }
         .listStyle(.insetGrouped)
         .safeAreaInset(edge: .bottom) {
+            if MPCommerceGate.purchasesEnabled { buyFooter(content) }
+        }
+    }
+
+    private func buyFooter(_ content: PassMembershipContent) -> some View {
             VStack(spacing: 8) {
                 // MKT-4-6: membership/index.wxml:62-65 `pp__foot` is one pill for both states, labelled by
                 // platform-pass.js:138 (开通通行证 ¥X, or 续买30天 ¥X when active). 去主题库 stays on the library row.
                 // Paying is money, so the label stays inert (static text) with the gate note until "money on".
-                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.tertiary)
+                // a11y-dt r3: `.tertiary` → `.secondary` so the price on the inert label reads at 4.5:1.
+                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier("membership.buy")
@@ -170,7 +188,6 @@ struct PassMembershipView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
-        }
     }
 
     /// `platform-pass.js` `factRows`: 购买前须知 from server facts; a missing fact is left out, never invented.
@@ -197,8 +214,6 @@ struct PassMembershipView: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 LabeledContent { row.1 } label: { row.0 }
             }
-        } header: {
-            Text("mp.member.fact.title")
         }
         .accessibilityIdentifier("membership.terms")
     }
@@ -217,7 +232,7 @@ struct PassMembershipView: View {
 
     private func card(_ content: PassMembershipContent) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
+            cardTop {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("mp.member.eyebrow").font(.caption).foregroundStyle(.secondary)
                     (content.active ? Text("mp.member.active") : Text("mp.member.inactive")).font(.title2.bold())
@@ -231,7 +246,7 @@ struct PassMembershipView: View {
                             if content.teammate { Label("mp.member.teammate", systemImage: "person.2") }
                             if content.expiring {
                                 Label { Text("mp.member.expiring") } icon: {
-                                    Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                                    Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText)
                                 }
                             }
                         }
@@ -239,7 +254,10 @@ struct PassMembershipView: View {
                         .foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
+                if NativeR2Flags.motion2, let index = content.plans.firstIndex(where: { $0.code == content.selectedPlan }) {
+                    MotionR2PlanSymbol(index: index) // motion r2 R18: the plan symbol morphs with the selection
+                }
                 // MP membership/index.wxml:27 `cy-frames` glass key (184 rpx = 92 pt).
                 PassGlassKeyFrames(size: 92)
             }
@@ -264,11 +282,14 @@ struct PassMembershipView: View {
             Button { onSelectPlan(plan.code) } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: plan.priceText).font(.title3.bold()).monospacedDigit()
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: plan.priceText, locale: locale)).cyText(.numericTitle)
                         plan.lineText.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if plan.best && typeSize.isAccessibilitySize {
+                            Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                        }
                     }
                     Spacer(minLength: 8)
-                    if plan.best {
+                    if plan.best && !typeSize.isAccessibilitySize {
                         Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     }
                     if on {
@@ -284,10 +305,6 @@ struct PassMembershipView: View {
         }
     }
 
-    private func renewNote(_ content: PassMembershipContent) -> some View {
-        buyLabel(content)
-            .accessibilityIdentifier("membership.renew")
-    }
 }
 
 /// MP `cy-frames` with `subpackageMember/images/frames/glass-key` (`MPAsset.Other.glassKey`): 24 frames on a
@@ -365,6 +382,8 @@ struct PassLibraryCard: Identifiable, Equatable {
     let minutes: Int?
     /// "¥0 with pass" only when the server stated coverage (`covered == true`).
     let freeWithPass: Bool
+    /// MP `lb-card__tags` (server `tags`), shown under the data line.
+    var tags: [String] = []
 }
 
 enum PassLibraryPhase: Equatable {
@@ -428,40 +447,40 @@ struct PassLibraryView: View {
                     } label: {
                         Text("mp.library.title")
                     }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
                     .labelsHidden()
                     .accessibilityIdentifier("passLibrary.kinds")
                 }
             }
             switch phase {
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("passLibrary.loading")
+                CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
+                    .accessibilityIdentifier("passLibrary.loading").listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
-                        if let message { Text(verbatim: message) } else { Text("mp.library.error") }
+                        if message == PassLibraryPhase.networkFailureKey { Text("passLibrary.network") }
+                        else if let message { Text(verbatim: message) } else { Text("mp.library.error") }
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { onLoad(kind) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("passLibrary.retry")
-                }
-                .accessibilityIdentifier("passLibrary.error")
+                } }
+                .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.merchant")
+                    .accessibilityIdentifier("passLibrary.merchant").listRowBackground(Color.clear)
             case .off:
                 ContentUnavailableView("mp.member.off", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.off")
+                    .accessibilityIdentifier("passLibrary.off").listRowBackground(Color.clear)
             case .ready(let cards) where cards.isEmpty:
                 ContentUnavailableView("mp.library.empty", systemImage: "tray")
-                    .accessibilityIdentifier("passLibrary.empty")
+                    .accessibilityIdentifier("passLibrary.empty").listRowBackground(Color.clear)
             case .ready(let cards):
                 Section {
                     ForEach(cards) { card in
@@ -492,6 +511,17 @@ struct PassLibraryCardView: View {
     let card: PassLibraryCard
     @ScaledMetric(relativeTo: .caption) private var pinSize: CGFloat = 12
     @ScaledMetric(relativeTo: .body) private var thumbWidth: CGFloat = 88
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the scaled cover (~250 pt) left the text a sliver; the row stacks
+    /// (cover, then the same texts in the same order) and titles / tags are no longer cut at two lines.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+    private var rowLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
+    private var factsLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+    }
+    private var textLines: Int? { stacked ? nil : 2 }
 
     private var kindText: Text? {
         switch card.kind {
@@ -502,35 +532,65 @@ struct PassLibraryCardView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        rowLayout {
             cover
-                .frame(width: thumbWidth, height: thumbWidth * 0.75)
+                .frame(width: stacked ? 88 : thumbWidth, height: (stacked ? 88 : thumbWidth) * 0.75)
                 .clipped()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: card.title).font(.headline).lineLimit(2)
+                // mp-mine r3: MP library card top row (wxml:17-22) — the 「城」 mark, ¥0 可玩 and the city — above the title.
+                Group {
+                    factsLayout {
+                        // parity/g1-template: MP `photo-card__logo` 城, drawn on every card.
+                        Text("mp.library.cityMark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        if card.freeWithPass {
+                            Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                        }
+                        if let city = card.city {
+                            // MP `/images/cards/pin.svg`.
+                            Label { Text(verbatim: city) } icon: { MPAsset.FeatureIcon.pin.resizable().scaledToFit().frame(width: pinSize, height: pinSize) }
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Text(verbatim: card.title).font(.headline).lineLimit(textLines)
                 if kindText != nil || card.minutes != nil {
                     HStack(spacing: 4) {
                         if let kindText { kindText }
-                        if kindText != nil && card.minutes != nil { Text(verbatim: "·") }
+                        if kindText != nil && card.minutes != nil { Text(verbatim: "·").accessibilityHidden(true) }
                         if let minutes = card.minutes { Text("mp.library.minutes \(minutes)") }
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
                 }
-                if card.freeWithPass {
-                    Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
-                }
-                if let city = card.city {
-                    // MP `/images/cards/pin.svg`.
-                    Label { Text(verbatim: city) } icon: { MPAsset.FeatureIcon.pin.resizable().scaledToFit().frame(width: pinSize, height: pinSize) }
-                        .font(.footnote).foregroundStyle(.secondary)
+                // MP lb-card__tags: native r2 has no capsule chrome, so the tags read as one secondary footnote line.
+                if !card.tags.isEmpty {
+                    Text(verbatim: card.tags.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(textLines)
+                        .accessibilityIdentifier("passLibrary.card.tags")
                 }
             }
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("mp.library.open \(card.title)"))
+        // a11y-dt r3: the label replaced every child, so ¥0 可玩 / city / kind / minutes / tags were never spoken.
+        .accessibilityValue(spokenFacts)
+    }
+
+    /// The card's visible facts in MP order, read after the title.
+    private var spokenFacts: Text {
+        var parts: [Text] = []
+        if card.freeWithPass { parts.append(Text("mp.library.free")) }
+        if let city = card.city { parts.append(Text(verbatim: city)) }
+        if let kindText { parts.append(kindText) }
+        if let minutes = card.minutes { parts.append(Text("mp.library.minutes \(minutes)")) }
+        if !card.tags.isEmpty { parts.append(Text(verbatim: card.tags.joined(separator: ", "))) }
+        guard let first = parts.first else { return Text(verbatim: "") }
+        var joined: Text = first
+        for part in parts.dropFirst() { joined = joined + Text(verbatim: ", ") + part }
+        return joined
     }
 
     /// MP library/index.wxml:15 `item.cover || '/images/route_city_cover.png'`.
@@ -664,6 +724,9 @@ struct PassKeyFrames: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // MP `cy-nav-bar overlay` on the stage (transparent over the key); merchant keeps the plain bar.
+        .toolbarBackground(isMerchant ? Visibility.automatic : Visibility.hidden, for: .navigationBar)
+        .toolbarColorScheme(isMerchant ? nil : .dark, for: .navigationBar)
         .toolbar {
             if full && skipVisible {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -683,9 +746,13 @@ struct PassKeyFrames: View {
         .onDisappear { timeline?.cancel() }
     }
 
-    /// Native r2: the MP key frames (MPAsset sheets) over the system background, system text styles and one
-    /// `.borderedProminent` CTA. The gold wash, shadow and white-on-dark stage are gone; the reveal timeline stays
-    /// because it gates the CTA (`allowsHitTesting(step >= 8)`).
+    /// MP `.ky` ground (reveal/index.wxss; near-black; the night ink token is the in-system match): the key frames are baked on near-black, so the stage keeps it in both
+    /// appearances (MP `theme-dark`); a light page behind the frames would show a dark box.
+    private static let stageGround = CYNight.ink0
+
+    /// The MP key frames (MPAsset sheets) on the MP dark stage, system text styles and one `.borderedProminent` CTA.
+    /// r3 (P7/P8, MP `.ky__grad` step 4): the gold wash rises behind the copy at 3000 ms; Reduce Motion shows it in place.
+    /// The reveal timeline gates the CTA (`allowsHitTesting(step >= 8)`).
     private var stage: some View {
         VStack(spacing: 16) {
             Spacer()
@@ -696,14 +763,21 @@ struct PassKeyFrames: View {
                 .frame(maxHeight: 420)
             Spacer()
             VStack(spacing: 12) {
-                eyebrow.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).revealIn(step >= 5, reduceMotion: reduceMotion)
-                title.font(.largeTitle.bold()).multilineTextAlignment(.center).revealIn(step >= 6, reduceMotion: reduceMotion)
-                if let line { line.font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).revealIn(step >= 7, reduceMotion: reduceMotion) }
+                Group {
+                    eyebrow.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).revealIn(step >= 5, reduceMotion: reduceMotion)
+                    title.font(.largeTitle.bold()).multilineTextAlignment(.center).revealIn(step >= 6, reduceMotion: reduceMotion)
+                    if let line { line.font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).revealIn(step >= 7, reduceMotion: reduceMotion) }
+                }
+                // MP `.ky__txt` text-shadow keeps white copy readable on the copper-gold band.
+                .shadow(color: Self.stageGround.opacity(0.6), radius: 8, y: 1)
                 Button(action: go) {
                     Text(LocalizedStringKey(paid == nil ? "mp.reveal.start" : "mp.reveal.toLibrary"))
+                        .foregroundStyle(Self.stageGround)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(.white) // MP `.ky__btn`: white pill, dark label
                 .controlSize(.large)
                     // B-PR-01: no destination bound → the CTA says so by being disabled, never a silent no-op.
                     .disabled(paid == nil ? bindings.membership == nil : bindings.passLibrary == nil)
@@ -716,7 +790,32 @@ struct PassKeyFrames: View {
             .padding(.bottom, 32)
             .accessibilityElement(children: .contain)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { goldWash }
+        .environment(\.colorScheme, .dark)
         // B-PR-05: only the toolbar 跳过 skips; the stage has no tap/drag skip and no press dim.
+    }
+
+    /// MP `.ky__grad`: 62% high, parked below the screen, slides to 22% down at step 4 over 1.1 s (cubic .2,.7,.2,1).
+    private var goldWash: some View {
+        ZStack {
+            Self.stageGround
+            GeometryReader { proxy in
+                let height = proxy.size.height * 0.62
+                LinearGradient(stops: [
+                    .init(color: Self.stageGround.opacity(0), location: 0),
+                    .init(color: CYNight.passGold0, location: 0.3),
+                    .init(color: CYNight.passGold1, location: 0.55),
+                    .init(color: CYNight.passGold2, location: 0.8),
+                    .init(color: CYNight.passGold3, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(width: proxy.size.width, height: height)
+                .offset(y: proxy.size.height - height + height * (step >= 4 ? 0.22 : 1.0))
+                .animation(reduceMotion ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: 1.1), value: step >= 4)
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 
     private var eyebrow: Text { paid == nil ? Text("mp.reveal.eyebrow") : Text("mp.reveal.eyebrowPaid") }
@@ -783,4 +882,9 @@ private extension View {
         opacity(on ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: on)
     }
+}
+
+extension PassLibraryPhase {
+    /// Marker for the MP 网络异常，请重试 failure (market/library index.js:78); the view renders the catalog key.
+    static let networkFailureKey = "passLibrary.network"
 }

@@ -283,7 +283,7 @@ func invoiceTime(_ time: InvoiceLaunchTime?, locale: Locale) -> String {
     case nil: return "—"
     }
     let formatter = DateFormatter(); formatter.locale = locale
-    formatter.setLocalizedDateFormatFromTemplate("MMMdHHmm")
+    formatter.setLocalizedDateFormatFromTemplate("MMMdjmm")
     return formatter.string(from: date)
 }
 /// Source base.js `titleLine`: 单位/个人 · 部分税号 · 默认.
@@ -309,27 +309,31 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                 // and after a miss 暂未查到这次申请 · 请稍后再查，或联系客服 · 再查一次 (FIN-11-4, FIN-11-6).
                 // R7-MEM-14-1: an unconfirmed title save reads 上次保存结果未确认 · 确认前请勿修改抬头 (MP invoice-titles).
                 let savingTitle = model.overview?.pending?.kind == .saveTitle
-                let key = model.recheckMissed ? "notFound" : (savingTitle ? "titleSave.unknown" : "unknown")
+                // MP invoice-titles: a missed title recheck reads 暂未查到这次保存 and keeps 确认前请勿修改抬头 · 查询结果.
+                let key = savingTitle
+                    ? (model.recheckMissed ? "titleSave.notFound" : "titleSave.unknown")
+                    : (model.recheckMissed ? "notFound" : "unknown")
+                let subKey = savingTitle ? "titleSave.unknown.sub" : key + ".sub"
                 VStack(alignment: .leading, spacing: 4) {
-                    Label { invoiceText(key) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange) }
+                    Label { invoiceText(key) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(CYColor.warningText) }
                         .font(.body)
-                    invoiceText(key + ".sub")
+                    invoiceText(subKey)
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("invoice.pending")
                 Button { Task { await model.refresh(manual: true) } } label: {
-                    Text(model.recheckMissed ? "recheck" : "checkResult", tableName: "InvoiceLaunchUI")
+                    Text(model.recheckMissed && !savingTitle ? "recheck" : "checkResult", tableName: "InvoiceLaunchUI")
                 }
                     .disabled(model.busy).accessibilityIdentifier("invoice.recover")
             }
         }
         if model.issue == "session" {
-            // Source cy-empty kind="no-permission": lock icon, the page's 登录后… title and 微信登录 (FIN-11-7).
+            // Source cy-empty kind="no-permission": lock icon, the page's 登录后… title and the app's 登录 (MP 微信登录; the app has no WeChat sign-in).
             ContentUnavailableView {
                 Label { Text(sessionTitle) } icon: { Image(systemName: "lock") }
             } description: { invoiceText("session") } actions: {
                 if let onSignIn {
-                    Button(action: onSignIn) { Text("auth.wechat.signIn") }
+                    Button(action: onSignIn) { Text("mp.common.signIn") }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .accessibilityIdentifier("invoice.signIn")
                 }
@@ -344,8 +348,11 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
         } else if model.issue == "loadFailed", model.overview != nil {
             // The last list stays; the failed refresh is stated in place with a retry (X5).
             Section {
-                Label { Text(verbatim: invoiceString(loadFailedKey)) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
-                Button("cy.state.offline.retry") { Task { if let retry { await retry() } else { await model.refresh() } } }
+                CYSectionFailure {
+                    Text(verbatim: invoiceString(loadFailedKey))
+                } actions: {
+                    Button("cy.state.offline.retry") { Task { if let retry { await retry() } else { await model.refresh() } } }
+                }
             }
         } else if let issue = model.issue {
             ContentUnavailableView {
@@ -356,8 +363,11 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                     .disabled(model.busy)
             }
         } else if model.busy && model.overview == nil {
+            // k60-states r3 (P42): first read is the rows' skeleton, not a spinner; same words for VoiceOver.
             Section {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(invoiceText("loading"))
+                CYSkeleton(variant: .row, labelText: invoiceText("loading"))
+                    .accessibilityIdentifier("invoice.loading")
+                    .listRowBackground(Color.clear)
             }
         }
     }
@@ -371,7 +381,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
         VStack(alignment: .leading, spacing: 4) {
             Label { invoiceText(notice.titleKey) } icon: {
                 Image(systemName: notice.kind == .unknown ? "clock.badge.questionmark" : "exclamationmark.circle.fill")
-                    .foregroundStyle(notice.kind == .unknown ? Color.secondary : Color.red)
+                    .foregroundStyle(notice.kind == .unknown ? Color.secondary : CYColor.dangerText)
             }
             .font(.body)
             if let detail = notice.detailKey {

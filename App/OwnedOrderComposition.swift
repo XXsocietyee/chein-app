@@ -9,6 +9,7 @@ import SwiftUI
     var body: some View {
         OwnedOrdersLifecycleHost(session: session, onSignIn: { showsSignIn = true })
             .environment(\.freeExploreBundleReadProvider, session.freeExploreBundleReadProvider)
+            .environment(\.exploreCompletionProvider, session.exploreCompletionProvider)
             .environment(\.bundleCommerceBaseURL, session.currentRuntimeDependencyContext?.baseURL)
             .environment(\.bundleCommercePublicMerchant, session.publicMerchantHomeContext)
             .environment(\.profileOrderInvoicePresentation, { [weak session] in session?.makeInvoiceLaunchPresentation() })
@@ -56,6 +57,7 @@ import SwiftUI
     var body: some View {
         OwnedOrdersLifecycleHost(session: session, onSignIn: { showsSignIn = true }, detailID: id)
             .environment(\.freeExploreBundleReadProvider, session.freeExploreBundleReadProvider)
+            .environment(\.exploreCompletionProvider, session.exploreCompletionProvider)
             .environment(\.bundleCommerceBaseURL, session.currentRuntimeDependencyContext?.baseURL)
             .environment(\.bundleCommercePublicMerchant, session.publicMerchantHomeContext)
             .environment(\.profileOrderInvoicePresentation, { [weak session] in session?.makeInvoiceLaunchPresentation() })
@@ -185,8 +187,6 @@ struct ProfileOrderTicketTarget: Hashable, Identifiable {
 }
 struct ProfileOrderTicketUnavailableView: View {
     var body: some View {
-        ContentUnavailableView("orderTicketEntry.unavailable", systemImage: "ticket",
-                               description: Text("orderTicketEntry.changed"))
-            .accessibilityIdentifier("orderTicketEntry.changed")
+        RouteUnavailableState(identifier: "orderTicketEntry.changed", title: Text("orderTicketEntry.unavailable"))
     }
 }

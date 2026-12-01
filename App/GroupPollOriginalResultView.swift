@@ -52,34 +52,35 @@ import SwiftUI
     @StateObject private var model: GroupPollOriginalResultModel
     @State private var readTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
     init(owner: GroupPollCoordinator, reference: GroupPollReference, current: @escaping () -> Bool) {
         _model = StateObject(wrappedValue: GroupPollOriginalResultModel(owner: owner, reference: reference, current: current))
     }
     var body: some View {
         List {
             Section {
-                Text(verbatim: "原投票结果 · 只读")
+                Text("poll.original.readOnly")
                     .fixedSize(horizontal: false, vertical: true)
             } footer: {
-                Text(verbatim: "结果读取不代表仍可参与；本页不创建、投票、关闭或重试任何原操作。")
+                Text("poll.original.footer")
             }
             if !model.isCurrent {
-                ContentUnavailableView("poll.disabled", systemImage: "lock")
+                ContentUnavailableView("poll.disabled", systemImage: "lock").listRowBackground(Color.clear)
             } else if let poll = model.poll {
                 pollBody(poll)
             } else if model.failed {
                 ContentUnavailableView {
                     Label("poll.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(action: reload) {
-                        Label { Text(verbatim: "重新读取原投票结果") } icon: { Image(systemName: "arrow.clockwise") }
+                        Label { Text("poll.original.reload") } icon: { Image(systemName: "arrow.clockwise") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
-                    .accessibilityLabel(Text(verbatim: "重新读取原投票结果"))
-                }
+                    .accessibilityLabel(Text("poll.original.reload"))
+                } }.listRowBackground(Color.clear)
             }
-            if model.loading { loadingBlock("poll.loading") }
+            if model.loading { loadingBlock("poll.loading").listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("poll.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -112,7 +113,7 @@ import SwiftUI
             statusChip(poll)
             if let date = poll.deadlineAt?.value {
                 LabeledContent {
-                    Text(verbatim: date.formatted(.dateTime))
+                    Text(verbatim: LocaleDisplay.dayTime(date, locale: locale))
                 } label: {
                     Label("poll.deadline", systemImage: "calendar")
                 }
@@ -140,10 +141,10 @@ import SwiftUI
                 .foregroundStyle(.secondary)
         } else if poll.isOpen() {
             Label("poll.open", systemImage: "circle")
-                .foregroundStyle(.green)
+                .foregroundStyle(CYColor.successText)
         } else {
             Label("poll.deadlinePassed", systemImage: "clock")
-                .foregroundStyle(.orange)
+                .foregroundStyle(CYColor.warningText)
         }
     }
 
@@ -160,6 +161,7 @@ import SwiftUI
                 }
                 if let count = option.voteCount, let total = poll.totalVoters {
                     Text(verbatim: "\(count) / \(total)")
+                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: count)) \(String(describing: total))"))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
@@ -174,8 +176,6 @@ import SwiftUI
     }
 
     private func loadingBlock(_ key: LocalizedStringKey) -> some View {
-        ProgressView { Text(key) }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: key)
     }
 }

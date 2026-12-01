@@ -31,7 +31,7 @@ import SwiftUI
                     ProfileObjectCardsDestination(context: context, accountReader: accountReader,
                         objectReader: access.reader, isCurrent: isCurrent)
                         .id(context)
-                } label: { CYListRow("objects.title", trailing: .none) { CYRowIcon(systemImage: "rectangle.stack") } }
+                } label: { Label("objects.title", systemImage: "rectangle.stack") }  // N-OCARDS (r10): system NavigationLink Label row
                     .accessibilityIdentifier("profile.objectCards")
             }.id(context)
         }
@@ -51,7 +51,7 @@ import SwiftUI
             if reader.associationIsCurrent {
                 ObjectCardsView(reader: reader, media: session.makeObjectCardImageLoader()).id(reader.scope)
             }
-            else { CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "social.changed") }
+            else { RouteUnavailableState(identifier: "profile.objectCards.changed", title: Text("social.changed")) }
         }
         // Observe the live host even while the profile is covered by this route.
         // Replacing the underlying epoch removes retained collection/detail state.

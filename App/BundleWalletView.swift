@@ -72,8 +72,7 @@ import SwiftUI
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
             Text(verbatim: String(balance.unitsTotal))
-                .font(.largeTitle.weight(.semibold))
-                .monospacedDigit()
+                .cyText(.dataXL)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(text("wallet.unitsTotal"))
                 .accessibilityValue(Text(verbatim: String(balance.unitsTotal)))
@@ -92,7 +91,7 @@ import SwiftUI
             Label {
                 Text(verbatim: WalletCopy.bundle("wallet.expired"))
             } icon: {
-                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.orange)
+                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(CYColor.warningText)
             }
                 .accessibilityIdentifier("bundle.wallet.expired")
                 .accessibilityLabel(text("wallet.expired"))

@@ -167,7 +167,9 @@ import UIKit
         defer { close(window) }
         try await reveal("roam.home.peek.card.activity-71", in: window)
         rig.wire.status = 503
-        try await tap("roam.home.peek.refresh", in: window)
+        // mp-roam r3: the MP-extra header refresh was removed; the MP team 重试 row reloads the same scope.
+        try await reveal("roam.home.peek.teamsRetry", in: window)
+        try await tap("roam.home.peek.teamsRetry", in: window)
         try await reveal("roam.home.peek.failed", in: window)
         XCTAssertNil(find("roam.home.peek.card.activity-71", in: window)); XCTAssertNil(find("roam.home.peek.empty", in: window))
         rig.wire.status = 200
@@ -179,30 +181,34 @@ import UIKit
         XCTAssertNil(find("roam.home.peek.card.activity-71", in: window)); XCTAssertEqual(rig.wire.requests.count, 3)
     }
 
+    private var ownedScenes: [HostedNavigationSceneWindow] = []
     private func mount(_ rig: NearbyEntryRig) -> UIWindow {
-        let host = UIHostingController(rootView: RoamBrowserView(reader: rig.map,
-            onChooseArea: { rig.chooseArea() }, eventDestination: { _ in
-                rig.legacyOpens += 1; return AnyView(Text("Legacy business destination"))
-            }, nearbyEventDestination: { value in
-                rig.opened.append(value); return AnyView(Text("Original read-only detail").accessibilityIdentifier("nearby.original.readOnly"))
-            }, entryReader: rig.reader, entryTeams: { area in
-                rig.teamAreas.append(area); return rig.teamsFail ? nil : []
-            }).environment(\.locale, Locale(identifier: "en_US")).environment(\.scenePhase, .active))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 430, height: 1100))
-        window.rootViewController = host; window.makeKeyAndVisible()
-        host.loadViewIfNeeded(); host.view.layoutIfNeeded(); return window
+        let owned = try? HostedNavigationSceneWindow()
+        let window = owned?.window ?? hostedSceneWindow(frame: CGRect(x: 0, y: 0, width: 430, height: 1100))
+        if let owned { ownedScenes.append(owned) }
+        hostedMount(window, root: NearbyEntryHarness(rig: rig))
+        return window
     }
-    private func close(_ window: UIWindow) { window.isHidden = true; window.rootViewController = nil }
+    private func close(_ window: UIWindow) {
+        if let index = ownedScenes.firstIndex(where: { $0.window === window }) { ownedScenes.remove(at: index).retire(); return }
+        window.isHidden = true; window.rootViewController = nil
+    }
     private func waitFor(_ message: String, _ condition: () -> Bool) async throws {
-        for _ in 0..<150 { if condition() { return }; try await Task.sleep(nanoseconds: 20_000_000) }
+        for _ in 0..<150 {
+            if condition() { return }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
         XCTFail(message); throw APIError.notConfigured
     }
     private func reveal(_ id: String, in window: UIWindow, byLabel: Bool = false) async throws {
         for _ in 0..<35 {
             if find(id, in: window, byLabel: byLabel) != nil { return }
-            scroll(window); try await Task.sleep(nanoseconds: 40_000_000)
+            scroll(window)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            try await Task.sleep(nanoseconds: 40_000_000)
         }
-        XCTFail("Original control missing: " + id); throw APIError.notConfigured
+        XCTFail("Original control missing: " + id + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func scroll(_ view: UIView) {
         if let scroll = view as? UIScrollView {
@@ -240,7 +246,26 @@ import UIKit
     }
 }
 
-@MainActor private final class NearbyEntryRig {
+/// The real browser host. `ManualMapAreaSelection` is not observable: in the app, choosing an area goes through the
+/// host's area picker state (`showsAreaPicker`, QuestifyApp), whose change re-renders the browser. The rig mirrors that
+/// host re-render with `areaRevision`; without it the peek's `.task(id: readKey)` never sees the new centre.
+@MainActor private struct NearbyEntryHarness: View {
+    @ObservedObject var rig: NearbyEntryRig
+    var body: some View {
+        let _ = rig.areaRevision
+        RoamBrowserView(reader: rig.map,
+            onChooseArea: { rig.chooseArea() }, eventDestination: { _ in
+                rig.legacyOpens += 1; return AnyView(Text("Legacy business destination"))
+            }, nearbyEventDestination: { value in
+                rig.opened.append(value); return AnyView(Text("Original read-only detail").accessibilityIdentifier("nearby.original.readOnly"))
+            }, entryReader: rig.reader, entryTeams: { area in
+                rig.teamAreas.append(area); return rig.teamsFail ? nil : []
+            }).environment(\.locale, Locale(identifier: "en_US")).environment(\.scenePhase, .active)
+    }
+}
+
+@MainActor private final class NearbyEntryRig: ObservableObject {
+    @Published private(set) var areaRevision = 0
     let reader: RoamEntryNearbyReader
     let access: RoamEntryNearbyReadAccess
     let map: RoamSessionReader
@@ -263,7 +288,7 @@ import UIKit
         map = .init(service: nil, currentSession: { nil }, searchArea: { nil })
         if selectArea { selection.select(area) }
     }
-    func chooseArea() { areaChoices += 1; selection.select(area) }
+    func chooseArea() { areaChoices += 1; selection.select(area); areaRevision += 1 }
 }
 @MainActor private final class NearbyEntryWire: HTTPTransport {
     var requests: [URLRequest] = [], fields: [[String: String]] = []

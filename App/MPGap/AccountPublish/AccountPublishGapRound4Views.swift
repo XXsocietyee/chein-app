@@ -26,7 +26,7 @@ public struct ProjectEditGapRichStoryBlocksSection: View {
                 TextField(AccountPublishRound4Copy.speakerPlaceholder, text: $dialogueSpeaker)
                 Button(AccountPublishRound4Copy.lineDividerLabel, action: onInsertDividerLine)
             } header: {
-                Text(verbatim: "对白与分割线")
+                Text("i18nR3.dialogueAndDividers")
             }
 
             Section {
@@ -52,70 +52,182 @@ public struct ProjectEditGapRichStoryBlocksSection: View {
     }
 }
 
-/// Mount hook for `ProjectEditView` (`C-F5`):
-/// Cast editor sheet with add/remove roles + voice preview action.
+/// Mount hook for `ProjectEditView` (`C-F5`): MP `publish/fabu/cast-sheet.wxml` 角色 sheet.
+/// Player card first, then one row per role (face · name · identity · voice) that opens 编辑角色
+/// (`ProjectEditCastMemberEditor`, stacked sheet), then 添加角色 (max 12). Reorder = the MP 上移 / 下移.
 public struct ProjectEditGapCastEditorSheet: View {
     @Binding public var members: [TopicCastMemberDraft]
+    @Binding public var player: ProjectEditCastPlayer
+    /// Saved chapters, for the 你知道的 unlock picker (MP `clueChapterOptions`).
+    public let chapters: [ProjectEditChapter]
     /// nil hides 试听 (owner decision 2026-11-24 #7: no live cast calls; the MP also hides it when TTS is off).
     public let onPreviewVoice: ((TopicCastMemberDraft) -> Void)?
+    /// MP `pickCastAvatar`; nil hides 上传头像 in 编辑角色.
+    public let avatarUpload: ProjectEditCastAvatarUpload?
+    /// MP `toggleCastRecord`; nil hides 用自己的声音录 in 编辑角色.
+    public let voiceUpload: ProjectEditCastVoiceUpload?
     @Environment(\.dismiss) private var dismiss
+    @State private var editing: ProjectEditCastEditTarget?
 
     public init(
         members: Binding<[TopicCastMemberDraft]>,
-        onPreviewVoice: ((TopicCastMemberDraft) -> Void)?
+        player: Binding<ProjectEditCastPlayer>,
+        chapters: [ProjectEditChapter] = [],
+        onPreviewVoice: ((TopicCastMemberDraft) -> Void)?,
+        avatarUpload: ProjectEditCastAvatarUpload? = nil,
+        voiceUpload: ProjectEditCastVoiceUpload? = nil
     ) {
         self._members = members
+        self._player = player
+        self.chapters = chapters
         self.onPreviewVoice = onPreviewVoice
+        self.avatarUpload = avatarUpload
+        self.voiceUpload = voiceUpload
     }
 
     public var body: some View {
         NavigationStack {
             List {
-                if members.isEmpty {
-                    Text("fixr8.cast.empty").foregroundStyle(.secondary)
-                }
-                ForEach($members) { $member in
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("fixr8.cast.name", text: $member.name)
-                            .onChange(of: member.name) { _, value in
-                                if value.count > ProjectEditCastConfig.nameMax { member.name = String(value.prefix(ProjectEditCastConfig.nameMax)) }
-                            }
-                        TextField("fixr8.cast.identity", text: $member.roleTitle, axis: .vertical)
-                            .font(.subheadline)
-                            .onChange(of: member.roleTitle) { _, value in
-                                if value.count > ProjectEditCastConfig.identityMax { member.roleTitle = String(value.prefix(ProjectEditCastConfig.identityMax)) }
-                            }
-                        Picker(selection: Binding(get: { member.voiceID ?? "none" },
-                                                  set: { member.voiceID = $0 == "none" ? nil : $0 })) {
-                            ForEach(ProjectEditCastConfig.voicePresets, id: \.value) { preset in
-                                Text(LocalizedStringKey(preset.labelKey)).tag(preset.value)
-                            }
-                            Text("fixr8.cast.voice.none").tag("none")
+                playerSection
+                Section {
+                    if members.isEmpty {
+                        Text("fixr8.cast.empty").foregroundStyle(.secondary)
+                    }
+                    ForEach(members) { member in
+                        Button {
+                            editing = ProjectEditCastEditTarget(member: member, isNew: false)
                         } label: {
-                            Text("fixr8.cast.voice")
+                            castRow(member)
                         }
-                        if let onPreviewVoice, member.voiceID != nil {
-                            Button("fixr8.cast.preview") { onPreviewVoice(member) }
-                                .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("castMember.title"))
+                    }
+                    .onDelete { offsets in
+                        members.remove(atOffsets: offsets)
+                    }
+                    .onMove { source, destination in
+                        members.move(fromOffsets: source, toOffset: destination)
+                    }
+                    if members.count < ProjectEditCastConfig.maxCast {
+                        Button {
+                            let fresh = TopicCastMemberDraft(id: ProjectEditCastConfig.freshID(existing: members), name: "", roleTitle: "")
+                            editing = ProjectEditCastEditTarget(member: fresh, isNew: true)
+                        } label: {
+                            Label("fixr8.cast.add", systemImage: "plus")
                         }
+                        .accessibilityIdentifier("projectEdit.cast.add")
                     }
-                }
-                .onDelete { offsets in
-                    members.remove(atOffsets: offsets)
-                }
-                if members.count < ProjectEditCastConfig.maxCast {
-                    Button("fixr8.cast.add") {
-                        members.append(TopicCastMemberDraft(id: ProjectEditCastConfig.freshID(existing: members), name: "", roleTitle: ""))
+                } footer: {
+                    if members.count >= ProjectEditCastConfig.maxCast {
+                        Text("fixr8.cast.max \(ProjectEditCastConfig.maxCast)")
                     }
-                    .accessibilityIdentifier("projectEdit.cast.add")
-                } else {
-                    Text("fixr8.cast.max \(ProjectEditCastConfig.maxCast)").foregroundStyle(.secondary)
                 }
             }
-            .cyPageTitle("fixr8.cast.list")
+            .cyPageTitle("fixr8.cast.title")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("fixr8.common.done") { dismiss() }
+                }
+                if !members.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) { EditButton() }
+                }
+            }
+            .sheet(item: $editing) { target in
+                ProjectEditCastMemberEditor(
+                    target: target,
+                    others: members.filter { $0.id != target.member.id },
+                    chapters: chapters,
+                    onPreviewVoice: onPreviewVoice,
+                    onSave: { saved in
+                        if let index = members.firstIndex(where: { $0.id == saved.id }) {
+                            members[index] = saved
+                        } else if members.count < ProjectEditCastConfig.maxCast {
+                            members.append(saved)
+                        }
+                    },
+                    onDelete: {
+                        members.removeAll { $0.id == target.member.id }
+                    },
+                    avatarUpload: avatarUpload,
+                    voiceUpload: voiceUpload)
+                .cySheet(detents: [.large])
+            }
+        }
+    }
+
+    /// MP `cast-row`: face, name, then `identity · voice` when either is set (`voiceLabel`: preset name or 自己录的).
+    private func castRow(_ member: TopicCastMemberDraft) -> some View {
+        HStack(spacing: CYSpacing.md) {
+            ProjectEditCastFace(name: member.name, colorHex: member.colorHex, size: .medium, imageURL: member.avatarURL)
+            VStack(alignment: .leading, spacing: 2) {
+                if member.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("castMember.untitled").foregroundStyle(.secondary)
+                } else {
+                    Text(verbatim: member.name)
+                }
+                castMeta(member)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private func castMeta(_ member: TopicCastMemberDraft) -> some View {
+        let identity = member.roleTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let presetKey = ProjectEditCastConfig.voicePresets.first { $0.value == member.voiceID }?.labelKey
+        let voiceKey = presetKey ?? (member.voiceRecordingURL == nil ? nil : "castMember.voice.own")
+        if !identity.isEmpty, let voiceKey {
+            Text("\(Text(verbatim: identity)) · \(Text(LocalizedStringKey(voiceKey)))")
+        } else if !identity.isEmpty {
+            Text(verbatim: identity)
+        } else if let voiceKey {
+            Text(LocalizedStringKey(voiceKey))
+        }
+    }
+
+    /// MP cast-sheet `#cast-player` card, first in the sheet: 玩家起名, 玩家身份, then its identities (max 4).
+    @ViewBuilder private var playerSection: some View {
+        Section {
+            Toggle(isOn: $player.playerName) { Label("castPlayer.name", systemImage: "person.text.rectangle") }
+            Toggle(isOn: $player.playerIdentity) { Label("castPlayer.identity", systemImage: "star") }
+            if player.playerIdentity {
+                ForEach($player.identities) { $identity in
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        TextField("castPlayer.identityTitle", text: $identity.title)
+                            .onChange(of: identity.title) { _, value in
+                                if value.count > ProjectEditCastConfig.identityTitleMax { identity.title = String(value.prefix(ProjectEditCastConfig.identityTitleMax)) }
+                            }
+                        TextField("castPlayer.identitySub", text: $identity.sub)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .onChange(of: identity.sub) { _, value in
+                                if value.count > ProjectEditCastConfig.identitySubMax { identity.sub = String(value.prefix(ProjectEditCastConfig.identitySubMax)) }
+                            }
+                    }
+                }
+                .onDelete { offsets in
+                    player.identities.remove(atOffsets: offsets)
+                }
+                if player.identities.count < ProjectEditCastConfig.maxIdentities {
+                    Button {
+                        let key = ProjectEditCastConfig.freshIdentityKey(existing: player.identities)
+                        player.identities.append(ProjectEditCastIdentity(id: key, title: "", sub: ""))
+                    } label: { Label("castPlayer.addIdentity", systemImage: "plus") }
+                        .accessibilityIdentifier("projectEdit.cast.addIdentity")
+                }
+            }
+        } footer: {
+            if player.playerIdentity {
+                if player.identities.isEmpty {
+                    Text("castPlayer.needIdentity").foregroundStyle(CYColor.dangerText)
+                } else if player.identities.count >= ProjectEditCastConfig.maxIdentities {
+                    Text("castPlayer.identityMax \(ProjectEditCastConfig.maxIdentities)")
                 }
             }
         }
@@ -151,10 +263,15 @@ public struct ProjectEditGapChapterExtrasSection: View {
 /// but the personal author-request pipe cannot post `/api/merchant/city-node/template/submit` (C-T3c).
 /// The picker stays off this screen so a city-node draft is not saved as a personal template.
 @MainActor struct TemplateAuthoringGapRound4Section: View {
+    /// mp-r3-publish: MP temp/index.wxml:1213 puts 参与方式 right after 玩法 and before 玩法设置, while the low-HP
+    /// relax and 可触发的结果 rows belong after the settings. The editor renders each part at its MP position.
+    enum Part { case all, participation, afterSettings }
     @ObservedObject var model: TemplateAuthoringModel
+    let part: Part
 
-    init(model: TemplateAuthoringModel) {
+    init(model: TemplateAuthoringModel, part: Part = .all) {
         self.model = model
+        self.part = part
     }
 
     /// MP r5-editor.js:25: participation is 扫码 when `scan.enabled` or `validationMethod === 4`.
@@ -208,6 +325,28 @@ public struct ProjectEditGapChapterExtrasSection: View {
         model.draft = draft
         model.changed()
     }
+    /// MP advanced-game-config.js `relaxChoices` `pick`: one sentence per preset (血量低时多给 30 秒 …),
+    /// not the field name plus the raw operation.
+    private func relaxPickLabel(_ option: TemplateLowHPPresetConfiguration.Option) -> Text {
+        let amount = Int(option.operation.dropFirst()) ?? 0
+        switch option.field {
+        case .timer: return Text("templateAuthor.relaxPick.timer")
+        case .typingTime: return Text("templateAuthor.relaxPick.typingTime")
+        case .shakeTime: return Text("templateAuthor.relaxPick.shakeTime")
+        case .sortAttempts, .pictureAttempts, .typingAttempts, .qaAttempts, .hiddenAttempts, .stopwatchAttempts:
+            if option.operation == "=0" { return Text("templateAuthor.relaxPick.unlimitedTries") }
+            return Text("templateAuthor.relaxPick.moreTries")
+        case .quiet: return Text("templateAuthor.relaxPick.quiet \(amount)")
+        case .shout: return Text("templateAuthor.relaxPick.shout \(amount)")
+        case .countdown: return Text("templateAuthor.relaxPick.countdown \(amount)")
+        case .compassHold: return Text("templateAuthor.relaxPick.compassHold \(amount)")
+        case .shakeGoal: return Text("templateAuthor.relaxPick.shakeGoal \(amount)")
+        case .reaction: return Text("templateAuthor.relaxPick.reaction")
+        case .compassTolerance: return Text("templateAuthor.relaxPick.compassTolerance")
+        case .stopwatchTolerance: return Text("templateAuthor.relaxPick.stopwatchTolerance")
+        case .estimateTolerance: return Text("templateAuthor.relaxPick.estimateTolerance")
+        }
+    }
     private var triggerableOutcomes: TemplateTriggerableOutcomes.Result { TemplateTriggerableOutcomes.extract(model.draft) }
     @ViewBuilder private func outcomeLabel(_ label: TemplateTriggerableOutcomes.Label) -> some View {
         switch label {
@@ -226,12 +365,15 @@ public struct ProjectEditGapChapterExtrasSection: View {
 
     var body: some View {
         Group {
-            if isScanParticipation {
+            if part != .afterSettings, isScanParticipation {
                 Section {
                     Toggle("fixr9.ap.template.scanReply", isOn: scanReplyBinding)
                         .accessibilityIdentifier("templateAuthor.scanReply")
                     if scanReplyOn && scanKind == "TEXT" {
-                        TextField("templateAuthor.round4.scanReplyPrompt", text: scanReplyText, axis: .vertical)
+                        // MP temp/index.wxml:116: placeholder 例如 欢迎来到老城茶馆, aria-label 扫完回复的内容.
+                        TextField(text: scanReplyText, prompt: Text("templateAuthor.prompt.scanReply"), axis: .vertical) {
+                            Text("templateAuthor.round4.scanReplyPrompt")
+                        }
                             .lineLimit(2...6)
                             .accessibilityIdentifier("templateAuthor.scanReply.text")
                     }
@@ -239,21 +381,21 @@ public struct ProjectEditGapChapterExtrasSection: View {
                     Text("fixr9.ap.template.participation")
                 }
             }
-            if !relaxConfiguration.options.isEmpty && relaxConfiguration.isSupported {
+            if part != .participation, !relaxConfiguration.options.isEmpty && relaxConfiguration.isSupported {
                 Section {
                     Toggle("fixr9.ap.template.relaxOnLowHP", isOn: relaxOn)
                         .accessibilityIdentifier("templateAuthor.relaxOnLowHP")
                     if !relaxConfiguration.selectedID.isEmpty {
                         Picker("templateAuthor.round4.relaxLevel", selection: relaxPick) {
                             ForEach(relaxConfiguration.options) { option in
-                                Text("\(Text(LocalizedStringKey(option.field.labelKey))) \(option.operation)").tag(option.id)
+                                relaxPickLabel(option).tag(option.id)
                             }
                         }
                         .accessibilityIdentifier("templateAuthor.relaxLevel")
                     }
                 }
             }
-            if !model.draft.advanced.enabled("album") {
+            if part != .participation, !model.draft.advanced.enabled("album") {
                 Section {
                     ForEach(triggerableOutcomes.items) { item in
                         outcomeLabel(item.label)
@@ -261,9 +403,9 @@ public struct ProjectEditGapChapterExtrasSection: View {
                     ForEach(triggerableOutcomes.issues) { issue in
                         switch issue.code {
                         case .invalidCode:
-                            Text("templateAuthor.outcome.invalidCode").font(.footnote).foregroundStyle(.red)
+                            Text("templateAuthor.outcome.invalidCode").font(.footnote).foregroundStyle(CYColor.dangerText)
                         case .duplicateCode:
-                            Text("templateAuthor.outcome.duplicateCode").font(.footnote).foregroundStyle(.red)
+                            Text("templateAuthor.outcome.duplicateCode").font(.footnote).foregroundStyle(CYColor.dangerText)
                         }
                     }
                 } header: {

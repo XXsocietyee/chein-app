@@ -6,7 +6,7 @@ struct RoamPlaceExtrasLive: View {
 
     var body: some View {
         if let extras = binding.extras {
-            RoamPlaceExtrasSection(extras: extras, onPublish: { binding.publishReview(stars: $0, text: $1) })
+            RoamPlaceExtrasSection(extras: extras, onPublish: { binding.publishReview(stars: $0, text: $1) }, onRetryReviews: { binding.load() })
         }
     }
 }
@@ -172,9 +172,9 @@ struct RoamPlaceExtrasLive: View {
             current.reviewError = nil
             current.reviewed = true
         case .rejected:
-            current.reviewError = message ?? copy("评价未提交，请重试。", "The review was not published. Try again.")
+            current.reviewError = message ?? copy("评价没有发出去，请重试", "The review didn't go out. Try again.")
         case .notSent:
-            current.reviewError = copy("评价没有发出。", "The review was not sent.")
+            current.reviewError = copy("评价没有发出去，请重试", "The review didn't go out. Try again.")
         case .unknown:
             current.reviewError = copy("评价结果未确认，请用同一条评价再试。", "This review was not confirmed. Send the same review again.")
         }
@@ -261,18 +261,21 @@ struct RoamPlaceExtrasLive: View {
             rowsOut.append(RoamPlaceInfoRow(key: copy("品类", "Categories"), value: categories.joined(separator: " · ")))
         }
         let reviewRows = rows.map {
-            RoamPlaceReview(id: $0.id, name: $0.name, timeText: $0.timeText, stars: $0.stars, text: $0.text)
+            RoamPlaceReview(id: $0.id, memberID: $0.memberID, name: $0.name, timeText: $0.timeText, stars: $0.stars, text: $0.text)
         }
         var next = RoamPlaceExtras(
             placeName: nonempty(node?.name) ?? nonempty(map?.name) ?? RoamFinishAddress.unknown,
             game: game,
             infoRows: rowsOut,
-            quotes: [],
+            quotes: RoamPlaceSources.quotes(node?.quotesJSON), // ROAM-r11-8
+
             reviews: reviewRows,
             reviewsLoaded: loaded,
             reviewed: locallyReviewed || (accountID != nil && rows.contains { $0.memberID == accountID }),
-            photoCredit: nil
+            photoCredit: RoamPlaceSources.credit(node?.photoCreditRaw)
         )
+        next.sources = RoamCityGuideCatalog.sourcesFor(tags: node?.tags)
+        next.reviewsFailed = reviews == .unavailable
         if attempt.locked {
             next.reviewError = copy("评价结果未确认，请用同一条评价再试。", "This review was not confirmed. Send the same review again.")
         }

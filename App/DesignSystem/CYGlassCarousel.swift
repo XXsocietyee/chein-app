@@ -126,7 +126,7 @@ struct CYGlassCarousel: View {
             .padding(.top, CYSpacing.md)
         }
         .frame(height: metrics.railHeight)
-        .cyHaptic(.selection, trigger: selectedID, where: { old, new in old != nil && new != nil && old != new })
+        .cyHaptic(.selection, trigger: selectedID, where: CYHapticTransition.bothSet)
         .onAppear { if selectedID == nil { selectedID = slides.first?.id; state = .idle(selected: slides.first?.id ?? "") } }
         .onChange(of: slides.map(\.id)) { _, ids in
             state = state.reduce(.itemsChanged(ids: ids))
@@ -267,7 +267,7 @@ struct CYCarouselArt: View {
     }
     @ViewBuilder private var art: some View {
         if let imageURL, imageURL.scheme?.lowercased() == "https" {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
             }
         } else if let fallback {
@@ -292,12 +292,18 @@ struct CYCarouselCaption: View {
     var place: String?
     var contrast: ColorSchemeContrast = .standard
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let reduced = reduceMotion
+        let ax = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-            Text(verbatim: title).cyText(.sectionTitle).lineLimit(2)
+            Text(verbatim: title).cyText(.sectionTitle).lineLimit(ax ? 4 : 2).fixedSize(horizontal: false, vertical: ax)
             if let date, !date.isEmpty { Text(verbatim: date).cyText(.meta).monospacedDigit() }
-            if let place, !place.isEmpty { Text(verbatim: place).cyText(.meta).opacity(contrast == .increased ? 1 : 0.85).lineLimit(1) }
+            if let place, !place.isEmpty {
+                Text(verbatim: place).cyText(.meta).opacity(contrast == .increased ? 1 : 0.85)
+                    .lineLimit(ax ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: ax)
+            }
         }
         .foregroundStyle(.white)
         .padding(CYSpacing.lg)

@@ -43,6 +43,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var titleID: Int64?
     @State private var selected = Set<Int64>()
     @State private var choosingTitle = false
@@ -129,7 +130,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                     }
                     // Source 开票金额: 已选订单 N 笔 + 总计 (FIN-13-1).
                     Section {
-                        LabeledContent { Text(verbatim: "\(selected.count)").monospacedDigit() } label: { invoiceText("selectedCount") }
+                        LabeledContent { Text("selectedCountValue \(selected.count)", tableName: "InvoiceLaunchUI").monospacedDigit() } label: { invoiceText("selectedCount") }
                         LabeledContent {
                             Text(verbatim: totalText).monospacedDigit()
                         } label: { invoiceText("total") }
@@ -151,12 +152,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             // A refused apply keeps the page and the selection (FIN-13-2).
                             InvoiceLaunchWriteNoticeView(notice: notice, onReselect: reselect)
                         }
+                        // MP bmbottom: the inline notice and 提交申请 only; 总计 stays in 开票金额 above.
                         HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                invoiceText("total").font(.footnote).foregroundStyle(.secondary)
-                                Text(verbatim: totalText).font(.headline).monospacedDigit().foregroundStyle(.primary)
-                            }
-                            .accessibilityElement(children: .combine)
                             Button {
                                 guard let titleID, canSubmit else { return }
                                 let intent = InvoiceLaunchApplyIntent(titleID: titleID, selected: selected,
@@ -250,17 +247,24 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     private func orderRow(_ order: InvoiceLaunchOrder, in all: [InvoiceLaunchOrder], group: InvoiceLaunchApplyGroup) -> some View {
         let isOn = selected.contains(order.orderId)
         let blocked = group.blocked || (activeIssuer != nil && order.issuerId != activeIssuer)
+        // a11y-dt r3: name and amount stack under the checkbox at accessibility sizes so neither is squeezed;
+        // the empty checkbox ring uses .secondary (3:1 for a control outline; .tertiary did not reach it).
+        let texts = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return Button { toggle(order, in: all) } label: {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .accessibilityHidden(true)
-                Text(verbatim: orderName(order))
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.secondary)
+                texts {
+                    Text(verbatim: orderName(order))
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             .contentShape(Rectangle())
         }
@@ -269,7 +273,17 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         // Blocked rows stay tappable so the tap can explain why (source toast).
         .disabled(!model.allows(.apply))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        // The dimming is visual only: VoiceOver hears the same reason the tap's toast gives.
+        .accessibilityHint(blocked ? Text(verbatim: blockedReason(group)) : Text(verbatim: ""))
         .accessibilityIdentifier("invoice.select.\(order.orderId)")
+    }
+
+    /// Same copy as the toast a blocked tap shows (unopened issuer, or another issuer already selected).
+    private func blockedReason(_ group: InvoiceLaunchApplyGroup) -> String {
+        if group.blocked {
+            return MemberPopupCopy.text(InvoiceIssuerSelectionGuard.unenabledIssuerMessage, "Issuer not enabled for invoicing yet", locale: locale)
+        }
+        return MemberPopupCopy.text(InvoiceIssuerSelectionGuard.mixedIssuersMessage, "Orders from different issuers must be applied separately", locale: locale)
     }
 
     private func toggle(_ order: InvoiceLaunchOrder, in all: [InvoiceLaunchOrder]) {
@@ -304,7 +318,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                 if (model.overview?.titles ?? []).isEmpty {
                     ContentUnavailableView {
                         Label { Text("noTitles", tableName: "InvoiceLaunchUI") } icon: { Image(systemName: "tray") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 Section {
                     ForEach(model.overview?.titles ?? [], id: \.id) { candidate in
@@ -325,6 +339,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                                     Image(systemName: "checkmark")
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.tint)
+                                        .accessibilityHidden(true)
                                 }
                             }
                             .contentShape(Rectangle())

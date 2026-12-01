@@ -5,8 +5,10 @@ struct QuestifyApp: App {
     @StateObject private var sessionContainer = AppSessionContainer()
     @AppStorage(AppLanguage.storageKey) private var storedLanguage = RegionalLaunchConfiguration.language(nil).rawValue
     init() {
+        // Critical path only. Live Activities and plan-activity observation run on the next main
+        // turn (`ColdStartDeferredLaunch`), after this frame can commit.
         MPNotificationTapRouter.shared.attach()
-        QuestLiveActivityCenter.shared.endOrphanedActivities()
+        QuestWidgetBoardPublisher.installControlRoute()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-language") {
             UserDefaults.standard.set(AppLanguage.system.rawValue,forKey:"preferences.language")
@@ -22,7 +24,12 @@ struct QuestifyApp: App {
             Group {
                 #if DEBUG
                 if let designFixture = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) ?? fixtureArgument("--design-fixture") {
-                    DesignFixtureRegistry.make(designFixture)
+                    // Shared views inside fixtures (wallet, club me pages) read `@EnvironmentObject AppSession`.
+                    if let session = sessionContainer.session {
+                        DesignFixtureRegistry.make(designFixture).environmentObject(session)
+                    } else {
+                        DesignFixtureRegistry.make(designFixture)
+                    }
                 } else if ProcessInfo.processInfo.arguments.contains("--owner-draft-fixture") {
                     OwnerDraftFixtureHost(mode: fixtureArgument("--owner-draft-fixture") ?? "ready")
                 } else if ProcessInfo.processInfo.arguments.contains("--ops-safety-fixture") {
@@ -140,7 +147,7 @@ struct QuestifyApp: App {
                 } else if let module=ModuleFixture.selected {
                     ModuleFixtureRootView(module:module)
                 } else if let session=sessionContainer.session {
-                    SessionRootView(session:session)
+                    SessionRootView(session:session).questPlanTokenRegistration(session)
                         .safeAreaInset(edge: .bottom) {
                             if let fixture = sessionContainer.couponRuntime {
                                 CouponRuntimeEvidence(fixture: fixture, session: session)
@@ -152,16 +159,17 @@ struct QuestifyApp: App {
                 }
                 #else
                 if let session=sessionContainer.session {
-                    SessionRootView(session:session)
+                    SessionRootView(session:session).questPlanTokenRegistration(session)
                 }
                 #endif
             }
+            .modifier(ColdStartDeferredLaunch())
             .cyPresentationBackdropHost()
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .tint(CYColor.brand)
             .islandRoot()
             #if DEBUG
-            .modifier(FixtureThemeDomainModifier(isFixture: sessionContainer.session == nil))
+            .modifier(FixtureThemeDomainModifier(isFixture: sessionContainer.session == nil && !sessionContainer.isDesignFixture))
             #endif
         }
     }
@@ -190,6 +198,8 @@ final class AppSessionContainer: ObservableObject {
     #if DEBUG
     let integratedAcceptance: IntegratedNativeAcceptanceFixture?
     let couponRuntime: CouponRuntimeFixture?
+    /// `--design-fixture <id>` mounts a fixture screen with its own readers; the root keeps its theme rule as before.
+    let isDesignFixture: Bool
     #endif
 
     init(composition: AppCompositionRoot? = nil, arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -198,9 +208,18 @@ final class AppSessionContainer: ObservableObject {
         if AppStoreScreenshotHarness.mountedFixtureID(arguments: arguments) != nil {
             integratedAcceptance = nil
             couponRuntime = nil
+            isDesignFixture = false
             session = nil
             return
         }
+        // mp-home r3 (16:53 sweep, d2-home dimmed under the launch screen): a design fixture never shows the session
+        // root, so building the production session (account restore, network clients) only delayed the first frame.
+        let designIndex = arguments.firstIndex(of: "--design-fixture")
+        let designFixture = composition == nil && designIndex.map { arguments.indices.contains($0 + 1) && !arguments[$0 + 1].hasPrefix("--") } == true
+        isDesignFixture = designFixture
+        // Coordinator 18:30: the session is still built for design fixtures. Fixtures such as d4-badges, d4-stamps and
+        // e4-tickets read `@EnvironmentObject AppSession`; skipping it trapped them at launch ("No ObservableObject of
+        // type AppSession"). The slow first frame in the 16:53/17:3x sweeps was machine load, not the session.
         let fixture = composition == nil ? IntegratedNativeAcceptanceFixture.selected(arguments: arguments) : nil
         integratedAcceptance = fixture
         let coupon = composition == nil ? CouponRuntimeFixture.selected(arguments) : nil
@@ -273,11 +292,16 @@ struct SessionRootView: View {
     @Environment(\.scenePhase) private var personalShareScenePhase
     @ObservedObject var session: AppSession
     @StateObject private var merchantRootCoordinator = MerchantRootModeCoordinator()
-    @State private var browsingAsGuest=false
+    /// G2-launch: a returning guest opens on the tabs (MP: no sign-in on open); first run shows the welcome.
+    @State private var browsingAsGuest=WelcomeGuestLaunch.startsAsGuest()
     @State private var selectedTab=RootTab.home
     /// W3-6: one-shot presentation requests from a chein:// link; the owning screen clears them when it consumes them.
     @State private var deepLinkTicketPass=false
+    /// mp-nav r3: the wallet ticket a chein://ticket/<id> link (event-countdown widget) names; the pass sheet leads with it.
+    @State private var deepLinkTicketID: Int?
     @State private var deepLinkClubID: Int?
+    /// mp-nav r3: `talent/list?tab=feed|club` from a link / notification preselects the 发现 top tab.
+    @State private var deepLinkClubTopTab: ClubTabPresentation.TopTab?
     @State private var showsAreaPicker=false
     @State private var presentation = RootPresentationCoordinator()
     @State private var reachability = NetworkReachability()
@@ -290,6 +314,11 @@ struct SessionRootView: View {
     /// L1 P-004: sign-in opens as one sheet over the current tab; the optional action resumes after it.
     @State private var showsRootSignIn = false
     @State private var resumeAfterSignIn: (@MainActor () -> Void)?
+    /// Location monitor and a parked control route wait until the first frame has had a turn.
+    @State private var pastFirstFrame = false
+    /// Roam, publish, club, and mine stay out of the first tab body.
+    @State private var nonHomeTabsArmed = false
+    @State private var nonHomeTabsReady = false
     #if DEBUG
     @State private var showsScannerFixture = false
     #endif
@@ -297,11 +326,28 @@ struct SessionRootView: View {
     @ViewBuilder private var homeTab: some View {
                     SessionHomeFeedView(onSignIn:{ requestSignIn() },onStartRoam:{ selectedTab = .roam })
                         .environment(\.cyTabBarVisibility, homeTabBarVisibility)
+                        .modifier(activeSessionBar)
+                        .onAppear {
+                            guard !nonHomeTabsArmed else { return }
+                            nonHomeTabsArmed = true
+                            DispatchQueue.main.async { nonHomeTabsReady = true }
+                        }
+    }
+
+    /// The home tab is built with the first tab body. The other four wait until that body has appeared,
+    /// or until the player selects one of them.
+    @ViewBuilder private func deferredTab<Content: View>(_ tab: RootTab, @ViewBuilder content: () -> Content) -> some View {
+        if selectedTab == tab || nonHomeTabsReady {
+            content()
+        } else {
+            Color.clear.accessibilityHidden(true)
+        }
     }
 
     /// 漫游 tab root. Native r2 (`NativeR2Flags.mapHome`, default on): the Apple-Maps-style map home, with the
     /// City board as a map mode. Flag off: the City Monopoly map (owner Q9, P 210:8322); hold to start opens the live roam.
     @ViewBuilder private var roamTab: some View {
+        deferredTab(.roam) {
         if NativeR2Flags.mapHome {
                     RoamMapHomeView(dependencies: roamMapHomeDependencies)
                         .environment(\.roamPOIActions, session.makeRoamPOIActions())
@@ -311,15 +357,18 @@ struct SessionRootView: View {
                         .environment(\.inGameChannelHost, session.inGameChannelHost)
                         .themeDomain(.player)
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
+                        .modifier(activeSessionBar)
         } else {
-                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost)) },
+                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
                                         passportDestination: { AnyView(roamBrowser) }, onChooseArea: { showsAreaPicker = true })
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
+                        .modifier(activeSessionBar)
+        }
         }
     }
 
     private var roamLiveDestination: AnyView {
-        AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost))
+        AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session)))
     }
 
     private func roamEventDestination(_ target: RoamEventDestination) -> AnyView {
@@ -364,12 +413,15 @@ struct SessionRootView: View {
             nearbyTeamDestination: { AnyView(SessionRoamNearbyTeamsView(focusTeamID: $0, onSignIn: signIn)) },
             searchReader: session.searchMapReader,
             onChooseArea: { showsAreaPicker = true },
-            onOpenAccount: openAccount)
+            locateArea: { try await session.locateRoamArea() },
+            onOpenAccount: openAccount,
+            signInToStart: session.account == nil ? { resume in requestSignIn(then: resume) } : nil,
+            experienceReader: session.roamExperienceReader)
     }
 
     /// The shipped roam page (走起, 漫游护照, tools). Owner Q9: the 漫游 root is the map; this page opens from it.
     @ViewBuilder private var roamBrowser: some View {
-                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost)) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
+                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
                         switch target {
                         case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
                         case .topic(let id): return AnyView(SessionTopicDetailView(id: id, session: session))
@@ -393,23 +445,32 @@ struct SessionRootView: View {
     }
 
     @ViewBuilder private var publishTab: some View {
+        deferredTab(.publish) {
                     NavigationStack { PublishTabRootView() }
                         .id(session.sessionRevision)
                         .environment(\.cyTabBarVisibility, publishTabBarVisibility)
+                        .modifier(activeSessionBar)
+        }
     }
 
     @ViewBuilder private var clubTab: some View {
-                    NavigationStack { ClubHomeView(reader:session,onSignIn:{ requestSignIn() },actionCoordinator:session.clubActionCoordinator,management:session.clubManagementContext, community:session.clubCommunityContext, publicRoster:session.clubPublicRosterReader, topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }, requestedClubID: $deepLinkClubID, authorSquare: session.squareReader).modifier(SessionMessagingToolbarEntry(session: session)) }
+        deferredTab(.club) {
+                    NavigationStack { ClubHomeView(reader:session,onSignIn:{ requestSignIn() },actionCoordinator:session.clubActionCoordinator,management:session.clubManagementContext, community:session.clubCommunityContext, publicRoster:session.clubPublicRosterReader, topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }, requestedClubID: $deepLinkClubID, authorSquare: session.squareReader, requestedTopTab: $deepLinkClubTopTab).modifier(SessionMessagingToolbarEntry(session: session)) }
                         .id(session.sessionRevision)
                         .environment(\.cyTabBarVisibility, clubTabBarVisibility)
+                        .modifier(activeSessionBar)
+        }
     }
 
     @ViewBuilder private var mineTab: some View {
+        deferredTab(.mine) {
                     Group {
-                        if let account=session.account { PassportView(account:account,privateHomeCoordinator:session.privateHomeCoordinator,nativeHomeReturnSelection:session.nativeHomeReturnSelection,onOpenGuideDestination:{ destination in selectedTab = destination == .roam ? .roam : .home },presentsTicketPass:$deepLinkTicketPass).id(session.sessionRevision) }
+                        if let account=session.account { PassportView(account:account,privateHomeCoordinator:session.privateHomeCoordinator,nativeHomeReturnSelection:session.nativeHomeReturnSelection,onOpenGuideDestination:{ destination in selectedTab = destination == .roam ? .roam : .home },ticketPassFocusID:deepLinkTicketID,presentsTicketPass:$deepLinkTicketPass).id(session.sessionRevision) }
                         else { WelcomeView() }
                     }
                         .environment(\.cyTabBarVisibility, mineTabBarVisibility)
+                        .modifier(activeSessionBar)
+        }
     }
 
     /// L1 P-004: present sign-in in place (no tab switch). Already signed in: run the action now.
@@ -435,6 +496,17 @@ struct SessionRootView: View {
             AccessibilityNotification.Announcement(appLocalized("nativeR2.shell.signedIn", locale: Locale.current)).post()
         }
         resume?()
+    }
+
+    /// P21: the running roam / city run / game as a mini bar above the tab bar on every tab; it expands into the HUD.
+    private var activeSessionBar: ActiveSessionMiniBarHost {
+        ActiveSessionMiniBarHost(isTabBarHidden: isTabBarHidden, roamHUD: { roamLiveDestination }, playScreen: activeSessionPlayScreen)
+    }
+
+    /// Plan audit H-02b: the running game's own screen, the same `SessionPlayRuntimeView` the topic / activity entries push.
+    private func activeSessionPlayScreen(_ key: String) -> AnyView? {
+        guard let scope = QuestLiveActivityCenter.shared.playScope(forKey: key) else { return nil }
+        return AnyView(SessionPlayRuntimeView(session: session, destination: .journey(scope)))
     }
 
     /// Native r2: the system tab bar (`TabView` + `Tab`, SF Symbols, system tint). No custom bar, pill or haptic.
@@ -465,14 +537,26 @@ struct SessionRootView: View {
                 .cySheet(isPresented: $showsRootSignIn, onDismiss: { finishRootSignIn() }) {
                     LoginView(intent: .player).environmentObject(session)
                 }
-                .sensoryFeedback(.success, trigger: session.account?.id) { old, new in old == nil && new != nil }
+                .sensoryFeedback(.success, trigger: session.account?.id, condition: CYHapticTransition.becameSet)
                 .environment(\.growthSessionProfile, session.account.map { GrowthSessionProfile(name: $0.nickname, avatar: $0.avatar) })
+                // G1-collect: badge / stamp / object entries open the MP 收集册 (album-head) on their segment.
+                .environment(\.collectionAlbumHost, { segment, badgeCode in
+                    AnyView(SessionCollectionAlbumView(initial: segment, focusBadgeCode: badgeCode).environmentObject(session))
+                })
+                .environment(\.publisherIdentityRegistrationSource, session.publishingSession.map { account in
+                    PublisherIdentityRegistrationSource(account: account, make: { session.makePublisherIdentityRegistrationService() })
+                })
+                .environment(\.topicPlaySetupSource, session.currentRuntimeDependencyContext.map { runtime in
+                    TopicPlaySetupSource(ownerKey: String(runtime.session.accountID), make: { CreatorEditorProduction.topicEditor(session: session) })
+                })
                 .sessionOfflineBanner(reachability: reachability, session: session)
                 .cyScreenStyle()
                 .cyTabBarAccessibilityIdentifiers(["rootTabBar.tab.player.0", "rootTabBar.tab.player.1", "rootTabBar.tab.player.2", "rootTabBar.tab.player.3", "rootTabBar.tab.player.4"])
                 .environment(\.cyTabBarHidden, isTabBarHidden)
                 .onPreferenceChange(CYTabBarHiddenPreferenceKey.self) { isTabBarHidden = $0 }
                 .environment(\.imRecipientPreviewLeases, session.imRecipientPreviewLeaseSource)
+                .environment(\.squareDeletion, SquarePlayerDeletionHost.coordinator(session))
+                .modifier(AIExperienceRootEnvironment(session: session))
                 .onChange(of: selectedTab) { _, tab in if !tab.isPlayerTab { selectedTab = .home } }
                 .roleTheme(.player)
     }
@@ -497,6 +581,7 @@ struct SessionRootView: View {
                     .sessionOfflineBanner(reachability: reachability, session: session)
             }
         }
+        .linkedMiniProgramAccountNote(session: session)
         .onAppear { reachability.start() }
         return chain6(chain5(chain4(chain3(chain2(chain1(chain0(base)))))))
     }
@@ -505,13 +590,39 @@ struct SessionRootView: View {
         guard let link = presentation.takeLink(tabsVisible: session.account != nil || browsingAsGuest, signedIn: session.account != nil) else { return }
         selectedTab = link.rootTab
         switch link {
-        case .ticket: deepLinkTicketPass = true // pass sheet only; the ticket wallet reader keeps its own gating
+        case .ticket(let id):
+            // Pass sheet only, led by the linked ticket; the ticket wallet reader keeps its own gating.
+            deepLinkTicketID = id; deepLinkTicketPass = true
         case .clubJoin(let id): deepLinkClubID = id // club detail only; joining still needs the detail's confirmation
         case .roamGo: break
         case .referral, .gift, .seat:
             // Intake only. The landing does not claim a seat, claim a gift, pay, or start a run.
             if let intake = link.journeyIntake { presentation.noteJourney(intake); session.openJourneyLanding(intake) }
         }
+    }
+
+    /// mp-nav r3: page links, universal links and notification taps with a native player screen push on the 首页 stack
+    /// (MP launches them as the first page with a home button). They wait, like chein:// links, for consent and any
+    /// open tab-level sheet; other intents keep the entry sheet.
+    private func landsOnHome(_ entry: NativeEntryPresentation?) -> Bool {
+        guard let entry else { return false }
+        return HomeLanding(intent: entry.intent) != nil
+    }
+
+    private func landNativeEntryOnHome() {
+        guard presentation.allowsSecondaryRootSheet, !presentation.hasBlockingSheet,
+              let entry = session.nativeEntry, let landing = HomeLanding(intent: entry.intent) else { return }
+        session.dismissNativeEntry()
+        if session.account == nil { browsingAsGuest = true }
+        if case .tab(let tab) = landing.target {
+            if tab == .club, case .miniProgramPage(let link) = entry.intent, let raw = link.query["tab"] {
+                deepLinkClubTopTab = ClubTabPresentation.TopTab(rawValue: raw)
+            }
+            selectedTab = tab
+            return
+        }
+        selectedTab = .home
+        presentation.homeLanding = landing
     }
 
     private func chain0<V: View>(_ v: V) -> some View {
@@ -526,11 +637,13 @@ struct SessionRootView: View {
             // link (last wins, five minutes) until the tabs, sign-in and any open Passport sheet allow it.
             if let link = session.consumeDeepLink() { presentation.enqueue(link); replayDeepLink() }
         }
-        .onChange(of: presentation.hasBlockingSheet) { _, _ in replayDeepLink() }
-        .onChange(of: presentation.consentActive) { _, _ in replayDeepLink() }
+        .onChange(of: presentation.hasBlockingSheet) { _, _ in replayDeepLink(); landNativeEntryOnHome() }
+        .onChange(of: presentation.consentActive) { _, _ in replayDeepLink(); landNativeEntryOnHome() }
+        .onChange(of: session.nativeEntry?.id) { _, _ in landNativeEntryOnHome() }
         .onChange(of: browsingAsGuest) { _, _ in replayDeepLink() }
-        .onChange(of: session.account?.id) { _, accountID in
+        .onChange(of: session.account?.id) { previous, accountID in
             replayDeepLink()
+            QuestWidgetBoardPublisher.accountChanged(from: previous, to: accountID)
             merchantRootCoordinator.handleSessionChange(accountID: accountID, isSignedIn: session.isSignedIn, isConfigured: session.isConfigured, revision: session.sessionRevision)
         }
         .onChange(of: session.sessionRevision) { _, revision in
@@ -559,6 +672,9 @@ struct SessionRootView: View {
         }
         .modifier(ExternalGameCatalogLaunch())
         .environmentObject(session)
+        // K40: 用这个模板 opens pages/publish/fabu?id= from home search, the create sheet and square 看看模板,
+        // the same destination the 发布 tab already injects. Merchant scope stays behind PlayerLaunch.
+        .environment(\.topicEditorDestination, PublishTabRootView.topicEditorDestination(session: session))
         .environment(\.passOrderWriteSession, session)
         .environment(\.profileIMStartWire, ProfileIMStartWire(
             baseURL: { session.currentRuntimeDependencyContext?.baseURL },
@@ -583,8 +699,11 @@ struct SessionRootView: View {
         .modifier(NativeOriginalUnreadBadgeLifecycle(session: session))
         .environment(\.cityMerchantOperationsFactory, { session.makeCityMerchantOperationsController() })
         .environment(\.merchantLedgerInboxDestination, { AnyView(SessionMerchantLedgerInboxView(session: session, source: $0)) })
-        .environment(\.orderTeamCreate, { activityID, registrationID in
-            AnyView(SessionTeamCreateView(activityID: activityID, registrationID: registrationID))
+        .environment(\.orderTeamCreate, { activityID, registrationID, started in
+            AnyView(SessionTeamCreateView(activityID: activityID, registrationID: registrationID, sessionStarted: started))
+        })
+        .environment(\.orderActivityDestination, { activityID in
+            AnyView(ActivityDetailView(id: activityID, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
         })
     }
 
@@ -597,9 +716,20 @@ struct SessionRootView: View {
                   templateAssistFactory: { session.merchantTemplateAssistFlow(coordinator: $0) })
         })
         .environment(\.merchantCustomerContactFactory, { session.merchantCustomerContactFlow($0, sourceIsCurrent: $1) })
-        .environment(\.personalLocationShareHost, session.personalLocationShareHost)
+        .environment(\.personalLocationShareHost, pastFirstFrame ? session.personalLocationShareHost : nil)
+        .task {
+            await ColdStartAfterFirstFrame.waitUntilOpen()
+            pastFirstFrame = true
+        }
+        .onChange(of: pastFirstFrame) { _, ready in
+            guard ready else { return }
+            session.personalLocationShareHost.sceneChanged(personalShareScenePhase)
+            if personalShareScenePhase == .active { QuestWidgetBoardPublisher.openParkedControlRoute() }
+        }
         .onChange(of: personalShareScenePhase, initial: true) { _, phase in
+            guard pastFirstFrame else { return }
             session.personalLocationShareHost.sceneChanged(phase)
+            if phase == .active { QuestWidgetBoardPublisher.openParkedControlRoute() }
         }
         .environment(\.nativeAttributeAuthorProjectFactory, session.nativeAttributeAuthorProjectFactory)
         .environment(\.projectCategoryReader, session)
@@ -623,6 +753,7 @@ struct SessionRootView: View {
         // r8 A2-03b: 发消息 opens the chat in place from every SocialPublicProfileView host (square, club, activity…).
         .environment(\.socialConversationDestination, session.socialConversationDestination)
         .environment(\.analyticsEventClient, session.analyticsEventClient)
+        .environment(\.roamSquareShare, session.roamSquareShare)
         .environment(\.verificationCodeFactory, { session.makeVerificationCodeCoordinator(target: $0) })
         .environment(\.cityNodeReceiptFactory, { session.makeCityNodeReceiptReader() })
         .environment(\.withdrawalSupportReader, session.withdrawalSupportReader)
@@ -669,6 +800,11 @@ struct SessionRootView: View {
         .environment(\.couponCodeFactory, { session.makeCouponCodeCoordinator(historyID: $0) })
         .environment(\.registrationPaymentReadiness, readiness)
         .environment(\.registrationPayExecutor, payExecutor)
+        .environment(\.registrationAppPay, RegistrationAppPayBridge.context(session))
+        // fix-1128-alipay (P0-4): Alipay app pay for CNY registrations. Nil with money payments closed.
+        .environment(\.registrationAlipayPay, RegistrationAlipayBridge.context(session))
+        // US launch r1 (app-pay): Stripe / Apple Pay for USD orders. Nil outside the US market or with payments closed.
+        .environment(\.stripePayContext, StripePayBridge.context(session))
     }
 
     private func chain3_2<V: View>(_ v: V) -> some View {
@@ -705,6 +841,8 @@ struct SessionRootView: View {
     private func chain3_6<V: View>(_ v: V) -> some View {
         v
         .environment(\.merchantCoopCenterDestination, { session.merchantCoopCenterDestination(initialTab: $0, focusTopicID: $1) })
+        // mp-nav r3 (B lane): square/detail 试玩 = MP navigateTo pages/play/index?topicId= (index.js:186-193).
+        .environment(\.squarePlayDestination, { (topicID: Int) -> AnyView in AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID)))) })
     }
 
     private func chain3_7<V: View>(_ v: V) -> some View {
@@ -757,6 +895,19 @@ struct SessionRootView: View {
             return try await MerchantDeskManualCodeClient(configuration: configuration, transport: session.runtimeHTTPTransport, gate: .live)
                 .resolve(code: code, token: token)
         })
+        .environment(\.merchantOwnedClubHandover, MerchantOwnedClubHandoverAction(
+            read: { try await session.memberHomeReader.ownedClubs() },
+            destination: { clubID in
+                AnyView(MPReviewedPageScreen(page: "pages/club/governance/index", query: ["clubId": String(clubID)])
+                    .environmentObject(session))
+            }))
+        .environment(\.merchantDeskTodayArrivals, MerchantDeskTodayArrivalsAction {
+            guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else {
+                throw MerchantBusinessFailure.disabled
+            }
+            return try await MerchantDeskTodayArrivalsClient(configuration: configuration, transport: session.runtimeHTTPTransport)
+                .read(token: token)
+        })
         .environment(\.complianceSignupDestination, { AnyView(SessionComplianceSignupView(session: session)) })
         .environment(\.merchantCouponManagementDestination, { AnyView(SessionCouponManagementView()) })
         .environment(\.merchantOpsWp03Bridge, MerchantOpsWp03Bridge(
@@ -765,7 +916,13 @@ struct SessionRootView: View {
             host: session.regionalConfiguration?.apiConfiguration?.baseURL.host,
             accountID: session.account?.id ?? 0,
             transport: session.runtimeHTTPTransport))
-        .environment(\.registrationMySignupsDestination, { AnyView(SessionPlayerJourneyView(destination: .participations)) })
+        .environment(\.registrationMySignupsDestination, {
+            // goMySignups: navigateTo /pages/member/index/index (the 我的 page), not the participation list.
+            guard let account = session.account else {
+                return AnyView(MemberMissingLinkState(identifier: "registration.baoming.signups"))
+            }
+            return AnyView(AccountView(account: account).environmentObject(session))
+        })
         .environment(\.objectCardMedia, session.makeObjectCardImageLoader())
         .task { await session.bootstrap() }
         .onAppear { session.setPrivateHomePresentationActive(true) }
@@ -782,7 +939,7 @@ struct SessionRootView: View {
         .modifier(DebugOpenURLLaunchArgument(session: session))
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { session.receiveUniversalLink($0) }
         // One presentation at a time: the consent gate goes first, native entry and the area picker queue behind it.
-        .cySheet(item: Binding(get: { presentation.allowsSecondaryRootSheet ? session.nativeEntry : nil }, set: { if $0 == nil, presentation.allowsSecondaryRootSheet { session.dismissNativeEntry() } })) { entry in
+        .cySheet(item: Binding(get: { presentation.allowsSecondaryRootSheet && !landsOnHome(session.nativeEntry) ? session.nativeEntry : nil }, set: { if $0 == nil, presentation.allowsSecondaryRootSheet { session.dismissNativeEntry() } })) { entry in
             NativeEntryLandingView(entry: entry, session: session, goHome: { browsingAsGuest = true; selectedTab = .home })
                 .cyPlayerSheetGlass()
         }
@@ -817,8 +974,13 @@ struct SessionRootView: View {
 
 
     /// iOS 17 fallback label: the same title key and SF Symbol as the iOS 18 `Tab`.
-    private func rootTabLabel(_ tab: RootTab) -> some View {
-        Label(LocalizedStringKey(tab.playerTitleKey), systemImage: tab.nativeSystemImage)
+    @ViewBuilder private func rootTabLabel(_ tab: RootTab) -> some View {
+        if NativeR2Flags.motion2TabBounce {
+            // Motion r2 R5 (sub-flag, default off until a simulator check): the symbol bounces when selected.
+            MotionR2TabLabel(titleKey: tab.playerTitleKey, systemImage: tab.nativeSystemImage, selected: selectedTab == tab)
+        } else {
+            Label(LocalizedStringKey(tab.playerTitleKey), systemImage: tab.nativeSystemImage)
+        }
     }
 }
 

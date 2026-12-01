@@ -68,7 +68,7 @@ public struct NearbyTeamsMapSheetView: View {
             List {
                 Section("附近共有 \(teams.count) 支队伍") {
                     if teams.isEmpty {
-                        ContentUnavailableView("nearby.empty", systemImage: "person.3")
+                        ContentUnavailableView("nearby.empty", systemImage: "person.3").listRowBackground(Color.clear)
                     } else {
                         ForEach(teams) { team in
                             Button {
@@ -88,8 +88,9 @@ public struct NearbyTeamsMapSheetView: View {
                                             .foregroundStyle(CYColor.textSecondary)
                                     }
                                     Spacer()
-                                    Text("\(team.memberCount)/\(team.capacity)")
+                                    Text(verbatim: "\(team.memberCount)/\(team.capacity)")
                                         .cyText(.numericBody, monospacedDigit: true)
+                                        .accessibilityLabel(Text("a11y.value.ofTotal \(team.memberCount) \(team.capacity)"))
                                         .foregroundStyle(CYColor.brand)
                                 }
                             }
@@ -115,6 +116,7 @@ public struct RoamMergedHistoryListView: View {
     public var onRetryServer: () -> Void
     public var onLoadMore: () -> Void
     public var onSelectRow: (MergedRoamHistoryRow) -> Void
+    @Environment(\.locale) private var locale
 
     public init(
         rows: [MergedRoamHistoryRow],
@@ -149,7 +151,7 @@ public struct RoamMergedHistoryListView: View {
             }
 
             if rows.isEmpty {
-                ContentUnavailableView("roamHistory.empty", systemImage: "figure.walk")
+                ContentUnavailableView("roamHistory.empty", systemImage: "figure.walk").listRowBackground(Color.clear)
             } else {
                 ForEach(rows) { row in
                     Button {
@@ -163,27 +165,15 @@ public struct RoamMergedHistoryListView: View {
                                     .foregroundStyle(CYColor.textSecondary)
                             }
                             Spacer()
-                            Text(String(format: "%.1f km", row.distanceKM))
+                            Text(verbatim: LocaleDisplay.walkedKilometers(row.distanceKM, locale: locale))
                                 .cyText(.numericBody, monospacedDigit: true)
                         }
                     }
                 }
 
                 if hasMore {
-                    Button {
-                        onLoadMore()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isLoadingMore {
-                                ProgressView()
-                            } else {
-                                Text("common.loadMore").cyText(.label)
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(isLoadingMore)
+                    // ADA 11-28 §3: the shared paging row (loads when it scrolls in, MP onReachBottom).
+                    CYLoadMoreRow(isLoading: isLoadingMore, action: onLoadMore)
                 }
             }
         }

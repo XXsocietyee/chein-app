@@ -121,12 +121,12 @@
   },
   {
     "key": "ticketWallet.partial.route",
-    "en": "Route tickets could not be loaded",
+    "en": "Route tickets couldn't be loaded",
     "zh-Hans": "路线票加载失败"
   },
   {
     "key": "ticketWallet.partial.activity",
-    "en": "Activity tickets could not be loaded",
+    "en": "Activity tickets couldn't be loaded",
     "zh-Hans": "活动票加载失败"
   },
   {
@@ -156,7 +156,7 @@
   },
   {
     "key": "ticketWallet.issue.failure",
-    "en": "Tickets could not be loaded",
+    "en": "Tickets couldn't be loaded",
     "zh-Hans": "票券加载失败"
   },
   {
@@ -201,7 +201,7 @@
   },
   {
     "key": "ticketWallet.action.cancelled",
-    "en": "This ticket has been cancelled",
+    "en": "This ticket has been canceled",
     "zh-Hans": "该票已取消"
   },
   {
@@ -226,7 +226,7 @@
   },
   {
     "key": "ticketWallet.redemption.cancelled",
-    "en": "This ticket has been cancelled",
+    "en": "This ticket has been canceled",
     "zh-Hans": "该票已取消"
   },
   {
@@ -241,7 +241,7 @@
   },
   {
     "key": "ticketWallet.redemption.unknown",
-    "en": "Redemption availability could not be confirmed",
+    "en": "Redemption availability couldn't be confirmed",
     "zh-Hans": "无法确认核销可用状态"
   },
   {

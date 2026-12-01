@@ -14,6 +14,16 @@ import SwiftUI
         case .sensor: return .motion
         default: return nil }
     }
+    /// MP p03 CTA (index.wxml:1403-1404): 扫码 for a scan; 拍照上传, then 重新拍摄 once a photo is chosen.
+    private func captureTitle(_ kind: PlayDeviceKind) -> LocalizedStringKey {
+        switch kind {
+        case .scan: return "motion2.capture.scan"
+        case .photo:
+            if case .photo(_, _)? = model.output { return "playx.device.retake" }
+            return "nativeR2.city.punch.photo"
+        default: return "playx.device.capture"
+        }
+    }
     var body: some View {
         let outputContext = model.outputInteractionContext, outputID = model.outputID
         Section("playx.device.title") {
@@ -21,10 +31,10 @@ import SwiftUI
                 Text(LocalizedStringKey("playx.device." + kind.rawValue)).cyText(.cardTitle)
                 if unsupportedPhotoSubtype { Text("playhost.photo.unsupported") }
                 if !model.supports(kind) { Text("playx.device.disabled") }
-                CYPillButton("playx.device.capture", style: .secondary) { Task { await model.capture(kind, photoFilter: photoFilter, interaction: interaction) } }
+                CYPillButton(captureTitle(kind), style: .secondary) { Task { await model.capture(kind, photoFilter: photoFilter, interaction: interaction) } }
                     .listRowBackground(Color.clear)
                     .disabled(model.busy || !model.supports(kind) || unsupportedPhotoSubtype).accessibilityIdentifier("playx.device.capture")
-                if model.busy { CYSkeleton().accessibilityLabel(Text("playx.loading")) }
+                if model.busy { CYSkeleton(label: "playx.loading") }
                 if let output = model.output {
                     switch output {
                     case .scan(let code):
@@ -86,7 +96,7 @@ import SwiftUI
                 Button(LocalizedStringKey(machine.phase == .running ? "playx.stopwatch.stop" : "playx.stopwatch.start")) {
                     if machine.phase == .running { machine.stop(now: ProcessInfo.processInfo.systemUptime) }
                     else { machine.begin(now: ProcessInfo.processInfo.systemUptime) }
-                }.buttonStyle(.questifyPrimary).accessibilityIdentifier("playx.stopwatch.toggle")
+                }.buttonStyle(.borderedProminent).accessibilityIdentifier("playx.stopwatch.toggle")
                 if let result = machine.result {
                     LabeledContent("playx.stopwatch.stars") { Text(verbatim: PlayTimedDisplayLocalization.count(result.stars, locale: locale)) }
                     LabeledContent("playx.stopwatch.diff") { Text(verbatim: PlayTimedDisplayLocalization.seconds(result.difference, locale: locale)) }

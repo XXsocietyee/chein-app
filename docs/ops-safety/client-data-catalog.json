@@ -77,6 +77,24 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/ClubCommunityViews.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Read ids of a club's pinned notices (公告 · 新人先看 unread dots), key cy_club_notice_read_<clubId>; post ids only, no content (MP utils/club-pinned-notice.js)",
+      "retention": "Last 50 post ids per club, on this device only",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/ClubPostDraftStore.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Unsent club post draft (text + already-uploaded image references), key club.post.draft.<accountId>.<clubId>; restored when the member opens the club composer again (MP post-compose draftIdentity(memberId, clubId))",
+      "retention": "One draft per member and club, on this device only; cleared when the post goes to review or the member chooses 不保存 / Delete draft",
+      "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
       "file": "App/ClubOrdinaryAdmissionComposition.swift",
       "kinds": [
         "file"
@@ -166,6 +184,15 @@
       "purpose": "Reads and writes the app language preference through @AppStorage(AppLanguage.storageKey)",
       "retention": "Device-local until changed or the app is deleted",
       "deletion": "Changing the language overwrites it; removed when the app is deleted"
+    },
+    {
+      "file": "App/UserMarketMemory.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "One-app market hints (owner 2026-11-27): preferences.userMarket.accountRegion (CN/US from /api/user/info when returned) and preferences.userMarket.signInDialCode (+86/+1 of the last phone sign-in). No phone number, token or account id (non-sensitive)",
+      "retention": "Device-local; replaced on the next sign-in or app deletion",
+      "deletion": "Each sign-in overwrites both hints (Apple sign-in clears them); removed when the app is deleted"
     },
     {
       "file": "App/MPFirstClubApprovals.swift",
@@ -364,6 +391,15 @@
       "purpose": "Roam history; device-only protected storage, no tokens",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "App/PlayExperienceView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "PLAY-6a: the MP 游玩工具 preferences (play.bgmOn, play.narrationOn, play_reduced_motion + legacy roam_reduced_motion), three Bools set by the player in the play tools sheet",
+      "retention": "Until app data is deleted or the app is reinstalled",
+      "deletion": "Deleted with app data; each toggle overwrites its own key"
     },
     {
       "file": "App/RoamLiveSessionView.swift",
@@ -897,6 +933,42 @@
       "purpose": "App Group shared defaults: next-stop snapshot (topic, stop name, distance) read by the Live Activity / widget extension",
       "retention": "until QuestNextStopSnapshot.lifetime passes or the play context is cleared",
       "deletion": "cleared on run end / play context clear; removed with the app"
+    },
+    {
+      "file": "App/RoamStampPhotoStrip.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Read-only: resolves a roam history stamp photo path (RoamHistoryRecord.photos) relative to Documents and reads that existing file to show it in the finish report; writes, copies or caches nothing",
+      "retention": "n/a (reads files owned by the roam history archive)",
+      "deletion": "n/a (no own data; the files follow the roam history they belong to)"
+    },
+    {
+      "file": "App/FreeExplorationViews.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "mp-journey r3: the free-exploration 游玩工具 sheet reads and writes the same MP preferences as the city run (play.bgmOn, play.narrationOn, play_reduced_motion + legacy roam_reduced_motion), three Bools set by the player",
+      "retention": "Until app data is deleted or the app is reinstalled",
+      "deletion": "Deleted with app data; each toggle overwrites its own key"
+    },
+    {
+      "file": "App/SessionHomeFeedView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "首页 manually chosen city label (key homeIndex.manualCity, a city name only, MP homeCity.saveLastCity); no location, never uploaded",
+      "retention": "Until the player picks another city or the app is deleted",
+      "deletion": "Removed with the app; overwritten by the next manual pick"
+    },
+    {
+      "file": "App/TemplateAuthoringView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Remembers whether the template editor's 高级设置 group is expanded (MP cy_temp_editor_advanced_open); one Bool, no user content",
+      "retention": "until app deletion or the author toggles it",
+      "deletion": "deleted with the app; toggling the group overwrites it"
     }
   ]
 }

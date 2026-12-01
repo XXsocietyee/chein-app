@@ -44,7 +44,7 @@ struct RoamDistanceLabel: View {
     let meters: Double
     var body: some View {
         LabeledContent("roam.distanceFromArea") {
-            Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated))
+            Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
                 .monospacedDigit()
         }
         .cyText(.meta).foregroundStyle(.secondary)
@@ -83,16 +83,27 @@ struct RoamStatusView: View {
     var retry: (() -> Void)? = nil
     /// Offered only for `.unauthorized`; hosts without a sign-in route leave it nil.
     var onSignIn: (() -> Void)? = nil
+    /// mp-states r3: the page's MP failure title (POI detail: 节点无法打开). Other issues keep their shared titles.
+    var failureTitle: LocalizedStringKey? = nil
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// k60-states F25: a host that passes no `onSignIn` still gets the root 登录 (sheet over the page, else the 我的 tab),
+    /// so a signed-out roam page is never a dead end. Nil only when neither exists (no dead button).
+    private var signInAction: (() -> Void)? { onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     private var canRetry: Bool { if case .failed = issue, retry != nil { return true } else { return false } }
+    private var title: LocalizedStringKey {
+        if case .failed = issue, let failureTitle { return failureTitle }
+        return issue.title
+    }
     var body: some View {
-        // Kit state: icon, one line, one quiet action. Same copy and identifier as before.
-        VStack(spacing: CYSpacing.sm) {
-            CYEmptyState(systemImage: "map", issue.title, actionTitle: canRetry ? "action.retry" : nil, action: retry)
-            Text(issue.message).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
-                .multilineTextAlignment(.center).padding(.horizontal, CYSpacing.xxl)
-            if case .unauthorized = issue, let onSignIn {
-                CYPillButton("auth.signIn", style: .primary, fullWidth: false, action: onSignIn)
-                    .accessibilityIdentifier("roam.signIn")
+        // mp-states r3: one ContentUnavailableView — title, the hint as its description, one action
+        // (`.borderedProminent` 登录 when signed out, `.bordered` 重试 on a failure). Same copy and identifier as before.
+        Group {
+            if case .unauthorized = issue, let signIn = signInAction {
+                CYEmptyState(systemImage: "map", title, detail: issue.message, actionTitle: "auth.signIn", actionIdentifier: "roam.signIn",
+                             actionStyle: .primary, action: signIn)
+            } else {
+                CYEmptyState(systemImage: "map", title, detail: issue.message, actionTitle: canRetry ? "action.retry" : nil, action: retry)
             }
         }
         .frame(maxWidth: .infinity)

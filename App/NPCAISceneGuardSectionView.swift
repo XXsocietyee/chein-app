@@ -131,7 +131,7 @@ public struct NPCAISceneGuardSectionView: View {
     private var headerRow: some View {
         HStack(spacing: 8) {
             Image(systemName: "shield.lefthalf.filled.badge.checkmark")
-                .accessibilityHidden(true).foregroundStyle(.teal)
+                .accessibilityHidden(true).foregroundStyle(CYColor.brand)
             Text(verbatim: "NPC AI Scene Guard & Memory Privacy")
                 .cyText(.cardTitle)
             Spacer()
@@ -233,13 +233,8 @@ public struct NPCAISceneGuardSectionView: View {
 
     private func statusPill(label: String, tint: Color) -> some View {
         Text(verbatim: label)
-            .cyText(.caption, weight: .semibold)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(tint.opacity(0.16))
-            )
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
             .foregroundStyle(tint)
     }
 

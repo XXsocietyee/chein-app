@@ -34,7 +34,10 @@ import FoundationNetworking
         for page in ["0", "-1", "01", "+1", "1.0", " 1", "999999999999999999999999999"] {
             XCTAssertNil(ProfileInviteHistoryReadRoute(request: try request(page: page), baseURL: base))
         }
-        XCTAssertNil(ProfileInviteHistoryReadRoute(request: try request(ProfileInviteHistoryReadRoute.rewards, page: "2", size: "200"), baseURL: base))
+        // MP subpackageA/components/scene-member-invite-history/index.js:177 readPointPages pages the ledger up to POINT_PAGE_CAP (8) pages
+        // (1fe2d4fe7), so reward pages 2...8 are readable and page 9 is not.
+        XCTAssertEqual(ProfileInviteHistoryReadRoute(request: try request(ProfileInviteHistoryReadRoute.rewards, page: "2", size: "200"), baseURL: base)?.page, 2)
+        XCTAssertNil(ProfileInviteHistoryReadRoute(request: try request(ProfileInviteHistoryReadRoute.rewards, page: "9", size: "200"), baseURL: base))
     }
     func testPageSizesCannotBorrowOtherHistoryShapes() throws {
         for size in ["20", "99", "101", "200"] { XCTAssertNil(ProfileInviteHistoryReadRoute(request: try request(size: size), baseURL: base)) }

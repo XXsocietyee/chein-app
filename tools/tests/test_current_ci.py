@@ -202,7 +202,7 @@ final class Real: XCTestCase {
         for section in (native,ui):
             self.assertIn('max-parallel: 20',section)
         for section in (native,build,ui):
-            self.assertIn('timeout-minutes: 45',section)
+            self.assertIn('timeout-minutes: 80',section)  # raised 2026-12-01: the parity-merged app no longer builds inside 45 min on hosted macOS
 
     def test_platform_compiles_start_after_bound_ui_build_without_waiting_for_ui_execution(self):
         import copy, os, tempfile, textwrap
@@ -523,3 +523,42 @@ class ExactBaseMigrationReviewControls(unittest.TestCase):
                 snapshot['sources'][0]['sha256']='e'*64
                 with self.assertRaisesRegex(ValueError,'source changed'):ci.refresh(root,self.DEV,self.DEV)
                 self.assertEqual(path.read_bytes(),saved)
+
+
+class CurrentCIOriginControls(unittest.TestCase):
+    def test_ci_origin_is_pinned_to_this_repository_and_known_events(self):
+        import subprocess, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            (root / 'a.txt').write_text('a\n')
+            subprocess.run(['git', '-C', str(root), 'add', 'a.txt'], check=True)
+            subprocess.run(['git', '-C', str(root), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'a'], check=True)
+            ok = {'CI': 'true', 'GITHUB_REPOSITORY': 'XXsocietyee/chein-app', 'GITHUB_EVENT_NAME': 'workflow_dispatch'}
+            self.assertEqual(ci.source_identity(root, ok)['run_id'], '1')
+            for change in ({'GITHUB_REPOSITORY': 'liboyang42-cpu/chengyin-ios'}, {'GITHUB_REPOSITORY': 'someone/fork'},
+                           {'GITHUB_REPOSITORY': ''}, {'GITHUB_EVENT_NAME': 'schedule'}):
+                with self.assertRaisesRegex(ValueError, 'Unexpected current CI origin'):
+                    ci.source_identity(root, dict(ok, **change))
+
+
+class SecretScanAllowlistControls(unittest.TestCase):
+    def test_g3_false_positive_exceptions_are_single_path_and_single_exact_line(self):
+        import re, tomllib
+        rule = next(row for row in tomllib.loads((ci.ROOT / '.gitleaks.toml').read_text())['rules']
+                    if row['id'] == 'generic-api-key')
+        entries = [row for row in rule['allowlists'] if row['description'].startswith('G3-ci: ')]
+        self.assertEqual(len(entries), 43)
+        for entry in entries:
+            with self.subTest(entry=entry['paths']):
+                self.assertEqual(set(entry), {'description', 'condition', 'regexTarget', 'paths', 'regexes'})
+                self.assertEqual((entry['condition'], entry['regexTarget']), ('AND', 'line'))
+                self.assertEqual((len(entry['paths']), len(entry['regexes'])), (1, 1))
+                path, pattern = entry['paths'][0], entry['regexes'][0]
+                self.assertTrue(path.startswith('^') and path.endswith('$') and '*' not in path and '+' not in path)
+                self.assertTrue(pattern.startswith('^\\n?[\\t ]*') and pattern.endswith('[\\t ]*$'))
+                body = pattern[len('^\\n?[\\t ]*'):-len('[\\t ]*$')]
+                self.assertNotRegex(body, r'(?<!\\)[.*+?\[\](){}|]', 'exception must be a literal line')
+                for line in ('A' * 64, 'let token = "' + 'Zx9' * 12 + '"', 'clientSecret = "sk_live_' + 'a1' * 12 + '"'):
+                    self.assertIsNone(re.fullmatch(pattern, line))

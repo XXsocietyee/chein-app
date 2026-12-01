@@ -149,9 +149,13 @@ public struct AccountCollectionPostPage: Equatable {
     /// `AccountCollectionFavoritesPageModel.resolvePosts` can tell a missing count from a literal 0.
     /// Nil for fixtures and for pages built without a body. Never persisted, never logged.
     public let rawPayload: Data?
-    public var hasMore: Bool { rows.count >= pageSize }
-    public init(rows: [SquarePost], pageNumber: Int, pageSize: Int, rawPayload: Data? = nil) {
+    /// The server's own continuation (`hasMore` with a `nextCursor`) for a cursor page from
+    /// `GET api/v1/community/me/bookmarks`. Nil for numbered legacy pages, which continue while a page is full.
+    public let serverHasMore: Bool?
+    public var hasMore: Bool { serverHasMore ?? (rows.count >= pageSize) }
+    public init(rows: [SquarePost], pageNumber: Int, pageSize: Int, rawPayload: Data? = nil, serverHasMore: Bool? = nil) {
         self.rows = rows; self.pageNumber = pageNumber; self.pageSize = pageSize; self.rawPayload = rawPayload
+        self.serverHasMore = serverHasMore
     }
 }
 public struct AccountCollectionPostPagination {
@@ -159,12 +163,19 @@ public struct AccountCollectionPostPagination {
     public private(set) var nextPage = 1
     public private(set) var hasMore = true
     private var pageSize: Int?
+    /// One collection is one generation: legacy rows, or v1 community bookmarks after the backend retired
+    /// `/api/creativesquare/list` (HTTP 410). The first page fixes it; a later page of the other generation is refused.
+    private var generation: SquareContentGeneration?
     public init() {}
     public mutating func accept(_ page: AccountCollectionPostPage) throws {
+        let pageGeneration = page.rows.first?.generation ?? generation ?? .legacySquare
         guard hasMore, page.pageNumber == nextPage, (1...100).contains(page.pageSize),
               pageSize == nil || pageSize == page.pageSize,
               page.rows.count <= page.pageSize,
-              page.rows.allSatisfy({ $0.id > 0 && $0.generation == .legacySquare }) else { throw APIError.malformedResponse }
+              pageGeneration == .legacySquare || pageGeneration == .communityV1,
+              generation == nil || generation == pageGeneration,
+              page.rows.allSatisfy({ $0.id > 0 && $0.generation == pageGeneration }) else { throw APIError.malformedResponse }
+        if !page.rows.isEmpty { generation = pageGeneration }
         var seen = Set(rows.map(\.id))
         rows += page.rows.filter { seen.insert($0.id).inserted }
         pageSize = page.pageSize
@@ -178,11 +189,14 @@ public enum AccountCollectionReadFailure: Error, Equatable {
     case rejected(code: Int, message: String?)
 }
 public enum AccountCollectionIssue: Equatable {
-    case login, notConfigured, unavailable, network, failure, server(String)
+    /// `forbidden`: HTTP or envelope 403 (G8 wallet-orders, MP scene-game-coupon-wallet `failureStatus === 403`).
+    case login, notConfigured, unavailable, network, failure, server(String), forbidden
     public init(_ error: Error) {
         switch error {
         case APIError.unauthorized: self = .login
         case APIError.notConfigured: self = .notConfigured
+        case APIError.httpStatus(403): self = .forbidden
+        case AccountCollectionReadFailure.rejected(403, _): self = .forbidden
         case AccountCollectionReadFailure.unavailable: self = .unavailable
         case AccountCollectionReadFailure.rejected(_, let message): self = message.map(Self.server) ?? .failure
         case is URLError: self = .network
@@ -195,13 +209,14 @@ public enum AccountCollectionIssue: Equatable {
         case .notConfigured: return "accountCollection.notConfigured"
         case .unavailable: return "accountCollection.unavailable"
         case .network: return "accountCollection.network"
-        case .failure, .server: return "accountCollection.failed"
+        case .failure, .server, .forbidden: return "accountCollection.failed"
         }
     }
 }
 
 /// Read-only projection of the favorites page (`pages/mylike/mylike`).
-/// Posts are `POST /api/creativesquare/list` with `favorite_only=1`.
+/// Posts are `POST /api/creativesquare/list` with `favorite_only=1`; when the backend answers 410 (retired)
+/// `AccountCollectionService` reads `GET api/v1/community/me/bookmarks` like MP `utils/community-post-api.js:229-249`.
 /// Topics are `POST /api/topic/like_list`. Both paths are already live.
 /// This type does not build a request, open a session, or change a route mark.
 ///

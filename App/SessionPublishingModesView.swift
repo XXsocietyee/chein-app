@@ -5,9 +5,6 @@ import SwiftUI
     @EnvironmentObject private var session: AppSession
     var makeAIDraft: (() -> any PublishingAIDraftServing)? = nil
     var appliesPushedChrome: Bool = true
-    /// 发布 tab root (P 210:8374): large root title and the 从模板开始 section.
-    var isTabRoot = false
-    var openTemplates: (() -> Void)? = nil
     @State private var seed: ProjectEditDraft?
     @State private var showEditor = false
     @State private var resource: PublishedResource?
@@ -18,28 +15,16 @@ import SwiftUI
     }
     /// 互动: template intro, naming, then the template editor.
     private func templateAuthoring() -> AnyView { sessionTemplateAuthoringEntry(session) }
-    /// 发布 tab root (P 210:8374) or the pushed publish menu; both get the same inputs and destinations.
+    /// The pushed publish menu (home, 我的, deep links).
     @ViewBuilder private var modes: some View {
-        if isTabRoot {
-            PublishRootContent(service: session.publishingService, account: session.publishingSession, makeAIDraft: makeAIDraft ?? session.g6PublishingAIDraftFactory,
+        PublishingModesView(service: session.publishingService, account: session.publishingSession, makeAIDraft: makeAIDraft ?? session.g6PublishingAIDraftFactory,
                             makeIdentityRegistration: { session.makePublisherIdentityRegistrationService() },
                             makeActivityTemplate: { activityTemplateCreator() }, makeActivityCover: { session.makeActivityCoverService() },
-                            placeSearch: PublishingMapKitAdapter(), draftStore: session.publishingDraftStore, openProfessional: { seed = $0; showEditor = true },
-                            openResource: { resource = $0 },
-                            makeProfessional: { professionalEditor($0) },
-                            makeTemplateAuthoring: { templateAuthoring() },
-                               makeProjects: { AnyView(SessionCreatorProjectsView(session: session)) },
-                               openTemplates: openTemplates)
-        } else {
-            PublishingModesView(service: session.publishingService, account: session.publishingSession, makeAIDraft: makeAIDraft ?? session.g6PublishingAIDraftFactory,
-                            makeIdentityRegistration: { session.makePublisherIdentityRegistrationService() },
-                            makeActivityTemplate: { activityTemplateCreator() }, makeActivityCover: { session.makeActivityCoverService() },
-                            placeSearch: PublishingMapKitAdapter(), draftStore: session.publishingDraftStore, openProfessional: { seed = $0; showEditor = true },
+                            placeSearch: PublishingMapKitAdapter.playerPublishing, draftStore: session.publishingDraftStore, openProfessional: { seed = $0; showEditor = true },
                             openResource: { resource = $0 },
                             makeProfessional: { professionalEditor($0) },
                             makeTemplateAuthoring: { templateAuthoring() },
                             makeProjects: { AnyView(SessionCreatorProjectsView(session: session)) })
-        }
     }
     var body: some View {
         modes
@@ -56,7 +41,8 @@ import SwiftUI
                     .toolbar {
                         PublisherLifecycleNavigationLink(session: session, resource: destination)
                         if let editor = session.activityEditingController(id: destination.value) {
-                            NavigationLink { ActivityEditingView(owner: editor, makeActivityCover: { session.makeActivityCoverService() }).id(session.publishingSession?.epoch) } label: {
+                            NavigationLink { ActivityEditingView(owner: editor, makeActivityCover: { session.makeActivityCoverService() }).id(session.publishingSession?.epoch)
+                                .background { ActivityEditSavedBroadcast(controller: editor, activityID: destination.value) } } label: {
                                 Text("entry", tableName: "ActivityEditing")
                             }.accessibilityIdentifier("activityEdit.entry")
                         }
@@ -105,6 +91,7 @@ private struct SessionPublishingRootChrome: ViewModifier {
         sessionRevision: session.sessionRevision, metadataReader: session,
         imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })
         .environment(\.templateCoverSource, .init(makeService: { session.makeActivityCoverService() }, session: { session.publishingSession }))
+        .environment(\.rewardCouponSource, .session(session))
         .id(session.templateAuthoringViewIdentity))
 }
 
@@ -122,7 +109,7 @@ private struct SessionPublishingRootChrome: ViewModifier {
                 CYEmptyState(systemImage: "exclamationmark.arrow.triangle.2.circlepath", "projectRemote.stale", messageIdentifier: "projectRemote.stale")
             }
         } else {
-            ActivityPublishingView(service: session.publishingService, account: session.publishingSession, placeSearch: PublishingMapKitAdapter(),
+            ActivityPublishingView(service: session.publishingService, account: session.publishingSession, placeSearch: PublishingMapKitAdapter.playerPublishing,
                                    draftStore: session.publishingDraftStore,
                                    makeIdentityRegistration: { session.makePublisherIdentityRegistrationService() },
                                    makeActivityTemplate: { sessionActivityTemplateCreator(session) },

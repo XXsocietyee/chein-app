@@ -29,7 +29,7 @@ import UIKit
                                     .frame(width: compact ? 180 : 112, height: 112).clipped()
                             }.buttonStyle(.plain)
                                 .accessibilityLabel(Text("media.destination.openImage"))
-                                .accessibilityValue(Text("\(index + 1) / \(min(sources.count, 100))"))
+                                .accessibilityValue(Text("carousel.position \(index + 1) \(min(sources.count, 100))"))
                                 .accessibilityIdentifier("media.gallery.open.\(index)")
                                 .accessibilityFocused($focusedImageIndex, equals: index)
                         }
@@ -97,7 +97,7 @@ import UIKit
         }
     }
     private var position: some View {
-        Text("\(index + 1) / \(snapshot.sources.count)").monospacedDigit()
+        Text("\(index + 1) / \(snapshot.sources.count)").accessibilityLabel(Text("carousel.position \(Int(index + 1)) \(Int(snapshot.sources.count))")).monospacedDigit()
             .accessibilityIdentifier("media.gallery.position")
     }
     private var previousButton: some View {

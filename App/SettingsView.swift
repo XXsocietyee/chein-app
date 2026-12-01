@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     var onOpenGuideDestination: ((SocialGuideDestination) -> Void)? = nil
+    /// mp-nav r3: true when the page is pushed onto a host stack (a pages/shezhi/shezhi link landing on 首页):
+    /// no second stack, no 完成 (system back), and the profile row pushes by view, since the host path is `[AppRoute]`.
+    var isPushed: Bool = false
     @EnvironmentObject private var session: AppSession
     @StateObject private var profileOwner = ProfileSettingsProfileOwner()
     @State private var favoritesOwner = ProfileSettingsFavoritesOwner()
@@ -16,18 +19,20 @@ struct SettingsView: View {
     @State private var contractNickname: String?
     /// Level is not on the contract. Kept from the signed-in account only after that read succeeds.
     @State private var contractLevel: Int?
+    /// mp-mine r3 (ADA e4-settings): user-info `avatar`, so the account row shows the same photo as the Me card.
+    @State private var contractAvatar: String?
 #if DEBUG
     /// Design fixtures only: stub signed-in identity and search text injected into the real page.
     struct DesignOverride { var nickname = "Mia Chen"; var level = 7; var query = "" }
     var designOverride: DesignOverride?
 #endif
 
-    private var accountInfo: (nickname: String, level: Int)? {
+    private var accountInfo: (nickname: String, level: Int, avatar: String?)? {
 #if DEBUG
-        if let designOverride { return (designOverride.nickname, designOverride.level) }
+        if let designOverride { return (designOverride.nickname, designOverride.level, nil) }
 #endif
         guard readyAccountProfile != nil, let nickname = contractNickname, !nickname.isEmpty else { return nil }
-        return (nickname, contractLevel ?? 0)
+        return (nickname, contractLevel ?? 0, contractAvatar)
     }
 
     private var readyAccountProfile: SettingsAccountProfile? {
@@ -53,12 +58,21 @@ struct SettingsView: View {
         Section {
             if showsAccountCard, let info = accountInfo {
                 if let route = profileOwner.route(.current(session)) {
-                    // MP shezhi.wxml:14: the merchant row (品牌中心) carries icon_lc_store; players keep the initial avatar.
-                    NavigationLink(value: route) { SettingsAccountCard(nickname: info.nickname, level: info.level, tappable: true,
-                                                                       brandMark: route.access.target == .brand) }
+                    // MP shezhi.wxml:14: the merchant row (品牌中心) carries icon_lc_store; players show their avatar (Me card photo / MP default).
+                    if !isPushed {
+                        NavigationLink(value: route) { SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true,
+                                                                           brandMark: route.access.target == .brand) }
+                            .accessibilityIdentifier("settingsNative.openProfile")
+                    } else {
+                        NavigationLink {
+                            ProfileSettingsProfileSessionDestination(session: session, route: route, owner: profileOwner)
+                        } label: {
+                            SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true, brandMark: route.access.target == .brand)
+                        }
                         .accessibilityIdentifier("settingsNative.openProfile")
+                    }
                 } else {
-                    SettingsAccountCard(nickname: info.nickname, level: info.level, tappable: false)
+                    SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: false)
                 }
             } else if showsSignedOut {
                 // B-SZ-04: the MP signed-out row starts sign-in.
@@ -77,9 +91,9 @@ struct SettingsView: View {
                     Button { Task { await refreshAccountProfile() } } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: SettingsAccountProfileClient.deniedCopy)
+                                Text("settings.home.denied")
                                     .foregroundStyle(.primary)
-                                Text(verbatim: SettingsAccountProfileClient.deniedRetry)
+                                Text("settings.home.deniedRetry")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         } icon: {
@@ -151,6 +165,7 @@ struct SettingsView: View {
             accountAccess = session.account == nil ? .signedOut : .failed
             contractNickname = nil
             contractLevel = nil
+            contractAvatar = nil
             return
         }
         do {
@@ -161,14 +176,17 @@ struct SettingsView: View {
                 accountAccess = .signedOut
                 contractNickname = nil
                 contractLevel = nil
+                contractAvatar = nil
             case .denied:
                 accountAccess = .denied
                 contractNickname = nil
                 contractLevel = nil
+                contractAvatar = nil
             case .failed:
                 accountAccess = .failed
                 contractNickname = nil
                 contractLevel = nil
+                contractAvatar = nil
             case .ready(let read):
                 let form = AccountPublishMPContract.settingsProfileForm(from: data)
                 let home = AccountPublishMPContract.homeAccount(from: data)
@@ -177,11 +195,13 @@ struct SettingsView: View {
                 let nickname = form?.nickname.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 contractNickname = nickname.isEmpty ? nil : nickname
                 contractLevel = session.account?.level
+                contractAvatar = home?.avatar
             }
         } catch {
             accountAccess = .failed
             contractNickname = nil
             contractLevel = nil
+            contractAvatar = nil
         }
     }
 
@@ -191,7 +211,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        SettingsPageStack(embedded: !isPushed) {
             Group {
             if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 SettingsSearchResults(query: query, session: session, language: language)
@@ -200,7 +220,7 @@ struct SettingsView: View {
                 // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
                 accountHeader
                 SettingsIdentityApplicationEntries(session: session, profile: readyAccountProfile).environment(\.settingsTileTint, SettingsTint.orange)
-                AccountRoleSections(gatesCreatorByCapability: true).environment(\.settingsTileTint, SettingsTint.orange)
+                // mp-mine r3 (ADA e4-settings): 城瘾玩法, 我的收藏, 邀请与收益 read as one iOS Settings group.
                 Section {
                     NavigationLink {
                         ProfileGuideHost(reader: session.makeProfileGuideReader(),
@@ -209,12 +229,57 @@ struct SettingsView: View {
                             .id(session.socialAccountReader.identity)
                     } label: { Label { Text("social.guide.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcCompass) } }
                         .accessibilityIdentifier("settings.playGuide")
+                        .environment(\.settingsTileTint, SettingsTint.teal)
+                    ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner).environment(\.settingsTileTint, SettingsTint.pink)
+                    // B-SZ-15-r7: MP shezhi 邀请与收益 (players only) right after 我的收藏; same promo binding as 我的.
+                    SettingsInvitePromoEntry().environment(\.settingsTileTint, SettingsTint.orange)
                 }
-                .environment(\.settingsTileTint, SettingsTint.teal)
-                ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner).environment(\.settingsTileTint, SettingsTint.pink)
-                // B-SZ-15-r7: MP shezhi 邀请与收益 (players only) right after 我的收藏; same promo binding as 我的.
-                SettingsInvitePromoEntry().environment(\.settingsTileTint, SettingsTint.orange)
-                SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
+                .environment(\.settingsGroupedRows, true)
+                // r11 B-SZ-10: MP pages/shezhi/shezhi.wxml:20-35 — 隐私与定位, AI 对话记录, 营销消息与优惠券, 帖文处置与申诉,
+                // 投诉建议, 我的申诉, 发票, 用户服务协议, 账号注销, 关于 (legal → 注销 → 关于 inside SettingsSupportSections).
+                // App-only rows (notifications, usage consent, region, language, safety, merchant tools) follow 关于; 退出 last (:42-47).
+                // mp-mine r3 (ADA e4-settings): one iOS Settings group for privacy and data, the MP sz-menu rows in MP order.
+                Section {
+                    SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
+                    // mp-mine r3: personal location sharing sits with 隐私与定位 (moved here from 我的).
+                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
+                        .environment(\.settingsTileTint, SettingsTint.green)
+                    NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                    AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
+                    SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
+                }
+                .environment(\.settingsGroupedRows, true)
+                // mp-mine r3 (ADA e4-settings): one group for feedback, appeals, reports and invoices.
+                Section {
+                    // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
+                    ProfileComplaintPreparationLink(session: session)
+                        .environment(\.settingsTileTint, SettingsTint.teal)
+                    MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                    // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows 我的申诉; moved here from 我的.
+                    NavigationLink { SquareReportProgressView(session: session) } label: {
+                        Label { Text("report.history.title", tableName: "MemberReportProgress") } icon: { Image(systemName: "flag") }
+                    }
+                    .accessibilityIdentifier("settings.reportMine")
+                    .environment(\.settingsTileTint, SettingsTint.red)
+                    SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                }
+                .environment(\.settingsGroupedRows, true)
+                SettingsSupportSections(market: session.operationalMarket, complianceCoordinator: session.accountComplianceCoordinator)
+                    .hidingNPCChatDataEntry() // B-SZ-03: 「AI 对话记录」 above is the one NPC chat data row.
+                    .hidingMarketingEntry() // r11 B-SZ-10: 营销消息与优惠券 sits after AI 对话记录 above.
+                    .followingMPShezhiOrder() // mp-settings r3: 用户服务协议 → 账号注销 → 关于, nothing between them.
+                // mp-mine r3: app-only rows moved from 我的 (no MP 我的 row): teams, then support tickets.
+                Section {
+                    NavigationLink { SessionTeamHomeView() } label: {
+                        Label("team.title", systemImage: "person.3")
+                    }
+                    .accessibilityIdentifier("settings.teams")
+                }
+                .environment(\.settingsTileTint, SettingsTint.blue)
+                SupportTicketReadEntry(session: session).environment(\.settingsTileTint, SettingsTint.teal)
+                // mp-settings r3: app-only creator rows (no MP shezhi row) follow the MP list instead of splitting
+                // 成为商家 from 城瘾玩法 (shezhi.wxml:19-20).
+                AccountRoleSections(gatesCreatorByCapability: true).environment(\.settingsTileTint, SettingsTint.orange)
                 Section {
                     NativeNotificationPermissionEntry()
                     NativeChannelNotificationSettingsEntry(session: session)
@@ -222,9 +287,10 @@ struct SettingsView: View {
                     Text("notification.global.title", tableName: "NativeChannelNotification")
                 }
                 .environment(\.settingsTileTint, SettingsTint.red)
-                UsageConsentReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                // Backend contract 20:40: no 同意记录 row. The MP shezhi list has none and /api/compliance/usage-records is not
+                // served; the agreement on record is read through /api/compliance/consents/latest (registration, deregistration and checkout checks).
                 Section {
-                    LabeledContent { Text(verbatim: SettingsHomePage.marketText(session.operationalMarket)).accessibilityIdentifier("region.market.value") } label: { Text("region.market") }
+                    LabeledContent { Text(verbatim: SettingsHomePage.marketText(RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket)).accessibilityIdentifier("region.market.value") } label: { Text("region.market") }
                 }
                 Section {
                     Picker("settings.language", selection: language) {
@@ -237,8 +303,7 @@ struct SettingsView: View {
                     Text("settings.languageNotice")
                 }
                 .environment(\.settingsTileTint, SettingsTint.blue)
-                MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                SettingsSupportSafetyEntry().environment(\.settingsTileTint, SettingsTint.teal)
                 // B-SZ-13 MP-first: MP shezhi.wxml has no 商家工具 row for players (only 成为商家, :19); merchants keep it.
                 if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" { Section { // Lane G
                     NavigationLink {
@@ -249,17 +314,12 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.beGapMerchant")
                 }
                 .environment(\.settingsTileTint, SettingsTint.teal) }
-                NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
-                // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
-                Section { ProfileComplaintPreparationLink(session: session) }
-                    .environment(\.settingsTileTint, SettingsTint.teal)
-                SettingsSupportSafetyEntry().environment(\.settingsTileTint, SettingsTint.teal)
-                SettingsSupportSections(market: session.operationalMarket, complianceCoordinator: session.accountComplianceCoordinator)
-                    .hidingNPCChatDataEntry() // B-SZ-03: 「AI 对话记录」 above is the one NPC chat data row.
                 SettingsSignOutEntry(session: session) { dismiss() }
             }
             .labelStyle(SettingsTileLabelStyle())
+            // mp-mine r3 (ADA e4-settings): MP shezhi is one continuous `sz-menu`; most native entries own a one-row
+            // Section, so the system compact spacing keeps them reading as one Settings list instead of separate cards.
+            .listSectionSpacing(.compact)
             }
             }
             .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
@@ -270,8 +330,10 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .cyHideTabBar()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("action.done") { dismiss() }
+                if !isPushed {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("action.done") { dismiss() }
+                    }
                 }
             }
         }
@@ -283,11 +345,23 @@ struct SettingsView: View {
 #endif
         }
         .onChange(of: session.account?.id) { _, _ in Task { await refreshAccountProfile() } }
-        .onDisappear { profileOwner.retire() }
+        .onDisappear {
+            // Pushed: onDisappear also fires when a row pushes on top; the owner leaves with the page when it is popped.
+            if !isPushed { profileOwner.retire() }
+        }
         .themeDomain(.player)
         .modifier(ProfileSettingsFavoritesLifecycle(session: session, owner: favoritesOwner))
         // Explicitly update sheets as well as the app root when preference changes.
         .modifier(AppLanguageEnvironment(stored: storedLanguage))
+    }
+}
+
+/// Settings in a sheet owns its stack; pushed onto a host stack it does not (no nested bar).
+private struct SettingsPageStack<Content: View>: View {
+    let embedded: Bool
+    @ViewBuilder var content: Content
+    var body: some View {
+        if embedded { NavigationStack { content } } else { content }
     }
 }
 
@@ -332,27 +406,58 @@ extension EnvironmentValues {
         set { self[SettingsTileTintKey.self] = newValue }
     }
 }
+private struct SettingsGroupedRowsKey: EnvironmentKey { static let defaultValue: Bool = false }
+extension EnvironmentValues {
+    /// True inside a shared Settings group: an entry draws only its rows and the group owns the Section.
+    var settingsGroupedRows: Bool {
+        get { self[SettingsGroupedRowsKey.self] }
+        set { self[SettingsGroupedRowsKey.self] = newValue }
+    }
+}
 
-/// Account header row, as the Apple Account row at the top of iOS Settings: round initial avatar, name, level.
+/// An entry's own Section, or only its rows when the Settings page already groups it with its neighbours
+/// (iOS Settings groups related rows; MP shezhi is one continuous `sz-menu`).
+struct SettingsEntrySection<Content: View>: View {
+    @Environment(\.settingsGroupedRows) private var grouped
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+    var body: some View {
+        if grouped {
+            content
+        } else {
+            Section { content }
+        }
+    }
+}
+
+/// Account header row, as the Apple Account row at the top of iOS Settings: round avatar, name, level.
 struct SettingsAccountCard: View {
     let nickname: String
     let level: Int
+    /// User-info `avatar` (https only). Nil or a failed load keeps the MP default avatar (`d_profile`), as the Me card.
+    var avatar: String? = nil
     let tappable: Bool
     /// Merchant view: MP `icon_lc_store` in place of the initial.
     var brandMark = false
     @Environment(\.locale) private var locale
+    /// a11y-dt r3: the initial is `.title`, so the 60 pt circle grows with it instead of clipping at AX sizes.
+    @ScaledMetric(relativeTo: .title) private var avatarSide: CGFloat = 60
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Group {
                 if brandMark {
                     MPAsset.FeatureIcon.iconLcStore.resizable().scaledToFit().padding(16)
                 } else {
-                    Text(verbatim: String(nickname.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                    // mp-mine r3 (ADA e4-settings): one avatar object — the Me card's photo / MP default, not a lettermark.
+                    SettingsAccountAvatar(url: MemberIdentityCardSection.remoteAvatarURL(avatar))
                 }
             }
                 .font(.title.weight(.semibold)).foregroundStyle(.secondary)
-                .frame(width: 60, height: 60)
+                .frame(width: avatarSide, height: avatarSide)
                 .background(.quaternary, in: Circle())
+                .clipShape(Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 PageTemplateVoiceOver.spoken(nickname.isEmpty ? "\u{2014}" : nickname, locale: locale).font(.title3.weight(.semibold)).foregroundStyle(.primary)
@@ -365,6 +470,25 @@ struct SettingsAccountCard: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(tappable ? .isButton : .isStaticText)
+    }
+}
+
+/// Settings account row avatar: MP default `d_profile` underneath, the remote photo over it once it loads.
+private struct SettingsAccountAvatar: View {
+    let url: URL?
+    var body: some View {
+        ZStack {
+            MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
+            if let url {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Color.clear
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -418,8 +542,8 @@ private struct SettingsSearchResults: View {
         let label = Label(LocalizedStringKey(e.key), systemImage: e.symbol).environment(\.settingsTileTint, e.tint)
         switch e.id {
         case "sound": NavigationLink { SettingsSoundPreferencesView(store: SettingsLocalSoundStore()) } label: { label }
-        case "agreement": NavigationLink { SettingsLegalDocumentView(type: .userAgreement, market: session.operationalMarket, reader: session.legalReader) } label: { label }
-        case "privacy": NavigationLink { SettingsLegalDocumentView(type: .privacyPolicy, market: session.operationalMarket, reader: session.legalReader) } label: { label }
+        case "agreement": NavigationLink { SettingsLegalDocumentView(type: .userAgreement, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { label }
+        case "privacy": NavigationLink { SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { label }
         case "about": NavigationLink { SettingsAboutView(market: session.operationalMarket, appInformation: .current(), legalReader: session.legalReader) } label: { label }
         case "marketing":
             if let c = session.accountComplianceCoordinator {
@@ -435,7 +559,7 @@ private struct SettingsSearchResults: View {
                     HStack {
                         label
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
                 }
                 .foregroundStyle(.primary)
@@ -458,7 +582,7 @@ private struct SettingsSearchResults: View {
     @Environment(\.mpParity) private var bindings
     var body: some View {
         if bindings.journeyPromo != nil, !bindings.isMerchant {
-            Section {
+            SettingsEntrySection {
                 NavigationLink { MPParityDestination(route: .journeyPromo) } label: {
                     Label { Text("mp.account.promo") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcGift) }
                 }

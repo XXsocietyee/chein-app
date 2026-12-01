@@ -6,10 +6,12 @@ import SwiftUI
     let current: () -> Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @QuestifyReduceMotion private var reduceMotion
     @State private var device: IMVoiceDevice?
     @State private var recording = false
     @State private var error = false
+    @State private var microphoneDenied = false
     @State private var revision = 0
     private var available: Bool { current() && owner.isCurrent }
 
@@ -28,16 +30,20 @@ import SwiftUI
     var body: some View {
         // Observe revisions without replacing the recording/upload presentation identity.
         let _ = revision
-        Form {
+        Group {
             if !available {
-                ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock")
+                // k60-states row 190 (F11): the page's own words plus 返回 / Back, not a dead end.
+                RouteUnavailableState(identifier: "im.voice.compose.unavailable", title: Text("d7.imCompose.unavailable"))
             } else {
-                Section { composeBody }
-                Section { sendRecovery }
+                Form {
+                    Section { composeBody }
+                    Section { sendRecovery }
+                }
+                .imFlowForm()
             }
         }
-        .imFlowForm()
         .navigationTitle(Text("d7.imVoice.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)
         .privacySensitive()
         .sensoryFeedback(.selection, trigger: recording)
@@ -48,7 +54,7 @@ import SwiftUI
         }
         .onDisappear { stop(); owner.onChange = nil; owner.expanded.onChange = nil }
         .onChange(of: available) { _, value in if !value { stop() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } else { clearMicrophoneDeniedIfGranted() } }
     }
 
     @ViewBuilder private var composeBody: some View {
@@ -81,11 +87,11 @@ import SwiftUI
                     destructive("d7.imCompose.discard") { device?.cancel(); owner.discardDraft() }
                 }
             } else {
-                ContentUnavailableView("d7.imVoice.unavailable", systemImage: "mic.slash")
+                closedState("d7.imVoice.unavailable", systemImage: "mic.slash")
             }
         case .uploading:
             status("d7.imCompose.uploading", symbol: "arrow.up.circle", color: .secondary)
-            ProgressView().frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel(Text("d7.imCompose.uploading"))
+            ProgressView { Text("d7.imCompose.uploading") }.frame(maxWidth: .infinity)
         case .unknown:
             status("d7.imCompose.uploadUnknown", symbol: "clock.arrow.circlepath", color: .secondary)
             if owner.canRecover { pill("d7.imCompose.checkStatus", image: "arrow.clockwise", primary: false) { Task { await owner.recover() } } }
@@ -98,7 +104,7 @@ import SwiftUI
             if owner.canRecover { pill("d7.imCompose.refresh", image: "arrow.clockwise", primary: false) { Task { await owner.recover() } } }
             destructive("d7.imCompose.discard") { owner.discardRejected() }
         case .ready(let reference):
-            Label("d7.imCompose.approved", systemImage: "checkmark.seal").foregroundStyle(.green)
+            Label("d7.imCompose.approved", systemImage: "checkmark.seal").foregroundStyle(CYColor.successText)
             LabeledContent("d7.imSummary.duration") { IMDurationText(milliseconds: reference.durationMS) }
             if owner.expanded.writer.canSendVoice && owner.canRecoverOriginalSend {
                 pill("d7.imCompose.continue", image: "arrow.right.circle", primary: commit == .continueSend) {
@@ -106,9 +112,26 @@ import SwiftUI
                 }
             }
         case .closed:
-            ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock")
+            closedState("d7.imCompose.unavailable", systemImage: "lock")
         }
-        if error { status("d7.imVoice.deviceError", symbol: "exclamationmark.circle", color: .red) }
+        if microphoneDenied { microphoneSettings } else if error { status("d7.imVoice.deviceError", symbol: "exclamationmark.circle", color: .red) }
+    }
+
+    /// mp-nav (33): a denied microphone is not a device error. It keeps one way forward, the app's own Settings page.
+    @ViewBuilder private var microphoneSettings: some View {
+        status("d7.imVoice.micDenied", symbol: "mic.slash", color: .secondary)
+        pill("d7.notifyPermission.settings", image: "gearshape", primary: false) {
+            CYPermissionPrimer.openSettings(using: openURL)
+        }
+    }
+
+    /// k60-states row 190 (F11): an inline closed state keeps one way out (关闭 / Close), not a bare message.
+    private func closedState(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } actions: {
+            CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.close") }
+        }
     }
 
     @ViewBuilder private var sendRecovery: some View {
@@ -120,11 +143,11 @@ import SwiftUI
         switch owner.originalSendState {
         case .reading:
             status("d7.imCompose.checking", symbol: "clock", color: .secondary)
-            ProgressView().frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel(Text("d7.imCompose.checking"))
+            ProgressView { Text("d7.imCompose.checking") }.frame(maxWidth: .infinity)
         case .notFound: status("d7.imCompose.notFound", symbol: "questionmark.circle", color: .secondary)
         case .unknown: status("d7.imCompose.stillUnknown", symbol: "clock.arrow.circlepath", color: .secondary)
         case .found:
-            Label("d7.imVoice.sent", systemImage: "checkmark.circle").foregroundStyle(.green)
+            Label("d7.imVoice.sent", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
             pill("d7.imCompose.done", image: "checkmark", primary: false) { owner.finishAcknowledged() }
         case .unchecked: EmptyView()
         }
@@ -139,7 +162,7 @@ import SwiftUI
             }
         case .submitting:
             status("d7.imCompose.sending", symbol: "paperplane", color: .secondary)
-            ProgressView().frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel(Text("d7.imCompose.sending"))
+            ProgressView { Text("d7.imCompose.sending") }.frame(maxWidth: .infinity)
         case .outcomeUnknown(.send(let intent)), .rejected(.send(let intent)):
             if case .voice = intent.payload {
                 status("d7.imCompose.sendUnknown", symbol: "clock.arrow.circlepath", color: .secondary)
@@ -152,7 +175,7 @@ import SwiftUI
             }
         case .acknowledged(.sent(let message)):
             if IMVoiceReference.read(message) != nil, !hasRecoveredSend {
-                Label("d7.imVoice.sent", systemImage: "checkmark.circle").foregroundStyle(.green)
+                Label("d7.imVoice.sent", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
                 if owner.canRecoverOriginalSend {
                     pill("d7.imCompose.done", image: "checkmark", primary: false) {
                         Task { if available { await owner.recoverAndFinishAcknowledged() } }
@@ -167,7 +190,7 @@ import SwiftUI
         if case .found = owner.originalSendState { return true }; return false
     }
     private func beginRecording() {
-        guard available, owner.canUpload else { return }; error = false
+        guard available, owner.canUpload else { return }; error = false; microphoneDenied = false
         Task { @MainActor in
             do {
                 try await device?.record(finished: { result in
@@ -176,10 +199,17 @@ import SwiftUI
                     switch result { case .success(let clip): do { try owner.select(clip) } catch { self.error = true }; case .failure: error = true }
                 }, interrupted: { recording = false; error = true })
                 if available { recording = true } else { stop() }
-            } catch { self.error = true; recording = false }
+            } catch {
+                self.microphoneDenied = IMVoiceDevice.microphoneDenied
+                self.error = true; recording = false
+            }
         }
     }
     private func stop() { device?.cancel(); recording = false; owner.invalidate() }
+    /// Back from Settings with the microphone on: drop the note so 开始录音 reads as ready again.
+    private func clearMicrophoneDeniedIfGranted() {
+        if microphoneDenied && !IMVoiceDevice.microphoneDenied { microphoneDenied = false; error = false }
+    }
 
     /// System button: the one filled action is `.borderedProminent`, the rest `.bordered`.
     @ViewBuilder private func pill(_ title: LocalizedStringKey, image: String, primary: Bool, action: @escaping () -> Void) -> some View {
@@ -216,6 +246,26 @@ import SwiftUI
     private var available: Bool { current() && owner.isCurrent && message.conversationID == owner.scope.conversationID && IMVoiceReference.read(message) != nil }
     private var canPlay: Bool { owner.service.playbackEnabled && owner.service.playbackStatusEnabled }
     var body: some View {
+        Group {
+            if available { playbackForm } else {
+                // k60-states row 190 (F11): the page's own words plus 返回 / Back, not a dead end.
+                RouteUnavailableState(identifier: "im.voice.playback.unavailable", title: Text("d7.imVoice.messageUnavailable"))
+            }
+        }
+        .navigationTitle(Text("d7.imVoice.message"))
+        .navigationBarTitleDisplayMode(.inline)
+        .themeDomain(.player)
+        .privacySensitive()
+        .onReceive(NotificationCenter.default.publisher(for: IMVoiceCoordinator.consumptionRetiredNotification)) { event in
+            if let retired = event.object as? IMVoiceCoordinator, retired === owner { stop() }
+        }
+        .onAppear { device = IMVoiceDevice(enabled: { available }) }
+        .onDisappear { stop() }
+        .onChange(of: available) { _, value in if !value { stop() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+    }
+
+    private var playbackForm: some View {
         Form {
             if let voice = IMVoiceReference.read(message), available {
                 Section {
@@ -263,35 +313,18 @@ import SwiftUI
                     }
                     .accessibilityLabel(Text("d7.imVoice.stop"))
                 }
-            } else {
-                ContentUnavailableView("d7.imVoice.messageUnavailable", systemImage: "lock")
             }
             if loading {
-                HStack(spacing: 8) {
-                    ProgressView().accessibilityHidden(true)
-                    Text("d7.imCompose.loading")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
+                ProgressView { Text("d7.imCompose.loading") }
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if failed {
                 Label("d7.imVoice.playFailed", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .imFlowForm()
-        .navigationTitle(Text("d7.imVoice.message"))
-        .themeDomain(.player)
-        .privacySensitive()
-        .onReceive(NotificationCenter.default.publisher(for: IMVoiceCoordinator.consumptionRetiredNotification)) { event in
-            if let retired = event.object as? IMVoiceCoordinator, retired === owner { stop() }
-        }
-        .onAppear { device = IMVoiceDevice(enabled: { available }) }
-        .onDisappear { stop() }
-        .onChange(of: available) { _, value in if !value { stop() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
     }
     private func monitorPlayback(stamp: UUID, durationMS: Int) {
         authorizationTask?.cancel()

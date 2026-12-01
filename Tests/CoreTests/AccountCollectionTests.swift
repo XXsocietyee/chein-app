@@ -325,6 +325,29 @@ final class AccountCollectionTests: XCTestCase {
         await slow.finish(TopicPage(rows: [a], pageNumber: 2, pageSize: 1)); await old.value
         XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [2]); XCTAssertEqual(model.pagination.nextPage, 2)
     }
+    /// MP wave2 6bb7318d: a failed refresh with cards on screen keeps them and reports inline.
+    @MainActor func testRefreshFailureKeepsShownRowsInline() async throws {
+        let scope = UUID(); let model = AccountCollectionFavoritesModel(); let a = try topic(1)
+        await model.refresh(scope: scope, currentScope: { scope }) { TopicPage(rows: [a], pageNumber: 1, pageSize: 1) }
+        await model.refresh(scope: scope, currentScope: { scope }) { throw APIError.httpStatus(503) }
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [1]); XCTAssertNil(model.issue); XCTAssertNotNil(model.refreshIssue)
+        await model.refresh(scope: scope, currentScope: { scope }) { throw APIError.unauthorized }
+        XCTAssertTrue(model.visibleRows(scope: scope).isEmpty); XCTAssertEqual(model.issue, .login)
+    }
+    /// MP wave2 b1025696/fa5cc747: fresh return reads nothing; a stale return replaces page 1 and keeps the loaded tail.
+    @MainActor func testReturnRefreshIsFreshFor60sThenMergesHeadAndKeepsDepth() async throws {
+        let scope = UUID(); let model = AccountCollectionFavoritesModel()
+        let t = try (1...6).map(topic)
+        await model.refresh(scope: scope, currentScope: { scope }) { TopicPage(rows: [t[0], t[1]], pageNumber: 1, pageSize: 2) }
+        await model.loadMore(scope: scope, currentScope: { scope }) { TopicPage(rows: [t[2], t[3]], pageNumber: $0, pageSize: 2) }
+        var calls = 0
+        await model.refreshOnReturn(scope: scope, currentScope: { scope }, now: Date()) { calls += 1; return TopicPage(rows: [t[4], t[0]], pageNumber: 1, pageSize: 2) }
+        XCTAssertEqual(calls, 0)
+        await model.refreshOnReturn(scope: scope, currentScope: { scope }, now: Date().addingTimeInterval(61)) { calls += 1; return TopicPage(rows: [t[4], t[2]], pageNumber: 1, pageSize: 2) }
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [5, 3, 4])
+        XCTAssertEqual(model.pagination.nextPage, 3)
+    }
     @MainActor func testLaterPageUnauthorizedRemovesPrivateRows() async throws {
         let scope = UUID(); let model = AccountCollectionFavoritesModel(); let a = try topic(1)
         await model.refresh(scope: scope, currentScope: { scope }) { TopicPage(rows: [a], pageNumber: 1, pageSize: 1) }

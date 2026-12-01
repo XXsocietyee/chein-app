@@ -30,19 +30,28 @@ final class MessagingFixtureReader: MessagingReading {
     private func prepare() async throws {
         try Task.checkCancellation()
         if scenario == .loading { try await Task.sleep(nanoseconds: 15_000_000_000) }
-        if scenario == .error { throw MessagingReadFailure(code: 503, message: "Synthetic service failure") }
+        if scenario == .error { throw MessagingReadFailure(code: 503, message: Self.fixtureFailureText) }
         if scenario == .unauthorized { throw APIError.unauthorized }
         if scenario == .unconfigured { throw APIError.notConfigured }
     }
     private func decode<Value: Decodable>(_ type: Value.Type, _ object: Any) throws -> Value {
         try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: object))
     }
+    /// The synthetic server message shown under 加载失败 follows the UI language too (mp-nav r3 inbox error fixture).
+    private static var fixtureFailureText: String {
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "服务暂时不可用，请稍后再试" : "The service is busy. Try again shortly."
+    }
+    /// Fixture names follow the UI language (round 3 sweep 19:50: fixture data must not stay English in zh-Hans).
+    private static func fixtureName(_ index: Int) -> String {
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        return zh ? "示例会话 \(index)" : "Sample conversation \(index)"
+    }
     func messagingConversations() async throws -> [MessagingConversation] {
         try await prepare()
         if scenario == .empty { return [] }
         let rows: [[String: Any]] = (1...35).filter { !hiddenConversationIDs.contains(900 + $0) }.map { index in
             ["conversationId": 900 + index, "type": index <= 4 ? index : 1,
-             "counterparty": ["id": 8000 + index, "nickname": "Fixture conversation \(index)"],
+             "counterparty": ["id": 8000 + index, "nickname": Self.fixtureName(index)],
              "lastMsgType": index == 2 ? 2 : 1,
              "lastMsgText": index == 2 ? "" : "Synthetic preview for account \(accountID)",
              "lastMsgAt": "2026-10-01 10:00:00", "unread": index == 1 ? 3 : 0,

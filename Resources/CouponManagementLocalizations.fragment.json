@@ -90,7 +90,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This action is not available for the current account or coupon"
+          "value": "This action isn't available for the current account or coupon"
         }
       },
       "zh-Hans": {
@@ -107,7 +107,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The safety record could not be saved. Nothing was submitted."
+          "value": "The safety record couldn't be saved. Nothing was submitted."
         }
       },
       "zh-Hans": {
@@ -634,7 +634,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Dates are for reference only. Eligibility and status are confirmed by Questify."
+          "value": "Dates are for reference only. Eligibility and status are confirmed by Chein."
         }
       },
       "zh-Hans": {

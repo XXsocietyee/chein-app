@@ -52,7 +52,7 @@ import SwiftUI
                         // The limit hint and validation sit in the section footer, like Settings text fields.
                         VStack(alignment: .leading, spacing: 4) {
                             if explanationCount > 500 {
-                                Text("input.tooLong", tableName: "NativeChannelAppealDetails").foregroundStyle(.red)
+                                Text("input.tooLong", tableName: "NativeChannelAppealDetails").foregroundStyle(CYColor.dangerText)
                             }
                             HStack {
                                 Text("input.limit", tableName: "NativeChannelAppealDetails")
@@ -82,9 +82,10 @@ import SwiftUI
                 actionFactsSection
                 appealDetailsSection
             } else if flow.state == .idle {
-                ProgressView { Text("progress.reading", tableName: "NativeChannelAppealDetails") }
+                CYSkeleton(variant: .row, labelText: Text("progress.reading", tableName: "NativeChannelAppealDetails"))
+                    .listRowBackground(Color.clear)
             } else {
-                ContentUnavailableView { Label { Text("session.unavailable", tableName: "NativeChannelAppealDetails") } icon: { Image(systemName: "lock.shield") } }
+                RouteUnavailableState(identifier: "channel.appeal.unavailable", title: Text("session.unavailable", tableName: "NativeChannelAppealDetails")).listRowBackground(Color.clear)
             }
         }
         .formStyle(.grouped)
@@ -176,7 +177,7 @@ import SwiftUI
                             Text("attachmentsNotOpened", tableName: "NativeChannelAppealDetails").cyText(.bodyCompact).foregroundStyle(.secondary)
                         }
                         if item.text == nil && item.messageIDs.isEmpty && item.attachmentCount == nil {
-                            Text(verbatim: "—")
+                            Text(verbatim: "—").accessibilityHidden(true)
                             Text("unsupportedEvidence", tableName: "NativeChannelAppealDetails").cyText(.bodyCompact).foregroundStyle(.secondary)
                         }
                     }
@@ -188,7 +189,7 @@ import SwiftUI
                 ForEach(details.timeline) { item in
                     VStack(alignment: .leading, spacing: Theme.Space.s1) {
                         if let event = item.event { Text(verbatim: event).font(.subheadline) }
-                        LabeledContent { Text(verbatim: item.at ?? "—") } label: { Text("eventAt", tableName: "NativeChannelAppealDetails") }
+                        LabeledContent { Text(verbatim: item.at ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: item.at)) } label: { Text("eventAt", tableName: "NativeChannelAppealDetails") }
                             .cyText(.bodyCompact).foregroundStyle(.secondary)
                         if let reason = item.reason { Text(verbatim: reason) }
                     }
@@ -200,7 +201,7 @@ import SwiftUI
     }
     private func originalFact(_ key: String, _ value: String?) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? "—").textSelection(.enabled)
+            Text(verbatim: value ?? "—").textSelection(.enabled).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         } label: { Text(LocalizedStringKey(key), tableName: "NativeChannelAppealDetails") }
     }
     @ViewBuilder private var actionFactsSection: some View {
@@ -231,7 +232,7 @@ import SwiftUI
     }
     private func fact(_ key: String, _ value: String?) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? "—").textSelection(.enabled)
+            Text(verbatim: value ?? "—").textSelection(.enabled).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         } label: { Text(LocalizedStringKey(key), tableName: "NativeChannelAppealDetails") }
     }
 }

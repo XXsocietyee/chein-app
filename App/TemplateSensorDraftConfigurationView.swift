@@ -47,7 +47,7 @@ import SwiftUI
                             }
                         } label: { Text(LocalizedStringKey(parameter.labelKey)) }
                         Text(verbatim: "1…\(parameter.maximum)").font(.footnote).foregroundStyle(.secondary)
-                        if value.integer(parameter) == nil { Text("sensorDraft.invalidField").font(.footnote).foregroundStyle(.red) }
+                        if value.integer(parameter) == nil { Text("sensorDraft.invalidField").font(.footnote).foregroundStyle(CYColor.dangerText) }
                     }
                 }
             } else { Text("sensorDraft.preserved").foregroundStyle(.secondary).accessibilityIdentifier("sensorDraft.preserved") }
@@ -63,7 +63,7 @@ import SwiftUI
         List {
             if model.canEdit, model.draft.id == nil, model.draft.validationMethod.rawValue == 7 {
                 TemplateSensorDraftPreviewContent(draft: model.draft.sensorDraft ?? .init())
-            } else { ContentUnavailableView { Label("sensorDraft.unavailable", systemImage: "sensor") } }
+            } else { RouteUnavailableState(identifier: "sensorDraft.unavailable", title: Text("sensorDraft.unavailable")).listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("sensorDraft.preview"))
         .navigationBarTitleDisplayMode(.inline)

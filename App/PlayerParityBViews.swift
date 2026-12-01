@@ -68,6 +68,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
 /// Server passport stats: 漫游 / 探店 / 活跃日 / 公里, and the 漫游记录 tile into the server history.
 /// A missing count is an em dash, never zero. A failed read shows the issue, not local numbers.
 @MainActor struct RoamPassportServerSummarySection: View {
+    @Environment(\.locale) private var locale
     let reader: any RoamPassportHistoryReading
     @State private var phase: Phase = .loading
     private enum Phase { case loading, failed(Error), loaded(RoamPassportServerSummary) }
@@ -77,7 +78,14 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         Section("parityB.passport.title") {
             switch phase {
             case .loading:
-                CYSkeleton().accessibilityIdentifier("parityB.passport.loading")
+                // MP R-02 首读占位: the same rows as the loaded read, each value shows 「—」.
+                Group {
+                    LabeledContent("parityB.passport.trips") { placeholder }
+                    LabeledContent("parityB.passport.shops") { placeholder }
+                    LabeledContent("parityB.passport.days") { placeholder }
+                    LabeledContent(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "parityB.passport.mi" : "parityB.passport.km")) { placeholder }
+                }
+                .accessibilityIdentifier("parityB.passport.loading")
             case .failed(let error):
                 RoamExperienceIssue(error: error) { Task { await load() } }
                     .accessibilityIdentifier("parityB.passport.error")
@@ -85,8 +93,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 LabeledContent("parityB.passport.trips") { Text(summary.trips, format: .number) }
                 LabeledContent("parityB.passport.shops") { count(summary.shops) }
                 LabeledContent("parityB.passport.days") { count(summary.days) }
-                LabeledContent("parityB.passport.km") {
-                    if let meters = summary.distanceM { Text(Double(meters) / 1000, format: .number.precision(.fractionLength(1))) }
+                LabeledContent(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "parityB.passport.mi" : "parityB.passport.km")) {
+                    if let meters = summary.distanceM { Text(LocaleDisplay.roadNumber(kilometers: Double(meters) / 1000, locale: locale), format: .number.precision(.fractionLength(1))) }
                     else { Text(verbatim: RoamPassportSummary.unknownText).accessibilityLabel(Text("roam.passport.unknown.a11y")) }
                 }
                 if owner.configured, owner.storageKey != nil {
@@ -103,6 +111,12 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         }
         .accessibilityIdentifier("parityB.passport")
         .task(id: owner) { await load() }
+    }
+
+    private var placeholder: some View {
+        Text(verbatim: RoamPassportSummary.unknownText)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text("roam.loading"))
     }
 
     @ViewBuilder private func count(_ value: Int64?) -> some View {
@@ -143,7 +157,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !loaded {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .formSection, label: "cy.state.loading").listRowBackground(Color.clear) // P42: first read of the organiser panel
             } else if let control {
                 Section("parityB.shared.title") {
                     LabeledContent("parityB.shared.status") { statusText(control) }
@@ -251,7 +265,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !probed {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) // P42: organiser probe row
             } else if organiser {
                 NavigationLink {
                     List { SharedRunControlSection(activityID: activityID) }.appNavigationTitle("parityB.shared.title").navigationBarTitleDisplayMode(.inline)
@@ -272,6 +286,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
 @MainActor struct LeadMemberTicketScanButton: View {
     @Environment(\.playerGapService) private var service
     let activityID: Int
+    /// G8 tools_popups #2: 游玩工具 names the same flow 扫成员票核销 (MP index.wxml:376).
+    var titleKey: LocalizedStringKey = "parityB.lead.scan"
     @State private var scanning = false
     @State private var busy = false
     @State private var note: LocalizedStringKey?
@@ -281,7 +297,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     var body: some View {
         if service != nil {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                CYPillButton("parityB.lead.scan", style: .secondary, systemImage: "qrcode.viewfinder") { scanning = true }
+                CYPillButton(titleKey, style: .secondary, systemImage: "qrcode.viewfinder") { scanning = true }
                     .disabled(busy).accessibilityIdentifier("parityB.lead.scan")
                 if let serverNote { Text(verbatim: serverNote).cyText(.meta).foregroundStyle(color) }
                 else if let note { Text(note).cyText(.meta).foregroundStyle(color) }
@@ -340,6 +356,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     @Environment(\.playerGapService) private var service
     let topicID: Int
     let taskID: Int
+    /// A merchant-owned topic reads its author detail under `scope=MERCHANT` (MP `operationScope`).
+    var merchantScope = false
     @State private var rows: [OrientAlternativeRow]?
     @State private var dirty: Set<OrientAlternativeType> = []
     @State private var saving = false
@@ -361,7 +379,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 } else if let issue {
                     Text(issue).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     Button("parityB.alt.reload") { Task { await load() } }
-                } else { ProgressView() }
+                } else { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             } header: { Text("parityB.alt.title") } footer: { Text("parityB.alt.footer") }
             .task(id: "\(topicID):\(taskID)") { await load() }
         }
@@ -400,7 +418,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     private func load() async {
         guard let service else { return }
         rows = nil; issue = nil; dirty = []
-        if let drafts = await service.orientAlternatives(topicID: topicID, taskID: taskID) { rows = OrientAlternativeRow.rows(drafts) }
+        if let drafts = await service.orientAlternatives(topicID: topicID, taskID: taskID, merchantScope: merchantScope) { rows = OrientAlternativeRow.rows(drafts) }
         else { issue = "parityB.alt.unread" }
     }
 
@@ -422,7 +440,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             let reply = await service.saveOrientAlternative(topicID: topicID, taskID: taskID, row: row)
             guard case .ok = reply else { serverIssue = reply.message; issue = "parityB.alt.saveFailed"; return }
         }
-        guard let back = await service.orientAlternatives(topicID: topicID, taskID: taskID) else { issue = "parityB.alt.readbackUnconfirmed"; return }
+        guard let back = await service.orientAlternatives(topicID: topicID, taskID: taskID, merchantScope: merchantScope) else { issue = "parityB.alt.readbackUnconfirmed"; return }
         guard OrientAlternativeRow.confirms(back, dirty: changed) else { issue = "parityB.alt.readbackMismatch"; return }
         rows = OrientAlternativeRow.rows(back); dirty = []; saved = true
     }
@@ -442,7 +460,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !probed {
-                ProgressView().frame(maxWidth: .infinity)
+                CYSkeleton(variant: .formSection, label: "cy.state.loading").listRowBackground(Color.clear)
             } else if let topic {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("parityB.circle.review").cyText(.cardTitle)
@@ -537,7 +555,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         case .foreign?: hint = Text("parityB.circle.foreign"); return
         case .missing(let roles)?:
             let names = roles.map { appLocalized(String.LocalizationValue(stringLiteral: "parityB.circle.role." + $0.rawValue), locale: locale) }
-            hint = Text("parityB.circle.missing \(names.joined(separator: "、"))"); return
+            hint = Text("parityB.circle.missing \(LocaleDisplay.list(names, locale: locale))"); return
         case nil: break
         }
         submitting = true; errorTitle = nil; errorText = nil
@@ -549,6 +567,9 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         case .unknown:
             // Offline: the server may have saved. Neither success nor failure; the reread review line speaks.
             errorTitle = "parityB.circle.unconfirmed"; errorText = appLocalized("parityB.circle.reloaded", locale: locale)
+            await reload()
+        case .retryable(let message):
+            errorTitle = "parityB.circle.unconfirmed"; errorText = message
             await reload()
         case .refused, .unauthorized:
             errorTitle = "parityB.circle.notSaved"

@@ -148,7 +148,7 @@ import SwiftUI
                 // Synthetic screenshots and tests never request even an example URL.
                 image(Image(systemName: index == 0 ? "storefront.fill" : "photo.artframe"))
             } else {
-                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+                CYAsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
                     if scenePhase == .active, model.session.imageIsCurrent(ticket, index: index) {
                         switch phase {
                         case .success(let value): image(value)

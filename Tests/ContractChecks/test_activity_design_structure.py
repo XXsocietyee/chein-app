@@ -17,15 +17,23 @@ class ActivityDesignStructureTests(unittest.TestCase):
         source = app("ActivityDetailView.swift")
         order = [source.index(value) for value in (
             "E1ActivityHero(summary:detail.summary)",
-            "detail.summary.hasValidCoordinates",
-            "ActivityTicketCard(ticket:ticket)",
+            # mp-home r3 continue: MP detail has no map section; the facts (集合点 opens Maps) follow the hero.
+            "ActivityDetailMetaSection(facts:",
+            # mp-home r3 continue 87: the row wraps the card with the MP ticket__more disclosure (onlyTicket open).
+            "ActivityTicketRow(ticket:ticket, startsExpanded:",
             "if showsMoreInfo { moreInfoSections(detail) }",
         )]
         self.assertEqual(order, sorted(order))
         # The description is still a real-source section, now behind the "more info" disclosure.
         self.assertLess(source.index('Section("activity.about")'), source.index("ActivityAssociatedPlaysSection"))
+        fold = source.split("private func detailContent", 1)[1].split("private func moreInfoSections", 1)[0]
+        # mp-home r3 continue 36: no map section; the 集合点 fact carries the shared static snippet (level B, P28).
+        self.assertNotIn("Map(initialPosition", fold)
+        self.assertIn('HomeTodayMeetingPointMap(point: mapPoint, place: mapPlace)\n                    .accessibilityIdentifier("activity.detail.meetingPointMap")', source)
+        self.assertNotIn("E1ActivityInfoCard", fold)
         self.assertIn(".listStyle(.insetGrouped)", source)
-        self.assertIn(".listSectionSpacing(CYSpacing.xl)", source)
+        # ds-consistency r3 run 26: the page inherits the one 24 pt section spacing from CYScreenStyle.
+        self.assertNotIn(".listSectionSpacing(", source)
 
     def test_primary_action_preserves_allowed_detail_and_registration_gate(self):
         source = app("ActivityDetailView.swift")
@@ -39,24 +47,33 @@ class ActivityDesignStructureTests(unittest.TestCase):
                    "                    }")
         self.assertIn(ALLOWED, source)
         # The city CTA is built only behind the same registrationEnabled gate, guest sign-in first.
-        self.assertIn("cta: registrationEnabled ? cityEventCTA(detail) : nil", source)
+        # Owner 2026-12-01 (v1 without IAP): the same gate, plus no paid-only sign-up CTA while payment is closed.
+        self.assertIn("cta: cityEventCTAShown(detail) ? cityEventCTA(detail) : nil", source)
+        shown = source.split("private func cityEventCTAShown(", 1)[1].split("private func cityEventCTA(", 1)[0]
+        self.assertIn("guard registrationEnabled else { return false }", shown)
+        self.assertIn("paidSignUpHidden(detail)", shown)
         city_cta = source.split("private func cityEventCTA(", 1)[1].split("/// Secondary sections", 1)[0]
-        self.assertIn("if let guestSignIn { guestSignIn() } else { tileOpenedSheet = true; showsRegistration = true }", city_cta)
+        # Guest sign-in first, then the MP merchant block (商家用户不可报名活动), then the registration sheet.
+        self.assertIn("if let guestSignIn { guestSignIn() }\n                else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                else { tileOpenedSheet = true; showsRegistration = true }", city_cta)
         self.assertIn("var registrationEnabled=false", source)
         self.assertIn(".safeAreaInset(edge:.bottom,spacing:0)", source)
-        self.assertIn("if registrationEnabled { registrationAction(detail) }", source)
+        # mp-home r3 (19:50 sweep): the footer goes through showsFooter, which keeps the registrationEnabled gate and hides the dead MP "—" pill.
+        self.assertIn("if showsFooter(detail) { registrationAction(detail) }", source)
+        self.assertIn("guard registrationEnabled else { return false }", source)
         self.assertEqual(source.count('accessibilityIdentifier("activity.openRegistration")'), 1)
         # MP scene-play-activity-detail/index.wxml:149-153: a cancelled activity is a disabled pill, the host
         # footer is 取消活动并退款, signup shows noTicketText or 立即报名 and is disabled when it cannot confirm,
         # and every other state is a disabled actionText pill.
         # index.js:396-399: a guest hits ensureLoginFor('signup') before the registration page opens.
-        self.assertIn('Text(verbatim: CoreLoopCopy(locale: locale).t("取消活动并退款", "Cancel event & refund"))', source)
+        self.assertIn('Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))', source)
         self.assertIn('accessibilityIdentifier("activity.openRegistration.blocked")', source)
-        self.assertIn("} else if primaryAction == .signUp {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {\n                    if let guestSignIn { guestSignIn() } else { showsRegistration = true }\n                }", source)
+        self.assertIn("} else if primaryAction == .signUp {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {\n                    if let guestSignIn { guestSignIn() }\n                    // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;\n                    // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).\n                    else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                    else { showsRegistration = true }\n                }", source)
         self.assertIn("} else if primaryAction == .unavailable {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {}\n                    .disabled(true)", source)
         # A registered or cancelled activity never reopens the registration sheet.
         self.assertIn("if action != .cancelled, walletAvailable { showsTicketWallet = true }", source)
-        self.assertIn("if let access,case .allowed(let detail)=access { SessionRegistrationSheet(activity:detail) }", source)
+        # r11 R7-PC-B1-13: the allowed gate is unchanged; the sheet also gets the topic-page ticket resolved by name
+        # (MP pages/topic/index/index.js:1312-1351).
+        self.assertIn("if let access,case .allowed(let detail)=access {\n                SessionRegistrationSheet(activity:detail)", source)
         sheet = app("SessionRegistrationSheet.swift")
         self.assertIn("creationPolicy:Self.freeWhenUnapproved(session.registrationCreationPolicy(activityID:activity.summary.id))", sheet)
         self.assertIn("if case .disabled = issued { return .free }", sheet)
@@ -94,13 +111,14 @@ class ActivityDesignStructureTests(unittest.TestCase):
     def test_nullable_ticket_values_do_not_gain_invented_availability_or_currency(self):
         source = app("ActivityPresentationComponents.swift")
         self.assertIn("E1Money.yuan(ticket.price, locale: locale)", source)
-        self.assertIn('ticket.price == 0 ? copy.t("免费", "Free")', source)
+        self.assertIn('ticket.price == 0 ? appLocalized("activity.price.free", locale: locale)', source)
         self.assertIn(".accessibilityElement(children: .combine)", source)
         self.assertIn("if ticket.isSoldOut", source)
         self.assertIn("else if let left = ticket.remainingInventory", source)
-        self.assertIn('copy.t("已售罄", "Sold out")', source)
-        self.assertIn('copy.t("余票待确认", "Availability unconfirmed")', source)
-        self.assertIn("ActivityPresentation.nonempty(ticket.description)", source)
+        self.assertIn('appLocalized("activity.ticket.soldOut", locale: locale)', source)
+        self.assertIn('appLocalized("activity.ticket.inventoryUnknown", locale: locale)', source)
+        # mp-home r3 continue 87: the description moved into the MP ticket__more disclosure (ActivityTicketRow).
+        self.assertIn("ActivityPresentation.nonempty(ticket.description)", app("ActivityTicketRegistrantRows.swift"))
         prices = app("ActivityBrowserView.swift")
         self.assertIn('appLocalized("activity.currencyUnconfirmed", locale: locale)', prices)
         self.assertIn('Text("activity.priceUnknown")', prices)

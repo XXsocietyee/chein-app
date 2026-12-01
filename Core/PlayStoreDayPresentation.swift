@@ -35,6 +35,23 @@ public struct PlayStoreDayNode: Equatable, Identifiable {
     /// `node.perk` on pages/play/merchant. Nil when the object is missing or every field is empty.
     public let perk: PlayStoreDayPerk?
 
+    /// P1-9 (`pages/play/merchant` `node.supplyState`): the store's supply has left or is being replaced. The page
+    /// then offers neither 我已到店 nor 出示核销码 and only says 门店调整中. MP reads it as truthy.
+    public var supplyAdjusting: Bool {
+        guard let value = raw["supplyState"] else { return false }
+        if let text = value.text { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let flag = value.bool { return flag }
+        if let number = value.double { return number != 0 }
+        return value.object != nil
+    }
+
+    /// MP `isPerkOnlyShop` (FIXA 2026-11-25): a merchant store with no game and no advanced play. It leads with
+    /// 本店权益 and the 核销码 card, has no photo step, and opens the code right after 我已到店.
+    public var perkOnly: Bool { (merchantID ?? 0) > 0 && !hasGame && !hasAdvanced }
+
+    /// MP 更多 (`mp-cta__ghost`): only before arrival, or while a non perk-only store still lacks its photo proof.
+    public var offersMore: Bool { !done && (!arrived || (!perkOnly && !selfReported)) }
+
     public init?(row: PlayWireValue) {
         guard let object = row.object else { return nil }
         self.init(raw: object)
@@ -58,7 +75,8 @@ public struct PlayStoreDayNode: Equatable, Identifiable {
         expectedWaitMinutes = raw["expectedWaitMinutes"]?.tolerantInteger ?? raw["expectedWaitMinutes"]?.double.map { Int($0.rounded()) }
         quantityUnavailable = flag("quantityUnavailable")
         // Receipt names (rule/photoDesc) win over list names, like the source merge.
-        rule = text("rule", "ruleInstructions"); photoDescription = text("photoDesc", "photoRequireDesc")
+        // Gap #15 / J-19: operator notes "(运营提示:…)" never reach the player (MP stripOperatorNotes).
+        rule = PlayerRuleText.playerVisible(text("rule", "ruleInstructions")); photoDescription = text("photoDesc", "photoRequireDesc")
         arrived = flag("arrived"); selfReported = flag("selfReported"); done = flag("done"); gameDone = flag("gameDone")
         hasGame = flag("hasGame")
         validationMethod = raw["validationMethod"]?.tolerantInteger ?? raw["vm"]?.tolerantInteger ?? 0
@@ -170,7 +188,8 @@ public enum PlayStoreDayPrimaryAction: String, Equatable {
             case nil: return .arrive
             }
         }
-        if !node.selfReported { return .photo }
+        // MP merchant wxml `mp-cta__main`: after arrival the primary is 出示核销码 until 已核销; the photo proof is
+        // offered by the task card and 更多 (拍摄到店凭证), never as the main button.
         return node.done ? .redeemed : .verify
     }
 }

@@ -97,17 +97,17 @@
   {
     "key": "merchant.onboarding.required.name",
     "en": "Enter your brand name",
-    "zh-Hans": "请填写品牌名称"
+    "zh-Hans": "请填写店铺名称"
   },
   {
     "key": "merchant.onboarding.required.phone",
     "en": "Enter a contact phone number",
-    "zh-Hans": "请填写联系手机号"
+    "zh-Hans": "请填写联系电话"
   },
   {
     "key": "merchant.onboarding.required.address",
     "en": "Enter your store address",
-    "zh-Hans": "请填写门店地址"
+    "zh-Hans": "请填写店铺地址"
   },
   {
     "key": "merchant.onboarding.required.hours",
@@ -117,7 +117,7 @@
   {
     "key": "merchant.onboarding.required.license",
     "en": "Upload a business license before continuing",
-    "zh-Hans": "请先上传营业执照"
+    "zh-Hans": "请上传营业执照"
   },
   {
     "key": "merchant.onboarding.licenseHint",
@@ -171,7 +171,7 @@
   },
   {
     "key": "merchant.onboarding.uploadConfirm.message",
-    "en": "Send the selected business-license image to the configured Chengyin service for merchant application review. The document may include personal information. Uploading alone does not submit your application.",
+    "en": "Send the selected business-license image to the configured Chein service for merchant application review. The document may include personal information. Uploading alone does not submit your application.",
     "zh-Hans": "将所选营业执照图片发送给已配置的城瘾服务，用于商家入驻审核。证件可能含有个人信息。单独上传图片不会提交入驻申请。"
   },
   {
@@ -206,7 +206,7 @@
   },
   {
     "key": "merchant.onboarding.submitConfirm.message",
-    "en": "Send your store details, contact phone, address, business hours and uploaded business license to Questify for review. Submitting doesn't mean approval or merchant access.",
+    "en": "Send your store details, contact phone, address, business hours and uploaded business license to Chein for review. Submitting doesn't mean approval or merchant access.",
     "zh-Hans": "将门店资料、联系电话、地址、营业时间和已上传的营业执照提交给城瘾审核。提交不代表审核通过，也不代表已开通商家权限。"
   },
   {
@@ -216,7 +216,7 @@
   },
   {
     "key": "merchant.onboarding.identity.registered",
-    "en": "Identity registration is on file",
+    "en": "Identity sign-up is on file",
     "zh-Hans": "实名信息已登记"
   },
   {
@@ -396,7 +396,7 @@
   },
   {
     "key": "merchant.onboarding.day.2",
-    "en": "Wednesday",
+    "en": "Wed",
     "zh-Hans": "周三"
   },
   {
@@ -436,7 +436,7 @@
   },
   {
     "key": "merchant.onboarding.fixture.notice",
-    "en": "Offline synthetic merchant application",
+    "en": "Offline synthetic merchant request",
     "zh-Hans": "离线虚构商家申请"
   }
 ]

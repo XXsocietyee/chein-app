@@ -58,6 +58,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
     let submitter: (any ProfileComplaintSubmitting)?
     /// MP complaint/index.wxml:19-21 登录 on the signed-out read. Nil keeps the state without a button.
     var onSignIn: (() -> Void)? = nil
+    @Environment(\.scenePhase) private var scenePhase
+    /// MP complaint/index.js:42-47 reloads on onShow. The screen below retires (and wipes the draft) when the app goes
+    /// to the background, so a return to the foreground rebuilds it with fresh reads instead of a dead 页面已关闭 state.
+    @State private var resumeEpoch = 0
+    @State private var wasBackgrounded = false
     init(reader: any CoopFlowReading, isCurrent: @escaping @MainActor () -> Bool) {
         self.reader = reader; self.isCurrent = isCurrent; submitter = nil
     }
@@ -68,6 +73,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
     var body: some View {
         ProfileComplaintPreparationScreen(reader: reader, isCurrent: isCurrent, submitter: submitter, onSignIn: onSignIn)
             .id(ProfileComplaintPresentationKey(reader))
+            .id(resumeEpoch)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { wasBackgrounded = true }
+                else if phase == .active, wasBackgrounded { wasBackgrounded = false; resumeEpoch &+= 1 }
+            }
     }
 }
 @MainActor private struct ProfileComplaintPreparationScreen: View {
@@ -92,45 +102,47 @@ private struct ProfileComplaintPresentationKey: Hashable {
     }
     var body: some View {
         Form {
-            // PLY-27-2: the page title is the bar's inline title (投诉与建议); only the subtitle stays in the content.
-            Section {
-                EmptyView()
-            } footer: {
-                Text("profile.complaint.pageSubtitle").fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("profile.complaint.pageSubtitle")
-            }
+            // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
+            // cy-page-title, no subtitle line, so the content starts with the form.
             if !model.contextMatches {
                 Text("profile.complaint.retired").accessibilityIdentifier("profile.complaint.retired")
             } else if let review = model.review {
                 reviewSection(review)
             } else {
-                if model.isLoading {
-                    // Source copy: 正在加载可投诉的活动.
+                if model.isLoading && model.topics == nil {
+                    // Source copy: 正在加载可投诉的活动. k60 #128 (P42): the first read is the form's own skeleton.
+                    CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics")
+                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
+                } else if model.isLoading {
+                    // Re-read above the kept topics: inline busy row (P10).
                     ProgressView { Text("profile.complaint.loadingTopics") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("profile.complaint.loading")
+                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
                 }
                 if let issue = model.issue {
                     Section {
-                        Text(LocalizedStringKey(issue.sourceTitleKey)).font(.headline)
-                            .accessibilityIdentifier("profile.complaint.issueTitle")
-                        if issue != .unavailable {
-                            if model.isNetworkFailure && issue == .failed {
-                                Text("profile.complaint.read.network").font(.subheadline).foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("profile.complaint.issueDetail")
-                            } else {
-                                Text(LocalizedStringKey(issue.sourceDetailKey)).font(.subheadline).foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("profile.complaint.issueDetail")
+                        // mp-states r3 (MP complaint wxml:19-31): 登录后发起投诉与查看进展 · 登录, or 可投诉活动加载失败 with the
+                        // reason under it and 重试 — the one state pattern (ContentUnavailableView, one system button).
+                        ContentUnavailableView {
+                            Label { Text(LocalizedStringKey(complaintStateTitleKey(issue))).accessibilityIdentifier("profile.complaint.issueTitle") } icon: {
+                                Image(systemName: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : issue == .denied ? "lock" : "exclamationmark.triangle")
                             }
-                        }
-                        Text(LocalizedStringKey(issue.titleKey)).accessibilityIdentifier("profile.complaint.issue")
-                        if issue == .failed {
-                            Button("action.retry") { Task { await model.load() } }
-                                .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
-                        } else if issue == .signIn, let onSignIn {
-                            Button("auth.signIn", action: onSignIn)
-                                .accessibilityIdentifier("profile.complaint.signIn")
-                        }
+                        } description: {
+                            if issue == .failed {
+                                Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : issue.titleKey))
+                                    .accessibilityIdentifier("profile.complaint.issue")
+                            }
+                        } actions: { CYStateActions {
+                            if issue == .failed || issue == .denied {
+                                Button("action.retry") { Task { await model.load() } }
+                                    .buttonStyle(.bordered)
+                                    .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
+                            } else if issue == .signIn, let onSignIn {
+                                Button("auth.signIn", action: onSignIn)
+                                    .buttonStyle(.borderedProminent)
+                                    .accessibilityIdentifier("profile.complaint.signIn")
+                            }
+                        } }
                     }
                 }
                 if let topics = model.topics {
@@ -141,16 +153,17 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                 Label { Text("profile.complaint.sourceEmpty").accessibilityIdentifier("profile.complaint.empty") } icon: {
                                     Image(systemName: "tray")
                                 }
-                            } description: {
-                                Text("profile.complaint.sourceEmptyHint")
-                                    .accessibilityIdentifier("profile.complaint.emptyHint")
                             }
                         }
                     } else if !topics.isEmpty {
                         editor(topics).disabled(!model.canEdit)
                     }
                 }
-                if model.contextMatches { ProfileComplaintProgressSection(model: progress) }
+                // K50 (MP complaint wxml:85 `cp-history wx:if="{{!readAccess}}"`): 我的处理进展 is hidden while the page
+                // asks to sign in or the identity is denied; a topics read failure still shows it.
+                if model.contextMatches && model.issue != .signIn && model.issue != .denied {
+                    ProfileComplaintProgressSection(model: progress)
+                }
             }
         }
         .cyPushedChrome(domain: .player)
@@ -193,6 +206,14 @@ private struct ProfileComplaintPresentationKey: Hashable {
             .themeDomain(.player)
         }
     }
+    private func complaintStateTitleKey(_ issue: ProfileComplaintReadIssue) -> String {
+        switch issue {
+        case .signIn: return "profile.complaint.state.signIn"
+        case .failed: return "profile.complaint.state.failed"
+        case .unavailable: return issue.titleKey
+        case .denied: return "profile.complaint.state.denied"
+        }
+    }
     private func editor(_ topics: [ProfileComplaintTopic]) -> some View {
         Group {
             Section("profile.complaint.topic") {
@@ -225,8 +246,10 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 // Counter mirrors the 500 UTF-16 unit rule enforced by the draft validation.
                 let used = model.draft.reason.utf16.count
                 Text(verbatim: "\(used)/500").monospacedDigit()
-                    .foregroundStyle(used > 500 ? Color.red : Color.secondary)
+                    .foregroundStyle(used > 500 ? CYColor.dangerText : Color.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    // "12/500" was read as "12 slash 500".
+                    .accessibilityLabel(Text("a11y.value.characters \(used) \(500)"))
                     .accessibilityIdentifier("profile.complaint.reasonCount")
             }
             Section("profile.complaint.contact") {
@@ -239,7 +262,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
             Section {
                 if let validation = model.validation {
-                    Text(LocalizedStringKey(validation.titleKey)).font(.subheadline).foregroundStyle(.red)
+                    Text(LocalizedStringKey(validation.titleKey)).font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("profile.complaint.validation")
                 }
                 // PLY-27-3: one primary 提交投诉 (complaint/index.wxml:75-76). A valid draft goes straight to the
@@ -277,7 +300,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 Text(verbatim: review.reason).accessibilityIdentifier("profile.complaint.reviewText")
                 if sending.state == .succeeded {
                     Label("profile.complaint.submit.done", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("profile.complaint.submit.done")
                 } else if !sending.isConfigured {
                     Text("profile.complaint.notSubmitted").font(.subheadline).foregroundStyle(.secondary)
@@ -286,7 +309,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
             if case .failed(let failure) = sending.state {
                 Section {
-                    Text(LocalizedStringKey(failure.titleKey)).foregroundStyle(.red)
+                    Text(LocalizedStringKey(failure.titleKey)).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("profile.complaint.submit.failure")
                     if case .rejected(let message?) = failure {
                         Text(verbatim: message).font(.subheadline).accessibilityIdentifier("profile.complaint.submit.serverMessage")

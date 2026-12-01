@@ -53,7 +53,7 @@ import SwiftUI
                 Text("mp.feedback.category.question").tag(PostGameFeedbackCategory.question)
                 Text("mp.feedback.category.other").tag(PostGameFeedbackCategory.other)
             } label: { Text("mp.feedback.category") }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .disabled(locked)
             .accessibilityIdentifier("journeyFeedback.category")
         }
@@ -89,6 +89,7 @@ import SwiftUI
                 .accessibilityIdentifier("journeyFeedback.text")
             Text("mp.feedback.count \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)")
                 .cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                .accessibilityLabel(Text("mp.feedback.count.a11y \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)"))
         }
         status
         CYScreenOfflineWriteBanner(

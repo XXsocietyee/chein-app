@@ -10,20 +10,34 @@ import SwiftUI
     var workspace: SquareWorkspaceCoordinator? = nil
     @Environment(\.squareReportContext) private var reportContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// MP square/detail/index.wxml:101-117,180-203 renders the action row and 留下你的评论 for everyone; a signed-out
+    /// tap goes to sign-in (write-before-login). Nil when no sign-in route exists here.
+    private var signedOutSignIn: (() -> Void)? {
+        guard actions?.identity.accountID == nil else { return nil }
+        return rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
     @Environment(\.squareRelatedTopic) private var relatedTopicContext
+    @Environment(\.squarePlayDestination) private var playDestination
     @Environment(\.squareDeletion) private var deletion
     @Environment(\.squareShareLink) private var shareLink
     @Environment(\.squareAuthorFollowState) private var followState
+    @Environment(\.squareViewerAvatar) private var viewerAvatar
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.ugcSafetyContext) private var ugcSafety
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private struct ShareRoute: Identifiable { let id = UUID(); let payload: CYSquareSharePayload; let url: URL }
     @State private var showsAuthorProfile = false
     @State private var relatedTopic: SquareRelatedTopicSelection?
+    @State private var playTopic: SquareRelatedTopicSelection?
     @State private var reportTarget: ReportRoute?
     private struct ReportRoute: Identifiable { let id = UUID(); let target: SquareReportTarget }
     @State private var showsWorkspaceEdit = false
     @State private var blockTarget: BlockTarget?
+    /// App Store 1.2: a block that didn't reach the server says so instead of silently doing nothing.
+    @State private var blockFailureKey: String?
     private struct BlockTarget: Identifiable { let id = UUID(); let memberID: Int; let authorName: String? }
     private struct EditorRoute: Identifiable { let id = UUID(); let purpose: SocialEditorPurpose; let target: SocialActionTarget; let text: String; var enabled = true }
     @State private var editor: EditorRoute?
@@ -33,10 +47,26 @@ import SwiftUI
     @State private var detailIssue: Error?
     @State private var commentIssue: Error?
     @State private var comments = SquareCommentPagination()
+    /// MP wave2 0701a18d: a page-1 comment re-read that fails while comments are shown keeps them, says so inline.
+    @State private var commentRefreshIssue: Error?
     @State private var detailLoading = false
     @State private var commentsLoading = false
     @State private var generation = 0
     @State private var loadedKey: Key?
+    /// MP post-actions 删除 for a legacy square post (index.js:775-805 `/api/creativesquare/delete`, danger confirm first).
+    @State private var legacyDeleteConfirm = false
+    @State private var legacyDeleting = false
+    @State private var legacyDeleted = false
+    @State private var legacyDeleteFailed = false
+    /// MP A-04 `deleteComment` on a legacy comment: danger confirm (club.comment.delete), then `/api/comment/delete`.
+    @State private var legacyCommentTarget: SquareComment?
+    @State private var legacyCommentDeleting = false
+    @State private var legacyCommentDeleteFailed = false
+    /// fix-1128b-social #1 (MP square/detail index.js:493-540): v1 like / bookmark / comment-like toggle at once and the
+    /// shown state is the server's re-read, not a local guess.
+    @State private var instantBusy = false
+    @State private var instantMessage: String?
+    @State private var instantOwner = UUID()
     @QuestifyReduceMotion private var reduceMotion
     private struct Key: Hashable { let id: Int; let generation: SquareContentGeneration; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, generation: contentGeneration, scope: reader.scope, configured: reader.isConfigured) }
@@ -44,11 +74,17 @@ import SwiftUI
         List {
             if let governanceContext { SquareGovernanceEntryView(context: governanceContext) }
             if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
-            if reader.isOfflineExample { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
+            if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
             if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key { ProgressView().frame(maxWidth: .infinity) }
+            else if loadedKey != key { CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading").listRowBackground(Color.clear) }
             else {
-                if detailLoading { ProgressView().frame(maxWidth: .infinity) }
+                // P10: the loading state says what loads (MP shows the detail skeleton here).
+                if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                if legacyDeleted {
+                    // MP deleteDone 回执: the post is gone and the page falls to 这条帖文暂不可用 with a way back.
+                    Label("square.xcx.delete.postDone", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("square.delete.postDone")
+                }
                 if let detailIssue {
                     // C-S3 (MP square/detail index.wxml:12-27): the cause decides the title; a way back is always there.
                     if post == nil {
@@ -58,27 +94,47 @@ import SwiftUI
                 if let post {
                     UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
                         Section {
-                            SquarePostContent(post: post, mediaScope: reader.scope, showsCounts: actions?.identity.accountID == nil,
+                            // MP post-body order: text, then the play card, then the photo strip (index.wxml:56-99).
+                            SquarePostContent(post: post, showImages: false, mediaScope: reader.scope, showsCounts: actions?.identity.accountID == nil,
                                               avatarMenuItems: avatarMenuItems(post), onAvatarPick: { pickAvatarItem($0, post: post) },
-                                              onFollow: inlineFollow(post)).accessibilityIdentifier("square.detailPost")
-                            if !post.videos.isEmpty { SquarePostVideoList(videos: post.videos) }
-                            if post.isTopicTemplate || post.referenceTitle != nil {
+                                              onFollow: inlineFollow(post), listFacts: false).accessibilityIdentifier("square.detailPost")
+                            let cardFacts = SquarePostCardFacts(post)
+                            if cardFacts.isCompletionShare {
+                                // MP cy-completion-share-card replaces the play card and the photo strip (index.wxml:57-92).
+                                SquareDetailCompletionCard(post: post, cover: cardFacts.playCover, showsTitleRow: !post.strava.showsActivity, scope: reader.scope)
+                                SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
+                            } else if post.isTopicTemplate || post.referenceTitle != nil {
                                 // C-S1: MP feed-play-card on the detail page (看看模板 / 试玩).
-                                SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { relatedTopic = $0 }
+                                SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { openPlay($0) }
                             } else {
                                 SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
                             }
-                            SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
+                            if !cardFacts.isCompletionShare && !post.images.isEmpty {
+                                NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages")
+                            }
+                            if let routeImage = post.routeImage {
+                                NativeMediaGalleryEntry(sources: [routeImage], scope: reader.scope, titleKey: "media.destination.squareImages")
+                            }
+                            if !post.videos.isEmpty { SquarePostVideoList(videos: post.videos) }
+                            if !SquarePostCardFacts(post).isCompletionShare || post.strava.showsActivity {
+                                SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
+                            }
                             // Mini `components/route-map`: live route only with a provider; the post's own snapshot is already in the gallery.
                             if let topicID = post.topicID, topicID > 0 { CYSquareRouteMapCard(topicID: topicID) }
                             if let actions, actions.identity.accountID != nil {
                                 postActions(post, actions: actions)
+                            } else if let signIn = signedOutSignIn {
+                                signedOutPostActions(post, signIn: signIn)
                             }
-                            if post.memberID == 0 {
-                                Text(verbatim: "—").foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("square.author.unknown")
-                            } else if let viewer = actions?.identity.accountID, viewer == post.memberID {
-                                CreativeSquareAuthorDeleteSection(signedIn: reader.isSignedIn, highlightedPostID: post.id, load: { try await reader.ownCreativeSquareIDs() }, remove: { try await reader.deleteOwnCreativeSquare(postID: $0) })
+                            if let instantMessage {
+                                Label(LocalizedStringKey(instantMessage), systemImage: "exclamationmark.circle")
+                                    .font(.footnote).foregroundStyle(CYColor.warningText)
+                                    .accessibilityIdentifier("square.detail.instantMessage")
+                            }
+                            // The MP detail has no 我的广场 list: the author deletes this post from the ⋯ menu (post-actions 删除).
+                            if legacyDeleteFailed {
+                                Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText)
+                                    .accessibilityIdentifier("square.delete.postFailed")
                             }
                             // Round 4 flow (MP square/detail goUserInfoClcik): the author's page opens from the avatar menu
                             // (访问个人主页); the MP has no separate 查看作者主页 row.
@@ -96,17 +152,35 @@ import SwiftUI
                 // Detail failure never renders orphan comments without their post context.
                 if let post, !(ugcSafety?.isBlocked(memberID: post.memberID, authorName: post.nickname) ?? false) {
                     Section("square.comments") {
+                        if legacyCommentDeleteFailed {
+                            // MP toast 删除失败，请重试 stays visible in the thread it belongs to.
+                            Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("square.delete.legacyCommentFailed")
+                        }
                         if let commentIssue {
                             // Round 4 copy (MP square/detail wxml): the comment section failure reads 评论加载失败 / 重试.
                             SquareIssueView(error: commentIssue, retry: { Task { await loadComments(operation: generation, captured: key) } },
                                             title: comments.items.isEmpty ? "fixr3.square.commentsFailed" : "fixr3.square.moreCommentsFailed")
+                        }
+                        if let commentRefreshIssue, !comments.items.isEmpty {
+                            SquareIssueView(error: commentRefreshIssue, retry: { Task { await refreshAfterWrite(comments: true) } },
+                                            title: "square.comments.refreshFailed")
+                                .accessibilityIdentifier("square.comments.refreshFailed")
                         }
                         ForEach(SquareComment.threaded(comments.items)) { comment in
                             UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
                                 commentRow(comment).accessibilityIdentifier("square.comment.\(comment.id)")
                             }
                         }
-                        if commentsLoading { ProgressView().frame(maxWidth: .infinity) }
+                        if commentsLoading {
+                            // MP 正在加载更多评论… under the list; the first page says what loads too (P10).
+                            if comments.items.isEmpty {
+                                CYSkeleton(variant: .row, label: "club.discussion.loading")
+                            } else {
+                                ProgressView { Text("mpr3.square.detail.loadingMoreComments") }
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
                         else if comments.items.isEmpty && commentIssue == nil {
                             Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
                                 .foregroundStyle(.secondary)
@@ -134,18 +208,43 @@ import SwiftUI
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let post, let actions, actions.identity.accountID != nil, loadedKey == key {
-                // Source sticky bar "留下你的评论"; opens the existing reviewed comment editor.
-                CYFooterBar {
-                    Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
+            if post != nil, loadedKey == key, let signIn = signedOutSignIn {
+                VStack(spacing: 0) {
+                    Divider()
+                    Button(action: signIn) {
                         Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
-                    .disabled(!post.viewerCanComment)
-                    .accessibilityIdentifier("square.commentBar")
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("square.commentBar.signIn")
                 }
+                .background(.bar)
+            }
+            if let post, let actions, actions.identity.accountID != nil, loadedKey == key {
+                // Source sticky bar "留下你的评论"; opens the existing reviewed comment editor.
+                // r10 N-25: system bar material + divider instead of the custom CYFooterBar (square/detail/index.wxml).
+                // MP david_npl: the viewer's avatar sits left of the comment field (default avatar when none is known).
+                VStack(spacing: 0) {
+                    Divider()
+                    HStack(spacing: 12) {
+                        SquareAuthorAvatar(source: commentBarAvatar(actions), size: 32)
+                            .accessibilityHidden(true)
+                        Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
+                            Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .disabled(!post.viewerCanComment)
+                        .accessibilityIdentifier("square.commentBar")
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
+                .background(.bar)
             }
         }
         .navigationDestination(item: $cloudProfile) { member in
@@ -159,14 +258,17 @@ import SwiftUI
                 SquareRelatedTopicDestination(selection: selected, squareReader: reader, topicReader: context.reader)
             } else { SocialIssueView(error: SocialActionBlock.changed) }
         }
+        .modifier(SquarePlayPushModifier(selection: $playTopic, squareReader: reader))
         .onChange(of: key) { _, _ in relatedTopic = nil }
+        .onChange(of: key) { _, _ in playTopic = nil }
         .onChange(of: relatedTopicContext?.reader.scope) { _, _ in relatedTopic = nil }
-        .cySheet(item: $editor, onDismiss: { applyFollowReceipt() }) { item in Group {
+        .cySheet(item: $editor, onDismiss: { applyFollowReceipt(); refreshAfterEditor() }) { item in Group {
             if let actions { NavigationStack { SocialActionEditorView(purpose: item.purpose, target: item.target, coordinator: actions, initialText: item.text, contentGeneration: contentGeneration, initialEnabled: item.enabled) }.id(actions.identity) }
         }.cySheet(detents: [.large]) }
         .navigationDestination(isPresented: $showsAuthorProfile) {
             if let accountReader, let post, post.memberID > 0 {
                 SocialPublicProfileView(memberID: post.memberID, reader: accountReader, squareReader: reader, actions: actions)
+                    .cyPushedChrome(domain: .player)
             }
         }
         .onChange(of: key) { _, _ in showsAuthorProfile = false; blockTarget = nil }
@@ -179,7 +281,10 @@ import SwiftUI
                 let targetToBlock = target
                 blockTarget = nil
                 Task {
-                    try? await ugcSafety?.blockUser(memberID: targetToBlock.memberID, authorName: targetToBlock.authorName)
+                    guard let ugcSafety else { blockFailureKey = "ugc.safety.error.signedOut"; return }
+                    do { try await ugcSafety.blockUser(memberID: targetToBlock.memberID, authorName: targetToBlock.authorName) }
+                    catch UGCContentSafetyError.signedOut { blockFailureKey = "ugc.safety.error.signedOut" }
+                    catch { blockFailureKey = "ugc.safety.error.submitFailed" }
                 }
             } label: {
                 Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmButton", table: "UGCSafety", locale: locale)))
@@ -189,6 +294,12 @@ import SwiftUI
             }
         } message: { _ in
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
+        }
+        .alert(
+            Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(blockFailureKey ?? "ugc.safety.error.submitFailed"), table: "UGCSafety", locale: locale))),
+            isPresented: Binding(get: { blockFailureKey != nil }, set: { if !$0 { blockFailureKey = nil } })
+        ) {
+            // No actions: the system adds its standard OK button.
         }
         .cySheet(item: $reportTarget) { item in
             NavigationStack { SquareReportView(target: item.target, context: reportContext) }
@@ -206,7 +317,23 @@ import SwiftUI
             // A confirmed comment deletion refreshes the thread; a deleted post leaves no stale body on screen.
             if case .done(let target)? = phase { if case .post = target { post = nil; comments = SquareCommentPagination() } else { Task { await reload() } } }
         }
-        .onChange(of: key) { _, _ in deletion?.retire() }
+        .onChange(of: key) { _, _ in deletion?.retire(); legacyDeleteConfirm = false; legacyCommentTarget = nil; legacyCommentDeleteFailed = false }
+        .confirmationDialog(Text("square.xcx.delete.commentTitle"), isPresented: Binding(get: { legacyCommentTarget != nil }, set: { if !$0 { legacyCommentTarget = nil } }), titleVisibility: .visible, presenting: legacyCommentTarget) { comment in
+            Button("square.xcx.delete.commentConfirm", role: .destructive) {
+                let commentID = comment.id
+                legacyCommentTarget = nil
+                Task { await deleteLegacyComment(commentID) }
+            }
+        } message: { _ in
+            Text("square.xcx.delete.commentIrreversible")
+        }
+        .confirmationDialog(Text(legacyPostDeleteTitle), isPresented: $legacyDeleteConfirm, titleVisibility: .visible) {
+            Button("square.xcx.delete.postConfirm", role: .destructive) {
+                if let postID = post?.id { Task { await deleteLegacyPost(postID) } }
+            }
+        } message: {
+            Text(legacyPostDeleteMessage)
+        }
         .task(id: key) { await reload() }
         .refreshable { await reload() }
         .onDisappear { generation += 1; detailLoading = false; commentsLoading = false }
@@ -217,7 +344,7 @@ import SwiftUI
         SquareCloudFeedContext(
             viewerID: actions?.identity.accountID,
             offline: reader.isOfflineExample,
-            onDoubleTapLike: actions == nil ? nil : { post in self.openReviewed(.init(purpose: .like, target: .post(post.id), text: "")) },
+            onDoubleTapLike: actions == nil ? nil : { post in self.doubleTapLike(post) },
             onFollow: actions == nil ? nil : { post in guard post.memberID > 0 else { return }; self.openReviewed(.init(purpose: .toggleFollow, target: .member(post.memberID), text: "")) },
             onRepost: actions == nil ? nil : { post in
                 let card = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images)
@@ -243,10 +370,36 @@ import SwiftUI
             reportTarget = .init(target: target)
         }
     }
+    /// Like · comment · bookmark · share: four body-size labels with counts pass 375 pt at AX5, so they stack (same order).
+    private var postActionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: 28))
+    }
+    /// Signed out: the same counts as `postActions`; every tap asks for sign-in first (MP ensureLoginFor).
+    private func signedOutPostActions(_ post: SquarePost, signIn: @escaping () -> Void) -> some View {
+        postActionLayout {
+            Button(action: signIn) {
+                Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: "heart") }
+            }
+            .tint(.primary)
+            .accessibilityLabel(Text("square.like"))
+            .accessibilityHint(Text("mp.common.signIn"))
+            .accessibilityIdentifier("square.detail.like.signIn")
+            Button(action: signIn) {
+                Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+            }
+            .tint(.primary)
+            .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+            .accessibilityHint(Text("mp.common.signIn"))
+            .accessibilityIdentifier("square.detail.comment.signIn")
+        }
+        .buttonStyle(.borderless).font(.body).labelStyle(.titleAndIcon)
+    }
     /// Mini-program `actions`: like, comment and favourite with their counts. Favourite only where it can work.
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
-        HStack(spacing: 28) {
-            Button { editor = .init(purpose: .like, target: .post(post.id), text: "") } label: {
+        postActionLayout {
+            Button { likeTapped(post, actions: actions) } label: {
                 Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)).contentTransition(reduceMotion ? .opacity : .numericText()) } icon: {
                     let heart = Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart")
                     if #available(iOS 18.0, *) {
@@ -258,7 +411,9 @@ import SwiftUI
             }
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: post.isLiked)
             .tint(post.isLiked == 1 ? .red : .primary)
-            .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityAddTraits(post.isLiked == 1 ? .isSelected : []).accessibilityIdentifier("square.detail.like")
+            .disabled(instantBusy)
+            .accessibilityLabel(Text(post.isLiked == 1 ? LocalizedStringKey("square.unlike") : LocalizedStringKey("square.like")))
+            .accessibilityValue(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityAddTraits(post.isLiked == 1 ? .isSelected : []).accessibilityIdentifier("square.detail.like")
             if post.viewerCanComment {
                 Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
                     Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
@@ -271,7 +426,7 @@ import SwiftUI
                     .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
             }
             if post.generation == .communityV1 {
-                Button { editor = .init(purpose: .bookmark, target: .post(post.id), text: ""); editor?.enabled = post.isBookmarked != 1 } label: {
+                Button { bookmarkTapped(post, actions: actions) } label: {
                     let star = Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
                     if #available(iOS 18.0, *) {
                         star.symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion && post.isBookmarked == 1)
@@ -279,13 +434,14 @@ import SwiftUI
                         star
                     }
                 }
+                    .disabled(instantBusy)
                     .tint(post.isBookmarked == 1 ? .orange : .primary).accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : []) // C-S2: saved state shows
                     .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add"))).accessibilityHint(Text("social.editor.bookmark")).accessibilityIdentifier("square.detail.bookmark")
             }
             // Mini `act-share` sits right after the other actions (owner 2026-11-09, Threads-style).
             // native-r2 N-24: the system share sheet straight from `ShareLink` (no custom half sheet in between).
             if let route = makeShareRoute(for: post) {
-                ShareLink(item: route.url, preview: SharePreview(route.payload.excerpt ?? "城瘾Hub")) { Image(systemName: "paperplane") }
+                ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) { Image(systemName: "paperplane") }
                     .tint(.primary)
                     .simultaneousGesture(TapGesture().onEnded {
                         MiniProgramAnalytics.track(analytics, "content_share", bizType: "square", bizID: MiniProgramAnalytics.bizID(post.id), pagePath: "/pages/square/detail/index")
@@ -296,6 +452,8 @@ import SwiftUI
         }
         .buttonStyle(.borderless).font(.body).labelStyle(.titleAndIcon)
         .frame(minHeight: 44)
+        .cyHaptic(.selection, trigger: post.isLiked)
+        .cyHaptic(.selection, trigger: post.isBookmarked)
     }
     /// Mini `square-share.js`: a publicly shareable post links to its parsed detail URL. Anything else has no public URL.
     private func makeShareRoute(for post: SquarePost) -> ShareRoute? {
@@ -319,6 +477,11 @@ import SwiftUI
     }
     /// C-S8 (MP square/detail wxml:44): inline 关注 when the viewer is known not to follow the author, the author is
     /// not the viewer, and the post has no play cover (the MP hides it then).
+    /// MP square/detail 试玩 (`goPlay`, index.js:186-193) opens the play page directly; without a session play page
+    /// (fixtures, other hosts) it keeps the related-topic push.
+    private func openPlay(_ selected: SquareRelatedTopicSelection) {
+        if playDestination != nil { playTopic = selected } else { relatedTopic = selected }
+    }
     private func inlineFollow(_ post: SquarePost) -> (() -> Void)? {
         guard let actions, let viewer = actions.identity.accountID, post.memberID > 0, post.memberID != viewer,
               !SquarePostCardFacts(post).hasPlayCover,
@@ -339,23 +502,55 @@ import SwiftUI
         default: break
         }
     }
+    /// MP `club.post.delete` (danger-actions.js:66-77): the title names the post by its excerpt; the
+    /// body lists both consequences, the same as `SquareDeletionConfirmView` on the v2 path.
+    private var legacyPostDeleteTitle: String {
+        if let excerpt = SquareDeletionConfirmView.excerpt(post?.contents) {
+            return appLocalized("square.xcx.delete.postTitle \(excerpt)", locale: locale)
+        }
+        return appLocalized("square.xcx.delete.postTitleImageOnly", locale: locale)
+    }
+    private var legacyPostDeleteMessage: String {
+        appLocalized("square.xcx.delete.postCascade", locale: locale) + "\n" + appLocalized("square.xcx.delete.postIrreversible", locale: locale)
+    }
+    /// MP cy-post-actions (Figma 347:737): two grouped cards, reversible (编辑) then disposal (删除 / 举报).
+    /// Native `Menu` sections draw the same split; 屏蔽 (App Store UGC safety) closes the disposal group.
     private func postMenu(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
         Menu {
-            if post.memberID == actions.identity.accountID {
-                if workspace != nil || contentGeneration != .communityV1 {
+            if post.memberID == actions.identity.accountID, workspace != nil || contentGeneration != .communityV1 {
+                Section {
                     Button("square.edit", systemImage: "pencil") { if workspace != nil { showsWorkspaceEdit = true } else { editor = .init(purpose: .editPost, target: .post(post.id), text: post.contents ?? "") } }
                 }
+            }
+            Section {
+                postDisposalItems(post, actions: actions)
+            }
+        } label: {
+            Label("social.actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel(Text("social.actions"))
+        .accessibilityIdentifier("social.post.actions")
+    }
+    @ViewBuilder
+    private func postDisposalItems(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
+            if post.memberID == actions.identity.accountID {
                 if let target = SquareDeletionTarget(post: post), deletion?.isAllowed(target) == true {
                     Button("square.xcx.delete.post", systemImage: "trash", role: .destructive) { deletion?.prepare(target) }
                         .accessibilityIdentifier("square.delete.postEntry")
+                } else if post.generation == .legacySquare, reader.isSignedIn {
+                    // MP post-actions 删除 on a legacy post: confirm, then `/api/creativesquare/delete`.
+                    Button("square.xcx.delete.post", systemImage: "trash", role: .destructive) { legacyDeleteConfirm = true }
+                        .disabled(legacyDeleting)
+                        .accessibilityIdentifier("square.delete.legacyPostEntry")
                 }
             }
             if post.generation != .unknown {
-                Button("square.report", systemImage: "exclamationmark.bubble") {
+                Button(LocalizedStringKey(postReported(post) ? "social1128.reported" : "square.report"), systemImage: "exclamationmark.bubble") {
                     if post.generation == .legacySquare { editor = .init(purpose: .report, target: .post(post.id), text: "") }
                     else if let target = try? SquareReportTarget(post: post) { reportTarget = .init(target: target) }
                 }
-                .accessibilityLabel(Text("square.report"))
+                .disabled(postReported(post))
+                .accessibilityLabel(Text(LocalizedStringKey(postReported(post) ? "social1128.reported" : "square.report")))
                 .accessibilityIdentifier("squareReport.postEntry")
             }
             if SquareAuthorSafety.showsBlockEntry(authorMemberID: post.memberID, viewerMemberID: actions.identity.accountID) {
@@ -365,11 +560,6 @@ import SwiftUI
                     .accessibilityLabel(Text("square.block"))
                     .accessibilityIdentifier("square.block.postEntry")
             }
-        } label: {
-            Label("social.actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-        }
-        .accessibilityLabel(Text("social.actions"))
-        .accessibilityIdentifier("social.post.actions")
     }
     @ViewBuilder private func commentRow(_ comment: SquareComment) -> some View {
         if comment.lifecycle == "DELETED" {
@@ -393,6 +583,12 @@ import SwiftUI
             .accessibilityIdentifier("square.comment.follow.\(comment.id)")
         }
     }
+    /// Like · reply · report · delete · ⋯ in one row; at AX text sizes they stack so no action is pushed off screen.
+    private var commentActionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 20))
+    }
     /// Mini-program comment row: avatar, name and time; the text; then like count, reply and the overflow actions.
     private func liveCommentRow(_ comment: SquareComment) -> some View {
         HStack(alignment: .top, spacing: 10) {
@@ -401,30 +597,32 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     if let accountReader, comment.memberID > 0 {
-                        NavigationLink { SocialPublicProfileView(memberID: comment.memberID, reader: accountReader, squareReader: reader, actions: actions) } label: { commentAuthor(comment) }
+                        NavigationLink { SocialPublicProfileView(memberID: comment.memberID, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) } label: { commentAuthor(comment) }
                             .buttonStyle(.borderless).tint(.primary)
                     } else {
                         commentAuthor(comment)
                     }
                     Spacer(minLength: 8)
-                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date()).font(.caption).foregroundStyle(.secondary) }
+                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date(), detailFormat: true).font(.caption).foregroundStyle(.secondary) }
                 }
                 if let name = comment.replyName(in: comments.items) {
                     Text("square.replyingTo \(name)").font(.caption).foregroundStyle(.secondary)
                 }
                 if let contents = comment.contents { Text(verbatim: contents).textSelection(.enabled) }
                 NativeMediaGalleryEntry(sources: comment.images, scope: reader.scope, titleKey: "media.destination.squareImages")
-                HStack(spacing: 20) {
-                    let likeLabel = Label { Text(verbatim: SquareCountDisplay.text(comment.likeCount)) } icon: { Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill") }
+                commentActionLayout {
+                    let likeLabel = Label { Text(verbatim: SquareCountDisplay.text(comment.likeCount)).monospacedDigit().contentTransition(reduceMotion ? .opacity : .numericText()) } icon: { Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill") }
                         .font(.caption).foregroundStyle(comment.isLiked == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                     if let actions, actions.identity.accountID != nil {
                         // C-S4 (MP comment row): like and 回复 act inline; the ⋯ menu keeps block / delete.
-                        Button { editor = .init(purpose: .commentLike, target: .comment(postID: id, commentID: comment.id), text: "", enabled: comment.isLiked == 0) } label: { likeLabel }
+                        Button { commentLikeTapped(comment, actions: actions) } label: { likeLabel }
+                            .disabled(instantBusy)
                             .buttonStyle(.borderless)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text(comment.isLiked == 0 ? LocalizedStringKey("square.like") : LocalizedStringKey("square.unlike")))
                             .accessibilityValue(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
                             .accessibilityIdentifier("square.comment.like.\(comment.id)")
+                            .cyHaptic(.selection, trigger: comment.isLiked)
                         if post?.viewerCanComment == true {
                             Button { editor = .init(purpose: .comment, target: .comment(postID: id, commentID: comment.id), text: "") } label: {
                                 Text("social.reply").font(.caption).foregroundStyle(.secondary)
@@ -439,33 +637,44 @@ import SwiftUI
                     }
                     // Mini-program comment row keeps 举报 visible beside the like count, not inside the overflow.
                     if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
-                        Button { reportComment(comment) } label: { Text("square.report").font(.caption).foregroundStyle(.secondary) }
+                        Button { reportComment(comment) } label: { Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")).font(.caption).foregroundStyle(.secondary) }
                             .buttonStyle(.borderless)
+                            .disabled(commentReported(comment))
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) // C-S5
-                            .accessibilityLabel(Text("square.report"))
+                            .accessibilityLabel(Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")))
                             .accessibilityIdentifier("squareReport.commentEntry.\(comment.id)")
+                    }
+                    // MP A-04 (index.wxml:162-164): the author's own comment shows 删除 inline, right after 举报.
+                    if let actions, actions.identity.accountID != nil, comment.memberID == actions.identity.accountID, let post,
+                       let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
+                        Button(role: .destructive) { deletion?.prepare(target) } label: { Text("square.xcx.delete.comment").font(.caption) }
+                            .buttonStyle(.borderless)
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
+                            .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
+                            .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
+                    }
+                    if comment.generation == .legacySquare, let actions, let viewer = actions.identity.accountID, comment.memberID == viewer {
+                        Button(role: .destructive) { legacyCommentTarget = comment } label: { Text("square.xcx.delete.comment").font(.caption) }
+                            .buttonStyle(.borderless)
+                            .disabled(legacyCommentDeleting)
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
+                            .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
+                            .accessibilityIdentifier("square.delete.legacyCommentEntry.\(comment.id)")
                     }
                     Spacer(minLength: 0)
                     if let actions, actions.identity.accountID != nil,
-                       SquareAuthorSafety.showsBlockEntry(authorMemberID: comment.memberID, viewerMemberID: actions.identity.accountID)
-                        || (comment.memberID == actions.identity.accountID && post.flatMap { SquareDeletionTarget(post: $0, comment: comment) }.map { deletion?.isAllowed($0) == true } == true) {
-                        // ⋯ only when it holds something (block / delete); like and 回复 are inline (C-S4).
+                       SquareAuthorSafety.showsBlockEntry(authorMemberID: comment.memberID, viewerMemberID: actions.identity.accountID) {
+                        // ⋯ holds only 屏蔽 (App Store UGC safety); like, 回复, 举报 and 删除 are inline as in the MP.
                         Menu {
-                            if SquareAuthorSafety.showsBlockEntry(authorMemberID: comment.memberID, viewerMemberID: actions.identity.accountID) {
-                                Button("square.block", systemImage: "hand.raised") {
-                                    blockTarget = .init(memberID: comment.memberID, authorName: comment.nickname)
-                                }
-                                    .accessibilityIdentifier("square.block.commentEntry.\(comment.id)")
+                            Button("square.block", systemImage: "hand.raised") {
+                                blockTarget = .init(memberID: comment.memberID, authorName: comment.nickname)
                             }
-                            if comment.memberID == actions.identity.accountID, let post,
-                               let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
-                                Button("square.xcx.delete.comment", systemImage: "trash", role: .destructive) { deletion?.prepare(target) }
-                                    .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
-                            }
+                                .accessibilityIdentifier("square.block.commentEntry.\(comment.id)")
                         } label: {
                             Label("social.actions", systemImage: "ellipsis").labelStyle(.iconOnly).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel(Self.commentMoreLabel(comment.nickname))
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
                 }
@@ -504,10 +713,104 @@ import SwiftUI
             deletion.resolveUnknown(stillPresent: row.map { $0.lifecycle != "DELETED" } ?? false)
         }
     }
+    // MARK: fix-1128b-social #3 已举报 (MP square/detail: a reported post / comment shows 已举报 and cannot be reported again)
+
+    /// True once this viewer's report on the v1 target is submitted or pending (the coordinator's durable lock).
+    private func isReported(_ target: SquareReportTarget?) -> Bool {
+        guard let target, let reportContext, let identity = reportContext.access.identity else { return false }
+        return reportContext.coordinator.isLocked(target: target, identity: identity)
+    }
+    private func postReported(_ post: SquarePost) -> Bool {
+        _ = reportTarget?.id
+        guard post.generation == .communityV1 else { return false }
+        return isReported(try? SquareReportTarget(post: post))
+    }
+    private func commentReported(_ comment: SquareComment) -> Bool {
+        _ = reportTarget?.id
+        guard comment.generation == .communityV1, let post else { return false }
+        return isReported(try? SquareReportTarget(post: post, comment: comment))
+    }
+
+    // MARK: fix-1128b-social #1 immediate v1 toggles
+
+    private func likeTapped(_ post: SquarePost, actions: SocialActionCoordinator) {
+        instantOrReview(.action(.like, enabled: post.isLiked != 1), target: .post(post.id),
+                        fallback: .init(purpose: .like, target: .post(post.id), text: ""), actions: actions)
+    }
+    private func bookmarkTapped(_ post: SquarePost, actions: SocialActionCoordinator) {
+        instantOrReview(.action(.bookmark, enabled: post.isBookmarked != 1), target: .post(post.id),
+                        fallback: .init(purpose: .bookmark, target: .post(post.id), text: "", enabled: post.isBookmarked != 1), actions: actions)
+    }
+    private func commentLikeTapped(_ comment: SquareComment, actions: SocialActionCoordinator) {
+        let target = SocialActionTarget.comment(postID: id, commentID: comment.id)
+        instantOrReview(.communityCommentLike(enabled: comment.isLiked == 0, requestID: UUID().uuidString), target: target,
+                        fallback: .init(purpose: .commentLike, target: target, text: "", enabled: comment.isLiked == 0), actions: actions)
+    }
+    /// MP double-tap likes only (it never unlikes).
+    private func doubleTapLike(_ post: SquarePost) {
+        guard let actions else { return }
+        if contentGeneration == .communityV1, post.isLiked == 1 { return }
+        likeTapped(post, actions: actions)
+    }
+    /// v1 with a live community writer: send now. Otherwise (legacy square, writes off) the reviewed editor opens.
+    private func instantOrReview(_ command: SocialActionCommand, target: SocialActionTarget, fallback: EditorRoute,
+                                 actions: SocialActionCoordinator) {
+        guard contentGeneration == .communityV1, actions.availability(for: command, target: target) == .approved else {
+            editor = fallback
+            return
+        }
+        guard !instantBusy else { return }
+        instantBusy = true
+        instantMessage = nil
+        Task { await runInstant(command, target: target, actions: actions) }
+    }
+    private func runInstant(_ command: SocialActionCommand, target: SocialActionTarget, actions: SocialActionCoordinator) async {
+        let captured = key
+        let outcome = await actions.sendImmediately(command, target: target, ownerID: instantOwner)
+        instantBusy = false
+        guard captured == key else { return }
+        instantMessage = outcome.messageKey
+        if outcome == .confirmed { await refreshAfterWrite(comments: target.commentID != nil) }
+    }
+    /// Server-confirmed state: re-read the post (counts, liked / saved) or the comment thread in place.
+    private func refreshAfterWrite(comments refreshComments: Bool) async {
+        let captured = key, operation = generation
+        if refreshComments {
+            guard !comments.items.isEmpty else {
+                comments = SquareCommentPagination()
+                await loadComments(operation: operation, captured: captured)
+                return
+            }
+            // MP wave2 0701a18d: the thread stays on screen while page 1 is read again behind it.
+            commentRefreshIssue = nil
+            do {
+                let page = try await reader.squareComments(route: .init(id: id, generation: contentGeneration), pageNumber: 1)
+                guard captured == key, operation == generation else { return }
+                var fresh = SquareCommentPagination(); try fresh.accept(page)
+                comments = fresh
+            } catch is CancellationError {
+            } catch {
+                if captured == key, operation == generation { commentRefreshIssue = error }
+            }
+            return
+        }
+        guard let value = try? await reader.squareDetail(route: .init(id: id, generation: contentGeneration)) else { return }
+        guard captured == key, operation == generation else { return }
+        post = value
+    }
+    /// A comment or reply sent from the editor shows in the thread and the post's comment count (MP reloads both).
+    private func refreshAfterEditor() {
+        guard contentGeneration == .communityV1 else { return }
+        Task {
+            await refreshAfterWrite(comments: false)
+            await refreshAfterWrite(comments: true)
+        }
+    }
     private func reload() async {
         generation += 1
         let operation = generation, captured = key
-        post = nil; comments = SquareCommentPagination(); detailIssue = nil; commentIssue = nil
+        post = nil; comments = SquareCommentPagination(); detailIssue = nil; commentIssue = nil; commentRefreshIssue = nil
+        legacyDeleted = false; legacyDeleteFailed = false
         detailLoading = false; commentsLoading = false; loadedKey = captured
         guard reader.isConfigured else { return }
         detailLoading = true
@@ -515,6 +818,52 @@ import SwiftUI
         async let detailTask: Void = loadDetail(operation: operation, captured: captured)
         async let commentTask: Void = loadComments(operation: operation, captured: captured)
         _ = await (detailTask, commentTask)
+    }
+    /// MP deleteSquarePost: soft delete with ownership checked server side; on success the detail falls to its
+    /// unavailable state (这条帖文暂不可用 · 返回上一页). The re-read list must no longer hold the post.
+    private func deleteLegacyPost(_ postID: Int) async {
+        guard !legacyDeleting, postID > 0 else { return }
+        legacyDeleting = true; legacyDeleteFailed = false
+        defer { legacyDeleting = false }
+        let captured = key
+        do {
+            let remaining = try await reader.deleteOwnCreativeSquare(postID: postID)
+            guard captured == key else { return }
+            guard !remaining.contains(postID) else { legacyDeleteFailed = true; return }
+            generation += 1
+            post = nil; comments = SquareCommentPagination(); commentIssue = nil
+            detailLoading = false; commentsLoading = false
+            detailIssue = SquareReadFailure.unavailable
+            legacyDeleted = true
+        } catch is CancellationError {
+        } catch { if captured == key { legacyDeleteFailed = true } }
+    }
+    private func commentBarAvatar(_ actions: SocialActionCoordinator) -> String? {
+        guard let viewerAvatar, viewerAvatar.memberID == actions.identity.accountID, !viewerAvatar.avatar.isEmpty else { return nil }
+        return viewerAvatar.avatar
+    }
+    /// Share-sheet title: the post excerpt, else the localized brand (never a hard-coded Chinese literal).
+    static func sharePreviewTitle(_ excerpt: String?) -> Text {
+        guard let excerpt else { return Text("g6a11y.square.share.brand") }
+        return Text(verbatim: excerpt)
+    }
+    /// VoiceOver: each comment's ⋯ names its author, so the rotor's button list is not "Actions" repeated.
+    static func commentMoreLabel(_ nickname: String?) -> Text {
+        guard let nickname, !nickname.isEmpty else { return Text("social.actions") }
+        return Text("a11y.label.moreFor \(nickname)")
+    }
+    /// MP index.js:918-966: after `/api/comment/delete` succeeds the thread re-reads (count and list stay server truth).
+    private func deleteLegacyComment(_ commentID: Int) async {
+        guard !legacyCommentDeleting, commentID > 0 else { return }
+        legacyCommentDeleting = true; legacyCommentDeleteFailed = false
+        defer { legacyCommentDeleting = false }
+        let captured = key
+        do {
+            try await reader.deleteOwnLegacyComment(commentID: commentID)
+            guard captured == key else { return }
+            await reload()
+        } catch is CancellationError {
+        } catch { if captured == key { legacyCommentDeleteFailed = true } }
     }
     private func loadDetail(operation: Int, captured: Key) async {
         defer { if operation == generation { detailLoading = false } }
@@ -550,7 +899,6 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     var highlightedPostID: Int? = nil
     let load: () async throws -> [Int]
     let remove: (Int) async throws -> [Int]
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phase = Phase.loading
     @State private var ids: [Int] = []
@@ -558,7 +906,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     private enum Phase { case loading, empty, ready, failed }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(verbatim: locale.pick("我的广场", "My square posts"))
+            Text("square.authorDelete.title")
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -567,16 +915,16 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 Text("cooperation.login").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 switch phase {
-                case .loading: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text(verbatim: locale.pick("读取中", "Loading")))
+                case .loading: CYSkeleton(variant: .row, label: "cy.state.loading")
                 case .empty:
-                    Text(verbatim: locale.pick("还没有你发布的广场帖", "You have no square posts")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    ContentUnavailableView("square.authorDelete.empty", systemImage: "square.and.pencil")
                 case .failed:
-                    Text(verbatim: locale.pick("列表没有读出来，请重试", "The list did not load. Try again.")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button { Task { await reload() } } label: { Text(verbatim: locale.pick("重试", "Try again")) }
+                    Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button { Task { await reload() } } label: { Text("square.retry") }
                         .buttonStyle(.bordered)
                 case .ready:
                     if let highlightedPostID, !ids.contains(highlightedPostID) {
-                        Text(verbatim: locale.pick("这篇已经不在你的列表里", "This post is no longer in your list")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text("square.authorDelete.missing").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(ids, id: \.self) { id in
                         authorRow(id)
@@ -599,7 +947,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 Spacer(minLength: CYSpacing.sm)
             }
             Button(role: .destructive) { Task { await delete(id) } } label: {
-                Text(verbatim: locale.pick("删除", "Delete"))
+                Text("square.authorDelete.delete")
             }
             .buttonStyle(.bordered)
             .controlSize(dynamicTypeSize.isAccessibilitySize ? .regular : .small)
@@ -635,6 +983,8 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     let reader: any SquareReading
     let onSelectTopic: (SquareRelatedTopicSelection) -> Void
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
+    @Environment(\.topicEditorDestination) private var editorDestination
+    @State private var copiedDraft: CopiedTopicDraft?
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if post.isTopicTemplate {
@@ -642,12 +992,17 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
             }
             if let title = post.referenceTitle { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
             if post.isTopicTemplate, let topicID = post.topicID, topicID > 0, TopicTemplateUseFactory.isLive {
-                TopicTemplateUseSection(templateID: topicID, scope: nil, readOnly: false) { copiedDestination?($0) }
+                TopicTemplateUseSection(templateID: topicID, scope: nil, readOnly: false) { topicID in
+                    if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+                }
             }
             SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("square.detail.playCard")
+        .navigationDestination(item: $copiedDraft) { draft in
+            if let editorDestination { editorDestination(draft.id, nil) }
+        }
     }
 }
 
@@ -657,11 +1012,14 @@ struct SquareDetailIssueView: View {
     let error: Error
     let retry: () -> Void
     let back: () -> Void
-    private enum Kind { case closed, notFound, unavailable, failed }
+    private enum Kind { case closed, gone, notFound, unavailable, failed }
+    /// MP index.js:25 `GONE_POST_MSG`: a removed / under-review / missing post is an expired link (链接已失效 · 返回), not a load failure.
+    static let gonePrefixes = ["内容不存在", "已删除", "审核中", "数据不存在", "参数不合规", "帖文不存在"]
     private var kind: Kind {
         switch error as? SquareReadFailure {
         case .communityRequired: return .closed
         case .unavailable: return .unavailable
+        case .server(_, let message?) where Self.gonePrefixes.contains(where: { message.hasPrefix($0) }): return .gone
         case .server(let code, _) where code == 404: return .notFound
         default: return .failed
         }
@@ -669,6 +1027,7 @@ struct SquareDetailIssueView: View {
     private var titleKey: LocalizedStringKey {
         switch kind {
         case .closed: return "square.detail.closed"
+        case .gone: return "mp.common.linkExpired"
         case .notFound: return "square.detail.notFound"
         case .unavailable: return "square.detail.unavailable"
         case .failed: return "square.detail.failed"
@@ -689,16 +1048,92 @@ struct SquareDetailIssueView: View {
                     }
                 }
             } description: {
-                if kind == .failed, let failure = error as? SquareReadFailure, case let .server(_, message) = failure, let message, !message.isEmpty {
-                    Text(verbatim: message).textSelection(.enabled)
+                // MP index.js:1040-1086 `detailError`: the server message, else 服务暂时无法提供这条动态; a dropped request reads
+                // 网络异常，请检查连接后重试 so the person knows what to do.
+                if kind == .failed {
+                    if let failure = error as? SquareReadFailure, case let .server(_, message) = failure {
+                        if let message, !message.isEmpty { Text(verbatim: message).textSelection(.enabled) }
+                        else { Text("mpr3.square.detail.serviceError") }
+                    } else {
+                        Text("mpr3.square.detail.networkError")
+                    }
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if kind == .failed {
                     Button("square.retry", action: retry).buttonStyle(.borderedProminent).accessibilityIdentifier("square.retry")
                 }
-                Button("square.detail.back", action: back).buttonStyle(.bordered)
-                    .accessibilityIdentifier("square.detail.back")
+                // MP gone state's CTA is 返回; every other shell says 返回上一页.
+                if kind == .gone {
+                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("square.detail.back")
+                } else {
+                    Button("square.detail.back", action: back).buttonStyle(.bordered)
+                        .accessibilityIdentifier("square.detail.back")
+                }
+            } }
+        }
+    }
+}
+
+/// MP components/cy/completion-share-card (square/detail/index.wxml:57-75) on the detail page.
+/// Title row (walk, title or 本次漫游, medals) and 路线节点 when no activity stats block already shows them,
+/// then the result image (roam results are a tall image: fit, not fill). Stats and kudos come from the activity block.
+struct SquareDetailCompletionCard: View {
+    let post: SquarePost
+    let cover: String?
+    let showsTitleRow: Bool
+    let scope: UUID
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if showsTitleRow {
+                HStack(spacing: 10) {
+                    Image(systemName: "figure.walk").foregroundStyle(.secondary).accessibilityHidden(true)
+                    titleText.font(.headline)
+                    Spacer(minLength: 0)
+                    SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
+                }
+                if post.dataType != 3 && post.nodeTotal > 0 {
+                    LabeledContent {
+                        Text(verbatim: String(post.nodeTotal)).monospacedDigit()
+                    } label: {
+                        Text("mpr3.square.detail.routeStops")
+                    }
+                    .accessibilityIdentifier("square.detail.completion.nodes")
+                }
             }
+            if let cover {
+                NativeMediaGalleryEntry(sources: [cover], scope: scope, titleKey: "media.destination.squareImages")
+            }
+            commentPreview
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("square.detail.completionCard")
+    }
+    /// MP CommentPreview (completion-share-card/index.wxml:63-70, tail defaults true on the detail page):
+    /// one comment (nick + text) unless the activity block already shows it, then 查看全部 N 条评论 when N > 0.
+    @ViewBuilder private var commentPreview: some View {
+        let count = post.commentCount ?? 0
+        let author = post.strava.commentAuthor
+        let line = post.strava.commentBody
+        if showsTitleRow && (author != nil || line != nil) {
+            HStack(alignment: .firstTextBaseline) {
+                if let author { Text(verbatim: author).font(.subheadline.weight(.medium)) }
+                if let line { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("square.detail.completion.comment")
+        }
+        if count > 0 {
+            Text("mpr3.square.detail.allComments \(count)")
+                .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("square.detail.completion.allComments")
+        }
+    }
+    @ViewBuilder private var titleText: some View {
+        if let title = post.referenceTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            Text(verbatim: title)
+        } else {
+            Text("square.xcx.completionFallback")
         }
     }
 }
@@ -709,6 +1144,7 @@ struct SquareDetailMedalPill: View {
     let gold: Int?
     let silver: Int?
     let bronze: Int?
+    @ScaledMetric(relativeTo: .subheadline) private var medalHeight: CGFloat = 20
     var body: some View {
         let g = gold ?? 0, s = silver ?? 0, b = bronze ?? 0
         if g > 0 || s > 0 || b > 0 {
@@ -720,7 +1156,7 @@ struct SquareDetailMedalPill: View {
                     if s > 0 { MPAsset.BadgeMedal.medalSilver.resizable().scaledToFit() }
                     if b > 0 { MPAsset.BadgeMedal.medalBronze.resizable().scaledToFit() }
                 }
-                .frame(height: 20)
+                .frame(height: min(medalHeight, 40))
                 .accessibilityHidden(true)
             }
             .font(.subheadline)

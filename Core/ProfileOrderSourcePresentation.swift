@@ -22,6 +22,25 @@ public enum ProfileOrderTimeRangeText {
         return start + " - " + end
     }
 
+    /// One end of the range as numbers (G6-a11y): the spoken form says month and day names instead of "05.01".
+    public struct Moment: Equatable {
+        public let month: Int, day: Int, hour: Int, minute: Int
+    }
+    /// The same two ends `text(start:end:)` shows, as numbers; nil whenever `text` is nil.
+    public static func moments(start: String?, end: String?) -> (start: Moment, end: Moment)? {
+        guard let start = component(start).flatMap(moment), let end = component(end).flatMap(moment) else { return nil }
+        return (start, end)
+    }
+    /// Reads back a `MM.dd HH:mm` component produced by `component(_:)`.
+    static func moment(_ shown: String) -> Moment? {
+        let halves = shown.split(separator: " ").map(String.init)
+        guard halves.count == 2 else { return nil }
+        let date = halves[0].split(separator: ".").compactMap { Int($0) }
+        let time = halves[1].split(separator: ":").compactMap { Int($0) }
+        guard date.count == 2, time.count == 2 else { return nil }
+        return Moment(month: date[0], day: date[1], hour: time[0], minute: time[1])
+    }
+
     static func component(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -126,11 +145,13 @@ public struct ProfileReadIssueCopy: Equatable {
     public var loadingKey: String? = nil
 
     /// Source scene-member-order-history: 登录后查看订单 / 当前账号无法查看订单 / 订单暂时没有加载出来.
+    /// G8 wallet-orders: the MP cy-error carries the title only (scene-member-order-history wxml:11-19「登录/无权的副文案与
+    /// 标题同义，去掉」; 订单加载失败 has no sub), so every detail key is empty and the host draws no description.
     public static let orders = ProfileReadIssueCopy(
-        signInTitleKey: "profile.orderParity.signIn.title", signInDetailKey: "profile.orderParity.signIn.detail",
+        signInTitleKey: "profile.orderParity.signIn.title", signInDetailKey: "",
         forbiddenTitleKey: "profile.orderParity.forbidden.title",
-        failureTitleKey: "profile.orderParity.error.title", failureDetailKey: "profile.orderParity.error.detail",
-        malformedDetailKey: "profile.orderParity.error.malformed")
+        failureTitleKey: "profile.orderParity.error.title", failureDetailKey: "",
+        malformedDetailKey: "")
 
     /// Source scene-member-order-detail: 订单详情加载中 / 订单暂不可查看 with the server reason.
     public static let orderDetail = ProfileReadIssueCopy(
@@ -138,6 +159,14 @@ public struct ProfileReadIssueCopy: Equatable {
         forbiddenTitleKey: "profile.orderParity.detail.unavailable",
         failureTitleKey: "profile.orderParity.detail.unavailable", failureDetailKey: "profile.retryHint",
         malformedDetailKey: "profile.orderParity.error.malformed", loadingKey: "profile.orderParity.detail.loading")
+
+    /// MP subpackageP3 badge-wall: 正在加载勋章 / 登录后查看我的勋章 / 勋章数据没有到达.
+    /// G8-C: MP badge-wall wxml:62-65 titles a 403 勋章数据没有到达 too (loadFail) and draws no sub line.
+    public static let badgeWall = ProfileReadIssueCopy(
+        signInTitleKey: "badgeWall.signIn", signInDetailKey: "auth.expired",
+        forbiddenTitleKey: "badgeWall.loadFailed",
+        failureTitleKey: "badgeWall.loadFailed", failureDetailKey: "",
+        malformedDetailKey: "auth.invalidResponse", loadingKey: "badgeWall.loading")
 
     public static func kind(of error: Error) -> Kind {
         let failure = error as? ProfileReadFailure

@@ -38,4 +38,21 @@ import XCTest
         XCTAssertTrue(mount.enter(model)); XCTAssertNotEqual(original, PlayExperiencePresentationKey(model: model))
         XCTAssertTrue(wire.requests.isEmpty)
     }
+    /// G8 tools_popups #8, #9, #14: 游玩工具 reads (本局读数 counts stations, 还有游戏 counts game stations not done).
+    func testPlayToolsFactsCountStationsGamesThoughtsAndMusic() throws {
+        let json = #"{"topicId":9,"mode":1,"playable":true,"registered":true,"topicAudioUrl":"https://media.test/a.mp3","nodes":[{"nodeId":1,"name":"A","chapterId":8,"done":true,"validationMethod":2},{"nodeId":2,"name":"B","chapterId":8,"done":false,"validationMethod":1},{"nodeId":3,"name":"C","chapterId":8,"done":false,"validationMethod":5}],"chapters":[{"chapterId":8,"name":"Chapter"}]}"#
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(json.utf8))
+        let snapshot = try PlaySnapshot(scope: .topic(9), result: result)
+        let counts = PlayToolsFacts.stationCounts(snapshot)
+        XCTAssertEqual(counts.done, 1)
+        XCTAssertEqual(counts.remainingGames, 1, "only the unfinished stop with a game template counts")
+        XCTAssertTrue(PlayToolsFacts.musicAvailable(snapshot))
+        XCTAssertFalse(PlayToolsFacts.narrationAvailable(extras: [:], stories: [:]))
+        let thoughts = PlayToolsFacts.thoughts([
+            .object(["key": .string("k"), "name": .string("伏笔"), "progress": .integer(1), "need": .integer(3)]),
+            .object(["key": .string("hidden")]),
+        ])
+        XCTAssertEqual(thoughts.map(\.name), ["伏笔"])
+        XCTAssertEqual(thoughts.first?.needed, 3)
+    }
 }

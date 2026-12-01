@@ -23,7 +23,9 @@ class ShopNPCInterruptionContracts(unittest.TestCase):
         host = read('App/ShopNPCSessionHost.swift')
         session = read('App/AppSession.swift')
         self.assertIn('ShopNPCNodeEntrance(name: shopNPC.name', play)
-        self.assertIn('ShopNPCView(coordinator: coordinator, name: name, greeting: greeting, scriptedGuide: scriptedGuide)', host)
+        # fix/1128c-ai-npc-guide (deliberate): the destination now injects the Release voice capture (inventory row 7).
+        self.assertIn('ShopNPCView(coordinator: coordinator, name: name, greeting: greeting, capture: capture, scriptedGuide: scriptedGuide)', host)
+        self.assertIn('capture = ShopNPCVoiceCaptureFactory.make(for: value.grants)', host)
         self.assertIn('ShopNPCAuthenticatedHTTPTransport(configuration: configuration', session)
         for token in ['snapshot.availability == .active', '!snapshot.isLocked(node)', 'node.npc == npc', 'shopNPCSessionOwner.register(coordinator)']:
             self.assertIn(token, session)
@@ -34,6 +36,9 @@ class ShopNPCInterruptionContracts(unittest.TestCase):
         fallback = source.split('public extension ShopNPCHTTPTransport {', 1)[1].split('@MainActor public struct', 1)[0]
         self.assertIn('throws { throw ShopNPCFailure.disabled }', fallback)
         self.assertIn('try transport.validateResume(scope: scope, grants: grants)', source)
+        # J-04c / H-16: the unserved POST /api/ai/npc/dialogue is not a client method.
+        self.assertNotIn('/api/ai/npc/dialogue', source)
+        self.assertNotIn('func dialogue(', source)
 
     def test_shipping_resume_validation_is_synchronous_local_and_double_checks_identity(self):
         body = function(read('Core/ShopNPCAuthenticatedTransport.swift'), 'validateResume')

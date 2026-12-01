@@ -4,7 +4,11 @@ import SwiftUI
     @ObservedObject var model: TemplateAuthoringModel
     var body: some View {
         Group {
-            if model.draft.validationMethod == .preference { TemplatePreferenceDraftEditor(model: model) }
+            if model.draft.validationMethod == .preference {
+                // MP publish/temp/index.wxml:1044-1055 (owner decision F): authors see the result branches read-only.
+                Text("templateAuthor.preference.title").font(.headline)
+                TemplatePreferencePreviewView(raw: model.draft.preferenceJson ?? "")
+            }
             if model.draft.validationMethod.rawValue == 7 {
                 TemplateSensorDraftConfigurationFields(model: model)
             }
@@ -14,8 +18,6 @@ import SwiftUI
                 // Screens r4 · verify-r1 2.10: 题目图片 / 题目音频 are picked, not typed; 清空 is in each tile's "⋯".
                 TemplateQuestionMediaFields(model: model)
             }
-            TemplateLegacyHintFields(model: model)
-            TemplateHintLadderFields(model: model)
             if TemplateLegacyQuestionRehearsal(model.draft).isAvailable {
                 NavigationLink("templateLegacyQuiz.title") { TemplateLegacyQuestionRehearsalView(model: model) }
                     .accessibilityIdentifier("templateLegacyQuiz.open")
@@ -26,6 +28,43 @@ import SwiftUI
             if model.draft.validationMethod == .photo {
                 TemplateAuthoringField("photoRequireDesc", text: model.optional(\.photoRequireDesc), multiline: true)
                 Toggle("templateAuthor.photoReview", isOn: .init(get: { model.draft.photoReview == 1 }, set: { model.draft.photoReview = $0 ? 1 : 0 }))
+            }
+        }
+    }
+}
+/// MP publish/temp/index.wxml:1336-1385 (owner 2026-11-19): 提示 (the legacy 一级 / 二级 / 备用答案 switch and the
+/// UG-11 hint ladder) lives in the folded 高级设置 group, after 作答规则 and before 完成奖励, not in 玩法设置.
+@MainActor struct TemplateAuthoringAdvancedHintFields: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    static let anchor = "editor-advanced-hints"
+    var body: some View {
+        if model.draft.finishEnabled {
+            Section("templateAuthor.hintsGroup") {
+                TemplateLegacyHintFields(model: model)
+                TemplateHintLadderFields(model: model)
+            }
+            .id(Self.anchor)
+        }
+    }
+}
+/// MP publish/temp/index.wxml:1322-1331 + `editor-layout.js` `answerRuleRows` (owner 2026-11-19): 作答规则 (奖励分 ·
+/// 次数上限 · 次数用完后) is the first block of the folded 高级设置 group; the gameplay's own page no longer shows them.
+@MainActor struct TemplateAuthoringAnswerRuleFields: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.finishEnabled {
+            let families = TemplateCreatorAnswerRules.families(model.draft.advanced)
+            ForEach(families) { family in
+                Section {
+                    TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
+                } header: {
+                    if families.count > 1 {
+                        Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
+                    } else {
+                        Text("templateAuthor.answerRules")
+                    }
+                }
+                .disabled(!model.canEdit)
             }
         }
     }
@@ -90,9 +129,17 @@ import SwiftUI
             if includesHints && [.text, .choice, .gps].contains(method) { entry(.hint1); entry(.hint2); entry(.answerReveal) }
         }.disabled(readOnly)
     }
+    /// MP temp/index.wxml:993-1007 (legacy 文字问答 / 选项问答 cards): the question placeholder follows the method,
+    /// and the text answer reads 可填多个，用、分隔.
+    private func prompt(_ key: TemplateQAField) -> String? {
+        if key == .questionName && method == .text { return "templateAuthor.prompt.questionName.text" }
+        if key == .questionName && method == .choice { return "templateAuthor.prompt.questionName.choice" }
+        if key == .questionAnswer { return "creator.mp.qa.answerText.prompt" }
+        return nil
+    }
     private func entry(_ key: TemplateQAField, multiline: Bool = false) -> some View {
         VStack(alignment: .leading) {
-            TemplateAuthoringField(key.rawValue, text: field(key), multiline: multiline)
+            TemplateAuthoringField(key.rawValue, text: field(key), multiline: multiline, prompt: prompt(key))
             if let label = annotation(key) { Text(LocalizedStringKey(label)).cyText(.meta).foregroundStyle(.secondary) }
         }
     }
@@ -103,16 +150,28 @@ import SwiftUI
     @Binding var images: String
     var accessibilityPrefix: String? = nil
     var body: some View {
-        TemplateAuthoringField("beatTag", text: $tag, accessibilityID: accessibilityPrefix.map { $0 + ".tag" })
+        // MP temp/index.wxml:1172-1177: the passage textarea comes first, the 时刻标签 input under it.
         TemplateAuthoringField("beatText", text: $text, multiline: true, accessibilityID: accessibilityPrefix.map { $0 + ".text" })
+        TemplateAuthoringField("beatTag", text: $tag, accessibilityID: accessibilityPrefix.map { $0 + ".tag" })
         TemplateAuthoringField("beatImages", text: $images, multiline: true, accessibilityID: accessibilityPrefix.map { $0 + ".images" })
     }
 }
 @MainActor struct TemplateAuthoringRewardStoryFields: View {
     @ObservedObject var model: TemplateAuthoringModel
     @StateObject private var rewards: TemplateRewardKindEditor
+    @Environment(\.rewardCouponSource) private var couponSource
+    @State private var couponName = ""
     init(model: TemplateAuthoringModel) {
         self.model = model; _rewards = StateObject(wrappedValue: .init(model: model))
+    }
+    /// MP `cy-reward-selector` (节点完成奖励 · 完成节点后发放 · 选择优惠券) when the session can list the author's
+    /// coupons; fixtures without a session keep the plain ID field.
+    @ViewBuilder private var couponField: some View {
+        if let couponSource {
+            RewardCouponSelectorRow(source: couponSource, couponID: rewards.coupon(), couponName: $couponName)
+        } else {
+            TemplateAuthoringField("couponId", text: rewards.coupon())
+        }
     }
     var body: some View {
         Section("templateAuthor.reward") {
@@ -121,11 +180,11 @@ import SwiftUI
                 Toggle("templateRewardKinds.coupon", isOn: rewards.toggle(.coupon))
                     .accessibilityIdentifier("templateRewardKinds.coupon")
                 if rewards.isEnabled(.coupon) {
-                    TemplateAuthoringField("couponId", text: rewards.coupon())
+                    couponField
                 }
-                Toggle("templateRewardKinds.feedback", isOn: rewards.toggle(.feedback))
-                    .accessibilityIdentifier("templateRewardKinds.feedback")
                 if rewards.isEnabled(.feedback) {
+                    Toggle("templateRewardKinds.feedback", isOn: rewards.toggle(.feedback))
+                        .accessibilityIdentifier("templateRewardKinds.feedback")
                     TemplateAuthoringField("feedbackText", text: rewards.text(.feedback), multiline: true)
                 }
                 Toggle("templateRewardKinds.medal", isOn: rewards.toggle(.medal))
@@ -200,23 +259,36 @@ import SwiftUI
                 if let issue = editor.visibleIssueKey { Text(LocalizedStringKey(issue)).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("templateStory.issue") }
             }
             ForEach(Array(editor.visibleBeats.enumerated()), id: \.element.id) { index, beat in
-                Section {
+                Section(header: Text("templateStory.beatNumber \(index + 1)")) {
                     TemplateStoryBeatFields(tag: editor.text(beat.id, \.tag), text: editor.text(beat.id, \.text), images: editor.images(beat.id), accessibilityPrefix: "templateStory.beat.\(index)")
                     LabeledContent("templateStory.imageCount", value: "\(beat.imgs.count) / \(TemplateAuthoringStory.maximumImagesPerBeat)")
                         .accessibilityIdentifier("templateStory.beat.\(index).imageCount")
                     if beat.imgs.count > TemplateAuthoringStory.maximumImagesPerBeat { Text("templateStory.historicalImages").cyText(.meta).foregroundStyle(.secondary) }
-                    ForEach(Array(beat.imgs.enumerated()), id: \.offset) { imageIndex, reference in
-                        HStack(alignment: .top) {
-                            Text(verbatim: reference).cyText(.meta).textSelection(.enabled)
-                            Spacer()
-                            Button("templateStory.removeImage", role: .destructive,
-                                   action: editor.removeImageAction(beat.id, at: imageIndex))
-                                .buttonStyle(.borderless)
-                                .accessibilityIdentifier("templateStory.beat.\(index).removeImage.\(imageIndex)")
-                                .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
+                    if !beat.imgs.isEmpty {
+                        // MP temp/index.wxml:1185-1192 pgrid: three square thumbnails per row, each with its own delete.
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3), spacing: CYSpacing.sm) {
+                            ForEach(Array(beat.imgs.enumerated()), id: \.offset) { imageIndex, reference in
+                                DiscoveryArtwork(source: reference, height: 96)
+                                    .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        Button(role: .destructive, action: editor.removeImageAction(beat.id, at: imageIndex)) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .font(.title3)
+                                                .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("templateStory.beat.\(index).removeImage.\(imageIndex)")
+                                        .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
+                                    }
+                            }
                         }
+                        .padding(.vertical, CYSpacing.xs)
                     }
+                    #if DEBUG
                     TemplateMediaReviewFields(controller: media, beatID: beat.id, accessibilityPrefix: "templateMedia.open.beat.\(index)")
+                    #endif
                 }
             }.onDelete { editor.remove($0) }.onMove { editor.move($0, to: $1) }
                 .deleteDisabled(editor.beats.count <= 1)

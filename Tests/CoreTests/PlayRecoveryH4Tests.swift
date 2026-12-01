@@ -58,6 +58,14 @@ import FoundationNetworking
         XCTAssertEqual(refusal.arrivalReason, .accuracyLow)
     }
 
+    /// parity g8 (MP pages/play/index.js:7616): only `data.answerWrong` marks a server-judged wrong answer.
+    func testOnlyServerJudgedWrongAnswerCountsAsMistake() throws {
+        let wrong = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"答案不正确","errorCode":"ANSWER_WRONG","intentTerminal":true,"data":{"answerWrong":true}}"#)))
+        XCTAssertTrue(wrong.answerWrong)
+        let business = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"活动已结束","errorCode":"ROUTE_LOCKED","intentTerminal":true}"#)))
+        XCTAssertFalse(business.answerWrong)
+    }
+
     func testPendingAndReusedIdsAreNeverSettledAsFailures() throws {
         let pending = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":520,"msg":"m","errorCode":"INTENT_PENDING","retryable":true,"receiptState":"UNKNOWN"}"#)))
         XCTAssertTrue(pending.isPending)
@@ -213,11 +221,6 @@ import FoundationNetworking
     }
 
     func testPrefetchStoreIsAccountPrivateAndAHalfPackNeverReplacesTheCompleteOne() throws {
-        #if !os(iOS)
-        // PlayContentPrefetchStore writes with .completeFileProtection, an iOS data-protection class; the macOS
-        // swift-test host refuses it (Cocoa 513). App behaviour is unchanged; this runs on the iOS simulator.
-        throw XCTSkip("completeFileProtection writes need iOS data protection")
-        #endif
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = PlayContentPrefetchStore(root: root)
@@ -244,11 +247,6 @@ import FoundationNetworking
     }
 
     func testOfflineScopeIsNotDeclaredForUnverifiedFiles() async throws {
-        #if !os(iOS)
-        // PlayContentPrefetchStore writes with .completeFileProtection, an iOS data-protection class; the macOS
-        // swift-test host refuses it (Cocoa 513). App behaviour is unchanged; this runs on the iOS simulator.
-        throw XCTSkip("completeFileProtection writes need iOS data protection")
-        #endif
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let transport = PlayRecoveryRecordingTransport()

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The pass in the ticket holder: art band with the title on a scrim, a status chip, info rows, a
-/// perforated tear line with side notches (real cut-outs) and a stub. Press and hold to tilt it, tap for a foil
-/// sheen. The stub never draws a fake code: the real pass is issued by `TicketPassPresentView` when the host
+/// perforated tear line with side notches (real cut-outs) and a stub. Press and hold to tilt it; a tap plays a
+/// selection haptic (no foil sheen: the wallet is a clean page, OWNER RULE 3). The stub never draws a fake code: the real pass is issued by `TicketPassPresentView` when the host
 /// supplies a verification code factory, otherwise venue staff verify the ticket.
 struct E1TicketCard: View {
     let ticket: TicketWalletTicket
@@ -32,16 +32,11 @@ struct E1TicketCard: View {
             stub
         }
         .onPreferenceChange(E1TicketTopHeightKey.self) { topHeight = $0 }
-        .background(CYColor.bgElevated)
-        .cyFoilSheen(trigger: sheen + autoSheen)
+        // native-a r3: the pass sits on the system secondary background (Light/Dark by the system); no drawn gloss
+        // line and no custom double drop shadow. The notch cut-outs and foil edge stay (P20: a pass, not a receipt).
+        .background(.background.secondary)
         .clipShape(shape, style: FillStyle(eoFill: true))
         .cyPassFoilEdge(shape, active: ticket.status == .ready)
-        .overlay(alignment: .top) {
-            LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .leading, endPoint: .trailing)
-                .frame(height: 1).padding(.horizontal, radius).allowsHitTesting(false)
-        }
-        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
-        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
         .opacity(state.isRetired ? 0.74 : 1)
         .modifier(E1TicketTilt(enabled: interactive))
         .onTapGesture { if interactive { sheen += 1 } }
@@ -87,7 +82,7 @@ struct E1TicketCard: View {
                         .accessibilityIdentifier("ticketWallet.detail.title")
                 }
                 if let date = ticket.participateDate, !date.isEmpty {
-                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: date, systemImage: "calendar")
+                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: LocaleDisplay.civil(date, locale: locale), systemImage: "calendar")
                 }
                 if let place = ticket.addressName, !place.isEmpty {
                     QuestifyMetadataLine(label: "ticketWallet.place", value: place, systemImage: "mappin.and.ellipse")
@@ -137,7 +132,7 @@ struct E1TicketCard: View {
                 Image(systemName: ticket.status == .unknown ? "questionmark.circle" : "ticket").resizable().scaledToFit()
                     .frame(width: glyph * 0.55, height: glyph * 0.55)
                     .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
-                Text(verbatim: ticket.status == .cancelled ? c.t("此票已取消", "This ticket was cancelled") : ticket.status == .expired ? c.t("此票已过期", "This ticket has expired") : c.t("暂时无法确认票的状态", "Ticket status unavailable"))
+                Text(verbatim: ticket.status == .cancelled ? c.t("此票已取消", "This ticket was canceled") : ticket.status == .expired ? c.t("此票已过期", "This ticket has expired") : c.t("暂时无法确认票的状态", "Ticket status unavailable"))
                     .cyText(.cardTitle).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
             }
             if let number = ticket.registrationNumber, !number.isEmpty {

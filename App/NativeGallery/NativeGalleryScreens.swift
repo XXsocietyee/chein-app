@@ -225,7 +225,7 @@ struct NativeGalleryTopicDetail: View {
                     Text("路线节点").tag(1)
                     Text("路线").tag(2)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 Text("还没有人评价过这条路线")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -389,7 +389,7 @@ struct NativeGalleryClubHome: View {
                     Text("概览").tag(2)
                     Text("管理").tag(3)
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
             }
             if tab == 0 {
                 Section("帖子") {
@@ -450,7 +450,7 @@ struct NativeGalleryMerchant: View {
             }
             Section("收入") {
                 LabeledContent("累计收入") {
-                    Text("¥12,480.00").font(.title3).monospacedDigit()
+                    Text("¥12,480.00").cyText(.numericTitle)
                 }
                 Text("3 笔售后待回应")
                     .font(.subheadline)
@@ -671,7 +671,7 @@ struct NativeGalleryLobby: View {
                     Spacer()
                     Text("撤回")
                         .font(.body)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(CYColor.dangerText)
                 }
             }
             Section {

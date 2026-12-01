@@ -19,17 +19,15 @@ struct GroupCheckoutPanel: View {
                     .accessibilityLabel(Text("wp07.group.loading", tableName: "WP07Commerce"))
                     .accessibilityIdentifier("wp07.group.loading")
             case .failed:
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                CYSectionFailure {
                     Text("wp07.group.error", tableName: "WP07Commerce")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .accessibilityIdentifier("wp07.group.error")
+                } actions: {
                     Button(action: onRetry) {
                         Text("wp07.group.retry", tableName: "WP07Commerce")
                     }
-                    .buttonStyle(CYPillButtonStyle(style: .secondary))
                     .accessibilityIdentifier("wp07.group.retry")
                 }
-                .accessibilityIdentifier("wp07.group.error")
             case .ready(let display):
                 if display.isEmpty {
                     Text("wp07.group.empty", tableName: "WP07Commerce")
@@ -48,8 +46,8 @@ struct GroupCheckoutPanel: View {
     private func ready(_ display: GroupCheckoutDisplay) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             labeled(Text("wp07.group.kind", tableName: "WP07Commerce"), value: kind(display.productKind), identifier: "wp07.group.kind")
-            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—"), identifier: "wp07.group.tier")
-            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—"), identifier: "wp07.group.total")
+            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.tierLabel)), identifier: "wp07.group.tier")
+            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.totalText)), identifier: "wp07.group.total")
             if display.totalText != nil {
                 Text("registration.form.currencyUnknown")
                     .cyText(.meta)
@@ -69,7 +67,7 @@ struct GroupCheckoutPanel: View {
         switch kind {
         case 5: return Text("wp07.group.kind.group", tableName: "WP07Commerce")
         case 6: return Text("wp07.group.kind.school", tableName: "WP07Commerce")
-        default: return Text(verbatim: "—")
+        default: return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 
@@ -146,8 +144,7 @@ struct CouponUsabilitySection: View {
                     .accessibilityLabel(Text("wp07.coupon.loading", tableName: "WP07Commerce"))
                     .accessibilityIdentifier("wp07.coupon.loading")
             case .empty:
-                Text("wp07.coupon.empty", tableName: "WP07Commerce")
-                    .foregroundStyle(CYColor.textSecondary)
+                ContentUnavailableView { Label { Text("wp07.coupon.empty", tableName: "WP07Commerce") } icon: { Image(systemName: "ticket") } }
                     .accessibilityIdentifier("wp07.coupon.empty")
             case .failed:
                 Text("wp07.coupon.error", tableName: "WP07Commerce")
@@ -158,8 +155,7 @@ struct CouponUsabilitySection: View {
                 .accessibilityIdentifier("wp07.coupon.retry")
             case .ready(let rows):
                 if rows.isEmpty {
-                    Text("wp07.coupon.empty", tableName: "WP07Commerce")
-                        .foregroundStyle(CYColor.textSecondary)
+                    ContentUnavailableView { Label { Text("wp07.coupon.empty", tableName: "WP07Commerce") } icon: { Image(systemName: "ticket") } }
                         .accessibilityIdentifier("wp07.coupon.empty")
                 } else {
                     ForEach(rows) { row in
@@ -167,7 +163,7 @@ struct CouponUsabilitySection: View {
                             reason(row)
                                 .foregroundStyle(CYColor.textPrimary)
                         } label: {
-                            Text(verbatim: row.name ?? "—")
+                            Text(verbatim: row.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.name))
                         }
                         .accessibilityIdentifier("wp07.coupon.row." + row.id)
                     }
@@ -189,7 +185,7 @@ struct CouponUsabilitySection: View {
 
     private func reason(_ row: CouponUsabilityRow) -> Text {
         guard let reason = row.reason, CouponUsabilityRow.knownReasons.contains(reason) else {
-            return Text(verbatim: "—")
+            return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
         switch reason {
         case "AVAILABLE": return Text("wp07.coupon.reason.available", tableName: "WP07Commerce")
@@ -198,7 +194,7 @@ struct CouponUsabilitySection: View {
         case "DISABLED": return Text("wp07.coupon.reason.disabled", tableName: "WP07Commerce")
         case "NOT_STARTED": return Text("wp07.coupon.reason.notStarted", tableName: "WP07Commerce")
         case "COUPON_MISSING": return Text("wp07.coupon.reason.missing", tableName: "WP07Commerce")
-        default: return Text(verbatim: "—")
+        default: return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }

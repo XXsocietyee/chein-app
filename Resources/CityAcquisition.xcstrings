@@ -7,13 +7,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY 经营权与原回执"
+            "value": "城市点位经营权与原回执"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY ownership and original receipts"
+            "value": "Claim city spots"
           }
         }
       }
@@ -30,7 +30,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the original onsite task actor may explicitly pay their own points to acquire an unowned point for their original team. No payment for others, takeover, challenges, automatic rewards or service fees."
+            "value": "Only the player who finished the on-site task can claim an unclaimed spot for their team, paying with their own points. No paying for others, no takeovers or challenges, no automatic rewards and no fees."
           }
         }
       }
@@ -47,7 +47,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This point has recorded ownership"
+            "value": "This spot is already claimed"
           }
         }
       }
@@ -64,7 +64,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No ownership is recorded. A qualified task and explicit quote are still required."
+            "value": "No one has claimed this spot yet. You need a finished on-site task and a price quote to claim it."
           }
         }
       }
@@ -81,7 +81,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ownership cannot currently be verified. Do not assume this point is unowned."
+            "value": "We can’t check who holds this spot right now. It may already be claimed."
           }
         }
       }
@@ -92,13 +92,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取最新资格与本人归属"
+            "value": "刷新"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current eligibility and my titles"
+            "value": "Refresh"
           }
         }
       }
@@ -115,7 +115,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the original request receipt only"
+            "value": "Check request status"
           }
         }
       }
@@ -132,7 +132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "While the outcome is unknown, read the original receipt only. Do not create another key or repeat the debit."
+            "value": "We’re still waiting for the result. Check its status; don’t send it again, so you aren’t charged twice."
           }
         }
       }
@@ -143,13 +143,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY 首次经营权"
+            "value": "城市点位首次经营权"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY first ownership acquisition"
+            "value": "Claim a city spot"
           }
         }
       }
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the quote and give explicit consent"
+            "value": "Review the price and confirm"
           }
         }
       }
@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get my immutable quote without a debit"
+            "value": "Get a price quote (free)"
           }
         }
       }
@@ -200,7 +200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original quote and personal confirmation terms"
+            "value": "Price quote"
           }
         }
       }
@@ -217,7 +217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sole payer (me)"
+            "value": "Paid by"
           }
         }
       }
@@ -234,7 +234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original beneficiary team"
+            "value": "For team"
           }
         }
       }
@@ -245,13 +245,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "真实 CITY 点位"
+            "value": "真实城市点位"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actual CITY point"
+            "value": "City spot"
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My points debited on confirmation"
+            "value": "Points you’ll pay"
           }
         }
       }
@@ -285,7 +285,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original team-round action cost"
+            "value": "Team actions used this round"
           }
         }
       }
@@ -302,7 +302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My balance when quoted"
+            "value": "Your points at quote time"
           }
         }
       }
@@ -319,7 +319,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Round actions remaining when quoted"
+            "value": "Actions left this round"
           }
         }
       }
@@ -336,7 +336,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team holding limit"
+            "value": "Team spot limit"
           }
         }
       }
@@ -353,7 +353,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved term (seconds)"
+            "value": "Hold time (seconds)"
           }
         }
       }
@@ -370,7 +370,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original quote expiry"
+            "value": "Quote expires"
           }
         }
       }
@@ -387,7 +387,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frozen release ID"
+            "value": "Round ID"
           }
         }
       }
@@ -404,7 +404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point state version"
+            "value": "Spot version"
           }
         }
       }
@@ -421,7 +421,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action budget version"
+            "value": "Action budget version"
           }
         }
       }
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This policy explicitly accepts the original merchant attestation, not sensor proof of arrival. The original evidence, task, membership, store availability and authority are rechecked on confirmation."
+            "value": "This claim uses store staff’s in-person confirmation, not a GPS check. Your check-in, task, team, store hours and permissions are checked again when you confirm."
           }
         }
       }
@@ -455,7 +455,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This quote has expired and cannot be confirmed. Read the authoritative terms again."
+            "value": "This quote has expired. Get a new quote to continue."
           }
         }
       }
@@ -472,7 +472,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explicitly consent to pay my points"
+            "value": "Confirm payment with your points"
           }
         }
       }
@@ -489,7 +489,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have reviewed this fixed quote. Only my points and the original team-round actions may be consumed to acquire this unowned point for that team. Conflicts never authorize a higher price, another payer or an automatic retry."
+            "value": "I’ve reviewed this price. Only my points and my team’s actions for this round will be used to claim this spot for my team. If anything changes, the price won’t go up, no one else will pay, and nothing is retried automatically."
           }
         }
       }
@@ -506,7 +506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pay my points under this original quote and acquire"
+            "value": "Pay points and claim"
           }
         }
       }
@@ -523,7 +523,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel without a debit"
+            "value": "Cancel (no charge)"
           }
         }
       }
@@ -540,7 +540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is complete; its result can be read"
+            "value": "Your claim went through. You can view the result."
           }
         }
       }
@@ -557,7 +557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was rejected; no ownership was acquired"
+            "value": "Your claim was declined. The spot wasn’t claimed."
           }
         }
       }
@@ -574,7 +574,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My actual passed onsite tasks"
+            "value": "My finished on-site tasks"
           }
         }
       }
@@ -591,7 +591,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No personal onsite tasks are available. Complete the board’s merchant-attested arrival and onsite task flow first. Ordinary POIs and remote questions cannot substitute."
+            "value": "No finished on-site tasks yet. Check in at a store and finish an on-site task on the board first. Regular places and remote quizzes don’t count."
           }
         }
       }
@@ -608,7 +608,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An original-policy quote is available; ownership is not yet acquired"
+            "value": "You can get a price quote; the spot isn’t claimed yet"
           }
         }
       }
@@ -625,7 +625,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current conditions are unavailable. The completed original task is retained."
+            "value": "Claiming isn’t available right now. Your finished task is kept."
           }
         }
       }
@@ -642,7 +642,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My latest 200 confirmed ownership records"
+            "value": "My claimed spots (latest 200)"
           }
         }
       }
@@ -659,7 +659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Points debited by the original request"
+            "value": "Points paid"
           }
         }
       }
@@ -676,7 +676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My balance after the original commit"
+            "value": "Your points after paying"
           }
         }
       }
@@ -693,7 +693,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ownership acquired within the approved term"
+            "value": "Claimed; hold time running"
           }
         }
       }
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point paused; term frozen and original title retained"
+            "value": "Spot paused; hold time stopped and your claim kept"
           }
         }
       }
@@ -727,7 +727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Term or resumption requires review; the original title remains"
+            "value": "Hold time or restart under review; your claim is kept"
           }
         }
       }
@@ -744,7 +744,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current sources cannot be verified; the original title remains"
+            "value": "Can’t check this spot right now; your claim is kept"
           }
         }
       }
@@ -761,7 +761,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This version never automatically reclaims or resells an acquired point. Expiry, resumption after a pause or unavailable sources retain the title for review. No automatic renewal, compensation, refund, fee or reward is executed."
+            "value": "Claimed spots are never taken back or resold automatically. If a claim expires, a spot reopens after a pause, or we can’t check it, your claim is kept for review. Nothing is renewed, refunded, charged or rewarded automatically."
           }
         }
       }
@@ -778,7 +778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not yet read"
+            "value": "Not loaded yet"
           }
         }
       }
@@ -795,7 +795,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account or approval changed; old state cleared"
+            "value": "Your account or access changed, so this page was cleared"
           }
         }
       }
@@ -812,7 +812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Independent acquisition approval is not enabled"
+            "value": "Claiming spots isn’t available yet"
           }
         }
       }
@@ -829,7 +829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authoritative eligibility and ownership read"
+            "value": "Up to date"
           }
         }
       }
@@ -846,7 +846,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original outcome unknown; read its receipt only"
+            "value": "Result not known yet; check the request status"
           }
         }
       }
@@ -863,7 +863,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recover the pending original request first"
+            "value": "Check your earlier request first"
           }
         }
       }
@@ -880,7 +880,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quote saved without a debit; review it before personally confirming"
+            "value": "Quote saved; you haven’t paid yet. Review it, then confirm."
           }
         }
       }
@@ -897,7 +897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ownership, original points entry and actions committed atomically"
+            "value": "Spot claimed; points and actions used"
           }
         }
       }
@@ -914,7 +914,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request rejected; task proof retained"
+            "value": "Claim declined; your finished task is kept"
           }
         }
       }
@@ -931,7 +931,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session expired; old state cleared"
+            "value": "You’ve been signed out, so this page was cleared"
           }
         }
       }
@@ -948,7 +948,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authority withdrawn; cannot continue"
+            "value": "You no longer have access to this page"
           }
         }
       }
@@ -965,7 +965,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current conditions could not be read; no new debit was made. Original receipts remain available."
+            "value": "Couldn’t load the latest info. You weren’t charged. Your past claims are still available."
           }
         }
       }
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This point is authoritatively owned by my team"
+            "value": "Your team holds this spot"
           }
         }
       }
@@ -999,7 +999,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This point is authoritatively owned by another team"
+            "value": "Another team holds this spot"
           }
         }
       }
@@ -1016,7 +1016,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ownership exists under an earlier release and is retained for review. It is not operating authority under this release."
+            "value": "This spot was claimed in an earlier round and is under review. It doesn’t count in this round."
           }
         }
       }
@@ -1033,7 +1033,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The point is already owned, or this task already has an acquisition result. No new debit was made. Task proof is retained. Read current ownership or return to choose another target."
+            "value": "This spot is already claimed, or you’ve already used this task to claim one. You weren’t charged and your task is kept. Refresh or go back to pick another spot."
           }
         }
       }
@@ -1050,7 +1050,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your points are insufficient. No acquisition or debit occurred. Teammates are never charged; return or decide your next step."
+            "value": "You don’t have enough points. Nothing was claimed and you weren’t charged. Teammates are never charged."
           }
         }
       }
@@ -1067,7 +1067,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original team-round budget or version changed. No debit occurred. Read current state before deciding; no refill or reroll is performed."
+            "value": "Your team’s actions for this round changed. You weren’t charged. Refresh before you decide; actions aren’t refilled."
           }
         }
       }
@@ -1084,7 +1084,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original team reached its approved holding limit. No debit occurred. Expired or paused titles are not automatically cleared."
+            "value": "Your team has reached its spot limit. You weren’t charged. Expired or paused claims still count."
           }
         }
       }
@@ -1101,7 +1101,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original quote or attestation expired. No debit occurred. The task is retained, but evidence is not extended or refreshed to authorize acquisition."
+            "value": "The quote or store check-in has expired. You weren’t charged and your task is kept, but the check-in can’t be renewed for this claim."
           }
         }
       }
@@ -1118,7 +1118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resolve the original intent first. Do not change keys and retry acquisition. Read the original receipt."
+            "value": "Check the status of your earlier request before trying again."
           }
         }
       }
@@ -1135,7 +1135,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Membership, store authority, evidence or frozen conditions no longer qualify. No debit occurred. The original task is retained; read current state or return."
+            "value": "Your team, the store, your access or the round rules changed, so this claim no longer qualifies. You weren’t charged and your task is kept. Refresh or go back."
           }
         }
       }
@@ -1152,7 +1152,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The following is the receipt snapshot at the original commit. Current availability is shown in the latest titles below."
+            "value": "This is your claim record from when it was made. The current status is in My claimed spots below."
           }
         }
       }
@@ -1169,7 +1169,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New acquisition is allowed only under the current frozen release. A replaced release retains original tasks and qualification but never authorizes a cross-release debit or a new-place mapping."
+            "value": "You can only claim spots in the current round. If the round is replaced, your tasks are kept, but you’re never charged across rounds or moved to a new spot."
           }
         }
       }
@@ -1179,7 +1179,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original receipt is available. Some recovery or current-state reads are unavailable; retry the original request."
+            "value": "Your request status loaded, but some details didn’t. Check again."
           }
         },
         "zh-Hans": {
@@ -1195,7 +1195,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reopen the original request. This does not repeat a quote or payment."
+            "value": "Checks your earlier request again. You won’t be quoted or charged again."
           }
         },
         "zh-Hans": {

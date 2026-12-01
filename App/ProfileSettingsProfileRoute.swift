@@ -28,7 +28,7 @@ import SwiftUI
         target = .personal; self.coordinator = coordinator; merchantReader = nil
     }
     init?(accountID: Int, role: String, viewerRevision: UInt64, merchantReader: any MerchantOperationsReading) {
-        guard accountID > 0, role == "merchant", merchantReader.isAuthenticated else { return nil }
+        guard PlayerLaunch.merchantCenterEnabled, accountID > 0, role == "merchant", merchantReader.isAuthenticated else { return nil }
         key = .init(accountID: accountID, role: role, viewerRevision: viewerRevision,
             dependency: ObjectIdentifier(merchantReader), personalIdentity: nil,
             personalRevision: nil, merchantScope: merchantReader.scope, configured: merchantReader.isConfigured)
@@ -37,6 +37,7 @@ import SwiftUI
     static func current(_ session: AppSession) -> Self? {
         guard let account = session.account else { return nil }
         if account.effectiveRole == "merchant" {
+            guard PlayerLaunch.merchantCenterEnabled else { return nil }
             return .init(accountID: account.id, role: account.effectiveRole,
                 viewerRevision: session.contentDetailRevision, merchantReader: session.merchantOperationsReader)
         }
@@ -102,15 +103,26 @@ struct ProfileSettingsProfileRoute: Hashable {
     @ObservedObject var owner: ProfileSettingsProfileOwner
     func body(content: Content) -> some View {
         content.navigationDestination(for: ProfileSettingsProfileRoute.self) { route in
-            ProfileSettingsProfileDestination(route: route, owner: owner, current: { .current(session) },
-                categoryReader: session, currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader, savedMedia: session.profileSavedMediaReaders, avatarDependencies: session.profileAvatarDependencies, merchantImages: session.retainedMerchantImages,
-                merchantAssist: { [weak session] coordinator in
-                    guard let session, owner.accepts(route, current: .current(session)) else {
-                        return MerchantTemplateAssistFlow(coordinator: coordinator, client: nil)
-                    }
-                    return session.merchantTemplateAssistFlow(coordinator: coordinator)
-                })
+            ProfileSettingsProfileSessionDestination(session: session, route: route, owner: owner)
         }
+    }
+}
+
+/// The profile page for a settings route, read from the session. Used by the value destination above and by
+/// a landed (pushed) Settings page, whose host stack has a typed `[AppRoute]` path and cannot push this route by value.
+@MainActor struct ProfileSettingsProfileSessionDestination: View {
+    let session: AppSession
+    let route: ProfileSettingsProfileRoute
+    @ObservedObject var owner: ProfileSettingsProfileOwner
+    var body: some View {
+        ProfileSettingsProfileDestination(route: route, owner: owner, current: { .current(session) },
+            categoryReader: session, currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader, savedMedia: session.profileSavedMediaReaders, avatarDependencies: session.profileAvatarDependencies, merchantImages: session.retainedMerchantImages,
+            merchantAssist: { [weak session] coordinator in
+                guard let session, owner.accepts(route, current: .current(session)) else {
+                    return MerchantTemplateAssistFlow(coordinator: coordinator, client: nil)
+                }
+                return session.merchantTemplateAssistFlow(coordinator: coordinator)
+            })
     }
 }
 
@@ -136,7 +148,7 @@ struct ProfileSettingsProfileRoute: Hashable {
                             categoryReader: categoryReader, avatarDependencies: avatarDependencies, currentReviewReader: currentReviewReader, nicknameReader: nicknameReader, savedMedia: savedMedia).id(route.id)
                     }
                 case .brand:
-                    if let reader = route.access.merchantReader {
+                    if PlayerLaunch.merchantCenterEnabled, let reader = route.access.merchantReader {
                         MerchantOperationsDocumentView(reader: reader, destination: .decor,
                             imageHost: merchantImages, templateAssistFactory: merchantAssist).id(route.id)
                     }
@@ -144,9 +156,9 @@ struct ProfileSettingsProfileRoute: Hashable {
             } else {
                 ContentUnavailableView {
                     Label("profile.selfEdit.changed", systemImage: "person.crop.circle.badge.exclamationmark")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.profile.closeChanged")
-                }
+                } }
             }
         }.accessibilityIdentifier("settingsNative.profile.destination")
     }

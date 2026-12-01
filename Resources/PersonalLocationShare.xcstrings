@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explicit recipient"
+            "value": "Recipient"
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eligibility is rechecked by the server. A public profile or one-way follow is not authorization."
+            "value": "We check again whether you can share with this person. A public profile or a one-way follow isn't permission."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recheck eligibility and policy"
+            "value": "Check again"
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original sample (meter-level accuracy is not guaranteed)"
+            "value": "Exact location"
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coarse representative point (server projection)"
+            "value": "Approximate area"
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If not already authorized, allow a foreground location permission prompt after this confirmation"
+            "value": "If you haven’t allowed location yet, iOS will ask after you confirm"
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests and pending revocations"
+            "value": "Your sharing requests and pending stops"
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No original requests are pending."
+            "value": "No sharing requests are pending."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read original request"
+            "value": "Check request"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry original request revocation"
+            "value": "Try stopping again"
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore original requests (without resuming capture)"
+            "value": "Reload requests (sharing stays off)"
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server grants"
+            "value": "Active shares"
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh management status"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop this grant"
+            "value": "Stop this share"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh received snapshots"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No verifiable, valid locations are available. Locations are hidden immediately when offline, in the background, or when the lease expires."
+            "value": "No current locations to show. Locations hide right away when you’re offline, when the app is in the background, or when sharing ends."
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representative coarse-area point, not the original location"
+            "value": "Approximate area, not the exact location"
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorized original sample; not a statement of measurement accuracy"
+            "value": "Exact location shared by this member"
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This observation is stale and is not the current location"
+            "value": "This location is out of date"
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the latest authorized snapshot, not guaranteed to be real-time"
+            "value": "Last known location; may not be live"
           }
         },
         "zh-Hans": {
@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm sharing and allow the first foreground permission prompt"
+            "value": "Confirm and allow location access"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm sharing using existing location permission only"
+            "value": "Confirm and use current location access"
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server grant is active"
+            "value": "Sharing is on"
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device; server revocation is awaiting confirmation"
+            "value": "Stopped on this device; waiting for confirmation"
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has confirmed completion"
+            "value": "Sharing has ended"
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request awaits verification; capture will not resume automatically"
+            "value": "Request not checked yet; sharing won't restart on its own"
           }
         },
         "zh-Hans": {
@@ -758,7 +758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Understand that information already seen cannot be recalled"
+            "value": "Understand that information already seen can't be recalled"
           }
         },
         "zh-Hans": {
@@ -822,7 +822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request: %@"
+            "value": "Request: %@"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last read status: %@"
+            "value": "Status: %@"
           }
         },
         "zh-Hans": {
@@ -918,7 +918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed: %@"
+            "value": "Seen: %@"
           }
         },
         "zh-Hans": {
@@ -934,7 +934,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grant expires: %@"
+            "value": "Share ends: %@"
           }
         },
         "zh-Hans": {
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved location sharing has not been configured."
+            "value": "Location sharing isn’t set up yet."
           }
         },
         "zh-Hans": {
@@ -1014,7 +1014,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is no currently valid, approved sharing policy. All sharing options are unavailable."
+            "value": "Location sharing isn't available right now."
           }
         },
         "zh-Hans": {
@@ -1062,7 +1062,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The selection policy is available, but the dedicated capture purpose or endpoints are not approved. Sharing cannot start."
+            "value": "Sharing options are ready, but location sharing isn't turned on for this app yet. Sharing can't start."
           }
         },
         "zh-Hans": {
@@ -1078,7 +1078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved location-sharing reads are not configured for this session."
+            "value": "Location sharing can't be checked for this sign-in yet."
           }
         },
         "zh-Hans": {
@@ -1094,7 +1094,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server grant status has been read. Capture and sharing do not resume automatically after a restart."
+            "value": "Sharing status updated. Sharing doesn't restart on its own after the app restarts."
           }
         },
         "zh-Hans": {
@@ -1126,7 +1126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirming the server grant."
+            "value": "Confirming sharing…"
           }
         },
         "zh-Hans": {
@@ -1142,7 +1142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request journal cannot be read safely. New sharing is blocked until the journal is repaired."
+            "value": "Your earlier sharing requests can't be read safely on this device. New sharing is paused until they can be checked."
           }
         },
         "zh-Hans": {
@@ -1158,7 +1158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A server grant remains, but capture has not resumed on this device. Stop the original grant before confirming sharing again."
+            "value": "A share is still active, but this device isn't sending your location. Stop that share before you start a new one."
           }
         },
         "zh-Hans": {
@@ -1174,7 +1174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device, but the stop intent could not be saved safely and server revocation is unconfirmed. New sharing is blocked."
+            "value": "Stopped on this device, but we couldn't save the stop or confirm it yet. New sharing is paused."
           }
         },
         "zh-Hans": {
@@ -1190,7 +1190,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device; server revocation is unconfirmed. Retry after reconnecting with the original account."
+            "value": "Stopped on this device; waiting for confirmation. Try again once you're back online with the same account."
           }
         },
         "zh-Hans": {
@@ -1206,7 +1206,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device, but the stop intent still cannot be saved. No revocation request was sent. New sharing is blocked."
+            "value": "Stopped on this device, but we still couldn't save the stop, so it wasn't sent. New sharing is paused."
           }
         },
         "zh-Hans": {
@@ -1222,7 +1222,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device; server revocation is awaiting confirmation."
+            "value": "Stopped on this device; waiting for confirmation."
           }
         },
         "zh-Hans": {
@@ -1238,7 +1238,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has confirmed sharing ended. Information already seen cannot be recalled."
+            "value": "Sharing has ended. Anything already seen can't be taken back."
           }
         },
         "zh-Hans": {
@@ -1254,7 +1254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has not found the original request; this does not mean it was revoked. Stop the original request to establish a stop record."
+            "value": "We couldn't find this request. That doesn't mean it was stopped. Tap Stop to make sure it ends."
           }
         },
         "zh-Hans": {
@@ -1270,7 +1270,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server grant is established. Waiting for this foreground location capture; publication is not yet confirmed."
+            "value": "Sharing is approved. Waiting for your current location; it hasn't been shared yet."
           }
         },
         "zh-Hans": {
@@ -1286,7 +1286,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This foreground location was published. Updates continue only at the approved interval and stop when offline or outside the foreground."
+            "value": "Your location was shared. It updates only while the app is open and stops when you go offline."
           }
         },
         "zh-Hans": {
@@ -1302,7 +1302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped on this device, but saving the stop intent failed. Server revocation is unconfirmed and new sharing is blocked."
+            "value": "Stopped on this device, but we couldn't save the stop. Waiting for confirmation; new sharing is paused."
           }
         },
         "zh-Hans": {
@@ -1318,7 +1318,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local capture has stopped and received locations were cleared. Original requests remain for unconfirmed server revocations. Recheck and confirm after returning to the foreground; old grants do not resume automatically."
+            "value": "Sharing stopped on this device and received locations were cleared. Unconfirmed stops are kept. When you come back, check and confirm again; old shares don't restart on their own."
           }
         },
         "zh-Hans": {
@@ -1334,7 +1334,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rejected authorization for this relationship. Capture was stopped and received locations cleared."
+            "value": "You can't share with this person right now. Sharing stopped and received locations were cleared."
           }
         },
         "zh-Hans": {
@@ -1350,7 +1350,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rejected the current sharing policy. Capture was stopped and received locations cleared."
+            "value": "Sharing isn't allowed under the current rules. Sharing stopped and received locations were cleared."
           }
         },
         "zh-Hans": {
@@ -1366,7 +1366,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The read endpoint is not approved. No network read was sent."
+            "value": "Location sharing isn't available yet, so nothing was checked."
           }
         },
         "zh-Hans": {
@@ -1382,7 +1382,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The write endpoint is not approved. No location-sharing write was sent."
+            "value": "Location sharing isn't available yet, so your location wasn't shared."
           }
         },
         "zh-Hans": {
@@ -1398,7 +1398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This policy requires recipient acceptance, but the acceptance flow is not connected. Sharing is blocked."
+            "value": "The recipient needs to accept first, and that isn't available yet. Sharing is off."
           }
         },
         "zh-Hans": {
@@ -1414,7 +1414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dedicated capture is not enabled. Test or simulated locations cannot be sent to the live service."
+            "value": "Location sharing isn't turned on yet. Test or simulated locations are never shared."
           }
         },
         "zh-Hans": {
@@ -1430,7 +1430,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only existing foreground location permission is used; denied or restricted permission is not bypassed. First-time permission must be explicitly selected during confirmation. Sharing is currently stopped."
+            "value": "Only location access you’ve already allowed is used; if access is off, it stays off. To allow it for the first time, choose that when you confirm. Sharing is stopped."
           }
         },
         "zh-Hans": {
@@ -1446,7 +1446,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The system provides only reduced-accuracy location, which cannot be represented as original sample precision. This exact sharing was stopped."
+            "value": "iOS is giving only an approximate location, so exact sharing was stopped."
           }
         },
         "zh-Hans": {
@@ -1462,7 +1462,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dedicated purpose description for personal sharing is not approved or does not match the installed app. Capture is blocked."
+            "value": "This version of the app isn't approved to share your location. Sharing is paused."
           }
         },
         "zh-Hans": {
@@ -1494,7 +1494,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No approved sharing policy is currently available."
+            "value": "Location sharing isn't available right now."
           }
         },
         "zh-Hans": {
@@ -1510,7 +1510,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The sharing policy changed or is unavailable. Capture stopped and received locations were hidden. Original requests remain for verification and will not be recreated automatically."
+            "value": "The sharing rules changed. Sharing stopped and received locations were hidden. Your requests are kept for checking and won't restart on their own."
           }
         },
         "zh-Hans": {
@@ -1542,7 +1542,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account or session changed. Location sharing stopped; the original request will not be retried under the new account."
+            "value": "You switched accounts. Location sharing stopped and won't be retried on the new account."
           }
         },
         "zh-Hans": {
@@ -1558,7 +1558,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sharing status cannot currently be verified. Capture will not resume and unverified locations will not be shown."
+            "value": "We can't check sharing status right now. Sharing stays off and unconfirmed locations aren't shown."
           }
         },
         "zh-Hans": {
@@ -1612,7 +1612,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading and checking original requests…"
+            "value": "Checking your sharing requests…"
           }
         }
       }
@@ -1628,7 +1628,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests could not be verified. This does not mean none are pending. New sharing is blocked; current server lists cannot replace original-request recovery. Retry reading the journal."
+            "value": "Your earlier sharing requests couldn't be checked, so some may still be pending. New sharing is paused until they're checked. Try again."
           }
         }
       }
@@ -1644,7 +1644,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests have not been checked yet."
+            "value": "Your sharing requests haven't been checked yet."
           }
         }
       }
@@ -1660,7 +1660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Collection has stopped locally, but the stop intent is not safely saved. Server revocation is still unconfirmed and new sharing remains blocked. Retry stopping the original request."
+            "value": "Stopped on this device, but we couldn't save the stop yet. New sharing stays paused. Try stopping again."
           }
         }
       }
@@ -1676,7 +1676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reads original requests only. Does not resume location collection or replay creation."
+            "value": "Only reloads your requests. Doesn't turn location back on or send anything again."
           }
         }
       }
@@ -1692,7 +1692,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests are the recovery record for unknown outcomes. Current grants and received snapshots do not prove that an original request has ended."
+            "value": "If we aren't sure how a request ended, it stays here. Active shares and received locations don't prove it has ended."
           }
         }
       }
@@ -1708,7 +1708,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are the last-read server grants, independent of the local request journal. A successful read does not clear a journal-recovery or unsaved-stop lock."
+            "value": "Active shares as of the last check. Refreshing this list doesn't clear a paused state caused by an unchecked request or an unsaved stop."
           }
         }
       }
@@ -1724,7 +1724,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read returned no server grants."
+            "value": "No active shares."
           }
         }
       }
@@ -1740,7 +1740,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current state has not been read yet."
+            "value": "Not checked yet."
           }
         }
       }
@@ -1756,7 +1756,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading current state…"
+            "value": "Checking…"
           }
         }
       }
@@ -1772,7 +1772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last-read snapshot, not live state."
+            "value": "As of the last check; may not be live."
           }
         }
       }
@@ -1788,7 +1788,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current state could not be verified. Any records below are from the last read; unverified received locations are hidden."
+            "value": "We couldn’t check the current status. Anything below is from the last check; unconfirmed locations are hidden."
           }
         }
       }
@@ -1884,7 +1884,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The creation outcome is unknown. Keep the original request and query or stop it; creation will not be retried with a new request."
+            "value": "We aren't sure the share was created. Check or stop this request; we won't send a new one."
           }
         }
       }
@@ -1900,7 +1900,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server revocation is still unconfirmed. Retry the original request."
+            "value": "Still waiting for the stop to be confirmed. Try again."
           }
         }
       }
@@ -1916,7 +1916,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Collection has stopped locally; server revocation is unconfirmed. Keep the original request for retry."
+            "value": "Stopped on this device; waiting for confirmation. You can try again."
           }
         }
       }
@@ -1948,7 +1948,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server denied sharing access (%@). Collection has stopped and received locations have been cleared. Recheck the session and authorization."
+            "value": "Sharing access was denied (%@). Sharing stopped and received locations were cleared. Sign in again and check sharing."
           }
         }
       }
@@ -1964,7 +1964,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original-request journal has been read again. Collection will not resume automatically and creation will not be replayed."
+            "value": "Your earlier sharing requests were checked again. Sharing won't restart on its own, and no request is sent again."
           }
         }
       }
@@ -1996,7 +1996,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A valid signed-in session, independent endpoint approval, and an approved policy are required. No location permission is requested or location sent by default. Each disclosure must still be confirmed before sharing."
+            "value": "You need to be signed in, and location sharing must be available in your area. Nothing is shared and no location permission is asked for until you confirm each item."
           }
         }
       }

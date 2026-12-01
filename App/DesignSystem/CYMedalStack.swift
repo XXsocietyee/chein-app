@@ -161,13 +161,14 @@ struct CYMedalDeck: View {
     let items: [CYMedalItem]
     var side: CGFloat = 132
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var order = CYMedalOrder(count: 0)
     @State private var drag: CGFloat = 0
 
     var body: some View {
         if !items.isEmpty {
             VStack(spacing: CYSpacing.md) {
-                Text("medalDeck.earned \(items.count)").cyText(.caption).tracking(0.6).textCase(.uppercase)
+                Text("medalDeck.earned \(items.count)").cyText(.caption)
                     .foregroundStyle(CYColor.textSecondary)
                 ZStack {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -175,9 +176,12 @@ struct CYMedalDeck: View {
                         VStack(spacing: CYSpacing.xs) {
                             CYMedalFace(item: item, side: side, tone: index)
                             Text(verbatim: item.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                                .lineLimit(2).multilineTextAlignment(.center)
+                                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                             if let sub = item.subtitle, !sub.isEmpty {
-                                Text(verbatim: sub).cyText(.meta).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+                                Text(verbatim: sub).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                             }
                         }
                         .opacity(depth == 0 ? 1 : 0)
@@ -202,8 +206,9 @@ struct CYMedalDeck: View {
                         if abs(value.translation.width) > 60 { next() }
                         withAnimation(CYMotion.release) { drag = 0 }
                     })
-                .accessibilityElement(children: .contain)
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(items.count > 1 ? .isButton : [])
+                .accessibilityValue(items.count > 1 ? Text("a11y.value.ofTotal \((order.front ?? 0) + 1) \(items.count)") : Text(verbatim: ""))
                 .accessibilityHint(items.count > 1 ? Text("medalDeck.next") : Text(verbatim: ""))
                 .accessibilityAction { next() }
                 if items.count > 1 { CYMedalDots(count: items.count, current: order.front ?? 0, onDark: false) }
@@ -247,6 +252,8 @@ struct CYMedalScreen: View {
     var record: Record? = nil
     /// Text to hand to the share sheet. Nil hides the share pill (capability absent).
     var shareText: String? = nil
+    /// mp-nav r3: the MP settle share path (`/pages/topic/index/index?id=`) sent with `shareText`; nil shares the text alone.
+    var shareURL: URL? = nil
     var secondaryTitle: LocalizedStringKey = "medalScreen.done"
     var onSecondary: (() -> Void)? = nil
     let onClose: () -> Void
@@ -365,6 +372,8 @@ struct CYMedalScreen: View {
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: order.front.flatMap { items.indices.contains($0) ? items[$0].name : nil } ?? ""))
         .accessibilityAddTraits(items.count > 1 ? .isButton : [])
+        .accessibilityValue(items.count > 1 ? Text("a11y.value.ofTotal \((order.front ?? 0) + 1) \(items.count)") : Text(verbatim: ""))
+        .accessibilityHint(items.count > 1 ? Text("medalDeck.next") : Text(verbatim: ""))
         .accessibilityAction { next() }
     }
 
@@ -411,16 +420,24 @@ struct CYMedalScreen: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var shareLabel: some View {
+        Label("medalScreen.share", systemImage: "square.and.arrow.up")
+            .cyText(.bodyMedium).frame(maxWidth: .infinity, minHeight: 56)
+            .foregroundStyle(CYNight.ink0)
+            .background(Color.white, in: Capsule())
+    }
+
     private var buttons: some View {
         HStack(spacing: CYSpacing.sm) {
             CYPillButton(secondaryTitle, style: .secondary) { (onSecondary ?? onClose)() }
                 .accessibilityIdentifier("medalScreen.secondary")
             if let shareText {
-                ShareLink(item: shareText) {
-                    Label("medalScreen.share", systemImage: "square.and.arrow.up")
-                        .cyText(.bodyMedium).frame(maxWidth: .infinity, minHeight: 56)
-                        .foregroundStyle(CYNight.ink0)
-                        .background(Color.white, in: Capsule())
+                Group {
+                    if let shareURL {
+                        ShareLink(item: shareURL, message: Text(verbatim: shareText)) { shareLabel }
+                    } else {
+                        ShareLink(item: shareText) { shareLabel }
+                    }
                 }
                 .accessibilityIdentifier("medalScreen.share")
             }

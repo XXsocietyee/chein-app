@@ -21,6 +21,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var spatialApproval = PlayKitSpatialApproval()
     /// Override for the accusation confirm. Nil publishes the existing SUBMIT_QA review when UG-03 is publishable.
     var ugAccusationWrite: PlayKitAccusationWrite? = nil
+    /// Bingo board drops from three columns to one at accessibility sizes.
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var text = ""
     @State var selected = Set<String>()
     @State var answers: [String: String] = [:]
@@ -43,6 +45,11 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var nativePlacement: [String: String] = [:]
     @State var nativeIndex: Int?
     @State var nativeChildSubmit: NativeGameSubmit?
+    // G5-kits: wrong-answer micro cooldown, the last attempt count seen, and the multi-pick 重新选择 dismissal.
+    @State var cooldown = PlayKitCooldownTicker()
+    @State var cooldownSeenAttempts: Int?
+    @State var qaMultiDismissedAttempts: Int?
+    /// G5-kits: the on-device note / profile draft key, fixed when the kit loaded (MP `kitDraft`).
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) var offlineWriteSession
@@ -84,16 +91,13 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         .safeAreaInset(edge: .bottom) {
             if presentation == .sheet, !usesNativeGame, let item = review { reviewPanel(item) }
         }
-        .cyModalConfirm(
-            isPresented: leaveReview,
-            title: appLocalized("playkit.discardQuestion", locale: .current),
-            message: appLocalized("playkit.discardBoundary", locale: .current),
-            cancelTitle: appLocalized("playkit.keepEditing", locale: .current),
-            confirmTitle: appLocalized("playkit.discard", locale: .current),
-            isDestructive: true,
-            onCancel: { leaveReview = false },
-            onConfirm: { leaveReview = false; clearTransient(); dismiss() }
-        )
+        // N-KIT-DARK: system confirmation dialog for discarding an unsaved answer.
+        .confirmationDialog(Text("playkit.discardQuestion"), isPresented: $leaveReview, titleVisibility: .visible) {
+            Button("playkit.discard", role: .destructive) { leaveReview = false; dropKitDraft(); dirty = false; clearTransient(); dismiss() }
+            Button("playkit.keepEditing", role: .cancel) { leaveReview = false }
+        } message: {
+            Text("playkit.discardBoundary")
+        }
         .onAppear {
             loadInitial()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: model.state?.nodeID, kit: kind.rawValue)
@@ -103,17 +107,23 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if !open { review = nil; reviewedCompletion = nil }
         }
         .onChange(of: dirty) { _, next in reportDirty?(next) }
+        .onChange(of: cooldownSignal) { _, _ in observeCooldown() }
+        .onChange(of: text) { _, _ in saveKitDraft() }
+        .onChange(of: answers) { _, _ in saveKitDraft() }
+        .onChange(of: profileStep) { _, _ in saveKitDraft() }
+        .onChange(of: projection.complete) { _, _ in clearKitDraftIfDone() }
         .onChange(of: model.state?.sessionID) { _, next in
             if sessionIdentity != next { clearTransient(); sessionIdentity = next; loaded = false; loadInitial() }
         }
         .onChange(of: model.isCurrent) { _, current in if !current { clearTransient() } }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
+                saveKitDraft()
                 review = nil; reviewedCompletion = nil
                 if phase == .background || device?.isAuthorizing != true { device?.cancel() }
                 // Specialized children own interruption semantics. Destroying a sensor
                 // child on OS-permission inactivity would cancel its first-use grant.
-                if phase == .background { childReset = UUID() }
+                if phase == .background { childReset = UUID(); cooldown.clear() }
             }
         }
         .onDisappear { clearTransient() }
@@ -143,7 +153,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion?() }
             }
         }
-            .buttonStyle(.questifyPrimary)
+            .buttonStyle(.borderedProminent)
             .disabled(!model.canInteract || model.state?.version != item.version || model.state?.sessionID != item.sessionID)
             .accessibilityIdentifier("playkit.review.confirm")
     }
@@ -191,7 +201,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if let modelIssue = model.issue { PlayExperienceIssueView(issue: modelIssue) }
             if !model.isCurrent { Text("playkit.sessionChanged") }
             else if segment.object == nil { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
-            else { content; authoritativeResult }
+            else { content; cooldownNotice; authoritativeResult }
             recovery
         }
     }
@@ -207,14 +217,11 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         }
         if let state = model.state, state.deadlineAt != nil {
             // No server clock on the play payload, so this does not tick from the phone.
-            Label {
-                Text(verbatim: "—")
-                    .cyText(.dataXL).monospacedDigit()
-            } icon: { Image(systemName: "timer") }
-            .foregroundStyle(Color.primary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("playkit.sessionRemaining"))
-            .accessibilityValue(Text(verbatim: "—"))
+            // MP play-stage shows a countdown; the phone clock is not used here, so say the round is timed instead of a bare dash.
+            Label("playkit.timedRound", systemImage: "timer")
+                .cyText(.label)
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("playkit.timedRound")
         }
     }
     @ViewBuilder private var content: some View {
@@ -256,6 +263,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 currentRevision: { runtimeIdentity }, onDirty: { dirty = true }, requestReview: prepare)
                 .id(childReset)
         case .blindTaste, .diyName, .silentOrder, .slowTask, .musicCorner, .timeWindow: legacyBody
+        // MP 以物换物 / 调音台 exist only in the native shell; without it the kit says it is unavailable.
+        case .barter, .mixer: CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
         case .ballShake, .quietHold, .compass, .shout:
             PlayKitSensorChallengeView(kind: kind, segment: segment, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: prepare,
@@ -269,7 +278,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var accusationWrite: PlayKitAccusationWrite? {
         if let ugAccusationWrite { return ugAccusationWrite }
         guard UGGameplay.accusationPublishable else { return nil }
-        return { id in prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        return { id in
+            if usesNativeGame { nativePrepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+            else { prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        }
     }
     /// UG-03: a PICK qa whose node turned accusation on. Its end screen reads the server verdict itself.
     var accusationProjection: PlayKitAccusationProjection? {
@@ -306,12 +318,15 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         }
     }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
+        // MP: submit is blocked while the wrong-answer cooldown runs.
+        guard !cooldownBlocksSubmit else { return }
         do { review = try model.review(kind: kind.rawValue, action: action, detail: payload); reviewedCompletion = completion; issue = nil; model.openPlayKitSheet() }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
     }
     func submitButton(_ action: String, payload: [String: PlayWireValue], valid: Bool = true) -> some View {
-        Button("playkit.review") { prepare(action, payload) }
-            .buttonStyle(.questifyPrimary).disabled(!enabled || !valid)
+        Button { prepare(action, payload) } label: { cooldownTitle ?? Text("playkit.review") }
+            .buttonStyle(.borderedProminent).disabled(!enabled || !valid || cooldownBlocksSubmit)
+            .accessibilityLabel(cooldownAccessibilityLabel ?? Text("playkit.review"))
             .accessibilityIdentifier("playkit.submit." + kind.rawValue)
     }
     func artwork(_ url: String?) -> some View {
@@ -327,9 +342,52 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         if kind == .diyName { text = segment["name"].text ?? "" }
         if kind == .dailySign { text = segment["myText"].text ?? "" }
         if kind == .profile { answers = (segment["answers"].object ?? [:]).compactMapValues(\.text); avatarURL = segment["avatarUrl"].text ?? "" }
+        restoreKitDraft()
+        cooldownSeenAttempts = segment["attempts"].integer
+    }
+    // MARK: Drafts (MP `utils/kit-draft.js`)
+
+    private var kitDraftKey: String? {
+        guard kind == .note || kind == .profile else { return nil }
+        return PlayKitDraftStore.key(scope: model.draftScope, kind: kind.rawValue)
+    }
+    /// Done kits drop their draft; an open note / profile picks up where the player left off.
+    private func restoreKitDraft() {
+        guard let key = kitDraftKey else { return }
+        let store = PlayKitDraftStore()
+        if projection.complete { store.clear(key); return }
+        let draft = store.read(key)
+        if kind == .note, text.isEmpty, let saved = draft["text"] { text = saved }
+        if kind == .profile {
+            for (field, value) in draft where field.hasPrefix("a.") && answers[String(field.dropFirst(2))] == nil {
+                answers[String(field.dropFirst(2))] = value
+            }
+            if let step = draft["step"].flatMap(Int.init), step >= 0 { profileStep = step }
+        }
+    }
+    func saveKitDraft() {
+        // Only the player's own edits are saved; clearing the screen on close never overwrites the draft.
+        guard loaded, dirty, let key = kitDraftKey, !projection.complete else { return }
+        var value: [String: String] = [:]
+        if kind == .note { value["text"] = text }
+        if kind == .profile {
+            for (field, answer) in answers { value["a." + field] = answer }
+            value["step"] = String(profileStep)
+        }
+        PlayKitDraftStore().write(key, value)
+    }
+    func clearKitDraftIfDone() {
+        guard projection.complete, let key = kitDraftKey else { return }
+        PlayKitDraftStore().clear(key)
+    }
+    /// 放弃 (discard on close): the draft goes with the answer.
+    func dropKitDraft() {
+        PlayKitDraftStore().clear(kitDraftKey)
     }
     private func clearTransient() {
         if kind == .photoCheck { model.clearObjectCardReceipt() }
+        saveKitDraft()  // flush; the reset below clears `dirty`, so it never overwrites the draft with an empty one
+        cooldown.clear(); cooldownSeenAttempts = nil; qaMultiDismissedAttempts = nil
         lifetime = UUID(); review = nil; reviewedCompletion = nil; text = ""; selected = []; answers = [:]; avatarURL = ""; profileStep = 0
         dirty = false; reasoningFeedback = .init(); childReset = UUID(); device?.cancel()
         nativeResultShown = false; nativeExpectResult = false; nativeOrder = []; nativePlacement = [:]; nativeIndex = nil; nativeChildSubmit = nil
@@ -338,6 +396,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
 
 @MainActor struct PlayKitPayloadReadback: View {
     let payload: [String: PlayWireValue]
+    @Environment(\.locale) private var locale
     /// Shows what the player chose, never the request field names.
     var body: some View {
         ForEach(payload.keys.sorted(), id: \.self) { key in
@@ -351,10 +410,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .string(let text): return text
         case .integer(let number): return String(number)
         case .number(let number): return String(number)
-        case .bool(let value): return String(value)
-        case .array(let values): return values.map(display).joined(separator: ", ")
+        case .bool(let value): return value ? appLocalized("creator.yes", locale: locale) : appLocalized("creator.no", locale: locale)
+        case .array(let values): return values.filter { $0 != .null }.map(display).joined(separator: ", ")
         case .object(let values): return values.keys.sorted().map { "\($0): \(display(values[$0]!))" }.joined(separator: "\n")
-        case .null: return "—"
+        case .null: return ""
         }
     }
 }
@@ -375,10 +434,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 else if phase.error != nil {
                     ContentUnavailableView {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("playkit.imageRetry") { attempt += 1 }
                             .accessibilityIdentifier("playkit.imageRetry")
-                    }
+                    } }
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.imageLoading", loading: true) }
             }
@@ -407,8 +466,8 @@ private struct PlayKitScreenChrome: ViewModifier {
             // A sheet has no back: 关闭 is its exit (with the unsaved-answer review when dirty).
             content.navigationTitle(Text(LocalizedStringKey("playkit.kind." + kind.rawValue)))
                 .navigationBarTitleDisplayMode(.inline)
-                .cyDomainScreen(.game)
-                .tint(CYColor.gameAccent)
+                .cyDomainScreen(domain)
+                .tint(tint)
                 .cyHideTabBar(true)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playkit.close", action: close).accessibilityIdentifier("playkit.close") } }
         } else {
@@ -416,11 +475,16 @@ private struct PlayKitScreenChrome: ViewModifier {
             content.navigationTitle(Text(LocalizedStringKey("playkit.kind." + kind.rawValue)))
                 .navigationBarTitleDisplayMode(.inline)
                 .cyGuardedBack(when: dirty, onBack: close)
-                .cyDomainScreen(.game)
-                .tint(CYColor.gameAccent)
+                .cyDomainScreen(domain)
+                .tint(tint)
                 .cyHideTabBar(true)
         }
     }
+    /// N-KIT-DARK (MP pages/playkit/components/*): only the focused stage (`isFocusedStage`) stays on the dark game
+    /// domain; form kits (profile, note, photoCheck, dailySign, diyName, steps, timeWindow, branch, estimate, predict,
+    /// pricePair, compare, …) follow the system Light/Dark setting with the system accent.
+    private var domain: ThemeDomain { kind.isFocusedStage ? .game : .player }
+    private var tint: Color { kind.isFocusedStage ? CYColor.gameAccent : CYColor.brand }
 }
 
 /// Actual story-flow body: no nested ScrollView, List, navigation container or chrome.

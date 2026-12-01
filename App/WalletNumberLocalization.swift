@@ -43,6 +43,17 @@ struct WalletFormatting {
             + (currency ?? appLocalized("wallet.currencyUnknown", locale: locale))
     }
 
+    /// mp-mine r3 (20:25 sweep): MP money reads ¥128.50, not "128.50 CNY"; English reads ¥128.50 like every
+    /// other money label (ds-consistency r3). Returns nil when the currency has no drawn symbol, so callers keep
+    /// the code suffix.
+    func symbolMoney(_ formatted: String, currency: String?) -> String? {
+        guard let symbol = WalletCurrencySymbol.symbol(currency, locale: locale), WalletCurrencySymbol.isGlyph(symbol) else { return nil }
+        if let first = formatted.first, first == "+" || first == "-" || first == "\u{2212}" {
+            return String(first) + symbol + String(formatted.dropFirst())
+        }
+        return symbol + formatted
+    }
+
     func pointsUnit(for value: WalletAmount?) -> String {
         let key: String.LocalizationValue = (value?.value == 1 || value?.value == -1) ? "walletNumber.point" : "walletNumber.points"
         return String(localized: LocalizedStringResource(key, table: "WalletNumberLocalization", locale: locale))
@@ -50,7 +61,8 @@ struct WalletFormatting {
 
     func points(_ value: WalletAmount?) -> String {
         guard let value else { return appLocalized("wallet.unknownPoints", locale: locale) }
-        return WalletNumberLocalization.money(value.text, locale: locale) + " " + pointsUnit(for: value)
+        // Points are not money: owner decision 9 (4a884ff02) pads money only, "points unchanged".
+        return WalletNumberLocalization.text(value.text, locale: locale) + " " + pointsUnit(for: value)
     }
 
     func signed(_ row: WalletLedgerRow, points: Bool, income: Bool) -> String {

@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My original final rankings and reward receipts by season"
+            "value": "My final rankings and rewards by season"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original reward deletion impact and unsettled policy"
+            "value": "How deletion affects season rewards (policy not final)"
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original season participation source is not enabled or cannot be read"
+            "value": "Season participation can’t be checked right now"
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deletion impact on season progress is not yet confirmed"
+            "value": "How deletion affects season progress isn’t confirmed yet"
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some original final rankings or reward receipts are unconfirmed, not zero rewards"
+            "value": "Some final rankings or rewards can’t be confirmed yet. This doesn’t mean you have none."
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalidation of season rankings and rewards is not yet confirmed"
+            "value": "Whether season rankings and rewards are voided isn’t confirmed yet"
           }
         },
         "zh-Hans": {
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My account deletion impact (not proof of completed cleanup)"
+            "value": "What deleting your account affects (not a confirmation that it’s cleared)"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only normal accounts may receive new rewards. Historical payments remain recorded. Invalidation and recovery rules are unresolved."
+            "value": "Only active accounts can receive new rewards. Rewards already given stay on record. Rules for voiding and taking back rewards aren’t final yet."
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unconfirmed coverage: "
+            "value": "Not yet checked: "
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These items do not mean zero assets, no seasons or completed cleanup. This impact list cannot be used to confirm deletion."
+            "value": "Unchecked items don’t mean you have nothing there. You can’t confirm deletion from this list."
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impact version: "
+            "value": "List version: "
           }
         },
         "zh-Hans": {
@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After reading this impact list, type “注销” to confirm"
+            "value": "After reading this impact list, type DELETE to confirm"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My original deletion application"
+            "value": "My deletion request"
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your impact list changed or is missing. This original deletion application was not performed. Refresh, read and confirm again."
+            "value": "What your account affects has changed or couldn’t be loaded, so your deletion request wasn’t carried out. Refresh, read it and confirm again."
           }
         },
         "zh-Hans": {
@@ -598,7 +598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This UUID did not create a new deletion application. Applying again requires reading, verification and explicit confirmation again."
+            "value": "No new deletion request was created. To apply again, read the list, verify and confirm again."
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original result remains UNKNOWN. Check it read-only, without resending or treating current PENDING status as an original receipt."
+            "value": "The result of your request isn’t known yet. You can check its status; it won’t be sent again."
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request needs verification. After signing in again, recover it read-only using the same UUID. No automatic submission."
+            "value": "Your original request needs checking. Sign in again to see it (read only). Nothing is submitted automatically."
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The impact list is unavailable. Missing items do not mean zero. Refresh and confirm again."
+            "value": "The list of what your account affects couldn’t be loaded. Missing items don’t mean you have nothing there. Refresh and confirm again."
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting confirms the same impact version shown above. Unconfirmed coverage does not mean zero assets or completed cleanup. The server requires a fresh read if facts change."
+            "value": "Submitting confirms the list shown above. Items not yet checked don’t mean you have nothing there. If anything changes, you’ll be asked to review the list again."
           }
         },
         "zh-Hans": {
@@ -678,7 +678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request: "
+            "value": "Request: "
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This UUID was accepted, not finally deleted. The independent current status is shown below."
+            "value": "Your request was received. The account isn't deleted yet; its current status is shown below."
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Application ID: "
+            "value": "Request ID: "
           }
         },
         "zh-Hans": {
@@ -726,7 +726,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed cancellation of the deletion application."
+            "value": "Your deletion request was withdrawn."
           }
         },
         "zh-Hans": {
@@ -742,7 +742,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed that account deletion is complete."
+            "value": "Your account has been deleted."
           }
         },
         "zh-Hans": {
@@ -758,7 +758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The impact list changed or facts are unconfirmed. Deletion was not performed. Refresh and confirm again."
+            "value": "What your account affects has changed or isn’t fully checked, so it wasn’t deleted. Refresh and confirm again."
           }
         },
         "zh-Hans": {

@@ -24,7 +24,8 @@ import SwiftUI
                session.nearbyTeamCoordinator.session == session.nearbyTeamSession {
                 NearbyTeamsView(coordinator: session.nearbyTeamCoordinator, context: context, joinedTeams: joinedTeams, initialTab: initialTab, focusTeamID: focusTeamID, onSignIn: onSignIn,
                     joinedTeamsStatus: joinedTeamsStatus, retryJoinedTeams: retryJoinedTeams, discoverySources: discoverySources,
-                    joinCodeDestination: { AnyView(TeamInvitationEntryView(makeCoordinator: { session.makeTeamCoordinator() }, onLogin: onSignIn).cyPushedChrome()) }) {
+                    joinCodeDestination: { AnyView(TeamInvitationEntryView(makeCoordinator: { session.makeTeamCoordinator() }, onLogin: onSignIn).cyPushedChrome()) },
+                    pendingTeamCommands: { try session.pendingTeamCommandIDs() }) {
                         guard destination == nil, boundOwner == renderedOwner,
                               session.teamViewIdentity == renderedOwner, session.nearbyTeamSession == renderedSession,
                               session.nearbyTeamCoordinator.session == renderedSession else { return }
@@ -33,7 +34,7 @@ import SwiftUI
                     .environment(\.teamOrientBoardAccess, session.teamOrientBoardAccess)
                     .id(session.teamViewIdentity)
                     .environment(\.teamOrientBoardAccess, session.teamOrientBoardAccess)
-            } else { CYLoadingStateView(rows: 1).accessibilityLabel(Text("team.loading")) }
+            } else { CYLoadingStateView(rows: 1, label: "team.loading") }
         }
             .task(id: session.teamViewIdentity) {
                 guard !Task.isCancelled else { return }
@@ -43,7 +44,13 @@ import SwiftUI
             }
             .navigationDestination(isPresented: Binding(get: { destination != nil }, set: { if !$0 { destination = nil } })) {
                 if let destination, destinationOwner == session.teamViewIdentity { destinationView(destination) }
-                else { CYEmptyState(systemImage: "arrow.clockwise", "nearby.stale") }
+                else {
+                    // k60-states #407: the stale page offers its way back; 刷新 returns to the list, which re-reads for this account.
+                    CYStateLayout(kind: .generic, title: Text("nearby.stale"),
+                                  primary: (title: "nearby.refresh", action: { destination = nil; destinationOwner = nil }),
+                                  primaryIdentifier: "nearby.stale.refresh")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
             .onChange(of: session.teamViewIdentity) { _, _ in destination = nil; destinationOwner = nil }
     }

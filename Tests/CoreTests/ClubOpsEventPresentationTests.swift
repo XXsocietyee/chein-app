@@ -39,7 +39,7 @@ final class ClubOpsEventPresentationTests: XCTestCase {
         XCTAssertEqual(ClubOpsEventClock.occurrenceText(.string("2026-09-27T16:30:00Z"), locale: zh), "9月28日 周一 00:30")
         XCTAssertNil(ClubOpsEventClock.occurrenceText(.string("unknown"), locale: zh))
         let english = ClubOpsEventClock.occurrenceText(.string("2026-09-28 09:00"), locale: en) ?? ""
-        XCTAssertTrue(english.contains("28") && english.contains("09:00"), english)
+        XCTAssertTrue(english.contains("28") && english.contains("9:00") && !english.contains("09:00"), english) // en-layout r3: locale hour cycle ("9:00 AM")
     }
     func testCorrectionWindowRangeAndSingleBound() {
         XCTAssertEqual(ClubOpsEventClock.correctionRange(start: "2026-10-08 09:00:00", end: "2026-10-10 18:00:00", locale: zh), "10月8日 09:00 – 10月10日 18:00")
@@ -176,6 +176,38 @@ final class ClubOpsEventPresentationTests: XCTestCase {
         XCTAssertFalse(ClubOpsEventSeriesConflict.qualifies(operation: .updateSeries, failure: .unknown(message: nil), state: .conflict))
         XCTAssertFalse(ClubOpsEventSeriesConflict.qualifies(operation: .updateSeries, failure: nil, state: .conflict))
         XCTAssertFalse(ClubOpsEventSeriesConflict.qualifies(operation: .createSeries, failure: .conflict(message: nil), state: .conflict))
+    }
+
+    func testTopicFactsCarryDateRangeAndOwnClubLikeMiniDropdownLabel() throws {
+        let scope = ClubGovernanceScope(clubID: 81)
+        let value = ClubGovernanceValue.array([
+            .object(["id": .integer(7), "name": .string("夜跑"), "clubId": .integer(81),
+                     "startDate": .string("2026-12-01"), "endDate": .string("2026-12-07")]),
+            .object(["id": .integer(8), "name": .string("夜跑"), "clubId": .string("90"), "startDate": .string("2026-12-03")]),
+            .object(["id": .integer(9), "name": .string("  ")])
+        ])
+        let facts = ClubOpsEventTopicNames.facts(.init(operation: .eventTopics, scope: scope, permissions: nil, value: value), clubID: 81)
+        XCTAssertEqual(facts.map(\.id), [7, 8, 9])
+        XCTAssertEqual(facts.map(\.ownClub), [true, false, false])
+        XCTAssertEqual(facts[0].rangeText(locale: zh), "12月1日–12月7日")
+        XCTAssertEqual(facts[1].rangeText(locale: zh), "12月3日")
+        XCTAssertNil(facts[2].rangeText(locale: zh))
+        XCTAssertNil(facts[2].name)
+    }
+
+    func testTopicFactsCarryPriceAndMeetingPointLikeMiniSessionFactsText() throws {
+        let scope = ClubGovernanceScope(clubID: 81)
+        let value = ClubGovernanceValue.array([
+            .object(["id": .integer(7), "sessionPrice": .decimal(39.5), "sessionMeetingPoint": .string("  南门 ")]),
+            .object(["id": .integer(8), "sessionPrice": .integer(0)]),
+            .object(["id": .integer(9), "sessionPrice": .null, "sessionMeetingPoint": .string(" ")]),
+            .object(["id": .integer(10), "sessionPrice": .integer(20), "onlinePaymentAvailable": .bool(false)])
+        ])
+        let facts = ClubOpsEventTopicNames.facts(.init(operation: .eventTopics, scope: scope, permissions: nil, value: value), clubID: 81)
+        XCTAssertEqual(facts.map(\.priceFact), [.paid("39.50"), .free, nil, .paid("20.00")])
+        XCTAssertEqual(facts.map(\.meetingPoint), ["南门", nil, nil, nil])
+        XCTAssertEqual(facts.map(\.hasSessionFacts), [true, true, false, true])
+        XCTAssertEqual(facts[3].paymentNotice, ClubOpsEventTopicNames.onlinePaymentNotice)
     }
 
 }

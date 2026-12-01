@@ -4,10 +4,20 @@ import SwiftUI
 /// account-scoped Keychain saving requires the configured, authenticated session.
 @MainActor struct ProjectEditLaunchView: View {
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
         List {
             if session.account == nil {
-                Section { Text("projectEdit.signIn") }
+                // mp-states r3: MP 登录后创建主题 + 去登录 (global 登录); guests can still draft below.
+                Section {
+                    Text("projectEdit.signIn")
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("projectEdit.launch.signIn")
+                    }
+                }
             }
             Section {
                 NavigationLink { SessionPublishingModesView().id(session.publishingSession?.epoch) } label: {
@@ -30,6 +40,7 @@ import SwiftUI
             }
         }
         .navigationTitle("projectEdit.title")
+        .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.topicEditor)
     }
 }

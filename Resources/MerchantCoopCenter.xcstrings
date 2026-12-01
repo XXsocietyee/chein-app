@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to the cooperation center"
+            "value": "Open coop center"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account does not have permission to view this"
+            "value": "No permission to view this"
           }
         },
         "zh-Hans": {
@@ -294,13 +294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official events did not load"
+            "value": "Couldn't load official events"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方活动没有加载出来"
+            "value": "官方活动加载失败"
           }
         }
       }
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Information incomplete"
+            "value": "Info missing"
           }
         },
         "zh-Hans": {
@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Routes did not load"
+            "value": "Couldn't load routes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "路线没有加载出来"
+            "value": "路线加载失败"
           }
         }
       }
@@ -678,7 +678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traffic partnership"
+            "value": "Traffic deal"
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cooperation center"
+            "value": "Coop center"
           }
         },
         "zh-Hans": {

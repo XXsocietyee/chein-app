@@ -15,11 +15,11 @@ import SwiftUI
             switch view.footer {
             case .legacy: Text("cooperation.detail.footer.legacy").foregroundStyle(.secondary)
             case .decide:
-                // Mini bottom bar: 接受合作 is the single solid action, 拒绝 the quiet one. A station topic (MC7-30-6)
-                // goes through the same handle editor, which shows the frozen station (named in 合作条款 above) and
-                // sends `supplyStationId` with the accept.
-                handle(.accept, label: "cooperation.detail.accept", emphasis: true)
+                // Mini bottom bar (wxml:174-177): 拒绝 first, then 接受合作 as the single solid action. A station topic
+                // (MC7-30-6) goes through the same handle editor, which shows the frozen station (named in 合作条款 above)
+                // and sends `supplyStationId` with the accept.
                 handle(.reject, label: "cooperation.detail.reject")
+                handle(.accept, label: "cooperation.detail.accept", emphasis: true)
                 Text("cooperation.detail.reply.hint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             case .withdraw:
                 handle(.cancel, label: "cooperation.detail.withdraw")
@@ -193,7 +193,7 @@ struct CooperationInviteTermsText: View {
         case .traffic: Text("cooperation.terms.traffic")
         case .share(let rate): Text("cooperation.detail.terms.share \(rate.map(cooperationInviteNumber) ?? "?")")
         case .fixed(let fee): Text("cooperation.detail.terms.fixed \(fee.map(cooperationInviteMoney) ?? "?")")
-        case .unknown: Text(verbatim: "—")
+        case .unknown: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }
@@ -251,7 +251,7 @@ struct CoopStarRatingControl: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: MerchantAreaCopy.text("评分", "Rating", locale)))
-        .accessibilityValue(Text(verbatim: value == 0 ? "—" : "\(value) / 5"))
+        .accessibilityValue(value == 0 ? PageTemplateVoiceOver.spoken(optional: nil) : Text("a11y.value.ofTotal \(value) \(5)"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: select(min(5, max(1, value + 1)))

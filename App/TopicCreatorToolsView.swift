@@ -162,7 +162,7 @@ import QuestifyCore
     @State private var newKeyKind = "clue"
     @State private var renaming: TopicStateKeyRow?
     @State private var renameText = ""
-    @State private var newPrep = ""
+    @State private var publishing = false
     @State private var termsChapter: Int64?
     @State private var termsMode = TopicChapterSupplyTerms.Mode.perk
     @State private var termsMax = 0
@@ -220,7 +220,9 @@ import QuestifyCore
                         let topicName = model.detail?.name
                         let hadReceipt = model.publishReceipt != nil
                         Task {
+                            publishing = true
                             await model.publish()
+                            publishing = false
                             guard !hadReceipt, model.publishReceipt != nil else { return }
                             var properties: [String: PlayWireValue] = [:]
                             if let topicName { properties["name"] = .string(topicName) }
@@ -228,8 +230,11 @@ import QuestifyCore
                                 bizID: MiniProgramAnalytics.bizID(Int(exactly: model.topicID)), pagePath: "/pages/publish/fabu/index", properties: properties)
                         }
                     } label: {
-                        if model.publishUnknown { Text("creatorEditor.publish.retry", tableName: "CreatorEditorUI") }
-                        else { Text("creatorEditor.publish", tableName: "CreatorEditorUI") }
+                        // k60-states 266 (B half): the publish request shows its busy state on the button (P10).
+                        CYBusyLabel(busy: publishing) {
+                            if model.publishUnknown { Text("creatorEditor.publish.retry", tableName: "CreatorEditorUI") }
+                            else { Text("creatorEditor.publish", tableName: "CreatorEditorUI") }
+                        }
                     }.accessibilityIdentifier("creatorEditor.publish")
                 } else {
                     Text("creatorEditor.draft.published", tableName: "CreatorEditorUI").foregroundStyle(.secondary)
@@ -239,40 +244,22 @@ import QuestifyCore
                     if let revision = receipt.contentRevisionNo { LabeledContent { Text(verbatim: "#" + revision) } label: { Text("creatorEditor.publish.revision", tableName: "CreatorEditorUI") } }
                 }
             } else if model.busy {
-                ProgressView()
+                // k60-states 266 (B half): first read of the draft is the form skeleton, same words (P42).
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("creatorEditor.loading")
             }
         } header: { Text("creatorEditor.draft", tableName: "CreatorEditorUI") }
     }
 
+    /// MP 可玩时段 (choice-sheet) and 开局前准备 (start-prep); the fields are shared with the editor's 主题详情 sheet rows.
     @ViewBuilder private var playSetupSection: some View {
+        TopicPlayWindowFields(tools: model)
+        TopicPrepFields(tools: model)
         Section {
-            Picker(selection: $model.setup.window.mode) {
-                ForEach(TopicPlayWindow.Mode.allCases, id: \.self) { mode in
-                    Text(LocalizedStringKey("creatorEditor.window." + mode.rawValue), tableName: "CreatorEditorUI").tag(mode)
-                }
-            } label: { Text("creatorEditor.window", tableName: "CreatorEditorUI") }
-            if model.setup.window.mode == .custom {
-                Picker(selection: Binding(get: { model.setup.window.start ?? TopicPlayWindow.starts[0] }, set: { model.setup.window.start = $0 })) {
-                    ForEach(TopicPlayWindow.starts, id: \.self) { Text(verbatim: $0).tag($0) }
-                } label: { Text("creatorEditor.window.start", tableName: "CreatorEditorUI") }
-                Picker(selection: Binding(get: { model.setup.window.end ?? TopicPlayWindow.ends[0] }, set: { model.setup.window.end = $0 })) {
-                    ForEach(TopicPlayWindow.ends, id: \.self) { Text(verbatim: $0).tag($0) }
-                } label: { Text("creatorEditor.window.end", tableName: "CreatorEditorUI") }
-            }
-            ForEach(Array(model.setup.prepItems.enumerated()), id: \.offset) { _, item in Text(verbatim: item) }
-                .onDelete { model.setup.prepItems.remove(atOffsets: $0) }
-            if model.setup.prepItems.count < TopicPlaySetup.maximumPrepItems {
-                HStack {
-                    TextField(text: $newPrep) { Text("creatorEditor.prep.add", tableName: "CreatorEditorUI") }
-                    Button {
-                        let item = newPrep.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !item.isEmpty { model.setup.prepItems.append(item); newPrep = "" }
-                    } label: { Image(systemName: "plus.circle") }.accessibilityLabel(Text("creatorEditor.prep.add", tableName: "CreatorEditorUI"))
-                }
-            }
             Button { Task { await model.savePlaySetup() } } label: { Text("creatorEditor.save", tableName: "CreatorEditorUI") }
                 .accessibilityIdentifier("creatorEditor.playSetup.save")
-        } header: { Text("creatorEditor.playSetup", tableName: "CreatorEditorUI") }
+        }
     }
 
     @ViewBuilder private var stateKeySection: some View {
@@ -329,7 +316,7 @@ import QuestifyCore
                     Picker(selection: $termsMode) {
                         Text("creatorEditor.terms.perk", tableName: "CreatorEditorUI").tag(TopicChapterSupplyTerms.Mode.perk)
                         Text("creatorEditor.terms.traffic", tableName: "CreatorEditorUI").tag(TopicChapterSupplyTerms.Mode.traffic)
-                    } label: { Text("creatorEditor.terms.mode", tableName: "CreatorEditorUI") }.pickerStyle(.segmented)
+                    } label: { Text("creatorEditor.terms.mode", tableName: "CreatorEditorUI") }.cyAdaptiveSegmented()
                     Stepper(value: $termsMax, in: 0...99) {
                         LabeledContent { Text(verbatim: String(termsMax)) } label: { Text("creatorEditor.terms.max", tableName: "CreatorEditorUI") }
                     }
@@ -347,9 +334,17 @@ import QuestifyCore
     }
 
     private func codeImage(_ raw: String) -> some View {
-        AsyncImage(url: URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }) { image in
-            image.resizable().scaledToFit()
-        } placeholder: { ProgressView() }
+        // mp-states r3: a missing or failed code image shows the qrcode glyph, never an endless spinner.
+        let url = URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }
+        return CYAsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFit()
+            } else if url == nil || phase.error != nil {
+                Image(systemName: "qrcode").font(.largeTitle).imageScale(.large).foregroundStyle(.tertiary)
+            } else {
+                ProgressView()
+            }
+        }
         .frame(maxWidth: 220, maxHeight: 220).frame(maxWidth: .infinity)
         .accessibilityLabel(Text("creatorEditor.share.image", tableName: "CreatorEditorUI"))
     }

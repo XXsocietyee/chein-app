@@ -28,6 +28,7 @@ enum MerchantGameNodeCopy {
     @State private var readyAttempted = false
     @State private var showsServiceTime = false
     @StateObject private var submissionImport = MerchantGameNodeImportController()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(service: any MerchantGameNodeServing, activityID: Int?, nodeID: Int? = nil, focusPause: Bool = false) {
         _model = StateObject(wrappedValue: .init(service: service, activityID: activityID, nodeID: nodeID, focusPause: focusPause))
     }
@@ -253,7 +254,7 @@ enum MerchantGameNodeCopy {
     private func card<Content: View>(_ title: String, _ subtitle: String, id: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                MerchantGameNodeCopy.text(title).cyText(.cardTitle)
+                MerchantGameNodeCopy.text(title).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                 MerchantGameNodeCopy.text(subtitle).cyText(.meta).foregroundStyle(.secondary)
             }
             content()
@@ -287,7 +288,7 @@ enum MerchantGameNodeCopy {
                     .accessibilityIdentifier("gameNode.status")
             }
             Text(verbatim: summaryText).font(.subheadline).accessibilityIdentifier("gameNode.summary")
-            HStack {
+            adaptiveRow().callAsFunction {
                 fact(Text(verbatim: station.capacity.map(String.init) ?? "—"), "merchantGameNode.fact.capacity")
                 fact(Text(verbatim: String(station.pendingVerificationCount)), "merchantGameNode.fact.pending")
                 fact(MerchantGameNodeCopy.text(station.playable ? "merchantGameNode.fact.playable" : "merchantGameNode.fact.notPlayable"), "merchantGameNode.fact.playerState")
@@ -299,6 +300,16 @@ enum MerchantGameNodeCopy {
     private func fact(_ value: Text, _ label: String) -> some View {
         VStack(spacing: CYSpacing.xxs) { value.cyText(.numericBody).monospacedDigit(); MerchantGameNodeCopy.text(label).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             .frame(maxWidth: .infinity)
+            // One stop per fact, label first: "Capacity, 12".
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(MerchantGameNodeCopy.text(label))
+            .accessibilityValue(value)
+    }
+    /// Side by side at standard sizes; stacked at accessibility text sizes so labels and buttons are not squeezed.
+    private func adaptiveRow(spacing: CGFloat? = nil) -> AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(spacing: spacing))
     }
     private func runbook(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.runbook.title", "merchantGameNode.runbook.sub", id: "gameNode.runbook") {
@@ -320,7 +331,7 @@ enum MerchantGameNodeCopy {
     }
     private func invitation(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.invite.title", "merchantGameNode.invite.sub", id: "gameNode.invitation") {
-            HStack {
+            adaptiveRow().callAsFunction {
                 if station.canDecline {
                     Button { c.openDecline() } label: { MerchantGameNodeCopy.text("merchantGameNode.invite.decline").frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered).disabled(writeBlocked).accessibilityIdentifier("gameNode.decline")
@@ -384,7 +395,8 @@ enum MerchantGameNodeCopy {
     }
     private func labeled<Content: View>(_ key: String, required: Bool, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 2) { MerchantGameNodeCopy.text(key).font(.subheadline); if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true) } }
+            HStack(spacing: 2) { MerchantGameNodeCopy.text(key).font(.subheadline); if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) } }
+                .accessibilityElement(children: .combine)
             content()
         }
     }
@@ -402,11 +414,14 @@ enum MerchantGameNodeCopy {
         }
     }
     private func info(_ label: String, _ value: String, fallback: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return layout {
             MerchantGameNodeCopy.text(label).foregroundStyle(.secondary)
             Spacer()
             if value.isEmpty { MerchantGameNodeCopy.text(fallback) } else { Text(verbatim: value) }
         }.font(.subheadline)
+            .accessibilityElement(children: .combine)
     }
     private func runCard(_ station: MerchantGameNodeStation) -> some View {
         // verify-r1 3.6 / Figma 233:9703 (MR-30): one primary, 核验 N 位玩家 (scan); the two other ways in as a pair of
@@ -427,7 +442,7 @@ enum MerchantGameNodeCopy {
                 .buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
             }
             if station.playable || (station.canVerify && c.permitsWrites) {
-                HStack(spacing: CYSpacing.sm) {
+                adaptiveRow(spacing: CYSpacing.sm).callAsFunction {
                     if station.playable {
                         Button { Task { await c.showCheckin() } } label: { MerchantGameNodeCopy.text("merchantGameNode.run.checkin").frame(maxWidth: .infinity) }
                             .buttonStyle(CYPillButtonStyle(style: .secondary, compact: true))
@@ -523,6 +538,7 @@ struct MerchantGameNodeCivilDateField: View {
         if let date = parse(value) {
             DatePicker("", selection: Binding(get: { date }, set: { value = render($0) }), displayedComponents: mode == .date ? .date : .hourAndMinute)
                 .labelsHidden().environment(\.timeZone, .gmt)
+                .accessibilityLabel(MerchantGameNodeCopy.text(placeholder))
         } else {
             Button { value = proposal() } label: { MerchantGameNodeCopy.text(placeholder) }
         }
@@ -551,7 +567,13 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
             ForEach(reasons) { reason in
-                Button { pick(reason) } label: { MerchantGameNodeCopy.text(reason.labelKey).frame(maxWidth: .infinity) }
+                Button { pick(reason) } label: {
+                    // The chosen reason also shows a checkmark, not only the tint.
+                    HStack(spacing: 4) {
+                        if selected == reason.code { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        MerchantGameNodeCopy.text(reason.labelKey)
+                    }.frame(maxWidth: .infinity)
+                }
                     .buttonStyle(.bordered).tint(selected == reason.code ? .accentColor : .secondary)
                     .accessibilityAddTraits(selected == reason.code ? .isSelected : [])
                     .accessibilityIdentifier("gameNode.reason." + reason.code)
@@ -579,7 +601,8 @@ struct MerchantGameNodeCivilDateField: View {
         MerchantGameNodeSheetFrame(title: "merchantGameNode.pause.title", model: model) {
             MerchantGameNodeCopy.text("merchantGameNode.pause.tip").cyText(.bodyCompact).foregroundStyle(.secondary)
             MerchantGameNodeChoices(reasons: MerchantGameNodeReason.pause, selected: c.pauseDraft.reason?.code) { c.pauseDraft.reason = $0 }
-            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.pause.eta").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
+            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.pause.eta").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+                .accessibilityElement(children: .combine)
             HStack {
                 MerchantGameNodeCivilDateField(value: Binding(get: { c.pauseDraft.resumeDate }, set: { c.pauseDraft.resumeDate = $0 }),
                                                placeholder: "merchantGameNode.pause.date", mode: .date).accessibilityIdentifier("gameNode.pause.date")
@@ -612,7 +635,8 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator
         MerchantGameNodeSheetFrame(title: "merchantGameNode.verify.title", model: model) {
-            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.verify.id").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
+            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.verify.id").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+                .accessibilityElement(children: .combine)
             TextField(MerchantGameNodeCopy.string("merchantGameNode.verify.idPlaceholder"), text: Binding(
                 get: { c.verifyDraft.submissionID },
                 set: { c.verifyDraft.submissionID = String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(19)) }))
@@ -725,9 +749,12 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator
         VStack(spacing: 18) {
-            HStack { Spacer(); Button { c.closeCheckin() } label: { Image(systemName: "xmark").font(.title3) }
+            HStack { Spacer(); Button { c.closeCheckin() } label: {
+                    Image(systemName: "xmark").font(.title3)
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
+                }
                 .accessibilityLabel(MerchantGameNodeCopy.string("merchantGameNode.checkin.close")).accessibilityIdentifier("gameNode.checkin.close") }
-            MerchantGameNodeCopy.text("merchantGameNode.checkin.title").cyText(.sheetTitle)
+            MerchantGameNodeCopy.text("merchantGameNode.checkin.title").cyText(.sheetTitle).accessibilityAddTraits(.isHeader)
             MerchantGameNodeCopy.text("merchantGameNode.checkin.desc").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             switch c.checkinState {
             case .loading: ProgressView().frame(width: 240, height: 240)
@@ -756,11 +783,13 @@ struct MerchantGameNodeCivilDateField: View {
     }
     @ViewBuilder private func qrImage(_ value: String) -> some View {
         if let url = URL(string: value), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().interpolation(.none).scaledToFit() }
                 else if phase.error != nil { MerchantGameNodeCopy.text("merchantGameNode.checkin.imageUnavailable") }
                 else { ProgressView() }
-            }.frame(width: 240, height: 240).background(.white).accessibilityIdentifier("gameNode.checkin.qr")
+            }.frame(width: 240, height: 240).background(.white)
+                .accessibilityLabel(MerchantGameNodeCopy.text("merchantGameNode.checkin.title"))
+                .accessibilityIdentifier("gameNode.checkin.qr")
         } else {
             MerchantGameNodeCopy.text("merchantGameNode.checkin.imageUnavailable").frame(width: 240, height: 240)
                 .background(Color(.secondarySystemBackground)).accessibilityIdentifier("gameNode.checkin.qr")

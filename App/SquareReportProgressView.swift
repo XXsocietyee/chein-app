@@ -18,16 +18,25 @@ struct MemberReportProgressTimeView: View {
     @State private var showsSignIn = false
     @State private var refreshToast: LocalizedStringKey?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// MP `rp-row__head`: stage at the end of the line; under the target · reason at accessibility sizes.
+    private var headLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
     var body: some View {
         let rendered = readIntent()
         List {
             // PLY-28-1/2: inline bar title; no developer boundary line and no 刷新 pill next to pull-to-refresh.
             if let flow, flow.isCurrent {
+                // mp-mine r3: MP report-mine shows the chips only once there are records; loading, error and
+                // 「还没有举报记录」 (全部) stand alone. A filtered-empty list keeps the chips so the filter can change back.
+                if flow.filter != .all || !flow.records.isEmpty {
                 Picker(selection: Binding(get: { flow.filter }, set: { value in
                     guard let (original, intent) = rendered else { return }; original.changeFilter(value, intent: intent)
                 })) {
                     ForEach(MemberReportProgressFilter.allCases) { memberReportProgressText("report.filter.\($0.rawValue)").tag($0) }
-                } label: { memberReportProgressText("report.filter.title") }.pickerStyle(.segmented).disabled(flow.busy)
+                } label: { memberReportProgressText("report.filter.title") }.cyAdaptiveSegmented().disabled(flow.busy)
+                }
                 ForEach(flow.records) { record in
                     Button {
                         guard let (original, intent) = rendered, let selected = original.select(record, intent: intent) else { return }
@@ -36,18 +45,22 @@ struct MemberReportProgressTimeView: View {
                         // Source report-mine row: 「对象 · 原因」 over 「编号 N · 时间」 and the stage, as a system list row.
                         HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            memberReportProgressText("report.stage.\(record.stageKey)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                memberReportProgressText("report.target.\(record.targetKey)")
-                                Text(verbatim: "·").accessibilityHidden(true)
-                                if let label = flow.reasonLabel(for: record) { Text(verbatim: label) }
-                                else { memberReportProgressText("report.reason.fallback") }
+                            // mp-mine r3: MP `rp-row__head` — 「对象 · 原因」 with the stage tag at the end of the same line.
+                            headLayout {
+                                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    memberReportProgressText("report.target.\(record.targetKey)")
+                                    Text(verbatim: "·").accessibilityHidden(true)
+                                    if let label = flow.reasonLabel(for: record) { Text(verbatim: label) }
+                                    else { memberReportProgressText("report.reason.fallback") }
+                                }
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                memberReportProgressText("report.stage.\(record.stageKey)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
                             }
-                            .font(.body)
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
                             MemberReportProgressTimeView(value: record.createTime)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -67,7 +80,7 @@ struct MemberReportProgressTimeView: View {
                     }
                     // PLY-28-6: one VoiceOver element: 对象，原因，阶段 … then the 查看进度 hint.
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint(Text(verbatim: CoreLoopCopy(locale: locale).t("查看进度", "View progress")))
+                    .accessibilityHint(Text("report.progress.viewHint"))
                     .disabled(flow.busy || !flow.reader.allows(.detail))
                     .accessibilityIdentifier("report.progress.row.\(record.id)")
                 }
@@ -75,7 +88,7 @@ struct MemberReportProgressTimeView: View {
                     // PLY-28-3: one empty line per filter, as the mini-program.
                     ContentUnavailableView {
                         Label { Text(LocalizedStringKey("report.history.empty." + flow.filter.rawValue), tableName: "MemberReportProgress") } icon: { Image(systemName: "tray") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 if flow.hasMore {
                     Button {
@@ -89,26 +102,38 @@ struct MemberReportProgressTimeView: View {
                         .accessibilityIdentifier("report.progress.end")
                 }
                 // R7-MEM-28-1: the skeleton is for the first load only; a refresh over kept rows stays quiet.
-                if flow.busy && flow.records.isEmpty { ProgressView().frame(maxWidth: .infinity) }
+                if flow.busy && flow.records.isEmpty { CYSkeleton(variant: .row, label: "cy.state.loading").accessibilityIdentifier("report.progress.loading").listRowBackground(Color.clear) }
                 if let failure = flow.failure, flow.records.isEmpty {
                     let message = LocalizedStringKey("report.error." + String(describing: failure))
+                    // mp-states r3: MP report-mine cy-state-shell kind data 举报记录加载失败 · 重试; the reason is the description.
                     ContentUnavailableView {
-                        Label { Text(message, tableName: "MemberReportProgress").accessibilityIdentifier("report.progress.error") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                        Label { memberReportProgressText("report.error.title") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } description: {
+                        Text(message, tableName: "MemberReportProgress")
+                    } actions: { CYStateActions {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
                             .buttonStyle(.bordered)
-                    }
+                    } }
+                    .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
             } else if session.account == nil {
                 // PLY-28-4: signed out → mini-program login gate with a way to sign in.
                 ContentUnavailableView {
                     Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("report.progress.signIn.action")
+                } }.listRowBackground(Color.clear)
+            } else {
+                // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
+                ContentUnavailableView {
+                    Label { memberReportProgressText("report.unavailable.title") } icon: { Image(systemName: "lock") }
+                } description: {
+                    memberReportProgressText("report.error.disabled")
                 }
-            } else { memberReportProgressText("report.error.disabled") }
+                .accessibilityIdentifier("report.progress.unavailable").listRowBackground(Color.clear)
+            }
         }
         .listStyle(.insetGrouped)
         .cyPushedChrome(domain: .player)
@@ -117,8 +142,13 @@ struct MemberReportProgressTimeView: View {
         .cySheet(isPresented: $showsSignIn, onDismiss: { retire(); start() }) { Group { LoginView(intent: .player).environmentObject(session) }.cySheet(detents: [.large]) }
         .accessibilityIdentifier("report.progress.history")
         .navigationDestination(item: $selection) { MemberReportProgressDetailView(selection: $0, session: session, returnsToList: true) }
-        .onAppear { visible = true; start() }
-        .onDisappear { visible = false; retire() }
+        // MP report-mine/index.js:20-23 onShow: back from a report's detail it re-reads quietly (load(false, true)),
+        // keeping the rows and the filter instead of a fresh skeleton.
+        .onAppear {
+            visible = true
+            if flow?.isCurrent == true, let read = readIntent() { load(read) } else { start() }
+        }
+        .onDisappear { visible = false; if selection == nil { retire() } }
         .onChange(of: scene) { _, phase in retire(); if phase == .active { start() } }
         .onChange(of: session.memberReportProgressIdentity) { _, _ in selection = nil; retire(); start() }
         .refreshable { guard let (original, intent) = rendered else { return }; await original.loadHistory(intent: intent) }

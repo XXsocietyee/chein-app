@@ -6,13 +6,46 @@ import SwiftUI
     let page: String
     let query: [String: String]
     @EnvironmentObject private var session: AppSession
+    /// R9-PC-D4-1: same organizer-finance read as SessionWalletCommerceView; none on the merchant-themed page.
+    private func incomeOrganizerFinance(merchant: Bool) -> WalletOrganizerFinanceAccess? {
+        if merchant { return nil }
+        let reader = session.cooperationFlowReader
+        return WalletOrganizerFinanceAccess(reader: reader, allowsRead: { true }) {
+            CoopFlowReadView(reader: reader, resource: .finance, title: "coopflow.finance")
+        }
+    }
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// mp-nav r3: pops this page when it was pushed (a link / notification landing on 首页, see `HomeLanding`).
+    @Environment(\.dismiss) private var dismissPage
     /// Perks deep link: the TEST-only template executor (nil where merchant writes are closed).
     @Environment(\.coopFlowPreviewWrite) private var coopFlowWrite
-    /// RNEAR-5 / RTEAMS-4: the signed-out team pages offer 登录, which opens 我的 (the app's sign-in home).
+    @Environment(\.rootSignIn) private var rootSignIn
+    /// RNEAR-5 / RTEAMS-4: the signed-out team pages offer 登录. mp-states r3: it opens the sign-in sheet (see
+    /// `entrySignIn`); only a host without that sheet still opens 我的.
     private var openSignIn: (() -> Void)? {
+        if rootSignIn.isAvailable {
+            let signIn = entrySignIn
+            return { signIn() }
+        }
         guard rootTabSwitch.isAvailable else { return nil }
         return { session.dismissNativeEntry(); rootTabSwitch(.mine) }
+    }
+
+    /// mp-states r3 (MP cy-empty no-permission · 登录): sign-in from a link page. The root sign-in sheet cannot open
+    /// over the link's entry sheet, so the entry closes first and the sign-in sheet opens once it is gone; a page
+    /// pushed on 首页 opens it at once and stays where it is. Pages inside read it from the environment.
+    private var entrySignIn: RootSignIn {
+        guard rootSignIn.isAvailable else { return rootSignIn }
+        let signIn = rootSignIn
+        let session = session
+        return RootSignIn { resume in
+            guard session.nativeEntry != nil else { signIn(then: resume); return }
+            session.dismissNativeEntry()
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                signIn(then: resume)
+            }
+        }
     }
 
     var body: some View {
@@ -20,6 +53,7 @@ import SwiftUI
             // Lane G: merchant-center, merchant-onboarding and coop pages are hidden in Release; open player home.
             if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
         }
+        .environment(\.rootSignIn, entrySignIn)
         .accessibilityIdentifier("mp.deepLink.screen")
     }
 
@@ -34,7 +68,102 @@ import SwiftUI
 
     @ViewBuilder private var screen: some View {
         switch page {
-        case "pages/index/index":
+        case "pages/index/index", "pages/template/index", "pages/templatedetail2/templatedetail2",
+            "pages/templatedetail/topic-preview/index", "pages/templatedetail/topic-detail/index",
+            "pages/talent/list/index", "pages/member/index/index", "pages/roam/index", "pages/privacy/index",
+            "pages/agreement/index", "pages/deregister/index", "pages/team/detail/index", "pages/team/join/index",
+            "pages/play/circle/index", "pages/play/index", "pages/playkit/index/index",
+            "pages/publishkit/index/index", "pages/activity/detail/index",
+            "pages/activity/baoming/baoming", "pages/activity/official-organizer/index", "pages/activity/list/index",
+            "pages/activity/official-detail/index", "pages/activity/official-inbox/index",
+            "pages/activity/official-mine/index":
+            screenBand0
+        case "subpackageA/pages/infomation/infomation", "subpackageA/pages/infomationdetail/infomationdetail",
+            "subpackageA/pages/assetcenter/income-detail/income-detail", "subpackageA/pages/assetcenter/earnings/index",
+            "subpackageA/pages/assetcenter/analysis/index", "subpackageP3/pages/growthcenter/index/index",
+            "subpackageP3/pages/growthcenter/leaderboard/index", "subpackageP3/pages/stamp-camera/index/index",
+            "subpackageRoam/citystamp/index", "subpackageRoam/session/index", "subpackageRoam/official-route/index",
+            "pages/play/poi-challenge/index", "subpackageRoam/poi-detail/index", "subpackageRoam/citynode-code/index",
+            "subpackageP3/pages/stamp-album/index/index", "subpackageP3/pages/badge-wall/index/index",
+            "subpackageP3/pages/object-cards/index/index", "subpackageB/pages/im/list/index",
+            "subpackageB/pages/im/chat/index", "pages/topic/merchantinfo/merchantinfo",
+            "pages/topic/merchantapply/index", "pages/topic/pricing/partner/index", "pages/topic/pricing/index",
+            "pages/publish/fabu/index", "pages/publish/topicadd/topicadd", "pages/publish/simple/index",
+            "pages/publish/activity/index":
+            screenBand1
+        case "pages/publish/template-intro/index", "pages/publish/temp/index", "pages/club/detail/index",
+            "pages/club/workbench/index", "pages/club/apply/index", "pages/club/create/index", "pages/club/edit/index",
+            "pages/club/badges/index", "pages/club/customers/index", "pages/club/customer-detail/index",
+            "pages/club/checkin-detail/index", "pages/club/enroll/index", "pages/club/event-ops/index",
+            "pages/club/group-code/index", "pages/club/join-requests/index", "pages/club/notify/index",
+            "pages/club/topic-detail/index", "pages/club/topic-story/index":
+            screenBand2
+        case "pages/club/governance/index", "pages/club/roles/index", "pages/topic/catalog/index",
+            "pages/topic/index/index", "pages/templatedetail/templatedetail", "pages/square/detail/index",
+            "subpackageMember/orderinfo/orderinfo", "pages/merchant/index/index", "pages/merchant/relation/index",
+            "pages/merchant/relation", "pages/search2/index", "pages/search2/result/index", "pages/talent/search/index",
+            "pages/searchmap/index", "pages/merchant/profile/index", "pages/merchant/ledger/index",
+            "pages/merchant/ledger/order-detail/index", "pages/coop/settlement-detail/index",
+            "pages/merchant/ledger/batch-detail/index", "pages/merchant/apply/index":
+            screenBand3
+        case "pages/merchant/verify-records/index", "pages/merchant/aftercare/index",
+            "pages/merchant/aftercare/detail/index", "pages/merchant/reviews/index", "pages/merchant/customer/index",
+            "pages/merchant/crm-campaigns/index", "pages/merchant/marketing/index",
+            "pages/merchant/marketing/ai-insight/index", "pages/merchant/predict/index", "pages/merchant/team/index",
+            "pages/coop/finance/index", "pages/coop/list/index", "pages/coop/invite-detail/index",
+            "pages/coop/invite/index", "pages/merchant/decor/index", "pages/merchant/decor/gallery/index",
+            "pages/merchant/decor/coop-setting/index", "pages/merchant/decor/ai-npc/index",
+            "pages/merchant/decor/perks/index", "pages/merchant/citynode/index", "pages/merchant/citynode/create/index",
+            "pages/merchant/game-node/index":
+            screenBand4
+        case "pages/merchant/coop-center/index", "pages/coop/nearby/index", "pages/square/list/index",
+            "pages/shezhi/shezhi", "pages/shezhi/marketing/index", "pages/gerenziliao/gerenziliao",
+            "pages/mylike/mylike", "pages/addressinfo/addressinfo", "pages/shezhi/about/index", "pages/address/address",
+            "subpackageMember/order/order", "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo",
+            "subpackageMember/signupInfo2/signupInfo2", "subpackageMember/mycanyuinfo/mycanyuinfo",
+            "subpackageMember/character/index", "subpackageMember/mycanyu/mycanyu", "subpackageMember/myinvite/myinvite",
+            "subpackageMember/report-mine/index", "subpackageMember/appeal-mine/index", "subpackageMember/invoice/index",
+            "subpackageMember/invoice-detail/index", "subpackageMember/invoice-apply/index",
+            "subpackageMember/invoice-titles/index", "subpackageMember/invoice-title-edit/index":
+            screenBand5
+        case "subpackageMember/points-history/index", "subpackageMember/coupon-wallet/index",
+            "subpackageMember/coupon-qr/index", "subpackageMember/free-explore/index",
+            "subpackageMember/complaint/index", "subpackageMember/orient-score/index",
+            "subpackageMember/report-detail/index", "subpackageMember/coupon/coupon",
+            "subpackageMember/couponInfo/couponInfo", "subpackageMember/tixian/tixian",
+            "subpackageMember/tixianjilu/tixianjilu", "pages/coop/withdraw/records/index", "pages/coop/withdraw/index",
+            "pages/userinfo/userinfo", "subpackageRoam/history/index", "subpackageRoam/nearby/index",
+            "subpackageRoam/my-teams/index", "subpackageRoam/official-routes/index", "subpackageTools/capsule/index",
+            "subpackageTools/exploration-goals/index", "subpackageTools/exploration-export/index",
+            "subpackageTools/anniversary/index", "subpackageTools/monthly-recap/index":
+            screenBand6
+        case "pages/crop/index":
+            // A cold crop link has no image. The page's own empty copy is the fallback.
+            CYEmptyState(systemImage: "crop", "pages.crop.empty", messageIdentifier: "pages.crop.empty")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case "subpackageP3/pages/badge-3d/index":
+            // A cold link has no badge payload, and no 3D mesh route is marked live.
+            CYEmptyState(systemImage: "cube", "profile.badges.empty", messageIdentifier: "objects.badge3d.empty")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case "pages/play/merchant/index":
+            // N-4: a direct link has no play scope. 链接已失效 · 返回. The merchant center stays off.
+            CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "playStoreDay.linkExpired",
+                         actionTitle: "action.back", actionIdentifier: "playStoreDay.linkExpired.back",
+                         action: { leaveForTab(.home) })
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case "pages/topic/settlement/index":
+            // Same settlement detail as `pages/coop/settlement-detail`. Release hides it with the merchant center.
+            CoopSettlementDetailRoute(reader: session.cooperationFlowReader, query: query)
+        default:
+            screenBand6
+        }
+    }
+
+    /// Same pages as the `screenBand0` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand0: some View {
+        switch page {
+        case "pages/index/index", "pages/playkit/index/index", "pages/publishkit/index/index":
+            // playkit and publishkit are placeholder pages: reLaunch home, no actions and no API.
             // PC-A-1-8: 首页 is a tab root (MP switchTab). Close the link and select the tab instead of pushing a second
             // home with its own NavigationStack; a host without the tab switch keeps the old screen.
             if rootTabSwitch.isAvailable {
@@ -42,8 +171,12 @@ import SwiftUI
             } else {
                 SessionHomeFeedView().environmentObject(session)
             }
+        case "pages/template/index" where rootTabSwitch.isAvailable:
+            // mp-nav r3: the 发布 tab root (MP switchTab). Select the 发布 tab, like 首页 / 漫游 / 我的, instead of pushing
+            // the older template browser, which differs from the tab's own root (PublishTabRootView).
+            MPTabHandoff { session.dismissNativeEntry(); rootTabSwitch(.publish) }
         case "pages/template/index", "pages/templatedetail2/templatedetail2":
-            // PC-A-2-6: the same 应用 / 发布 capabilities as the 发布 tab entry.
+            // PC-A-2-6: the same 应用 / 发布 capabilities as the 发布 tab entry (host without the tab switch).
             DiscoveryTemplateBrowserView(
                 reader: session,
                 authoringFactory: { session.templateAuthoringEditor(adopting: $0) },
@@ -60,7 +193,7 @@ import SwiftUI
             // Flow gap PC-A-7-2: topic-preview is the MP card deck; 查看详情 pushes topic-detail.
             if let id = reviewedID(query) {
                 DiscoveryTopicTemplateDeckHost(coordinator: session.publicTopicTemplateCoordinator(id: id),
-                                               readonly: query["readonly"] == "1", scope: query["scope"],
+                                               readonly: query["readonly"] == "1", scope: releasedPublishScope(query["scope"]),
                                                makeDetail: { session.publicTopicTemplateCoordinator(id: id) })
                     .environment(\.topicEditorDestination, topicDraftEditorDestination)
                     .cyPushedChrome()
@@ -69,32 +202,43 @@ import SwiftUI
             // PC-A-7-1 / PC-A-8-1: a shared topic-template link lands on that template, not the shelf root.
             if let id = reviewedID(query) {
                 DiscoveryTopicTemplatePreview(coordinator: session.publicTopicTemplateCoordinator(id: id))
-                    .scopedForAdoption(query["scope"])
+                    .readonlyLink(query["readonly"] == "1")
+                    .initialTabLink(query["tab"])
+                    .scopedForAdoption(releasedPublishScope(query["scope"]))
                     .environment(\.topicEditorDestination, topicDraftEditorDestination)
                     .cyPushedChrome()
             } else { unavailable }
         case "pages/talent/list/index":
-            ClubHomeView(reader: session, onSignIn: {}, actionCoordinator: session.clubActionCoordinator,
+            ClubHomeView(reader: session, onSignIn: { signIn() }, actionCoordinator: session.clubActionCoordinator,
                          management: session.clubManagementContext, community: session.clubCommunityContext,
                          publicRoster: session.clubPublicRosterReader,
                          topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
                          requestedClubID: .constant(nil), authorSquare: session.squareReader,
                          initialTopTab: query["tab"] == "feed" ? .feed : nil)
         case "pages/member/index/index":
-            if let account = session.account {
+            // mp-nav r3: a tab root (MP switchTab): select 我的 instead of pushing a second copy with its own stack.
+            if rootTabSwitch.isAvailable {
+                MPTabHandoff { session.dismissNativeEntry(); rootTabSwitch(.mine) }
+            } else if let account = session.account {
                 AccountView(account: account).environmentObject(session)
             } else {
                 unavailable
             }
         case "pages/roam/index":
-            roam
+            if rootTabSwitch.isAvailable {
+                MPTabHandoff { session.dismissNativeEntry(); rootTabSwitch(.roam) }
+            } else {
+                roam
+            }
         case "pages/privacy/index":
-            PrivacyProtectionView(market: session.operationalMarket, legalReader: session.legalReader)
+            PrivacyProtectionView(market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), legalReader: session.legalReader, signedIn: session.account != nil,
+                                  moreSettings: { AnyView(SettingsPrivacyLocationEntry.destination(session: session)) })
         case "pages/agreement/index":
-            SettingsLegalDocumentView(type: SettingsLegalType.resolve(query["type"] ?? ""), market: session.operationalMarket, reader: session.legalReader)
+            SettingsLegalDocumentView(type: SettingsLegalType.resolve(query["type"] ?? ""), market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader)
         case "pages/deregister/index":
             if let coordinator = session.accountComplianceCoordinator {
-                AccountComplianceSheet(coordinator: coordinator, destination: .cancellation, market: session.operationalMarket, legalReader: session.legalReader)
+                AccountComplianceSheet(coordinator: coordinator, destination: .cancellation, market: session.operationalMarket, legalReader: session.legalReader,
+                                       showsCloseButton: false)
             } else { unavailable }
         case "pages/team/detail/index":
             // MP `team/detail?teamId=` (C-D1) opens that team; the bare path keeps the team list.
@@ -110,7 +254,8 @@ import SwiftUI
             // PLAYC-1: old circle links with a topicId forward to play (MP redirectTo pages/play/index).
             switch PlayRuntimeAuxiliaryBinding.resolveCircleRetirement(query: query) {
             case .missingParameter:
-                PlayCircleRetiredLinkView(goHome: { session.dismissNativeEntry() })
+                // mp-nav r3: MP circle/index.js:84 reLaunch 首页 — pop the landed page and select 首页.
+                PlayCircleRetiredLinkView(goHome: { leaveForTab(.home) })
             case .redirectToPlay(let scope, _, let inviteCode, let registrationID):
                 SessionPlayRuntimeView(session: session, destination: .journey(scope), inviteCode: inviteCode, registrationID: registrationID)
             }
@@ -133,7 +278,10 @@ import SwiftUI
             if let id = reviewedID(query, key: "activityId") {
                 ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true, opensRegistrationOnLoad: true,
                                    registrationTicketID: positiveID(query["ticketId"]))
-            } else { unavailable }
+            } else {
+                // pageState === 'missing-param': a link with no activity id, with a way back.
+                MemberMissingLinkState(identifier: "registration.baoming.missing")
+            }
         case "pages/activity/official-organizer/index":
             if let id = reviewedID(query), let access = session.officialActionCoordinator?.organizer {
                 OfficialOrganizerConsoleView(eventID: id, access: access)
@@ -146,26 +294,34 @@ import SwiftUI
             if let id = reviewedID(query) {
                 // PC-C-4-5: guests get a working 登录; THEME missions open their topic (same wiring as 首页).
                 OfficialEventDetailView(id: id, reader: session.officialEventReader, actions: session.officialActionCoordinator, onLogin: signIn,
-                                        topicLinks: OfficialTopicLinks(reader: session.topicReader, destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }))
+                                        topicLinks: OfficialTopicLinks(reader: session.topicReader, destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }),
+                                        viewerDomain: session.account?.userType == 2 ? .merchant : .player)
             } else { unavailable }
         case "pages/activity/official-inbox/index":
             // R7-PC-C5-1: guests get a 登录 button, as on the MP.
             OfficialInboxView(reader: session.officialEventReader, actions: session.officialActionCoordinator, onLogin: signIn)
         case "pages/activity/official-mine/index":
             OfficialPublishedView(reader: session.officialEventReader, actions: session.officialActionCoordinator, onLogin: signIn)
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand1` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand1: some View {
+        switch page {
         case "subpackageA/pages/infomation/infomation":
             // PC-D-2-1: the mode cards keep their 去看看 (MP switchTab to 首页 / 漫游).
             SocialPlayGuideView(reader: session.socialAccountReader,
                                 onOpenDestination: rootTabSwitch.isAvailable ? { destination in
-                                    session.dismissNativeEntry()
-                                    rootTabSwitch(destination == .roam ? .roam : .home)
+                                    leaveForTab(destination == .roam ? .roam : .home)
                                 } : nil,
                                 templateReader: session)
             .socialGuideSessionCatalog(session)
             // R7-PC-D2-1: 去发布广场 / 更多玩法 leave this entry for the 发布 tab, like the mode cards.
+            // mp-nav r3: MP switchTab closes the page, so the landed push pops too (leaveForTab).
             .environment(\.rootTabSwitch, rootTabSwitch.isAvailable ? RootTabSwitch { tab in
-                session.dismissNativeEntry()
-                rootTabSwitch(tab)
+                leaveForTab(tab)
             } : .unavailable)
         case "subpackageA/pages/infomationdetail/infomationdetail":
             if let id = reviewedID(query) {
@@ -173,7 +329,10 @@ import SwiftUI
             } else { unavailable }
         case "subpackageA/pages/assetcenter/income-detail/income-detail":
             // PC-D-4-1: no coop-finance grant on this host, so no 主办分润 button (same as SessionWalletCommerceView).
+            // R9-PC-D4-1: MP scene-asset-income-detail/index.js:35-38 always offers 主办分润 (api/coop/finance read; the
+            // server decides), so the deep link gets the same organizer-finance access as the wallet entry. Not for theme=merchant.
             WalletIncomeView(reader: session.walletHistoryReader, onCooperationFinance: {}, showsCooperationFinance: false,
+                             organizerFinance: incomeOrganizerFinance(merchant: query["theme"] == "merchant"),
                              merchantView: query["theme"] == "merchant")
         case "subpackageA/pages/assetcenter/earnings/index":
             SessionWalletCommerceView().environmentObject(session)
@@ -182,6 +341,7 @@ import SwiftUI
             WalletIncomeAnalysisView(reader: session.walletHistoryReader, onSignIn: signIn)
         case "subpackageP3/pages/growthcenter/index/index":
             GrowthCenterView(reader: session.growthCenterReader)
+                .environment(\.objectCardMedia, session.makeObjectCardImageLoader())  // MP gc-badge-disc iconUrl
         case "subpackageP3/pages/growthcenter/leaderboard/index":
             GrowthLeaderboardView(reader: session.growthCenterReader)
         case "subpackageP3/pages/stamp-camera/index/index":
@@ -192,7 +352,9 @@ import SwiftUI
         case "subpackageRoam/session/index":
             // RSESS-1: a friend's ?shareToken= link lands on the shared footprint; the owner's own id opens the record.
             if let token = query["shareToken"], !token.isEmpty {
-                RoamSharedFootprintView(token: token, reader: session.makeRoamShareSnapshotReader(), onOpenRoam: { session.dismissNativeEntry() })
+                // mp-nav r3: MP session/index.js:593 goRoam = switchTab 漫游 (the page may be pushed on 首页, so pop it first).
+                RoamSharedFootprintView(token: token, reader: session.makeRoamShareSnapshotReader(),
+                                        onOpenRoam: rootTabSwitch.isAvailable ? { leaveForTab(.roam) } : nil)
             } else if let sessionID = query["sessionId"] ?? query["id"], !sessionID.isEmpty {
                 RoamPassportRecordView(reader: session.roamPassportHistoryReader, sessionID: sessionID, localReader: session.roamExperienceReader)
             } else { unavailable }
@@ -202,20 +364,21 @@ import SwiftUI
         case "pages/play/poi-challenge/index":
             // PLAYPOI-2: the challenge reads its node by poiId.
             // PLAYPOI-r7 #14: `photo=` (nearby spot camera, already uploaded) prefills the photo step.
-            if let id = positiveID(query["poiId"]) { ChallengePOIHostView(poiID: id, reader: session.roamReader, photoURL: query["photo"]) } else { unavailable }
+            // A missing poiId is 挑战暂时打不开 + 返回地图 (redirect to nearby), not the generic unavailable page.
+            ChallengePOIPageLink(poiID: positiveID(query["poiId"]), photoURL: query["photo"], onSignIn: openSignIn)
         case "subpackageRoam/poi-detail/index":
             // r8 A4-01 (MP mylike.js:435 `poi-detail?poiId=`): the city node detail by poiId (`id` is the canonical link key).
             if let id = positiveID(query["poiId"] ?? query["id"]) { RoamPOIDetailHost(poiID: id, name: query["name"]) } else { unavailable }
         case "subpackageRoam/citynode-code/index":
             RoamCityVoucherCodeView(poiID: positiveID(query["poiId"]), name: query["name"])
+        // G1-collect: each of the three MP pages draws album-head (收集册 · 勋章 / 邮票 / 藏品), so the link opens the
+        // book on that segment. SALBUM-r7-1 (session camera) and the badge focus live in SessionCollectionAlbumView.
         case "subpackageP3/pages/stamp-album/index/index":
-            // SALBUM-r7-1: the session camera, so 打开集邮相机 is not the disabled bare camera.
-            RoamStampAlbumView(reader: session.roamExperienceReader,
-                               stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) })
+            SessionCollectionAlbumView(initial: .stamp).environmentObject(session)
         case "subpackageP3/pages/badge-wall/index/index":
-            ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader())
+            SessionCollectionAlbumView(initial: .medal, focusBadgeCode: query["badgeCode"]).environmentObject(session)
         case "subpackageP3/pages/object-cards/index/index":
-            SessionObjectCardsView().environmentObject(session)
+            SessionCollectionAlbumView(initial: .object).environmentObject(session)
         case "subpackageB/pages/im/list/index":
             SessionMessagingHome(session: session)
         case "subpackageB/pages/im/chat/index":
@@ -265,10 +428,10 @@ import SwiftUI
         case "pages/topic/pricing/index":
             // PC-B-4-3: MP pricing reads `topicId || id`; the partner page is reached from the pricing lineup.
             if let topicID = reviewedID(query, key: "topicId") ?? reviewedID(query), let context = session.publisherLifecycleContext {
-                PublisherPricingView(topicID: topicID, client: context.client, coordinator: context.coordinator, scope: query["scope"])
-                    .environment(\.pricingChapterProjectDestination, { topicID in
+                PublisherPricingView(topicID: topicID, client: context.client, coordinator: context.coordinator, scope: releasedPublishScope(query["scope"]))
+                    .environment(\.pricingChapterProjectDestination, PlayerLaunch.merchantCenterEnabled ? { topicID in
                     AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: topicID), focusedTopicID: topicID))
-                })
+                } : nil)
             } else { unavailable }
         case "pages/publish/fabu/index", "pages/publish/topicadd/topicadd":
             topicEditor
@@ -277,27 +440,28 @@ import SwiftUI
         case "pages/publish/activity/index":
             // C-A1: the 发布活动 form itself (not the publish menu); `?id=` edits that activity.
             SessionActivityPublishingDestination(editingID: positiveID(query["id"])).environmentObject(session)
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand2` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand2: some View {
+        switch page {
         case "pages/publish/template-intro/index":
             // C-I1: the intro → name → editor flow the 发布 tab opens.
-            sessionTemplateAuthoringEntry(session, scope: query["scope"])
+            sessionTemplateAuthoringEntry(session, scope: releasedPublishScope(query["scope"]))
         case "pages/publish/temp/index":
             // C-T1: `?id=` opens that template's own editor; the bare path opens the editor, not the intro.
             if let id = positiveID(query["id"]).flatMap(MemberPlayTemplateID.init(rawValue:)) {
                 SessionOwnedTemplateConfigurationView(id: id).environmentObject(session)
             } else {
                 // r9 C-T6b: MP temp/index.js:1392-1416 honours `from` and `scope=MERCHANT`.
-                TemplateAuthoringView(coordinator: session.templateAuthoringEditor(from: query["from"], scope: query["scope"]),
+                TemplateAuthoringView(coordinator: session.templateAuthoringEditor(from: query["from"], scope: releasedPublishScope(query["scope"])),
                                      sessionRevision: session.sessionRevision, metadataReader: session,
                                      makeCoverService: { session.makeActivityCoverService() }, coverSession: { session.publishingSession },
                                      startsInEditor: true, from: query["from"])
             }
-        case "subpackageMember/mytemplate/mytemplate":
-            // R8-MEM-26-1: retired the rewrite onto 我发布的. This route is the template author's 我的 page and keeps the link query.
-            TemplateAuthoringMineView(coordinator: session.templateShelfCoordinator(), sessionRevision: session.sessionRevision,
-                                      memberDetail: { AnyView(SessionOwnedMemberTemplateDetailView(id: $0).environmentObject(session)) },
-                                      ownerConfiguration: { AnyView(SessionOwnedTemplateConfigurationView(id: $0).environmentObject(session)) },
-                                      creatorConsent: { AnyView(SessionWorkshopCreatorConsentView(selection: $0).environmentObject(session)) },
-                                      linkQuery: query)
         case "pages/club/detail/index":
             // MP detail onLoad: `tab` = manage | overview; `owner` without an id resolves my own club.
             if let id = reviewedID(query) {
@@ -345,7 +509,10 @@ import SwiftUI
         case "pages/club/event-ops/index":
             if let id = clubQueryID(query) {
                 clubGovernance { g in ClubOpsEventView(scope: .init(clubID: id, topicID: queryID(query, "topicId"), activityID: queryID(query, "activityId")), identity: session.clubIdentity, access: g.access, coordinator: g.coordinator) }
-            } else { unavailable }
+            } else {
+                // CLB-event-ops-05 (MP event-ops wxml:12, js:479): no clubId is `missing-param` → 链接已失效 + 返回.
+                MemberMissingLinkState(identifier: "clubOpsEvent.missingParam")
+            }
         case "pages/club/group-code/index":
             if let activity = queryID(query, "activityId") {
                 // MP title = activityName || topicName (index.js:52-56): the code card names the session with it.
@@ -364,7 +531,10 @@ import SwiftUI
                 let management = session.clubManagementContext
                 ClubManagementView(clubID: id, identity: session.clubIdentity, access: management.access, coordinator: management.coordinator, viewerRevision: management.viewerRevision,
                                    joinRequestsOnly: true)
-            } else { unavailable }
+            } else {
+                // mp-club r3 (MP join-requests wxml:12): a link without clubId is the missing-param state with 返回.
+                MemberMissingLinkState(identifier: "club.joinRequests.missing")
+            }
         case "pages/club/notify/index":
             // CLB-notify-01 / -06 (fix-r3-club-b round 3): the MP notify page is one composer: the selectable audience
             // list with counts, 标题 / 内容, 预览受众, then 发送给 N 人. The composer reads the counts itself and shows
@@ -394,6 +564,14 @@ import SwiftUI
                 // CLB-r9-topic-story-01 (MP topic-story js:160-166, 203-206): no topicId is final; the way out is 返回.
                 MemberMissingLinkState(title: "club.story.missingTopic", identifier: "club.story.missingTopic")
             } else { unavailable }
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand3` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand3: some View {
+        switch page {
         case "pages/club/governance/index":
             // MP governance onLoad (ClubGovernanceEntryRoute): manage → the governance workspace; report / appeal → 我的平台工单.
             switch ClubGovernanceEntryRoute.resolve(query) {
@@ -447,11 +625,12 @@ import SwiftUI
                 DiscoveryTemplateDetailView(id: id, reader: session, authoringFactory: { session.templateAuthoringEditor(adopting: $0) },
                                             authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext)
                     .readonlyLink(query["readonly"] == "1")
+                    .initialTabLink(query["tab"])
                     .id(session.templateAuthoringViewIdentity)
             } else { unavailable }
         case "pages/square/detail/index":
             if let id = reviewedID(query) {
-                SquareDetailView(id: id, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
+                SquareDetailView(id: id, contentGeneration: .communityV1, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
             } else { unavailable }
         case "subpackageMember/orderinfo/orderinfo":
             // R7-MEM-17-1: the same lifecycle coordinator and ticket reader as 我的订单, so cancel / refund and 查看票 stay.
@@ -521,6 +700,14 @@ import SwiftUI
             }
         case "pages/merchant/apply/index":
             MerchantOnboardingView(session: session, coordinator: session.merchantOnboardingCoordinator)
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand4` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand4: some View {
+        switch page {
         case "pages/merchant/verify-records/index":
             MerchantBusinessPage(reader: session.merchantBusinessReader, journal: session.merchantBusinessJournal, query: .verificationRecords)
                 .cyPushedChrome(domain: .merchant)
@@ -570,12 +757,13 @@ import SwiftUI
         case "pages/coop/list/index":
             // MC8-30-1: `topicId` seeds the topic filter; `scope=MERCHANT` is forwarded as the operation scope.
             let listLink = CoopListLink(query)
-            CooperationBrowserView(reader: session.cooperationReader, onClose: { session.dismissNativeEntry() },
+            // mp-nav r3: pushed (link landing on 首页 or an in-app push): system back instead of a dead 关闭.
+            CooperationBrowserView(reader: session.cooperationReader, onClose: nil,
                                    peerReader: session.cooperationFlowReader,
                                    operationScope: listLink.merchantScope ? "MERCHANT" : nil,
                                    initialDirection: listLink.tab == "sent" ? .sent : .received,
                                    topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
-                                   initialTopicID: listLink.topicID)
+                                   embedsNavigationStack: false, initialTopicID: listLink.topicID)
                 .environment(\.cooperationTopicNearbyDestination, { AnyView(SessionNearbyMerchantsView(session: session, topic: $0)) })
                 .environment(\.coopTopicPublishDestination, { scope in
                     AnyView(MPReviewedPageScreen(page: "pages/publish/fabu/index", query: scope.map { ["scope": $0] } ?? [:]).environmentObject(session))
@@ -649,20 +837,32 @@ import SwiftUI
                     .id(session.merchantContentService.scope)
                     .cyPushedChrome(domain: .merchant)
             }
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand5` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand5: some View {
+        switch page {
         case "pages/merchant/coop-center/index":
             session.merchantCoopCenterDestination()
         case "pages/coop/nearby/index":
             // MC8-33-3 (topic/merchantinfo.js:3194,3217): `topicId/topicName` scope the page to that topic (邀请商家).
             SessionNearbyMerchantsView(session: session, topic: positiveID(query["topicId"]).map {
-                CoopNearbyTopicContext(topicID: $0, topicName: (query["topicName"] ?? "").removingPercentEncoding ?? query["topicName"] ?? "")
+                CoopNearbyTopicContext(topicID: $0, topicName: (query["topicName"] ?? "").removingPercentEncoding ?? query["topicName"] ?? "",
+                                       merchantScope: query["scope"] == "MERCHANT") // MP nearby/index.js:179
             })
         case "pages/square/list/index":
-            SessionSquareBrowserView(session: session, onClose: { session.dismissNativeEntry() }, onSignIn: {})
+            // mp-nav r3: a link lands here as a push on 首页 (system back); no 关闭 that only cleared the old entry sheet,
+            // and 登录 opens 我的 like the other landed pages (was a dead `{}`).
+            SessionSquareBrowserView(session: session, onClose: nil, onSignIn: { signIn() }, embedsNavigationStack: false)
         case "pages/shezhi/shezhi":
             // B-SZ-12: `?scene=` lands on the Settings row it names (MP shezhi.js:50, 231-244); unknown or
             // unavailable scenes open Settings itself.
             if query["scene"] == "settings-deregister", let coordinator = session.accountComplianceCoordinator {
-                AccountComplianceSheet(coordinator: coordinator, destination: .cancellation, market: session.operationalMarket, legalReader: session.legalReader)
+                AccountComplianceSheet(coordinator: coordinator, destination: .cancellation, market: session.operationalMarket, legalReader: session.legalReader,
+                                       showsCloseButton: false)
             } else if query["scene"] == "settings-profile", session.account != nil {
                 ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
                                 avatarDependencies: session.profileAvatarDependencies,
@@ -684,7 +884,8 @@ import SwiftUI
             } else {
                 // Settings reads the unread badge owner (NativeChannelNotificationSettingsEntry); the link sheet sits
                 // outside the root's badge lifecycle, so it carries its own (no push binding, reads only).
-                SettingsView().environmentObject(session)
+                // mp-nav r3: a landed push, so no own stack / 完成 (system back), like the square and coop pages.
+                SettingsView(isPushed: true).environmentObject(session)
                     .modifier(NativeOriginalUnreadBadgeLifecycle(session: session))
             }
         case "pages/shezhi/marketing/index":
@@ -704,20 +905,20 @@ import SwiftUI
         case "pages/gerenziliao/gerenziliao":
             // JSEAT-3: the lobby's 编辑 opens the same own-profile editor as 我的 → 编辑资料.
             // A3-08: `?field=introduction|category` opens that editor after the first load.
-            if session.account != nil {
-                ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
-                                avatarDependencies: session.profileAvatarDependencies,
-                                currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
-                                savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
-            } else { unavailable }
+            // MP gerenziliao.wxml:3 cy-access-gate kind="login": signed out, the editor's own sign-in state shows
+            // (its coordinator identity is nil without an account), not 该页面暂未开放.
+            ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
+                            avatarDependencies: session.profileAvatarDependencies,
+                            currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
+                            savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
         case "pages/mylike/mylike":
             // A6 / X1: 我的收藏 from a link, with the same readers the 我的 page passes.
             // A4-09-r7: topic and post taps use the same favourite navigation owners as 我的 (AccountView).
             MPFavoritesLinkHost(session: session)
                 .id(session.profileFavoritesReader.scope)
         case "pages/addressinfo/addressinfo":
-            // X1: the participant form; `?id=` edits that participant.
-            NavigationStack {
+            // X1: the participant form; `?id=` edits that participant. Pushed: no nested NavigationStack (mp-nav r3).
+            Group {
                 if let id = reviewedID(query) {
                     ParticipantFormView(id: id, reader: session.participantReader, coordinator: session.participantCoordinator,
                                         boundPhoneLoader: { await session.participantBoundPhone() })
@@ -734,7 +935,9 @@ import SwiftUI
                                     boundPhoneLoader: { await session.participantBoundPhone() })
         case "subpackageMember/order/order":
             // Round 4: MP order.js:20-21 redirects to myproject?scope=MERCHANT.
-            if session.account?.effectiveRole == "merchant" { SubscribeMessageProjectsEntry(session: session, entryScope: "MERCHANT") }
+            if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" { SubscribeMessageProjectsEntry(session: session, entryScope: "MERCHANT") }
+            // MP order.js:24-28: `?detailId=` opens that order's detail (the profile page links orders this way).
+            else if let id = reviewedID(query, key: "detailId") { SessionOwnedOrderDetailView(session: session, id: id) }
             else { SessionOwnedOrdersView(session: session) }
         case "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo", "subpackageMember/signupInfo2/signupInfo2":
             // One shared wallet host: 开始游戏, pending orders, sign-in; `focusId` lands on that registration.
@@ -774,7 +977,17 @@ import SwiftUI
         case "subpackageMember/invoice-titles/index":
             invoice { InvoiceLaunchTitlesView(model: $0, onSignIn: signIn) }
         case "subpackageMember/invoice-title-edit/index":
-            invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) }
+            // MP invoice-title-edit/index.js:45-51: `?id=` edits that saved title instead of creating a new one.
+            if let id = reviewedID(query) { invoice { InvoiceLaunchTitleEditLink(model: $0, titleID: Int64(id), onSignIn: signIn) } }
+            else { invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) } }
+        default:
+            unavailable
+        }
+    }
+
+    /// Same pages as the `screenBand6` arm of `screen`. Split so this switch type-checks alone.
+    @ViewBuilder private var screenBand6: some View {
+        switch page {
         case "subpackageMember/points-history/index":
             PassMarketPointsBridge.destination(for: session)()
         case "subpackageMember/coupon-wallet/index", "subpackageMember/coupon-qr/index":
@@ -796,15 +1009,23 @@ import SwiftUI
         case "subpackageMember/report-detail/index":
             if let id = reviewedID(query, key: "reportId") {
                 MemberReportProgressDeepLinkScreen(reportID: Int64(id), session: session)
-            } else { unavailable }
+            } else {
+                // MP report-detail/index.wxml:10: no reportId is the missing-param state 链接已失效 with 返回.
+                MemberMissingLinkState(identifier: "reportDetail.missing")
+            }
         case "subpackageMember/coupon/coupon", "subpackageMember/couponInfo/couponInfo":
             // R7-MEM-10-1: coupon.js `operationScope = options.scope === 'MERCHANT' ? 'MERCHANT' : ''`.
             SessionCouponManagementView(scope: query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled ? .merchant : .player) // Lane G.environmentObject(session)
         case "subpackageMember/tixian/tixian":
-            WithdrawalSupportLandingView(reader: session.walletHistoryReader)
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off; the apply page shows the history (read-only) instead.
+            if WalletPayoutCapability.isOn {
+                WithdrawalSupportLandingView(reader: session.walletHistoryReader)
+            } else {
+                WithdrawalHistoryView(reader: session.walletHistoryReader, domain: .player, onSignIn: openSignIn)
+            }
         case "subpackageMember/tixianjilu/tixianjilu", "pages/coop/withdraw/records/index":
             WithdrawalHistoryView(reader: session.walletHistoryReader,
-                                  domain: page == "pages/coop/withdraw/records/index" ? .merchant : .player,
+                                  domain: page == "pages/coop/withdraw/records/index" || query["theme"] == "merchant" ? .merchant : .player, // tixianjilu.js:9 ?theme=merchant
                                   onSignIn: openSignIn)
         case "pages/coop/withdraw/index":
             CoopWithdrawNoticeView(isSignedIn: session.account != nil)
@@ -817,7 +1038,7 @@ import SwiftUI
                                             actions: session.socialActionCoordinator, initialTab: query["tab"])
                         .environment(\.socialConversationDestination, session.socialConversationDestination) // A2-03 发消息
                 }
-            } else { unavailable }
+            } else { MPUserInfoMissingView() }
         case "subpackageRoam/history/index":
             if session.account == nil {
                 // r7 history #1: MP history/index.wxml cy-access-gate kind="login" — 登录后查看 + 登录, no list for guests.
@@ -837,7 +1058,7 @@ import SwiftUI
             if let ownerID = positiveID(query["ownerId"]), let ownerType = positiveID(query["ownerType"]), ownerType <= 2 {
                 OrientLobbyTeamsView(ownerType: ownerType, ownerID: ownerID, scopeTitle: query["scope"]).environmentObject(session)
             } else {
-                SessionRoamNearbyTeamsView(initialTab: query["tab"] == "open" ? 0 : 1, onSignIn: openSignIn).environmentObject(session)
+                SessionRoamNearbyTeamsView(initialTab: query["tab"] == "open" ? 2 : 1, onSignIn: openSignIn).environmentObject(session)
             }
         case "subpackageRoam/official-routes/index":
             if let reader = session.officialRouteReader { OfficialRouteListView(reader: reader) } else { unavailable }
@@ -856,10 +1077,11 @@ import SwiftUI
         }
     }
 
+
     @Environment(\.clubBadgeHostFactory) private var badgeHost
 
     private func clubDetail(_ id: Int, tab: ClubDetailTab?, postID: Int? = nil, autoScan: Bool = false) -> some View {
-        ClubDetailView(id: id, reader: session, onSignIn: {}, actionCoordinator: session.clubActionCoordinator,
+        ClubDetailView(id: id, reader: session, onSignIn: { signIn() }, actionCoordinator: session.clubActionCoordinator,
                        management: session.clubManagementContext, community: session.clubCommunityContext,
                        publicRoster: session.clubPublicRosterReader, requestedTab: tab, focusPostID: postID, autoScan: autoScan)
     }
@@ -877,7 +1099,7 @@ import SwiftUI
     }
 
     private var ownedClubs: some View {
-        ClubOwnedView(reader: session, onSignIn: {}, actionCoordinator: session.clubActionCoordinator,
+        ClubOwnedView(reader: session, onSignIn: { signIn() }, actionCoordinator: session.clubActionCoordinator,
                       management: session.clubManagementContext, community: session.clubCommunityContext,
                       publicRoster: session.clubPublicRosterReader)
     }
@@ -911,6 +1133,12 @@ import SwiftUI
         } else { unavailable }
     }
 
+    /// Merchant publish scope is a merchant-center entry. Release drops `MERCHANT` and keeps any other scope.
+    private func releasedPublishScope(_ scope: String?) -> String? {
+        if scope == "MERCHANT", !PlayerLaunch.merchantCenterEnabled { return nil }
+        return scope
+    }
+
     /// MP `fabu?id=&mode=&scope=&clubId=` (C-F11): `id` loads that topic's edit-detail; otherwise a new topic in the
     /// chosen mode. `scope=MERCHANT` only applies to a merchant account; the server still checks every write.
     /// Round 4 flow (MP topic-use-flow.js `openDraft`): a copied template draft opens `pages/publish/fabu/index?id=&scope=`.
@@ -922,7 +1150,7 @@ import SwiftUI
         }
     }
     @ViewBuilder private var topicEditor: some View {
-        let owner: ProjectEditOwner = query["scope"] == "MERCHANT" && session.account?.effectiveRole == "merchant" ? .merchant : .personal
+        let owner: ProjectEditOwner = releasedPublishScope(query["scope"]) == "MERCHANT" && session.account?.effectiveRole == "merchant" ? .merchant : .personal
         if let topicID = positiveID(query["id"]) {
             if let target = ProjectEditRemoteTarget(topicID: topicID, owner: owner, readerScope: session.creatorContentReader.scope),
                let coordinator = session.projectEditor(target: target) {
@@ -960,7 +1188,7 @@ import SwiftUI
                         // r7 residual P2: the reviewed roam host hands 登录 to its team pages too (RNEAR-5).
                         nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView(onSignIn: openSignIn).environmentObject(session)) },
                         stampDestination: { AnyView(SessionRoamStampCameraView().environmentObject(session)) },
-                        liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost)) },
+                        liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
                         posterDestination: { AnyView(SessionRoamPosterView(node: $0).environmentObject(session)) },
                         eventDestination: { target in
                             switch target {
@@ -994,8 +1222,17 @@ import SwiftUI
             .environment(\.inGameChannelHost, session.inGameChannelHost)
     }
 
-    /// PC-C-3-1 / X7: 登录 leaves the link and opens 我的, where sign-in lives (no dead `{}`).
+    /// mp-nav r3: MP switchTab / reLaunch from a page that may be pushed on 首页 or shown in the entry sheet.
+    private func leaveForTab(_ tab: RootTab) {
+        session.dismissNativeEntry()
+        dismissPage()
+        if rootTabSwitch.isAvailable { rootTabSwitch(tab) }
+    }
+
+    /// PC-C-3-1 / X7: 登录 is never a dead `{}`. mp-states r3: it opens the sign-in sheet (`entrySignIn`); a host
+    /// without that sheet leaves the link and opens 我的.
     private func signIn() {
+        if rootSignIn.isAvailable { entrySignIn(); return }
         session.dismissNativeEntry()
         if rootTabSwitch.isAvailable { rootTabSwitch(.mine) }
     }
@@ -1022,9 +1259,7 @@ import SwiftUI
     }
 
     private var unavailable: some View {
-        CYEmptyState(systemImage: "tray", "mp.route.unavailable", messageIdentifier: "mp.route.unavailable")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CYNight.ink0.ignoresSafeArea())
+        RouteUnavailableState()
     }
 }
 
@@ -1100,7 +1335,7 @@ private struct MPTabHandoff: View {
             .environment(\.topicUnlikeController, session.makeTopicUnlikeController())
             .background {
                 ProfileFavoriteTopicNavigationLayer(owner: savedTopicOwner) { selected in
-                    ProfileFavoriteTopicDestination(selection: selected, session: session,
+                    ProfileFavoriteTopicDestination(selection: selected, session: session, navigationOwner: savedTopicOwner,
                         makeReader: { session.makeProfileFavoriteTopicReader(selected) }).id(selected.id).cyPushedChrome()
                 }
                 ProfileFavoriteNavigationLayer(owner: savedPostOwner) { selected in
@@ -1138,6 +1373,7 @@ private struct ClubSingleOwnedEntry<Reader: ClubReading & ObservableObject, Sing
     private enum Resolution: Equatable { case single(Int), list, failed }
     @State private var resolved: Resolution?
     @State private var attempt = 0
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
@@ -1147,15 +1383,22 @@ private struct ClubSingleOwnedEntry<Reader: ClubReading & ObservableObject, Sing
             case .failed?:
                 // CLB-workbench-03 (MP workbench wxml:9-15): a failed owned-clubs read is 没能进入俱乐部管理 + 重试进入,
                 // not a silent fallback to the list.
+                // CLB-r11-workbench-01 (MP wxml:9-15, js:33): the description and a second 返回俱乐部 (onBack).
                 ContentUnavailableView {
                     Label("club.workbench.enterFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } description: {
+                    Text("club.workbench.enterFailedDetail")
+                } actions: { CYStateActions {
                     Button("club.workbench.retryEnter") { resolved = nil; attempt += 1 }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.workbench.retryEnter")
-                }
+                    Button("club.workbench.backToClub") { dismiss() }
+                        .accessibilityIdentifier("club.workbench.backToClub")
+                } }
                 .accessibilityIdentifier("club.workbench.enterFailed")
-            case nil: ProgressView()
+            case nil:
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .task(id: attempt) {
@@ -1192,12 +1435,14 @@ private struct ClubFirstOwnedEntry<Reader: ClubReading & ObservableObject, Conte
             case .failed?:
                 ContentUnavailableView {
                     Label("club.enroll.ownedFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { resolved = nil; attempt += 1 }
                         .buttonStyle(.bordered)
-                }
+                } }
                 .accessibilityIdentifier("club.enroll.ownedFailed")
-            case nil: ProgressView()
+            case nil:
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .task(id: attempt) {
@@ -1210,5 +1455,22 @@ private struct ClubFirstOwnedEntry<Reader: ClubReading & ObservableObject, Conte
                 resolved = .failed
             }
         }
+    }
+}
+
+/// mp-settings r3: MP pages/userinfo/userinfo.wxml:7-14 — without a user id the page keeps its 个人主页 title and shows
+/// cy-empty kind="missing-param" (链接已失效) with 返回.
+private struct MPUserInfoMissingView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ContentUnavailableView {
+            Label("userinfo.missing.title", systemImage: "info.circle")
+        } actions: { CYStateActions {
+            Button("userinfo.missing.back") { dismiss() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("userinfo.missing.back")
+        } }
+        .accessibilityIdentifier("userinfo.missing")
+        .cyPageTitle("userinfo.title")
     }
 }

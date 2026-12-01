@@ -22,7 +22,12 @@ import QuestifyCore
             LabeledContent {
                 Text("ticketWallet.companion.type")
             } label: {
-                Text(verbatim: seat.title.isEmpty ? "—" : seat.title)
+                if seat.title.isEmpty {
+                    // a11y-dt r3: a missing title shows "—" but is spoken "Unknown" / "未知", not "dash".
+                    Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
+                } else {
+                    Text(verbatim: seat.title)
+                }
                 if !seat.usableUntil.isEmpty {
                     Text(verbatim: seat.usableUntil)
                 }

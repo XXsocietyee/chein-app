@@ -32,14 +32,14 @@ struct ClubManagedProjectRow: Identifiable, Equatable {
     /// MP `eventTimeText` (js:299-306): 「周六 11月29日, 14:00」 in China time; a bare date drops the clock.
     static func eventTimeText(_ raw: String, locale: Locale) -> String {
         guard let date = ClubActivitySourceTime.date(raw) else {
-            return String(raw.prefix(16)).replacingOccurrences(of: "T", with: " ")
+            return LocaleDisplay.civil(String(raw.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: locale)
         }
         let dateOnly = raw.range(of: #"^\d{4}[-/]\d{1,2}[-/]\d{1,2}$"#, options: .regularExpression) != nil
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
-        formatter.setLocalizedDateFormatFromTemplate(dateOnly ? "EEE MMMd" : "EEE MMMd HHmm")
+        formatter.setLocalizedDateFormatFromTemplate(dateOnly ? "EEE MMMd" : "EEE MMMd jmm")
         return formatter.string(from: date)
     }
 }
@@ -136,19 +136,17 @@ struct ClubManagedProjectPermissions: Equatable {
     @ViewBuilder private var content: some View {
         switch model.projectsState {
         case .idle, .loading:
-            // MP `cy-skeleton type="list" count="2"`.
-            ForEach(0..<2, id: \.self) { _ in
-                Label("club.projects.placeholder", systemImage: "photo")
-                    .redacted(reason: .placeholder)
-            }
-            .accessibilityIdentifier("club.projects.loading")
+            // MP `cy-skeleton type="list" count="2"` → P42: the shared row skeleton with the same words.
+            CYSkeleton(variant: .row, label: "club.projects.placeholder")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("club.projects.loading")
         case .failed:
             ContentUnavailableView {
                 Label("club.projects.loadFailed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.reload", action: onRetry)
                     .buttonStyle(.bordered)
-            }
+            } }
             .accessibilityIdentifier("club.projects.failed")
         case .ready:
             if model.projects.isEmpty {
@@ -172,10 +170,10 @@ struct ClubManagedProjectPermissions: Equatable {
         if let onPublish {
             ContentUnavailableView {
                 Label("club.projects.empty", systemImage: "folder")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("club.detail.events.publish", action: onPublish)
                     .buttonStyle(.borderedProminent)
-            }
+            } }
             .accessibilityIdentifier("club.projects.empty")
         } else {
             ContentUnavailableView("club.projects.emptyAssigned", systemImage: "folder")
@@ -197,6 +195,7 @@ struct ClubManagedProjectPermissions: Equatable {
                         meta(project)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(metaSpoken(project))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.forward")
@@ -232,7 +231,7 @@ struct ClubManagedProjectPermissions: Equatable {
     @ViewBuilder private func cover(_ project: ClubManagedProjectRow) -> some View {
         Group {
             if let url = project.cover {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
@@ -254,6 +253,13 @@ struct ClubManagedProjectPermissions: Equatable {
         let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
         let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text(verbatim: "—")
         return time + Text(verbatim: " · ") + count
+    }
+
+    /// VoiceOver for the meta line: a missing sign-up count is spoken "Unknown" / "未知", not "dash".
+    private func metaSpoken(_ project: ClubManagedProjectRow) -> Text {
+        let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
+        let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text("growth.unknownValue")
+        return time + Text(verbatim: ", ") + count
     }
 
     @ViewBuilder private func sessionPicker(_ picker: SessionPicker) -> some View {
@@ -328,8 +334,14 @@ struct ClubManagedProjectPermissions: Equatable {
         notice = nil
         Task {
             defer { busyTopicID = nil }
-            // MP E-15f: a failed read is not "no sessions", so it says nothing.
-            guard let sessions = await ClubDetailR8MountModel.topicSessions(topicID: topicID, clubID: clubID, locale: locale, access: access) else {
+            // MP E-15f: a failed read is not "no sessions". MP wave2 7d7f0ee9 (club/detail wxml:458): it now says so,
+            // 场次没能加载，请重试, above the project list until the next successful read.
+            let sessions: [ClubManagedDirectorSession]
+            switch await ClubDetailR8MountModel.topicSessionsResult(topicID: topicID, clubID: clubID, locale: locale, access: access) {
+            case .success(let value): sessions = value
+            case .failure(let failure):
+                let server = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+                notice = server.map { $0.isEmpty ? "club.projects.sessionsLoadFailed" : LocalizedStringKey($0) } ?? "club.projects.sessionsLoadFailed"
                 return
             }
             if sessions.isEmpty {

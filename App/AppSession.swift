@@ -649,12 +649,12 @@ final class AppSession: ObservableObject {
         change()
     }
 
-    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
+    @Published private(set) var account: Account? { willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll() }; if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidatePersonalLocationShare() }; if account?.id != newValue?.id || account?.effectiveRole.data(using: .utf8) != newValue?.effectiveRole.data(using: .utf8) { invalidateInvoiceLaunch(); invalidateWorkshopReadBindings() }; invalidateOwnerDraftBrowser(); if account?.id != newValue?.id || account?.effectiveRole != newValue?.effectiveRole { invalidateShopNPCConversations(); merchantNPCSessionOwner.invalidate() }; if account?.id != newValue?.id { platformConsumers.invalidate() }; if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() } } didSet { _ = runtimeDependencies; synchronizeAccountMarketingEntry(); _ = searchMapReader.scope } }
     /// Survives logout so the next positive id can be classified as a return or a switch. Not a credential.
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
     @Published private(set) var errorKey: String?
-    let platformConsumers = PlatformConsumerSessionOwner()
+    let platformConsumers = PlatformConsumerSessionOwner(maps: PlatformConsumerSessionOwner.appleMaps)
     let retainedImagePickerHost = RetainedImagePickerHost()
     private var publicMerchantReviewEpoch = UUID()
     var currentRetainedImageCredentials: RetainedImageHostCredentials? {
@@ -1175,7 +1175,7 @@ final class AppSession: ObservableObject {
             journal: registrationJournal, current: { [weak self] in self?.currentRegistrationProductionSession })
     }()
     func registrationWaitlistService(activityID: Int) -> (any RegistrationWaitlistServing)? {
-        guard case .approved = registrationCreationPolicy(activityID: activityID) else { return nil }
+        guard case .approved = registrationCreationPolicy(activityID: activityID) else { return registrationWaitlistLease(activityID: activityID) }
         return productionRegistrationService
     }
     func registrationCreationPolicy(activityID: Int) -> RegistrationUICreationPolicy {
@@ -1187,10 +1187,7 @@ final class AppSession: ObservableObject {
     }
     private let registrationBackend: any RegistrationCoordinatingService
     private var registrationIdentity: ProfileReadIdentity?
-    private lazy var retainedRegistration: RegistrationCoordinator = {
-        let backend: any RegistrationCoordinatingService = productionRegistrationService.map { $0 as any RegistrationCoordinatingService } ?? registrationBackend
-        return RegistrationCoordinator(service: backend)
-    }()
+    private lazy var retainedRegistration: RegistrationCoordinator = RegistrationCoordinator(service: self.registrationStatusBackend)
     var registrationCoordinator: RegistrationCoordinator { synchronizeRegistration();return retainedRegistration }
     private func synchronizeRegistration() {
         let identity=profileReader.identity
@@ -1333,7 +1330,7 @@ final class AppSession: ObservableObject {
                 guard let self, snapshot == captured, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.epoch, credential: captured.token)
             })
-        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared
+        playExperienceCoordinators[key] = coordinator; coordinator.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(play: coordinator)
         registerPlayContinuationScope(scope)
         return coordinator
     }
@@ -1394,12 +1391,12 @@ final class AppSession: ObservableObject {
         cityOriginalRecoveryHosts[key]=host
         return host
     }
-    // w2-19 source pages/play/merchant: store-day reads share the play read approval; every write gate stays off.
-    func playStoreDay(scope: PlaySessionScope, nodeID: Int, registrationID: Int = 0, justScanned: Bool = false) -> PlayStoreDayCoordinator? {
+    // w2-19 source pages/play/merchant: store-day reads share the play read approval. fix-1128b #21: proof/consent gates on.
+    func playStoreDay(scope: PlaySessionScope, nodeID: Int, registrationID: Int = 0, justScanned: Bool = false, evidence: (any PlayStoreDayEvidenceSource)? = nil) -> PlayStoreDayCoordinator? {
         let key = PlayReaderKey(accountID: account?.id, epoch: gate.currentStamp, role: account?.effectiveRole, viewerRevision: compositionViewerRevision, approval: currentPlayReadApprovalKey, scope: scope)
         guard scope.isValid, nodeID > 0, key.approval != nil, let regional = regionalConfiguration, let api = regional.apiConfiguration,
               let factory = playReadDependencyFactory, factory.accepted?.play.contains(.reads) == true else { return nil }
-        let service = PlayStoreDayService(configuration: api, transport: factory.transport, market: regional.market, gates: .disabled, readsEnabled: true,
+        let service = PlayStoreDayService(configuration: api, transport: factory.transport, market: regional.market, gates: .playStoreDay, readsEnabled: true,
             currentSession: { [weak self] in
                 guard let self, self.playStoreDayFence(key), let account = self.account, let token = self.token else { return nil }
                 return try? PlayStoreDaySession(accountID: account.id, epoch: self.gate.currentStamp, token: token)
@@ -1408,7 +1405,7 @@ final class AppSession: ObservableObject {
                 guard let self, self.playStoreDayFence(key) else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: snapshot.epoch, credential: self.token)
             })
-        return PlayStoreDayCoordinator(nodeID: nodeID, scope: scope, registrationID: registrationID, justScanned: justScanned, service: service)
+        return PlayStoreDayCoordinator(nodeID: nodeID, scope: scope, registrationID: registrationID, justScanned: justScanned, service: service, evidence: evidence)
     }
     /// Same viewer-revision and play-read-issuance ABA fence as the play readers above.
     private func playStoreDayFence(_ key: PlayReaderKey) -> Bool {
@@ -2628,7 +2625,7 @@ final class AppSession: ObservableObject {
             guard current(), id == conversationID else { return nil }
             guard let scope = try? NativeChannelNotificationScope(type: 1, value: String(id)) else { return nil }
             return self.makeNativeChannelNotificationFlow(scope: scope, sourceCurrent: current)
-        })
+        }, pageDestination: original.pageDestination)
     }
 
     func makeNativeChannelMessageFlow(channels: any NativeChannelManagementIntegrationContextProviding,
@@ -2779,7 +2776,7 @@ final class AppSession: ObservableObject {
             if cached.gate.isCurrent { return cached.writer }
             channelHostWriter = nil
         }
-        let features: Set<BusinessRuntimeFeature> = [.imStart, .imRead, .imOrdinaryReadReceipt, .imOrdinaryReadState, .imMute, .imOrdinaryMuteReceipt, .imOrdinaryMuteState, .imSend, .imUpload, .imOrdinarySendReceipt, .imImageUploadReceipt, .imStaticLocationSend, .imStaticLocationReceipt, .imRouteShareRead, .imRouteSend, .imRouteReceipt, .imVoiceSend, .imVoiceReceipt, .imFileSend, .imFileReceipt, .imVideoSend, .imVideoReceipt]
+        let features: Set<BusinessRuntimeFeature> = [.imStart, .imRead, .imOrdinaryReadReceipt, .imOrdinaryReadState, .imMute, .imOrdinaryMuteReceipt, .imOrdinaryMuteState, .imSend, .imUpload, .imOrdinarySendReceipt, .imStaticLocationSend, .imStaticLocationReceipt, .imRouteShareRead, .imRouteSend, .imRouteReceipt, .imVoiceSend, .imVoiceReceipt, .imFileSend, .imFileReceipt, .imVideoSend, .imVideoReceipt]
         guard let (factory, gate) = channelHostRuntimeFactory(features), !factory.routes(features).isEmpty,
               let configuration = regionalConfiguration?.apiConfiguration else { return disabledIMWriter }
 
@@ -2791,7 +2788,6 @@ final class AppSession: ObservableObject {
             staticLocationReceiptEnabled: factory.permits(.imStaticLocationReceipt),
             ordinarySendEnabled: factory.permits(.imSend),
             ordinaryReceiptEnabled: factory.permits(.imOrdinarySendReceipt),
-            imageUploadReceiptEnabled: factory.permits(.imImageUploadReceipt),
             routeShareReadEnabled: factory.permits(.imRouteShareRead),
             routeSendEnabled: factory.permits(.imRouteSend),
             routeReceiptEnabled: factory.permits(.imRouteReceipt),
@@ -2828,7 +2824,7 @@ final class AppSession: ObservableObject {
     func channelHostImageUploadCoordinator(for conversationID: Int) -> IMImageUploadCoordinator? {
         guard let context = currentRuntimeDependencyContext, let storageScope,
               let expanded = channelHostExpandedCoordinator(for: conversationID),
-              let durable = try? NativeChannelTextScope(context: context, conversationID: conversationID),
+              (try? NativeChannelTextScope(context: context, conversationID: conversationID)) != nil,
               let target = try? ImageUploadTarget(accountID: expanded.scope.identity.accountID,
                 namespace: storageScope.service, realm: context.baseURL.absoluteString,
                 kind: "im", entityID: conversationID, field: "image") else { return nil }
@@ -2842,9 +2838,9 @@ final class AppSession: ObservableObject {
         let owner = IMImageUploadCoordinator(scope: scope, writer: writer,
             picker: retainedImagePickerHost.imPicker(scope: scope, currentScope: { current() ? scope : nil }, selectionApproval: { [weak self] in
                 guard let self, current(), let factory = self.businessRuntimeFactory else { return false }
-                return factory.permits(.imUpload) && factory.permits(.imImageUploadReceipt) && factory.configuration.imImageSelection
+                return factory.permits(.imUpload) && factory.configuration.imImageSelection
             }), journal: imageUploadJournal, target: target,
-            originalJournal: OrdinaryIMImageJournal(storage: ProjectEditSecureStorage(scope: storageScope), owner: durable),
+            originalJournal: nil,
             expanded: expanded, reader: messagingReader, stillCurrent: current)
         channelHostImages[scope] = owner; return owner
     }
@@ -3407,22 +3403,22 @@ final class AppSession: ObservableObject {
             })
         retainedPlayDevices[key] = model; return model
     }
-    // Native App WeChat host: the adapter is mounted but all provider configuration,
-    // SDK opt-in, service transport and live/legal grants remain unconfigured.
+    // P0-5: native WeChat sign-in. AppID + Universal Link come from the bundle (owner build settings); the gate is
+    // re-read on every use: SDK linked, configuration valid, reviewed China legal + Apple grants, exchange wired.
     private let weChatSDKDriver = WeChatNativeSDKDriver()
-    private let weChatSDKConfiguration: WeChatSDKConfiguration? = nil
-    private let weChatSDKGate = WeChatAppAuthGate()
+    private let weChatSDKConfiguration: WeChatSDKConfiguration? = WeChatAppLaunch.bundleConfiguration()
+    private var weChatSDKGate: WeChatAppAuthGate { weChatReleaseGate(sdkLinked: weChatSDKDriver.isLinked, configured: weChatSDKConfiguration != nil) }
     private lazy var weChatSDKAdapter = WeChatSDKAuthAdapter(driver: weChatSDKDriver,
         configuration: weChatSDKConfiguration, gate: { [weak self] in self?.weChatSDKGate ?? .init() },
         context: { [weak self] in
             self?.weChatContext ?? WeChatAppAuthContext(session: .init(epoch: 0, accountID: nil, isBusy: true), market: nil, namespace: nil)
         })
-    private var weChatContext: WeChatAppAuthContext {
+    var weChatContext: WeChatAppAuthContext {
         WeChatAppAuthContext(session: AuthChannelSessionSnapshot(epoch: gate.currentStamp,
             accountID: account?.id, isBusy: isWorking || authChannels.state.isWorking),
             market: operationalMarket, namespace: storageScope?.service)
     }
-    lazy var weChatAuth = WeChatAppAuthCoordinator(adapter: weChatSDKAdapter, gate: { [weak self] in self?.weChatSDKGate ?? .init() }, context: { [weak self] in
+    lazy var weChatAuth = WeChatAppAuthCoordinator(adapter: weChatSDKAdapter, service: weChatExchangeService, gate: { [weak self] in self?.weChatSDKGate ?? .init() }, context: { [weak self] in
         self?.weChatContext ?? WeChatAppAuthContext(session: .init(epoch: 0, accountID: nil, isBusy: true), market: nil, namespace: nil)
     }, commit: { [weak self] result, expected in
         guard let self, self.weChatContext == expected, expected.permitsLogin else { return false }
@@ -3439,7 +3435,7 @@ final class AppSession: ObservableObject {
         guard let self else { return false }
         return try self.commitChannelLogin(result, expected: expected)
     })
-    private func commitChannelLogin(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
+    func commitChannelLogin(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool {
         guard self.authChannelSnapshot == expected, self.account == nil, !self.isWorking else { return false }
         try self.vault.write(result.token)
         self.invalidateInvoiceLaunch()
@@ -3447,7 +3443,7 @@ final class AppSession: ObservableObject {
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         self.gate.invalidate()
         sessionDefaults.set(false,forKey:self.restoreBlockedKey)
-        self.commitAuthenticatedSession(token: result.token, account: result.account);self.errorKey=nil
+        if result.linkedMiniProgram { noteLinkedMiniProgramAccount() }; self.commitAuthenticatedSession(token: result.token, account: result.account);self.errorKey=nil
         self.participantCoordinator.synchronizeSession();self.synchronizeRegistration()
         self.clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -3462,7 +3458,7 @@ final class AppSession: ObservableObject {
         let directory = root.appendingPathComponent("OfficialActionSafety", isDirectory: true)
         do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) } catch { return nil }
         let access = OfficialActionProductionFactory(api: regionalConfiguration?.apiConfiguration,
-            approval: runtimeDependencies.officialActionApproval, transport: runtimeHTTPTransport,
+            approvalSource: { [weak self] in self?.runtimeDependencies.officialActionApproval }, transport: runtimeHTTPTransport,
             current: { [weak self] in self?.currentRuntimeDependencyContext }, identity: { [weak self] in
                 guard let self, let account = self.account, self.currentOfficialContext.isAuthenticated, let storageScope = self.storageScope else { return nil }
                 return OfficialActionIdentity(accountID: account.id, epoch: self.officialEventReader.scope, namespace: storageScope.service)
@@ -3479,7 +3475,7 @@ final class AppSession: ObservableObject {
         return coordinator
     }
     var activityHostCancelAccess: (any ActivityHostCancelAccess)? {
-        guard let api = regionalConfiguration?.apiConfiguration, ReviewedAreaSwitch.moneyPayments(apiHost: api.baseURL.host) else { return nil } // owner #6: refunds TEST-only
+        guard let api = regionalConfiguration?.apiConfiguration, ReviewedAreaSwitch.hostCancelRefund(apiHost: api.baseURL.host) else { return nil } // owner 2026-12-01: a refund, not a purchase
         return ActivityHostCancelHTTPAccess(
             configuration: api,
             transport: runtimeHTTPTransport,
@@ -4365,9 +4361,9 @@ final class AppSession: ObservableObject {
             return try? PublishingCredentials(session: session, token: token)
         })
     }
-    private let nativeWeChatPaymentDriver = WeChatNativePaymentDriver()
+    private let nativeWeChatPaymentDriver = WeChatNativePaymentDriver(); lazy var alipayPay = AlipayPayHub(session: self)
     private lazy var nativeWeChatPaymentAdapter = WeChatSDKPaymentAdapter(driver: nativeWeChatPaymentDriver,
-        configuration: runtimeDependencies.weChatPaymentConfiguration,
+        configuration: runtimeDependencies.weChatPaymentConfiguration ?? WeChatPaymentBuildSettings.current,
         allowed: { [weak self] in
             guard let self, ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
             if let auth = self.weChatSDKConfiguration, let payment = self.runtimeDependencies.weChatPaymentConfiguration,
@@ -4375,10 +4371,10 @@ final class AppSession: ObservableObject {
             let selfPlayAllowed = self.businessRuntimeFactory.map {
                 $0.configuration.selfPlayExternalCheckoutApproved && $0.configuration.selfPlayPayment && $0.permits(.topicSelfPlayPay)
             } ?? false
-            return selfPlayAllowed || self.orderLifecyclePaymentProviderAllowed
+            return selfPlayAllowed || self.orderLifecyclePaymentProviderAllowed || self.registrationAppPayAllowed
         }, context: { [weak self] in self?.currentRuntimeDependencyContext })
     private let selfPlayOperationGate = TopicSelfPlayOperationGate()
-    private var retainedSelfPlayFlows: [String: TopicSelfPlayFlow] = [:]
+    private var retainedSelfPlayFlows: [String: TopicSelfPlayFlow] = [:]; var topicSelfPlayOnSale: Bool { TopicSelfPlaySaleGate.onSale(factory: businessRuntimeFactory, hasAPI: regionalConfiguration?.apiConfiguration != nil, hasDocument: runtimeDependencies.signupDocument != nil) }
     func topicSelfPlayFlow(topic: TopicDetail) -> TopicSelfPlayFlow? {
         guard let factory = businessRuntimeFactory, let configuration = regionalConfiguration?.apiConfiguration,
               factory.configuration.selfPlayExternalCheckoutApproved, factory.permits(.topicSelfPlayRead), factory.permits(.topicSelfPlayCreate),
@@ -4582,7 +4578,7 @@ final class AppSession: ObservableObject {
     lazy var walletCommerceReader = makeWalletCommerceReader()
     /// Public contact approval/transport is not supplied by current deployment composition.
     /// Does not grant wallet reads or any financial command.
-    lazy var withdrawalSupportReader = makeWithdrawalSupportReader()
+    lazy var withdrawalSupportReader = makeBundledWithdrawalSupportReader() // 1128 gap #11: App/WithdrawalSupportBundledSource.swift
     func makeWithdrawalSupportReader(source: WithdrawalSupportReader.Source? = nil,
                                      approval: @escaping () -> WithdrawalSupportApproval? = { nil }) -> WithdrawalSupportReader {
         WithdrawalSupportReader(source: source, approval: approval, session: { [weak self] in self?.walletCommerceScope })
@@ -5137,7 +5133,7 @@ final class AppSession: ObservableObject {
             approvals: { [weak self] context in
                 guard let self, self.currentRuntimeDependencyContext == context else { return [] }
                 return self.runtimeDependencies.socialMemberActionApprovals
-            }, onUnauthorized: { [weak self] captured in
+            }, issue: { [weak self] context, operation, member in self?.issueSocialMemberApproval(context, operation, member) }, community: { [weak self] context in self?.squareCommunityWriteApproval(context) }, onUnauthorized: { [weak self] captured in
                 guard let self, self.currentRuntimeDependencyContext == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.session.epoch, credential: captured.session.token)
             })
@@ -5176,13 +5172,13 @@ final class AppSession: ObservableObject {
     private var retainedSquareWorkspace: SquareWorkspaceCoordinator?
     func squareWorkspace() -> SquareWorkspaceCoordinator? {
         guard let identity = currentSquareWorkspaceSession else { retainedSquareWorkspace = nil; return nil }
-        if let model = retainedSquareWorkspace, model.session == identity { return model }
-        let model = SquareWorkspaceCoordinator(session: identity, store: squareWorkspaceStore,
-            currentSession: { [weak self] in self?.currentSquareWorkspaceSession },
+        if let model = retainedSquareWorkspace, model.session == identity, model.grants == MPFirstSocialApprovals.workspaceGrants(currentSquareCommunityWriteApproval) { return model }
+        let model = SquareWorkspaceCoordinator(session: identity, store: squareWorkspaceStore, service: squareWorkspaceLiveService(),
+            grants: MPFirstSocialApprovals.workspaceGrants(currentSquareCommunityWriteApproval), currentSession: { [weak self] in self?.currentSquareWorkspaceSession },
             token: { [weak self] in
                 guard let self, self.currentSquareWorkspaceSession == identity else { return nil }
                 return self.token
-            }) // service nil, live/media/legal grants all off.
+            }) // fix-1128b-social #2: live service + grants only when the community writer is issued for this viewer.
         retainedSquareWorkspace = model; return model
     }
     private var currentSquareGovernanceIdentity: SquareGovernanceIdentity? {
@@ -5193,8 +5189,8 @@ final class AppSession: ObservableObject {
     private var retainedSquareReportBaseURL: URL?
     func squareReportContext() -> SquareReportContext? {
         guard let configuration = regionalConfiguration?.apiConfiguration else { return nil }
-        if retainedSquareReports == nil || retainedSquareReportBaseURL != configuration.baseURL {
-            retainedSquareReports = SquareReportCoordinator(service: .init(configuration: configuration, transport: runtimeHTTPTransport))
+        if retainedSquareReports == nil || retainedSquareReportBaseURL != configuration.baseURL || retainedSquareReports?.service.writesEnabled != (currentSquareCommunityWriteApproval != nil) {
+            retainedSquareReports = SquareReportCoordinator(service: squareReportLiveService(configuration))
             retainedSquareReportBaseURL = configuration.baseURL
         }
         guard let coordinator = retainedSquareReports else { return nil }
@@ -5207,14 +5203,13 @@ final class AppSession: ObservableObject {
                 let value = try await self.socialActionAccess.snapshot(target: target, generation: .communityV1)
                 guard self.currentSquareGovernanceIdentity == captured else { throw CancellationError() }; return value
             })
-        return .init(coordinator: coordinator, access: access) // Default policy reads and report writes remain OFF.
+        return .init(coordinator: coordinator, access: access) // fix-1128b-social #3: reads + report write follow the community writer.
     }
     private var retainedSquareGovernance: SquareGovernanceCoordinator?
     func squareGovernance() -> SquareGovernanceCoordinator? {
-        if let model = retainedSquareGovernance { return model }
         guard let configuration = regionalConfiguration?.apiConfiguration else { return nil }
-        let model = SquareGovernanceCoordinator(service: .init(baseURL: configuration.baseURL, transport: runtimeHTTPTransport))
-        retainedSquareGovernance = model; return model // reads and every operation grant off.
+        let model = SquareGovernanceCoordinator(service: SquareNotificationLease.service(baseURL: configuration.baseURL, transport: runtimeHTTPTransport, preferenceWrites: currentSquareCommunityWriteApproval != nil))
+        retainedSquareGovernance = model; return model
     }
     func squareGovernanceAccess(postID: Int? = nil) -> SquareGovernanceSessionAccess {
         let captured = currentSquareGovernanceIdentity
@@ -5244,7 +5239,7 @@ final class AppSession: ObservableObject {
         self.expireIfMatching(error:APIError.unauthorized,stamp:captured.epoch,credential:self.token)
     })
     // Team reads require a separately injected, revocable exact-context lease.
-    // Source write adapters exist, but no production write approval is supplied here.
+    // Writes (P0-8) additionally need `composition.teamMembershipWriteApproval`, issued with the reviewed production gates.
     private let teamService = TeamReadOnlyService()
     private lazy var teamJournal = TeamDefaultsJournal(defaults: composition.storage.defaults)
     private var currentTeamSession: TeamSession? {
@@ -5332,7 +5327,7 @@ final class AppSession: ObservableObject {
                              creationSource: OrderLifecycleTeamSource? = nil) -> TeamCoordinator {
         // Default callers provide neither deployment approval nor a registration source.
         // An approved read factory is reusable without silently enabling any write endpoint.
-        let reader: TeamReadOnlyService
+        let reader: any TeamServing
         var coordinatorSession: () -> TeamSession? = { [weak self] in self?.currentTeamSession }
         if let approval = currentTeamReadApproval, let configuration = regionalConfiguration?.apiConfiguration {
             // Capture this issuance. An old coordinator cannot silently adopt a replacement
@@ -5343,8 +5338,8 @@ final class AppSession: ObservableObject {
                           self.currentTeamReadApproval?.revision == approval.revision else { return nil }
                     return self.currentTeamSession
                 }
-            reader = TeamReadOnlyService(configuration: configuration, transport: runtimeHTTPTransport,
-                readApproval: approval.endpoints, currentSession: coordinatorSession, requiresIDMembership: true)
+            reader = TeamMembershipWriteComposition.service(configuration: configuration, transport: runtimeHTTPTransport, readEndpoints: approval.endpoints,
+                write: composition.teamWrites(currentRuntimeDependencyContext, transport: runtimeHTTPTransport), journal: teamJournal, currentSession: coordinatorSession)
         } else if let readApproval, let configuration = regionalConfiguration?.apiConfiguration {
             reader = TeamReadOnlyService(configuration: configuration, transport: runtimeHTTPTransport,
                 readApproval: readApproval, currentSession: { [weak self] in self?.currentTeamSession },
@@ -5396,6 +5391,8 @@ final class AppSession: ObservableObject {
               configuration.externalCheckoutApproved, configuration.devicePaymentApproved else { return false }
         return configuration.approvals.contains { $0.action == .payment && $0.expiresAt > Date() }
     }
+    var registrationPaymentProvider: (any TopicSelfPlayPaymentProviding)? { ReleaseMoneyWriteSwitch.paymentEnabled && registrationAppPayAllowed ? (runtimeDependencies.selfPlayPayment ?? nativeWeChatPaymentAdapter) : nil }
+    var registrationStatusBackend: any RegistrationCoordinatingService { productionRegistrationService.map { $0 as any RegistrationCoordinatingService } ?? registrationBackend }
     func makeOrderLifecycleDispatcher() -> OrderLifecycleProductionDispatcher? {
         guard let api = regionalConfiguration?.apiConfiguration, let journal = orderLifecycleJournal else { return nil }
         return OrderLifecycleProductionFactory.make(configuration: runtimeDependencies.orderLifecycleConfiguration,
@@ -6088,7 +6085,7 @@ final class AppSession: ObservableObject {
     var clubManagementContext:ClubManagementContext { .init(access:clubManagementAccess,coordinator:clubManagementCoordinator,viewerRevision:compositionViewerRevision,operations:clubOperationsContext,governance:clubGovernanceContext) }
     lazy var contextualReviews: ContextualReviewHost? = regionalConfiguration?.apiConfiguration.map {
         ContextualReviewHost(writer: ContextualReviewConfiguredWriter(configuration: $0, approval: runtimeDependencies.contextualReviewApproval,
-            transport: runtimeHTTPTransport, current: { [weak self] in self?.currentRuntimeDependencyContext },
+            approvalSource: { [weak self] in self?.runtimeDependencies.contextualReviewApproval }, transport: runtimeHTTPTransport, current: { [weak self] in self?.currentRuntimeDependencyContext },
             onUnauthorized: { [weak self] captured in
                 guard let self, self.currentRuntimeDependencyContext == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.session.epoch, credential: captured.session.token)
@@ -6193,7 +6190,7 @@ final class AppSession: ObservableObject {
         }
         let controller = RoamLiveSessionController(service: liveService, location: location, journal: journal, history: roamHistoryStore)
         if liveService != nil { controller.locationConsent = roamLocationConsentHook() }
-        retainedRoamLiveSession = controller; controller.liveActivity = QuestLiveActivityCenter.shared
+        retainedRoamLiveSession = controller; controller.liveActivity = QuestLiveActivityCenter.shared; QuestLiveActivityCenter.shared.attach(roam: controller)
         return controller
     }
     private let roamExperienceService: RoamExperienceService?
@@ -6205,7 +6202,7 @@ final class AppSession: ObservableObject {
                   deployment: configuration.baseURL, accountID: account.id, namespace: storageScope.service) else { return nil }
         return try? RoamExperienceSession(scope: scope, epoch: gate.currentStamp, token: token)
     }
-    private lazy var roamHistoryStore = RoamHistoryStore(storage: RoamHistoryKeychainStorage(), currentScope: { [weak self] in
+    lazy var roamHistoryStore = RoamHistoryStore(storage: RoamHistoryKeychainStorage(), currentScope: { [weak self] in
         self?.currentRoamExperienceSession?.identity.scope
     })
     lazy var roamExperienceReader = RoamExperienceSessionReader(service: roamExperienceService, store: roamHistoryStore,
@@ -6736,7 +6733,7 @@ final class AppSession: ObservableObject {
                 })
         })
     }
-    private var currentOwnedOrderSession: OwnedOrderReadSession? {
+    var currentOwnedOrderSession: OwnedOrderReadSession? {
         guard let context = currentRuntimeDependencyContext,
               let approval = composition.ownedOrderReadApproval(context), approval.matches(context) else { return nil }
         return .init(context: context, viewerRevision: compositionViewerRevision, approvalRevision: approval.revision)
@@ -6830,7 +6827,7 @@ final class AppSession: ObservableObject {
 
     /// Own stored text does not depend on a consent journal, SMS or a chat/model grant.
     func makeNPCChatDataReadCoordinator() -> NPCChatDataCoordinator {
-        if let reader = makeNPCChatDataReader() { return reader.makeCoordinator() }
+        ensureReleaseNPCChatDataApproval(); if let reader = makeNPCChatDataReader() { return reader.makeCoordinator(deletion: releaseNPCChatLogDeletion(for: reader)) }
         let identity = npcChatDataReadIdentity
         return NPCChatDataCoordinator(current: { [weak self] in
             guard let self, self.npcChatDataReadIdentity == identity else { return nil }; return self.complianceSession
@@ -7081,7 +7078,7 @@ final class AppSession: ObservableObject {
     private var retainedComplianceService: AccountComplianceService?
     var retainedMarketing: MerchantMarketingCoordinator?
     var retainedDoorQueue: DoorReferralQueue?
-    var retainedDoorCoordinator: DoorEntryCoordinator?
+    var retainedDoorCoordinator: DoorEntryCoordinator?; var guestDoorResend: DoorIntent? // mp-nav r3: see resendGuestDoor
     private var doorEpoch = UUID()
     private var entryObservedStamp: UInt64 = 0
     private var entryObservedAccountID: Int?
@@ -7090,7 +7087,7 @@ final class AppSession: ObservableObject {
     @Published private(set) var restorationFinished = false
     @Published private(set) var nativeEntry: NativeEntryPresentation?
     @Published var pendingDeepLink: CheinDeepLink? // W3-6, see AppSession+DeepLink.swift
-    let nativeEntryLinkPolicy = NativeEntryLinkPolicy(verifiedHTTPSOrigins: [])
+    let appLinkRouter = AppUniversalLinkRouter(verifiedHTTPSOrigins: AppSession.verifiedLinkOrigins()) // P1-1, AppSession+AppLinks.swift
     var doorReferralSession: DoorReferralSession {
         DoorReferralSession(accountID: account?.id, epoch: doorEpoch, token: token, restored: restorationFinished)
     }
@@ -7192,16 +7189,16 @@ final class AppSession: ObservableObject {
         return (service, session)
     }
     func receiveNativeURL(_ url: URL) {
-        if consumeDeepLinkSafetyAudit(url) || receiveCheinURL(url) || nativeWeChatPaymentDriver.handle(url, adapter: nativeWeChatPaymentAdapter) { return }
+        if consumeDeepLinkSafetyAudit(url) || receiveCheinURL(url) || nativeWeChatPaymentDriver.handle(url, adapter: nativeWeChatPaymentAdapter) || handleAlipayReturn(url) { return }
         if weChatSDKDriver.handle(url, adapter: weChatSDKAdapter) { return }
-        guard let intent = nativeEntryLinkPolicy.parse(url) else {
+        guard let destination = appLinkRouter.route(url) else {
             receiveNativeIntent(.routeError(.unsupported)); return
         }
-        receiveNativeIntent(intent)
+        receiveAppLink(destination)
     }
-    func receiveWeChatUserActivity(_ activity: NSUserActivity) {
-        if nativeWeChatPaymentDriver.handle(activity, adapter: nativeWeChatPaymentAdapter) { return }
-        _ = weChatSDKDriver.handle(activity, adapter: weChatSDKAdapter)
+    @discardableResult func receiveWeChatUserActivity(_ activity: NSUserActivity) -> Bool {
+        if nativeWeChatPaymentDriver.handle(activity, adapter: nativeWeChatPaymentAdapter) { return true }
+        return weChatSDKDriver.handle(activity, adapter: weChatSDKAdapter)
     }
     func receiveNativeIntent(_ intent: NativeEntryIntent) {
         if case .door(let door) = intent {
@@ -7212,7 +7209,7 @@ final class AppSession: ObservableObject {
         }
         nativeEntry = NativeEntryPresentation(intent: PlayerLaunch.gate(intent)) // Lane G: hidden merchant/coop links open home
     }
-    func dismissNativeEntry() { retainedDoorCoordinator?.cancel(); nativeEntry = nil }
+    func dismissNativeEntry() { guestDoorResend = nil; retainedDoorCoordinator?.cancel(); nativeEntry = nil }
     private func synchronizeAccountMarketingEntry() {
         synchronizePrivateHome()
         synchronizeOwnerDraftBrowser()
@@ -7252,9 +7249,10 @@ final class AppSession: ObservableObject {
             let oldAccount = entryObservedAccountID
             entryObservedStamp = gate.currentStamp; entryObservedAccountID = account?.id; entryObservedToken = token; entryObservedRole = account?.effectiveRole
             doorEpoch = UUID(); retainedCompliance?.invalidate(); retainedMarketing?.sessionChanged()
-            if restorationFinished, let entry = nativeEntry, case .door = entry.intent { dismissNativeEntry() }
+            if restorationFinished, let entry = nativeEntry, case .door(let door) = entry.intent { dismissNativeEntry(); holdGuestDoor(door, oldAccount: oldAccount) }
             // Guest invitation survives initial login; an existing account's route cannot jump accounts.
             if oldAccount != nil, oldAccount != account?.id { dismissNativeEntry() }
+            resendGuestDoor(oldAccount: oldAccount)
         }
         retainedDoorCoordinator?.updateSession(doorReferralSession)
     }
@@ -7305,7 +7303,7 @@ final class AppSession: ObservableObject {
 #else
             service=nil
 #endif
-            authChannelService=regional.canUseDomesticChinaPhone ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false) : nil
+            authChannelService=regional.canUsePhoneSignIn ? AuthChannelService(configuration:configuration,transport:transport,allowLoginRoleFallback:composition.reviewed?.allowLoginRoleFallbackOnRolelessUserInfo ?? false) : nil
             searchMapService=composition.reviewed?.reads.isDisjoint(with: [.homeAndSearch, .manualMap, .publicMapLayers]) == false ? SearchMapService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             mapPublicLayerService=composition.reviewed?.reads.isDisjoint(with: [.manualMap, .publicMapLayers]) == false && regional.showsRoute("/api/map/public-layers") ? MapPublicLayerService(configuration:configuration,transport:transport.scopedForManualMap(searchMapSelection)) : nil
             activityService=ActivityService(configuration:configuration,transport:transport)
@@ -7327,7 +7325,7 @@ final class AppSession: ObservableObject {
             accountCollectionService=AccountCollectionService(configuration:configuration,transport:transport)
             cooperationService=CooperationService(configuration:configuration,transport:transport)
             topicService=TopicService(configuration:configuration,transport:transport)
-            discoveryService=DiscoveryService(configuration:configuration,transport:transport)
+            discoveryService=DiscoveryService(configuration:configuration,transport:transport,coalescesReads:false)
             profileService=ProfileService(configuration:configuration,transport:transport)
             merchantService=MerchantService(configuration:configuration,transport:transport)
             merchantEngagementService=MerchantEngagementService(configuration:configuration,readTransport:transport)
@@ -7639,7 +7637,7 @@ final class AppSession: ObservableObject {
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear()
-        roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil
+        clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()
@@ -7704,7 +7702,7 @@ final class AppSession: ObservableObject {
         gate.invalidate()
         sessionDefaults.set(true,forKey:restoreBlockedKey)
         storedRoles?.clear()
-        roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired"
+        clearLinkedMiniProgramAccountNote(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired"
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
         clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession()

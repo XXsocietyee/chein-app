@@ -8,14 +8,15 @@ enum ClubOpsJoinNotifyCopy {
     static func people(_ count: Int) -> Text { Text("clubOpsJN.notify.people \(count)", tableName: "ClubOpsJoinNotify") }
 }
 
-/// `N 条待审 · 可直接通过或拒绝`, or only the action line when nothing is pending.
+/// `N 条待审`, or nothing when nothing is pending (MP CU-C-96).
 struct ClubOpsJoinRequestsIntro: View {
     let count: Int
     var body: some View {
         Group {
+            // MP join-requests/index.js:41-46 (CU-C-96): only 「N 条待审」; nothing when none are pending.
             if let pending = ClubOpsJoinRequestPresentation.introPendingCount(count) {
                 Text("clubOpsJN.join.intro.pending \(pending)", tableName: "ClubOpsJoinNotify")
-            } else { Text("clubOpsJN.join.intro.none", tableName: "ClubOpsJoinNotify") }
+            }
         }
         .cyText(.meta).foregroundStyle(.secondary)
         .accessibilityIdentifier("clubOpsJN.join.intro")
@@ -58,7 +59,7 @@ struct ClubOpsJoinRejectReasonField: View {
                 .accessibilityIdentifier("clubOpsJN.join.reason")
             HStack {
                 if !ClubOpsJoinReviewReason.isValid(text) {
-                    Text("clubOpsJN.join.reason.tooLong", tableName: "ClubOpsJoinNotify").foregroundStyle(.red)
+                    Text("clubOpsJN.join.reason.tooLong", tableName: "ClubOpsJoinNotify").foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("clubOpsJN.join.reason.tooLong")
                 }
                 Spacer()

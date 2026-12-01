@@ -2,9 +2,9 @@ import XCTest
 @testable import QuestifyCore
 
 final class ClubActivityReportSelectionTests: XCTestCase {
-    /// V-23 (owner 2026-11-22, port P5): no player screen shows the topic activity report entry.
-    func testOwnerDecision1122KeepsTopicActivityReportEntryOffPlayerScreens() {
-        XCTAssertFalse(ClubActivityReportExposure.playerEntryVisible)
+    /// Owner 2026-11-26 reversed V-23 (MP b3690fe6): the topic activity report entry is shown again.
+    func testOwnerDecision1126ShowsTopicActivityReportEntryAgain() {
+        XCTAssertTrue(ClubActivityReportExposure.playerEntryVisible)
     }
     private func club(joined: Bool = true, id: Int = 81) throws -> ClubRecord {
         try JSONDecoder().decode(ClubRecord.self, from: JSONSerialization.data(withJSONObject: ["id": id, "isJoined": joined]))

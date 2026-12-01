@@ -42,7 +42,8 @@ import FoundationNetworking
         ])
         XCTAssertTrue(live.permits(dissolve, context: player))
         XCTAssertFalse(live.liveOperations.contains(.reportHours))
-        XCTAssertFalse(live.liveOperations.contains(.cancelOccurrence))
+        // CLB-r11-money-01 (MP event-ops/index.js:1106-1115): host-cancel refund is live; it dispatches while money is on.
+        XCTAssertTrue(live.liveOperations.contains(.cancelOccurrence))
         XCTAssertFalse(live.liveOperations.contains(.assignRole))
         XCTAssertThrowsError(try ClubGovernanceProductionApproval(mpFirstMarket: .china, endpoints: endpoints, operations: [.reportHours]))
         let exact = try approval(try command())
@@ -51,7 +52,75 @@ import FoundationNetworking
         XCTAssertFalse(exact.permits(ban, context: player))
         let factory = ClubGovernanceProductionFactory(api: try .init(baseURL: url), approval: live, transport: Wire(), current: { player })
         XCTAssertNotNil(factory.service(for: ban))
-        XCTAssertNil(factory.service(for: try command()))
+        // CLB-r10-gate-05: saveCustomer is now MP-first live (MP pages/club/customer-detail/index.js save).
+        XCTAssertNotNil(factory.service(for: try command()))
+        // CLB-r11-money-01 (MP topic-detail/index.js:1145-1148): endTopic is live with host-cancel refund.
+        XCTAssertTrue(live.liveOperations.contains(.endTopic))
+        XCTAssertFalse(live.liveOperations.contains(.submitEvidence))
+    }
+    /// CLB-r10-gate-05: each non-money club write the MP sends (notify, group-code:93-135, event-ops,
+    /// topic-detail, customer-detail) dispatches under the MP-first China approval.
+    func testMPFirstClubOpsDispatchInChina() throws {
+        let player = try context()
+        let endpoints = try OperationEndpointApproval(baseURL: url, namespace: "test-cn", accountID: 701, paths: ClubMPFirstGovernance.paths(for: ClubMPFirstGovernance.governance))
+        let live = try ClubGovernanceProductionApproval(mpFirstMarket: .china, endpoints: endpoints, operations: ClubMPFirstGovernance.governance)
+        let series: [String: ClubGovernanceValue] = ["recurrenceType": .string("ONCE"), "startDate": .string("2026-12-01"), "startTime": .string("10:00"),
+            "occurrenceCount": .integer(1), "customDates": .null, "capacity": .integer(20), "defaultLeadMemberId": .integer(704),
+            "waitlistEnabled": .bool(false), "offerMinutes": .integer(30)]
+        var createValues = series; createValues["requestId"] = .string("series-1")
+        var updateValues = series; updateValues["expectedVersion"] = .integer(1)
+        let commands: [ClubGovernanceCommand] = [
+            try .init(operation: .sendNotification, scope: .init(clubID: 81), values: ["audienceType": .string("ALL_MEMBERS"), "title": .string("t"), "content": .string("c"), "requestId": .string("n-1")]),
+            try .init(operation: .retryNotification, scope: .init(clubID: 81, campaignID: 9), values: [:]),
+            try .init(operation: .issueGroupCode, scope: .init(activityID: 55), values: [:]),
+            try command(),
+            try .init(operation: .createSeries, scope: .init(clubID: 81, topicID: 3), values: createValues),
+            try .init(operation: .updateSeries, scope: .init(clubID: 81, topicID: 3, seriesID: 4), values: updateValues),
+            try .init(operation: .correctAttendance, scope: .init(clubID: 81, activityID: 55, memberID: 704), values: ["arrived": .bool(true), "expectedVersion": .integer(0), "reason": .string("到场补记"), "requestId": .string("a-1")]),
+            try .init(operation: .saveTopicSettings, scope: .init(clubID: 81, topicID: 3), values: ["coopOpen": .bool(true), "pinned": .bool(false), "memberOnly": .bool(false)]),
+            try .init(operation: .chapterRecruit, scope: .init(clubID: 81, chapterID: 12), values: ["enabled": .integer(1)]),
+            try .init(operation: .chapterFinish, scope: .init(clubID: 81, chapterID: 12), values: [:])
+        ]
+        XCTAssertEqual(Set(commands.map(\.operation)), ClubMPFirstGovernance.clubOps)
+        let factory = ClubGovernanceProductionFactory(api: try .init(baseURL: url), approval: live, transport: Wire(), current: { player })
+        for command in commands {
+            XCTAssertTrue(live.permits(command, context: player), "\(command.operation)")
+            XCTAssertNotNil(factory.service(for: command), "\(command.operation)")
+        }
+        XCTAssertTrue(ClubMPFirstGovernance.clubOps.allSatisfy { $0.risk != .financial })
+    }
+    /// CLB-r11-money-01 (MP event-ops/index.js:1106-1115; topic-detail/index.js:1145-1148): host-cancel refund
+    /// dispatches under the MP-first China approval only while `.hostCancelRefund` is on.
+    /// CLB-r11-topic-detail-01 (MP topic-detail/index.js:1147; utils/topic-cancellation-intent.js:2-8).
+    func testEndTopicSendsCancellationEpochAndParsesReply() throws {
+        let scope = ClubGovernanceScope(clubID: 81, topicID: 3)
+        let command = try ClubGovernanceFormDraft(operation: .endTopic, scope: scope, seed: ["cancellationEpoch": .integer(7)]).command()
+        XCTAssertEqual(command.fields["cancellationEpoch"], .string("7"))
+        XCTAssertThrowsError(try ClubGovernanceFormDraft(operation: .endTopic, scope: scope).command())
+        XCTAssertThrowsError(try ClubGovernanceCommand(operation: .endTopic, scope: scope, values: ["cancellationEpoch": .string("-1")]))
+        let pending: ClubGovernanceValue = .object(["cancellationEpoch": .string("7"), "cancellationState": .string("PENDING"), "failedSessions": .array([]),
+            "sessionTotal": .integer(2), "cancelledSessions": .integer(1), "refundedOrders": .integer(1), "manualOrders": .integer(0), "closedPendingOrders": .integer(0)])
+        XCTAssertEqual(ClubTopicEndSummary.parse(pending, sentEpoch: 7).outcome, .stillProcessing)
+        XCTAssertEqual(ClubTopicEndSummary.parse(pending, sentEpoch: 8).outcome, .unconfirmed)
+    }
+    func testHostCancelRefundFollowsMoneySwitch() throws {
+        let saved = ReleaseMoneyWriteSwitch.testDerivation
+        defer { ReleaseMoneyWriteSwitch.testDerivation = saved }
+        let player = try context()
+        let endpoints = try OperationEndpointApproval(baseURL: url, namespace: "test-cn", accountID: 701, paths: ClubMPFirstGovernance.paths(for: ClubMPFirstGovernance.governance))
+        let live = try ClubGovernanceProductionApproval(mpFirstMarket: .china, endpoints: endpoints, operations: ClubMPFirstGovernance.governance)
+        let cancel = try ClubGovernanceCommand(operation: .cancelOccurrence, scope: .init(clubID: 81, activityID: 55), values: [
+            "reason": .string("场地临时关闭"), "requestId": .string("event-cancel-1")
+        ])
+        let end = try ClubGovernanceCommand(operation: .endTopic, scope: .init(clubID: 81, topicID: 3), values: ["cancellationEpoch": .string("0")])
+        XCTAssertEqual(ClubMPFirstGovernance.clubMoney, [.cancelOccurrence, .endTopic])
+        XCTAssertTrue(ClubMPFirstGovernance.clubMoney.allSatisfy { $0.risk == .financial })
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .hostCancelRefund }
+        XCTAssertTrue(live.permits(cancel, context: player))
+        XCTAssertTrue(live.permits(end, context: player))
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 != .hostCancelRefund }
+        XCTAssertFalse(live.permits(cancel, context: player))
+        XCTAssertFalse(live.permits(end, context: player))
     }
     func testDefaultFactoryDoesNotDispatch() throws {
         let c = try context(), command = try self.command(), wire = Wire()
@@ -237,10 +306,12 @@ import FoundationNetworking
             requests.append(request)
             let payload: String
             switch request.url?.path {
+            // chapterFlow: the topic-setting review read needs ACTIVITY_READ (ClubChapterRecruitServiceImpl.java:65), and every
+            // backend role with CONTENT_MANAGE also holds ACTIVITY_READ (ClubPermissionPolicy.java:29-32).
             case "/api/club/access/me":
                 accessCount += 1
                 if accessCount == 3 { onThirdAccess?() }
-                payload = "{\"active\":true,\"club\":{\"id\":81},\"roleCodes\":\(banFlow ? "[\"CLUB_OWNER\"]" : "[\"CLUB_MEMBER\"]"),\"permissions\":\(allowed ? (chapterFlow ? "[\"club:content:manage\"]" : (banFlow ? "[\"club:member:manage\"]" : "[\"club:member:list:read\",\"club:member:manage\"]")) : "[]"),\"canManageRoles\":false}"
+                payload = "{\"active\":true,\"club\":{\"id\":81},\"roleCodes\":\(banFlow ? "[\"CLUB_OWNER\"]" : "[\"CLUB_MEMBER\"]"),\"permissions\":\(allowed ? (chapterFlow ? "[\"club:content:manage\",\"club:activity:read\"]" : (banFlow ? "[\"club:member:manage\"]" : "[\"club:member:list:read\",\"club:member:manage\"]")) : "[]"),\"canManageRoles\":false}"
             case "/api/club/members": payload = #"[{"memberId":704,"isOwner":false},{"memberId":705,"isOwner":false}]"#
             case "/api/club/governance/ban": payload = "null"
             case "/api/club/topic-setting/detail": payload = #"{"canManage":true,"coopOpen":false,"pinned":false,"memberOnly":true,"chapters":[{"chapterId":151,"name":"Chapter","recruiting":false,"merchantCount":0,"finishTime":""}]}"#

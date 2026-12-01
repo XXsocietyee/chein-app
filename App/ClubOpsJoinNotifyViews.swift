@@ -46,7 +46,7 @@ struct ClubOpsJoinRequestLoadIssue: View {
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(CYColor.warningText)
                             .accessibilityHidden(true)
                     }
                     retryButton
@@ -93,7 +93,6 @@ struct ClubOpsPageFailureSection: View {
     var reason: Text? = nil
     let retry: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
     var body: some View {
         Section {
             ContentUnavailableView {
@@ -113,9 +112,9 @@ struct ClubOpsPageFailureSection: View {
                     reason
                         .accessibilityIdentifier("club.gov.error")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if copy.prefersBack {
-                    Button { dismiss() } label: { Text(verbatim: locale.pick("返回", "Back")) }
+                    Button { dismiss() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOps.pageFailure.back")
                 } else {
@@ -129,7 +128,7 @@ struct ClubOpsPageFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.pageFailure.retry")
                 }
-            }
+            } }
         }
     }
 }

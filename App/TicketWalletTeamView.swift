@@ -66,8 +66,8 @@ struct TicketWalletTeamContext: Hashable {
         .onChange(of: context) { _, _ in entry.retire() }
         .navigationDestination(item: $entry.target) { target in
             if entry.matches(target, context: context, reader: reader) {
-                TicketWalletTeamView(target: target, reader: reader, coordinator: makeCoordinator()).id(target.id)
-            } else { ContentUnavailableView("ticketTeam.changed", systemImage: "lock") }
+                TicketWalletTeamView(target: target, reader: reader, coordinator: makeCoordinator(), openTeam: makeCoordinator).id(target.id)
+            } else { RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")) }
         }
     }
 }
@@ -93,6 +93,12 @@ struct TicketWalletTeamContext: Hashable {
     init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator) {
         context = target.context; owner = target.owner; self.reader = reader; self.coordinator = coordinator
         coordinator.synchronizeSession(); teamScope = coordinator.scope
+    }
+    /// mp-states r3: the session ended (sign-out or an expired token): MP `pages/team/detail` sends a guest to the global
+    /// 登录, so the page shows 登录后查看我的队伍 · 登录 instead of the "access changed, reopen this ticket" state.
+    var signedOut: Bool {
+        coordinator.synchronizeSession()
+        return !coordinator.authenticated
     }
     var ownerIsCurrent: Bool {
         coordinator.synchronizeSession()
@@ -164,31 +170,58 @@ struct TicketWalletTeamContext: Hashable {
     @State private var model: TicketWalletTeamModel
     @State private var visible = false
     @Environment(\.scenePhase) private var scenePhase
-    init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator) {
-        self.target = target; self.reader = reader
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
+    /// MP signup `goMyTeam` → `pages/team/detail`: a fresh team-page coordinator for the full detail (writes included).
+    /// This roster stays read-only; it reads my teams again when the player comes back.
+    private let openTeam: (() -> TeamCoordinator)?
+    init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator,
+         openTeam: (() -> TeamCoordinator)? = nil) {
+        self.target = target; self.reader = reader; self.openTeam = openTeam
         _model = State(initialValue: TicketWalletTeamModel(target: target, reader: reader, coordinator: coordinator))
     }
     var body: some View {
         let offeredPresentation = model.presentation
         List {
-            if !model.ownerIsCurrent { ContentUnavailableView("ticketTeam.changed", systemImage: "lock") }
+            if model.signedOut {
+                ContentUnavailableView {
+                    Label { Text("team.signIn").accessibilityIdentifier("ticketTeam.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("ticketTeam.signIn")
+                    }
+                } }.listRowBackground(Color.clear)
+            }
+            else if !model.ownerIsCurrent {
+                RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")).listRowBackground(Color.clear)
+            }
             else {
                 if let issue = model.issue {
-                    Section {
-                        Label {
-                            Text(LocalizedStringKey(issueKey(issue)))
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
-                        }
+                    // MP pages/team/detail cy-state-shell: title 队伍暂时不可用 · sub reason · 重新加载 (one system state).
+                    ContentUnavailableView {
+                        Label("ticketTeam.failedTitle", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(LocalizedStringKey(issueKey(issue)))
+                    } actions: { CYStateActions {
                         Button("ticketTeam.retry") { model.scheduleList(offeredPresentation) }
+                            .buttonStyle(.bordered)
                             .disabled(offeredPresentation == nil)
-                    }
+                            .accessibilityIdentifier("ticketTeam.retry")
+                    } }
+                    .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
                 }
-                if model.loading {
-                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("ticketTeam.loading"))
+                if model.loading && model.rows.isEmpty && model.detail == nil {
+                    CYSkeleton(variant: .row, label: "ticketTeam.loading")
+                        .accessibilityIdentifier("ticketTeam.loading")
+                        .listRowBackground(Color.clear)
+                } else if model.loading {
+                    ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if model.loaded && model.rows.isEmpty && model.issue == nil {
-                    ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint"))
+                    ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint")).listRowBackground(Color.clear)
                 }
                 if !model.rows.isEmpty {
                     Section("ticketTeam.choose") {
@@ -216,6 +249,12 @@ struct TicketWalletTeamContext: Hashable {
                         if let expiry = detail.team.expireTime, !expiry.isEmpty {
                             LabeledContent("team.invitationExpiry", value: expiry)
                         } else { Text("team.invitationExpiryUnknown") }
+                        if let openTeam {
+                            NavigationLink {
+                                TeamDetailView(lookup: .id(detail.team.id), coordinator: openTeam(), makeCoordinator: openTeam, requiresMembership: true)
+                            } label: { Label("ticketTeam.manage", systemImage: "person.3") }
+                                .accessibilityIdentifier("ticketTeam.manage")
+                        }
                     }
                     Section("team.members.title") {
                         if detail.members.isEmpty { ContentUnavailableView("team.members.empty", systemImage: "person.2") }

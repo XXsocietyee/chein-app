@@ -38,7 +38,7 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                                 if !message.attachments.isEmpty { supportTicketReadText("attachmentsUnavailable").cyText(.meta) }
                             }
                         }
-                        if flow.loaded && flow.messages.isEmpty { supportTicketReadText("messagesEmpty") }
+                        if flow.loaded && flow.messages.isEmpty { ContentUnavailableView { Label { supportTicketReadText("messagesEmpty") } icon: { Image(systemName: "bubble.left.and.bubble.right") } } }
                         if flow.hasMoreMessages { CYPillButton("messagesMore", style: .secondary, tableName: "SupportTicketRead") { run(rendered) { await $0.reloadDetail($1, next: true) } }.disabled(flow.busy) }
                         CYPillButton("reloadDetail", style: .secondary, tableName: "SupportTicketRead") { run(rendered) { await $0.reloadDetail($1) } }.disabled(flow.busy)
                     } header: { supportTicketReadText("messages") }
@@ -71,13 +71,23 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                             }.disabled(flow.busy || !flow.reader.allows(.detail))
                             .accessibilityIdentifier("support.read.row." + row.ticket_no)
                         }
-                        if flow.loaded && flow.tickets.isEmpty { supportTicketReadText("empty") }
+                        if flow.loaded && flow.tickets.isEmpty {
+                            ContentUnavailableView {
+                                Label { supportTicketReadText("empty") } icon: { Image(systemName: "tray") }
+                            } actions: {
+                                CYPillButton("reloadList", style: .secondary, tableName: "SupportTicketRead") { resumeNumber = nil; run(rendered) { await $0.loadHistory($1) } }.disabled(flow.busy || !flow.reader.allows(.history))
+                            }
+                        }
                         if flow.hasMoreTickets { CYPillButton("listMore", style: .secondary, tableName: "SupportTicketRead") { run(rendered) { await $0.loadHistory($1, next: true) } }.disabled(flow.busy) }
                     } header: { supportTicketReadText("list") }
                 }
-                if flow.busy { CYLoadingStateView(rows: 1) }
+                if flow.busy { CYLoadingStateView(rows: 1).listRowBackground(Color.clear) }
                 if let failure = flow.failure { supportTicketReadText("error.\(failure)").accessibilityIdentifier("support.read.error") }
-                CYPillButton("reloadList", style: .secondary, tableName: "SupportTicketRead") { resumeNumber = nil; run(rendered) { await $0.loadHistory($1) } }.disabled(flow.busy || !flow.reader.allows(.history))
+                if flow.ticket != nil || !(flow.loaded && flow.tickets.isEmpty) {
+                    CYPillButton("reloadList", style: .secondary, tableName: "SupportTicketRead") { resumeNumber = nil; run(rendered) { await $0.loadHistory($1) } }.disabled(flow.busy || !flow.reader.allows(.history))
+                }
+            } else if !session.isSignedIn {
+                CYSignInRequiredState(identifier: "support.read.signIn").listRowBackground(Color.clear)
             } else { supportTicketReadText("error.disabled") }
         }
         .cyGroupedSurface().privacySensitive().accessibilityIdentifier("support.read.screen")

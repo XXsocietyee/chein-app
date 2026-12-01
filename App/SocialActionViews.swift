@@ -33,16 +33,20 @@ public enum SocialEditorPurpose: String, Identifiable {
     private var commentTooLong: Bool { SocialCommentLength.isTooLong(text, purpose: purpose, generation: contentGeneration) }
     private var hasText: Bool { [.createPost, .editPost, .comment].contains(purpose) }
     private var state: SocialActionState { _ = revision; return coordinator.state(target: target, generation: contentGeneration) }
-    private var title: String { "social.editor.\(purpose.rawValue)" }
+    /// MP square/detail wxml:206 cy-sheet title 回复评论 when the target is a comment; 写评论 on the post.
+    private var title: String { purpose == .comment && target.commentID != nil ? "social.editor.reply" : "social.editor.\(purpose.rawValue)" }
     var body: some View {
         Form {
             Section {
                 if coordinator.availability == .syntheticOnly { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(.secondary) }
-                else if coordinator.availability(for: command(), target: target) == .disabled { Label("social.writesDisabled", systemImage: "lock").foregroundStyle(.orange) }
+                else if coordinator.availability(for: command(), target: target) == .disabled { Label("social.writesDisabled", systemImage: "lock").foregroundStyle(CYColor.warningText) }
                 if coordinator.identity.accountID == nil { SocialIssueView(error: SocialActionBlock.signIn) }
-                if let memberID = target.memberID { LabeledContent("social.targetMember", value: String(memberID)) }
-                if let postID = target.postID { LabeledContent("social.targetPost", value: String(postID)) }
-                if let commentID = target.commentID { LabeledContent("social.targetComment", value: String(commentID)) }
+                // MP comment / reply sheets show no record numbers; other actions keep their target rows.
+                if purpose != .comment {
+                    if let memberID = target.memberID { LabeledContent("social.targetMember", value: String(memberID)) }
+                    if let postID = target.postID { LabeledContent("social.targetPost", value: String(postID)) }
+                    if let commentID = target.commentID { LabeledContent("social.targetComment", value: String(commentID)) }
+                }
             }
             if hasText {
                 Section("social.text") {
@@ -50,12 +54,12 @@ public enum SocialEditorPurpose: String, Identifiable {
                         .accessibilityIdentifier("social.editor.text").focused($textFocused).disabled(state.locksForm)
                     if let limit = commentLengthLimit {
                         LabeledContent {
-                            Text(verbatim: "\(text.utf16.count) / \(limit)").monospacedDigit()
+                            Text(verbatim: "\(text.utf16.count) / \(limit)").monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(text.utf16.count)) \(Int(limit))"))
                         } label: { Text("count", tableName: "SocialCommentLength") }
                             .accessibilityIdentifier("social.editor.commentLength")
                         if commentTooLong {
                             Text("tooLong", tableName: "SocialCommentLength")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(CYColor.dangerText)
                                 .accessibilityIdentifier("social.editor.commentTooLong")
                         }
                     }
@@ -283,20 +287,20 @@ private struct SocialActionStateView: View {
         Group {
             switch state {
             case .idle, .reviewing: EmptyView()
-            case .preparing, .preflighting, .submitting: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("social.loading"))
+            case .preparing, .preflighting, .submitting: ProgressView { Text("social.loading") }.frame(maxWidth: .infinity)
             case .notSent: Label("social.notSent", systemImage: "paperplane").foregroundStyle(.secondary).accessibilityIdentifier("social.state.notSent")
             case .rejected:
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Label("social.rejected", systemImage: "xmark.circle").foregroundStyle(.red).accessibilityIdentifier("social.state.rejected")
+                    Label("social.rejected", systemImage: "xmark.circle").foregroundStyle(CYColor.dangerText).accessibilityIdentifier("social.state.rejected")
                     if let row = RequestReferenceRow(pathFragment: "/api/") { row }
                 }
             case .outcomeUnknown:
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Label("social.unknown", systemImage: "questionmark.circle").foregroundStyle(.orange).accessibilityIdentifier("social.state.unknown")
+                    Label("social.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText).accessibilityIdentifier("social.state.unknown")
                     if let row = RequestReferenceRow(pathFragment: "/api/") { row }
                 }
             case .acknowledged(let receipt):
-                Label(LocalizedStringKey(receipt.synthetic ? "social.simulated" : "social.acknowledged"), systemImage: "checkmark").foregroundStyle(.green).accessibilityIdentifier("social.state.acknowledged")
+                Label(LocalizedStringKey(receipt.synthetic ? "social.simulated" : "social.acknowledged"), systemImage: "checkmark").foregroundStyle(CYColor.successText).accessibilityIdentifier("social.state.acknowledged")
             }
         }.accessibilityElement(children: .combine)
     }

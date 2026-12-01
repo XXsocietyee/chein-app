@@ -16,6 +16,8 @@ struct ProfileReadScreen<Value, Content: View>: View {
     @Environment(\.profileReadShowsRefreshButton) private var showsRefreshButton
     /// Host-provided 登录 used when the screen was built without `onSignIn` (deep-link hosts).
     @Environment(\.profileReadSignIn) private var environmentSignIn
+    /// Gap #28: bumped by the host after a presented write (MP `orderchanged`).
+    @Environment(\.profileReadReloadToken) private var reloadToken
     @State private var value: Value?
     @State private var refreshToast: LocalizedStringKey?
     @State private var isLoading = true
@@ -49,7 +51,8 @@ struct ProfileReadScreen<Value, Content: View>: View {
         }
         .refreshable { await loadOwner.run { await reload(keepingValue: true) } }
         .toolbar {
-            if showsRefreshButton {
+            // mp-states: a full-page failure already carries 重试 (or 登录); the ↻ shows only over loaded content.
+            if showsRefreshButton && value != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("profile.refresh", systemImage: "arrow.clockwise") { loadOwner.start { await reload(keepingValue: true) } }
                         .disabled(isLoading || !reader.isConfigured || reader.identity == nil)
@@ -58,6 +61,7 @@ struct ProfileReadScreen<Value, Content: View>: View {
             }
         }
         .task(id: reader.identity) { loadOwner.activate(); await loadOwner.run { await reload() } }
+        .onChange(of: reloadToken) { _, _ in loadOwner.start { await reload(keepingValue: true) } }
         .onDisappear {
             // Keep the immutable list snapshot while its NavigationLink destination is
             // pushed. Removing that link here can unexpectedly pop native navigation.
@@ -67,8 +71,10 @@ struct ProfileReadScreen<Value, Content: View>: View {
         .cyToast(message: $refreshToast, tone: .warning)
     }
     private func loadingView(label: LocalizedStringKey) -> some View {
-        ProgressView(label)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // k60-states r3 (P42): the shared profile read host loads with the page skeleton, not a spinner.
+        CYSkeleton(variant: .row, label: label)
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .accessibilityIdentifier(accessibilityPrefix + ".loading")
     }
     @ViewBuilder private var readBody: some View {
@@ -77,7 +83,9 @@ struct ProfileReadScreen<Value, Content: View>: View {
                 ContentUnavailableView {
                     Label(LocalizedStringKey(issueCopy?.signInTitleKey ?? "profile.signInRequired"), systemImage: "person.crop.circle.badge.exclamationmark")
                 } description: {
-                    Text(LocalizedStringKey(issueCopy?.signInDetailKey ?? "auth.expired"))
+                    // G8 wallet-orders: an empty detail key (MP 我的订单) draws no description line.
+                    let detail = issueCopy?.signInDetailKey ?? "auth.expired"
+                    if !detail.isEmpty { Text(LocalizedStringKey(detail)) }
                 } actions: {
                     if let signIn {
                         Button("auth.signIn", action: signIn)
@@ -189,9 +197,11 @@ private struct ProfileLoadIssue {
 struct ProfileOptionalRow: View {
     let key: LocalizedStringKey
     let value: String?
+    /// a11y-dt r3: long reference numbers (transaction IDs) are spoken digit by digit, not as one huge number.
+    var spellsOut: Bool = false
     var body: some View {
         if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            LabeledContent(key) { Text(verbatim: value).textSelection(.enabled) }
+            LabeledContent(key) { Text(verbatim: value).speechSpellsOutCharacters(spellsOut).textSelection(.enabled) }
         }
     }
 }

@@ -89,6 +89,42 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
     let governanceAccess = ClubGovernanceFixtureAccess()
     @Published private(set) var clubIdentity: ClubReadIdentity
     private let scenario: ClubFixtureScenario
+    /// mp-club r3 (19:50 sweep): design fixtures show club data in the UI language; UI tests keep the English pins.
+    var designCopy = false
+    /// App Store screenshots (`--appstore-screenshot`) show believable clubs; UI tests keep the pinned fixture names.
+    private static let showcase = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) != nil
+    private func showcaseName(_ id: Int) -> String? {
+        guard Self.showcase else { return nil }
+        switch id {
+        case 81: return dc("Bund Night Walkers", "外滩夜行社")
+        case 82: return dc("Old Lanes Photo Club", "老弄堂摄影社")
+        case 86: return dc("Riverside Run Crew", "滨江跑团")
+        case 87: return dc("Street Puzzle Society", "街头解谜社")
+        case 88: return dc("Weekend Tea Trail", "周末寻茶社")
+        default: return nil
+        }
+    }
+    /// Design review 11-29: App Store screenshots of Find clubs looked sparse with two rows; showcase adds three more.
+    private static let showcaseExtraIDs: [Int] = showcase ? [86, 87, 88] : []
+    private static let showcaseMembers: [Int: Int] = [81: 128, 82: 46, 86: 312, 87: 57, 88: 23]
+    private func showcaseStyle(_ id: Int) -> String? {
+        guard Self.showcase else { return nil }
+        switch id {
+        case 82: return dc("Photo walks", "摄影漫步")
+        case 86: return dc("Running", "跑步")
+        case 87: return dc("City games", "城市解谜")
+        case 88: return dc("Tea & food", "茶饮美食")
+        default: return nil
+        }
+    }
+    /// Bundled MP art per fixture club (`ClubRowThumbnail` reads it by id), so offline rows never all show the app mark.
+    static let rowArt: [Int: Image] = [
+        81: MPAsset.BannerCover.feNight, 82: MPAsset.BannerCover.clubCityCamera,
+        86: MPAsset.BannerCover.clubTeamRace, 87: MPAsset.BannerCover.clubStreetPuzzle, 88: MPAsset.BannerCover.clubGather
+    ]
+    private func dc(_ en: String, _ zh: String) -> String {
+        designCopy && Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
+    }
     var isLocalityFixture: Bool {
         [.merchantLocality, .merchantLocalityRetry, .merchantLocalityUnknown, .merchantLocalityEmpty, .merchantLocalityDelayed].contains(scenario)
     }
@@ -207,14 +243,16 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
     func clubDirectory(name: String?) async throws -> [ClubRecord] {
         try authorize()
         if scenario == .empty { return [] }
-        let rows: [ClubRecord] = try decode([clubJSON(id: 81), clubJSON(id: 82)])
+        var objects: [[String: Any]] = [clubJSON(id: 81), clubJSON(id: 82)]
+        for id in Self.showcaseExtraIDs { objects.append(clubJSON(id: id)) }
+        let rows: [ClubRecord] = try decode(objects)
         guard let name, !name.isEmpty else { return rows }
         return rows.filter { $0.name.localizedCaseInsensitiveContains(name) }
     }
     func clubDetail(id: Int) async throws -> ClubRecord {
         try authorize()
         if isLocalityFixture, [81, 82, 83, 84, 85].contains(id) { return try decode(localityClub(id: id)) }
-        guard [81, 82].contains(id) else { throw ClubReadFailure.rejected(code: 404, message: "Fixture club is unavailable") }
+        guard ([81, 82] + Self.showcaseExtraIDs).contains(id) else { throw ClubReadFailure.rejected(code: 404, message: "Fixture club is unavailable") }
         return try decode(clubJSON(id: id))
     }
     func clubMembers(id: Int) async throws -> ClubMemberDirectory {
@@ -224,9 +262,9 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
         if scenario == .missingMembers { members = [] }
         else {
             members = try decode([
-                ["memberId": 701, "nickname": "Fixture creator", "role": 1, "isOwner": true,
+                ["memberId": 701, "nickname": dc("Fixture creator", "示例主理人"), "role": 1, "isOwner": true,
                  "levelId": 7, "joinTime": "2026-01-01 09:00:00"],
-                ["memberId": 703, "nickname": "Fixture administrator", "role": 1, "isOwner": false,
+                ["memberId": 703, "nickname": dc("Fixture administrator", "示例管理员"), "role": 1, "isOwner": false,
                  "levelId": 4, "joinTime": "2026-02-03 10:15:00"],
                 ["memberId": 704, "nickname": "", "role": 0, "isOwner": false,
                  "levelId": 0, "joinTime": "  "]
@@ -249,10 +287,12 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
         let owned = id == 81 && !alternateAccount && [.owner, .retry, .missingMembers, .customerOwner, .customerDenied, .customerInvalidHistory].contains(scenario)
         let joined = id == 81 && !alternateAccount && (owned || [.member, .customerAdministrator].contains(scenario))
         return [
-            "id": id, "name": alternateAccount ? "Second account fixture club \(id)" : "Fixture club \(id)",
-            "description": "Offline sample club description.", "style": "An in-memory read-only example",
-            "city": "Fixture city", "leaderName": "Fixture creator", "clubType": "Fixture type",
-            "memberCount": 3, "isOwner": owned, "isJoined": joined,
+            "id": id, "name": alternateAccount ? "Second account fixture club \(id)" : showcaseName(id) ?? dc("Fixture club \(id)", "示例俱乐部 \(id)"),
+            "description": dc("Offline sample club description.", "离线示例俱乐部简介。"), "style": showcaseStyle(id) ?? dc("City walks", "城市漫步"),
+            "city": Self.showcase ? dc("Shanghai", "上海") : dc("Fixture city", "示例城市"),
+            "leaderName": dc("Fixture creator", "示例主理人"),
+            "clubType": Self.showcase ? dc("Walking club", "徒步俱乐部") : dc("Fixture type", "示例类型"),
+            "memberCount": Self.showcase ? Self.showcaseMembers[id] ?? 3 : 3, "isOwner": owned, "isJoined": joined,
             "viewerIsAdmin": id == 81 && [.administrator, .customerAdministrator].contains(scenario) && !alternateAccount,
             "activityPrefs": "walking,photography", "myJoinStatus": joined ? 1 : 2,
             "joinPolicy": 1, "joinPolicySupported": true, "level": 2

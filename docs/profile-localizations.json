@@ -17,7 +17,7 @@
   {
     "key": "profile.loading",
     "en": "Loading…",
-    "zh-Hans": "正在加载…"
+    "zh-Hans": "加载中…"
   },
   {
     "key": "profile.loadFailed",
@@ -281,7 +281,7 @@
   },
   {
     "key": "profile.participants.phone",
-    "en": "Mobile number",
+    "en": "Phone number",
     "zh-Hans": "手机号"
   },
   {

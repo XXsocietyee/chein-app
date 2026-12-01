@@ -5,16 +5,20 @@ import UIKit
 /// Run-scoped position session for city orientation (P-050): distance to the next control point and the
 /// walked distance metric. It is owned by the play screen (`PlayExperienceView`, a `@StateObject` above the
 /// run view), so pushing a page over the run no longer stops it; only the end of the run, the play screen
-/// leaving for good, or a lost authorization stops it.
+/// leaving for good, a lost authorization, a revoke on the privacy page or an account change stops it.
+///
+/// OWN-D-07.a: it no longer runs a location manager of its own. It takes an `orient:` hold in the app's single
+/// session-location owner table (`SessionBackgroundLocationTracker`, port of `mp:utils/location/bg-tracker.js`)
+/// and reads that tracker's fixes, so the privacy page lists it and can stop it (OWN-D-07.e), and an account
+/// change releases it (OWN-D-07.d).
 ///
 /// - Foreground: it reads while the run screen exists, as before (never asks for permission).
-/// - Background: only while a run is active (`setRunActive(true)`, set by the owner from the run clock),
-///   with `allowsBackgroundLocationUpdates`, `pausesLocationUpdatesAutomatically = false` and the system
-///   location indicator. The app declares the `location` background mode (`Config/Info.plist`).
+/// - Background: only while a run is active (`setRunActive(true)`, set by the owner from the run clock); the
+///   hold is then background-capable and the tracker shows the system location indicator.
 ///
 /// It only reads; arrival is still `PlayArrivalService` and the server, and the 50 m highlight never punches by
 /// itself (`PlayArrivalPolicy.stationHighlightMeters`). Nothing is uploaded or shared.
-@MainActor final class CityOrientationLocationObserver: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
+@MainActor final class CityOrientationLocationObserver: NSObject, ObservableObject {
     struct Fix: Equatable {
         /// GCJ-02, the datum the run's control points use.
         let latitude: Double
@@ -25,14 +29,25 @@ import UIKit
 
     @Published private(set) var fix: Fix?
     @Published private(set) var walkedMeters: Double = 0
+    /// MP `fmTrail` (`trail-polyline`, pages/play/index.wxml:194, 237): the player's own walked path on the run map,
+    /// built from the same accepted steps as `walkedMeters`. In memory only; never stored or uploaded.
+    @Published private(set) var walkedPath: [Fix] = []
+    static let walkedPathLimit = 2000
     @Published private(set) var access: Access = .notDetermined
     /// True while a city orientation run is active: the only time tracking may continue in the background.
     private(set) var runActive = false
-    private var manager: CLLocationManager?
+    private let tracker: SessionBackgroundLocationTracker
+    /// This observer's owner key in the hold table; one per run screen.
+    let holdKey = "orient:" + UUID().uuidString
+    private var listenerID: UUID?
+    private var stopObservingRevocation: (() -> Void)?
+    /// The player stopped this purpose on the privacy page: this run screen does not take location again by itself.
+    private(set) var revoked = false
     private var lastWalked: Fix?
     private var lifecycleObservers: [NSObjectProtocol] = []
 
-    override init() {
+    init(tracker: SessionBackgroundLocationTracker = .shared) {
+        self.tracker = tracker
         super.init()
         let center = NotificationCenter.default
         lifecycleObservers = [
@@ -47,11 +62,12 @@ import UIKit
 
     deinit {
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
-        if let manager {
-            manager.stopUpdatingLocation()
-            manager.allowsBackgroundLocationUpdates = false
-            manager.showsBackgroundLocationIndicator = false
-            manager.delegate = nil
+        // The screen went away without `stop()`: the hold must not outlive it.
+        let tracker = self.tracker, key = holdKey, listener = listenerID, cancel = stopObservingRevocation
+        Task { @MainActor in
+            cancel?()
+            if let listener { tracker.removeFixListener(listener) }
+            tracker.ledger.release(key)
         }
     }
 
@@ -70,74 +86,59 @@ import UIKit
     }
 
     private var mayRunInBackground: Bool { runActive && Self.declaresBackgroundLocationMode }
+    /// True while this run screen holds location in the shared table.
+    var isHeld: Bool { tracker.ledger.hasOwner(holdKey) }
 
     /// Starts reading. No-op unless already authorized and in the foreground. Never requests authorization.
     func start() {
         access = Self.currentAccess
-        guard manager == nil, access == .granted, UIApplication.shared.applicationState == .active else { return }
-        let manager = CLLocationManager()
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
-        manager.distanceFilter = 5
-        manager.activityType = .fitness
-        // A walk with pauses at control points must not be cut by the system's automatic pause.
-        manager.pausesLocationUpdatesAutomatically = false
-        self.manager = manager
-        applyBackgroundFlags()
-        manager.startUpdatingLocation()
+        guard !revoked, !isHeld, access == .granted, UIApplication.shared.applicationState == .active else { return }
+        detach()
+        listenerID = tracker.addFixListener { [weak self] locations in self?.receive(locations) }
+        stopObservingRevocation = tracker.ledger.observeRevocation(holdKey) { [weak self] in
+            self?.revoked = true
+            self?.detach()
+        }
+        let acquired = tracker.ledger.acquire(holdKey, foregroundOnly: !mayRunInBackground, onFailure: { [weak self] _ in
+            self?.access = .denied
+            self?.detach()
+        })
+        if !acquired { detach() }
     }
 
     /// Ends the session: the run ended or the play screen left.
     func stop() {
-        guard let manager else { return }
-        manager.stopUpdatingLocation()
-        manager.allowsBackgroundLocationUpdates = false
-        manager.showsBackgroundLocationIndicator = false
-        manager.delegate = nil
-        self.manager = nil
+        detach()
+        tracker.ledger.release(holdKey)
     }
 
     /// Set by the owner from the run clock. Turning it off in the background ends background reading at once.
     func setRunActive(_ active: Bool) {
         guard runActive != active else { return }
         runActive = active
-        applyBackgroundFlags()
+        tracker.ledger.setForegroundOnly(holdKey, !mayRunInBackground)
         if !active, UIApplication.shared.applicationState == .background { stop() }
     }
 
-    private func applyBackgroundFlags() {
-        guard let manager else { return }
-        let background = mayRunInBackground
-        manager.allowsBackgroundLocationUpdates = background
-        manager.showsBackgroundLocationIndicator = background
+    private func detach() {
+        if let listenerID { tracker.removeFixListener(listenerID) }
+        listenerID = nil
+        stopObservingRevocation?(); stopObservingRevocation = nil
     }
 
     private func applicationBecameActive() {
         // Resume foreground reading only for a screen that had started a session before.
-        if manager == nil, runActive { start() }
+        if !isHeld, runActive { start() }
     }
 
     private func applicationEnteredBackground() {
         if !mayRunInBackground { stop() }
     }
 
-    /// Distance in metres from the last fix to a GCJ-02 point; nil without a fix or coordinate.
-    func distance(toLatitude latitude: Double?, longitude: Double?) -> Double? {
-        guard let fix, let latitude, let longitude else { return nil }
-        return PlayArrivalPolicy.distanceMeters(latitude: fix.latitude, longitude: fix.longitude,
-                                                toLatitude: latitude, toLongitude: longitude)
-    }
-
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard self.manager === manager else { return }
-        switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways: access = .granted
-        default: access = .denied; stop()
-        }
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard self.manager === manager else { return }
+    /// Fixes from the shared tracker. A fix that arrives after this screen's hold ended (revoke, account change)
+    /// is not used.
+    func receive(_ locations: [CLLocation]) {
+        guard isHeld else { detach(); return }
         guard UIApplication.shared.applicationState != .background || mayRunInBackground else { stop(); return }
         for location in locations where location.horizontalAccuracy >= 0 {
             guard let raw = RoamCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
@@ -154,11 +155,15 @@ import UIKit
                 walkedMeters += step
             }
             lastWalked = next
+            walkedPath.append(next)
+            if walkedPath.count > Self.walkedPathLimit { walkedPath.removeFirst(walkedPath.count - Self.walkedPathLimit) }
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        guard self.manager === manager else { return }
-        if (error as? CLError)?.code == .denied { access = .denied; stop() }
+    /// Distance in metres from the last fix to a GCJ-02 point; nil without a fix or coordinate.
+    func distance(toLatitude latitude: Double?, longitude: Double?) -> Double? {
+        guard let fix, let latitude, let longitude else { return nil }
+        return PlayArrivalPolicy.distanceMeters(latitude: fix.latitude, longitude: fix.longitude,
+                                                toLatitude: latitude, toLongitude: longitude)
     }
 }

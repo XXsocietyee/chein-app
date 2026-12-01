@@ -118,7 +118,8 @@ final class UGCSafetyContext {
         target: UGCSafetyReportTarget,
         reason: UGCReportReasonOption,
         details: String,
-        policyVersion: String
+        policyVersion: String,
+        requestID: String? = nil
     ) async throws -> String? {
         guard let service = serviceProvider(), let token = tokenProvider() else {
             throw UGCContentSafetyError.signedOut
@@ -128,7 +129,8 @@ final class UGCSafetyContext {
             reason: reason,
             details: details,
             policyVersion: policyVersion,
-            token: token
+            token: token,
+            requestID: requestID
         )
     }
 
@@ -232,6 +234,7 @@ struct UGCBlockedNoticeBanner: View {
     let clubID: Int?
 
     @State private var busy = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         messageKey: LocalizedStringKey = "ugc.safety.blockedBanner.hidden",
@@ -245,14 +248,22 @@ struct UGCBlockedNoticeBanner: View {
         self.clubID = clubID
     }
 
+    // a11y-dt r3: at accessibility sizes the Unblock button goes under the notice instead of squeezing it.
+    private var bannerLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                                     : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
+
     var body: some View {
-        HStack(spacing: CYSpacing.sm) {
-            Image(systemName: "hand.raised.slash")
-                .accessibilityHidden(true).foregroundStyle(CYColor.warningText)
-            Text(messageKey, tableName: "UGCSafety")
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        bannerLayout {
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                Image(systemName: "hand.raised.slash")
+                    .accessibilityHidden(true).foregroundStyle(CYColor.warningText)
+                Text(messageKey, tableName: "UGCSafety")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if memberID != nil || authorName != nil {
                 Button {
                     Task {
@@ -263,6 +274,8 @@ struct UGCBlockedNoticeBanner: View {
                 } label: {
                     Text("ugc.safety.action.unblock", tableName: "UGCSafety")
                         .cyText(.caption)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .disabled(busy)
                 .accessibilityLabel(Text("ugc.safety.action.unblock", tableName: "UGCSafety"))
@@ -293,9 +306,12 @@ struct UGCReportSheet: View {
     @State private var details = ""
     @State private var alsoBlockAuthor = false
     @State private var submitting = false
+    /// MP report-sheet keeps one `requestId` until a definite result, so a retry after a lost response is not a second report.
+    @State private var reportRequestID = UUID().uuidString.lowercased()
     @State private var errorKey: LocalizedStringKey?
     @State private var serverErrorMessage: String?
     @State private var completedMessage: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -331,6 +347,7 @@ struct UGCReportSheet: View {
                         HStack(spacing: CYSpacing.sm) {
                             Image(systemName: "headphones")
                                 .foregroundStyle(CYColor.brand)
+                                .accessibilityHidden(true)
                             Text("ugc.safety.action.contactSupport", tableName: "UGCSafety")
                                 .cyText(.label)
                                 .foregroundStyle(CYColor.textPrimary)
@@ -338,9 +355,10 @@ struct UGCReportSheet: View {
                             Image(systemName: "chevron.right")
                                 .cyText(.caption)
                                 .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(CYSpacing.md)
-                        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("ugc.safety.action.contactSupport", tableName: "UGCSafety"))
@@ -389,6 +407,7 @@ struct UGCReportSheet: View {
             Text("ugc.safety.reasonHeader", tableName: "UGCSafety")
                 .cyText(.sectionTitle)
                 .foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
 
             if loading && capabilities == nil {
                 CYSkeleton()
@@ -432,6 +451,8 @@ struct UGCReportSheet: View {
                     axis: .vertical
                 )
                 .lineLimit(3...6)
+                // a11y-dt r3: the field had an empty label, so VoiceOver read only the placeholder.
+                .accessibilityLabel(Text("ugc.safety.detailsHeader", tableName: "UGCSafety"))
                 .padding(CYSpacing.md)
                 .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .overlay(
@@ -490,29 +511,35 @@ struct UGCReportSheet: View {
         Button {
             selectedReason = reason
         } label: {
-            HStack(spacing: CYSpacing.sm) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? CYColor.brand : CYColor.textTertiary)
-                Text(verbatim: reason.label)
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // a11y-dt r3: at accessibility sizes the Urgent chip goes under the reason instead of squeezing it.
+            let rowLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                                                         : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+            rowLayout {
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isSelected ? CYColor.brand : CYColor.textTertiary)
+                    Text(verbatim: reason.label)
+                        .cyText(.body)
+                        .foregroundStyle(CYColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if reason.isEmergency {
                     CYStatusChip("ugc.safety.status.urgent", tone: .danger, systemImage: "bolt.fill")
                 }
             }
             .padding(CYSpacing.md)
+            // native-r3-b: system secondary background; selection is the checkmark + a tint wash, no custom stroke.
             .background(
-                isSelected ? CYColor.brandSoft : CYColor.bgSurface,
+                isSelected ? AnyShapeStyle(CYColor.brand.opacity(0.12)) : AnyShapeStyle(.background.secondary),
                 in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
-                    .stroke(isSelected ? CYColor.brand : CYColor.borderSubtle, lineWidth: 1)
-            )
+            .contentShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: reason.label))
+        // a11y-dt r3: the label override dropped the Urgent chip; it is spoken as the value.
+        .accessibilityValue(reason.isEmergency ? Text("ugc.safety.status.urgent", tableName: "UGCSafety") : Text(verbatim: ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("ugc.safety.reason.\(reason.code)")
     }
 
@@ -529,10 +556,20 @@ struct UGCReportSheet: View {
         }
     }
 
+    /// a11y-dt r3: errors and the submitted state replace content without a focus change; VoiceOver hears them once.
+    private func announce(_ key: String) {
+        AccessibilityNotification.Announcement(String(localized: String.LocalizationValue(key), table: "UGCSafety")).post()
+    }
+
+    private func fail(_ key: String) {
+        errorKey = LocalizedStringKey(key)
+        announce(key)
+    }
+
     private func submit() async {
         guard let selectedReason, !submitting else { return }
         guard let safety else {
-            errorKey = "ugc.safety.error.signedOut"
+            fail("ugc.safety.error.signedOut")
             return
         }
         submitting = true
@@ -546,8 +583,10 @@ struct UGCReportSheet: View {
                 target: presentation.target,
                 reason: selectedReason,
                 details: details,
-                policyVersion: policyVersion
+                policyVersion: policyVersion,
+                requestID: reportRequestID
             )
+            reportRequestID = UUID().uuidString.lowercased()
             if alsoBlockAuthor {
                 try? await safety.blockUser(
                     memberID: presentation.authorMemberID,
@@ -557,17 +596,20 @@ struct UGCReportSheet: View {
                 onBlocked?()
             }
             completedMessage = msg ?? ""
+            announce("ugc.safety.submitted.title")
             onSubmitted?()
         } catch UGCContentSafetyError.signedOut {
-            errorKey = "ugc.safety.error.signedOut"
+            fail("ugc.safety.error.signedOut")
         } catch UGCContentSafetyError.serverRejected(let msg) {
+            reportRequestID = UUID().uuidString.lowercased() // a definite refusal: a new attempt is a new request
             if let msg, !msg.isEmpty {
                 serverErrorMessage = msg
+                AccessibilityNotification.Announcement(msg).post()
             } else {
-                errorKey = "ugc.safety.error.submitFailed"
+                fail("ugc.safety.error.submitFailed")
             }
         } catch {
-            errorKey = "ugc.safety.error.submitFailed"
+            fail("ugc.safety.error.submitFailed")
         }
     }
 }
@@ -579,6 +621,11 @@ struct UGCSafetyMenuButton: View {
 
     let presentation: UGCReportPresentationTarget
     var compactLabel: Bool = false
+    /// ADA 11-28: on detail pages the toolbar shows the standard "···" more glyph, not a top-level Report flag.
+    var moreGlyph: Bool = false
+    /// MP wave2 8a7e1589 (topic canReportTopic): nil keeps the Report item; a value shows it only when true
+    /// and the author is not the viewer.
+    var reportGate: Bool? = nil
     var onBlocked: (() -> Void)? = nil
 
     @State private var reportPresented: UGCReportPresentationTarget?
@@ -601,6 +648,7 @@ struct UGCSafetyMenuButton: View {
 
     var body: some View {
         Menu {
+            if reportGate.map({ $0 && (safety?.canActOnAuthor(memberID: presentation.authorMemberID) ?? true) }) ?? true {
             Button {
                 reportPresented = presentation
             } label: {
@@ -612,6 +660,7 @@ struct UGCSafetyMenuButton: View {
             }
             .accessibilityLabel(Text("ugc.safety.action.report", tableName: "UGCSafety"))
             .accessibilityIdentifier("ugc.safety.menu.report")
+            }
 
             if canBlockAuthor {
                 if currentlyBlocked {
@@ -655,11 +704,14 @@ struct UGCSafetyMenuButton: View {
             .accessibilityLabel(Text("ugc.safety.action.contactSupport", tableName: "UGCSafety"))
             .accessibilityIdentifier("ugc.safety.menu.contactSupport")
         } label: {
-            if compactLabel {
+            if moreGlyph {
+                Image(systemName: "ellipsis.circle")
+            } else if compactLabel {
                 Image(systemName: "shield")
                     .cyText(.meta)
                     .foregroundStyle(CYColor.textSecondary)
-                    .frame(minWidth: CYSpacing.xl, minHeight: CYSpacing.xl)
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             } else {
                 Label {
                     Text("ugc.safety.action.report", tableName: "UGCSafety")
@@ -791,6 +843,9 @@ struct UGCReviewSafetyFooter: View {
                 }
                 .cyText(.caption)
                 .foregroundStyle(CYColor.textSecondary)
+                // a11y-dt r3: caption text button was ~16 pt tall; 44 pt hit area inside the label.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("ugc.safety.action.report", tableName: "UGCSafety"))
@@ -807,6 +862,9 @@ struct UGCReviewSafetyFooter: View {
                     }
                     .cyText(.caption)
                     .foregroundStyle(CYColor.dangerText)
+                    // a11y-dt r3: caption text button was ~16 pt tall; 44 pt hit area inside the label.
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("ugc.safety.action.block", tableName: "UGCSafety"))
@@ -848,6 +906,7 @@ struct UGCProfileSafetyActionsSection: View {
     @State private var reportPresented: UGCReportPresentationTarget?
     @State private var confirmBlock = false
     @State private var statusMessageKey: LocalizedStringKey?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isSelf: Bool {
         guard let viewer = safety?.viewerMemberID, viewer > 0 else { return false }
@@ -880,7 +939,10 @@ struct UGCProfileSafetyActionsSection: View {
                     authorName: displayName
                 )
             }
-            HStack(spacing: CYSpacing.sm) {
+            // a11y-dt r3: Report / Block stack full width at accessibility sizes (same order) instead of truncating.
+            let actionLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm))
+                                                            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+            actionLayout {
                 CYPillButton(
                     "ugc.safety.action.reportUser",
                     style: .secondary,
@@ -944,23 +1006,29 @@ struct UGCProfileSafetyActionsSection: View {
         }
     }
 
+    /// a11y-dt r3: the result line appears without a focus change, so VoiceOver also hears it once.
+    private func setStatus(_ key: String) {
+        statusMessageKey = LocalizedStringKey(key)
+        AccessibilityNotification.Announcement(String(localized: String.LocalizationValue(key), table: "UGCSafety")).post()
+    }
+
     private func blockNow() async {
-        guard let safety else { statusMessageKey = "ugc.safety.error.signedOut"; return }
+        guard let safety else { setStatus("ugc.safety.error.signedOut"); return }
         do {
             try await safety.blockUser(memberID: memberID, authorName: displayName)
-            statusMessageKey = "ugc.safety.block.done"
+            setStatus("ugc.safety.block.done")
         } catch {
-            statusMessageKey = "ugc.safety.error.submitFailed"
+            setStatus("ugc.safety.error.submitFailed")
         }
     }
 
     private func unblockNow() async {
-        guard let safety else { statusMessageKey = "ugc.safety.error.signedOut"; return }
+        guard let safety else { setStatus("ugc.safety.error.signedOut"); return }
         do {
             try await safety.unblockUser(memberID: memberID, authorName: displayName)
-            statusMessageKey = "ugc.safety.unblock.done"
+            setStatus("ugc.safety.unblock.done")
         } catch {
-            statusMessageKey = "ugc.safety.error.submitFailed"
+            setStatus("ugc.safety.error.submitFailed")
         }
     }
 }

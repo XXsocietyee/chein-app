@@ -43,16 +43,16 @@ struct AccountDeregistrationImpactSection: View {
                         Text(item.effect).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 } icon: {
-                    Image(systemName: Self.symbol(item.key)).foregroundStyle(.orange)
+                    Image(systemName: Self.symbol(item.key)).foregroundStyle(CYColor.warningText)
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
             }
             if !impact.unknownCoverage.isEmpty {
-                (Text("c08.display.32", tableName: "AccountDeregistrationPresentation") + Text(verbatim: impact.unknownCoverage.map {
+                (Text("c08.display.32", tableName: "AccountDeregistrationPresentation") + Text(verbatim: LocaleDisplay.list(impact.unknownCoverage.map {
                     let title = unknownTitle($0)
                     return title == $0 ? title : String(localized: String.LocalizationValue(stringLiteral: title), table: "AccountDeregistrationPresentation", locale: displayLocale)
-                }.joined(separator: "、")))
+                }, locale: displayLocale)))
                 Text("c08.display.33", tableName: "AccountDeregistrationPresentation")
             }
             (Text("c08.display.34", tableName: "AccountDeregistrationPresentation") + Text(verbatim: impact.revision)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -69,7 +69,12 @@ struct AccountDeregistrationImpactConfirmation: View {
     @State private var confirmation = ""
     @State private var confirming = false
     @FocusState private var focused: Bool
-    private var matches: Bool { confirmation == "注销" }
+    @Environment(\.locale) private var locale
+    private var matches: Bool {
+        let typed = confirmation.trimmingCharacters(in: .whitespaces)
+        let word = appLocalized("compliance.confirmWord", locale: locale)
+        return typed == "注销" || typed.caseInsensitiveCompare(word) == .orderedSame
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("compliance.typeToConfirm").font(.subheadline).foregroundStyle(.secondary)
@@ -85,7 +90,7 @@ struct AccountDeregistrationImpactConfirmation: View {
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
             .disabled(!matches).accessibilityIdentifier("compliance.submit")
-            .sensoryFeedback(.warning, trigger: confirming) { _, new in new }
+            .sensoryFeedback(.warning, trigger: confirming, condition: CYHapticTransition.isOn)
         }
         .onDisappear { confirmation = "" }
         .cySheet(isPresented: $confirming) {

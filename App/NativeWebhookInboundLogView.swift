@@ -51,11 +51,12 @@ import SwiftUI
                     Label(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle")
                 } description: {
                     Text(nativeWebhookLocalized("d7.webhook.goBack"))
-                }
+                }.listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()
         .navigationTitle(nativeWebhookLocalized("d7.webhook.inbound.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .task { await read() }
         .onChange(of: filter) { _, _ in Task { await read() } }
         .refreshable { await read() }

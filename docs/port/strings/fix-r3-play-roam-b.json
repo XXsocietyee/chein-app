@@ -56,7 +56,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Not lit yet"
+          "value": "Locked"
         }
       },
       "zh-Hans": {
@@ -481,7 +481,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Leaderboard could not be loaded"
+          "value": "Leaderboard couldn't be loaded"
         }
       },
       "zh-Hans": {
@@ -566,7 +566,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This account cannot view growth records. Check its access and refresh."
+          "value": "This account can't view growth records. Check its access and refresh."
         }
       },
       "zh-Hans": {

@@ -8,7 +8,6 @@ struct WaveTodayFixture: View {
     enum Kind { case roam, ticket, club }
     let kind: Kind
     @State private var wave = CYPressWaveModel()
-    @State private var taps = 0
     @QuestifyReduceMotion private var reduceMotion
 
     private var choice: HomeTodayChoice {
@@ -22,17 +21,18 @@ struct WaveTodayFixture: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
             HomeTodayCard(choice: choice, onTicket: {}, onClubEvent: {}, onStartRoam: {}, waveModel: wave)
-            Text(verbatim: "Synthetic tap × \(taps)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
             Spacer(minLength: 0)
         }
         .padding(CYSpacing.pageHorizontal)
         .padding(.top, CYSpacing.jumbo)
+        // mp-home r3 (sweep 11-28 04:50): the club event shows a full card (bundled MP photo cover + meeting-point map).
+        // Continue 27: city-camera.jpg (a street photo), not the club-city-camera template icon the 05:38 sweep showed.
+        .environment(\.homeTodayFixtureCover, kind == .club ? MPAsset.BannerCover.cityCamera : nil)
         .cyDomainPageBackground()
         .themeDomain(.player)
         .task {
             try? await Task.sleep(for: .seconds(1))
             while !Task.isCancelled {
-                taps += 1
                 await wave.simulateTap(at: CGPoint(x: 280, y: 70), waveOn: cyLightAllowed(reduceMotion: reduceMotion), reduceMotion: reduceMotion)
                 try? await Task.sleep(for: .seconds(2.6))
             }

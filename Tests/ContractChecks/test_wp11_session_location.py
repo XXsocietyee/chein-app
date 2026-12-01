@@ -32,9 +32,9 @@ class WP11SessionLocationContracts(unittest.TestCase):
     def test_own_d07a_zh_and_en_purpose_strings_describe_session_background_and_no_sharing(self):
         catalog = self.read('Resources/InfoPlist.xcstrings')
         self.assertIn('keeps recording in the background', catalog)
-        self.assertIn('never shared with other players', catalog)
+        self.assertIn('only if you turn on nearby sharing during a roam', catalog)
         self.assertIn('锁屏后仍会记录轨迹', catalog)
-        self.assertIn('不会把你的位置分享给其他玩家', catalog)
+        self.assertIn('只有在漫游中你开启附近可见后', catalog)
 
     def test_own_d07bc_play_and_roam_hold_the_tracker(self):
         play = self.read('App/PlayExperienceView.swift')
@@ -44,6 +44,38 @@ class WP11SessionLocationContracts(unittest.TestCase):
         self.assertIn('acquire(Self.key, foregroundOnly: false', tracker)
         session = self.read('App/AppSession.swift')
         self.assertIn('location = SessionTrackedRoamLocationProvider(owner:', session)
+
+    def test_own_d07a_only_the_session_tracker_owns_background_location(self):
+        """G4-wp11: no second location manager may turn background updates on outside the hold table."""
+        for source in swift_sources('App', 'Core'):
+            text = source.read_text()
+            for match in re.finditer(r'allowsBackgroundLocationUpdates\s*=\s*([^\n;]+)', text):
+                if match.group(1).strip() != 'false':
+                    self.assertEqual(source.name, 'SessionBackgroundLocationTracker.swift', str(source))
+
+    def test_own_d07ade_city_orienteering_reads_through_the_hold_table(self):
+        observer = self.read('App/NativeR2/CityOrientation/CityOrientationLocationObserver.swift')
+        self.assertNotIn('CLLocationManager()\n', observer.split('static var currentAccess')[0])
+        self.assertNotIn('CLLocationManagerDelegate', observer)
+        self.assertNotIn('startUpdatingLocation', observer)
+        self.assertIn('"orient:" + UUID().uuidString', observer)
+        self.assertIn('tracker.ledger.acquire(holdKey, foregroundOnly: !mayRunInBackground', observer)
+        self.assertIn('tracker.ledger.setForegroundOnly(holdKey, !mayRunInBackground)', observer)
+        self.assertIn('tracker.ledger.release(holdKey)', observer)
+        self.assertIn('observeRevocation(holdKey)', observer)
+        ledger = self.read('Core/SessionLocationHoldLedger.swift')
+        self.assertIn('case orient', ledger)
+        catalog = self.read('Resources/Localizable.xcstrings')
+        self.assertIn('"privacy.location.holds.orient"', catalog)
+        self.assertIn('本机正在为城市定向或自由探索使用定位', catalog)
+
+    def test_own_d07d_account_change_releases_every_hold(self):
+        session = self.read('App/AppSession.swift')
+        # G5-integrator 12-01: the release sits in its own account-id clause so the older
+        # test_community_media_integration pin (`if account?.id != newValue?.id { platformConsumers.invalidate() }`) still holds.
+        # Same trigger (account id change), same willSet, right after the platform consumers are invalidated.
+        self.assertIn('if account?.id != newValue?.id { platformConsumers.invalidate() }; '
+                      'if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }', session)
 
     def test_own_d07e_privacy_pages_show_holds_with_stop(self):
         for page in ('App/PrivacyProtectionView.swift', 'App/SettingsPrivacyLocationView.swift'):
@@ -82,10 +114,13 @@ class WP11SessionLocationContracts(unittest.TestCase):
 
     def test_own_opt042b_countdown_does_not_tick_from_the_device_clock(self):
         screen = self.read('App/PlayKitScreen.swift')
-        self.assertIn('Text(verbatim: "—")', screen)
+        # mp-journey r3: the static dash became a "Timed challenge" line (MP play-stage timer bar); still no device-clock tick.
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', screen)
         self.assertNotIn('TimelineView(.periodic(from: .now, by: 1))', screen)
         advanced = self.read('App/PlayAdvancedView.swift')
-        self.assertIn('LabeledContent("playx.advanced.remaining") { Text(verbatim: "—") }', advanced)
+        # a11y-dt r3 run 63: the static "—" now also carries a spoken "Unknown" label; still no device-clock tick.
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', advanced)
+        self.assertNotIn('remainingSeconds(nowMilliseconds: Int64(Date()', advanced)
         self.assertNotIn('timeIntervalSince1970 * 1000', advanced)
         window = self.read('Core/NativeTimeWindowContract.swift')
         self.assertIn('nextOpenAt.timeIntervalSince1970 - serverNow.timeIntervalSince1970', window)

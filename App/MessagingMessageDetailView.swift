@@ -19,6 +19,7 @@ struct MessagingMessageDetailView: View {
     }
     @State private var selectedTopicID: Int?
     @State private var selectedReview: MessagingCardResult?
+    @State private var selectedPage: MessagingDetailPage?
     var body: some View {
         cyDomainBody.cyDomainScreen(.player)
     }
@@ -120,14 +121,14 @@ struct MessagingMessageDetailView: View {
                         }
                         .accessibilityElement(children: .combine)
                         LabeledContent {
-                            Text(verbatim: playerFactOrDash(message.createdAt))
+                            Text(verbatim: playerFactOrDash(message.createdAt)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(message.createdAt)))
                         } label: {
                             Label("messaging.message.created", systemImage: "clock")
                         }
                     } header: {
                         Text("messaging.message.details")
                     }
-                    if message.isPayloadVisible, expanded != nil, message.card != nil {
+                    if message.isPayloadVisible, expanded != nil, !IMCardAction.displayed(for: message).isEmpty {
                         Section {
                             IMCardActionsView(message: message) { destination in
                                 guard reader.identity == identity, currentSnapshot == message, message.isPayloadVisible else { return }
@@ -137,6 +138,9 @@ struct MessagingMessageDetailView: View {
                                 }
                                 switch destination {
                                 case .topic(let id): selectedTopicID = id
+                                case .activity(let id): selectedPage = MessagingDetailPage(path: "pages/activity/detail/index", id: id)
+                                case .squarePost(let id): selectedPage = MessagingDetailPage(path: "pages/square/detail/index", id: id)
+                                case .couponWallet: selectedPage = MessagingDetailPage(path: "subpackageMember/coupon-wallet/index", id: 0)
                                 case .review(let result): selectedReview = result
                                 case .unsupported: break
                                 }
@@ -188,6 +192,9 @@ struct MessagingMessageDetailView: View {
         .navigationDestination(item: $selectedTopicID) { id in
             if reader.identity == identity, currentSnapshot?.isPayloadVisible == true, let expanded { TopicDetailView(id: id, reader: expanded.topicReader) }
         }
+        .navigationDestination(item: $selectedPage) { page in
+            if reader.identity == identity, currentSnapshot?.isPayloadVisible == true, let view = expanded?.pageDestination?(page.path, page.id) { view }
+        }
         .cySheet(isPresented: Binding(get: { selectedReview != nil }, set: { if !$0 { selectedReview = nil } })) {
             if reader.identity == identity, currentSnapshot?.isPayloadVisible == true, let result = selectedReview {
                 NavigationStack {
@@ -208,15 +215,15 @@ struct MessagingMessageDetailView: View {
                 .presentationDragIndicator(.visible)
             }
         }
-        .onChange(of: currentSnapshot) { _, _ in selectedTopicID = nil; selectedReview = nil }
-        .onChange(of: reader.identity) { _, _ in selectedTopicID = nil; selectedReview = nil }
+        .onChange(of: currentSnapshot) { _, _ in selectedTopicID = nil; selectedReview = nil; selectedPage = nil }
+        .onChange(of: reader.identity) { _, _ in selectedTopicID = nil; selectedReview = nil; selectedPage = nil }
         .privacySensitive()
         .navigationTitle(Text("messaging.message.title")).navigationBarTitleDisplayMode(.inline)
     }
 
     private func messageFact(_ title: LocalizedStringKey, _ value: String?, symbol: String) -> some View {
         LabeledContent {
-            Text(verbatim: playerFactOrDash(value))
+            Text(verbatim: playerFactOrDash(value)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(value)))
         } label: {
             Label(title, systemImage: symbol)
         }
@@ -225,6 +232,8 @@ struct MessagingMessageDetailView: View {
 
 struct MessagingMessageContent: View {
     let message: MessagingMessage
+    /// Design pass P11: transcript rows hint that a card with answers opens them; the detail page shows the answers.
+    var inTranscript = false
     var body: some View {
         if !message.isPayloadVisible {
             Label(LocalizedStringKey(message.status == .recalled ? "messaging.message.recalled" : "messaging.message.withheld"), systemImage: "eye.slash")
@@ -249,7 +258,8 @@ struct MessagingMessageContent: View {
             Label("messaging.imagePlaceholder", systemImage: "photo").foregroundStyle(.secondary)
                 .accessibilityIdentifier("messaging.message.image")
         case 3:
-            if let card = message.card { MessagingCardContent(card: card, isTrustedSystem: message.senderID == 0) }
+            if let card = message.card { MessagingCardContent(card: card, isTrustedSystem: message.senderID == 0, showsRespondHint: inTranscript,
+                showsNavigateFoot: inTranscript && MessagingCardTap.opensMaps(message)) }
             else { Label("messaging.cardUnavailable", systemImage: "rectangle.slash").foregroundStyle(.secondary) }
         case 4:
             if message.pollReference != nil {
@@ -275,27 +285,81 @@ private struct MessagingCardContent: View {
     let card: MessagingCard
     /// Kept so the call site still records whether the sender is the trusted system account.
     let isTrustedSystem: Bool
+    /// Design pass P11: in the transcript a card that carries answers says so, since the row opens the answers.
+    var showsRespondHint = false
+    /// MP im/chat index.wxml:81 `rcard-foot` 导航过去: in the transcript a location card opens Maps in one tap
+    /// (`MessagingCardTap.mapItem`), and its foot says so.
+    var showsNavigateFoot = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var tileSide: CGFloat = 36
     var body: some View {
         let _ = isTrustedSystem
-        VStack(alignment: .leading, spacing: 8) {
-            switch card.kind {
-            case .location:
-                Label("messaging.card.location", systemImage: "mappin.and.ellipse").font(.headline)
-                if let title = card.title { Text(verbatim: title).font(.body).fixedSize(horizontal: false, vertical: true) }
-                if let address = card.address { Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-            case .route:
-                Label("messaging.card.route", systemImage: "point.topleft.down.to.point.bottomright.curvepath").font(.headline)
-                if let title = card.title { Text(verbatim: title).font(.body).fixedSize(horizontal: false, vertical: true) }
-            case .signup:
-                Label("messaging.card.signup", systemImage: "ticket").font(.headline)
-                if let title = card.title { Text(verbatim: title).font(.body).fixedSize(horizontal: false, vertical: true) }
-            case .generic:
-                if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
-                else { Text("messaging.card.notification").font(.headline).fixedSize(horizontal: false, vertical: true) }
-                if let subtitle = card.subtitle { Text(verbatim: subtitle).font(.body).fixedSize(horizontal: false, vertical: true) }
-                if let meta = card.meta { Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        // Design pass P5: every card kind keeps one icon tile and tint, in the bubble and on the detail page alike.
+        HStack(alignment: .top, spacing: 10) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .font(.headline)
+                    .foregroundStyle(tint)
+                    .frame(width: tileSide, height: tileSide)
+                    .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                switch card.kind {
+                case .location:
+                    Text("messaging.card.location").font(.footnote.weight(.semibold)).foregroundStyle(tint)
+                    if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    if let address = card.address { Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    if showsNavigateFoot {
+                        Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("messaging.card.navigate")
+                    }
+                case .route:
+                    Text("messaging.card.route").font(.footnote.weight(.semibold)).foregroundStyle(tint)
+                    if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                case .signup:
+                    Text("messaging.card.signup").font(.footnote.weight(.semibold)).foregroundStyle(tint)
+                    if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                case .generic:
+                    if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    else { Text("messaging.card.notification").font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    if let subtitle = card.subtitle { Text(verbatim: subtitle).font(.body).fixedSize(horizontal: false, vertical: true) }
+                    if let meta = card.meta { Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                }
+                if showsRespondHint, !card.buttonLabels.isEmpty {
+                    Label("comp.social.card.respond", systemImage: "hand.tap")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("messaging.card.respondHint")
+                }
             }
         }
         .accessibilityElement(children: .contain)
     }
+    private var symbol: String {
+        switch card.kind {
+        case .location: return "mappin.and.ellipse"
+        case .route: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .signup: return "ticket"
+        case .generic: return card.buttonLabels.isEmpty ? "bell" : "envelope.open"
+        }
+    }
+    private var tint: Color {
+        switch card.kind {
+        case .location: return .green
+        case .route: return .blue
+        case .signup: return .orange
+        case .generic: return .secondary
+        }
+    }
+}
+
+/// mp-nav r3: an MP page a system card opens (`system-card-target.js`), pushed from the message detail.
+struct MessagingDetailPage: Hashable {
+    let path: String
+    let id: Int
 }

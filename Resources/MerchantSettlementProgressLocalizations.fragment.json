@@ -170,7 +170,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Platform payment recorded"
+          "value": "Platform payment"
         }
       }
     }
@@ -266,7 +266,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Invoice issued"
+          "value": "Invoice"
         }
       }
     }
@@ -282,7 +282,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Invoice reversed"
+          "value": "Invoice"
         }
       }
     }

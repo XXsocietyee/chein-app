@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取队伍…"
+            "value": "正在加载队伍…"
           }
         }
       }
@@ -236,7 +236,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询范围"
+            "value": "搜索半径"
           }
         }
       }
@@ -950,7 +950,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load teams. Retry when ready."
+            "value": "Couldn't load teams. Try again."
           }
         },
         "zh-Hans": {
@@ -966,7 +966,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The action was not completed."
+            "value": "The action wasn't completed."
           }
         },
         "zh-Hans": {
@@ -1030,7 +1030,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are the leader"
+            "value": "You're the leader"
           }
         },
         "zh-Hans": {

@@ -81,7 +81,8 @@ public struct TopicPurchaseRevealCardModel: Equatable, Sendable {
 public final class PlayerContentRound4Service {
     public static let paths: Set<String> = [
         "api/coop/contact",
-        "api/merchant/crm/marketing-consents"
+        "api/merchant/crm/marketing-consents",
+        "api/topic/chapter/self-supply"
     ]
 
     public let baseURL: URL
@@ -132,6 +133,35 @@ public final class PlayerContentRound4Service {
         return await send(req)
     }
 
+    /// `R11-PC-B-3`: free-explore author 自己承接 = `POST /api/topic/chapter/self-supply {topicId, chapterId, perk}`
+    /// (MP utils/fe-author-sale.js:59-77 `selfSupplyBody`, :117-128). The caller validates the perk first.
+    public func selfSupply(topicID: Int, chapterID: Int, perk: TopicSelfSupplyPerk) async -> PlayerGapReply {
+        guard let req = try? makeRequest(
+            "api/topic/chapter/self-supply",
+            method: "POST",
+            json: [
+                "topicId": .integer(Int64(topicID)),
+                "chapterId": .integer(Int64(chapterID)),
+                "perk": .object([
+                    "name": .string(perk.name),
+                    "redeemRule": .string(perk.redeemRule),
+                    "validEnd": .string(perk.validEnd),
+                    "capacity": .integer(Int64(perk.capacity))
+                ])
+            ]
+        ) else { return .unauthorized }
+        return await send(req)
+    }
+
+    /// `R7-PC-B1-12` / `R11-PC-C-3`: `GET /api/merchant/crm/marketing-consents`, then MP `pickOffer`
+    /// (utils/marketing-consent-entry.js:52-72, 24-41). Any failure is nil (silent, fail-closed).
+    public func loadMarketingConsentOffer(ownerMemberID: Int?) async -> MarketingConsentOffer? {
+        guard let ownerMemberID, ownerMemberID > 0,
+              let req = try? makeRequest("api/merchant/crm/marketing-consents", method: "GET") else { return nil }
+        guard let rows = await send(req).data?.array else { return nil }
+        return MarketingConsentOffer.pick(rows, ownerMemberID: ownerMemberID)
+    }
+
     /// `R7-PC-B1-12`: `POST /api/merchant/crm/marketing-consents`
     public func submitMarketingConsent(
         merchantRowID: Int,
@@ -145,11 +175,68 @@ public final class PlayerContentRound4Service {
             json: [
                 "merchantRowId": .integer(Int64(merchantRowID)),
                 "merchantOwnerMemberId": .integer(Int64(merchantOwnerMemberID)),
-                "channel": .string("APP"),
+                // MP utils/marketing-consent-entry.js:83: the in-app channel is `IN_APP`.
+                "channel": .string("IN_APP"),
                 "optedIn": .bool(optedIn),
                 "requestId": .string(requestID)
             ]
         ) else { return .unauthorized }
         return await send(req)
     }
+}
+
+/// R7-PC-B1-12 / R11-PC-C-3: one opt-in offer (MP utils/marketing-consent-entry.js `pickOffer`, :24-41).
+public struct MarketingConsentOffer: Equatable, Sendable {
+    public let merchantRowID: Int
+    public let merchantOwnerMemberID: Int
+    public let merchantName: String
+
+    public init(merchantRowID: Int, merchantOwnerMemberID: Int, merchantName: String) {
+        self.merchantRowID = merchantRowID
+        self.merchantOwnerMemberID = merchantOwnerMemberID
+        self.merchantName = merchantName
+    }
+
+    /// Exactly one row for the owner; it must not be opted in already and must carry a positive `merchantRowId`.
+    public static func pick(_ rows: [PlayWireValue], ownerMemberID: Int) -> MarketingConsentOffer? {
+        guard ownerMemberID > 0 else { return nil }
+        let matches = rows.filter { $0["merchantOwnerMemberId"].tolerantInteger == ownerMemberID }
+        guard matches.count == 1, let row = matches.first else { return nil }
+        if case .bool(true) = row["inAppOptedIn"] { return nil }
+        guard let rowID = row["merchantRowId"].tolerantInteger, rowID > 0 else { return nil }
+        let name = row["merchantName"].text.flatMap { $0.isEmpty ? nil : $0 } ?? "商家"
+        return MarketingConsentOffer(merchantRowID: rowID, merchantOwnerMemberID: ownerMemberID, merchantName: name)
+    }
+
+    /// MP `newRequestId` (marketing-consent-entry.js:104-108): one id per opt-in intent, reused on retry.
+    public static func newRequestID() -> String {
+        "consent-opt-in-" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + "-" + String(Int.random(in: 0...0xFFFFFF), radix: 36)
+    }
+}
+
+/// R11-PC-B-3: MP `selfSupplyBody` perk (utils/fe-author-sale.js:59-77).
+public struct TopicSelfSupplyPerk: Equatable, Sendable {
+    public enum Problem: Equatable, Sendable { case name, capacity, validEnd }
+    public let name: String
+    public let redeemRule: String
+    public let validEnd: String
+    public let capacity: Int
+
+    /// Trims and validates like MP: a name, a positive whole capacity, and `yyyy-MM-dd`.
+    public static func validate(name: String, redeemRule: String, capacity: String, validEnd: String) -> Result<TopicSelfSupplyPerk, TopicSelfSupplyPerkError> {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return .failure(TopicSelfSupplyPerkError(problem: .name)) }
+        guard let count = Int(capacity.trimmingCharacters(in: .whitespacesAndNewlines)), count > 0 else {
+            return .failure(TopicSelfSupplyPerkError(problem: .capacity))
+        }
+        let end = validEnd.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard end.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else {
+            return .failure(TopicSelfSupplyPerkError(problem: .validEnd))
+        }
+        return .success(TopicSelfSupplyPerk(name: trimmedName, redeemRule: redeemRule.trimmingCharacters(in: .whitespacesAndNewlines),
+                                            validEnd: end, capacity: count))
+    }
+}
+public struct TopicSelfSupplyPerkError: Error, Equatable, Sendable {
+    public let problem: TopicSelfSupplyPerk.Problem
 }

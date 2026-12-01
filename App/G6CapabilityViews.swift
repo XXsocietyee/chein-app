@@ -58,13 +58,16 @@ struct G6PromotionCatalogLoader: ViewModifier {
 /// or the read failed. Amounts are server text; no price is computed here.
 struct G6PromotionCatalogSection: View {
     let activityID: Int
+    /// R11-PC-C-2: quote `completeRewardCoupon` name → 完局奖励 row (MP baoming.wxml:119, 135-138).
+    var rewardCouponName: String? = nil
     @Environment(\.g6Capabilities) private var g6
 
     var body: some View {
         let catalog = G6SectionStore.shared.catalogs[activityID] ?? .empty
-        if catalog.show, g6.live() != nil {
+        let showsCatalog = catalog.show && g6.live() != nil
+        if showsCatalog || rewardCouponName != nil {
             Section("g6.promo.title") {
-                ForEach(catalog.offers) { offer in
+                ForEach(showsCatalog ? catalog.offers : []) { offer in
                     LabeledContent {
                         if offer.available {
                             if let save = offer.saveYuan { Text("g6.promo.save \(save)").foregroundStyle(CYColor.textPrimary) }
@@ -73,7 +76,7 @@ struct G6PromotionCatalogSection: View {
                         }
                     } label: { Text(verbatim: offer.name) }
                 }
-                ForEach(catalog.promotions) { promotion in
+                ForEach(showsCatalog ? catalog.promotions : []) { promotion in
                     LabeledContent {
                         if promotion.eligible {
                             if let remain = promotion.remain { G6RemainText(remain: remain).foregroundStyle(CYColor.textPrimary) }
@@ -82,10 +85,14 @@ struct G6PromotionCatalogSection: View {
                         }
                     } label: { Text(verbatim: promotion.name) }
                 }
-                ForEach(catalog.tiers) { tier in
+                ForEach(showsCatalog ? catalog.tiers : []) { tier in
                     LabeledContent {
                         Text("g6.promo.tier.price \(tier.unitPrice)").monospacedDigit()
                     } label: { G6TierRangeText(range: tier.range) }
+                }
+                if let rewardCouponName {
+                    LabeledContent("registration.marketing.rewardCoupon") { Text(verbatim: rewardCouponName) }
+                        .accessibilityIdentifier("g6.promo.rewardCoupon")
                 }
             }
             .accessibilityIdentifier("g6.promo.catalog")
@@ -189,9 +196,9 @@ struct G6RevenueAllocationsEntry: View {
                 // A drawn zero-size view, so the read below still starts while the entry is hidden.
                 Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
             case .error:
-                HStack(spacing: CYSpacing.sm) {
-                    Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.textSecondary)
-                    Spacer(minLength: CYSpacing.sm)
+                CYSectionFailure {
+                    Text("g6.revenue.unavailable")
+                } actions: {
                     Button("action.retry") { Task { await model.load(g6) } }.disabled(model.loading)
                 }
                 .padding(.horizontal)
@@ -315,7 +322,7 @@ private struct G6Avatar: View {
     var body: some View {
         Group {
             if let url, let parsed = URL(string: url), parsed.scheme == "https" {
-                AsyncImage(url: parsed) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
+                CYAsyncImage(url: parsed) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
             } else {
                 placeholder
             }
@@ -326,7 +333,7 @@ private struct G6Avatar: View {
     }
 
     private var placeholder: some View {
-        Image(systemName: "person.crop.circle.fill").resizable().accessibilityHidden(true).scaledToFit().foregroundStyle(CYColor.textTertiary)
+        MPAsset.AvatarDefault.dProfile.resizable().scaledToFill().accessibilityHidden(true)
     }
 }
 
@@ -347,7 +354,8 @@ private struct G6Avatar: View {
         coordinator?.setAnalyticsSessionID(id)
     }
 
-    func attach(_ g6: G6Capabilities, walking: Bool, sessionID: Int = 0, analytics: AnalyticsEventClient? = nil) async {
+    func attach(_ g6: G6Capabilities, walking: Bool, sessionID: Int = 0, analytics: AnalyticsEventClient? = nil,
+                journal: AIGuideJournal? = nil) async {
         guard !attached else { return }
         attached = true
         analyticsClient = analytics
@@ -370,9 +378,14 @@ private struct G6Avatar: View {
             showBubble: { [weak self] line in
                 guard let self else { return false }
                 self.bubble = line
+                // fix/1128c: the guide keeps the reviewed line after the bubble fades.
+                if let line { journal?.record(.hint, text: line) }
                 return true
             },
-            showFinishLine: { [weak self] line in self?.finishLine = line },
+            showFinishLine: { [weak self] line in
+                self?.finishLine = line
+                journal?.record(.hint, text: line)
+            },
             analytics: { [weak self] name, session in
                 guard let self, let client = self.analyticsClient else { return }
                 MiniProgramAnalytics.track(client, name, bizType: "roam", bizID: MiniProgramAnalytics.bizID(session), pagePath: "/pages/roam/index")
@@ -408,6 +421,8 @@ struct G6RoamNPCPromptModifier: ViewModifier {
     let finished: Bool
     let uniqueTiles: Int?
     var sessionID: Int = 0
+    /// fix/1128c: the live screen's guide journal (nil keeps the prompt layer exactly as before).
+    var journal: AIGuideJournal? = nil
     @Environment(\.g6Capabilities) private var g6
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -431,7 +446,7 @@ struct G6RoamNPCPromptModifier: ViewModifier {
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.bubble)
-            .task { await model.attach(g6, walking: walking, sessionID: sessionID, analytics: analytics) }
+            .task { await model.attach(g6, walking: walking, sessionID: sessionID, analytics: analytics, journal: journal) }
             .onChange(of: sessionID) { _, id in model.setAnalyticsSessionID(id) }
             .onChange(of: walking) { _, now in if now { model.dispatch(.sessionStarted) } }
             .onChange(of: finished) { _, now in if now { model.dispatch(.sessionFinished) } }

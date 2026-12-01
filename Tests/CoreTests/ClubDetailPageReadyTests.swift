@@ -30,13 +30,11 @@ final class ClubDetailPageReadyTests: XCTestCase {
     }
 
     func testMissingHostCityAndLevelUsePendingCopy() {
-        let known = ClubDetailOverviewFactsGrid(leaderName: " 阿青 ", level: 4, city: " 杭州 ")
-        XCTAssertEqual(known.items.map(\.label), ["主理人", "等级", "所在城市"])
-        XCTAssertEqual(known.items.map(\.value), ["阿青", "L4", "杭州"])
-
-        let missing = ClubDetailOverviewFactsGrid(leaderName: " ", level: 0, city: nil)
-        XCTAssertEqual(missing.items.map(\.value), ["待补充", "待定", "待补充"])
-        XCTAssertEqual(ClubDetailOverviewFactsGrid(leaderName: nil, level: 6, city: "").items.map(\.value), ["待补充", "待定", "待补充"])
+        XCTAssertEqual(ClubDetailHeaderFact.known(" 阿青 "), "阿青")
+        XCTAssertNil(ClubDetailHeaderFact.known(" "))
+        XCTAssertNil(ClubDetailHeaderFact.known(nil))
+        XCTAssertNil(ClubDetailHeaderFact.known(dash))
+        XCTAssertEqual(ClubDetailHeaderFact.pendingKey, "club.detail.factPending")
         XCTAssertEqual(ClubDetailPageModel.countText(nil), dash)
         XCTAssertEqual(ClubDetailPageModel.levelText(0), dash)
     }
@@ -148,12 +146,13 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertFalse(member.showsRoleManagement)
         XCTAssertTrue(member.showsAppealEntry)
         XCTAssertTrue(member.showsChat)
-        // 2026-11-13: `/api/club/channels` is live on TEST r2 aa3dcc89d, so members see Channels (owner rule: nothing hidden).
-        XCTAssertTrue(member.showsChannels)
+        // G7-routes (docs/parity-g7/routes-confirmed-missing.txt:70): `/api/club/channels` has no backend controller
+        // and MP club/detail never calls it, so Channels stays hidden even for members.
+        XCTAssertFalse(member.showsChannels)
         XCTAssertTrue(member.showsLeaderboard)
         XCTAssertFalse(member.showsOwnerAI)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/channels"), .liveInProduction)
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/channels"))
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/channels"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/channels"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
 
         let owner = try ready(#"{"id":81,"isOwner":true,"isJoined":true}"#)
         XCTAssertTrue(owner.showsManageTab)
@@ -222,7 +221,7 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertEqual(readyClub.levelText, "L3")
         XCTAssertEqual(readyClub.joinPolicyKey, "club.detail.joinPolicy.review")
         XCTAssertTrue(readyClub.showsChat)
-        XCTAssertTrue(readyClub.showsChannels)
+        XCTAssertFalse(readyClub.showsChannels)  // G7-routes: /api/club/channels is .missing (docs/parity-g7/routes-confirmed-missing.txt:70)
 
         let unknown = try ready(ClubDetailPageFixtureData.unknownNumbers)
         XCTAssertEqual(unknown.memberCountText, dash)

@@ -525,6 +525,7 @@ import SwiftUI
             if let receipt = state.receipt ?? model.teamReturnReceipt {
                 Section("merchant.business.receipt") {
                     Text(reader.isOfflineExample ? "merchant.business.syntheticSaved" : "merchant.business.productionSaved")
+                    if receipt.tagsAdded { Text("merchant.customers.batchTagAdded").accessibilityIdentifier("merchant.customers.batchTagAdded") }
                     if let message = receipt.message { Text(message) }
                     if let invitation = state.operatorInvitation {
                         MerchantOperatorInvitationReceiptView(owner: model, presentationID: invitation.id)
@@ -1120,7 +1121,9 @@ import SwiftUI
                 if row.kind == .customer, access.allows("merchant:crm:segment"), let id = Int(row.id) {
                     Button { if selection.contains(id) { selection.remove(id) } else if selection.count < 100 { selection.insert(id) } } label: {
                         Image(systemName: selection.contains(id) ? "checkmark.circle.fill" : "circle").frame(minWidth: 44, minHeight: 44)
-                    }.buttonStyle(.borderless).accessibilityLabel(Text("merchant.business.selectCustomer"))
+                    }.buttonStyle(.borderless)
+                    // G6-a11y: names the customer, so each row's select control is distinguishable ("Select customer, Mia").
+                    .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("merchant.business.selectCustomer", locale: locale), row.title, locale: locale)))
                         .accessibilityValue(selection.contains(id) ? Text("merchant.business.selected") : Text("merchant.business.unselected"))
                 }
                 NavigationLink {
@@ -1176,7 +1179,8 @@ import SwiftUI
                     reviewPhotoOwner: model, settlementReader: reader, settlementSnapshot: {
                         guard state.isCurrent, !state.isBusy, state.failureKey == nil else { return nil }
                         return state.snapshot
-                    })
+                    },
+                    redemptionHeroShown: { if row.kind == .redemption, case .redemption = query { return true }; return false }())
                 rowActions(row, access: access)
             }.accessibilityElement(children: .contain)
                 .accessibilityIdentifier("merchant.business.row.\(row.kind.rawValue).\(row.id)")

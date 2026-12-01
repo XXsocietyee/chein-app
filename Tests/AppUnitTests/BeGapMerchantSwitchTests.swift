@@ -23,8 +23,9 @@ final class BeGapMerchantSwitchTests: XCTestCase {
 
     func testReleaseAndProductionHostStayClosed() {
         let production = ReviewedAreaSwitch.admits(debug: true, apiBaseURL: "https://www.chengyinhub.com/prod-api/")
-        XCTAssertTrue(production.moneyPayments)
-        XCTAssertTrue(production.payout)
+        // Owner 2026-12-01 (v1 without IAP): production keeps payment and payout closed.
+        XCTAssertFalse(production.moneyPayments)
+        XCTAssertFalse(production.payout)
         XCTAssertFalse(production.merchantWrites)
         XCTAssertFalse(production.passwordLogin)
         let release = ReviewedAreaSwitch.admits(debug: false, apiBaseURL: "http://127.0.0.1:8099/")
@@ -38,8 +39,8 @@ final class BeGapMerchantSwitchTests: XCTestCase {
     }
 
     func testOwnerGrantAdmitsMerchantReadsAndStillRefusesMoney() {
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/merchant/insight"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/merchant/authoring/drafts/9"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/merchant/insight"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/merchant/authoring/drafts/9"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/pay/create"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/asset/withdraw"))
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/pay/create"), .missing)

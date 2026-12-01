@@ -81,7 +81,7 @@ struct ExploreCompletionProvider {
                 ExploreCompletionView(target: target.request, reader: provider.reader, identity: provider.owner.readIdentity,
                                       isCurrent: { provider.matches(origin: origin) })
                     .id(target.id)
-            } else { CYEmptyState(systemImage: "lock", "exploreCompletion.changed") }
+            } else { ExploreCompletionChangedState() }
         }
     }
     private func retire() { selected = nil; presentationID = UUID() }
@@ -103,25 +103,26 @@ struct ExploreCompletionProvider {
         let renderedPresentation = model.presentationID
         List {
             if !isCurrent() || reader.identity != identity || !reader.isConfigured {
-                CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
-            } else if model.isLoading { CYSkeleton().accessibilityLabel(Text("exploreCompletion.loading")) }
+                ExploreCompletionChangedState()
+            } else if model.isLoading { CYSkeleton(label: "exploreCompletion.loading") }
             else if let error = model.error {
-                Section {
-                    if case ExploreCompletionFailure.rejected(_, let message) = error, let message, !message.isEmpty {
-                        Text(verbatim: message)
-                    } else if error as? APIError == .httpStatus(403) || error as? APIError == .businessCode(403) {
-                        Text("exploreCompletion.denied")
-                    } else { Text("exploreCompletion.failed") }
-                    Button("exploreCompletion.retry") {
+                // mp-states r3: one system failure state; a denied read has no retry (system back leaves).
+                if error as? APIError == .httpStatus(403) || error as? APIError == .businessCode(403) {
+                    CYEmptyState(systemImage: "lock", "exploreCompletion.denied", messageIdentifier: "exploreCompletion.denied", kind: .failure)
+                        .listRowBackground(Color.clear)
+                } else {
+                    CYEmptyState(systemImage: "exclamationmark.triangle", "exploreCompletion.failed", detailVerbatim: rejectedMessage(error),
+                                 messageIdentifier: "exploreCompletion.failed", actionTitle: "exploreCompletion.retry",
+                                 actionIdentifier: "exploreCompletion.retry", kind: .failure) {
                         guard let ticket = renderedPresentation else { return }
                         Task { await load(presentationID: ticket) }
                     }
-                        .accessibilityIdentifier("exploreCompletion.retry")
+                        .listRowBackground(Color.clear)
                 }
             } else if let value = model.value {
                 if value.hasTopic { facts(value) }
                 else { CYEmptyState(systemImage: "questionmark.folder", "exploreCompletion.noTopic") }
-            } else { CYSkeleton().accessibilityLabel(Text("exploreCompletion.loading")) }
+            } else { CYSkeleton(label: "exploreCompletion.loading") }
             Section { Text("exploreCompletion.readOnly").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
         }.cyGroupedSurface()
         .navigationTitle("exploreCompletion.title").navigationBarTitleDisplayMode(.inline)
@@ -139,6 +140,12 @@ struct ExploreCompletionProvider {
         .onDisappear { model.endPresentation() }
         .accessibilityIdentifier("exploreCompletion.view")
     }
+    /// The server sentence of a rejected read, shown under the failure title.
+    private func rejectedMessage(_ error: Error) -> String? {
+        guard case ExploreCompletionFailure.rejected(_, let message) = error, let message, !message.isEmpty else { return nil }
+        return message
+    }
+
     private func load(presentationID: UUID) async {
         guard !Task.isCancelled, model.matchesPresentation(presentationID) else { return }
         guard isCurrent(), reader.identity == identity else { model.invalidate(); return }
@@ -152,7 +159,7 @@ struct ExploreCompletionProvider {
                          tone: value.completed ? .success : .info, systemImage: value.completed ? "checkmark.seal.fill" : "hourglass")
             if value.requiredChapterCount > 0 {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: "\(value.redeemedChapterCount)/\(value.requiredChapterCount)")
+                    Text(verbatim: "\(value.redeemedChapterCount)/\(value.requiredChapterCount)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(value.redeemedChapterCount)) \(Int(value.requiredChapterCount))"))
                         .cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                     Text("exploreCompletion.collected").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                 }.accessibilityElement(children: .combine)
@@ -168,6 +175,7 @@ struct ExploreCompletionProvider {
                           systemImage: stamp.collected ? "checkmark.seal" : "circle")
                     if let time = stamp.obtainedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
                 }.fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
             }
         }
         Section("exploreCompletion.awards") {
@@ -186,19 +194,12 @@ struct ExploreCompletionProvider {
                     if let amount = award.amount { LabeledContent("exploreCompletion.amount", value: String(amount)) }
                     if let time = award.grantedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
                 }.fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
             }
         }
+        // R11-MEM-17-3: MP 下次再来 card (scene-member-order-detail/index.wxml:314-327).
         if let revisit = value.revisit, let clubID = revisit.clubID {
-            Section("exploreCompletion.revisit") {
-                if let name = revisit.clubName, !name.isEmpty { Text(verbatim: name).font(.headline) }
-                else { LabeledContent("exploreCompletion.club", value: String(clubID)) }
-                Text(LocalizedStringKey(revisit.followed ? "exploreCompletion.followed" : "exploreCompletion.notFollowed"))
-                Text(LocalizedStringKey(revisit.joined ? "exploreCompletion.joined" : "exploreCompletion.notJoined"))
-                if let next = revisit.nextEdition {
-                    LabeledContent("exploreCompletion.nextEdition", value: next.name ?? String(next.topicID))
-                    if let date = next.startDate { recordedTime(date).font(.caption) }
-                } else { Text("exploreCompletion.nextPending") }
-            }
+            ExploreCompletionRevisitSection(revisit: revisit, clubID: clubID)
         }
     }
     @ViewBuilder private func recordedTime(_ time: ExploreCompletionTime) -> some View {
@@ -207,6 +208,21 @@ struct ExploreCompletionProvider {
         case .milliseconds(let value):
             let date = Date(timeIntervalSince1970: TimeInterval(value) / 1_000)
             Text(date, style: .date) + Text(verbatim: " ") + Text(date, style: .time)
+        }
+    }
+}
+
+/// k60-states H1: "页面内容已变化，请返回后重新打开" with 返回 / Back, so the pushed page is not a dead end.
+private struct ExploreCompletionChangedState: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
+    var body: some View {
+        if isPresented {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed", actionTitle: "action.back",
+                         actionIdentifier: "exploreCompletion.changed.back", action: { dismiss() })
+        } else {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
         }
     }
 }

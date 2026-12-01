@@ -109,8 +109,10 @@ import QuestifyCore
             content
         }
         .listStyle(.insetGrouped)
-        .cyDomainScreen(.game)
-        .cyPushedChrome(domain: .game)
+        // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page, not a game stage;
+        // the score list follows system Light/Dark under the player domain (same rule as N-PLAY-DARK).
+        .cyDomainScreen(.player)
+        .cyPushedChrome(domain: .player)
         .cyPageTitle("orientScore.title")
         .toolbar {
             // Mini-program 「选择其他对局」: only when this player has more than one round here.
@@ -140,8 +142,9 @@ import QuestifyCore
     @ViewBuilder private var content: some View {
         switch model.page.phase {
         case .loading?, nil:
-            ProgressView { Text("orientScore.loading") }
-                .frame(maxWidth: .infinity, minHeight: 240)
+            // k60 #129 (P42): the score list's own row skeleton, not a spinner.
+            CYSkeleton(variant: .row, label: "orientScore.loading")
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orientScore.loading")
         case .empty?:
             if let rounds = model.choices, !rounds.isEmpty {
@@ -186,6 +189,7 @@ import QuestifyCore
     /// PLY-25-2: sync / settle / receipt (MP orient-score). Nil in fixtures.
     var settlement: OrientScoreSettlementModel? = nil
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     /// PLY-25-3: MP `boardState` ('' / loading / error); a loaded board is shown in the sheet.
     @State private var boardLoading = false
     @State private var boardFailed = false
@@ -206,10 +210,20 @@ import QuestifyCore
             if session != nil, score != nil { boardCard }
             timelineCard
             reviewsCard(title: "orientScore.appeals", emptyText: "orientScore.appeals.empty", rows: summary.appeals)
-            reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes)
+            // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
+            reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes,
+                        deadline: summary.disputeDeadline)
             // X11: no read-only boundary note for players; the form appears only when a submitter exists.
             if let score, let session, reviewSubmitter != nil {
                 OrientScoreReviewSection(session: session, score: score, entries: summary.timeline)
+            }
+            // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
+            if let settlement {
+                Section {
+                    Button("orientScore.refresh") { Task { await settlement.reload() } }
+                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("orientScore.refresh")
+                }
             }
         }
     }
@@ -219,9 +233,9 @@ import QuestifyCore
             VStack(alignment: .leading, spacing: 4) {
                 // Round 4: MP head line 「本局计分 · {phase}」 (orient-score wxml:20); no session id (PG-090).
                 Text("orientScore.titlePhase \(summary.phase)").font(.footnote).foregroundStyle(.secondary)
-                Text(verbatim: facts?.totalText ?? summary.total)
-                    .font(.largeTitle.weight(.bold)).monospacedDigit()
-                    .contentTransition(.numericText())
+                Text(verbatim: OrientScoreFormat.withUnit(facts?.totalText ?? summary.total))
+                    .cyText(.dataXL)
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                     .accessibilityLabel(summary.totalAccessibility)
                 Text("orientScore.precision")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -235,7 +249,7 @@ import QuestifyCore
         Section("orientScore.breakdown") {
             ForEach(summary.dimensions) { row in
                 LabeledContent {
-                    Text(row.value).monospacedDigit()
+                    Text(OrientScoreFormat.withUnit(row.value)).monospacedDigit()
                 } label: {
                     Text(row.label)
                 }
@@ -249,20 +263,26 @@ import QuestifyCore
             VStack(alignment: .leading, spacing: 4) {
                 switch facts?.settlement {
                 case .settled(let total, let points, let xp)?:
-                    Text("orientScore.settled \(total)").font(.body.weight(.medium))
+                    Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").font(.body.weight(.medium))
                     Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
                 case .unknown?:
+                    // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
                     Text(verbatim: OrientScorePage.unknownDisplay).font(.body.weight(.medium))
+                        .accessibilityLabel(Text("growth.unknownValue"))
                 case .absent?:
                     EmptyView()
                 case nil:
                     if let settlement = summary.settlement {
-                        Text("orientScore.settled \(settlement.total)").font(.body.weight(.medium))
+                        Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").font(.body.weight(.medium))
                         Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
                     }
                 }
-                Text(summary.settlementNotice).font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if case .settled? = facts?.settlement {
+                    EmptyView()
+                } else if let notice = summary.settlementNotice {
+                    Text(notice).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let settlement { OrientScoreSettlementActions(model: settlement) }
             }
         }
@@ -307,7 +327,7 @@ import QuestifyCore
             .disabled(boardLoading)
             .accessibilityIdentifier("orientScore.board.open")
             if boardFailed {
-                Text("orientScore.board.failed").font(.footnote).foregroundStyle(.red)
+                Text("orientScore.board.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("orientScore.board.failed")
             }
         }
@@ -336,23 +356,29 @@ import QuestifyCore
     private var timelineCard: some View {
         Section("orientScore.timeline") {
             if summary.timeline.isEmpty {
-                Text("orientScore.timeline.empty").foregroundStyle(.secondary)
+                ContentUnavailableView("orientScore.timeline.empty", systemImage: "clock")
             }
             ForEach(summary.timeline) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     LabeledContent {
-                        Text(row.delta).monospacedDigit()
+                        Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
                     } label: {
                         Text(row.dimension)
                     }
-                    Text("orientScore.running \(runningText(row))").font(.footnote).foregroundStyle(.secondary)
+                    Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
                     if !row.reason.isEmpty { Text(row.reason).font(.footnote).foregroundStyle(.secondary) }
                     // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
                     if row.reversesEntryID != nil {
                         Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
                     }
                     if row.appealPending {
-                        Text("orientScore.appealPending").font(.footnote).foregroundStyle(.orange)
+                        // Contrast (a11y-dt r3): orange footnote text is about 2:1; the glyph carries the colour.
+                        Label {
+                            Text("orientScore.appealPending").foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "hourglass").foregroundStyle(CYColor.warningText)
+                        }
+                        .font(.footnote)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -367,8 +393,14 @@ import QuestifyCore
         return facts.timeline.first(where: { $0.entryID == row.entryID })?.runningText ?? OrientScorePage.unknownDisplay
     }
 
-    private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow]) -> some View {
+    private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow],
+                             deadline: String? = nil) -> some View {
         Section {
+            if let deadline, !deadline.isEmpty {
+                Text("orientScore.disputeDeadline \(LocaleDisplay.civil(deadline, locale: locale))")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("orientScore.disputes.deadline")
+            }
             if rows.isEmpty {
                 Text(emptyText).foregroundStyle(.secondary)
             }
@@ -394,11 +426,18 @@ import QuestifyCore
 @MainActor struct OrientScoreRoundChooser: View {
     let rounds: [OrientSessionView]
     let onChoose: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Phase and time beside 查看此局计分; stacked at accessibility sizes so neither is squeezed.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+    }
 
     var body: some View {
         Section("orientScore.choose.title") {
             ForEach(rounds, id: \.sessionID) { round in
-                HStack(alignment: .center, spacing: 12) {
+                rowLayout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(phaseKey(round.phase))
                         if let started = round.startedAt {
@@ -418,10 +457,13 @@ import QuestifyCore
     }
 
     private func phaseKey(_ phase: OrientSessionPhase) -> LocalizedStringKey {
+        // MP orient-score-view.js:50 chooser phases: 待开始 / 进行中 / 已完成 / 已放弃 / 已取消资格.
         switch phase {
-        case .prepared, .running: return "orientScore.phase.progress"
+        case .prepared: return "orientScore.choose.phase.prepared"
+        case .running: return "orientScore.choose.phase.running"
+        case .finished: return "orientScore.choose.phase.finished"
+        case .abandoned: return "orientScore.choose.phase.abandoned"
         case .disqualified: return "orientScore.phase.disqualified"
-        case .finished, .abandoned: return "orientScore.phase.ended"
         }
     }
 }
@@ -442,8 +484,8 @@ import QuestifyCore
         } else {
             CYEmptyState(systemImage: "tray", "orientScore.empty.title", detail: "orientScore.empty.detail",
                          messageIdentifier: "orientScore.empty")
-                .cyDomainScreen(.game)
-                .cyPushedChrome(domain: .game)
+                .cyDomainScreen(.player)
+                .cyPushedChrome(domain: .player)
                 .cyPageTitle("orientScore.title")
         }
     }

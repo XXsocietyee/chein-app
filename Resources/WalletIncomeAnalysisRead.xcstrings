@@ -13,7 +13,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reads at most 10 pages of 20 records through the original income endpoint. Only received records are grouped by Beijing-time month. Balances are not used to fill gaps; this creates no ledger snapshot or withdrawal authority."
+            "value": "Covers up to your latest 2,000 income records, grouped by month (Beijing time). It doesn't change your balance or start a withdrawal."
           }
         }
       }
@@ -30,7 +30,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original session and read authority are checked for every page. Leaving or changing accounts stops subsequent reads."
+            "value": "Loading stops if you leave this page or switch accounts."
           }
         }
       }
@@ -64,7 +64,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A later read was interrupted. Only records already received in the same session are retained."
+            "value": "Loading was interrupted. Only the records loaded so far are shown."
           }
         }
       }
@@ -81,7 +81,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Page order, total or content validation changed. Reading stopped; this is not summarized as a complete snapshot."
+            "value": "Your records changed while loading, so loading stopped. The summary may be incomplete."
           }
         }
       }
@@ -98,7 +98,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original response supplied no verifiable total. Further pages were not requested; an empty slice does not prove the account has no records."
+            "value": "We couldn't confirm how many records you have, so we stopped loading. You may have more records than shown."
           }
         }
       }
@@ -132,7 +132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No verified record slice is available. This is not treated as an empty account or zero amount."
+            "value": "No records could be confirmed yet. This doesn't mean your income is zero."
           }
         }
       }

@@ -9,7 +9,10 @@ struct PlaySessionView: View {
     @State private var selectedNodeID: Int?
     @State private var freePackOpen = false
     @State private var presentedMode: Int?
+    /// fix/1128c-ai-weather: live weather on the play map + the topic's weather events.
+    @StateObject private var sceneWeather = SceneWeatherModel()
     @Environment(\.locale) private var locale
+    @Environment(\.socialRoamCapabilities) private var capabilities
     init(reader: any PlayReading) {
         self.reader = reader; _model = State(initialValue: PlayViewModel(reader: reader))
     }
@@ -24,7 +27,7 @@ struct PlaySessionView: View {
             } else if model.isLoading {
                 mapPanel { CYSkeleton().padding(CYSpacing.lg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).accessibilityIdentifier("play.loading") }
             } else if let issue = model.visibleIssue {
-                mapPanel { PlayIssueView(issue: issue) { Task { await model.load(keepingReceipt: true) } } }
+                mapPanel { PlayIssueView(issue: issue) { Task { await reloadKeepingReceipt() } } }
             } else if let snapshot = model.visibleSnapshot {
                 if snapshot.result.mode == 2 {
                     ScrollView {
@@ -42,14 +45,14 @@ struct PlaySessionView: View {
             }
         }
         .privacySensitive()
-        .cyDomainScreen(.game)
-        .cyPushedChrome(domain: .game)
-        .tint(CYColor.gameAccent)
+        .cyDomainScreen(.player)
+        .cyPushedChrome(domain: .player)
+        .tint(CYColor.brand)
         .appNavigationTitle(key: model.visibleSnapshot?.result.mode == 2 ? "playFree.title" : "play.title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("play.refresh", systemImage: "arrow.clockwise") { Task { await model.load(keepingReceipt: true) } }
+                Button("play.refresh", systemImage: "arrow.clockwise") { Task { await reloadKeepingReceipt() } }
                     .disabled(model.isLoading || model.isSubmitting || reader.identity == nil || !reader.isConfigured)
                     .accessibilityIdentifier("play.refresh")
             }
@@ -60,7 +63,7 @@ struct PlaySessionView: View {
                 else if model.visibleSnapshot?.result.mode == 1 { PlayNodeDetailView(nodeID: nodeID, model: model) }
                 else { Text("playMode.unavailable") }
             }
-            .cyPushedChrome(domain: .game)
+            .cyPushedChrome(domain: .player)
         }
         .task(id: reader.identity) { await model.load() }
         .onChange(of: reader.identity) { _, _ in selectedNodeID = nil; freePackOpen = false; presentedMode = nil }
@@ -71,7 +74,26 @@ struct PlaySessionView: View {
     }
     /// Map-first chrome: static map ground behind a three-detent panel that holds the unchanged content.
     private func mapPanel<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        CYMapScaffold(detent: .medium, map: { CYMapPlaceholder() }, controls: { EmptyView() }, floating: { EmptyView() }, panel: content)
+        CYMapScaffold(detent: .medium, map: { weatherMap }, controls: { weatherChip }, floating: { EmptyView() }, panel: content)
+    }
+    private var weatherTopicID: Int? {
+        if let id = model.visibleSnapshot?.result.topicID, id > 0 { return id }
+        if case .topic(let id) = reader.scope { return id }
+        return nil
+    }
+    private var weatherPoint: (latitude: Double, longitude: Double)? {
+        PlaySceneWeather.point(model.visibleSnapshot?.result.nodes ?? [])
+    }
+    /// The chip sits in the control row (the scaffold's top corner), so the map layer draws no second chip.
+    private var weatherMap: some View {
+        CYMapPlaceholder()
+            .modifier(MapSceneWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude, topicID: weatherTopicID,
+                                      showsChip: false, model: sceneWeather))
+    }
+    @ViewBuilder private var weatherChip: some View {
+        if let context = sceneWeather.context, context.reportsCondition {
+            CYWeatherChip(context: context, attribution: sceneWeather.attribution)
+        }
     }
     private func overview(_ snapshot: PlaySnapshot) -> some View {
         List {
@@ -83,8 +105,8 @@ struct PlaySessionView: View {
                     Label(LocalizedStringKey(snapshot.availability.titleKey), systemImage: statusSymbol(snapshot.availability))
                         .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("play.status")
                     if let total = snapshot.result.total, let done = snapshot.displayedDoneCount, total > 0 {
-                        ProgressView(value: Double(min(done, total)), total: Double(total))
-                        LabeledContent("play.progress") { Text(verbatim: "\(done) / \(total)").cyText(.numericBody).monospacedDigit() }
+                        ProgressView(value: Double(min(done, total)), total: Double(total)).accessibilityHidden(true)
+                        LabeledContent("play.progress") { Text(verbatim: "\(done) / \(total)").cyText(.numericBody).monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))")) }
                     } else {
                         // UNKNOWN progress is the em dash (PlayIndexPageReadiness.unknownMark), not a sentence or 0/0.
                         LabeledContent("play.progress") {
@@ -97,8 +119,9 @@ struct PlaySessionView: View {
                     if let expires = snapshot.result.expiresAt, !expires.isEmpty {
                         LabeledContent("play.expiresAt") { Text(verbatim: expires) }
                     }
-                    if let status = snapshot.route?.status, !status.isEmpty {
-                        LabeledContent("play.routeStatus") { Text(verbatim: status) }
+                    // MP `.play-timebar` words by route status (never the raw server enum); nothing for a normal route.
+                    if let notice = PlayRunRouteNotice.of(snapshot.route) {
+                        LabeledContent("play.routeStatus") { Text(LocalizedStringKey(notice.key)) }
                     }
                 }.padding(.vertical, 4)
             }
@@ -106,10 +129,13 @@ struct PlaySessionView: View {
                 Section { Text(LocalizedStringKey(snapshot.availability.detailKey)).foregroundStyle(.secondary) }
             }
             if let receipt = model.visibleReceipt { Section { PlayReceiptView(receipt: receipt) } }
+            if let environment = sceneWeather.environment, !environment.events.isEmpty {
+                PlayWeatherEventsSection(snapshot: environment)
+            }
             if snapshot.availability != .registrationRequired {
                 Section("play.nodes") {
                     if snapshot.visibleNodes.isEmpty {
-                        Text(LocalizedStringKey(snapshot.result.nodes.isEmpty ? "play.empty.detail" : "play.nodes.hidden")).foregroundStyle(.secondary)
+                        ContentUnavailableView(LocalizedStringKey(snapshot.result.nodes.isEmpty ? "play.empty.detail" : "play.nodes.hidden"), systemImage: "mappin.slash")
                     }
                     ForEach(snapshot.visibleNodes) { node in
                         Button { selectedNodeID = node.id } label: {
@@ -134,7 +160,7 @@ struct PlaySessionView: View {
                                     }
                                 }
                                 Spacer(minLength: 4)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true)
                             }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("play.node.\(node.id)")
                     }
@@ -144,8 +170,15 @@ struct PlaySessionView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
-        .refreshable { await model.load(keepingReceipt: true) }
+        .refreshable { await reloadKeepingReceipt() }
         .accessibilityIdentifier("play.overview")
+    }
+    /// Session reload also drops the ten-minute weather caches so the scene matches the server gates again.
+    private func reloadKeepingReceipt() async {
+        await model.load(keepingReceipt: true)
+        let point = weatherPoint
+        await sceneWeather.reload(latitude: point?.latitude, longitude: point?.longitude, topicID: weatherTopicID,
+                                  client: capabilities?.client)
     }
     private func statusSymbol(_ availability: PlaySessionAvailability) -> String {
         switch availability { case .completed: return "checkmark.seal.fill"

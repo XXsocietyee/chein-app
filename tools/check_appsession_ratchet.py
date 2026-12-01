@@ -7,8 +7,8 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CEILINGS = {
-    'App/AppSession.swift':     7979,
-    'App/AppCompositionRoot.swift':     4175,
+    'App/AppSession.swift':     7977,
+    'App/AppCompositionRoot.swift':     4109,
 }
 
 failed = False

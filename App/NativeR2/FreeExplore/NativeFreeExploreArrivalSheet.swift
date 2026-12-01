@@ -49,9 +49,11 @@ import SwiftUI
                     }
                     statusSection
                 } else if model.phase == .loading || model.phase == .submitting {
-                    ProgressView("playx.loading").frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("nativeR2.freeExplore.arrival.loading")
                 } else {
-                    ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront")
+                    ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront").listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)
@@ -62,10 +64,14 @@ import SwiftUI
                     Button("nativeR2.freeExplore.close") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) { actions.padding() }
+            .safeAreaInset(edge: .bottom) {
+                if node != nil {
+                    actions.padding()
+                }
+            }
         }
         .presentationDetents([.medium, .large])
-        .sensoryFeedback(.success, trigger: arrival.phase == .succeeded) { _, new in new }
+        .sensoryFeedback(.success, trigger: arrival.phase == .succeeded, condition: CYHapticTransition.isOn)
         .accessibilityIdentifier("nativeR2.freeExplore.arrival")
     }
 
@@ -89,7 +95,7 @@ import SwiftUI
         case .submitting:
             Section { ProgressView("playArrival.submitting") }
         case .succeeded:
-            Section { Label("playArrival.succeeded", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            Section { Label("playArrival.succeeded", systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
         case .rejected(let rejection):
             Section {
                 if let message = rejection.message, !message.isEmpty {

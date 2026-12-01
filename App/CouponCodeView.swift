@@ -18,15 +18,22 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var viewPresentation = CouponCodeViewPresentation()
+    /// G6-perf: the server QR is decoded once per payload, not on every countdown tick.
+    @State private var qrBytesMemo = CYDecodedBytesMemo()
     private struct TaskKey: Hashable { let active: Bool; let presentationID: UUID? }
     var body: some View {
         let appearance = viewPresentation
         let presentation = appearance.permit
         return List {
                 if model.ownerIsCurrent {
-                    // Source coupon-qr head card: coupon name over its usage note.
-                    if model.couponName != nil || model.couponDescription != nil {
+                    // Source coupon-qr head card (index.wxml:82-89): name over its usage note, on the used / expired /
+                    // revoked results only. While the code is live the MP voucher carries no description.
+                    if model.phase == .used || model.phase == .expired || model.phase == .invalid || model.phase == .unavailable,
+                       model.couponName != nil || model.couponDescription != nil {
                         Section {
                             VStack(alignment: .leading, spacing: 4) {
                                 if let name = model.couponName { Text(verbatim: name).font(.headline) }
@@ -48,9 +55,13 @@ extension EnvironmentValues {
                         // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回.
                         MemberMissingLinkState(identifier: "couponCode.missing")
                     } else { content(presentation: presentation, appearance: appearance) }
-                    if model.pollDelayed { Text("couponCode.pollDelayed").font(.footnote).foregroundStyle(.secondary) }
-                } footer: {
-                    Text("couponCode.authority")
+                    // mp-states r3: MP scene-qr-coupon/index.wxml:7 cy-inline-error kind network 核销状态暂未同步 (no action;
+                    // polling keeps running), shown only while the code is on screen.
+                    if model.pollDelayed {
+                        Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("couponCode.pollDelayed")
+                    }
                 }
         }
             .listStyle(.insetGrouped)
@@ -60,7 +71,7 @@ extension EnvironmentValues {
             // used / expired / leave / background. Same helper as the ticket pass; instant under Reduce Motion.
             .cyBrightnessBoost(model.historyID > 0 && model.phase == .ready && model.canDisplay)
             // MKT-9-4: MP coupon-qr vibrates once when the merchant scan lands (index.js:413-418).
-            .cyHaptic(.success, trigger: model.phase == .used, where: { old, new in !old && new })
+            .cyHaptic(.success, trigger: model.phase == .used, where: CYHapticTransition.turnedOn)
             .onAppear {
                 guard let permit = appearance.begin(model: model) else { return }
                 if scenePhase == .active {
@@ -110,13 +121,21 @@ extension EnvironmentValues {
         switch model.phase {
         case .review:
             // MKT-9-2: no 出示 step; the code is requested on appear (`issue`).
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .ready:
             if model.canDisplay {
+                // mp-mine r3: MP scene-qr-coupon voucher head (index.wxml:6): coupon name, then 出示给商家扫码核销.
+                VStack(spacing: 4) {
+                    if let name = model.couponName { Text(verbatim: name).font(.headline) }
+                    Text("couponCode.presentToMerchant").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("couponCode.voucherHead")
                 if let token = model.displayToken { CouponLocalQRImage(token: token).frame(maxWidth: .infinity) }
-                else if let bytes = model.imageBytes, let image = UIImage(data: bytes) {
+                else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
                         .padding(24).background(.white).accessibilityLabel("couponCode.image")
@@ -125,22 +144,24 @@ extension EnvironmentValues {
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
                 Group {
                     if model.remainingText == "—" {
-                        LabeledContent("couponCode.remaining") { Text(verbatim: model.remainingText) }
+                        LabeledContent("couponCode.remaining") {
+                            Text(verbatim: model.remainingText).accessibilityLabel(Text("topic.countUnknown"))
+                        }
                     } else {
+                        // a11y-dt r3: a live countdown, so VoiceOver re-reads the current seconds.
                         Text("u9cde.coupon.autoRefresh \(model.remainingText)").monospacedDigit()
                             .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                             .animation(reduceMotion ? nil : CYMotion.standard, value: model.remainingText)
+                            .accessibilityAddTraits(.updatesFrequently)
                     }
                 }
                 .font(.footnote).foregroundStyle(.secondary)
                 .accessibilityIdentifier("couponCode.remaining")
-                Text("couponCode.presentToMerchant").font(.subheadline).foregroundStyle(.secondary)
                 retryButton("couponCode.refresh", identifier: "couponCode.refresh", presentation: presentation, appearance: appearance)
             }
         case .loading:
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .waiting:
             Label("couponCode.waiting", systemImage: "clock")
             if let start = AccountCollectionCoupon.calendarDay(model.receipt?.startTime) {
@@ -155,17 +176,17 @@ extension EnvironmentValues {
             // coupon-qr/index.wxml:28 `cy-empty … cta="返回" bind:cta="onClose"`.
             ContentUnavailableView {
                 Label("couponCode.notMine", systemImage: "tray")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("couponCode.notMine.back") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("couponCode.notMine.back")
-            }
+            } }
                 .accessibilityIdentifier("couponCode.notMine")
         case .failed:
             // Source: 二维码暂时没能生成，请稍后重试 with one 重试 pill.
             ContentUnavailableView {
                 Label("u9cde.coupon.failed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") {
                     guard let offer = model.offerRetry(presentation: presentation) else { return }
                     appearance.actionTask?.cancel()
@@ -173,17 +194,17 @@ extension EnvironmentValues {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("couponCode.retry")
-            }
+            } }
             .accessibilityIdentifier("couponCode.failed")
         case .used:
             // Source used state: a large success disc, 已核销, then the redemption time.
             VStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.largeTitle)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(CYColor.successText)
                     .accessibilityHidden(true)
                 Text("u9cde.coupon.used").font(.headline)
-                if let time = model.useTime { Text(verbatim: time).font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
+                if let time = model.useTime { Text(verbatim: LocaleDisplay.civil(time, locale: locale)).font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical)
@@ -196,7 +217,18 @@ extension EnvironmentValues {
             ContentUnavailableView("couponCode.serviceDisabled", systemImage: "qrcode", description: Text("couponCode.serviceDisabled.detail"))
                 .accessibilityIdentifier("couponCode.serviceDisabled")
             retryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
-        case .login: Text("couponCode.login")
+        case .login:
+            // mp-states r3: MP scene-qr-coupon/index.js:108 登录已过期，请重新进入, plus the app's 登录 (no dead end).
+            ContentUnavailableView {
+                Label("couponCode.login", systemImage: "person.crop.circle")
+            } actions: { CYStateActions {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("mp.common.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("couponCode.signIn")
+                }
+            } }
+            .accessibilityIdentifier("couponCode.login")
         case .stale: Text("couponCode.stale")
         }
     }
@@ -236,12 +268,17 @@ extension CouponCodeView {
 /// Never encode the qrcodeUrl as a new credential, invent an entitlement, or persist pixels.
 @MainActor private struct CouponLocalQRImage: View {
     let token: String
+    @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
         // "H": the MP voucher covers the centre with the brand mark, so keep the highest error correction.
-        let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
-        guard let output = filter.outputImage,
-              let cg = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: cg)
+        // G6-perf: shared context and cache; the countdown tick no longer rebuilds a CIContext.
+        memo.image(key: token) {
+            CYQRCodeRenderer.image { context in
+                let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
+                guard let output = filter.outputImage else { return nil }
+                return context.createCGImage(output, from: output.extent)
+            }
+        }
     }
     var body: some View {
         if let image {

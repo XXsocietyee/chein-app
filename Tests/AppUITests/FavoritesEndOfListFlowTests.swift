@@ -11,13 +11,10 @@ final class FavoritesEndOfListFlowTests: XCTestCase {
         app.launch()
         let tabs = app.segmentedControls["accountCollection.favorites.tabs"]
         XCTAssertTrue(tabs.waitForExistence(timeout: 10)); tabs.buttons.element(boundBy: 1).tap()
-        let more = app.buttons["accountCollection.favorites.loadMore"]
-        for _ in 0..<12 where !more.exists { app.swipeUp() }
-        XCTAssertTrue(more.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["已加载全部主题"].exists)
-        more.tap()
+        // The 加载更多 row loads each next page as it scrolls in (`CYLoadMoreRow`); the end text shows only once no page is left.
         let end = app.staticTexts["已加载全部主题"]
-        for _ in 0..<6 where !end.exists { app.swipeUp() }
+        XCTAssertFalse(end.exists)
+        for _ in 0..<12 where !end.exists { app.swipeUp() }
         XCTAssertTrue(end.waitForExistence(timeout: 5))
     }
 }

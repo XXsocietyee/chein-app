@@ -52,6 +52,13 @@ public struct ClubOpsPageFailureCopy: Equatable {
         case .eventTopics:
             table = "ClubOpsGovernance"; titleKey = "clubOpsGov.failed"; retryKey = "clubOpsGov.retryAction"
             literalTitle = ClubOpsNetworkFailureClassifier.eventTopicsTitle(failure); prefersBack = false
+        // K50 club/topic-detail (wxml:476, 582): cy-error 主题设置获取失败 / 报名名单获取失败 + 重试.
+        case .topicSettings:
+            table = "ClubOpsGovernance"; titleKey = "clubOpsGov.topicSettings.failed"; retryKey = "clubOpsGov.retryAction"
+            literalTitle = nil; prefersBack = false
+        case .topicCustomers:
+            table = "ClubOpsGovernance"; titleKey = "clubOpsGov.topicCustomers.failed"; retryKey = "clubOpsGov.retryAction"
+            literalTitle = nil; prefersBack = false
         default: return nil
         }
     }

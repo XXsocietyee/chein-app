@@ -14,12 +14,25 @@ class RewardKindContracts(unittest.TestCase):
             self.assertIn(f"isOn: rewards.toggle(.{kind})", reward)
             self.assertIn(f"if rewards.isEnabled(.{kind})", reward)
             self.assertIn(f'templateRewardKinds.{kind}', reward)
-        for control in ["text: rewards.coupon()", "text: rewards.text(.feedback)", "text: rewards.text(.medalName)",
+        # The coupon control moved into `couponField` (MP reward-selector, plain ID field without a session).
+        self.assertIn("couponField", reward)
+        field = forms.split("@ViewBuilder private var couponField", 1)[1].split("var body: some View", 1)[0]
+        self.assertIn("couponID: rewards.coupon()", field)
+        self.assertIn("text: rewards.coupon()", field)
+        for control in ["text: rewards.text(.feedback)", "text: rewards.text(.medalName)",
                         "text: rewards.text(.medalImage)", "selection: rewards.medalStyle()", "isOn: rewards.moduleEnabled()"]:
             self.assertIn(control, reward)
         self.assertIn("if !rewards.hasSelection", reward)
         self.assertIn("action: model.clearRewardMedalAction()", reward)
         self.assertIn(".disabled(!model.canEdit)", reward)
+
+    def test_feedback_row_only_for_templates_that_already_have_text(self):
+        # MP publish/temp/index.wxml:1409 `cg-rw-row wx:if="{{ rwText }}"`: 文字反馈 is no longer offered (2026-10-22);
+        # an old template keeps its row until switched off, which clears it.
+        forms = (ROOT / "App/TemplateAuthoringDetailForms.swift").read_text()
+        reward = forms.split('Section("templateAuthor.reward")', 1)[1].split('Section("templateAuthor.story")', 1)[0]
+        gate = reward.index("if rewards.isEnabled(.feedback) {")
+        self.assertLess(gate, reward.index("isOn: rewards.toggle(.feedback)"))
 
     def test_each_off_switch_changes_only_its_existing_contents(self):
         core = (ROOT / "Core/TemplateRewardKinds.swift").read_text()

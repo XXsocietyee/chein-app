@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Session owner invalidates all active consumers BEFORE credentials/account are replaced.
-/// No production factory supplies native drivers. Injection is explicit and optional.
+/// Injection is explicit and optional: the session supplies the Apple Maps driver (P1-21); audio has no production driver.
 @MainActor final class PlatformConsumerSessionOwner {
     private(set) var scope = UUID()
     private let audioBuilder: (() -> PlatformAudioPlayback)?
@@ -18,6 +18,11 @@ import SwiftUI
     var mapsFactory: (() -> PlatformExternalMaps)? {
         guard let mapsBuilder else { return nil }
         return { [self] in let model = mapsBuilder(); maps.append(model); return model }
+    }
+    /// Function audit P1-21 / MP `wx.openLocation` (roam-place-card, utils/open-address.js): 导航 opens the reviewed
+    /// place in Apple Maps after the host's confirm dialog, with copy-address as the fallback.
+    static func appleMaps() -> PlatformExternalMaps {
+        PlatformExternalMaps(opener: NativePlatformMapOpener(), copier: NativePlatformAddressCopier(), enabled: true)
     }
     func invalidate() {
         audio.forEach { $0.dispose() }; maps.forEach { $0.invalidate() }
@@ -43,8 +48,7 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
     var body: some View {
         Group {
             if let message = session.contentDetailReadAvailability.messageKey {
-                ContentUnavailableView("topic.detail", systemImage: "network.slash", description: Text(LocalizedStringKey(message)))
-                    .accessibilityIdentifier("topic.detail.configurationUnavailable")
+                SessionTopicDetailUnavailableView(messageKey: message)
             } else {
                 TopicDetailView(id: id, reader: topicReaderOverride ?? session.topicReader, preferSession: preferSession,
                     activityDestination: { AnyView(ActivityDetailView(id: $0, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true)) },
@@ -57,16 +61,19 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                     reviewOwner: session.contextualReviews?.coordinator(.topic(id)),
                     guestSignIn: session.account == nil ? { promptGuestSignIn() } : nil,
                     selfPlayDestination: { AnyView(SessionTopicSelfPlayView(session: session, topic: $0, ticketSource: ticketSource)) },
+                    selfPlayOffered: { _ in session.topicSelfPlayOnSale },
                     ticketWalletDestination: { topicID in
-                        AnyView(SessionTicketWalletHost(focusTopicID: topicID).environmentObject(session))
+                        AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topicID).environmentObject(session))
                     },
                     playDestination: { topicID in
                         AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID))))
-                    })
+                    },
+                    allReviews: session.topicAllReviewsReader)
                     .id(session.contentDetailRevision)
-                    .environment(\.pricingChapterProjectDestination, { topicID in
+                    // K12: a chapter-supply row opens merchantinfo. Nil in Release, so the lineup stays on the partner page.
+                    .environment(\.pricingChapterProjectDestination, PlayerLaunch.merchantCenterEnabled ? { topicID in
                         AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: topicID), focusedTopicID: topicID))
-                    })
+                    } : nil)
                     // RTEAMS-1: topic 组队 card reads nearby teams (20 km, signed in) and opens 本场招募.
                     .environment(\.topicTeamsSource, TopicTeamsSource(
                         read: { latitude, longitude in await session.topicNearbyTeams(latitude: latitude, longitude: longitude) },
@@ -85,6 +92,13 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                         guard let owner = PublicMerchantOwnerID(memberID) else { return AnyView(EmptyView()) }
                         return AnyView(PublicMerchantHomeView(target: .ownerMemberID(owner), context: session.publicMerchantHomeContext))
                     })
+                    // R11-PC-B-1: 游玩记录 card 查看战报 / 再玩一局 (MP utils/theme-records.js:35-42, 127-161).
+                    .environment(\.topicThemeRecordsSession, session)
+                    // R7-PC-B1-13: a picked session opens checkout with the topic-page ticket chosen (MP index.js:1312-1351).
+                    .environment(\.topicSessionRegistrationDestination, { activityID, ticketName in
+                        AnyView(ActivityDetailView(id: activityID, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true,
+                                                   opensRegistrationOnLoad: true, registrationTicketName: ticketName))
+                    })
                     // PC-B-4-3 / PC-B-1-3 (X1): every entry gets the owner pricing page and the play runtime client,
                     // not only the topic browser sheet (SessionTopicBrowserView).
                     .environment(\.topicPricingDestination, session.publisherLifecycleContext.map { context -> (Int) -> AnyView in
@@ -92,7 +106,8 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                     })
                     .environment(\.topicEditorDestination) { topicID, scope in
                         var query = ["id": String(topicID)]
-                        if let scope { query["scope"] = scope }
+                        // K12: do not carry scope=MERCHANT into the editor while merchant center is off.
+                        if let scope, scope != "MERCHANT" || PlayerLaunch.merchantCenterEnabled { query["scope"] = scope }
                         return AnyView(MPReviewedPageScreen(page: "pages/publish/fabu/index", query: query).environmentObject(session))
                     }
                     .environment(\.playRuntimeTopicClient, PlayRuntimeGapBridge.topicClient(session: session))
@@ -108,6 +123,31 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
     /// 收藏, buy, and review. The public info-to-user read stays open.
     private func promptGuestSignIn() {
         if rootTabSwitch.isAvailable { rootTabSwitch(.mine) } else { showsGuestLogin = true }
+    }
+}
+
+/// k60-states row 117: the content-unconfigured state keeps one way forward. MP `pages/topic/catalog`
+/// sends a topic link it cannot open to the home tab, so the action is 返回首页 (only when the root tab switch is live).
+@MainActor struct SessionTopicDetailUnavailableView: View {
+    let messageKey: String
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ContentUnavailableView {
+            Label("topic.detail", systemImage: "network.slash")
+        } description: {
+            Text(LocalizedStringKey(messageKey))
+        } actions: {
+            if rootTabSwitch.isAvailable {
+                CYStateActionButton(style: .primary, action: goHome) { Text("topic.detail.backHome") }
+                    .accessibilityIdentifier("topic.detail.configurationUnavailable.home")
+            }
+        }
+        .accessibilityIdentifier("topic.detail.configurationUnavailable")
+    }
+    private func goHome() {
+        dismiss()
+        rootTabSwitch(.home)
     }
 }
 

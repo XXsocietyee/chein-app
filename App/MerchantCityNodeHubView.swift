@@ -82,6 +82,8 @@ struct MerchantCityNodeInlineError: View {
     @State private var posterReads = MerchantCityPosterReadLifetime<MerchantContentSnapshot>()
     @State private var posterVisible = false
     @Environment(\.scenePhase) private var posterScene
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @State private var everLoaded = false
     @State private var listEverLoaded = false
 
@@ -203,7 +205,7 @@ struct MerchantCityNodeInlineError: View {
             .opacity(p.quota.state == .full || p.quota.state == .none ? 0.5 : 1)
             .accessibilityIdentifier("cityNodeHub.place")
         }
-        HStack(spacing: 12) {
+        adaptiveRow(spacing: 12).callAsFunction {
             if showsProjectActions {
                 Button { openClaim() } label: { Label { MerchantCityNodeCopy.text("merchantCityNode.claim.open") } icon: { Image(systemName: "plus") } }
                     .buttonStyle(.bordered).accessibilityIdentifier("cityNodeHub.claim")
@@ -216,6 +218,7 @@ struct MerchantCityNodeInlineError: View {
         }
         HStack(alignment: .firstTextBaseline) {
             MerchantCityNodeCopy.text("merchantCityNode.section.title").cyText(.sectionTitle)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.section.count", p.itemCount)).cyText(.bodyCompact).foregroundStyle(.secondary)
                 .accessibilityIdentifier("cityNodeHub.count")
@@ -248,7 +251,11 @@ struct MerchantCityNodeInlineError: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 MerchantCityNodeCopy.text("merchantCityNode.intro").font(.subheadline)
-                Button { showsInfo = true } label: { Image(systemName: "info.circle") }
+                Button { showsInfo = true } label: {
+                    Image(systemName: "info.circle")
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityLabel(MerchantCityNodeCopy.text("merchantCityNode.info.title")).accessibilityIdentifier("cityNodeHub.info")
             }
             switch quota.state {
@@ -282,7 +289,7 @@ struct MerchantCityNodeInlineError: View {
         let cancel = MerchantContentCommand.cancelClaim(poiID: row.id)
         let key = rowKey(cancel), working = target == key && (c.busy || confirming)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+            adaptiveRow(alignment: .top).callAsFunction {
                 Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.application.title",
                     MerchantCityNodeCopy.string(row.kind == .claim ? "merchantCityNode.application.claim" : "merchantCityNode.application.placement"),
                     row.name ?? MerchantCityNodeCopy.string("merchantCityNode.application.fallbackName"))).cyText(.cardTitle)
@@ -316,14 +323,14 @@ struct MerchantCityNodeInlineError: View {
         let toggle = MerchantContentCommand.cityStatus(poiID: row.id, online: !row.isOnline)
         let key = rowKey(toggle), working = target == key && (c.busy || confirming)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+            adaptiveRow(alignment: .top).callAsFunction {
                 Text(verbatim: row.name).cyText(.cardTitle)
                 Spacer()
                 MerchantCityNodeBadge(key: row.isOnline ? "merchantCityNode.node.online" : "merchantCityNode.node.offline", tone: row.isOnline ? .green : .secondary)
             }
             Text(verbatim: [row.templateTitle ?? MerchantCityNodeCopy.string("merchantCityNode.node.noTemplate"), row.tags].compactMap { $0 }.joined(separator: " · "))
                 .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeHub.node.sub.\(row.id)")
-            HStack {
+            adaptiveRow().callAsFunction {
                 if row.usesPosterCode && canVerify && service is any MerchantCityNodePosterReading {
                     Button { loadPoster(row.id) } label: { Label { MerchantCityNodeCopy.text("merchantCityNode.poster.open") } icon: { Image(systemName: "qrcode") } }
                         .accessibilityIdentifier("cityNodeHub.poster.\(row.id)")
@@ -342,6 +349,13 @@ struct MerchantCityNodeInlineError: View {
             }
         }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.node.\(row.id)")
+    }
+
+    /// Side by side at standard sizes; stacked at accessibility text sizes so names and buttons are not squeezed.
+    private func adaptiveRow(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) -> AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
     }
 
     // MARK: Actions
@@ -459,7 +473,7 @@ struct MerchantCityNodeInlineError: View {
         let key = rowKey(command), working = claimTarget == key && (cc.busy || confirming)
         let failed = claimTarget == key && !cc.busy && cc.review == nil && cc.receipt == nil && cc.issue != nil && !confirming
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
+            adaptiveRow(alignment: .center).callAsFunction {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: row.name).cyText(.cardTitle)
                     Text(verbatim: row.detail ?? MerchantCityNodeCopy.string("merchantCityNode.claim.platformNode")).cyText(.bodyCompact).foregroundStyle(.secondary)
@@ -535,7 +549,7 @@ struct MerchantCityNodeInlineError: View {
                     case .loading:
                         ProgressView().frame(maxWidth: .infinity, minHeight: 240).accessibilityIdentifier("cityNodeHub.poster.loading")
                     case .ready(let code):
-                        AsyncImage(url: code.imageURL) { phase in
+                        CYAsyncImage(url: code.imageURL) { phase in
                             if let image = phase.image { image.resizable().scaledToFit() }
                             else if phase.error != nil { Image(systemName: "qrcode").resizable().scaledToFit().foregroundStyle(.secondary).padding(40) }
                             else { ProgressView() }
@@ -553,7 +567,10 @@ struct MerchantCityNodeInlineError: View {
                             .accessibilityLabel(Text("merchantCoop.cityNode.poster.codeText.a11y \(text)"))
                             .accessibilityIdentifier("cityNodeHub.poster.codeText")
                         if let name { Text(verbatim: name).cyText(.cardTitle) }
-                        Button { LocalPasteboard.copy(text) } label: {
+                        Button {
+                            LocalPasteboard.copy(text)
+                            AccessibilityNotification.Announcement(appLocalized("localCopy.copied", locale: locale)).post()
+                        } label: {
                             Label("merchantCoop.cityNode.poster.copyCode", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
                         .buttonStyle(.borderedProminent).accessibilityIdentifier("cityNodeHub.poster.copyCode")

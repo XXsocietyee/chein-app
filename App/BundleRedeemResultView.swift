@@ -35,28 +35,25 @@ import SwiftUI
         switch model.redeemState {
         case .idle, .loading:
             Section {
-                HStack(spacing: CYSpacing.sm) {
-                    ProgressView()
-                    Text(verbatim: catalog("bundle.redeem.loading"))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                CYSkeleton(variant: .ticket)
+                    .accessibilityLabel(Text(verbatim: catalog("bundle.redeem.loading")))
             }
+            .listRowBackground(Color.clear)
         case .unavailable:
-            ContentUnavailableView(catalog("bundle.redeem.unavailable"), systemImage: "wifi.slash")
+            ContentUnavailableView(catalog("bundle.redeem.unavailable"), systemImage: "exclamationmark.circle")
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("bundleRedeem.unavailable")
         case .failed:
             ContentUnavailableView {
                 Label(catalog("bundle.redeem.error"), systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button {
                     Task { await model.loadRedeemResult(unitID: unitID) }
                 } label: {
                     Text(verbatim: catalog("bundle.redeem.retry"))
                 }
                 .buttonStyle(.borderedProminent)
-            }
+            } }
             .listRowBackground(Color.clear)
         case .loaded(let presentation, let result):
             Section {

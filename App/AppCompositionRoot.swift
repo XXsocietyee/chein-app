@@ -170,7 +170,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         }
     }
     let invoiceLaunchReadApproval: @MainActor (RuntimeDependencyContext) -> InvoiceLaunchReadApproval?
-    let clubBadgeManagementApproval: @MainActor (RuntimeDependencyContext) -> ClubBadgeManagementApproval?
+    private(set) var clubBadgeManagementApproval: @MainActor (RuntimeDependencyContext) -> ClubBadgeManagementApproval?
     let merchantReviewOriginalReadApproval: @MainActor (RuntimeDependencyContext) -> MerchantReviewOriginalReadApproval?
     let deployment: DeploymentState
     var storage: AppScopedStorageFactory
@@ -360,15 +360,14 @@ extension KeychainTokenStore: AppTokenStorage {}
     var nativeChannelTextReceiptApproval: @MainActor (RuntimeDependencyContext) -> NativeChannelTextApproval? = { _ in nil }
     var nativeChannelTextSendApproval: @MainActor (RuntimeDependencyContext) -> NativeChannelTextApproval? = { _ in nil }
     var profileFavoriteRemovalAccesses: @MainActor (RuntimeDependencyContext, UUID) -> [ProfileFavoriteRemovalAccess] = { _, _ in [] }
-    /// 我的 当前权益 (`api/role/info`). No reviewed lease exists yet, so the read stays dormant.
+    /// 我的 当前权益 (`api/role/info`). Issued when the reviewed production gate bundle is on.
     var memberRoleInfoReadApproval: @MainActor (RuntimeDependencyContext) -> MemberRoleInfoReadApproval? = { _ in nil }
-    /// 设置 → 隐私与定位 → 我的待审媒体 (GET list only). Dormant until a reviewed lease exists.
+    /// 设置 → 隐私与定位 → 我的待审媒体 (GET list only). Issued when the reviewed production gate bundle is on. Status stays off.
     var ownMediaReadApproval: @MainActor (RuntimeDependencyContext) -> OwnMediaReadApproval? = { _ in nil }
     let ownMediaImagePreviewSelection = OwnMediaImagePreviewSourceSelection()
     let ownMediaApprovedLinkSelection = OwnMediaApprovedLinkSourceSelection()
     let ownMediaAudioPreviewSelection = OwnMediaAudioPreviewSourceSelection()
     let ownMediaModelPreviewSelection = OwnMediaModelPreviewSourceSelection()
-    /// 公共地图图层读取 (`POST /api/map/public-layers`). Dormant until a reviewed lease exists.
     var mapPublicLayerReadApproval: @MainActor (RuntimeDependencyContext) -> MapPublicLayerReadApproval? = { _ in nil }
     /// 俱乐部动态读取 (`api/club/post/list`, `feed`, `comment/list`, `history`). Dormant until a reviewed lease exists.
     var clubCommunityReadApproval: @MainActor (RuntimeDependencyContext) -> ClubCommunityReadApproval? = { _ in nil }
@@ -379,7 +378,7 @@ extension KeychainTokenStore: AppTokenStorage {}
     var clubOrdinaryAdmissionApproval: @MainActor (RuntimeDependencyContext) -> ClubOrdinaryAdmissionApproval? = { _ in nil }
     var clubRoleAssignmentApproval: @MainActor (RuntimeDependencyContext) -> ClubRoleAssignmentApproval? = { _ in nil }
     var clubRoleRevocationApproval: @MainActor (RuntimeDependencyContext) -> ClubRoleRevocationApproval? = { _ in nil }
-    /// 俱乐部帖子图片上传 (`api/common/uploadOSS`, `bizType=club_post_image`). Dormant until a reviewed lease exists.
+    /// 俱乐部帖子图片上传 (`api/common/uploadOSS`, `bizType=COMMUNITY_POST`). Dormant until a reviewed lease exists.
     var clubPostImageUploadApproval: @MainActor (RuntimeDependencyContext, Int) -> ClubPostImageUploadApproval? = { _, _ in nil }
     var makeClubPostImageUploadTransport: @MainActor () -> any HTTPTransport = { ResponseLimitedHTTPTransport(enabled: true, maximumResponseBytes: 64 * 1024) }
     let profileFavoriteTopicReadAccess: @MainActor (RuntimeDependencyContext) -> ProfileFavoriteTopicReadAccess?
@@ -514,11 +513,11 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else {
             productionGatesEnabled = false
         }
-        self.projectStoryAudioUploadApproval = projectStoryAudioUploadApproval; self.makeProjectStoryAudioUploadTransport = makeProjectStoryAudioUploadTransport
+        self.projectStoryAudioUploadApproval = MPFirstPublishApprovals.fallback(projectStoryAudioUploadApproval, deployment, { MPFirstPublishApprovals.storyAudio($0) }); self.makeProjectStoryAudioUploadTransport = makeProjectStoryAudioUploadTransport
         self.projectTopicImageUploadApproval = projectTopicImageUploadApproval; self.makeProjectTopicImageUploadTransport = makeProjectTopicImageUploadTransport
-        self.projectStoryImageUploadApproval = projectStoryImageUploadApproval; self.makeProjectStoryImageUploadTransport = makeProjectStoryImageUploadTransport
-        self.projectNodeImageUploadApproval = projectNodeImageUploadApproval; self.makeProjectNodeImageUploadTransport = makeProjectNodeImageUploadTransport
-        self.ownedTopicCoverApproval = ownedTopicCoverApproval; self.makeOwnedTopicCoverTransport = makeOwnedTopicCoverTransport
+        self.projectStoryImageUploadApproval = MPFirstPublishApprovals.fallback(projectStoryImageUploadApproval, deployment, { MPFirstPublishApprovals.storyImage($0) }); self.makeProjectStoryImageUploadTransport = makeProjectStoryImageUploadTransport
+        self.projectNodeImageUploadApproval = MPFirstPublishApprovals.fallback(projectNodeImageUploadApproval, deployment, { MPFirstPublishApprovals.nodeImage($0) }); self.makeProjectNodeImageUploadTransport = makeProjectNodeImageUploadTransport
+        self.ownedTopicCoverApproval = MPFirstPublishApprovals.fallback(ownedTopicCoverApproval, deployment, { MPFirstPublishApprovals.ownedCover($0) }); self.makeOwnedTopicCoverTransport = makeOwnedTopicCoverTransport; self.templateAuthoringOriginalReadApproval = MPFirstPublishApprovals.fallback({ _ in nil }, deployment, { MPFirstPublishApprovals.templateAuthoringRead($0) }); self.templateAuthoringOriginalSubmitApproval = MPFirstPublishApprovals.fallback({ _ in nil }, deployment, { MPFirstPublishApprovals.templateAuthoringSubmit($0) })
         self.invoiceLaunchReadApproval = { [gates] context in invoiceLaunchReadApproval(context) ?? gates.playerInvoiceApproval(context) }
         self.clubBadgeManagementApproval = clubBadgeManagementApproval
         self.merchantReviewOriginalReadApproval = merchantReviewOriginalReadApproval
@@ -529,16 +528,16 @@ extension KeychainTokenStore: AppTokenStorage {}
         self.couponLocks = couponLocks
         self.couponReadApproval = couponReadApproval ?? (productionGatesEnabled ? { [gates] in gates.couponRead($0) } : { _ in nil })
         self.couponWriteApproval = couponWriteApproval ?? (productionGatesEnabled ? { [gates] in gates.couponWrite($0) } : { _ in nil })
-        self.templateShelfReadApproval = templateShelfReadApproval
+        self.templateShelfReadApproval = MPFirstPublishApprovals.fallback(templateShelfReadApproval, deployment, { MPFirstPublishApprovals.templateShelf($0) })
         self.messagingHistoryReadApproval = { [gates] context in
             messagingHistoryReadApproval(context) ?? (productionGatesEnabled ? gates.messagingHistory(context) : nil)
         }
         self.walletHistoryReadApproval = walletHistoryReadApproval ?? (productionGatesEnabled ? { [gates] in gates.walletHistory($0) } : { _ in nil })
-        self.roamSessionFactReadAccess = roamSessionFactReadAccess
-        self.roamNearbyEventsReadAccess = roamNearbyEventsReadAccess
+        self.roamSessionFactReadAccess = { [gates] context in roamSessionFactReadAccess(context) ?? (productionGatesEnabled ? gates.roamSessionFact(context) : nil) }
+        self.roamNearbyEventsReadAccess = { [gates] context in roamNearbyEventsReadAccess(context) ?? (productionGatesEnabled ? gates.roamNearbyEvents(context) : nil) }
         self.roamNearbyPlayersReadAccess = { [gates] context in roamNearbyPlayersReadAccess(context) ?? (productionGatesEnabled ? gates.roamNearbyPlayers(context) : nil) }
         self.roamEntryNearbyReadAccess = { [gates] context in roamEntryNearbyReadAccess(context) ?? (productionGatesEnabled ? gates.roamEntryNearby(context) : nil) }
-        self.roamReceivedStampReadAccess = roamReceivedStampReadAccess
+        self.roamReceivedStampReadAccess = { [gates] context in roamReceivedStampReadAccess(context) ?? (productionGatesEnabled ? gates.roamReceivedStamp(context) : nil) }
         self.roamPassportHistoryReadAccess = { [gates] context in
             roamPassportHistoryReadAccess(context) ?? (productionGatesEnabled ? gates.roamPassportHistory(context) : nil)
         }
@@ -547,15 +546,15 @@ extension KeychainTokenStore: AppTokenStorage {}
         }
         self.roamPrivateToolsReadAccess = roamPrivateToolsReadAccess
         self.profileOwnedCouponReadAccess = profileOwnedCouponReadAccess ?? (productionGatesEnabled ? { [gates] in gates.profileOwnedCoupon($0) } : { _ in nil })
-        self.roamAlbumMetadataReadAccess = roamAlbumMetadataReadAccess
-        self.roamTileMemoryReadAccess = roamTileMemoryReadAccess
-        self.profilePublicInfoReadAccess = profilePublicInfoReadAccess
-        self.profileGuideReadAccess = profileGuideReadAccess
+        self.roamAlbumMetadataReadAccess = { [gates] context in roamAlbumMetadataReadAccess(context) ?? (productionGatesEnabled ? gates.roamAlbumMetadata(context) : nil) }
+        self.roamTileMemoryReadAccess = { [gates] context in roamTileMemoryReadAccess(context) ?? (productionGatesEnabled ? gates.roamTileMemory(context) : nil) }
+        self.profilePublicInfoReadAccess = { [gates] context in profilePublicInfoReadAccess(context) ?? (productionGatesEnabled ? gates.playerReads.publicInfo(context) : nil) }
+        self.profileGuideReadAccess = { [gates] context in profileGuideReadAccess(context) ?? (productionGatesEnabled ? gates.playerReads.guide(context) : nil) }
         self.profileFavoritesReadAccess = profileFavoritesReadAccess ?? (productionGatesEnabled ? { [gates] in gates.profileFavorites($0) } : { _ in nil })
         self.profileFavoriteTopicReadAccess = profileFavoriteTopicReadAccess ?? (productionGatesEnabled ? { [gates] in gates.profileFavoriteTopic($0) } : { _ in nil })
         self.profileFavoriteDetailAccess = profileFavoriteDetailAccess ?? (productionGatesEnabled ? { [gates] in gates.profileFavoriteDetail($0) } : { _ in nil })
-        self.profileInviteHistoryReadAccess = profileInviteHistoryReadAccess
-        self.profileWeeklyPointsReadApproval = profileWeeklyPointsReadApproval
+        self.profileInviteHistoryReadAccess = { [gates] context in profileInviteHistoryReadAccess(context) ?? (productionGatesEnabled ? gates.profileInviteHistory(context) : nil) } // 1128 gap #29 (O-14b)
+        self.profileWeeklyPointsReadApproval = { [gates] context in profileWeeklyPointsReadApproval(context) ?? (productionGatesEnabled ? gates.playerReads.weeklyPoints(context) : nil) }
         self.growthNormalReadApproval = { [gates] context in growthNormalReadApproval(context) ?? (productionGatesEnabled ? gates.growthNormalRead(context) : nil) }
         self.cityPlayerReadApproval = { [gates] context in cityPlayerReadApproval(context) ?? gates.cityGame(context)?.readApproval }
         self.teamReadApproval = { [gates] context in
@@ -573,14 +572,15 @@ extension KeychainTokenStore: AppTokenStorage {}
         self.workshopPaidInstallApproval = workshopPaidInstallApproval
         self.workshopPurchasedReadApproval = workshopPurchasedReadApproval
         self.workshopOwnedReadApproval = workshopOwnedReadApproval
-        self.ownerDraftReadApproval = ownerDraftReadApproval
-        self.manualMapReadApproval = manualMapReadApproval
-        self.mapPublicLayerReadApproval = mapPublicLayerReadApproval
+        self.ownerDraftReadApproval = { [gates] context in ownerDraftReadApproval(context) ?? (productionGatesEnabled ? gates.playerReads.ownerDrafts(context) : nil) }
+        self.manualMapReadApproval = { [gates, deployment] context in manualMapReadApproval(context) ?? (productionGatesEnabled && ReleasePlayerReadGrant.allows(deployment, .manualMap) ? gates.playerReads.manualMap(context) : nil) }
+        self.mapPublicLayerReadApproval = { [gates, deployment] context in mapPublicLayerReadApproval(context) ?? (productionGatesEnabled && ReleasePlayerReadGrant.allowsMapLayers(deployment) ? gates.playerReads.publicLayers(context) : nil) }
         self.ownedOrderReadApproval = ownedOrderReadApproval ?? (productionGatesEnabled ? { [gates] in gates.ownedOrder($0) } : { _ in nil })
         if productionGatesEnabled {
             self.profileFavoriteRemovalAccesses = { [gates] context, scope in
                 gates.profileFavoriteRemoval(context, scope: scope)
             }
+            self.memberRoleInfoReadApproval = { [gates] context in gates.playerReads.memberRole(context) }; self.ownMediaReadApproval = { [gates] context in gates.playerReads.ownMediaList(context) }
             self.roamPrivateToolsWriteAccess = { [gates] context in
                 gates.roamPrivateToolsWrite(context)
             }
@@ -606,7 +606,7 @@ extension KeychainTokenStore: AppTokenStorage {}
             nativeBlacklistApproval = { [gates] context in gates.blacklist(context) }; installSocialWriteApprovals(gates)
             clubRoleAssignmentApproval = { MPFirstClubApprovals.roleAssignment($0) }; clubRoleRevocationApproval = { MPFirstClubApprovals.roleRevocation($0) }
             clubPublicRosterApproval = { MPFirstClubApprovals.roster($0) }; clubWelcomeNoteWriteApproval = { MPFirstClubApprovals.welcomeWrite($0) }
-            clubWelcomeNoteReceiptApproval = { MPFirstClubApprovals.welcomeReceipt($0) }; if self.storage.clubWelcomeNoteOriginalJournalDirectory == nil { self.storage.clubWelcomeNoteOriginalJournalDirectory = MPFirstClubApprovals.welcomeDirectory }
+            clubWelcomeNoteReceiptApproval = { MPFirstClubApprovals.welcomeReceipt($0) }; self.clubBadgeManagementApproval = { MPFirstClubApprovals.badges($0) }; if self.storage.clubWelcomeNoteOriginalJournalDirectory == nil { self.storage.clubWelcomeNoteOriginalJournalDirectory = MPFirstClubApprovals.welcomeDirectory }
             self.workshopPurchasedReadApproval = { [gates] context in gates.workshopPurchasedRead(context) }
         }
     }
@@ -623,7 +623,7 @@ extension KeychainTokenStore: AppTokenStorage {}
 
     func teamCommandWriter(context: RuntimeDependencyContext, transport: any HTTPTransport) -> TeamCommandWriter? {
         guard let approval = playerWriteGrant(context)?.team, let api = reviewed?.regional.apiConfiguration else { return nil }
-        return try? TeamCommandWriter(approval: approval, configuration: api, transport: transport)
+        return try? TeamCommandWriter(approval: approval, configuration: api, transport: transport, context: context)
     }
     var reviewed: ReviewedAppDeployment? {
         if case .reviewed(let value) = deployment { return value }; return nil
@@ -723,7 +723,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         transport.roamLiveApproval = roamLiveApproval
         return transport
     }
-    func makeSession() -> AppSession { installTemplateAdoption(AppSession(composition: self)) }
+    func makeSession() -> AppSession { installTemplateAdoption(AppSession(composition: self, activityEditingApproval: MPFirstSocialApprovals.activityEditing(self))) } // fix-1128b-social #27
 }
 
 /// Existing CN auth and independently reviewed bounded reads; coupon mutations additionally
@@ -2579,7 +2579,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         let path = url.path
         guard path == base || path.hasPrefix(base + "/") else { return false }
         let relative = String(path.dropFirst(base.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return relative.hasPrefix("api/v1/community/") || relative.hasPrefix("api/friend/") || relative == "api/play/theme/state" || relative == "api/media/asset/attribution" || relative == "api/orient/scoring/receipt" || ReviewedProductionGateLeases.creatorEditorReadPaths.contains(relative) || ReviewedProductionGateLeases.isPlayGrantPath(relative) || relative == "api/creator/feedback" || relative == "api/creator/maintenance/tickets" || relative == "api/creator/analytics/post-game-outcome" || relative.hasPrefix("api/external-game/")
+        return relative.hasPrefix("api/v1/community/") || relative.hasPrefix("api/friend/") || relative == "api/play/theme/state" || relative == "api/media/asset/attribution" || relative == "api/orient/scoring/receipt" || ReviewedProductionGateLeases.creatorEditorReadPaths.contains(relative) || ReviewedProductionGateLeases.isPlayGrantPath(relative) || relative == "api/creator/feedback" || relative == "api/creator/maintenance/tickets" || relative == "api/creator/analytics/post-game-outcome" || relative.hasPrefix("api/external-game/") || relative == "api/community-trust/reports/mine" // fix-1128b-social #3
     }
 
     private func signedInRuntime(_ captured: SessionIdentity) -> RuntimeDependencyContext? {
@@ -2686,7 +2686,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         }()
         let authPaths = [AuthEndpoint.smsSend, .phone, .userInfo, .logout].map { api.url(for: $0) }
         let auth = authPaths.contains(url)
-        let appleAuth = url == api.url(for: .apple)
+        let appleAuth = url == api.url(for: .apple), weChatAuth = url == api.url(for: .wechatApp) // P0-5: same one-field form shape
         let publicHome = PublicMerchantHomeCompositionScope.accepts(request, baseURL: api.baseURL)
         let roamShareSnapshot = ReviewedRoamShareSnapshotReadRoute.accepts(request, baseURL: api.baseURL)
         let publicTopicsRoute = ClubPublicTopicsRoute(request: request, baseURL: api.baseURL)
@@ -2715,9 +2715,9 @@ extension KeychainTokenStore: AppTokenStorage {}
             guard deployment.regional.market == .china,
                   deployment.regional.canUseDomesticChinaPhone,
                   CNAccountSessionService.accepts(request, configuration: api) else { throw APIError.notConfigured }
-        } else if appleAuth {
-            guard deployment.appleSignInApproved,
-                  Self.acceptsAppleLogin(request, configuration: api) else { throw APIError.notConfigured }
+        } else if appleAuth || weChatAuth {
+            guard weChatAuth ? deployment.weChatSignInApproved && Self.acceptsAppleLogin(request, configuration: api, endpoint: .wechatApp, field: "code")
+                  : deployment.appleSignInApproved && Self.acceptsAppleLogin(request, configuration: api) else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
@@ -2883,6 +2883,9 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if !templateShelfDetailClaimed, ReviewedMerchantOperationsRoute.kind(request, baseURL: api.baseURL, token: captured.token) != nil {
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer, captured.role == "merchant" else { throw APIError.notConfigured }
+        } else if ReviewedMerchantOperationsRoute.refusedBodyCheckedSave(request, baseURL: api.baseURL, token: captured.token) {
+            // Decor/NPC bodies that fail the reviewed allowlist stay refused, including when a path-only merchant route would admit them.
+            throw APIError.notConfigured
         } else if url == api.baseURL.appendingPathComponent("api/merchant/coop-profile") || url == api.baseURL.appendingPathComponent("api/coupon/command-receipt") {
             guard captured.isSignedInContentViewer,
                   let account = captured.accountID, let role = captured.role, let token = captured.token,
@@ -3414,19 +3417,17 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let token = captured.token, AuthRequestBuilder.isValidToken(token),
                   PrivateHomeRequestBoundary.accepts(request, baseURL: api.baseURL) else { throw APIError.notConfigured }
         } else if manualRead != nil || publicLayers {
-            guard deployment.reads.contains(.manualMap), let selectedArea,
-                  let account = captured.accountID, account > 0,
-                  let role = captured.role, !role.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let token = captured.token,
-                  let session = try? PlayExperienceSession(accountID: account, epoch: captured.epoch,
-                    namespace: deployment.storageScope.service, token: token, role: role) else { throw APIError.notConfigured }
-            let context = RuntimeDependencyContext(market: deployment.regional.market, baseURL: api.baseURL,
-                role: role, session: session)
-            guard let approval = manualMapReadApproval(context), approval.matches(context) else { throw APIError.notConfigured }
-            readApprovalStillValid = { [manualMapReadApproval, manualMapSelection] in
-                guard let currentApproval = manualMapReadApproval(context) else { return false }
-                return manualMapSelection?.snapshot == selectedArea && currentApproval.revision == approval.revision && currentApproval.matches(context)
-            }
+            if GuestMapCityNodeAdmission.allows(manualRead, identity: captured, market: deployment.regional.market, grantsManualMap: deployment.reads.contains(.manualMap)) {
+                readApprovalStillValid = { [manualMapSelection] in manualMapSelection?.snapshot == selectedArea }
+            } else if deployment.reads.contains(.manualMap), let selectedArea,
+                      let account = captured.accountID, account > 0,
+                      let role = captured.role, !role.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      let token = captured.token,
+                      let session = try? PlayExperienceSession(accountID: account, epoch: captured.epoch, namespace: deployment.storageScope.service, token: token, role: role),
+                      let context = Optional(RuntimeDependencyContext(market: deployment.regional.market, baseURL: api.baseURL, role: role, session: session)),
+                      let approval = manualMapReadApproval(context), approval.matches(context) {
+                readApprovalStillValid = { [manualMapReadApproval, manualMapSelection] in guard let currentApproval = manualMapReadApproval(context) else { return false }; return manualMapSelection?.snapshot == selectedArea && currentApproval.revision == approval.revision && currentApproval.matches(context) }
+            } else { throw APIError.notConfigured }
         } else if publicMapLayer != nil {
             guard !deployment.reads.isDisjoint(with: [.manualMap, .publicMapLayers]),
                   captured.isSignedInContentViewer,
@@ -3538,7 +3539,7 @@ extension KeychainTokenStore: AppTokenStorage {}
                 && request.value(forHTTPHeaderField: "Authorization") == nil
             guard deployment.contentDetails == .activityAndTopic,
                   (guestRead || captured.isSignedInContentViewer), route.accepts(request) else { throw APIError.notConfigured }
-        } else if OfficialPublicEventReadRoute.accepts(request, baseURL: api.baseURL) {
+        } else if officialPublicEventReadSelection.ownsPublicRead(request, baseURL: api.baseURL, namespace: deployment.storageScope.service) {
             let selection = officialPublicEventReadSelection
             guard deployment.regional.market == .china, deployment.reads.contains(.officialPublicEventCatalogAndDetail),
                   captured.isPublicTemplateViewer, let source = selection.source,
@@ -3592,7 +3593,7 @@ extension KeychainTokenStore: AppTokenStorage {}
             // Owner 2026-11-25 MP-first rule: the merchant writes the MP sends; the server checks the merchant role.
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
-        } else if ReviewedNearbyTeamWriteRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
+        } else if ReviewedNearbyTeamWriteRoute.accepts(request, baseURL: api.baseURL, token: captured.token) || ReviewedTeamMembershipWriteRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if ReviewedNearbyTeamReadRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
@@ -3618,9 +3619,9 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else {
             guard request.httpMethod == "POST", deployment.reads.contains(.homeAndSearch),
                   captured.isPublicTemplateViewer,
-                  reads.contains(where: { api.baseURL.appendingPathComponent($0) == url }) else { throw APIError.notConfigured }
+                  PublicPlayTemplateReadRoute.accepts(request, baseURL: api.baseURL) || reads.contains(where: { api.baseURL.appendingPathComponent($0) == url }) else { throw APIError.notConfigured }
         }
-        if !auth && !appleAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
+        if !auth && !appleAuth && !weChatAuth && !publicHome && !roamShareSnapshot, request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) != captured.token.map({ Data($0.utf8) }) { throw CancellationError() }
         try Task.checkCancellation()
         guard current() == captured, readApprovalStillValid?() != false else { throw CancellationError() }
         do {
@@ -3915,23 +3916,23 @@ extension CompositionHTTPTransport {
 private extension Character { var isASCIIDigit: Bool { isASCII && isNumber } }
 
 extension CompositionHTTPTransport {
-    fileprivate static func acceptsAppleLogin(_ request: URLRequest, configuration: APIConfiguration) -> Bool {
+    fileprivate static func acceptsAppleLogin(_ request: URLRequest, configuration: APIConfiguration, endpoint: AuthEndpoint = .apple, field: String = "identityToken") -> Bool {
         guard request.httpMethod == "POST", request.httpBodyStream == nil,
               request.value(forHTTPHeaderField: "Accept") == "application/json",
               request.value(forHTTPHeaderField: "Authorization") == nil,
-              let url = request.url, url == configuration.url(for: .apple),
+              let url = request.url, url == configuration.url(for: endpoint),
               url.query == nil, url.fragment == nil else { return false }
         let prefix = "multipart/form-data; boundary="
         guard let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
               let body = request.httpBody, body.count <= 4096,
               let text = String(data: body, encoding: .utf8) else { return false }
         let boundary = String(type.dropFirst(prefix.count))
-        let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"identityToken\"\r\n\r\n"
+        let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"\r\n\r\n"
         guard let range = text.range(of: marker),
               let end = text[range.upperBound...].range(of: "\r\n") else { return false }
         let token = String(text[range.upperBound..<end.lowerBound])
         guard AuthRequestBuilder.isValidToken(token),
-              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: ["identityToken": token],
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: [field: token],
                   token: nil, boundary: boundary) else { return false }
         return canonical.httpBody == body
     }
@@ -4104,72 +4105,5 @@ enum ReviewedNearbyTeamReadRoute {
         default:
             return false
         }
-    }
-}
-
-/// Merchant operations (`MerchantOperationsService`): the four baseline reads a save needs and the four reviewed saves
-/// (decor, cooperation, NPC character, perk template). Bodies are checked against per-path key allowlists with scalar values
-/// only (`params` may carry `{"clearCapacity":true}`). Profile and story saves are not matched.
-enum ReviewedMerchantOperationsRoute {
-    enum Kind: Equatable { case read, write(path: String) }
-    static let writePaths: Set<String> = ["api/merchant/decor/save", "api/merchant/coop-profile/save", "api/merchant/npc/save", "api/merchant/city-node/template/submit", "api/merchant/business-status/update"]
-    private static let decor: Set<String> = ["coverImage", "slogan", "cityRole", "storyTitle", "gallery", "tags", "featuredType", "featuredId", "serviceTag",
-        "serviceText", "locationLat", "locationLng", "locationVerified", "categoryIds", "address"]
-    private static let coop: Set<String> = ["availableTime", "demand", "capacity", "params", "chargeType", "suitActivityTypes", "coopOpen"]
-    private static let npc: Set<String> = ["name", "avatar", "greeting", "persona", "knowledge"]
-    private static let template: Set<String> = ["id", "title", "validationMethod", "duration", "usageLocation", "ruleInstructions", "hint1", "hint2",
-        "answerReveal", "storyText", "storyJson", "activityCategoryids", "categoryId", "imgUrl", "couponId", "description", "players", "requiredMaterials",
-        "questionAnswer", "questionName", "questionA", "questionB", "questionC", "questionD", "correctAnswer", "feedbackText"]
-
-    static func kind(_ request: URLRequest, baseURL: URL, token: String?) -> Kind? {
-        guard let token, AuthRequestBuilder.isValidToken(token),
-              request.httpMethod == "POST", request.httpBodyStream == nil,
-              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
-              request.value(forHTTPHeaderField: "Accept") == "application/json",
-              request.value(forHTTPHeaderField: "Cookie") == nil,
-              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
-              let url = request.url, url.fragment == nil,
-              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.user == nil, parts.password == nil, parts.query == nil else { return nil }
-        let type = request.value(forHTTPHeaderField: "Content-Type")
-        func exactPath(_ path: String) -> Bool { parts.path == baseURL.appendingPathComponent(path).path }
-        if let form = MerchantBusinessStatusAdmission.kind(contentType: type, body: request.httpBody, matches: exactPath("api/merchant/business-status/update")) { return form }
-        if exactPath("api/merchant/coop-profile") || exactPath("api/merchant/npc/profile") {
-            return type == "application/json" && request.httpBody == Data("{}".utf8) ? .read : nil
-        }
-        // Reads sent as canonical multipart: empty (`merchant/info`) or a single positive `id` (`template/myinfo`).
-        if exactPath("api/merchant/info") || exactPath("api/template/myinfo") {
-            guard let type, type.hasPrefix("multipart/form-data; boundary="), let body = request.httpBody, body.count <= 512,
-                  let text = String(data: body, encoding: .utf8) else { return nil }
-            let boundary = String(type.dropFirst("multipart/form-data; boundary=".count))
-            var fields: [String: String] = [:]
-            if exactPath("api/template/myinfo") {
-                let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n"
-                guard let range = text.range(of: marker), let end = text[range.upperBound...].range(of: "\r\n"),
-                      let id = Int(text[range.upperBound..<end.lowerBound]), id > 0 else { return nil }
-                fields["id"] = String(id)
-            }
-            guard let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary),
-                  canonical.httpBody == body else { return nil }
-            return .read
-        }
-        guard type == "application/json", let body = request.httpBody, !body.isEmpty, body.count <= 16_384,
-              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any], !object.isEmpty else { return nil }
-        let allowed: Set<String>, required: Set<String>, path: String
-        if exactPath("api/merchant/decor/save") { allowed = decor; required = []; path = "api/merchant/decor/save" }
-        else if exactPath("api/merchant/coop-profile/save") { allowed = coop; required = ["availableTime", "demand"]; path = "api/merchant/coop-profile/save" }
-        else if exactPath("api/merchant/npc/save") { allowed = npc; required = npc; path = "api/merchant/npc/save" }
-        else if exactPath("api/merchant/city-node/template/submit") { allowed = template; required = ["title"]; path = "api/merchant/city-node/template/submit" }
-        else { return nil }
-        let keys = Set(object.keys)
-        guard keys.isSubset(of: allowed), required.isSubset(of: keys) else { return nil }
-        for (key, value) in object {
-            if key == "params" {
-                guard let params = value as? [String: Any], params.count == 1, params["clearCapacity"] as? Bool == true else { return nil }
-            } else if !(value is String || value is NSNumber || value is NSNull) { return nil }
-            if path == "api/merchant/npc/save", !(value is String) { return nil }
-        }
-        return .write(path: path)
     }
 }

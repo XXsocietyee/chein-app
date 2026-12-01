@@ -13,6 +13,7 @@ import SwiftUI
         let center = session.roamReader.searchArea?.coordinate
         RoamTerritoryView(
             service: territoryService,
+            signedIn: session.isSignedIn,
             cityGameService: cityGameService,
             boardId: boardId,
             initialCoordinate: center,
@@ -60,6 +61,7 @@ import SwiftUI
     }
 
     let service: RoamTerritoryService?
+    var signedIn = true
     var cityGameService: CityGameHTTPService? = nil
     var boardId: String? = nil
     var initialCoordinate: RoamCoordinate? = nil
@@ -71,10 +73,15 @@ import SwiftUI
     var monopolyPointsBalance: (@MainActor () async -> Int64?)? = nil
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var selectedTab: Tab
 
     init(
         service: RoamTerritoryService?,
+        signedIn: Bool = true,
         cityGameService: CityGameHTTPService? = nil,
         boardId: String? = nil,
         initialCoordinate: RoamCoordinate? = nil,
@@ -85,6 +92,7 @@ import SwiftUI
         initialTab: Tab = .nearby
     ) {
         self.service = service
+        self.signedIn = signedIn
         self.cityGameService = cityGameService
         self.boardId = boardId
         self.initialCoordinate = initialCoordinate
@@ -112,6 +120,37 @@ import SwiftUI
         ChannelCopy.text(zh, en, locale: locale)
     }
 
+    /// OWNER GOAL P1: a place without a name reads as MP `map-layers.js` 未命名地点, never its point / territory id.
+    private func placeTitle(_ title: String?) -> String {
+        let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy("未命名地点", "Unnamed place") : trimmed
+    }
+
+    /// OWNER GOAL P1: the server's status word (`AVAILABLE`, `HELD`, `PROTECTED`, …) is never shown raw.
+    /// Known words read like the city game board; anything else falls back to the row's own claimed / protected flags.
+    private func statusLabel(_ wire: String?, claimed: Bool, isProtected: Bool) -> String {
+        switch CityPropertyStatus(rawValue: (wire ?? "").uppercased()) {
+        case .available?: return copy("可占领", "Open to claim")
+        case .held?: return copy("已被占领", "Claimed")
+        case .protected?: return copy("保护中", "Protected")
+        case .paused?: return copy("商户暂停", "Paused by the venue")
+        case .safetyBlocked?: return copy("因安全原因关闭", "Closed for safety")
+        case nil:
+            if isProtected { return copy("保护中", "Protected") }
+            return claimed ? copy("已被占领", "Claimed") : copy("可占领", "Open to claim")
+        }
+    }
+
+    /// k60 #311: the unavailable state is never a dead end. Signed out: 登录 (sheet over this page, or the 我的 tab);
+    /// signed in but outside an open region: 返回.
+    private var unavailableAction: (title: String, action: () -> Void) {
+        if !signedIn, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+            return (copy("登录", "Sign in"), signIn)
+        }
+        let close = dismiss
+        return (copy("返回", "Back"), { close() })
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.lg) {
@@ -125,7 +164,8 @@ import SwiftUI
                         kind: .empty,
                         title: Text(verbatim: copy("领地功能未开启", "Territory unavailable")),
                         detail: Text(verbatim: copy("请先登录并在已开放的城市区域中打开。", "Sign in inside an open CITY region to use merged territory.")),
-                        primaryVerbatim: nil
+                        primaryVerbatim: unavailableAction,
+                        primaryIdentifier: "roamTerritory.unavailable.action"
                     )
                     .accessibilityIdentifier("roamTerritory.unavailable")
                 } else {
@@ -139,8 +179,7 @@ import SwiftUI
                             .accessibilityIdentifier("roamTerritory.error")
                     }
                     if loading {
-                        CYSkeleton()
-                            .accessibilityLabel(Text(verbatim: copy("正在加载领地信息", "Loading territory data")))
+                        CYSkeleton(label: LocalizedStringKey(copy("正在加载领地信息", "Loading territory data")))
                             .accessibilityIdentifier("roamTerritory.loading")
                     }
                     if let monopolyService {
@@ -162,30 +201,18 @@ import SwiftUI
         .task { await reloadAll() }
     }
 
+    /// native-r3-b: the MP three-tab switcher as a system segmented picker (was three pill buttons).
     private var tabBar: some View {
-        HStack(spacing: CYSpacing.sm) {
-            CYPillButton(verbatim: copy("附近格子", "Nearby"), style: selectedTab == .nearby ? .primary : .secondary, fullWidth: false) {
-                selectedTab = .nearby
-                Task { await reloadAll() }
-            }
-            .accessibilityLabel(Text(verbatim: copy("附近格子", "Nearby")))
-            .accessibilityAddTraits(selectedTab == .nearby ? .isSelected : [])
-            .accessibilityIdentifier("roamTerritory.tab.nearby")
-            CYPillButton(verbatim: copy("我的领地", "Mine"), style: selectedTab == .mine ? .primary : .secondary, fullWidth: false) {
-                selectedTab = .mine
-                Task { await reloadAll() }
-            }
-            .accessibilityLabel(Text(verbatim: copy("我的领地", "Mine")))
-            .accessibilityAddTraits(selectedTab == .mine ? .isSelected : [])
-            .accessibilityIdentifier("roamTerritory.tab.mine")
-            CYPillButton(verbatim: copy("赛季排行", "Leaderboard"), style: selectedTab == .leaderboard ? .primary : .secondary, fullWidth: false) {
-                selectedTab = .leaderboard
-                Task { await reloadAll() }
-            }
-            .accessibilityLabel(Text(verbatim: copy("赛季排行", "Leaderboard")))
-            .accessibilityAddTraits(selectedTab == .leaderboard ? .isSelected : [])
-            .accessibilityIdentifier("roamTerritory.tab.leaderboard")
+        Picker(selection: $selectedTab) {
+            Text(verbatim: copy("附近格子", "Nearby")).tag(Tab.nearby)
+            Text(verbatim: copy("我的领地", "Mine")).tag(Tab.mine)
+            Text(verbatim: copy("赛季排行", "Leaderboard")).tag(Tab.leaderboard)
+        } label: {
+            Text(verbatim: copy("领地", "Territory"))
         }
+        .cyAdaptiveSegmented()
+        .onChange(of: selectedTab) { _, _ in Task { await reloadAll() } }
+        .accessibilityIdentifier("roamTerritory.tabs")
     }
 
     @ViewBuilder private var contentSection: some View {
@@ -219,13 +246,14 @@ import SwiftUI
 
         if let items = nearby?.items, !items.isEmpty {
             ForEach(items) { item in
-                let resolvedOwner = item.ownerNickname ?? item.ownerMemberId.map { "#\($0)" }
+                let resolvedOwner = item.ownerNickname ?? item.ownerMemberId.map { _ in copy("一位玩家", "A player") }
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text(verbatim: item.title ?? item.pointId ?? item.id)
+                    Text(verbatim: placeTitle(item.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
-                    HStack(spacing: CYSpacing.sm) {
-                        CYStatusChip(verbatim: item.status, tone: item.isProtected ? .warning : (item.claimed ? .info : .success))
+                    // a11y-dt r3: up to six chips wrap onto new lines instead of running off the card (long English, AX sizes).
+                    ClubR1WrapLayout(spacing: CYSpacing.sm) {
+                        CYStatusChip(verbatim: statusLabel(item.status, claimed: item.claimed, isProtected: item.isProtected), tone: item.isProtected ? .warning : (item.claimed ? .info : .success))
                         if let track = item.trackIndex {
                             CYStatusChip(verbatim: copy("格 #\(track)", "Tile #\(track)"), tone: .neutral)
                         }
@@ -236,7 +264,7 @@ import SwiftUI
                             CYStatusChip(verbatim: tier.code + " " + tier.name(chinese: ChannelCopy.isChinese(locale)), tone: .info)
                         }
                         if let level = item.upgradeLevel {
-                            CYStatusChip(verbatim: "Lv\(level) " + CityMonopolyLevel.name(level, chinese: ChannelCopy.isChinese(locale)), tone: .neutral)
+                            CYStatusChip(verbatim: CYLevelText.text(level) + " " + CityMonopolyLevel.name(level, chinese: ChannelCopy.isChinese(locale)), tone: .neutral)
                         }
                         if let decay = CityDecayState(wire: item.decayState), decay != .ok {
                             CYStatusChip(verbatim: decay.label(chinese: ChannelCopy.isChinese(locale)), tone: .warning)
@@ -244,16 +272,17 @@ import SwiftUI
                     }
                     CYFactRow(label: Text(verbatim: copy("地主", "Owner")), value: resolvedOwner ?? "—")
                         .accessibilityLabel(Text(verbatim: copy("地主 \(resolvedOwner ?? copy("未知", "Unknown"))", "Owner \(resolvedOwner ?? copy("Unknown", "Unknown"))")))
-                    CYFactRow(label: Text(verbatim: copy("打卡积分收益", "Check-in revenue (pts)")), value: "\(item.ownerRevenuePoints) pts")
-                    CYFactRow(label: Text(verbatim: copy("访客过路积分", "Visitor toll (pts)")), value: "\(item.checkinTollPoints) pts")
-                    HStack(spacing: CYSpacing.sm) {
+                    CYFactRow(label: Text(verbatim: copy("打卡积分收益", "Check-in revenue (pts)")), value: copy("\(item.ownerRevenuePoints) 积分", "\(item.ownerRevenuePoints) pts"))
+                    CYFactRow(label: Text(verbatim: copy("访客过路积分", "Visitor toll (pts)")), value: copy("\(item.checkinTollPoints) 积分", "\(item.checkinTollPoints) pts"))
+                    // a11y-dt r3: the actions stack (same order) at accessibility sizes so no label is cut.
+                    actionStack {
                         CYPillButton(verbatim: copy("照片占领", "Claim (Photo)"), style: .primary, fullWidth: false) {
                             claimingItem = item
                             uploadedPhotoURL = nil
                             errorMessage = nil
                         }
                         .disabled(busyAction || item.isProtected || photoContext == nil || captureFix == nil)
-                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(item.title ?? item.pointId ?? item.id)", "Claim \(item.title ?? item.pointId ?? item.id) with photo")))
+                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(placeTitle(item.title))", "Claim \(placeTitle(item.title)) with photo")))
                         .accessibilityIdentifier("roamTerritory.claim.\(item.id)")
 
                         if item.claimed {
@@ -261,7 +290,7 @@ import SwiftUI
                                 Task { await submitCheckin(item) }
                             }
                             .disabled(busyAction || captureFix == nil)
-                            .accessibilityLabel(Text(verbatim: copy("打卡 \(item.title ?? item.pointId ?? item.id)", "Check in at \(item.title ?? item.pointId ?? item.id)")))
+                            .accessibilityLabel(Text(verbatim: copy("打卡 \(placeTitle(item.title))", "Check in at \(placeTitle(item.title))")))
                             .accessibilityIdentifier("roamTerritory.checkin.\(item.id)")
                         }
                         if monopolyService != nil, item.propertyId != nil {
@@ -281,6 +310,13 @@ import SwiftUI
         }
     }
 
+    private func actionStack<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+        return layout { content() }
+    }
+
     @ViewBuilder private var myTerritoriesSection: some View {
         if myRows.isEmpty, !loading {
             CYEmptyState(systemImage: "flag", LocalizedStringKey(copy("暂未占领领地", "No claimed territories yet")))
@@ -288,12 +324,13 @@ import SwiftUI
         } else {
             ForEach(myRows) { row in
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: row.title ?? row.pointId ?? row.territoryId)
+                    Text(verbatim: placeTitle(row.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
-                    CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: row.status ?? "—")
-                        .accessibilityLabel(Text(verbatim: copy("状态 \(row.status ?? copy("未知", "Unknown"))", "Status \(row.status ?? "Unknown")")))
-                    CYFactRow(label: Text(verbatim: copy("累计积分收益", "Total revenue (pts)")), value: "\(row.revenueTotalPoints ?? 0) pts")
+                    let rowStatus = statusLabel(row.status, claimed: true, isProtected: (row.protectedUntilMillis ?? 0) > Int64(Date().timeIntervalSince1970 * 1000))
+                    CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: rowStatus)
+                        .accessibilityLabel(Text(verbatim: copy("状态 \(rowStatus)", "Status \(rowStatus)")))
+                    CYFactRow(label: Text(verbatim: copy("累计积分收益", "Total revenue (pts)")), value: copy("\(row.revenueTotalPoints ?? 0) 积分", "\(row.revenueTotalPoints ?? 0) pts"))
                     CYFactRow(label: Text(verbatim: copy("打卡次数", "Check-ins")), value: "\(row.checkinCount ?? 0)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,12 +345,12 @@ import SwiftUI
             CYSectionHeader(LocalizedStringKey(copy("赛季积分地主榜", "Season Points Leaders")))
             ForEach(board.leaders) { leader in
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: leader.ownerNickname ?? "#\(leader.ownerMemberId)")
+                    Text(verbatim: leader.ownerNickname ?? copy("一位玩家", "A player"))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     CYFactRow(label: Text(verbatim: copy("领地数", "Territories")), value: "\(leader.territoryCount)")
                     CYFactRow(label: Text(verbatim: copy("打卡人次", "Check-ins")), value: "\(leader.totalCheckins)")
-                    CYFactRow(label: Text(verbatim: copy("积分总收益", "Total points")), value: "\(leader.totalRevenuePoints) pts")
+                    CYFactRow(label: Text(verbatim: copy("积分总收益", "Total points")), value: copy("\(leader.totalRevenuePoints) 积分", "\(leader.totalRevenuePoints) pts"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.md)
@@ -372,7 +409,7 @@ import SwiftUI
     @ViewBuilder private func claimSheetCard(_ item: RoamTerritoryItem) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             CYSectionHeader(LocalizedStringKey(copy("实景占领证明", "Photo + GPS Claim")))
-            Text(verbatim: item.title ?? item.pointId ?? item.id)
+            Text(verbatim: placeTitle(item.title))
                 .cyText(.cardTitle)
                 .foregroundStyle(CYColor.textPrimary)
             if let photoContext {
@@ -530,13 +567,17 @@ import SwiftUI
     }
 
     private func describeError(_ error: Error) -> String {
+        // MP shows the server message, else a sentence; never the raw code or the system error text.
+        let language: BackendErrorLanguage = locale.identifier.hasPrefix("zh") ? .zhHans : .en
         switch error {
         case RoamTerritoryError.rejected(_, let code, let message):
-            return message?.isEmpty == false ? "\(code): \(message!)" : code
+            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty { return text }
+            return BackendErrorCatalog.sentence(code: code, language: language)
         case CityGameServiceError.rejected(_, let code):
-            return code
+            return BackendErrorCatalog.sentence(code: code, language: language)
         default:
-            return error.localizedDescription
+            return BackendErrorCatalog.generic.text(language)
         }
     }
 }

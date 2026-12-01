@@ -53,11 +53,14 @@ import QuestifyCore
     let offlineExample: Bool
     let localHistoryReader: (any RoamExperienceReading)?
     let albumMetadataReader: RoamAlbumMetadataReader?
-    /// Real map + fog behind the HUD. nil, or `PersonalFogFeature.liveRevealEnabled == false`, keeps the static backdrop.
+    /// A fixture map + fog behind the HUD. nil: the live marker map with this walk's own fog (gap #24, `RoamLiveFogHost`).
     private(set) var fogMap: RoamLiveFogMap? = nil
     func withFogMap(_ value: RoamLiveFogMap?) -> Self { var copy = self; copy.fogMap = value; return copy }
     @StateObject private var browse: RoamPausedBrowsePresentation
     @StateObject private var model: RoamLiveViewModel
+    /// MP shop strip BL-70 「N 人打过卡」 (`_loadShopStripVisitors`, sourceType 2 = registered merchant).
+    @StateObject private var shopVisitors = RoamShopVisitorsModel()
+    @Environment(\.socialRoamCapabilities) private var socialCapabilities
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -68,11 +71,18 @@ import QuestifyCore
     @AppStorage(RoamFogPreference.storageKey) private var fogOff = false
     @AppStorage(FreeMapKind.storageKey) private var mapKindRaw = FreeMapKind.black.rawValue
     @State private var showTools = false
+    /// MP pcard__rules 查看玩法说明 (pages/roam/index.wxml:550): the HUD info button opens the 怎么玩 sheet.
+    @State private var howToShown = false
+    /// MP `cy-map-address-search` (输入地址) on the live map; a pick moves the camera (MP `onSearchPick`).
+    @State private var addressSearchShown = false
+    @State private var mapCamera: MapCameraPosition = .userLocation(fallback: .automatic)
     /// ROAM-9a: MP `_runners` (pages/roam/index.js:2827-2842); a failed read keeps the previous rows.
     @Environment(\.playRoamGapService) private var roamGap
     @State private var runners: [RoamNearbyRunner] = []
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.roamFinishedRecordsArchive) private var roamFinishedRecordsArchive
+    @State private var uploadedFinishedRecords: Set<Int> = []
     /// Location-purpose consent is asked once, on the first GO, by the inline card; the stored answer seeds this state and
     /// still feeds `owner.start(purposeAccepted:)`, which stays the source of truth.
     @AppStorage("roamLivePurposeAcceptedV1") private var storedPurposeAccepted = false
@@ -81,9 +91,14 @@ import QuestifyCore
     @State private var confirmFinish = false
     @State private var showingLocationPriming = false
     @State private var locationPrimingAllowed = false
-    @State private var showRules = false
     /// ROAM-2: pages/roam `openCheckinView` after a confirmed visit → 城市贴纸 / 今日城市签.
     @State private var checkin: RoamCheckinTarget?
+    /// The last place visit that failed (MP `_sendCheckin` / `_discoverRoamPoi` toasts are per operation).
+    @State private var visitFailure: RoamVisitFailureCopy.Failure?
+    /// MP `screen === 'opening'`: the brand opening between GO and the map (4.2 s, 0.22 s with Reduce Motion).
+    @State private var openingShown = false
+    /// MP 主题半屏 (`openTopicView`): a registered shop carrying a topic.
+    @State private var topicShop: RoamLiveTopicShop?
     @State private var revealTick = 0
     @State private var revealToastShown = false
     @State private var revealToastTask: Task<Void, Never>?
@@ -94,7 +109,24 @@ import QuestifyCore
     @State private var goCommitted = false
     /// P-040: the session list is a persistent system sheet over the map (Apple Maps / Fitness pattern).
     @State private var sessionSheetShown = false
+    /// fix/1128c: the roam guide (漫游提示) sheet and its journal of reviewed lines for this session.
+    @State private var guideShown = false
+    @State private var guideJournal = AIGuideJournal()
     @State private var sessionDetent: PresentationDetent = .fraction(0.3)
+    /// ROAM-r11-3: the place marker the player tapped.
+    @State private var selectedPlaceID: Int?
+    /// MP `onMarkerTap`: one map selection for place pins and merchant pins (ids of the two layers may collide).
+    @State private var mapPick: RoamLiveMapPick?
+    /// MP BL-02 (`utils/roam-idle.js`): display-only stationary detector; never touches time, distance or reveal.
+    @State private var idle = RoamLiveIdleDetector()
+    /// ROAM-r11-1: the official event carried in from 去漫游 (MP onLoad `eventId` / `missionCode`).
+    @ObservedObject private var officialHandoff = RoamOfficialEventHandoff.shared
+    @Environment(\.roamOfficialArrival) private var officialArrival
+    @Environment(\.roamPresenceVisibility) private var roamPresenceVisibility
+    @Environment(\.roamClearLocal) private var roamClearLocal
+    @Environment(\.roamDiscoverDestinations) private var discoverDestinations
+    /// MP P-32 `liveCards`: nearby activity + team cards from the map home's entry read; nil hides the strip.
+    @Environment(\.roamLiveCards) private var liveCards
     init(controller: RoamLiveSessionController, offlineExample: Bool = false, localHistoryReader: (any RoamExperienceReading)? = nil, albumMetadataReader: RoamAlbumMetadataReader? = nil, browsePresentation: RoamPausedBrowsePresentation? = nil) {
         self.offlineExample = offlineExample; self.localHistoryReader = localHistoryReader; self.albumMetadataReader = albumMetadataReader
         _browse = StateObject(wrappedValue: browsePresentation ?? RoamPausedBrowsePresentation())
@@ -112,7 +144,17 @@ import QuestifyCore
     /// status, nearby and trace lists sit in one persistent system sheet with the Apple Maps detents.
     private var sessionContent: some View {
         liveMapGround
+        .modifier(RoamLiveMapWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude))
+        .environment(\.aiGuideJournal, guideJournal)
         .toolbar {
+            // MP 输入地址 (pages/roam/index.wxml:297): the one search entry on the live map.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { addressSearchShown = true } label: { Label("roam.live.addressSearch.title", systemImage: "magnifyingglass") }
+                    .accessibilityIdentifier("roam.live.addressSearch")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                AIGuideToolbarButton(surface: .roam, journal: guideJournal, open: openGuide)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 InGameChannelToolbarButton(
                     scope: .roam(district: fogMap?.area.label ?? "nearby"),
@@ -121,12 +163,9 @@ import QuestifyCore
                     reloadTrigger: fogMap?.area.label ?? ""
                 )
             }
+            // MP pbar 更多 (roam-more): one entry for 附近正在走的人 / 玩法说明 / 设置; the rules are a row inside it.
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showRules = true } label: { Label("roam.live.rules", systemImage: "info.circle") }
-                    .accessibilityIdentifier("roam.live.rules")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showTools = true } label: { Label("roamTools.title", systemImage: "slider.horizontal.3") }
+                Button { showTools = true } label: { Label("roamTools.more.title", systemImage: "ellipsis.circle") }
                     .accessibilityIdentifier("roam.live.tools")
             }
         }
@@ -150,9 +189,24 @@ import QuestifyCore
         .presentationContentInteraction(.scrolls)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
+        // ROAM-r11-7: 首次发现商家 card after the first visit to a shop.
+        .sheet(item: firstDiscoveryBinding) { place in
+            if let discoverDestinations { RoamFirstDiscoverySheet(place: place, destinations: discoverDestinations) }
+        }
+        .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
+        .sheet(isPresented: $howToShown) {
+            NavigationStack { RoamLiveHowToView() }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $addressSearchShown) {
+            RoamLiveAddressSearchSheet(places: owner.places, shops: owner.registeredShops, center: addressSearchCenter,
+                                       makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
+        }
         .sheet(isPresented: $showTools) {
-            RoamSessionToolsSheetView(runners: runners, presenceEnabled: owner.presenceEnabled,
-                                      fogOn: fogOnBinding, mapKind: mapKindBinding, reduceMotion: reducedMotionBinding)
+            RoamSessionToolsSheetView(runners: runners, presenceEnabled: owner.presenceEnabled, ownExplorePercent: owner.explorationPercent,
+                                      fogOn: fogOnBinding, mapKind: mapKindBinding, reduceMotion: reducedMotionBinding,
+                                      onSetPresence: presenceSwitch, onClearLocal: roamClearLocal)
         }
         .sheet(isPresented: $showingLocationPriming, onDismiss: {
             guard locationPrimingAllowed else { return }
@@ -191,10 +245,10 @@ import QuestifyCore
                 "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
                 locale: locale))
         }
-        .sheet(isPresented: $showRules) {
-            NavigationStack { RoamLiveRulesView() }.cySheet()
-        }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
+        .sheet(item: $topicShop) { target in
+            RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic)
+        }
         .background {
             if let target = browse.target {
                 RoamPausedBrowseSheetOwner(presentation: browse, target: target,
@@ -214,7 +268,9 @@ import QuestifyCore
                 set: { on in PlayReducedMotionPreference.set(on, in: .standard); playReducedMotion = on })
     }
     /// MP `_fetchRunners` runs only while `presenceVisible` and walking; off clears the rows (`_clearNearbyRunners`).
-    private var runnersReadKey: Bool { owner.presenceEnabled && owner.phase == .active && roamGap != nil }
+    /// G6-perf: the rows are only drawn on screen, so the 45 s read also stops while the app is in the background
+    /// (a walk holding background location kept polling for nobody); returning to the foreground reads at once.
+    private var runnersReadKey: Bool { owner.presenceEnabled && owner.phase == .active && roamGap != nil && scenePhase == .active }
     private func readRunners() async {
         guard runnersReadKey, let roamGap else { runners = []; return }
         while !Task.isCancelled {
@@ -232,6 +288,11 @@ import QuestifyCore
         }
     }
     /// Map ground (static fog backdrop when the live reveal is off).
+    /// MP `cy-map-weather` reads the GCJ-02 map centre; the live map follows the player, so the player's GCJ-02 fix.
+    private var weatherPoint: (latitude: Double, longitude: Double)? {
+        guard let fix = owner.lastFix, let point = try? RuntimeLocationProjection.gcj02(fix) else { return nil }
+        return (point.coordinate.latitude, point.coordinate.longitude)
+    }
     @ViewBuilder private var liveMapGround: some View {
         if PersonalFogFeature.liveRevealEnabled, let fogMap {
             RoamFogMapView(area: fogMap.area, items: fogMap.items, fillsHeight: true, fog: fogMap.presentation,
@@ -239,18 +300,133 @@ import QuestifyCore
                            onBaked: fogMap.onBaked, onSelect: { _ in })
                 .ignoresSafeArea()
         } else {
-            Map(initialPosition: .userLocation(fallback: .automatic)) { UserAnnotation() }
+            // Gap #24 (1128 plan R-02d): the fog lifts where this walk went, above the marker map.
+            RoamLiveFogHost(fog: liveFog) { liveMarkerMap }
+        }
+    }
+    /// MP `onSearchPick`: move the map to the picked place and select its pin (the 地点卡 facts open in 附近).
+    /// MP `cy-map-address-search` `lat` / `lng` = the map centre; the live map follows the player, so the GCJ-02 fix
+    /// (same point as the weather read), else the first located place.
+    private var addressSearchCenter: CLLocationCoordinate2D? {
+        if let point = weatherPoint { return CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude) }
+        guard let first = owner.places.first(where: { $0.coordinate != nil }), let point = first.coordinate else { return nil }
+        return CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+    }
+    /// MP `onSearchPick`: the map moves there; a session place is also selected (its 地点卡 opens), a remote row only moves.
+    private func pickAddress(_ row: RoamLiveAddressRow) {
+        let center = CLLocationCoordinate2D(latitude: row.latitude, longitude: row.longitude)
+        let region = MKCoordinateRegion(center: center, latitudinalMeters: 600, longitudinalMeters: 600)
+        if reduceMotion {
+            mapCamera = .region(region)
+        } else {
+            withAnimation(.easeInOut(duration: 0.35)) { mapCamera = .region(region) }
+        }
+        if let placeID = row.localPlaceID { mapPick = .place(placeID) }
+        else if let shopID = row.shopID { mapPick = .shop(shopID) }
+    }
+    /// Gap #24: this walk's revealed cells (Core `RoamLiveFogProjection`); nil while none, or when 迷雾 is switched off.
+    private var liveFog: FogPresentation? {
+        guard !fogOff, let projection = RoamLiveFogProjection.make(record: owner.record, owner: owner.record?.clientSessionKey) else { return nil }
+        return FogPresentation(projection)
+    }
+    @ViewBuilder private var liveMarkerMap: some View {
+            // ROAM-r11-3: the session's nearby places as markers tinted by node level (普通 / 精选 / 官方合作 / 主题路线),
+            // independent of the fog flag. Tapping one opens the 附近 list. MP pages/roam/index.wxml:301-433,
+            // index.js:2575 (`buildNodeLevelMarkerStyle`), node-level-style.js.
+            Map(position: $mapCamera, selection: $mapPick) {
+                UserAnnotation()
+                ForEach(owner.places.filter { $0.coordinate != nil }) { place in
+                    if let point = place.coordinate, let photo = RoamLivePhotoPin.url(for: place) {
+                        // ROAM-r11-3: a participating shop with a cover is a photo pin (MP photo-pins.js `pinPhoto`,
+                        // `isParticipating`); the cover loads through the media allowlist.
+                        Annotation(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
+                            RoamLivePhotoPin(url: photo, tint: RoamLivePlaceLevel.tint(place.nodeLevel))
+                        }
+                        .tag(RoamLiveMapPick.place(place.id))
+                    } else if let point = place.coordinate {
+                        Marker(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
+                               systemImage: RoamLivePlaceLevel.symbol(place.nodeLevel),
+                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+                            .tint(RoamLivePlaceLevel.tint(place.nodeLevel))
+                            .tag(RoamLiveMapPick.place(place.id))
+                    }
+                }
+                // MP `_fetchNearbyMerchants` merchant layer: grey shop pins (MP merchant grey), name or 商家 when blank.
+                ForEach(owner.registeredShops.filter { $0.coordinate != nil }) { shop in
+                    if let point = shop.coordinate, let photo = RoamLivePhotoPin.url(for: shop) {
+                        // MP photo-pins `pinPhoto`: a shop with a real picUrl is a photo pin.
+                        Annotation(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
+                            RoamLivePhotoPin(url: photo, tint: .gray)
+                        }
+                        .tag(RoamLiveMapPick.shop(shop.id))
+                    } else if let point = shop.coordinate {
+                        Marker(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
+                               systemImage: "storefront.fill",
+                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+                            .tint(.gray)
+                            .tag(RoamLiveMapPick.shop(shop.id))
+                    }
+                }
+            }
+                // MP maps set show-location="{{false}}": no locate-me button (fix-r11 N-r11-2). Compass + scale stay.
                 .mapControls {
-                    MapUserLocationButton()
                     MapCompass()
                     MapScaleView()
                 }
+                .onChange(of: mapPick) { _, pick in
+                    guard let pick else { selectedPlaceID = nil; return }
+                    switch pick {
+                    case .place(let id):
+                        selectedPlaceID = id
+                    case .shop(let id):
+                        selectedPlaceID = nil
+                        // MP `_openPlaceDetail`: a merchant pin with a topic opens the topic half-screen;
+                        // otherwise the shop strip opens on it (native: the 附近 shop rows).
+                        if roamGap != nil, let shop = owner.registeredShops.first(where: { $0.id == id }),
+                           let topic = RoamLiveTopicShop(shop: shop) {
+                            topicShop = topic
+                        }
+                    }
+                    nearbyExpanded = true
+                    if sessionDetent == .fraction(0.3) { sessionDetent = .medium }
+                }
                 .accessibilityIdentifier("roam.live.map")
+    }
+    private var firstDiscoveryBinding: Binding<RoamPlace?> {
+        Binding(get: { discoverDestinations == nil ? nil : owner.firstShopDiscovery },
+                set: { if $0 == nil, owner.firstShopDiscovery != nil { owner.consumeFirstShopDiscovery() } })
+    }
+    /// ROAM-r11-5: the server-confirmed presence change also switches this walk's presence reports.
+    private var presenceSwitch: (@MainActor (Bool) async -> Bool?)? {
+        guard let roamPresenceVisibility, [.active, .paused].contains(owner.phase), owner.presenceAvailable else { return nil }
+        return { visible in
+            let saved = await roamPresenceVisibility(owner.record?.sessionID, visible)
+            if let saved {
+                owner.setPresenceSharing(saved)
+                if !saved { runners = [] }
+            }
+            return saved
+        }
+    }
+    /// ROAM-r11-1: MP 官方活动 · 到达验证 overlay, shown only in an event context.
+    @ViewBuilder private var officialArrivalSection: some View {
+        if let deps = officialArrival, let target = officialHandoff.target {
+            RoamOfficialArrivalSection(deps: deps, target: target, sessionID: owner.record?.sessionID, fix: owner.lastFix,
+                                       finished: owner.phase == .finished,
+                                       explored: (owner.record?.distanceMeters ?? 0) > 0 || !(owner.record?.confirmedPOIIDs.isEmpty ?? true),
+                                       onClose: { officialHandoff.clear() })
         }
     }
     private var sessionList: some View {
         List {
             if owner.phase != .unavailable { hud }
+            // MP P-32 strip: on the live map while no shop strip / topic sheet is open; an empty read shows nothing.
+            if let liveCards, topicShop == nil, [.ready, .acquiring, .active, .paused].contains(owner.phase) {
+                RoamLiveCardsSection(feed: liveCards)
+            }
+            officialArrivalSection
             if offlineExample { RoamExperienceNotice(offline: true) }
             if model.syncStatus.isOffline {
                 Section {
@@ -285,8 +461,14 @@ import QuestifyCore
                     RoamLiveRouteOverviewSection(track: track, paused: false, finished: true)
                 }
                 if owner.canContinueUnstartedRoam {
+                    // MP pages/roam/index.js:1775 recovery line + wxml:931 继续本次探索 (G8 R).
                     Section {
-                        Button("roam.unstarted.continue", systemImage: "arrow.uturn.backward") { owner.continueUnstartedRoam() }
+                        G8JR.text("g8jr.unstarted.note").cyText(.bodyCompact).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("roam.unstarted.note")
+                        Button { owner.continueUnstartedRoam() } label: {
+                            Label { G8JR.text("g8jr.unstarted.continue") } icon: { Image(systemName: "arrow.uturn.backward") }
+                        }
                             .accessibilityIdentifier("roam.unstarted.continue")
                     }
                 }
@@ -309,14 +491,15 @@ import QuestifyCore
                         if !purposeAccepted { consentCard }
                         if owner.phase == .locationDenied {
                             VStack(alignment: .leading, spacing: 6) {
-                                Label("roam.poi.location.denied.title", systemImage: "location.slash").cyText(.bodyMedium)
-                                Text("roam.poi.location.denied.message2").cyText(.bodyCompact).foregroundStyle(.secondary)
-                                Button("roam.poi.location.openSettings") {
+                                // MP pages/roam: toast 未授权定位，无法开启实时漫游 + 需要定位权限 modal (在设置里允许… / 去设置).
+                                Label("roam.g1.location.denied", systemImage: "location.slash").cyText(.bodyMedium)
+                                Text("roam.g1.location.deniedHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                Button("roam.g1.location.settings") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                                 }.frame(minHeight: 44).accessibilityIdentifier("roam.live.openSettings")
-                                    .accessibilityLabel(Text("roam.poi.location.openSettings"))
-                                    .accessibilityValue(Text("roam.poi.location.denied.title"))
-                                    .accessibilityHint(Text("roam.poi.location.denied.message2"))
+                                    .accessibilityLabel(Text("roam.g1.location.settings"))
+                                    .accessibilityValue(Text("roam.g1.location.denied"))
+                                    .accessibilityHint(Text("roam.g1.location.deniedHint"))
                             }.accessibilityIdentifier("roam.live.locationDenied")
                         }
                         if owner.presenceAvailable {
@@ -358,7 +541,17 @@ import QuestifyCore
                 pauseAndBrowse
                 if owner.phase == .recoveryRequired {
                     Section {
-                        Text("roam.live.recoveryHint")
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Label {
+                                Text("roam.live.recoveryTitle").cyText(.bodyMedium)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
+                            }
+                            Text("roam.live.recoveryHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("roam.live.recoveryCard")
                         Button("roam.live.recover", systemImage: "arrow.clockwise") {
                             Task {
                                 await SessionOfflineSyncModel.shared.performWriteOptIn(
@@ -387,6 +580,8 @@ import QuestifyCore
         }
         .listStyle(.insetGrouped)
         // Identify the list only; the inset actions keep their own accessible identities.
+        // As on the hub (73a06a74f), iOS 27 exposes this screen-level identifier only on an accessibility container.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.session")
     }
     /// First GO only: one inline card instead of a toggle the player must find first. Agreeing records the consent and
@@ -401,7 +596,8 @@ import QuestifyCore
                 purposeAccepted = true; storedPurposeAccepted = true
                 if !owner.busy, owner.record == nil { beginStart() }
             } label: {
-                Text("primer.location.allow", tableName: "DesignR1").frame(maxWidth: .infinity)
+                // MP askConsent modal confirmText 同意并开启.
+                Text("roam.g1.consent.accept").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -410,6 +606,14 @@ import QuestifyCore
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.consentCard")
+    }
+    private func showOpening() {
+        openingShown = true
+        let duration: Duration = reduceMotion ? .milliseconds(220) : .milliseconds(4200)
+        Task { @MainActor in
+            try? await Task.sleep(for: duration)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { openingShown = false }
+        }
     }
     private func beginStart() {
         if CLLocationManager().authorizationStatus == .notDetermined { showingLocationPriming = true; return }
@@ -430,14 +634,24 @@ import QuestifyCore
             } else {
                 sessionContent
             }
+            if openingShown && finishReport == nil {
+                RoamLiveOpeningOverlay().transition(.opacity).zIndex(10)
+            }
         }
         .onAppear {
+            ActiveSessionStore.shared.setRoamScreenVisible(true)
             purposeAccepted = storedPurposeAccepted; owner.setForeground(scenePhase == .active); owner.prepare(); model.captureFinishAddress(); browse.appear()
         }
         .onDisappear { nearbyExpanded = true; browse.parentHidden(); owner.pause() }
-        .onChange(of: owner.phase) { _, phase in
-            if phase != .active { nearbyExpanded = true }
+        .onDisappear { ActiveSessionStore.shared.setRoamScreenVisible(false) }
+        .onChange(of: owner.phase) { previous, phase in
+            // MP `_startRoam` → screen 'opening': only a fresh start (not resume or recovery) plays the opening.
+            if phase == .active, previous == .ready || previous == .acquiring { showOpening() }
+            if phase != .active { nearbyExpanded = true; idle.reset() }
             browse.retireIfStale(owner: owner, reader: currentBrowseReader)
+        }
+        .onChange(of: owner.lastFix) { _, fix in
+            if owner.phase == .active, let fix { idle.update(fix.coordinate, at: fix.measuredAt) } else { idle.reset() }
         }
         .onChange(of: scenePhase) { _, value in
             if value != .active { browse.retire() }
@@ -455,12 +669,18 @@ import QuestifyCore
         if id == nil {
             finishReport = nil
         } else {
+            QuestWidgetBoardPublisher.roamHistory((try? model.finishedHistory.history()) ?? [])
             if var report = RoamFinishReport(controller: owner, history: model.finishedHistory) {
                 report.currentAddress = model.finishAddress.text(chinese: AppLanguage.interfaceIsChinese(locale))
                 finishReport = report
             } else {
                 finishReport = nil
             }
+        }
+        // The finish already settled. This posts the in-memory tile times and does not change that outcome.
+        if let id, let bundle = owner.settledSessionArchive, let upload = roamFinishedRecordsArchive,
+           uploadedFinishedRecords.insert(id).inserted {
+            Task { await upload(bundle) }
         }
         // Presentation only: the summary follows the existing settled-and-archived state; the queue dedupes a re-delivery.
         if id != nil {
@@ -470,20 +690,34 @@ import QuestifyCore
                 properties: ["shops": .integer(Int64(result?.sessionShops ?? 0)), "pois": .integer(Int64(result?.newPois ?? 0))])
         }
     }
-    var body: some View {
+    private func openGuide() { guideShown = true }
+    private var guideContext: AIGuideContext {
+        AIGuideContext(surface: .roam, place: owner.placeMemory?.placeName ?? fogMap?.area.label, stop: nil, nodeKind: nil, weather: nil)
+    }
+    // Split out of `body` so the type checker stays within its limit (body took ~2 s locally).
+    private var sessionChrome: some View {
         sessionObservers
         // Design hand-off r1 PL-20: no tab bar during a session; the map and the session controls own the screen.
         .cyHideTabBar()
         // PL-20: a medium impact on pause and on resume.
         .cyHaptic(.impactMedium, trigger: owner.phase == .paused)
         .task(id: owner.phase) { await pulseWhileActive() }
-        .modifier(G6RoamNPCPromptModifier(walking: roamPhase == .walking, finished: roamPhase == .finished, uniqueTiles: owner.record?.allTiles.count, sessionID: owner.record?.sessionID ?? 0))
+        .modifier(G6RoamNPCPromptModifier(walking: roamPhase == .walking, finished: roamPhase == .finished, uniqueTiles: owner.record?.allTiles.count, sessionID: owner.record?.sessionID ?? 0, journal: guideJournal))
+        .modifier(RoamGuideJournalFeed(journal: guideJournal, placeName: owner.placeMemory?.placeName, placeText: owner.placeMemory?.text,
+                                       routeStory: owner.settlement?.result?.routeStory))
         // P-040: the settle moment is a system success haptic (the summary itself is the finish report).
         .sensoryFeedback(.success, trigger: RoamSummaryCelebration.settledSessionID(owner)) { old, new in new != nil && new != old }
+        // MP `_triggerCelebration('checkin-success')` (pages/roam/index.js:4582): a confirmed shop check-in is a success haptic.
+        .sensoryFeedback(.success, trigger: owner.record?.confirmedShops.count ?? 0, condition: CYHapticTransition.increased)
         .onChange(of: RoamSummaryCelebration.settledSessionID(owner), initial: true) { _, id in settledSessionChanged(id) }
+    }
+    var body: some View {
+        sessionChrome
         .overlay(alignment: .top) {
             if revealToastShown {
                 CYRevealToast(percent: RoamLiveCoveragePresentation(controller: owner).percentage)
+                    // a11y-dt: one-line toast over the live map; capped so it stays on screen at AX sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .padding(.top, CYSpacing.sm)
                     .transition(reduceMotion ? .opacity : .cyRevealToast)
             }
@@ -518,34 +752,57 @@ import QuestifyCore
     /// as `LabeledContent` rows. Built inline so every controller change redraws it.
     @ViewBuilder private var hud: some View {
         let active = owner.phase == .active
+        // Design pass roam (P1/P2): one hero number (distance, rolling) and a quiet row for 用时 / 地盘 under it,
+        // instead of three equal list rows. Same readings and identifiers as the MP pcard (用时 / 地盘 / 距离).
         Section {
-            TimelineView(.animation(minimumInterval: RoamLiveTick.interval(reduceMotion: reduceMotion), paused: owner.phase != .active || !owner.foreground)) { _ in
-                RoamLiveElapsedRow(seconds: owner.record == nil ? nil : owner.localForegroundElapsedSeconds)
-            }
-            RoamLiveCoverageRow(presentation: .init(controller: owner))
-            RoamLiveStatTile(value: hudDistance, label: "roam.live.stat.distance")
+            // i18n r1 locale: miles in the US, km in CN (same unit key as before).
+            RoamLiveHeroDistance(value: hudDistance, unit: LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.live.stat.distance", live: active)
                 .accessibilityIdentifier("roam.live.distance")
+            TimelineView(.animation(minimumInterval: RoamLiveTick.interval(reduceMotion: reduceMotion), paused: owner.phase != .active || !owner.foreground)) { _ in
+                RoamLiveSecondaryStats(seconds: owner.record == nil ? nil : owner.localForegroundElapsedSeconds,
+                                       coverage: RoamLiveCoveragePresentation(controller: owner))
+            }
         } header: {
             HStack(alignment: .firstTextBaseline) {
+                // P50: a paused walk changes the panel header itself (已暂停 as a headline), not just the icon.
                 Text(active ? "roam.live.goal" : phaseText)
+                    .font(owner.phase == .paused ? .headline : nil)
+                    .foregroundStyle(owner.phase == .paused ? Color.primary : Color.secondary)
+                    .accessibilityAddTraits(owner.phase == .paused ? .isHeader : [])
                     .accessibilityIdentifier("roam.live.phase")
                 Spacer(minLength: 8)
                 // PL-14: a labelled status, never a symbol alone. New ground bounces the symbol (P-040).
-                Label {
-                    Text(phaseText)
-                } icon: {
-                    Image(systemName: roamPhase.statusSymbol)
-                        .symbolEffect(.bounce, value: revealTick)
-                        .accessibilityHidden(true)
+                // MP BL-02 maptip: 原地停留中 while walking (not paused) and under 3 m for 60 s; status only, no action.
+                // Shown only while walking: in every other phase the header already says the phase (no 已暂停 … 已暂停).
+                if active {
+                    TimelineView(.animation(minimumInterval: 5, paused: !active)) { context in
+                        let still = idle.isIdle(at: context.date)
+                        Label {
+                            Text(still ? "roam.live.idle" : phaseText)
+                        } icon: {
+                            Image(systemName: still ? "mappin" : roamPhase.statusSymbol)
+                                .symbolEffect(.bounce, value: revealTick)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityIdentifier("roam.live.statusTag")
+                    }
                 }
-                .accessibilityIdentifier("roam.live.statusTag")
+                // MP pcard__rules (pages/roam/index.wxml:550): the info button on the goal row opens 怎么玩.
+                Button { howToShown = true } label: {
+                    Image(systemName: "info.circle")
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
+                .accessibilityIdentifier("roam.live.hud.rules")
             }
             .textCase(nil)
         }
     }
     private var hudDistance: String {
         guard let meters = owner.record?.distanceMeters, meters.isFinite, meters >= 0 else { return "—" }
-        return (meters / 1000).formatted(.number.precision(.fractionLength(1)))
+        return LocaleDisplay.roadNumber(kilometers: meters / 1000, locale: locale).formatted(.number.precision(.fractionLength(1)).locale(locale))
     }
     /// Bottom bar of the session sheet. Every button keeps its identifier and controller call (P-040: system buttons,
     /// a tap on 开始 instead of hold-to-start).
@@ -649,9 +906,10 @@ import QuestifyCore
                     if !record.pendingTiles.isEmpty { LabeledContent("roam.live.pendingTiles", value: String(record.pendingTiles.count)) }
                     if owner.pendingActionCount > 0 { Text("roam.live.unknownVisit").foregroundStyle(.secondary) }
                 }
-                if let fact = owner.settlement, fact.hasCompleteSettlement {
-                    LabeledContent("roam.live.confirmedXP", value: String(fact.result!.totalXp!))
-                    LabeledContent("roam.live.confirmedShops", value: String(fact.result!.sessionShops!))
+                if let fact = owner.settlement, fact.hasCompleteSettlement,
+                   let totalXp = fact.result?.totalXp, let sessionShops = fact.result?.sessionShops {
+                    LabeledContent("roam.live.confirmedXP", value: String(totalXp))
+                    LabeledContent("roam.live.confirmedShops", value: String(sessionShops))
                     if owner.phase != .finished { Text("roam.live.archivePending").foregroundStyle(.secondary) }
                 }
             } header: { Text("roam.live.sessionStatus") }
@@ -675,23 +933,38 @@ import QuestifyCore
             RoamLiveRouteOverviewSection(track: track, paused: owner.phase == .paused)
         }
     }
+    private var shopVisitorSources: [RoamPlayerExtrasService.VisitorSource] {
+        owner.registeredShops.prefix(8).map { RoamPlayerExtrasService.VisitorSource(sourceType: 2, sourceID: $0.id) }
+    }
     @ViewBuilder private var nearby: some View {
+        nearbySection
+            .task(id: shopVisitorSources) {
+                guard let socialCapabilities, !shopVisitorSources.isEmpty else { return }
+                await shopVisitors.load(shopVisitorSources, client: socialCapabilities.client)
+            }
+    }
+    @ViewBuilder private var nearbySection: some View {
         Section("roam.live.nearby") {
             if owner.nearbyReadFailed {
-                if owner.placesReadError != nil {
-                    Label("roam.liveRead.placesFailed", systemImage: "exclamationmark.triangle")
-                        .accessibilityIdentifier("roam.liveRead.placesFailed")
+                // ds-consistency r3 run 70: kit section failure (which reads failed, then the shared hint).
+                CYSectionFailure(detail: Text("roam.liveRead.failed")) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        if owner.placesReadError != nil {
+                            Text("roam.liveRead.placesFailed")
+                                .accessibilityIdentifier("roam.liveRead.placesFailed")
+                        }
+                        if owner.registeredShopsReadError != nil {
+                            Text("roam.liveRead.shopsFailed")
+                                .accessibilityIdentifier("roam.liveRead.shopsFailed")
+                        }
+                    }
+                } actions: {
+                    if owner.canRetryNearbyRead {
+                        Button("action.retry") { Task { await owner.retryNearbyRead() } }
+                            .accessibilityIdentifier("roam.liveRead.retry")
+                    }
                 }
-                if owner.registeredShopsReadError != nil {
-                    Label("roam.liveRead.shopsFailed", systemImage: "exclamationmark.triangle")
-                        .accessibilityIdentifier("roam.liveRead.shopsFailed")
-                }
-                Text("roam.liveRead.failed").cyText(.body).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("roam.liveRead.failed")
-                if owner.canRetryNearbyRead {
-                    Button("action.retry") { Task { await owner.retryNearbyRead() } }
-                        .accessibilityIdentifier("roam.liveRead.retry")
-                }
+                .accessibilityIdentifier("roam.liveRead.failed")
             } else if owner.places.isEmpty && owner.registeredShops.isEmpty {
                 Text("roam.live.noPlaces").foregroundStyle(.secondary)
             }
@@ -702,8 +975,22 @@ import QuestifyCore
                 if nearbyExpanded || owner.busy || owner.error != nil || owner.registeredShopUnresolved(shop) || owner.registeredShopConfirmed(shop) {
                     VStack(alignment: .leading, spacing: 8) {
                         if shop.addressName.isEmpty { Text("roam.unnamed").cyText(.cardTitle) } else { Text(verbatim: shop.addressName).cyText(.cardTitle) }
+                        if let meters = shop.distance, meters.isFinite, meters > 0 {
+                            Text("roam.live.topic.meters \(Int(meters.rounded()))").cyText(.meta).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("roam.live.shop.distance")
+                        }
+                        RoamShopVisitorsStack(source: RoamPlayerExtrasService.VisitorSource(sourceType: 2, sourceID: shop.id),
+                                              visitors: shopVisitors.visitors[RoamPlayerExtrasService.VisitorSource(sourceType: 2, sourceID: shop.id)])
+                        if let topic = RoamLiveTopicShop(shop: shop), roamGap != nil {
+                            Button { topicShop = topic } label: {
+                                Label("roam.live.topic.entry", systemImage: "map")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("roam.live.topic.entry")
+                        }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-                        else if owner.registeredShopConfirmed(shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+                        // MP wxml:460 visit card (checkinOk): 打卡成功 · 可拍照留邮票.
+                        else if owner.registeredShopConfirmed(shop) { Label { G8JR.text("g8jr.shop.checkedIn") } icon: { Image(systemName: "checkmark.circle") } }
                         else {
                             Button("roam.live.visitShop") {
                                 Task {
@@ -713,8 +1000,9 @@ import QuestifyCore
                                     }
                                 }
                             }
+                                .buttonStyle(.borderless)
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
-                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }
                     }.padding(.vertical, 4)
                 }
@@ -724,25 +1012,59 @@ import QuestifyCore
                     || owner.actionConfirmed(place, shop: false) || owner.actionConfirmed(place, shop: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         RoamTitle(place.name).cyText(.cardTitle)
+                        if selectedPlaceID == place.id {
+                            RoamLivePlaceCardFacts(place: place, showsBody: owner.merchantDescription(for: place) == nil, distanceMeters: placeDistance(place))
+                        }
                         if let text = owner.merchantDescription(for: place) {
                             RoamLiveMerchantDescriptionRow(text: text)
                         }
                         arrivalButton(place, shop: false)
                         if place.type == 2 { arrivalButton(place, shop: true) }
+                        if selectedPlaceID == place.id {
+                            placeCardActions(place)
+                        }
                     }.padding(.vertical, 4)
                 }
             }
         }
     }
+    /// MP paceCard actions after 确认到点 / 已到达 (pages/roam/index.wxml:412-413): 开始挑战 (city nodes) → 导航 (has a point).
+    @ViewBuilder private func placeCardActions(_ place: RoamPlace) -> some View {
+        if place.type == 1, let challenge = discoverDestinations?.challenge {
+            NavigationLink { challenge(place.id) } label: {
+                Label("nativeR2.mapHome.card.challenge", systemImage: "flag.checkered")
+            }
+            .accessibilityIdentifier("roam.live.place.challenge")
+        }
+        if let point = place.coordinate, let makeMaps = discoverDestinations?.makeExternalMaps, let scope = discoverDestinations?.mapsScope {
+            PlatformExternalMapHost(destination: .init(name: place.name, address: place.address, latitude: point.latitude, longitude: point.longitude),
+                                    scope: scope, makeModel: makeMaps)
+                .accessibilityIdentifier("roam.live.place.navigate")
+        }
+    }
+    /// MP paceCard `distText`: straight-line metres from the current GCJ-02 fix; nil without a fix or place point.
+    private func placeDistance(_ place: RoamPlace) -> Int? {
+        guard let target = place.coordinate, let fix = owner.lastFix,
+              let point = try? RuntimeLocationProjection.gcj02(fix) else { return nil }
+        let meters = RoamExperienceMath.distanceMeters(point.coordinate, target)
+        guard meters.isFinite, meters >= 0 else { return nil }
+        return Int(meters.rounded())
+    }
     private func arrivalButton(_ place: RoamPlace, shop: Bool) -> some View {
         VStack(alignment: .leading) {
             if owner.actionUnresolved(place, shop: shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-            else if owner.actionConfirmed(place, shop: shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+            // MP wxml:411 已到达 (place) / wxml:460 打卡成功 · 可拍照留邮票 (shop).
+            else if owner.actionConfirmed(place, shop: shop) {
+                Label { if shop { G8JR.text("g8jr.shop.checkedIn") } else { G8JR.text("g8jr.place.arrived") } } icon: { Image(systemName: "checkmark.circle") }
+            }
             else {
-                Button(shop ? "roam.live.visitShop" : "roam.live.discover") {
+                Button {
                     Task {
                         let before = owner.actionConfirmed(place, shop: false)
                         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
+                        if let failed = owner.error, !owner.actionConfirmed(place, shop: shop) {
+                            visitFailure = .init(shop: shop, errorID: String(reflecting: failed), gap: owner.gapMeters(place, shop: shop))
+                        } else { visitFailure = nil }
                         if owner.actionConfirmed(place, shop: shop) {
                             checkin = RoamCheckinTarget(place: place.name.isEmpty ? nil : place.name, at: Date())
                         }
@@ -751,15 +1073,23 @@ import QuestifyCore
                                 bizID: MiniProgramAnalytics.bizID(place.id), pagePath: "/pages/roam/index")
                         }
                     }
+                } label: {
+                    // MP wxml:409 pc-action 确认到点 (place); shops keep 探店打卡.
+                    if shop { Text("roam.live.visitShop") } else { G8JR.text("g8jr.place.confirm") }
                 }
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
-                    Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary)
+                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places show the MP pc-hint 靠近后可确认地点 (wxml:408).
+                    if shop { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                    else { Text("roam.g1.discover.near").cyText(.meta).foregroundStyle(.secondary) }
                 }
             }
         }
     }
     private func errorText(_ error: Error) -> LocalizedStringKey {
+        if let failure = visitFailure, failure.errorID == String(reflecting: error) {
+            return RoamVisitFailureCopy.text(error, failure: failure)
+        }
         if error as? RoamLiveFailure == .locationQuality { return "roam.live.locationQuality" }
         if error as? RoamLiveFailure == .outOfRange { return "roam.live.outOfRange" }
         if error as? RoamLiveFailure == .journalUnavailable { return "roam.live.storageError" }
@@ -768,25 +1098,6 @@ import QuestifyCore
         return "roam.live.operationError"
     }
 }
-@MainActor private struct RoamLiveRulesView: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        List {
-            Section("roam.live.ruleExploreTitle") { Text("roam.live.ruleExplore") }
-            Section("roam.live.ruleArrivalTitle") { Text("roam.live.ruleArrival") }
-            Section("roam.live.ruleFinishTitle") { Text("roam.live.ruleFinish") }
-            Section("roam.live.rulePrivacyTitle") { Text("roam.live.presencePrivacy"); Text("roam.live.leaveHint") }
-        }
-        .navigationTitle(Text("roam.live.rules")).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { dismiss() } label: { Label("action.close", systemImage: "xmark") }
-                    .labelStyle(.iconOnly)
-            }
-        }
-    }
-}
-
 /// A display-only projection of the current controller's accepted in-memory samples.
 /// Saved tile totals and timestamps do not establish this local-area estimate.
 struct RoamLiveCoveragePresentation: Equatable {
@@ -808,15 +1119,9 @@ struct RoamLiveCoverageCopy {
     let unknown: String
     let hint: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            title = "本地片区探索度"
-            unknown = "—"
-            hint = "仅反映当前内存保留的局部片区，不代表全城覆盖或服务器确认结果。恢复记录不能还原这一比例。"
-        } else {
-            title = "Local area explored"
-            unknown = "—"
-            hint = "Based on the local area retained in memory, not citywide coverage or a server-confirmed result. Recovery records cannot reconstruct this percentage."
-        }
+        title = appLocalized("roamLive.r3.coverage.title", locale: locale)
+        unknown = "—"
+        hint = appLocalized("roamLive.r3.coverage.hint", locale: locale)
     }
 }
 
@@ -826,6 +1131,88 @@ struct RoamLiveCoverageCopy {
     var body: some View {
         RoamLiveStatTile(value: presentation.percentage.map { "\($0)%" } ?? "—", label: "roam.live.stat.turf")
             .accessibilityIdentifier("roam.live.localCoverage")
+    }
+}
+
+/// Design pass roam (P1 one glance, one number): the walk's distance as the hero value. Small label above, the
+/// number large and monospaced with its unit on the baseline; it rolls as it grows (P2).
+struct RoamLiveHeroDistance: View {
+    let value: String
+    var unit: LocalizedStringKey = "roam.live.stat.distance"
+    var live: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: CYSpacing.xs) {
+                if live {
+                    Image(systemName: "figure.walk.motion")
+                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+                Text("roam.live.hero.distance")
+                    .cyText(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+                Text(verbatim: value)
+                    .cyText(.data2XL, monospacedDigit: true)
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .snappy, value: value)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(unit)
+                    .cyText(.label)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CYSpacing.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("roam.live.hero.distance"))
+        .accessibilityValue(Text(verbatim: value + " ") + Text(unit))
+    }
+}
+
+/// Design pass roam: the quiet row under the hero — 用时 and 地盘 side by side, stacked when they do not fit (P12).
+struct RoamLiveSecondaryStats: View {
+    let seconds: Int?
+    let coverage: RoamLiveCoveragePresentation
+    private var timeValue: String {
+        guard let seconds, seconds >= 0 else { return "—" }
+        return RoamLiveElapsedCopy(locale: Locale(identifier: "en")).value(seconds: seconds)
+    }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: CYSpacing.lg) { columns }
+            VStack(alignment: .leading, spacing: CYSpacing.sm) { columns }
+        }
+    }
+    @ViewBuilder private var columns: some View {
+        RoamLiveStatColumn(value: timeValue, label: "roam.live.stat.time")
+            .accessibilityIdentifier("roam.live.foregroundElapsed")
+        RoamLiveStatColumn(value: coverage.percentage.map { "\($0)%" } ?? "—", label: "roam.live.stat.turf")
+            .accessibilityIdentifier("roam.live.localCoverage")
+    }
+}
+
+/// One secondary reading: small label above, monospaced value below.
+struct RoamLiveStatColumn: View {
+    let value: String
+    let label: LocalizedStringKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).cyText(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: value)
+                .cyText(.numericBody, monospacedDigit: true)
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : .snappy, value: value)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: value))
     }
 }
 
@@ -850,12 +1237,9 @@ struct RoamLiveStatTile: View {
 struct RoamLiveElapsedCopy {
     let locale: Locale
     private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
-    var title: String { chinese ? "本次前台用时" : "Foreground time" }
+    var title: String { appLocalized("roamLive.r3.elapsed.title", locale: locale) }
     var unknown: String { "—" }
-    var hint: String {
-        chinese ? "仅累计本次打开期间的前台漫游时间，暂停或进入后台即停止。恢复记录无法还原用时，也不代表服务器确认的成绩。"
-            : "Counts this walk's foreground time while open. Pausing or backgrounding stops the clock. Recovery cannot restore this value; it is not a server-confirmed result."
-    }
+    var hint: String { appLocalized("roamLive.r3.elapsed.hint", locale: locale) }
     func value(seconds: Int?) -> String {
         guard let seconds, seconds >= 0 else { return unknown }
         let minutes = seconds / 60, remainder = seconds % 60
@@ -901,19 +1285,11 @@ struct RoamFinishedMedalsCopy {
     let unavailable: String
     let hint: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            title = "本次结算的勋章信息"
-            journey = "漫游勋章"
-            shop = "探店勋章"
-            unavailable = "本次结算未提供"
-            hint = "仅显示本次已保存结算返回的信息。缺失字段不代表没有获得勋章。"
-        } else {
-            title = "Medal details from this settlement"
-            journey = "Journey medal"
-            shop = "Shop medal"
-            unavailable = "Not provided in this settlement"
-            hint = "Only information returned with this saved settlement is shown. A missing field does not mean no medal was awarded."
-        }
+        title = appLocalized("roamLive.r3.medals.title", locale: locale)
+        journey = appLocalized("roamLive.r3.medals.journey", locale: locale)
+        shop = appLocalized("roamLive.r3.medals.shop", locale: locale)
+        unavailable = appLocalized("roamLive.r3.medals.unavailable", locale: locale)
+        hint = appLocalized("roamLive.r3.medals.hint", locale: locale)
     }
 }
 
@@ -923,11 +1299,11 @@ struct RoamFinishedMedalsSection: View {
     var body: some View {
         Section {
             LabeledContent {
-                Text(verbatim: presentation.journey ?? "—")
+                Text(verbatim: presentation.journey ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: presentation.journey))
             } label: { Label("roam.live.medal.journey", systemImage: "medal") }
                 .accessibilityIdentifier("roam.live.finishedMedals.journey")
             LabeledContent {
-                Text(verbatim: presentation.shop ?? "—")
+                Text(verbatim: presentation.shop ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: presentation.shop))
             } label: { Label("roam.live.medal.shop", systemImage: "storefront") }
                 .accessibilityIdentifier("roam.live.finishedMedals.shop")
         } header: { Text("roam.live.medal.title") }
@@ -938,11 +1314,8 @@ struct RoamPlaceMemoryCopy {
     let title: String
     let close: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            title = "地点记忆"; close = "关闭地点提示"
-        } else {
-            title = "Place memory"; close = "Close place note"
-        }
+        title = appLocalized("roamLive.r3.placeMemory.title", locale: locale)
+        close = appLocalized("roamLive.r3.placeMemory.close", locale: locale)
     }
 }
 struct RoamPlaceMemorySection: View {
@@ -981,13 +1354,8 @@ struct RoamFinishedStoryCopy {
     let title: String
     let hint: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            title = "这段足迹"
-            hint = "来自本次已保存的结算回顾。"
-        } else {
-            title = "This walk"
-            hint = "A reflection returned with this saved settlement."
-        }
+        title = appLocalized("roamLive.r3.story.title", locale: locale)
+        hint = appLocalized("roamLive.r3.story.hint", locale: locale)
     }
 }
 struct RoamFinishedStorySection: View {
@@ -999,6 +1367,71 @@ struct RoamFinishedStorySection: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("roam.live.finishedStory.text")
         } header: { Text("roam.live.story.title") }
+    }
+}
+
+/// mp-roam r3: MP 地标 · 地点卡 half-screen (pages/roam/index.wxml:387–425) opened by a pin tap. The native pin tap
+/// expands the 附近 list; the tapped place's row carries the MP card facts in MP order under its name:
+/// cover (`pc-cover`, safe https only) → address (`pc-body cy-addr-tap`) → body (`paceCard.body`).
+struct RoamLivePlaceCardFacts: View {
+    let place: RoamPlace
+    let showsBody: Bool
+    var distanceMeters: Int? = nil
+    private var kindKey: LocalizedStringKey { LocalizedStringKey(Self.kindKeyName(RoamPinCategory(place: place))) }
+    /// MP `presentationForPoi` catLabel (utils/roam-poi-presentation.js:5-24): roam:park 公园绿地 / roam:street 宝藏街道 /
+    /// roam:shop 推荐店铺 / else 文化地标; type 2 stays 商家 (`RoamPlace` carries no merchantId to tell 合作商家 · 探店 from 商家据点).
+    static func kindKeyName(_ category: RoamPinCategory) -> String {
+        switch category {
+        case .merchant: return "nativeR2.mapHome.kind.merchant"
+        case .park: return "roam.cityGuide.category.park"
+        case .street: return "roam.cityGuide.category.street"
+        case .shop: return "roam.cityGuide.category.shop"
+        case .landmark: return "roam.cityGuide.category.landmark"
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let cover = place.coverImage, QuestifyCardArtwork.safeURL(cover) != nil {
+                RoamEntryCover(source: cover)
+                    .frame(height: 140)
+                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("roam.live.place.cover")
+            }
+            // MP pc-body `catLabel · distText` (pages/roam/index.wxml:397), before the address.
+            HStack(spacing: 4) {
+                Text(kindKey)
+                if let distanceMeters {
+                    Text(verbatim: "·").accessibilityHidden(true)
+                    Text("roam.live.topic.meters \(distanceMeters)")
+                }
+            }
+            .cyText(.meta).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roam.live.place.meta")
+            if let address = place.address?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty {
+                Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
+                    .cyText(.meta).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("roam.live.place.address")
+            }
+            if showsBody, let text = place.description?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                Text(verbatim: text).cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("roam.live.place.body")
+            }
+            // MP pc-quote reason → 资料来源 → cy-roam-place-note tags (wxml:400-408), same rows as the map-home card.
+            if let note = RoamPlaceNote.lookup(tags: place.tags) {
+                RoamPlaceNoteRows(note: note)
+            }
+            let tags = RoamPlaceNote.visibleTags(place.tags)
+            if !tags.isEmpty {
+                Text(verbatim: tags.joined(separator: " · "))
+                    .cyText(.meta).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("roam.live.place.tags")
+            }
+        }
     }
 }
 
@@ -1023,15 +1456,11 @@ struct RoamLiveMerchantDescriptionRow: View {
 struct RoamNearbyVisibilityCopy {
     let hide, show, expanded, collapsed, hint: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            hide = "收起附近卡片"; show = "展开附近卡片"
-            expanded = "已展开"; collapsed = "已收起"
-            hint = "只收起普通卡片。到场状态、待确认结果和重试仍会显示。"
-        } else {
-            hide = "Hide nearby cards"; show = "Show nearby cards"
-            expanded = "Expanded"; collapsed = "Collapsed"
-            hint = "Only ordinary cards are hidden. Arrival status, pending results and retries stay visible."
-        }
+        hide = appLocalized("roamLive.r3.nearbyVisibility.hide", locale: locale)
+        show = appLocalized("roamLive.r3.nearbyVisibility.show", locale: locale)
+        expanded = appLocalized("roamLive.r3.nearbyVisibility.expanded", locale: locale)
+        collapsed = appLocalized("roamLive.r3.nearbyVisibility.collapsed", locale: locale)
+        hint = appLocalized("roamLive.r3.nearbyVisibility.hint", locale: locale)
     }
 }
 struct RoamNearbyVisibilityButton: View {
@@ -1049,19 +1478,11 @@ struct RoamNearbyVisibilityButton: View {
 struct RoamLiveRouteOverviewCopy {
     let pausedHint, finishedHint, missing, onePoint, recordedPoints: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            pausedHint = "暂停时可查看本次内存中已有的路线。继续仍需点击原来的继续按钮。"
-            finishedHint = "本次结算已保存。这里只展示本次内存中保留的路线点，可能不完整；离开或切到后台后不再保留。"
-            missing = "本次内存中没有路线点。恢复记录不能还原之前的路线。"
-            onePoint = "目前只有一个路线点，尚不足以画出路线。"
-            recordedPoints = "本机路线点"
-        } else {
-            pausedHint = "While paused, review the route already held for this walk. Use the existing Resume button to continue."
-            finishedHint = "This settlement is saved. Only route points held for this walk are shown and they may be incomplete. They are discarded when you leave or enter the background."
-            missing = "No route points are held for this walk. A recovery record cannot restore the earlier route."
-            onePoint = "Only one route point is available, so no route line can be drawn yet."
-            recordedPoints = "Local route points"
-        }
+        pausedHint = appLocalized("roamLive.r3.routeOverview.pausedHint", locale: locale)
+        finishedHint = appLocalized("roamLive.r3.routeOverview.finishedHint", locale: locale)
+        missing = appLocalized("roamLive.r3.routeOverview.missing", locale: locale)
+        onePoint = appLocalized("roamLive.r3.routeOverview.onePoint", locale: locale)
+        recordedPoints = appLocalized("roamLive.r3.routeOverview.recordedPoints", locale: locale)
     }
 }
 struct RoamLiveRouteOverviewSection: View {
@@ -1080,7 +1501,7 @@ struct RoamLiveRouteOverviewSection: View {
                         let value = CGPoint(x: point.x * size.width, y: point.y * size.height)
                         if index == 0 { path.move(to: value) } else { path.addLine(to: value) }
                     }
-                    context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    context.stroke(path, with: .color(CYColor.brand), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 }.frame(height: 180).accessibilityHidden(true)
                     .accessibilityIdentifier("roam.live.routeOverview.points")
             } else {
@@ -1234,15 +1655,11 @@ struct RoamPausedBrowseContext: Equatable {
 struct RoamPausedBrowseCopy {
     let title, hint, history, settings, album: String
     init(locale: Locale) {
-        if locale.language.languageCode?.identifier == "zh" {
-            title = "暂停后查看"
-            hint = "打开前会先暂停本次漫游。返回后不会自动继续，仍需使用原来的继续按钮。"
-            history = "查看本机漫游历史"; settings = "查看定位设置"; album = "只读查看集邮册"
-        } else {
-            title = "Pause and review"
-            hint = "This walk pauses before opening. Returning does not resume it; use the existing Resume button when ready."
-            history = "View local walk history"; settings = "View location settings"; album = "View stamp album (read-only)"
-        }
+        title = appLocalized("roamLive.r3.pausedBrowse.title", locale: locale)
+        hint = appLocalized("roamLive.r3.pausedBrowse.hint", locale: locale)
+        history = appLocalized("roamLive.r3.pausedBrowse.history", locale: locale)
+        settings = appLocalized("roamLive.r3.pausedBrowse.settings", locale: locale)
+        album = appLocalized("roamLive.r3.pausedBrowse.album", locale: locale)
     }
     func label(_ kind: RoamPausedBrowseKind) -> String {
         switch kind { case .history: return history; case .settings: return settings; case .album: return album }
@@ -1338,11 +1755,12 @@ struct RoamCheckinTarget: Identifiable {
 @MainActor struct RoamCheckinSheet: View {
     let target: RoamCheckinTarget
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text("roam.checkin.sub \(target.at.formatted(date: .omitted, time: .shortened))")
+                    Text("roam.checkin.sub \(LocaleDisplay.time(target.at, locale: locale))")
                         .cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("roam.checkin.sub")
                     RoamCheckinStampRows(place: target.place)
@@ -1359,5 +1777,145 @@ struct RoamCheckinTarget: Identifiable {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("roam.checkin.sheet")
+    }
+}
+
+/// ROAM-r11-3: MP pages/roam/node-level-style.js STYLES (1 普通 ● / 2 精选 ◆ / 3 官方合作 ★ / 4 主题路线 ⬟) as
+/// system marker symbols and tints. A missing level is 普通, as `getNodeLevelStyle` does.
+/// ROAM-r11-3: round cover pin for a participating shop (MP photo-pins.js PIN_SIZE 40).
+@MainActor struct RoamLivePhotoPin: View {
+    let url: URL
+    let tint: Color
+    @State private var image: UIImage?
+    /// MP `isParticipating` + `pinPhoto`: shops (type 2) with a cover; only allowlisted media origins.
+    static func url(for place: RoamPlace) -> URL? {
+        guard place.type == 2, let raw = place.coverImage?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              ObjectCardMediaPolicy.origin(raw) != nil else { return nil }
+        return URL(string: raw)
+    }
+    /// Merchant layer: MP `photo: n.picUrl ? imgUrl : ''`; same media allowlist.
+    static func url(for shop: RoamRouteNode) -> URL? {
+        guard let raw = shop.picUrl?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              ObjectCardMediaPolicy.origin(raw) != nil else { return nil }
+        return URL(string: raw)
+    }
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: "storefront.fill").foregroundStyle(.white).padding(8)
+            }
+        }
+        .frame(width: 40, height: 40)
+        .background(tint)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(.white, lineWidth: 2))
+        .accessibilityHidden(true)
+        .task(id: url) { image = await PlayerFeedImages.image(for: url, maxPixel: 120) }
+    }
+}
+
+/// Tag of a live-map pin: a roam place (`/api/roam/...` places) or a registered shop (merchant layer).
+enum RoamLiveMapPick: Hashable {
+    case place(Int)
+    case shop(Int)
+}
+
+enum RoamLivePlaceLevel {
+    static func symbol(_ level: Int?) -> String {
+        switch level ?? 1 {
+        case 2: return "diamond.fill"
+        case 3: return "star.fill"
+        case 4: return "shield.fill"
+        default: return "circle.fill"
+        }
+    }
+    static func tint(_ level: Int?) -> Color {
+        switch level ?? 1 {
+        case 2: return .teal
+        case 3: return .orange
+        case 4: return .red
+        default: return .blue
+        }
+    }
+}
+
+/// Port of MP `utils/roam-idle.js` (BL-02): movement under 3 m for 60 s reads as 原地停留中. Display only.
+struct RoamLiveIdleDetector: Equatable {
+    static let radiusMeters: Double = 3
+    static let holdSeconds: TimeInterval = 60
+    private(set) var anchor: RoamCoordinate?
+    private(set) var since: Date?
+    mutating func update(_ point: RoamCoordinate, at now: Date) {
+        if let anchor, let since, now >= since,
+           RoamExperienceMath.distanceMeters(anchor, point) < Self.radiusMeters {
+            return
+        }
+        anchor = point
+        since = now
+    }
+    mutating func reset() {
+        anchor = nil
+        since = nil
+    }
+    /// The device may stop sending fixes while standing still, so the hold is measured against the clock.
+    func isIdle(at now: Date) -> Bool {
+        guard anchor != nil, let since else { return false }
+        return now.timeIntervalSince(since) >= Self.holdSeconds
+    }
+}
+
+/// MP pages/roam `_sendCheckin` (shop 打卡) and `_discoverRoamPoi` (确认到点) failure toasts, keyed by the failure kind.
+enum RoamVisitFailureCopy {
+    struct Failure: Equatable { let shop: Bool; let errorID: String; let gap: Int? }
+    static func text(_ error: Error, failure: Failure) -> LocalizedStringKey {
+        let live = error as? RoamLiveFailure
+        let network = error is URLError
+        let unknown: Bool = {
+            if live == .unresolvedVisit { return true }
+            if case .httpStatus? = error as? APIError { return true }
+            return false
+        }()
+        if failure.shop {
+            if live == .outOfRange, let gap = failure.gap, gap > 0 { return "roam.g1.checkin.gap \(gap)" }
+            if network { return "roam.g1.checkin.net" }
+            if live == .recoveryRequired { return "roam.g1.checkin.noSession" }
+            if unknown { return "roam.g1.checkin.unknown" }
+            if live == .locationQuality { return "roam.live.locationQuality" }
+            return "roam.g1.checkin.failed"
+        }
+        if network { return "roam.g1.discover.net" }
+        if live == .recoveryRequired { return "roam.g1.discover.noSession" }
+        if unknown { return "roam.g1.discover.unknown" }
+        if live == .outOfRange { return "roam.g1.discover.near" }
+        if live == .locationQuality { return "roam.live.locationQuality" }
+        return "roam.g1.discover.failed"
+    }
+}
+
+/// MP pages/roam `.roam-opening`: black brand screen with the logo, 出发，去发现 / 漫游已开始, then 正在进入附近.
+/// Decoration only; VoiceOver hears 正在进入自由漫游 once.
+struct RoamLiveOpeningOverlay: View {
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: CYSpacing.md) {
+                Spacer()
+                MPAsset.BrandLogo.cyLogoMark
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 72, height: 72).foregroundStyle(.white)
+                Text("roam.g1.opening.title").cyText(.pageTitle).foregroundStyle(.white)
+                Text("roam.g1.opening.sub").cyText(.body).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Text("roam.g1.opening.ready").cyText(.meta).foregroundStyle(.white.opacity(0.6))
+                    .padding(.bottom, CYSpacing.xxl)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("roam.g1.opening.a11y"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("roam.live.opening")
     }
 }

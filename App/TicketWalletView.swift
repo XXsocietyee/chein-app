@@ -40,20 +40,16 @@ import SwiftUI
         TicketWalletStack(embedded: !isPushed) {
             List {
                 if !reader.isAuthenticated {
-                    TicketWalletIssueView(issue: .login)
-                    if let onSignIn {
-                        Button(action: onSignIn) { Text("ticketWallet.signIn").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
-                            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                            .accessibilityIdentifier("ticketWallet.signIn")
-                    }
+                    TicketWalletIssueView(issue: .login, signIn: onSignIn)
                 } else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
-                else if model.isLoading || model.loadedOwner != key { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("mpfresh.ticketWallet.loading", tableName: "MpFresh")) }
+                else if model.isLoading || model.loadedOwner != key {
+                    CYSkeleton(variant: .ticket, label: "ticketPass.loading") // k60 #19, P42: ticket-shaped rows; G8: MP 正在加载我的票
+                        .accessibilityIdentifier("ticketWallet.loading").listRowBackground(Color.clear)
+                }
                 else if let issue = model.issue(owner: key) {
-                    // Source failure title 票夹没能打开 precedes the specific reason.
-                    Text("ticketWallet.parity.error.title").font(.headline)
-                        .accessibilityIdentifier("ticketWallet.errorTitle")
-                    TicketWalletIssueView(issue: issue, retry: { schedule(model.presentation ?? model.beginPresentation(owner: key)) })
+                    // Source failure title 票夹没能打开 is the one state's title; the specific reason is its description.
+                    TicketWalletIssueView(issue: issue, retry: { schedule(model.presentation ?? model.beginPresentation(owner: key)) },
+                                          titleKey: "ticketWallet.parity.error.title")
                 } else if let snapshot = model.value(owner: key) {
                     focusSection
                     if snapshot.tickets.isEmpty {
@@ -63,36 +59,46 @@ import SwiftUI
                                 Text(LocalizedStringKey(snapshot.partialFailure == nil ? "ticketWallet.empty" : "ticketWallet.partialEmpty"))
                                     .accessibilityIdentifier("ticketWallet.empty")
                             } icon: { Image(systemName: "ticket") }
-                        }
+                        } actions: { CYStateActions {
+                            // mp-mine r3: MP signup empty shell has one primary 去探索 (goExplore → 首页).
+                            if let onExplore, snapshot.partialFailure == nil {
+                                Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
+                                    .buttonStyle(.borderedProminent)
+                                    .accessibilityIdentifier("ticketWallet.empty.explore")
+                            }
+                        } }.listRowBackground(Color.clear)
                     }
                     // R9-MEM-NIT-1: the MP signup wallet has no filter (signup/index.wxml), so every ticket shows.
                     let shown = snapshot.tickets
                     // NAT-12 (native-r2): MP signup/index.wxml has no swiper; the rows are the one list (no app-only carousel).
                     // Source preserves both lanes and row order, including repeated server IDs.
                     ForEach(Array(shown.enumerated()), id: \.offset) { rowIndex, ticket in
-                        if ticket.action == .detail && !ticket.isWalletLocked {
-                            NavigationLink {
-                                TicketWalletDetailView(id: ticket.id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)
-                            } label: { TicketWalletRow(ticket: ticket) }
-                            .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
-                            .id(rowIndex)
-                        } else if let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner,
-                                  pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider) {
-                            Button {
-                                guard let offeredPresentation, !model.isLoading,
-                                      model.accepts(offeredPresentation, currentOwner: key),
-                                      pendingOrderReadOwner == provider.owner,
-                                      let current = model.value(owner: key) else { return }
-                                pendingOrderEntry.activate(ticket: ticket, rowIndex: rowIndex, snapshot: current,
-                                    reader: reader, provider: provider, presentationID: offeredPendingPresentation)
-                            } label: { TicketWalletRow(ticket: ticket, showsPendingOrderAction: true) }
-                            .foregroundStyle(.primary)
-                            .accessibilityIdentifier("ticketWallet.pendingOrder.open.\(ticket.id)")
-                            .id(rowIndex)
-                        } else {
-                            TicketWalletRow(ticket: ticket)
+                        // mp-mine r3 (ADA e4-tickets): one section per ticket, so each pass reads as its own card.
+                        Section {
+                            if ticket.action == .detail && !ticket.isWalletLocked {
+                                NavigationLink {
+                                    TicketWalletDetailView(id: ticket.id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)
+                                } label: { TicketWalletRow(ticket: ticket) }
                                 .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
                                 .id(rowIndex)
+                            } else if let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner,
+                                      pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider) {
+                                Button {
+                                    guard let offeredPresentation, !model.isLoading,
+                                          model.accepts(offeredPresentation, currentOwner: key),
+                                          pendingOrderReadOwner == provider.owner,
+                                          let current = model.value(owner: key) else { return }
+                                    pendingOrderEntry.activate(ticket: ticket, rowIndex: rowIndex, snapshot: current,
+                                        reader: reader, provider: provider, presentationID: offeredPendingPresentation)
+                                } label: { TicketWalletRow(ticket: ticket, showsPendingOrderAction: true) }
+                                .foregroundStyle(.primary)
+                                .accessibilityIdentifier("ticketWallet.pendingOrder.open.\(ticket.id)")
+                                .id(rowIndex)
+                            } else {
+                                TicketWalletRow(ticket: ticket)
+                                    .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
+                                    .id(rowIndex)
+                            }
                         }
                     }
                 }
@@ -114,7 +120,6 @@ import SwiftUI
             }
             .listStyle(.insetGrouped)
             .cyDomainScreen(.player)
-            .listSectionSpacing(20)
             .cyPageTitle("ticketWallet.title")
             .cyHideTabBar()
             .toolbar {
@@ -164,7 +169,13 @@ import SwiftUI
             .appSwitcherPrivacyShield()
             .onAppear { focusTopic(proxy) }
             .onChange(of: model.value(owner: key)?.tickets.map(\.id)) { _, _ in focusTopic(proxy); focusRegistration(proxy) }
-            .onChange(of: model.isLoading) { _, loading in if !loading { focusRegistration(proxy) } }
+            .onChange(of: model.isLoading) { _, loading in
+                if !loading { focusRegistration(proxy) }
+                // Components r1 C1: a session starting soon counts down on the Lock Screen / Dynamic Island.
+                if !loading, let tickets = model.value(owner: key)?.tickets {
+                    QuestLiveActivityCenter.shared.eventCountdown(tickets: tickets)
+                }
+            }
             .task { await followFocusedRegistration() }
         }
         }
@@ -216,8 +227,8 @@ import SwiftUI
     }
     @ViewBuilder private var focusSection: some View {
         if focusPhase == .resolving {
-            ProgressView()
-                .accessibilityLabel(Text("ticketWallet.loading"))
+            // MP signup wxml:34 loading-label 正在定位原报名凭证.
+            ProgressView { Text("ticketWallet.focus.resolvingLabel") }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityIdentifier("ticketWallet.focus.resolving")
         } else if focusPhase == .missing {
@@ -319,9 +330,12 @@ private struct TicketTopHeightKey: PreferenceKey {
 
 extension TicketWalletTicket {
     /// The wallet cover (`coverURL`) only when it is a plain https URL; shared by the row and the pass sheet (R8-MEM-21-3).
+    /// mp-mine-b r3 (20:40 sweep, covers): MP `app.getImgUrl` (V-15) reads backend OSS links stored as `http://`
+    /// over https (same signature), so those covers show instead of the route art; anything else stays rejected.
     var walletHTTPSCoverURL: URL? {
-        guard let raw = coverURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty, raw.utf8.count <= 512,
+        guard var raw = coverURL?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        if raw.lowercased().hasPrefix("http://") { raw = "https://" + raw.dropFirst("http://".count) }
+        guard !raw.isEmpty, raw.utf8.count <= 512,
               !raw.contains("\\"),
               !raw.contains(where: \.isWhitespace),
               let url = URL(string: raw),
@@ -332,50 +346,60 @@ extension TicketWalletTicket {
     }
 }
 
-/// Native r2: one inset-grouped list row (artwork thumbnail, tag, title, facts), no card chrome, scrim or shadow.
+/// Native r2: one inset-grouped section per ticket (cover band, perforation, tag, title, facts), no scrim or shadow.
 private struct TicketWalletRow: View {
+    /// mp-mine r3: MP signup writes dates as「M月D日」, never the raw server `yyyy-MM-dd`; this reads the
+    /// Beijing calendar day in the user's locale (2030年4月20日 / Apr 20, 2030) and keeps any other text as sent.
+    static func participateDateText(_ raw: String) -> String {
+        let parts = raw.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return raw }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return raw }
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        style.timeZone = calendar.timeZone
+        return day.formatted(style)
+    }
+
     let ticket: TicketWalletTicket
     var showsPendingOrderAction = false
     @Environment(\.ticketWalletCompletionReader) private var completionReader
-    @ScaledMetric(relativeTo: .body) private var thumb: CGFloat = 60
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// R7-MEM-21-3: activity image, else topic image. The MP illustration stays only when that URL is absent.
     private var httpsCover: URL? { ticket.walletHTTPSCoverURL }
-    private var coverIllustration: some View {
-        // MP signup wxml:68 `wc__im--illus`: with no cover the card shows the shipped route illustration (cover-route.svg).
-        MPAsset.BannerCover.coverRoute.resizable().scaledToFit().padding(6)
-            .background(Color(uiColor: .tertiarySystemFill))
-            .accessibilityHidden(true)
+    /// MP signup wxml:67-69: the cover (`wImg`), else the route illustration on the `cy-cover-fb` tile. The shared
+    /// `E1CoverArt` draws both, as on the registration sheet, so the white MP art stays visible in the light theme.
+    private var coverBand: some View {
+        E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: httpsCover?.absoluteString, debugLabel: false,
+                   fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
+        .frame(maxWidth: .infinity)
+        .frame(height: typeSize.isAccessibilitySize ? 72 : 132)
+        .clipShape(.rect(cornerRadius: CYRadius.inner))
+        .accessibilityHidden(true)
     }
     var body: some View {
         let dimmed = ticket.status == .cancelled || ticket.status == .expired || ticket.isWalletLocked
-        HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            // a11y-dt r3 run 108: only the art dims on a cancelled / expired card; the text keeps full contrast.
             Group {
-                if let url = httpsCover {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            Color(uiColor: .tertiarySystemFill)
-                        }
-                    }
-                } else {
-                    coverIllustration
-                }
+                coverBand
+                TicketWalletPerforation()
             }
-            .frame(width: thumb, height: thumb)
-            .clipShape(.rect(cornerRadius: 8))
-            .accessibilityHidden(true)
+            .saturation(dimmed ? 0 : 1)
+            .opacity(dimmed ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 4) {
                 // Owner rule (MP 2026-10-28): no status on the card. Only the MP tag: M月D日开始 / 退款中 / 已通关 / 未通关.
                 TicketWalletCardTag(ticket: ticket)
                 TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
                     .font(.headline).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilitySortPriority(1)
                 if ticket.clearedFlag == nil { completionCaption }
                 if let date = ticket.participateDate, !date.isEmpty {
-                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: date, systemImage: "calendar")
+                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: Self.participateDateText(date), systemImage: "calendar")
                 }
-                if let place = ticket.addressName, !place.isEmpty {
+                if ticket.walletSessionLine == nil, let place = ticket.addressName, !place.isEmpty {
                     QuestifyMetadataLine(label: "ticketWallet.place", value: place, systemImage: "mappin.and.ellipse")
                 }
                 if ticket.needsScheduleSync {
@@ -403,8 +427,17 @@ private struct TicketWalletRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 4)
-        .opacity(dimmed ? 0.6 : 1)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(dimmedStatusText)
+    }
+    /// a11y-dt r3: the dimmed card (cancelled / expired) is only a visual cue; VoiceOver hears the status as the value.
+    private var dimmedStatusText: Text {
+        switch ticket.status {
+        case .cancelled: return Text("ticketWallet.status.cancelled")
+        case .expired: return Text("ticketWallet.status.expired")
+        default: return Text(verbatim: "")
+        }
     }
     /// Completed shows 已通关. Absent hides that line. A non-boolean shows an em dash.
     @ViewBuilder private var completionCaption: some View {
@@ -421,26 +454,55 @@ private struct TicketWalletRow: View {
     }
 }
 
+/// The pass perforation between the cover and the facts: a dashed hairline in the separator colour (no ornament).
+private struct TicketWalletPerforation: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 0.5))
+                path.addLine(to: CGPoint(x: proxy.size.width, y: 0.5))
+            }
+            .stroke(Color(uiColor: .separator), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+        }
+        .frame(height: 1)
+        .accessibilityHidden(true)
+    }
+}
+
 /// MP F13 tag. Upcoming「M月D日开始」(or 即将开始), 退款中, 已通关 / 未通关; nothing otherwise.
-private struct TicketWalletCardTag: View {
+struct TicketWalletCardTag: View {
     let ticket: TicketWalletTicket
     var body: some View {
         if ticket.isUpcoming {
-            if let start = ticket.upcomingStartMonthDay {
-                Label { Text("ticketWallet.tag.startsOn \(start.month) \(start.day)") } icon: { Image(systemName: "calendar").foregroundStyle(.blue) }
+            if let soon = Self.startsSoon(ticket) {
+                // Design pass me (P2, P5): within a day of the start the tag ticks down like the event's Live Activity.
+                Label {
+                    HStack(spacing: 4) {
+                        Text("passme.ticket.startsIn")
+                        CYCountdown(until: soon, style: nil, tint: nil)
+                    }
+                } icon: { Image(systemName: "timer").foregroundStyle(CYColor.infoText) }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("ticketWallet.startsIn.\(ticket.id)")
+            } else if let start = ticket.upcomingStartMonthDay {
+                Label {
+                    Text("ticketWallet.tag.startsOn \(start.month) \(start.day)")
+                        .accessibilityLabel(Text("ticketWallet.tag.startsOn.a11y \(PageTemplateVoiceOver.monthDay(month: start.month, day: start.day))"))
+                } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
-                Label { Text("ticketWallet.tag.upcoming") } icon: { Image(systemName: "calendar").foregroundStyle(.blue) }
+                Label { Text("ticketWallet.tag.upcoming") } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
                     .font(.footnote).foregroundStyle(.secondary)
             }
         } else if ticket.isRefunding {
-            Label { Text("ticketWallet.tag.refunding") } icon: { Image(systemName: "arrow.uturn.backward.circle").foregroundStyle(.orange) }
+            Label { Text("ticketWallet.tag.refunding") } icon: { Image(systemName: "arrow.uturn.backward.circle").foregroundStyle(CYColor.warningText) }
                 .font(.footnote).foregroundStyle(.secondary)
         } else if let cleared = ticket.clearedFlag {
             Label {
                 Text(LocalizedStringKey(cleared ? "ticketWallet.tag.cleared" : "ticketWallet.tag.notCleared"))
             } icon: {
-                Image(systemName: cleared ? "checkmark.seal.fill" : "circle.dashed").foregroundStyle(cleared ? Color.green : Color.secondary)
+                Image(systemName: cleared ? "checkmark.seal.fill" : "circle.dashed").foregroundStyle(cleared ? CYColor.successText : Color.secondary)
             }
             .font(.footnote).foregroundStyle(.secondary)
             .accessibilityIdentifier("ticketWallet.topicCompleted.\(ticket.id)")
@@ -448,23 +510,37 @@ private struct TicketWalletCardTag: View {
     }
 }
 
+extension TicketWalletCardTag {
+    /// The start time when `usableFrom` carries a clock time and it is less than 24 hours away; nil otherwise
+    /// (date-only values keep the MP「M月D日开始」tag).
+    static func startsSoon(_ ticket: TicketWalletTicket, now: Date = Date()) -> Date? {
+        guard let text = ticket.usableFrom?.trimmingCharacters(in: .whitespaces), text.count > 10,
+              let start = TicketWalletTicket.sourceDate(text) else { return nil }
+        let interval = start.timeIntervalSince(now)
+        return interval > 0 && interval < 86_400 ? start : nil
+    }
+}
+
 /// 类型 · 剩 N 天 / 今天过期, then the MP wallet-card facts 已核销 x/y 家 and N 大 M 小同享.
 /// Natural days in Beijing time, as the MP `passDaysLeft`. Upcoming and session tickets
 /// show the type only (their time is on the stub lines). Party is only when a child shares the ticket.
-private struct TicketWalletSubline: View {
+struct TicketWalletSubline: View {
     let ticket: TicketWalletTicket
     let typeKey: String?
     var body: some View {
-        line.font(.subheadline).foregroundStyle(.secondary)
+        line(spoken: false).font(.subheadline).foregroundStyle(.secondary)
+            // G6-a11y: "已核销 2/5 家" was read "2 slash 5"; VoiceOver hears "2 of 5".
+            .accessibilityLabel(line(spoken: true))
     }
-    private var line: Text {
+    private func line(spoken: Bool) -> Text {
         var text: Text?
         func append(_ next: Text) {
             text = text.map { $0 + Text(verbatim: " · ") + next } ?? next
         }
         if let typeKey { append(head(typeKey)) }
         if let progress = ticket.exploreProgress {
-            append(Text("ticketWallet.explore.redeemed \(progress.redeemed) \(progress.required)"))
+            append(spoken ? Text("g6a11y.ticketWallet.redeemed \(progress.redeemed) \(progress.required)")
+                          : Text("ticketWallet.explore.redeemed \(progress.redeemed) \(progress.required)"))
         }
         if ticket.showsSharedParty, let party = ticket.party {
             append(Text("ticketWallet.party.share \(party.adultCount) \(party.childCount)"))
@@ -472,6 +548,8 @@ private struct TicketWalletSubline: View {
         return text ?? Text(verbatim: "")
     }
     private func head(_ typeKey: String) -> Text {
+        // MP P-27 `sessionLine`: a session card reads「M月D日 HH:mm · 地点」; only without a start time 场次 · 剩 N 天.
+        if let session = ticket.walletSessionLine { return Text(verbatim: session) }
         guard let days = ticket.walletDaysLeft else { return Text(LocalizedStringKey(typeKey)) }
         if days == 0 {
             return Text(LocalizedStringKey(typeKey)) + Text(verbatim: " · ") + Text("ticketWallet.subline.today")
@@ -488,6 +566,22 @@ extension TicketWalletTicket {
         case .activity?: return "ticketWallet.type.session"
         case nil: return nil
         }
+    }
+    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, Beijing) in the user's locale, then the place.
+    /// Nil for route tickets, upcoming tickets and sessions without a start time.
+    var walletSessionLine: String? {
+        guard lane == .activity, !isUpcoming, let raw = startDate else { return nil }
+        let digits = raw.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard digits.count >= 5 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let parts = DateComponents(year: digits[0], month: digits[1], day: digits[2], hour: digits[3], minute: digits[4])
+        guard let start = calendar.date(from: parts) else { return nil }
+        var style = Date.FormatStyle().month(.abbreviated).day().hour().minute()
+        style.timeZone = calendar.timeZone
+        let when = start.formatted(style)
+        guard let place = addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return when }
+        return when + " · " + place
     }
     /// Whole days from today to `usableUntil` (Beijing calendar). Nil when upcoming, a session ticket, or no date.
     var walletDaysLeft: Int? {

@@ -812,7 +812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is not visible yet. This does not prove it was never submitted."
+            "value": "The original request isn't visible yet. This doesn't prove it was never submitted."
           }
         }
       }
@@ -876,7 +876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This installation hold was cancelled."
+            "value": "This installation hold was canceled."
           }
         }
       }

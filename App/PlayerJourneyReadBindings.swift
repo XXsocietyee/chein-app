@@ -26,37 +26,14 @@ extension AppSession {
                                               passReader: { [weak self] in self?.makePlatformPassReader() },
                                               viewerIsMerchant: { [weak self] in self?.mpViewerIsMerchant ?? false })
     }
-
-    /// Anonymous catalog host for the shipped China composition. A missing host sends nothing.
-    func installPublicCatalogHost() {
-        guard let host = composition.publicCatalogHost() else {
-            PublicCatalogHostWiring.host = nil
-            PublicCatalogHostWiring.scope = nil
-            PublicCatalogHostWiring.token = nil
-            return
-        }
-        PublicCatalogHostWiring.host = host
-        if let token, AuthRequestBuilder.isValidToken(token) {
-            PublicCatalogHostWiring.token = token
-        } else {
-            PublicCatalogHostWiring.token = nil
-        }
-        if let context = currentRuntimeDependencyContext {
-            PublicCatalogHostWiring.scope = try? PWaveSessionScope(accountID: context.session.accountID,
-                                                                   epoch: context.session.epoch,
-                                                                   namespace: context.session.namespace)
-        } else if let namespace = composition.reviewed?.storageScope.service {
-            PublicCatalogHostWiring.scope = try? PWaveSessionScope(accountID: 1, epoch: 1, namespace: namespace)
-        } else {
-            PublicCatalogHostWiring.scope = nil
-        }
-    }
 }
 
 @MainActor @Observable final class PlayerJourneySignInBridge {
     static let shared = PlayerJourneySignInBridge()
     var presented = false
-    func request() { presented = true }
+    /// MP `app.requireLogin({ reason })`: the sentence shown above sign-in (登录后领取礼物 / 登录后领取席位).
+    var reason: String?
+    func request(reason: String? = nil) { self.reason = reason; presented = true }
 }
 
 struct PlayerJourneySignInSheet: ViewModifier {
@@ -64,8 +41,15 @@ struct PlayerJourneySignInSheet: ViewModifier {
     let session: AppSession
 
     func body(content: Content) -> some View {
-        content.cySheet(isPresented: $bridge.presented) { Group {
+        content.cySheet(isPresented: $bridge.presented, onDismiss: { bridge.reason = nil }) { Group {
             LoginView(intent: .player).environmentObject(session)
+                .safeAreaInset(edge: .top) {
+                    if let reason = bridge.reason {
+                        Text(verbatim: reason).font(.subheadline).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).padding(.top, CYSpacing.md)
+                            .accessibilityIdentifier("journey.signIn.reason")
+                    }
+                }
         }.cySheet(detents: [.large]) }
     }
 }
@@ -79,6 +63,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private let token: () -> String?
     private var activeMode: String?
     private var target: PlayerJourneyProjection.LandingTarget?
+    /// G8-J (MP landing/index.js:150-155 `requireLogin(...).then(ok => run())`): the claim tapped while signed out runs
+    /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
+    @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?
 
     init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?) {
         self.link = link
@@ -112,28 +99,46 @@ struct PlayerJourneySignInSheet: ViewModifier {
         case .enterRun:
             route = PlayerJourneyProjection.enterRunRoute(activityID: link.activityID, topicID: link.topicID)
         case .claimGift, .claimSeat, .checkClaimResult:
-            guard MPCommerceGate.claimsEnabled else { return }
+            guard claimAllowed(primary) else { return }
             Task { await claim(primary) }
+        }
+    }
+
+    /// JLAND-r11-1: seat claims (and the seat 查询领取结果 re-check) use `seatClaimsEnabled`; gift claims keep `claimsEnabled`.
+    /// MP subpackageJourney/pages/landing/index.js:144-157 (`onPrimary` → `_claimSeat`).
+    private func claimAllowed(_ primary: JourneyLandingPrimary) -> Bool {
+        switch primary {
+        case .claimSeat: return MPCommerceGate.seatClaimsEnabled
+        case .checkClaimResult: return link.kind == .seat ? MPCommerceGate.seatClaimsEnabled : MPCommerceGate.journeyGiftClaimsEnabled
+        case .claimGift: return MPCommerceGate.journeyGiftClaimsEnabled
+        case .view, .buyOwn, .enterRun: return true
         }
     }
 
     /// Classifies a claim envelope with `JourneyLandingClaim`. Gift claim throws before any HTTP.
     private func claim(_ primary: JourneyLandingPrimary) async {
-        guard MPCommerceGate.claimsEnabled else { return }
-        guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        guard claimAllowed(primary) else { return }
+        guard let session = token(), AuthRequestBuilder.isValidToken(session) else {
+            // MP landing onPrimary: signed out → requireLogin with 登录后领取礼物 / 登录后领取席位.
+            claimAfterSignIn = primary
+            PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift"))
+            return
+        }
         markClaimBusy(true)
         switch primary {
-        case .claimGift, .checkClaimResult:
+        case .claimGift, .checkClaimResult where link.kind != .seat:
             let requestID = retainedGiftRequest(token: link.token)
             _ = JourneyGiftClaimBody.fields(token: link.token, requestID: requestID)
             do {
-                let envelope = try source.giftClaim(token: link.token, requestID: requestID, sessionToken: session)
+                // JLAND-r11-2: sent live; the kept request id is resent for 查询领取结果 (MP landing/index.js:201-215).
+                let envelope = try await source.giftClaimLive(token: link.token, requestID: requestID, sessionToken: session)
                 applyClaim(JourneyLandingClaim.gift(envelope, targetID: target.map(\.id)))
             } catch {
-                // `moneyOff`: the body was not sent. Keep the request id. Do not draw a claimed gift.
+                // Refused before send: keep the request id. Do not draw a claimed gift.
                 markClaimBusy(false)
             }
-        case .claimSeat:
+        case .claimSeat, .checkClaimResult:
+            // The saved request id is reused for 查询领取结果 (MP `savedRequestId('seat', token)`, landing/index.js:172).
             do {
                 let envelope = try await source.seatClaim(token: link.token, sessionToken: session)
                 applyClaim(JourneyLandingClaim.seat(envelope, canBuyOwn: link.activityID != nil || link.topicID != nil))
@@ -172,12 +177,16 @@ struct PlayerJourneySignInSheet: ViewModifier {
         switch follow {
         case .unconfirmed:
             content.primary = .checkClaimResult
-            content.actionError = nil
+            // MP landing/index.js:175 / :204: 结果还没确认，请稍后查询 under 查询领取结果.
+            content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         case .refused(let message, let buyOwn):
             retainedGiftRequestID = nil
             retainedGiftKey = nil
-            content.actionError = message
-            content.primary = buyOwn ? .buyOwn : nil
+            // MP landing `_claimSeat` / `_claimGift`: `res.msg || '领取失败'`.
+            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            content.actionError = text.isEmpty ? G1TJ.string("g1tj.landing.claimFailed") : text
+            // Owner 2026-12-01 (v1 without IAP): 自己购买 is a purchase CTA; not offered while purchases are off.
+            content.primary = (buyOwn && MPCommerceGate.purchasesEnabled) ? .buyOwn : nil
         case .giftClaimed(let canView):
             retainedGiftRequestID = nil
             retainedGiftKey = nil
@@ -190,7 +199,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
             content.seatNo = seatNo
             content.claimDone = true
             content.actionError = nil
-            content.primary = .enterRun
+            // MP landing/index.js:192-193: the 席位 fact 第 N 席, and 进入本局 only with the link's activity or topic.
+            content.facts = PlayerJourneyProjection.seatClaimedFacts(seatNo)
+            content.primary = link.activityID != nil || link.topicID != nil ? .enterRun : nil
         }
         phase = .ready(content)
     }
@@ -214,9 +225,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                                                         topicID: link.activityID == nil ? link.topicID : nil, token: session)
                 }
                 let tiles = PlayerJourneyProjection.tiles(choices)
+                // MP landing/index.js:119: a saved seat request id (answer not read yet) makes the primary 查询领取结果.
                 phase = .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [],
                                                     tiles: tiles, activeMode: PlayerJourneyProjection.activeMode(activeMode, tiles),
-                                                    primary: .claimSeat))
+                                                    primary: source.hasPendingSeatClaim(token: link.token) ? .checkClaimResult : .claimSeat))
+                resumeClaimAfterSignIn(session)
                 return
             }
             target = PlayerJourneyProjection.landingTarget(kind: link.kind, envelope: envelope)
@@ -227,9 +240,19 @@ struct PlayerJourneySignInSheet: ViewModifier {
                                                     topicID: target.isActivity ? nil : target.id, token: session)
             }
             phase = PlayerJourneyProjection.landing(link: link, envelope: envelope, choices: choices, activeMode: activeMode)
+            resumeClaimAfterSignIn(session)
         } catch {
             phase = .failed
         }
+    }
+
+    /// The claim asked for before sign-in runs once the re-read is ready with a session (MP `run()` after `requireLogin`).
+    private func resumeClaimAfterSignIn(_ session: String?) {
+        guard claimAfterSignIn != nil else { return }
+        claimAfterSignIn = nil
+        guard session != nil, case .ready(let content) = phase, let primary = content.primary, primary.isClaim,
+              claimAllowed(primary) else { return }
+        Task { await claim(primary) }
     }
 }
 
@@ -265,6 +288,25 @@ struct PlayerJourneySignInSheet: ViewModifier {
     func requestInvite() {
         Task { await invite() }
     }
+
+    /// wave2 (MP seats index.js:251-275 `onShareAppMessage`, `_freeSeatsRemain`, `_dropSharedInvite`): a seat link
+    /// that went out is spent. While free seats remain (`canInvite && openCount > 0`) it is dropped and the next seat's
+    /// invitation is requested, so the next share carries a new token. With no free seat left the INVITED seat keeps it.
+    func inviteShared() {
+        guard var content = phase.content, PlayerJourneyProjection.freeSeatsRemain(content) else { return }
+        heldInvite = nil
+        inviteURL = nil
+        content.inviteShareURL = nil
+        phase = .ready(content)
+        requestInvite()
+    }
+
+    /// wave2 (MP seats `onShow`): seats may have been claimed meanwhile and the nickname edited; re-read both.
+    func reloadOnShow() {
+        meStale = true
+        load()
+    }
+    @ObservationIgnored private var meStale = false
 
     /// JSEAT-r8-1b, MP subpackageJourney/pages/seats/index.js:169-179: netFail / `fail` / 5xx → 结果还没确认;
     /// a finished non-OK → `res.msg || 转赠失败`; OK → close and re-read (the sheet's `onDone` calls `load()`).
@@ -323,11 +365,19 @@ struct PlayerJourneySignInSheet: ViewModifier {
             facts = PlayerJourneyProjection.seatsFacts(seats)
             heldInvite = JourneyHeldSeatInviteRule.afterRead(hold: heldInvite, seats: PlayerJourneyProjection.heldSeatRows(seats))
             if heldInvite == nil { inviteURL = nil }
-            render(actionError: nil)
+            // MP seats `load()` never clears `actionError`: only a new invite / cancel does (index.js:141, :166).
+            render(actionError: phase.content?.actionError)
             if case .ready = phase, !extrasRead, let facts = self.facts {
                 extrasRead = true
                 await loadExtras(facts, session: session)
                 render(actionError: phase.content?.actionError)
+            } else if extrasRead, meStale {
+                // MP onShow `_loadMe` after the extras were read once.
+                meStale = false
+                if let profile = try? await source.playerProfile(token: session) {
+                    me = PlayerJourneyProjection.person(profile)
+                    render(actionError: phase.content?.actionError)
+                }
             }
         } catch JourneyRefusal.invalidRequest {
             phase = .missing
@@ -379,6 +429,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func invite() async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatInvite(registrationID: registrationID, token: session)
             applyWrite(envelope, invite: true)
@@ -389,12 +440,32 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func cancel(_ id: String) async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatCancel(invitationID: id, token: session)
-            applyWrite(envelope, invite: false)
+            applyCancel(envelope)
         } catch {
-            applyWrite(nil, invite: false)
+            applyCancel(nil)
         }
+    }
+
+    /// MP seats index.js:141 / :166: a new invite or cancel clears the last inline error first.
+    private func clearActionError() {
+        guard var content = phase.content, content.actionError != nil else { return }
+        content.actionError = nil
+        phase = .ready(content)
+    }
+
+    /// MP seats index.js:167-171: a refused cancel (not a network failure) shows `res.msg || 撤销失败`; a network
+    /// failure shows nothing; the lobby is re-read either way.
+    private func applyCancel(_ envelope: JourneyEnvelope?) {
+        guard var content = phase.content else { return }
+        if let envelope, !envelope.ok, !envelope.netFail {
+            let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            content.actionError = message.isEmpty ? appLocalized("mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+        }
+        load()
     }
 
     /// A confirmed answer refreshes the lobby. An unknown answer keeps the saved request id and does not draw success.
@@ -427,10 +498,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
         if let envelope, envelope.unconfirmed {
             content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         } else if let envelope {
-            // MP seats index.js:125 / :143: the server message, else 邀请失败 / 撤销失败.
+            // MP seats index.js:149: the server message, else 邀请失败, then the lobby is re-read.
             let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             content.actionError = message.isEmpty
                 ? appLocalized(invite ? "mp.seats.invite.failed" : "mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+            load()
+            return
         } else {
             content.actionError = JourneyEnvelope.networkFailure.message
         }
@@ -443,8 +517,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private(set) var memory: JourneyMemoryPhase = .idle
     private(set) var rank = JourneyRankState()
     private(set) var feedback: JourneyFeedbackState = .editing(nil)
-    /// JREPORT-1: set once the report is ready (topic link; the referral token stays a money write, see `PlayerJourneyShare`).
+    /// JREPORT-1: set once the report is ready (topic link). JREF-r11-1: the referral link is issued on tap.
     private(set) var shareURL: URL?
+
+    /// JREF-r11-1: sign the referral token when the player taps share (MP report/index.js:132-147).
+    func issueShareURL() async -> URL? {
+        guard case .ready(let report) = phase else { return nil }
+        return await PlayerJourneyShare.issued(report: report, scope: scope, source: source, token: token())
+    }
     /// `var`: JREPORT-3 fills `teamID` from choices after the report is ready.
     private var scope: JourneyRunScope
     private let source: JourneyLoopSource
@@ -473,7 +553,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await loadNow() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP report/index.js:72 `requireLogin({ reason: '登录后查看战报' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.report.auth", locale: .current)) }
 
     func loadMemory() {
         memory = .loading
@@ -667,6 +748,12 @@ struct PlayerJourneySignInSheet: ViewModifier {
     @ObservationIgnored private var lastRateDraft: (stars: Int, text: String)?
     /// JSETTLE-1: set once the run is ready, so the share step always has 分享 (topic link fallback).
     private(set) var shareURL: URL?
+
+    /// JREF-r11-1: sign the referral token when the player taps share (MP settle/index.js:264-279).
+    func issueShareURL() async -> URL? {
+        guard case .ready(let report) = phase else { return nil }
+        return await PlayerJourneyShare.issued(report: report, scope: scope, source: source, token: token())
+    }
     private(set) var topicName: String?
     /// JSETTLE-r7-1 (MP settle `_loadOffer`, finish-offer.js): one read per page; nil hides the card.
     private(set) var finishOffer: JourneyFinishOffer?
@@ -697,7 +784,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await reload() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP settle/index.js:240 `requireLogin({ reason: '登录后查看结算' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.settle.auth", locale: .current)) }
 
     func loadRank() {
         rank.phase = .loading
@@ -754,16 +842,23 @@ struct PlayerJourneySignInSheet: ViewModifier {
         if rank.scope != rankBefore { loadRank() }
         await loadFinishOffer(topicID: report.topicID ?? scope.topicID, session: session)
         // JSETTLE-3: a link without `topicName` reads it, so the overview and card do not fall back to 本局.
-        if topicName == nil, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic),
-           let info = try? await source.topicInfo(id: topic, token: session),
-           let name = PlayerJourneyProjection.topicHead(info)?.name, topicName == nil {
-            topicName = name
+        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name (once per page).
+        let needsMedal = report.medalImageURL == nil || report.medalName == nil
+        if (topicName == nil || needsMedal), !topicInfoAsked, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) {
+            topicInfoAsked = true
+            if let info = try? await source.topicInfo(id: topic, token: session), let head = PlayerJourneyProjection.topicHead(info) {
+                if topicName == nil { topicName = head.name }
+                if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
+            }
         }
     }
+    @ObservationIgnored private var topicInfoAsked = false
 
     /// JSETTLE-r7-1: GET `/api/platform-pass` + GET `/api/marketing/product/list` (both read-only), resolved by Core
     /// `JourneyFinishOfferResolver`. A merchant viewer asks nothing; a failed read counts as "none" (MP `facts`).
     private func loadFinishOffer(topicID: String?, session: String) async {
+        // Owner 2026-12-01 (v1 without IAP): the finish offer is a sales card (price + 去看看); none while purchases are off.
+        guard MPCommerceGate.purchasesEnabled else { return }
         guard !offerAsked, !viewerIsMerchant(), let reader = passReader() else { return }
         offerAsked = true
         async let overviewRead = try? reader.overview(token: session, viewerIsMerchant: false)
@@ -895,10 +990,16 @@ private func playerJourneyRank(selected: JourneyRankScope, run: JourneyRunScope,
         case .teams:
             guard let envelope = try await playerJourneyTeams(run: run, source: source, token: token) else { return .empty }
             return PlayerJourneyProjection.teams(envelope)
+        case .team:
+            // MP rank-board load() `scope === 'team'`: 队内 reads `GET /api/orient/team/detail?teamId=` (teamRankView),
+            // not `/api/rank/list`.
+            guard JourneyLoopSource.isID(selected.scopeID) else { return .empty }
+            let envelope = try await source.teamDetail(teamID: selected.scopeID, token: token)
+            return PlayerJourneyProjection.teamMembers(envelope)
         case .world:
             let envelope = try await source.rank(scope: "world", scopeID: nil, period: period.rawValue, token: token)
             return PlayerJourneyProjection.rank(envelope, scope: "world", scopeID: nil, period: period.rawValue)
-        case .quest, .team, .city, .country, .club:
+        case .quest, .city, .country, .club:
             // JREPORT-3: `scope` + `scopeId` + `period` only. City, country and club use the menu's scope id.
             guard JourneyLoopSource.isID(selected.scopeID) else { return .empty }
             let name = selected.kind.rawValue
@@ -906,7 +1007,12 @@ private func playerJourneyRank(selected: JourneyRankScope, run: JourneyRunScope,
             return PlayerJourneyProjection.rank(envelope, scope: name, scopeID: selected.scopeID, period: period.rawValue)
         }
     } catch {
-        return .failed(nil)
+        // MP rank-board: 队伍榜暂未加载 / 队内榜暂未加载, else 榜单暂未加载 (the view's default).
+        switch selected.kind {
+        case .teams: return .failed(G1TJ.string("g1tj.rank.teamsFailed"))
+        case .team: return .failed(G1TJ.string("g1tj.rank.teamFailed"))
+        default: return .failed(nil)
+        }
     }
 }
 
@@ -957,10 +1063,8 @@ enum PlayerJourneyProjection {
     static func landing(link: JourneyLandingLink, envelope: JourneyEnvelope, choices: JourneyEnvelope?, activeMode: String?) -> JourneyLandingPhase {
         if envelope.unconfirmed || envelope.netFail { return .failed }
         if envelope.code == "401" || envelope.httpStatus == 401 { return .failed }
-        guard envelope.ok, let object = jsonObject(envelope.dataJSON) else {
-            if envelope.code == "404" || envelope.httpStatus == 404 { return .missing }
-            return .failed
-        }
+        // MP landing/index.js:120: any refused read is 链接暂未读取 + 重试 (only an unparseable link is 链接已失效).
+        guard envelope.ok, let object = jsonObject(envelope.dataJSON) else { return .failed }
         // JLAND-4: field paths per `journey-view.js` `referralView` / `giftView`.
         let state = string(object["state"])
         guard state == "VALID" else {
@@ -969,7 +1073,8 @@ enum PlayerJourneyProjection {
         switch link.kind {
         case .referral:
             let inviter = object["inviter"] as? [String: Any]
-            let person = string(inviter?["nickname"]).map { JourneyPerson(name: $0, avatarURL: url(string(inviter?["avatar"]))) }
+            // MP journey-view.js:337: an inviter record without a nickname is 朋友.
+            let person = inviter.map { JourneyPerson(name: string($0["nickname"]) ?? G8JJ.string("g8jj.landing.friend"), avatarURL: url(string($0["avatar"]))) }
             let target = object["target"] as? [String: Any]
             var facts: [JourneyFact] = []
             if let expires = timeText(object["expiresAt"]) { facts.append(JourneyFact(kind: .inviteValid, value: expires)) }
@@ -993,6 +1098,12 @@ enum PlayerJourneyProjection {
             return .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [], tiles: modes,
                                                 activeMode: self.activeMode(activeMode, modes), primary: .claimSeat))
         }
+    }
+
+    /// MP landing/index.js:192 `[{ k: '席位', v: '第 ' + seatNo + ' 席' }]`.
+    static func seatClaimedFacts(_ seatNo: String?) -> [JourneyFact] {
+        guard let seatNo, !seatNo.isEmpty else { return [] }
+        return [JourneyFact(kind: .seat, value: G8JJ.string("g8jj.landing.seatNo \(seatNo)"))]
     }
 
     /// Referral `target {type, id}` (type 2 = activity, else topic); gift `product.topicId` (a topic).
@@ -1098,6 +1209,9 @@ enum PlayerJourneyProjection {
         return string(object["token"])
     }
 
+    /// MP seats `_freeSeatsRemain`: `lobby.canInvite && openCount > 0`.
+    static func freeSeatsRemain(_ content: JourneySeatsContent) -> Bool { content.canInvite && content.openCount > 0 }
+
     /// JSEAT-r7-1: each seat row's `invitationId` + upper-case `state`, for `JourneyHeldSeatInviteRule.afterRead`.
     static func heldSeatRows(_ envelope: JourneyEnvelope) -> [JourneyHeldSeatInviteRule.Seat] {
         guard envelope.ok, let object = jsonObject(envelope.dataJSON) else { return [] }
@@ -1111,13 +1225,26 @@ enum PlayerJourneyProjection {
     struct TopicHead: Equatable {
         let name: String
         let coverURL: String?
+        /// wave2 settle `_fillTopicName`: `finishMedalImg || medalImg` (https only) and `finishMedalName || medalName`.
+        var medalImageURL: String? = nil
+        var medalName: String? = nil
     }
 
     static func topicHead(_ envelope: JourneyEnvelope) -> TopicHead? {
         guard envelope.ok, let object = jsonObject(envelope.dataJSON), let name = string(object["name"]) else { return nil }
         let first = (string(object["imgUrl"]) ?? string(object["imgArr"]))?
             .split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return TopicHead(name: name, coverURL: url(first)?.absoluteString)
+        return TopicHead(name: name, coverURL: url(first)?.absoluteString,
+                         medalImageURL: (url(string(object["finishMedalImg"])) ?? url(string(object["medalImg"])))?.absoluteString,
+                         medalName: string(object["finishMedalName"]) ?? string(object["medalName"]))
+    }
+
+    /// wave2 settle `_fillTopicName`: the report's own medal wins; the topic fills only what the report lacks.
+    static func fillMedal(_ report: JourneyReport, from head: TopicHead) -> JourneyReport {
+        var next = report
+        if next.medalImageURL == nil { next.medalImageURL = head.medalImageURL }
+        if next.medalName == nil { next.medalName = head.medalName }
+        return next
     }
 
     /// JSEAT-1 / JSEAT-2: port of `journey-view.seatsView` + `lobby-view.lobbyView`. Seat states arrive upper-case.
@@ -1186,10 +1313,11 @@ enum PlayerJourneyProjection {
         }
     }
 
-    /// JSETTLE-2: owner type 2 + activity id when the run has an activity, else 1 + topic id; nil when neither is an id.
+    /// G8-J (MP wave2 settle/index.js:327-332): owner type 1 + topic id when the run has a topic, else 2 + activity id;
+    /// nil when neither is an id (这一局暂时不能评价).
     static func ratingOwner(report: JourneyReport?, scope: JourneyRunScope) -> (type: Int, id: String)? {
-        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         if let topic = report?.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) { return (1, topic) }
+        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         return nil
     }
 
@@ -1223,7 +1351,9 @@ enum PlayerJourneyProjection {
                                                      score: node.score, photoURL: node.photoURL)
                                   },
                                   finished: fact.finished, inProgress: fact.inProgress,
-                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText)
+                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText,
+                                  medalImageURL: fact.finishMedalImg, medalName: fact.finishMedalName,
+                                  endingQuote: fact.endingQuote)
         return .ready(value)
     }
 
@@ -1249,10 +1379,50 @@ enum PlayerJourneyProjection {
     }
 
     /// Team-to-team board. Not a member board inside one team.
+    /// MP rank-board: a refused read shows `res.msg`, else 队伍榜暂未加载.
     static func teams(_ envelope: JourneyEnvelope) -> JourneyRankPhase {
-        if envelope.unconfirmed || envelope.netFail { return .failed(envelope.message) }
-        guard envelope.ok else { return .failed(envelope.message) }
+        let fallback = G1TJ.string("g1tj.rank.teamsFailed")
+        if envelope.unconfirmed || envelope.netFail { return .failed(nonEmpty(envelope.message) ?? fallback) }
+        guard envelope.ok else { return .failed(nonEmpty(envelope.message) ?? fallback) }
         return board(PostGameRankBoard.decodeTeams(envelope.dataJSON))
+    }
+
+    /// 队内 member board, MP `journey-view.js teamRankView` over `GET /api/orient/team/detail`: ranked members
+    /// (`ranked === true` with a numeric `rank`) in rank order, then the unranked ones without a rank; the score is
+    /// `doneTaskCount`; the basis is 完成任务数 only for `COMPLETED_TASK_COUNT`; the hero is my rank among the ranked.
+    /// Refused: 403 → 队内榜仅本队成员可看, otherwise 队内榜暂未加载. No ranked member → the 队内还没有名次 empty state.
+    static func teamMembers(_ envelope: JourneyEnvelope) -> JourneyRankPhase {
+        guard envelope.ok, !envelope.unconfirmed, !envelope.netFail else {
+            return .failed(G1TJ.string(envelope.code == "403" ? "g1tj.rank.teamMembersOnly" : "g1tj.rank.teamFailed"))
+        }
+        guard let object = jsonObject(envelope.dataJSON) else { return .empty }
+        let members = (object["members"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        func rankOf(_ m: [String: Any]) -> Int? { (m["ranked"] as? Bool) == true ? int(m["rank"]) : nil }
+        let ranked = members.filter { rankOf($0) != nil }.sorted { (rankOf($0) ?? 0) < (rankOf($1) ?? 0) }
+        let unranked = members.filter { rankOf($0) == nil }
+        func entry(_ m: [String: Any], _ fallbackID: String) -> JourneyRankEntry {
+            let name = string(m["nickname"]) ?? string(m["name"])
+            return JourneyRankEntry(id: idText(m["memberId"]) ?? name ?? fallbackID, rank: rankOf(m),
+                                    name: name ?? G1TJ.string("g1tj.rank.teammate"), avatarURL: url(string(m["avatar"])),
+                                    scoreText: int(m["doneTaskCount"]).map(String.init) ?? MPText.unknown,
+                                    mine: (m["mine"] as? Bool) == true)
+        }
+        guard !ranked.isEmpty else { return .empty }
+        let entries = ranked.enumerated().map { entry($1, "r\($0)") } + unranked.enumerated().map { entry($1, "u\($0)") }
+        let mine = ranked.first { ($0["mine"] as? Bool) == true }.flatMap(rankOf)
+        let total = ranked.count
+        let percent: Int? = mine.flatMap { rank in
+            guard rank >= 1, total >= 5, rank <= total else { return nil }
+            return max(1, Int((Double(rank) / Double(total) * 100).rounded(.up)))
+        }
+        let basis: JourneyRankBoard.Basis? = string(object["rankBasis"]) == "COMPLETED_TASK_COUNT" ? .completedTasks : nil
+        return .ready(JourneyRankBoard(entries: entries, basis: basis, windowText: nil, unattributedRuns: nil, unverifiedRuns: nil,
+                                       stats: [], heroRank: mine, topPercent: percent))
+    }
+
+    private static func nonEmpty(_ text: String?) -> String? {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
     }
 
     private static func board(_ decoded: PostGameRankBoard.Decoded) -> JourneyRankPhase {
@@ -1401,19 +1571,23 @@ enum PlayerJourneyProjection {
 }
 
 /// JSETTLE-1 / JREPORT-1: one share link for the report and the settle share step (mini-program `onShareAppMessage`).
-/// The issued referral link (`/api/marketing/referral/token`, `k=r&t=`) is a money write that stays off
-/// (`JourneyLoopSource.issueReferral` refuses with `moneyOff`); until it is turned on the share falls back to the
-/// public topic link, exactly as the mini-program does when the issue fails.
+/// `url` is the public topic link shown once the report is ready. JREF-r11-1: `issued` signs a referral token only
+/// when the player taps share (MP settle/index.js:264-279, report/index.js:132-147: 点分享才签发) and returns the
+/// landing link (`k=r&t=`); a failed issue falls back to the topic link, as the mini-program does.
 @MainActor enum PlayerJourneyShare {
     static func url(report: JourneyReport, scope: JourneyRunScope, source: JourneyLoopSource, token: String?) -> URL? {
-        let activity = (report.activityID ?? scope.activityID).flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
+        _ = (source, token)
         let topic = (report.topicID ?? scope.topicID).flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
-        if let token, let target = activity ?? topic,
-           let issued = try? source.issueReferral(targetType: activity != nil ? 2 : 1, targetID: target, token: token),
-           let landing = PlayerJourneyProjection.referralLandingURL(issued) {
-            return landing
-        }
         guard let topic, let id = Int(topic) else { return nil }
         return PublicContentShareLink.topic(id: id)
+    }
+
+    static func issued(report: JourneyReport, scope: JourneyRunScope, source: JourneyLoopSource, token: String?) async -> URL? {
+        let activity = (report.activityID ?? scope.activityID).flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
+        let topic = (report.topicID ?? scope.topicID).flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
+        guard let token, AuthRequestBuilder.isValidToken(token), let target = activity ?? topic,
+              let envelope = try? await source.issueReferralToken(targetType: activity != nil ? 2 : 1, targetID: target, token: token)
+        else { return nil }
+        return PlayerJourneyProjection.referralLandingURL(envelope)
     }
 }

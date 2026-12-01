@@ -131,13 +131,14 @@ final class SearchMapTests: XCTestCase {
             }
         }
     }
-    func testGuestSkipsPrivateClubAndPreservesThreePublicSources() async throws {
+    func testGuestSearchesAllFourPublicSourcesLikeTheMP() async throws {
+        // MP discover-search sends club/list for guests; the backend route is @Anonymous (plan audit H-05e).
         let t = SearchMapTestTransport(); await seed(t)
         let result = try await service(t).search(.init(keyword: "sample", categoryID: 7))
-        XCTAssertEqual(result.gatedKinds, [.club]); XCTAssertTrue(result.failedKinds.isEmpty)
-        XCTAssertEqual(Set(result.rows.map(\.kind)), Set([.topic,.activity,.merchant]))
+        XCTAssertTrue(result.gatedKinds.isEmpty); XCTAssertTrue(result.failedKinds.isEmpty)
+        XCTAssertEqual(Set(result.rows.map(\.kind)), Set([.topic,.activity,.club,.merchant]))
         let requests = await t.requests
-        XCTAssertEqual(requests.count, 3); XCTAssertFalse(requests.contains { $0.url?.path == "/test/api/club/list" })
+        XCTAssertEqual(requests.count, 4); XCTAssertTrue(requests.contains { $0.url?.path == "/test/api/club/list" })
         XCTAssertTrue(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
         let merchant = try XCTUnwrap(requests.first { $0.url?.path == "/test/api/merchant/list" })
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(merchant.httpBody)) as? [String: Any])
@@ -151,6 +152,19 @@ final class SearchMapTests: XCTestCase {
         for path in ["topic/list","activity/list","club/list"] { await t.set("/test/api/" + path, "bad", status: 503) }
         let failed = try await service(t).search(.init(keyword: "sample"), token: "synthetic")
         XCTAssertTrue(failed.allFailed); XCTAssertTrue(failed.rows.isEmpty)
+    }
+    func testClubForbiddenEmptiesOnlyTheClubLaneLikeTheMP() async throws {
+        // MP search2/result/index.js:190-192: club/list 403 -> 当前身份不能搜索俱乐部; topics, activities and shops stay.
+        let t = SearchMapTestTransport(); await seed(t)
+        await t.set("/test/api/club/list", #"{"code":403,"data":"denied"}"#)
+        let result = try await service(t).search(.init(keyword: "sample"), token: "synthetic")
+        XCTAssertEqual(result.deniedKinds, [.club]); XCTAssertTrue(result.failedKinds.isEmpty); XCTAssertTrue(result.gatedKinds.isEmpty)
+        XCTAssertFalse(result.rows.contains { $0.kind == .club })
+        XCTAssertEqual(Set(result.rows.map(\.kind)), Set([.topic,.activity,.merchant]))
+        XCTAssertFalse(result.showsEmptyState(for: .club, isLoading: false))
+        await t.set("/test/api/topic/list", #"{"code":403,"data":"denied"}"#)
+        do { _ = try await service(t).search(.init(keyword: "sample"), token: "synthetic"); XCTFail("non-club 403 still fails the search") }
+        catch let error as APIError { XCTAssertEqual(error, .businessCode(403)) }
     }
     func testClientFiltersRespectMissingFactsBoundariesAndDomainExemptions() throws {
         let query = GlobalSearchQuery(startDate: "2030-05-01", endDate: "2030-05-31", minimumPrice: 20, maximumPrice: 100)
@@ -197,21 +211,34 @@ final class SearchMapTests: XCTestCase {
         XCTAssertEqual(fields, ["lat":"1.0","lng":"2.0","radius":"20000","keyword":"a & 城","categoryId":"7","tag":"Coffee & books","cityRole":"meet"])
         let activity = try XCTUnwrap(requests.first { $0.url?.path == "/test/api/activity/list" })
         let form = String(decoding: activity.httpBody!, as: UTF8.self)
-        XCTAssertTrue(form.contains("name=\"sort_type\"\r\n\r\n2")); XCTAssertTrue(form.contains("name=\"pageSize\"\r\n\r\n50"))
+        XCTAssertTrue(form.contains("name=\"sort_type\"\r\n\r\n2")); XCTAssertTrue(form.contains("name=\"pageSize\"\r\n\r\n10"))
         XCTAssertFalse(form.contains("minPrice")); XCTAssertFalse(form.contains("categoryId"))
     }
+    // The method name stays so the search-map contract list still finds it. Guests now GET city nodes.
     func testGuestCitySearchKeepsActivitiesAndDoesNotCallPrivateNodes() async throws {
         let t = SearchMapTestTransport(); await seed(t)
+        await t.set("/test/api/city/nodes", "{\"code\":200,\"data\":\(SearchMapSyntheticFixtures.cityNodes)}")
         let query = CityNodeSearchQuery(filter: .init(), area: .init(coordinate: RoamCoordinate(latitude: 1, longitude: 2)!, label: ""))
         let result = try await service(t).citySearch(query)
-        XCTAssertEqual(result.nodeFailure, .unauthorized); XCTAssertEqual(result.activities.count, 2)
-        let requests = await t.requests; XCTAssertEqual(requests.count, 1)
+        XCTAssertNil(result.nodeFailure); XCTAssertEqual(result.activities.count, 2); XCTAssertFalse(result.nodes.isEmpty)
+        let requests = await t.requests
+        XCTAssertEqual(Set(requests.map { $0.url!.path }), ["/test/api/activity/list", "/test/api/city/nodes"])
+        XCTAssertTrue(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
     }
     func testCityCoordinateGuardsDoNotInventPins() throws {
         for json in [#"{"poiId":1,"name":"missing"}"#, #"{"poiId":1,"lat":0,"lng":0}"#, #"{"poiId":1,"lat":91,"lng":1}"#, #"{"poiId":1,"lat":"NaN","lng":1}"#] {
             XCTAssertNil(try decode(SearchMapCityNode.self, json).coordinate)
         }
         XCTAssertNotNil(try decode(SearchMapCityNode.self, #"{"poiId":1,"lat":0,"lng":1}"#).coordinate)
+    }
+    func testGuestCityNodeDetailDispatchesWithoutCredential() async throws {
+        let t = SearchMapTestTransport()
+        await t.set("/test/api/city/nodes/71", #"{"code":200,"data":{"poiId":71,"name":"Node","lat":1,"lng":2}}"#)
+        let node = try await service(t).cityNode(id: 71, token: nil)
+        XCTAssertEqual(node.poiID, 71)
+        let requests = await t.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertNil(requests[0].value(forHTTPHeaderField: "Authorization"))
     }
     func testCityNodeDetailChecksRequestedIdentityAndDoesNotDecodePhone() async throws {
         let t = SearchMapTestTransport()
@@ -373,6 +400,6 @@ final class SearchMapTests: XCTestCase {
         do { _ = try await reader.search(.init(keyword: "x", categoryID: 7)); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
         XCTAssertEqual(expired, [context])
         let guest = SearchMapSessionReader(service: try service(t), currentContext: { .init(guestEpoch: 1) }, onUnauthorized: { _ in XCTFail() })
-        let partial = try await guest.search(.init(keyword: "x")); XCTAssertEqual(partial.gatedKinds, [.club,.merchant])
+        let partial = try await guest.search(.init(keyword: "x")); XCTAssertEqual(partial.gatedKinds, [.merchant]) // 7d8d5e6db: guests search clubs (MP club/list @Anonymous)
     }
 }

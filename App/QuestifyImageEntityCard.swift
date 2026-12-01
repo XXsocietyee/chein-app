@@ -14,6 +14,8 @@ struct QuestifyImageEntityCard<Details:View>:View {
     var cachesFeedImage = false
     /// MP default cover (`MPAsset.BannerCover.*`) drawn aspect-fit when there is no artwork, instead of the glyph.
     var fallbackArtwork: Image? = nil
+    /// Small line above the title inside the scrim (MP `v2-feyebrow`, e.g. 城市定向). Nil draws nothing.
+    var eyebrow: LocalizedStringKey? = nil
     private let details:()->Details
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -41,12 +43,23 @@ struct QuestifyImageEntityCard<Details:View>:View {
         return copy
     }
 
+    func eyebrow(_ key: LocalizedStringKey?) -> Self {
+        var copy = self
+        copy.eyebrow = key
+        return copy
+    }
+
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             Spacer(minLength:120)
             LinearGradient(colors:[.clear,.black.opacity(scrimOpacity)],startPoint:.top,endPoint:.bottom)
                 .frame(height:72).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:10) {
+                if let eyebrow {
+                    Text(eyebrow).font(.footnote.weight(.semibold)).lineLimit(nil)
+                        .fixedSize(horizontal:false,vertical:true)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
                 if title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { Text(fallbackTitle).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 else { Text(verbatim:title).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 if let subtitle,!subtitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
@@ -67,7 +80,8 @@ struct QuestifyImageEntityCard<Details:View>:View {
         .background {
             GeometryReader { geometry in
                 ZStack(alignment:.topTrailing) {
-                    Color(red:0.16,green:0.17,blue:0.20)
+                    // native-r3-b: system gray instead of a hard-coded RGB placeholder.
+                    Color(uiColor: .systemGray4)
                     if let url=QuestifyCardArtwork.safeURL(imageSource) {
                         if let progressiveBlur {
                             if let artworkIdentity, let origin=ObjectCardMediaPolicy.origin(url.absoluteString) {
@@ -82,7 +96,7 @@ struct QuestifyImageEntityCard<Details:View>:View {
                             PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { placeholder }, failure: { placeholder })
                                 .frame(width:geometry.size.width,height:geometry.size.height).clipped()
                         } else {
-                            AsyncImage(url:url,transaction:Transaction(animation:reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                            CYAsyncImage(url:url,transaction:Transaction(animation:reduceMotion ? nil : QuestifyMotion.content)) { phase in
                                 if let image=phase.image {
                                     image.resizable().scaledToFill().transition(.opacity)
                                 } else { placeholder }
@@ -146,9 +160,11 @@ enum QuestifyCardText {
         style.timeZone = zone
         return date.formatted(style)
     }
-    static func amount(_ value: Decimal?, locale: Locale) -> String? {
+    /// US r2: the price with its currency's own symbol (`¥12.50` / `$12.50`) from the shared formatter;
+    /// the list contract carries no currency yet, so the shared CNY default applies.
+    static func amount(_ value: Decimal?, currencyCode: String? = nil, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
-        return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+        return LocaleDisplay.money(value, currencyCode: currencyCode, locale: locale)
     }
     static func metaLine(date: String?, place: String?) -> String? {
         let parts = [date, place?.trimmingCharacters(in: .whitespacesAndNewlines)].compactMap { $0 }.filter { !$0.isEmpty }
@@ -168,7 +184,7 @@ struct QuestifyCardSummary: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let price {
-            Text("playx.finishRoute.priceFrom \(price)").font(.headline).monospacedDigit()
+            Text("activity.pinned.price \(price)").font(.headline).monospacedDigit()
         }
     }
 }

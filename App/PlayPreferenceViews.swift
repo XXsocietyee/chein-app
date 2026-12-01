@@ -25,6 +25,14 @@ import SwiftUI
             Section {
                 PlayRuntimePhaseText(phase: model.phase)
                 if let issue = model.issue ?? error { PlayExperienceIssueView(issue: issue) }
+                // mp-states r3 (MP cy-inline-error · 重试): the retry sits with the failure, not as a loose row at the list end.
+                // An expired session keeps the issue's own 登录 action instead.
+                if (model.phase == "failed" && model.issue != .unauthorized) || model.phase == "idle" {
+                    Button("action.retry", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("playx.preference.retry")
+                }
                 if model.phase == "unknown" {
                     Text("playx.unknown.body")
                     CYPillButton("playx.reconcile", style: .secondary) { Task { await model.load() } }.listRowBackground(Color.clear)
@@ -47,16 +55,12 @@ import SwiftUI
                         if tag.status == 1 { CYStatusChip("playx.preference.confirmed", tone: .success, systemImage: "checkmark.seal") }
                         else { Button("playx.preference.confirmTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
                         if submission.availableTagValues.count >= 2 {
-                            Picker("playx.preference.correctValue", selection: $correctedValue) {
-                                Text("playx.choose").tag("")
-                                ForEach(submission.availableTagValues, id: \.self) { value in Text(verbatim: value).tag(value) }
-                            }
-                            Button("playx.preference.correctTag") { tagConfirm = true }
-                                .disabled(correctedValue.isEmpty || correctedValue == tag.value || model.phase != "completed" || !submission.canDiscloseTag)
+                            // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;
+                            // the option sheet is the only path (no second inline picker).
                             Button {
                                 tagSheetShow = true
                             } label: {
-                                Text(verbatim: PlayCloseCopy.text("改成哪个结果", "Choose another outcome", locale))
+                                Text(verbatim: PlayCloseCopy.text("结果不准？改一下标签档位", "Result off? Change the tag", locale))
                             }
                             .disabled(model.phase != "completed" || !submission.canDiscloseTag)
                             .accessibilityIdentifier("playx.preference.tagSheetButton")
@@ -83,6 +87,7 @@ import SwiftUI
                             // Mini-program calibration header: "装机校准 i / n", question, then option cards.
                             Text("playx.preference.stepCount \(index + 1) \(model.steps.count)")
                                 .cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("playx.preference.stepCount.a11y \(index + 1) \(model.steps.count)"))
                             Text(verbatim: step.title).cyText(.cardTitle)
                             if step.type == "discard" { Text("playx.preference.discard").cyText(.meta).foregroundStyle(.secondary) }
                             VStack(spacing: CYSpacing.sm) {
@@ -124,7 +129,6 @@ import SwiftUI
                 }
             }
             if model.phase == "completed" { CYPillButton("playx.preference.done") { dismiss() }.listRowBackground(Color.clear) }
-            if model.phase == "failed" || model.phase == "idle" { Button("playx.refresh") { Task { await model.load() } } }
         }.cyGroupedSurface().privacySensitive().navigationTitle("playx.preference.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.preference.view")
             .task { await model.load() }
             .onChange(of: model.steps.count) { old, new in
@@ -165,8 +169,10 @@ import SwiftUI
                     selectedID: correctedValue.isEmpty ? nil : correctedValue,
                     closeIdentifier: "playx.preference.tagSheet.close",
                     onSelect: { value in
-                        correctedValue = value
                         tagSheetShow = false
+                        // The current value is no correction: nothing to review.
+                        guard value != model.pendingTag?.value else { return }
+                        correctedValue = value
                         tagConfirm = true
                     },
                     onClose: { tagSheetShow = false }
@@ -244,7 +250,7 @@ import SwiftUI
             Section {
                 Text("playx.os.private").cyText(.meta).accessibilityIdentifier("playx.os.private")
                 PlayRuntimePhaseText(phase: model.phase)
-                if presentation.loading { CYSkeleton().accessibilityLabel(Text("playx.loading")) }
+                if presentation.loading { CYSkeleton(label: "playx.loading") }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 CYPillButton("playx.refresh", style: .secondary) {
                     Task { await presentation.load(model: model, current: sourceIsCurrent) }
@@ -253,7 +259,7 @@ import SwiftUI
             }
             if let summary = presentation.displayedSummary(model: model, current: sourceIsCurrent) {
                 if let edition = summary.edition { Section { Text(verbatim: edition) } }
-                if summary.isEmpty { Text("playx.os.empty") }
+                if summary.isEmpty { ContentUnavailableView("playx.os.empty", systemImage: "tag").listRowBackground(Color.clear) }
                 Section("playx.os.tags") {
                     ForEach(summary.tags) { tag in
                         VStack(alignment: .leading) {
@@ -274,7 +280,7 @@ import SwiftUI
                 Section("playx.os.anchors") {
                     if !summary.anchors.isEmpty { PlayPreferenceOriginalAnchorMap(anchors: summary.anchors) }
                     ForEach(Array(summary.anchors.enumerated()), id: \.offset) { _, anchor in
-                        Text(verbatim: anchor.name).accessibilityLabel(Text(verbatim: anchor.name))
+                        if anchor.name.isEmpty { Text("playRoute.unnamedStop") } else { Text(verbatim: anchor.name) }
                     }
                 }
                 Section("playx.os.week") { ForEach(Array(summary.actions7Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } }

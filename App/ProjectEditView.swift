@@ -27,6 +27,8 @@ import SwiftUI
         }
     }
     @Published private(set) var editorIncarnation = UUID()
+    /// MP `manageAttributeDefinitions` (初始状态 → 调整定义): bumped to ask the root view for the 主题详情 sheet.
+    @Published var topicDetailAsk = 0
     /// In-memory ABA fence for a node draft chooser; not saved or sent to the server.
     private(set) var draftMutationRevision = 0
     private(set) var issueNodeIdentityRevision = 0
@@ -44,7 +46,7 @@ import SwiftUI
     private var visit: UUID?
     private var leftBeforeInitialLoad = false
     var ownsVisit: Bool { visit.map(coordinator.ownsEditorVisit) == true }
-    private var loadedSnapshot = false
+    private(set) var loadedSnapshot = false
     private var loadedSession: ProjectEditSession?
     private var generation = 0
     private var autosave: Task<Void, Never>?
@@ -142,7 +144,7 @@ import SwiftUI
         editorIncarnation == incarnation && submissionEvidence == receipt && submittedHandoff?.id == receipt.id
     }
     struct SubmissionDestination: Identifiable, Hashable {
-        let id = UUID()
+        nonisolated let id = UUID()
         let receipt: PublishingSubmissionHandoff
         let session: ProjectEditSession
         let visit: UUID
@@ -301,9 +303,7 @@ import SwiftUI
     @StateObject private var approvedRelease: ApprovedReleaseAuthorPresentation
     @StateObject private var reviewRequest: ApprovedTopicReviewPresentation
     @Environment(\.locale) private var locale
-    /// verify-r2 N-01: this page applies the topicEditor domain to itself, so its own palette is that domain's.
-    /// Reading `cyPalette` here gave the pushing NavigationStack's palette (the dark player shell).
-    private var palette: CYDomainPalette { CYDomainPalette(.topicEditor) }
+    // r11 N-32: the unused `CYDomainPalette(.topicEditor)` accessor is gone; the page uses system tint / semantic colours.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var discardConfirmation = false
@@ -321,7 +321,15 @@ import SwiftUI
     @State private var lastToastAcknowledged = false
     @FocusState private var focusedField: String?
     @State private var canvas: ProjectEditCanvas = .list
+    @State private var replacingPlace: ProjectEditPlaceTarget?
+    @State private var topicDetailRequest: ProjectEditTopicDetailRequest?
+    @State private var ticketSettingsRequest: ProjectEditTicketSettingsRequest?
+    /// MP `_locateStructureIssue('endings')`: the 运行结局 sheet, opened from its 发布前需要修改 row.
+    @State private var runtimeEndingsOpen = false
     @StateObject private var undoCenter = ProjectEditUndoCenter()
+    /// fix/1128c-ai-showcase (H-08b): the AI safety precheck runs before the publish step, as MP fabu does.
+    @StateObject private var aiPrecheck = AISafetyPrecheckGate()
+    @Environment(\.aiSafetyPrecheckSource) private var aiSafetySource
     @Environment(\.undoManager) private var undoManager
 
     private enum EditorParityModal: String, Identifiable {
@@ -341,13 +349,14 @@ import SwiftUI
     /// modifier in the chain (not only the Form) are light when this is pushed from the dark player shell.
     /// C-F14b (r9): MP fabu/index.js:6540-6551 `_ticketMissing` — 档期 + 票务 validation keys (+ 实名 cells, which this
     /// editor does not collect, so 0). Core ids map to the MP keys: start/end/deadline → startDate/endDate/recruitDeadline.
-    private var ticketGapTotal: Int {
-        guard let scope = model.coordinator.snapshot?.scope else { return 0 }
+    private var ticketGap: ProjectEditTicketGap {
+        guard let scope = model.coordinator.snapshot?.scope else { return .init(dates: 0, tickets: 0, identity: 0) }
         let mpKeys: [String: String] = ["start": "startDate", "end": "endDate", "deadline": "recruitDeadline"]
         let keys = ProjectEditValidation.issues(model.draft, scope: scope).map { mpKeys[$0.id] ?? $0.id }
         return ProjectEditTicketGap.count(errorKeys: keys, identityRequired: false, identityRegistered: true,
-                                          realName: "", idCard: "", consented: true).total
+                                          realName: "", idCard: "", consented: true)
     }
+    private var ticketGapTotal: Int { ticketGap.total }
     var body: some View {
         pageBody.themeDomain(.topicEditor)
             .cySheet(isPresented: $showsSignIn) { LoginView(intent: .player) }
@@ -368,6 +377,14 @@ import SwiftUI
             // 列表 / 地图, then the 主题详情 card, 设置, and the chapter cards.
             if model.coordinator.snapshot != nil {
                 Section {
+                    // MP fabu wxml:98-117: the name comes first on page 1 (required, ≤30, placeholder 未命名主题), the save state under it.
+                    TextField(text: $model.draft.name, prompt: OpsR3Text.text("editor.topic.untitled"), axis: .vertical) { Text("projectEdit.name") }
+                        .font(.title2.bold())
+                        .focused($focusedField, equals: "name")
+                        .disabled(!model.canEdit)
+                        .accessibilityIdentifier("projectEdit.name").id("project-issue-anchor-name")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     ProjectEditOverviewBar(saveState: overviewSaveState, saveDetail: overviewSaveDetail, canvas: $canvas)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -375,22 +392,21 @@ import SwiftUI
                 }
                 .listSectionSpacing(.compact)
                 Section {
+                    // MP fabu wxml:126 openTopicDetail: one entry → the 主题详情 sheet (topic-detail-sheet.wxml).
                     ProjectEditTopicCard(name: model.draft.name, cover: model.draft.imgUrl,
                                          missing: ProjectEditTopicCard.missingCount(model.draft)) {
-                        withAnimation {
-                            scrollProxy.scrollTo("project-issue-anchor-name", anchor: .top)
-                        }
+                        topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil)
                     }
                 }
                 .listSectionSpacing(.compact)
                 Section {
                     LabeledContent {
                         Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
+                            .accessibilityIdentifier("projectRemote.mode")
                     } label: { Label("projectEdit.mode", systemImage: "flag") }
+                    // MP fabu wxml:163 票务 card → page 2 票务设置 (step3.wxml), pushed with an inline title.
                     Button {
-                        withAnimation {
-                            scrollProxy.scrollTo("project-issue-anchor-tickets", anchor: .top)
-                        }
+                        ticketSettingsRequest = ProjectEditTicketSettingsRequest(anchor: nil)
                     } label: {
                         LabeledContent {
                             // C-F14b (r9): MP fabu/index.wxml:163-165 swaps 编辑 for the red `* 还有 N 项未填` (index.js:6540 _ticketMissing).
@@ -407,11 +423,20 @@ import SwiftUI
                 } header: { OpsR3Text.text("editor.settings") }
                 // r8 C-F5 (MP fabu wxml:172): 角色 card, city themes only, never in the whitelist scope.
                 if model.draft.product == .city, model.coordinator.snapshot?.scope != .whitelist {
-                    ProjectEditCastHost(preserved: $model.draft.preserved, readOnly: model.coordinator.isReadOnly)
+                    ProjectEditCastHost(preserved: $model.draft.preserved, readOnly: model.coordinator.isReadOnly, chapters: model.draft.chapters,
+                                        avatarUpload: ProjectEditCastAvatarUpload.make(model),
+                                        voiceUpload: ProjectEditCastVoiceUpload.make(model))
                 }
-                // r8 C-F7 (MP topic-detail-sheet.wxml:79, look-sheet.wxml): 画面风格.
-                if model.coordinator.snapshot?.scope != .whitelist {
-                    ProjectEditLookHost(preserved: $model.draft.preserved, readOnly: model.coordinator.isReadOnly)
+                // U02-03 place to-dos (MP fabu wxml:187: page 1, right above 章节) for an adopted template copy. Hidden while gated or without a place contract.
+                if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
+                    TopicLocationTodosSection(topicID: topicID, scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
+                                              nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
+                                                  TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
+                                              }, replace: { nodeID in replacingPlace = model.placeTarget(nodeID: nodeID) })
+                        .id(topicID)
+                } else if let topicID = model.coordinator.snapshot?.topicID {
+                    // One place to-do section: the G4/G5 mount only when the H1 binding client is not installed.
+                    TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
                 }
                 if canvas == .list {
                     chapterStructure(opening: opening).id("project-issue-anchor-chapters")
@@ -454,17 +479,6 @@ import SwiftUI
             if let topicID = model.coordinator.snapshot?.topicID, let publisherClient {
                 PublisherXPBudgetSection(topicID: topicID, client: publisherClient)
             }
-            // U02-03 place to-dos for an adopted template copy. Hidden while gated or without a place contract.
-            if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
-                TopicLocationTodosSection(topicID: topicID, scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
-                                          nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
-                                              TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
-                                          })
-                    .id(topicID)
-            } else if let topicID = model.coordinator.snapshot?.topicID {
-                // One place to-do section: the G4/G5 mount only when the H1 binding client is not installed.
-                TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
-            }
             if model.coordinator.snapshot != nil {
                 ProjectSubmissionEvidenceSection(model: model)
                 TopicPublicationStatusSection(model: model)
@@ -500,62 +514,20 @@ import SwiftUI
                             .disabled(!model.fullEdit).accessibilityIdentifier("publishModes.applySeed")
                     }
                 }
-                // Mini-program publish/fabu order: topic details (with cover and mode),
-                // tickets, chapters, the pending area, then the optional topic systems.
-                basicFields
-                ProjectTopicMediaHost(editor: model)
-                // Design hand-off r1 CF-38: ticket rows show name, price in 积分 and stock; the section says
-                // `2 种票 · 39 积分起` or `还没设置`; rows reorder by drag or by the "⋯" menu.
-                Section {
-                    ForEach(Array(model.draft.tickets.enumerated()), id: \.element.id) { index, ticket in
-                        HStack(spacing: CYSpacing.xs) {
-                            NavigationLink { ProjectEditTicketView(model: model, ticketID: ticket.id) } label: {
-                                HStack {
-                                    ProjectEditName(value: ticket.name, fallback: "projectEdit.untitledTicket")
-                                    Spacer(minLength: CYSpacing.sm)
-                                    ProjectEditTicketValue(ticket: ticket)
-                                }
-                            }.accessibilityIdentifier("projectEdit.ticket." + ticket.id)
-                            if model.fullEdit {
-                                EditorRowActionsMenu(index: index, count: model.draft.tickets.count) { action in
-                                    ticketAction(action, at: index)
-                                }
-                            }
-                        }
-                        .editorReorderAccessibility(index: index, count: model.draft.tickets.count) { ticketAction($0, at: index) }
-                    }
-                    .onDelete { offsets in if model.fullEdit { removeTickets(at: offsets) } }
-                    .onMove { if model.fullEdit { model.draft.tickets.move(fromOffsets: $0, toOffset: $1) } }
-                    Button("projectEdit.addTicket", systemImage: "plus") { model.draft.tickets.append(.init()) }
-                        .disabled(!model.fullEdit).accessibilityIdentifier("projectEdit.addTicket")
-                } header: {
-                    HStack {
-                        Text("projectEdit.tickets")
-                        Spacer(minLength: CYSpacing.sm)
-                        ProjectEditTicketSummaryLabel(summary: EditorTicketSummary(prices: model.draft.tickets.map { Int($0.price) }))
-                    }
-                }
-                .id("project-issue-anchor-tickets")
+                // Mini-program publish/fabu order: the topic details live in the 主题详情 sheet (topicDetailSheet) and
+                // 档期 · 俱乐部承接 · 玩家组队 · 票务 on the pushed 票务设置 page (ticketSettingsPage); here the pending area,
+                // then the optional topic systems.
                 ProjectEditPendingSection(model: model, controller: pending)
                 ProjectDraftStoryPreviewEntry(model: model)
                 CollectSetAuthorEntry(model: model)
-                NativeRpgResourceAuthorEntry(model: model)
-                NativeZeroHPAuthorEntry(model: model)
                 NativeSharedRecoveryAuthorEntry(model: model)
                 NativeRpgConditionAuthorEntry(model: model)
                 NativeRpgEnvironmentAuthorEntry(model: model)
                 NativeRpgGrowthAuthorEntrySection(model: model)
                 NativeRpgPassiveRulesAuthorEntry(model: model)
                 Section { NativeStoryWalkingAuthorEntry(model: model) }
-                ProjectTeamConfigurationEntry(model: model)
-                ProjectClubLeadFields(model: model).id("project-issue-anchor-clubLead")
-                ProjectEditCompletionRulesForm(rules: model.completionRules, city: model.draft.product == .city, fullEdit: model.fullEdit, totalNodes: model.draft.chapters.reduce(0) { $0 + $1.nodes.count }).id("project-issue-anchor-completionRules")
-                PublishingTopicRewardsForm(rewards: model.rewards, fullEdit: model.fullEdit).id("project-issue-anchor-topicRewards")
-                Section("projectEdit.visibility") {
-                    Toggle("projectEdit.publishToCreative", isOn: $model.draft.publishToCreative)
-                        .disabled(!model.fullEdit || model.coordinator.snapshot?.topicID != nil)
-                }
                 TopicPublishCheckSection(model: model)
+                AISafetyPrecheckStatusSection(gate: aiPrecheck)
                 if !model.coordinator.issues.isEmpty {
                     Section("projectEdit.fixBeforeReview") {
                         ForEach(issueRows) { row in
@@ -626,15 +598,21 @@ import SwiftUI
             if model.coordinator.state == .blocked || (model.coordinator.isReadOnly && model.coordinator.acknowledgedContinuation == nil) {
                 Section {
                     ContentUnavailableView {
-                        Label { Text("projectEdit.reload") } icon: { Image(systemName: "exclamationmark.triangle") }
+                        // MP fabu/index.wxml:35: title 这份主题加载失败, single bottom action 重新加载.
+                        Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
-                    Button("projectEdit.reload") { Task { await model.load(force: true) } }
+                    Button("action.reload") { Task { await model.load(force: true) } }
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
-            if model.busy {
+            if model.busy && !model.loadedSnapshot {
                 Section {
-                    ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("projectEdit.loading")
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectEdit.loading")
+                }
+                .listRowBackground(Color.clear)
+            } else if model.busy {
+                Section {
+                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("projectEdit.loading")
                 }
             }
         }
@@ -643,9 +621,10 @@ import SwiftUI
         // Continuity (owner, xrefs-1): a new chapter or ticket appears in its place while the others make room, a
         // deleted one collapses, and undo puts it back the same way — the system default animation.
         // Drag-to-reorder is the list's own drag (follows the finger, settles with the release).
-        .animation(.default, value: model.draft.chapters.map(\.id))
-        .animation(.default, value: model.draft.tickets.map(\.id))
-        .animation(.default, value: canvas)
+        // a11y-dt r3: the editor move spring, which cross-fades under Reduce Motion.
+        .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.chapters.map(\.id))
+        .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.tickets.map(\.id))
+        .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: canvas)
         .editorToast($undoCenter.toast)
         .navigationTitle(OpsR3Text.string("editor.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
@@ -653,8 +632,14 @@ import SwiftUI
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: CYSpacing.xs) {
-                    if model.canRestore || model.canEdit || model.canReview {
-                        Menu {
+                    // r10 C-F4: MP fabu/index.js (saveDraft=1) has 保存草稿 (server draft) + 下一步 in the bar; the
+                    // app-only 存到本机 lives in this ⋯ menu.
+                    Menu {
+                            Button { focusedField = nil; model.saveLocal() } label: {
+                                Text("projectEdit.saveLocal")
+                            }
+                                .disabled(!model.canSaveLocal)
+                                .accessibilityIdentifier("projectEdit.saveLocal")
                             if model.canRestore {
                                 Button(MerchantCloseCopy.text("使用本地/已保存草稿", "Draft Version Choice", locale)) { activeEditorModal = .draftConflict }
                             }
@@ -668,20 +653,14 @@ import SwiftUI
                             Image(systemName: "ellipsis.circle")
                                 .accessibilityLabel(MerchantCloseCopy.text("草稿与规则弹窗", "Draft and rule actions", locale))
                         }
-                    }
+                        .accessibilityIdentifier("projectEdit.more")
                 }
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
-            // System bottom toolbar: 保存草稿 (+ 保存到云端) and the one prominent 下一步 / 提交草稿.
+            // System bottom toolbar: 保存草稿 (server draft, MP saveDraft=1) and the one prominent 下一步 / 提交草稿.
             ToolbarItemGroup(placement: .bottomBar) {
-                Button { focusedField = nil; model.saveLocal() } label: {
-                    Text("projectEdit.saveLocal")
-                }
-                    .buttonStyle(.bordered)
-                    .disabled(!model.canSaveLocal)
-                    .accessibilityIdentifier("projectEdit.saveLocal")
                 if model.coordinator.canSaveCloudDraft {
                     Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
                         Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
@@ -692,21 +671,23 @@ import SwiftUI
                 }
                 Spacer()
                 if model.coordinator.canSubmitServerDraft {
-                    Button { focusedField = nil; model.review(intent: .submitServerDraft) } label: {
+                    Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
                         Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
                     }
                         .buttonStyle(.borderedProminent)
-                        .disabled(!model.canReview)
+                        .disabled(!model.canReview || aiPrecheck.isRunning)
                         .accessibilityIdentifier("projectEdit.submitServerDraft")
                 } else {
                     // Figma 237:31646: the bar is 保存草稿 + 下一步 (`projectEdit.review` now reads 下一步); it opens the
                     // publish preview, which holds the one confirmation.
-                    Button("projectEdit.review") { focusedField = nil; model.review() }
-                        .buttonStyle(.borderedProminent).disabled(!model.canReview).accessibilityIdentifier("projectEdit.review")
+                    Button("projectEdit.review") { focusedField = nil; precheckThenReview(.ordinary) }
+                        .buttonStyle(.borderedProminent).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
                 }
             }
         }
         .task(id: sessionRevision) { await model.load() }
+        .modifier(AISafetyPrecheckPresenter(gate: aiPrecheck))
+        .onChange(of: sessionRevision) { _, _ in aiPrecheck.reset() }
         .onAppear { undoCenter.attach(undoManager); chapterRemoval.onRemoved = { previous, removed in recordChapterRemoval(previous: previous, removed: removed) } }
         .modifier(TemplateLocationTodosHost(topicID: model.coordinator.snapshot?.topicID, scope: model.draft.owner.rawValue))
         .modifier(ProjectEditAutosaveObservation(model: model))
@@ -714,9 +695,22 @@ import SwiftUI
             discardConfirmation || showingCopy || submittedResource != nil || submission != nil ||
                 modeReview.presentation != nil || ownedCover.presentation != nil || approvedRelease.presentation != nil ||
                 reviewRequest.presentation != nil || starter.destination != nil || pending.destination != nil ||
-                issueNavigation.destination != nil || model.confirmation != nil
+                issueNavigation.destination != nil || model.confirmation != nil || topicDetailRequest != nil ||
+                ticketSettingsRequest != nil || runtimeEndingsOpen
         }))
         .modifier(ProjectEditIssueNavigationPresentation(controller: issueNavigation))
+        .modifier(ProjectEditTopicDetailHost(request: $topicDetailRequest, rootRequestID: issueNavigation.rootRequest?.id,
+                                             rootAnchor: issueNavigation.rootRequest?.capture.location.anchor) { anchor in
+            topicDetailSheet(anchor: anchor)
+        })
+        .modifier(ProjectEditTicketSettingsHost(request: $ticketSettingsRequest, rootRequestID: issueNavigation.rootRequest?.id,
+                                                rootAnchor: issueNavigation.rootRequest?.capture.location.anchor) { anchor in
+            ticketSettingsPage(anchor: anchor)
+        })
+        .modifier(ProjectRuntimeEndingsHost(model: model, isPresented: $runtimeEndingsOpen,
+                                            rootRequestID: issueNavigation.rootRequest?.id,
+                                            rootAnchor: issueNavigation.rootRequest?.capture.location.anchor))
+        .onChange(of: model.topicDetailAsk) { _, _ in topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil) }
         .onChange(of: model.revision) { _, _ in
             if model.coordinator.state == .acknowledged, let next = model.submittedHandoff, next.id != handledSubmission {
                 handledSubmission = next.id; submission = next
@@ -736,7 +730,17 @@ import SwiftUI
             lastToastCloudSaved = cloudSaved
             let acknowledged = model.coordinator.state == .acknowledged && !cloudSaved
             if acknowledged && !lastToastAcknowledged {
-                toastMessage = MerchantCloseCopy.text("已提交审核", "Submitted for review", locale)
+                // MP fabu/index.js:7975, 8511-8516: 已提交审核 only while review is pending; a published route says
+                // 自由探索已发布 / 城市路线已发布. An unknown acknowledgement keeps the cautious 已提交审核.
+                let ack = model.coordinator.pending?.bundleAcknowledgment
+                let pendingReview = ack.map { $0.commercialAwaitingReview == true || (!$0.published && ["PENDING", "ESCALATED"].contains($0.reviewState)) } ?? true
+                if pendingReview {
+                    toastMessage = MerchantCloseCopy.text("已提交审核", "Submitted for review", locale)
+                } else if model.draft.product == .freeExplore {
+                    toastMessage = MerchantCloseCopy.text("自由探索已发布", "Free explore published", locale)
+                } else {
+                    toastMessage = MerchantCloseCopy.text("城市路线已发布", "City route published", locale)
+                }
             }
             lastToastAcknowledged = acknowledged
         }
@@ -745,6 +749,9 @@ import SwiftUI
             guard let copiedTarget, copiedCoordinator === copiedTarget else { return }; showingCopy = showing
         })) {
             if let copiedTarget { AnyView(ProjectEditView(coordinator: copiedTarget, sessionRevision: sessionRevision, publisherClient: publisherClient, publisherHost: publisherHost, cloudDraftProjectsHost: cloudDraftProjectsHost)) }
+        }
+        .navigationDestination(item: $replacingPlace) { target in
+            ProjectEditNodeView(model: model, chapterID: target.chapterID, nodeID: target.nodeID)
         }
         .navigationDestination(item: $submittedResource) { destination in
             if model.submissionDestinationIsCurrent(destination), let publisherHost {
@@ -797,59 +804,68 @@ import SwiftUI
             onCancel: { discardConfirmation = false },
             onConfirm: { discardConfirmation = false; model.discard() }
         )
-        .cyModalOverlay(isPresented: activeEditorModal != nil) {
-            if let modal = activeEditorModal {
-                editorParityModalView(modal)
-            }
-        }
+        .background { editorParityAlertHost }
         .cyToast(verbatimMessage: $toastMessage)
     }
-    @ViewBuilder private func editorParityModalView(_ modal: EditorParityModal) -> some View {
+    /// r10 N-19: the 草稿版本选择 / 清空本地草稿 / 发布前提示 confirmations are system alerts (MP fabu uses wx.showModal),
+    /// not the custom CYModal overlay. Hosted on a background view so the editor's long modifier chain stays small.
+    private var editorParityAlertHost: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .alert(Text(verbatim: activeEditorModal.map { editorParityCopy($0).title } ?? ""),
+                   isPresented: editorParityAlertPresented, presenting: activeEditorModal) { modal in
+                editorParityAlertActions(modal)
+            } message: { modal in
+                Text(verbatim: editorParityCopy(modal).message)
+            }
+    }
+    private var editorParityAlertPresented: Binding<Bool> {
+        Binding(get: { activeEditorModal != nil }, set: { shown in if !shown { activeEditorModal = nil } })
+    }
+    private func editorParityCopy(_ modal: EditorParityModal) -> (title: String, message: String) {
         switch modal {
         case .draftConflict:
-            CYModal(
-                title: MerchantCloseCopy.text("草稿版本选择", "Choose Draft Version", locale),
-                message: MerchantCloseCopy.text("检测到本机存在未上传的改动，请选择保留版本。", "Unsynced local changes detected. Choose which version to keep.", locale),
-                cancelTitle: MerchantCloseCopy.text("使用已保存版本", "Use Saved Version", locale),
-                confirmTitle: MerchantCloseCopy.text("使用本地草稿", "Use Local Draft", locale),
-                onCancel: {
-                    activeEditorModal = nil
-                    if model.canRestore { model.discard() }
-                },
-                onConfirm: {
-                    activeEditorModal = nil
-                    guard model.canRestore else { return }
-                    model.restore()
-                    toastMessage = MerchantCloseCopy.text("已恢复本地草稿", "Local draft restored", locale)
-                }
-            )
+            return (MerchantCloseCopy.text("草稿版本选择", "Choose Draft Version", locale),
+                    MerchantCloseCopy.text("检测到本机存在未上传的改动，请选择保留版本。", "Unsynced local changes detected. Choose which version to keep.", locale))
         case .clearLocalDraft:
-            CYModal(
-                title: MerchantCloseCopy.text("清空本地草稿？", "Clear Local Draft?", locale),
-                message: MerchantCloseCopy.text("当前未发布的章节和待编排素材都会从本机删除。", "Unpublished chapters and pending media will be removed from this device.", locale),
-                cancelTitle: MerchantCloseCopy.text("取消", "Cancel", locale),
-                confirmTitle: MerchantCloseCopy.text("清空", "Clear", locale),
-                isDestructive: true,
-                onCancel: { activeEditorModal = nil },
-                onConfirm: {
-                    activeEditorModal = nil
-                    model.discard()
-                    toastMessage = MerchantCloseCopy.text("已清空本地草稿", "Local draft cleared", locale)
-                }
-            )
+            return (MerchantCloseCopy.text("清空本地草稿？", "Clear Local Draft?", locale),
+                    MerchantCloseCopy.text("当前未发布的章节和待编排素材都会从本机删除。", "Unpublished chapters and pending media will be removed from this device.", locale))
         case .prePublishTip:
-            CYModal(
-                title: MerchantCloseCopy.text("发布前提示", "Pre-publish Reminder", locale),
-                message: MerchantCloseCopy.text("请确认路线节点、参与说明及时间设置无误后再提交发布。", "Verify nodes, instructions, and schedule before publishing.", locale),
-                cancelTitle: MerchantCloseCopy.text("再改改", "Keep Editing", locale),
-                confirmTitle: MerchantCloseCopy.text("继续发布", "Continue Publish", locale),
-                onCancel: { activeEditorModal = nil },
-                onConfirm: {
-                    activeEditorModal = nil
-                    model.review(intent: model.coordinator.canSubmitServerDraft ? .submitServerDraft : .ordinary)
-                }
-            )
+            return (MerchantCloseCopy.text("发布前提示", "Pre-publish Reminder", locale),
+                    MerchantCloseCopy.text("请确认路线节点、参与说明及时间设置无误后再提交发布。", "Verify nodes, instructions, and schedule before publishing.", locale))
         }
+    }
+    @ViewBuilder private func editorParityAlertActions(_ modal: EditorParityModal) -> some View {
+        switch modal {
+        case .draftConflict:
+            Button(MerchantCloseCopy.text("使用本地草稿", "Use Local Draft", locale)) {
+                activeEditorModal = nil
+                guard model.canRestore else { return }
+                model.restore()
+                toastMessage = MerchantCloseCopy.text("已恢复本地草稿", "Local draft restored", locale)
+            }
+            Button(MerchantCloseCopy.text("使用已保存版本", "Use Saved Version", locale), role: .cancel) {
+                activeEditorModal = nil
+                if model.canRestore { model.discard() }
+            }
+        case .clearLocalDraft:
+            Button(MerchantCloseCopy.text("清空", "Clear", locale), role: .destructive) {
+                activeEditorModal = nil
+                model.discard()
+                toastMessage = MerchantCloseCopy.text("已清空本地草稿", "Local draft cleared", locale)
+            }
+            Button(MerchantCloseCopy.text("取消", "Cancel", locale), role: .cancel) { activeEditorModal = nil }
+        case .prePublishTip:
+            Button(MerchantCloseCopy.text("继续发布", "Continue Publish", locale)) {
+                activeEditorModal = nil
+                model.review(intent: model.coordinator.canSubmitServerDraft ? .submitServerDraft : .ordinary)
+            }
+            Button(MerchantCloseCopy.text("再改改", "Keep editing", locale), role: .cancel) { activeEditorModal = nil }
+        }
+    }
+    /// H-08b: AI safety precheck first (degrades to pass), then the existing review step.
+    private func precheckThenReview(_ intent: ProjectEditSubmissionIntent) {
+        aiPrecheck.begin(draft: model.draft, source: aiSafetySource) { model.review(intent: intent) }
     }
     private func submissionBinding(presentedSubmission: PublishingSubmissionHandoff?, submissionIncarnation: UUID) -> Binding<PublishingSubmissionHandoff?> {
         Binding<PublishingSubmissionHandoff?>(get: { () -> PublishingSubmissionHandoff? in
@@ -1035,43 +1051,163 @@ import SwiftUI
                 .foregroundStyle(.secondary)
         }
     }
+    /// MP topic-detail-sheet.wxml order: 主题描述 → 主题类别 → 竖版封面 → 横版封面. The name is not edited here (MP: page 1).
     private var basicFields: some View {
         Group {
-            Section("projectEdit.basics") {
-                TextField("projectEdit.name", text: $model.draft.name).focused($focusedField, equals: "name")
-                    .accessibilityIdentifier("projectEdit.name").id("project-issue-anchor-name")
-                TextField("projectEdit.subtitle", text: $model.draft.subtitle).accessibilityIdentifier("projectEdit.subtitle")
-                TextField("projectEdit.description", text: $model.draft.description, axis: .vertical).lineLimit(3...8)
-                    .accessibilityIdentifier("projectEdit.description").id("project-issue-anchor-description")
-                ProjectEditReferenceField(title: "projectEdit.cover", value: $model.draft.imgUrl, identifier: "projectEdit.cover").id("project-issue-anchor-cover")
-                ProjectEditReferenceField(title: "projectEdit.gallery", value: $model.draft.imgArr, identifier: "projectEdit.gallery")
+            Section {
+                TextField(text: $model.draft.subtitle, prompt: Text("mpPublish.topicDetail.subtitlePrompt"), axis: .vertical) {
+                    Text("mpPublish.topicDetail.subtitle")
+                }
+                .accessibilityIdentifier("projectEdit.subtitle")
+            } header: {
+                Text("mpPublish.topicDetail.subtitle")
+            }
+            Section {
                 ProjectEditCategoryField(selection: $model.draft.categoryIDs).categoryEditing(model).id("project-issue-anchor-categories")
-                ProjectThoughtDefinitionsEntry(model: model)
-            }.disabled(!model.canEdit)
-            Section("projectEdit.schedule") {
-                // Keep the localized field name and its value separately discoverable,
-                // matching the exact-value accessibility contract of the revision row.
-                HStack(alignment: .firstTextBaseline) {
-                    Text("projectEdit.mode")
-                    Spacer(minLength: 12)
-                    Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing)
-                        .accessibilityIdentifier("projectRemote.mode")
-                }
-                .accessibilityElement(children: .contain)
-                ProjectEditDateField(title: "projectEdit.startDate", value: $model.draft.startDate, identifier: "projectEdit.startDate").dateEditing(.init(model: model, field: .start)).id("project-issue-anchor-start")
-                ProjectEditDateField(title: "projectEdit.endDate", value: $model.draft.endDate, identifier: "projectEdit.endDate").dateEditing(.init(model: model, field: .end)).id("project-issue-anchor-end")
-                ProjectEditScheduleSpan(start: model.draft.startDate, end: model.draft.endDate)
-                if model.draft.product == .freeExplore {
-                    ProjectEditDateField(title: "projectEdit.deadline", value: $model.draft.recruitDeadline, identifier: "projectEdit.deadline").dateEditing(.init(model: model, field: .deadline)).id("project-issue-anchor-deadline")
-                    if let topicID = model.coordinator.publicationTopicID, let visit = model.coordinator.visitConfigModel(topicID: topicID) {
-                        NavigationLink { FreeExplorationVisitConfigView(model: visit) } label: { Text("feVisitConfig.title") }
-                            .accessibilityIdentifier("feVisitConfig.open")
-                    }
-                }
-            }.disabled(!model.fullEdit)
+                // r10 C-F8b / N-18: MP topic-detail-sheet chooseMedia (photo library + uploadOSS), not typed URLs.
+                ProjectEditTopicImageField(kind: .cover, title: "mpPublish.topicDetail.cover", value: $model.draft.imgUrl, identifier: "projectEdit.cover").id("project-issue-anchor-cover")
+                ProjectEditTopicImageField(kind: .gallery, title: "mpPublish.topicDetail.gallery", value: $model.draft.imgArr, identifier: "projectEdit.gallery")
+            }
         }
+        .disabled(!model.canEdit)
+    }
+    /// MP topic-detail-sheet.wxml, after the covers: 主题配乐 → 画面风格 → 剧情详情 (≤1000) → 伏笔, then the topic rules this app edits.
+    @ViewBuilder private var storyFields: some View {
+        // MP topic-detail-sheet.wxml:70-77: 主题配乐 (上传 / 更换 / 移除) after the covers, then
+        // r8 C-F7 (MP topic-detail-sheet.wxml:79, look-sheet.wxml): 画面风格.
+        if model.coordinator.snapshot?.scope != .whitelist {
+            ProjectThemeAudioField(model: model)
+            ProjectEditLookHost(preserved: $model.draft.preserved, readOnly: model.coordinator.isReadOnly,
+                                chapterNames: model.draft.chapters.map(\.name))
+        }
+        Section {
+            TextField(text: $model.draft.description, prompt: Text("mpPublish.topicDetail.storyPrompt"), axis: .vertical) {
+                Text("mpPublish.topicDetail.story")
+            }
+            .lineLimit(5...12)
+            .accessibilityIdentifier("projectEdit.description").id("project-issue-anchor-description")
+            ProjectThoughtDefinitionsEntry(model: model)
+        } header: {
+            Text("mpPublish.topicDetail.story")
+        }
+        .disabled(!model.canEdit)
+        // MP topic-detail-sheet.wxml:111-142: the runtime-values card (生命值 · 幸运值 · 行动次数, 归零后) follows 伏笔.
+        // MP topic-detail-sheet.wxml:115-140: 生命值 · 幸运值 · 行动次数 · 没有实际效果时也消耗 in one card;
+        // the older schema-2 resource editor stays only for topics whose journeyRules are schema 2.
+        ProjectEditRuntimeValuesRows(model: model)
+        if !ProjectEditRuntimeStats.available(in: model.draft) {
+            NativeRpgResourceAuthorEntry(model: model)
+        }
+        NativeZeroHPAuthorEntry(model: model)
+        // MP topic-detail-sheet.wxml:144-185: 玩法规则 (允许再玩一次 · 同场路线).
+        ProjectEditThemeRulesSection(model: model)
+        // MP topic-detail-sheet.wxml:213-214: 可玩时段 (no 归属俱乐部 only) → 开局前准备.
+        ProjectEditPlaySetupRows(model: model)
+        // MP topic-detail-sheet.wxml:215-262: 主题通关奖励 → 通关条件 → 宾果九宫格 → 发布到创意广场 → 归属俱乐部.
+        PublishingTopicRewardsForm(rewards: model.rewards, fullEdit: model.fullEdit).id("project-issue-anchor-topicRewards")
+        ProjectEditCompletionRulesForm(rules: model.completionRules, city: model.draft.product == .city, fullEdit: model.fullEdit, totalNodes: model.draft.chapters.reduce(0) { $0 + $1.nodes.count }).id("project-issue-anchor-completionRules")
+        // MP topic-detail-sheet.wxml:236: 宾果九宫格 is its own row after 通关条件.
+        ProjectEditBingoRow(rules: model.completionRules, editable: model.fullEdit)
+        Section("projectEdit.visibility") {
+            Toggle("projectEdit.publishToCreative", isOn: $model.draft.publishToCreative)
+                .disabled(!model.fullEdit || model.coordinator.snapshot?.topicID != nil)
+        }
+        // MP topic-detail-sheet.wxml:264-268: 线索与物品 closes the sheet (saved topic only, else the MP note).
+        ProjectEditTopicKeysRow(model: model)
+    }
+    /// The 主题详情 sheet (MP cy-sheet variant=full): inline title = the topic name, 完成 top-right.
+    private func topicDetailSheet(anchor: String?) -> some View {
+        NavigationStack {
+            Form {
+                basicFields
+                ProjectTopicMediaHost(editor: model)
+                storyFields
+            }
+            .modifier(ProjectEditIssueInitialScroll(anchor: anchor))
+            .navigationTitle(model.draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                             ? OpsR3Text.string("editor.topic.untitled", locale: locale) : model.draft.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("action.done") { topicDetailRequest = nil }
+                        .accessibilityIdentifier("projectEdit.topicDetail.done")
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+    /// MP fabu step3.wxml (page 2 · 票务设置): 档期 → 俱乐部承接 → 玩家组队 → 票务, pushed from the 票务 card on page 1.
+    private func ticketSettingsPage(anchor: String?) -> some View {
+        Form {
+            scheduleFields
+            ProjectClubLeadFields(model: model).id("project-issue-anchor-clubLead")
+            ProjectTeamConfigurationEntry(model: model)
+            // Design hand-off r1 CF-38: ticket rows show name, price in 积分 and stock; the section says
+            // `2 种票 · 39 积分起` or `还没设置`; rows reorder by drag or by the "⋯" menu.
+            Section {
+                ForEach(Array(model.draft.tickets.enumerated()), id: \.element.id) { index, ticket in
+                    HStack(spacing: CYSpacing.xs) {
+                        NavigationLink { ProjectEditTicketView(model: model, ticketID: ticket.id) } label: {
+                            HStack {
+                                ProjectEditName(value: ticket.name, fallback: "projectEdit.untitledTicket")
+                                Spacer(minLength: CYSpacing.sm)
+                                ProjectEditTicketValue(ticket: ticket)
+                            }
+                        }.accessibilityIdentifier("projectEdit.ticket." + ticket.id)
+                        if model.fullEdit {
+                            EditorRowActionsMenu(index: index, count: model.draft.tickets.count) { action in
+                                ticketAction(action, at: index)
+                            }
+                        }
+                    }
+                    .editorReorderAccessibility(index: index, count: model.draft.tickets.count) { ticketAction($0, at: index) }
+                }
+                .onDelete { offsets in if model.fullEdit { removeTickets(at: offsets) } }
+                .onMove { if model.fullEdit { model.draft.tickets.move(fromOffsets: $0, toOffset: $1) } }
+                Button("projectEdit.addTicket", systemImage: "plus") { model.draft.tickets.append(.init()) }
+                    .disabled(!model.fullEdit).accessibilityIdentifier("projectEdit.addTicket")
+                // MP step3.wxml F12: 亲子票（1 大 1 小） template right under 添加票种.
+                Button("mpPublish.ticket.addFamily", systemImage: "plus") {
+                    let name = String(localized: LocalizedStringResource("mpPublish.ticket.familyName", locale: locale))
+                    model.draft.tickets.append(.family(named: name))
+                }
+                .disabled(!model.fullEdit).accessibilityIdentifier("projectEdit.addFamilyTicket")
+            } header: {
+                // MP step3.wxml:143 票务 header: red `* 还有 N 项未填` (ticketMissing.tickets) beside the title.
+                ProjectEditSectionGapHeader(title: "projectEdit.tickets", missing: ticketGap.tickets, identifier: "mpPublish.ticketSettings.tickets.missing") {
+                    ProjectEditTicketSummaryLabel(summary: EditorTicketSummary(prices: model.draft.tickets.map { Int($0.price) }))
+                }
+            }
+            .id("project-issue-anchor-tickets")
+            // MP step3 RUN-52: 发布者实名 is the last section of 票务设置, only for a paid topic.
+            ProjectEditIdentitySection(model: model)
+        }
+        .modifier(ProjectEditIssueInitialScroll(anchor: anchor))
+        .navigationTitle(Text("mpPublish.ticketSettings.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditButton().disabled(!model.fullEdit) }
+        .scrollDismissesKeyboard(.interactively)
+    }
+    private var scheduleFields: some View {
+        // MP step3 档期: 开始日期 → 结束日期 → 招商截止日期 (the mode stays on page 1's 模式 row).
+        Section {
+            ProjectEditDateField(title: "projectEdit.startDate", value: $model.draft.startDate, identifier: "projectEdit.startDate").dateEditing(.init(model: model, field: .start)).id("project-issue-anchor-start")
+            ProjectEditDateField(title: "projectEdit.endDate", value: $model.draft.endDate, identifier: "projectEdit.endDate").dateEditing(.init(model: model, field: .end)).id("project-issue-anchor-end")
+            ProjectEditScheduleSpan(start: model.draft.startDate, end: model.draft.endDate)
+            if model.draft.product == .freeExplore {
+                ProjectEditDateField(title: "projectEdit.deadline", value: $model.draft.recruitDeadline, identifier: "projectEdit.deadline").dateEditing(.init(model: model, field: .deadline)).id("project-issue-anchor-deadline")
+                if let topicID = model.coordinator.publicationTopicID, let visit = model.coordinator.visitConfigModel(topicID: topicID) {
+                    NavigationLink { FreeExplorationVisitConfigView(model: visit) } label: { Text("feVisitConfig.title") }
+                        .accessibilityIdentifier("feVisitConfig.open")
+                }
+            }
+        } header: {
+            // MP step3.wxml:24 档期 header: red `* 还有 N 项未填` (ticketMissing.dates) beside the title.
+            ProjectEditSectionGapHeader(title: "mpPublish.ticketSettings.schedule", missing: ticketGap.dates, identifier: "mpPublish.ticketSettings.schedule.missing") {
+                EmptyView()
+            }
+        }.disabled(!model.fullEdit)
     }
 
     /// The one delete rule: tickets go at once, with 撤销 (toast and `UndoManager`).
@@ -1236,5 +1372,20 @@ private extension View {
     func cyCreatorLightSheet() -> some View {
         self
             .themeDomain(.topicEditor)
+    }
+}
+
+/// U02-03 替换地点 (MP location-todos `replacePlace`): the stop whose place the author changes in its own editor page.
+struct ProjectEditPlaceTarget: Hashable {
+    let chapterID: String
+    let nodeID: String
+}
+
+extension ProjectEditModel {
+    func placeTarget(nodeID: String) -> ProjectEditPlaceTarget? {
+        for chapter in draft.chapters where chapter.nodes.contains(where: { $0.id == nodeID }) {
+            return ProjectEditPlaceTarget(chapterID: chapter.id, nodeID: nodeID)
+        }
+        return nil
     }
 }

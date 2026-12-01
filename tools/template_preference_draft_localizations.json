@@ -80,7 +80,7 @@
     "zh-Hans": "此文本字段必填。"
   },
   "templateAuthor.preference.error.type": {
-    "en": "This value type is not supported by the local preview. The original text is retained.",
+    "en": "This value type isn't supported by the local preview. The original text is retained.",
     "zh-Hans": "本地预览尚不支持此值类型，原文已保留。"
   },
   "templateAuthor.preference.error.true": {

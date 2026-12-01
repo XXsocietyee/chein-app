@@ -9,6 +9,7 @@ import UIKit
 /// `.environment(\.imReportProgressDestination, …)` and `.environment(\.imReportProgressUnread, …)`; nil hides the row/badge.
 private struct IMReportProgressDestinationKey: EnvironmentKey { static let defaultValue: (@MainActor () -> AnyView)? = nil }
 private struct IMReportProgressUnreadKey: EnvironmentKey { static let defaultValue: Int? = nil }
+private struct IMReportProgressRefreshKey: EnvironmentKey { static let defaultValue: (@MainActor () async -> Void)? = nil }
 extension EnvironmentValues {
     var imReportProgressDestination: (@MainActor () -> AnyView)? {
         get { self[IMReportProgressDestinationKey.self] }
@@ -18,11 +19,17 @@ extension EnvironmentValues {
         get { self[IMReportProgressUnreadKey.self] }
         set { self[IMReportProgressUnreadKey.self] = newValue }
     }
+    /// MP `onShow` re-read: the unread count is read again each time the row appears (back from 我的举报).
+    var imReportProgressRefresh: (@MainActor () async -> Void)? {
+        get { self[IMReportProgressRefreshKey.self] }
+        set { self[IMReportProgressRefreshKey.self] = newValue }
+    }
 }
 
 @MainActor struct IMReportProgressEntry: View {
     @Environment(\.imReportProgressDestination) private var destination
     @Environment(\.imReportProgressUnread) private var unread
+    @Environment(\.imReportProgressRefresh) private var refresh
     var body: some View {
         if let destination {
             NavigationLink { destination() } label: {
@@ -47,6 +54,7 @@ extension EnvironmentValues {
             .accessibilityElement(children: .combine)
             .accessibilityValue(unread.map { $0 > 0 ? Text("mpd.im.reportUnread \($0)") : Text(verbatim: "") } ?? Text(verbatim: ""))
             .accessibilityIdentifier("im.chat.reportMine")
+            .task { await refresh?() }
         }
     }
 }
@@ -101,7 +109,11 @@ extension EnvironmentValues {
                     Text(result).font(.caption).foregroundStyle(.secondary)
                 }
                 if offersSettings {
-                    Button(action: openNotificationSettings) { Text("d7.notifyPermission.settings") }
+                    Button(action: openNotificationSettings) {
+                        Text("d7.notifyPermission.settings")
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
                         .font(.caption).buttonStyle(.borderless)
                         .accessibilityIdentifier("im.coopStrip.inviteReminder.settings")
                         .accessibilityLabel(Text("d7.notifyPermission.settings"))
@@ -198,14 +210,16 @@ extension EnvironmentValues {
             Section {
                 switch phase {
                 case .loading:
-                    HStack(spacing: 8) { ProgressView(); Text("mpd.review.loading") }
-                        .foregroundStyle(.secondary)
+                    CYSkeleton(variant: .row, label: "mpd.review.loading")
+                        .listRowBackground(Color.clear)
                         .accessibilityIdentifier("im.review.record.loading")
                 case .failed:
-                    Label("mpd.review.failed", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                    Button("mpd.common.retry") { Task { await load(reader, taskID) } }
-                        .accessibilityIdentifier("im.review.record.retry")
+                    CYSectionFailure {
+                        Text("mpd.review.failed")
+                    } actions: {
+                        Button("mpd.common.retry") { Task { await load(reader, taskID) } }
+                            .accessibilityIdentifier("im.review.record.retry")
+                    }
                 case .ready(let record):
                     if let status = record.statusLabel, !status.isEmpty {
                         LabeledContent {

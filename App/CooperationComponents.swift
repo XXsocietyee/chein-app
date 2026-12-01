@@ -4,13 +4,22 @@ import SwiftUI
     @Published private var revision: UInt64 = 0
     private let state = CooperationReadModel<Value>()
     private var task: Task<Void, Never>?
+    /// MP coop/list wxml:24 `listRefreshing`: a reload keeps the loaded rows on screen under 正在刷新协作邀请….
+    private var refreshingOwner: CooperationReadOwner?
+    private var refreshingSnapshot: Value?
     var isLoading: Bool { state.isLoading }
     var loadedScope: UUID? { state.loadedScope }
     var loadedOwner: CooperationReadOwner? { state.loadedOwner }
     var presentation: CooperationReadPresentation? { state.presentation }
     func value(owner: CooperationReadOwner) -> Value? { state.visibleValue(owner: owner) }
     func issue(owner: CooperationReadOwner) -> CooperationIssue? { state.visibleIssue(owner: owner) }
-    func invalidate() { state.invalidate(); revision &+= 1 }
+    func invalidate() { clearRefreshing(); state.invalidate(); revision &+= 1 }
+    /// The previous rows for this owner while a reload is in flight; nil once it lands, fails or the owner changes.
+    func refreshingValue(owner: CooperationReadOwner) -> Value? {
+        guard refreshingOwner == owner else { return nil }
+        return refreshingSnapshot
+    }
+    private func clearRefreshing() { refreshingOwner = nil; refreshingSnapshot = nil }
     func beginPresentation(owner: CooperationReadOwner) -> CooperationReadPresentation? {
         task?.cancel(); task = nil
         let permit = state.beginPresentation(owner: owner); revision &+= 1
@@ -18,6 +27,7 @@ import SwiftUI
     }
     func endPresentation(preservingValues: Bool = true) {
         task?.cancel(); task = nil
+        if !preservingValues { clearRefreshing() }
         state.endPresentation(preservingValues: preservingValues); revision &+= 1
     }
     func accepts(_ permit: CooperationReadPresentation, currentOwner: CooperationReadOwner) -> Bool {
@@ -41,8 +51,11 @@ import SwiftUI
     func load(presentation: CooperationReadPresentation, currentOwner: () -> CooperationReadOwner,
               operation: () async throws -> Value) async {
         guard !Task.isCancelled, accepts(presentation, currentOwner: currentOwner()) else { return }
+        let owner = currentOwner()
+        if let current = state.visibleValue(owner: owner) { refreshingOwner = owner; refreshingSnapshot = current }
         revision &+= 1
         await state.load(presentation: presentation, currentOwner: currentOwner, operation: operation)
+        clearRefreshing()
         revision &+= 1
     }
 }
@@ -56,6 +69,8 @@ import SwiftUI
     @ViewBuilder let content: (Value) -> Content
     @StateObject private var model = CooperationScreenModel<Value>()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.cooperationMissingInvite) private var detailScreen
+    @Environment(\.cooperationListIssues) private var listScreen
     @State private var isVisible = false
     private var key: CooperationReadOwner { CooperationReadOwner(reader: reader, resource: resource) }
     var body: some View {
@@ -66,13 +81,21 @@ import SwiftUI
             else if !reader.isConfigured { CooperationIssueView(issue: .unconfigured) }
             else if let issue = model.issue(owner: owner) {
                 CooperationIssueView(issue: issue, retry: issue.canRetry ? { schedule(permit) } : nil)
+            } else if listScreen, let previous = model.refreshingValue(owner: owner) {
+                // MP coop/list wxml:24: a reload keeps the rows and says 正在刷新协作邀请….
+                Text("mpr3.coop.list.refreshing")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityIdentifier("cooperation.list.refreshing")
+                content(previous)
             } else if let value = model.value(owner: owner) {
                 if reader.isOfflineExample { Label("cooperation.offline", systemImage: "network.slash").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 content(value)
             } else {
-                // Mini `cy-skeleton type="list"`: a calm centred spinner until rows arrive.
-                ProgressView("cooperation.loading").frame(maxWidth: .infinity, minHeight: 160)
-                    .accessibilityIdentifier("cooperation.loading")
+                // Mini `cy-skeleton type="list"` (P42): row shapes until rows arrive; detail uses the detail shape.
+                // MP invite-detail wxml:26 loading-label 正在加载协作详情.
+                CYSkeleton(variant: detailScreen ? .detail : .row, label: LocalizedStringKey(detailScreen ? "mpr3.coop.detail.loading" : "cooperation.loading"))
+                    .accessibilityIdentifier("cooperation.loading").listRowBackground(Color.clear)
             }
         }
         .cyGroupedSurface()
@@ -118,7 +141,24 @@ struct CooperationIssueView: View {
     @Environment(\.merchantOpenSignIn) private var openSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.cooperationMissingInvite) private var missingInvite
+    @Environment(\.cooperationListIssues) private var listIssues
     @Environment(\.dismiss) private var dismiss
+    /// MP coop/list wxml:46-47: the invitation list says 当前身份不能查看协作邀请 / 协作邀请加载失败, not the directory copy.
+    private var titleKey: String {
+        if missingInvite {
+            // MP invite-detail wxml:32 协作详情加载失败.
+            switch issue {
+            case .failure, .server, .malformed: return "mpr3.coop.detail.failed"
+            default: return issue.key
+            }
+        }
+        guard listIssues else { return issue.key }
+        switch issue {
+        case .forbidden: return "mpr3.coop.list.forbidden"
+        case .failure, .server, .malformed: return "mpr3.coop.list.failed"
+        default: return issue.key
+        }
+    }
     private var signIn: (() -> Void)? {
         guard issue == .login else { return nil }
         if let openSignIn { return openSignIn }
@@ -138,7 +178,7 @@ struct CooperationIssueView: View {
     }
     private var standard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(LocalizedStringKey(issue.key), systemImage: issue == .login ? "lock" : symbol)
+            Label(LocalizedStringKey(titleKey), systemImage: issue == .login ? "lock" : symbol)
                 .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("cooperation.issue")
             if let signIn {
                 Button(action: signIn) { Text("merchantCoop.coop.signIn").frame(minHeight: CYSpacing.minTouchTarget) }
@@ -236,7 +276,13 @@ struct CooperationCandidateLink: View {
 
 /// MC7-32-1: set on invite-detail so a missing invite reads 这条邀约不在当前列表里了 instead of the generic issue.
 private struct CooperationMissingInviteKey: EnvironmentKey { static let defaultValue = false }
+/// Set on coop/list so whole-page issues use the MP list copy.
+private struct CooperationListIssuesKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    var cooperationListIssues: Bool {
+        get { self[CooperationListIssuesKey.self] }
+        set { self[CooperationListIssuesKey.self] = newValue }
+    }
     var cooperationMissingInvite: Bool {
         get { self[CooperationMissingInviteKey.self] }
         set { self[CooperationMissingInviteKey.self] = newValue }

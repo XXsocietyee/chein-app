@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at least 2 Unicode characters."
+            "value": "Use at least 2 characters."
           }
         },
         "zh-Hans": {
@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use no more than 24 Unicode characters."
+            "value": "Use 24 characters or fewer."
           }
         },
         "zh-Hans": {
@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This nickname is available now. The server will check it again when you save."
+            "value": "This nickname is available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个昵称当前可以用，保存时仍会重新验证"
+            "value": "这个昵称可以用"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Availability could not be checked. You can retry or continue to save for the server to decide."
+            "value": "Couldn't check this nickname. Try again, or just save."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法验证昵称，可重试检查或直接提交保存，由服务器裁决"
+            "value": "暂时没查到昵称是否可用，可以重试或直接保存"
           }
         }
       }
@@ -143,7 +143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This nickname does not meet the rules."
+            "value": "This nickname doesn't meet the rules."
           }
         },
         "zh-Hans": {
@@ -160,7 +160,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No suggestions were received. You can try again."
+            "value": "No suggestions right now. Try again."
           }
         },
         "zh-Hans": {
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No suggestion was available in this search. Try a different name."
+            "value": "All suggestions for this name are taken. Try a different spelling."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这批候选暂时没有可用昵称，换个写法试试"
+            "value": "这个名字的候选都被占用了，换个写法试试"
           }
         }
       }
@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a valid nickname before requesting another batch."
+            "value": "Fix your nickname first, then try another."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先把昵称改成符合规则的写法，再换一批"
+            "value": "先把昵称改成符合规则的写法，再换一个"
           }
         }
       }
@@ -234,7 +234,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新检查昵称"
+            "value": "重新检查"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More suggestions"
+            "value": "More"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换一批候选"
+            "value": "换一批"
           }
         }
       }
@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finding suggestions…"
+            "value": "Finding available nicknames…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找候选…"
+            "value": "正在找可用的昵称…"
           }
         }
       }
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Availability is only the result of this check. It does not reserve the nickname; the server decides when you save."
+            "value": "Checking doesn't reserve the nickname. It's confirmed when you save."
           }
         },
         "zh-Hans": {

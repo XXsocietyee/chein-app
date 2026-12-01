@@ -18,6 +18,12 @@ import SwiftUI
     @Published private(set) var presentation: Presentation?
     init(model: ProjectEditModel, chapterID: String, nodeID: String) { self.model = model; self.chapterID = chapterID; self.nodeID = nodeID }
     var mapping: ProjectNodeRouteMapping { .init(draft: model.draft, chapterID: chapterID, nodeID: nodeID) }
+    /// The stop's own name for a graph node id; nil when the stop has no name.
+    func stopName(_ id: Int) -> String? {
+        let node = model.draft.chapters.flatMap(\.nodes).first { $0.localMetadata["id"]?.integer == id }
+        guard let name = node?.name.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
     var available: Bool { model.fullEdit && model.captureStarterLease() != nil }
     func open(edgeID: String) {
         let snapshot = mapping
@@ -64,7 +70,7 @@ import SwiftUI
             ForEach(mapping.rows) { row in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: row.label)
-                    LabeledContent { Text(verbatim: String(row.targetID)) } label: { Text("projectRouteMapping.current", tableName: "ProjectNodeRouteMapping") }
+                    LabeledContent { ProjectNodeRouteMappingStop(name: controller.stopName(row.targetID), id: row.targetID) } label: { Text("projectRouteMapping.current", tableName: "ProjectNodeRouteMapping") }
                     if let reason = row.reason { ProjectNodeRouteMappingReason(reason: reason) }
                     Button { controller.open(edgeID: row.id) } label: { Text("projectRouteMapping.choose", tableName: "ProjectNodeRouteMapping") }
                         .disabled(!controller.available || row.reason != nil)
@@ -75,6 +81,14 @@ import SwiftUI
         .cySheet(item: controller.binding(original)) { original in Group { ProjectNodeRouteMappingSheet(controller: controller, original: original) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
         .onChange(of: model.editorIncarnation) { _, _ in controller.retire() }
         .onDisappear { controller.retire() }
+    }
+}
+/// A destination stop by name (MP lists stops by name); 节点 N / Stop N only when the stop is unnamed.
+@MainActor private struct ProjectNodeRouteMappingStop: View {
+    let name: String?
+    let id: Int
+    var body: some View {
+        if let name { Text(verbatim: name) } else { Text("projectRouteMapping.unnamedStop \(id)", tableName: "ProjectNodeRouteMapping") }
     }
 }
 @MainActor private struct ProjectNodeRouteMappingReason: View {
@@ -95,7 +109,7 @@ import SwiftUI
             Form {
                 if !controller.isCurrent(original) { Text("projectStarter.stale") }
                 else {
-                    Text(verbatim: original.row.label + " · " + original.row.outcomeCode)
+                    Text(verbatim: original.row.label)
                     Text("projectRouteMapping.scope", tableName: "ProjectNodeRouteMapping").font(.caption)
                     ForEach(original.targets) { target in
                         VStack(alignment: .leading) {
@@ -103,11 +117,11 @@ import SwiftUI
                                 selected = target.id; invalid = false
                             } label: {
                                 HStack {
-                                    Text(verbatim: target.label + " · #" + String(target.id))
+                                    ProjectNodeRouteMappingStop(name: controller.stopName(target.id), id: target.id)
                                     Spacer()
-                                    if selected == target.id { Image(systemName: "checkmark") }
+                                    if selected == target.id { Image(systemName: "checkmark").accessibilityHidden(true) }
                                 }
-                            }.disabled(target.reason != nil).accessibilityIdentifier("projectRouteMapping.target." + String(target.id))
+                            }.accessibilityAddTraits(selected == target.id ? .isSelected : []).disabled(target.reason != nil).accessibilityIdentifier("projectRouteMapping.target." + String(target.id))
                             if let reason = target.reason { ProjectNodeRouteMappingReason(reason: reason) }
                         }
                     }

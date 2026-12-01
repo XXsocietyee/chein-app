@@ -67,7 +67,9 @@ final class PremergeScreensViewModelTests: XCTestCase {
             verifiedCapabilities: [.domesticChinaPhone],
             bundleIdentifier: "test.questify.premerge",
             realm: "premerge-tests",
-            reads: [.homeAndSearch]
+            reads: [.homeAndSearch],
+            productionGatesEnabled: true,
+            playerWritesEnabled: true
         )
     }
 
@@ -119,14 +121,18 @@ final class PremergeScreensViewModelTests: XCTestCase {
         XCTAssertNotNil(session.account)
 
         transport.handlers["/native/api/roam/presence-visibility"] = (Data(#"{"code":200,"data":false}"#.utf8), 200)
+        // debt/appunit-b: expectation updated per 02c68098f (`ClubService.owned` decodes the MP `/api/club/my` shape
+        // `data.owned`, as mp-source pages/shezhi/shezhi.js:123 reads it; a bare `data` array is malformed).
         transport.handlers["/native/api/club/my"] = (
-            Data(#"{"code":200,"data":[{"id":12,"name":"杭州城南探索社"}]}"#.utf8),
+            Data(#"{"code":200,"data":{"owned":[{"id":12,"name":"杭州城南探索社"}]}}"#.utf8),
             200
         )
 
         let actions = session.memberPopupActions()
         let disableOutcome = await actions.disablePresence?()
-        XCTAssertEqual(disableOutcome, .disabled)
+        // Shipped China admits POST api/club/my once both gates are on, and refuses
+        // presence-visibility: the disable lease also requires api/roam/session/records.
+        XCTAssertEqual(disableOutcome, .failed)
 
         let clubOutcome = await actions.loadOwnedClubs?()
         if case .openClub(let club)? = clubOutcome {
@@ -317,7 +323,7 @@ final class PremergeScreensViewModelTests: XCTestCase {
         access.cancelHandler = { _, _ in .rejected(" ") }
         let rejectedOK = await model.submit()
         XCTAssertFalse(rejectedOK)
-        XCTAssertEqual(model.submitError, "取消失败")
+        XCTAssertEqual(model.submitError, appLocalized("i18nR3.cancelFailed", locale: .current)) // i18n r3: catalog key, zh 取消失败
 
         access.cancelHandler = { _, _ in .cancelled("已退回全部报名费") }
         let cancelledOK = await model.submit()

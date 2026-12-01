@@ -22,7 +22,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This badge is not an identity card; it is recorded in the growth center"
+          "value": "This badge isn't an identity card; it's recorded in the growth center"
         }
       },
       "zh-Hans": {
@@ -226,7 +226,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "You have not collected anything yet"
+          "value": "You haven't collected anything yet"
         }
       },
       "zh-Hans": {
@@ -243,7 +243,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Photograph an item at a node you have played; once it passes review it is collected here"
+          "value": "Photograph an item at a stop you’ve played. Once it passes review, it’s collected here"
         }
       },
       "zh-Hans": {

@@ -279,7 +279,7 @@ import SwiftUI
                     .accessibilityLabel(installationText("state." + fact.state))
             }
             if originalReader != nil {
-                if originalReadBusy { CYSkeleton().accessibilityLabel(Text("cy.state.loading")) }
+                if originalReadBusy { CYSkeleton(label: "cy.state.loading") }
                 if originalReadUnknown {
                     CYNoteBanner(text: installationText("unknown"), symbol: "questionmark.circle", tone: .warning)
                 }
@@ -319,7 +319,8 @@ import SwiftUI
     @ViewBuilder private var factsCard: some View {
         CYInfoCard {
             Cloud25Header(title: installationString("facts.title", locale: locale))
-            if let receipt = controller.receipt, receipt.topicID != nil, !receipt.bindings.isEmpty {
+            // k60-states row 456: venue consent / opening hours / on-site codes are the venue owner's (merchant) tool, off in Release.
+            if PlayerLaunch.merchantCenterEnabled, let receipt = controller.receipt, receipt.topicID != nil, !receipt.bindings.isEmpty {
                 Cloud25Pill(title: phrase("场地同意、营业窗口与现场动态码", "Venue consent, opening hours and on-site dynamic codes"), primary: false, enabled: !controller.busy && controller.isCurrent) {
                     venue = controller.venueOperations(receipt)
                 }
@@ -369,7 +370,7 @@ import SwiftUI
 
     private var messageCard: some View {
         CYInfoCard {
-            if controller.busy { CYSkeleton().accessibilityLabel(Text("cy.state.loading")) }
+            if controller.busy { CYSkeleton(label: "cy.state.loading") }
             if controller.messageKey == "error.readCapacity" {
                 CYNoteBanner(text: Text(verbatim: phrase(
                     "原选项或安装历史尚未完整读取，超过本次安全读取容量。不能据此认定没有在途请求或新建安装；原请求和回执保留，请重试原回查。",

@@ -35,6 +35,16 @@ extension PlayKitScreen {
                 onDirty: { dirty = true }, requestReview: nativePrepare,
                 publish: { nativeChildSubmit = $0 })
                 .id(childReset)
+        case .barter:
+            NativeGameBarterKit(segment: raw, enabled: enabled, busy: model.phase == "submitting",
+                cooldownLeft: cooldownBlocksSubmit ? cooldown.left : 0,
+                onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
+                .id(childReset)
+        case .mixer:
+            NativeGameMixerKit(segment: raw, enabled: enabled, busy: model.phase == "submitting", mediaScope: mediaScope,
+                cooldownLeft: cooldownBlocksSubmit ? cooldown.left : 0,
+                makeAudio: makeAudio, onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
+                .id(childReset)
         default: EmptyView()
         }
     }
@@ -115,6 +125,7 @@ extension PlayKitScreen {
             .accessibilityIdentifier("playkit.imageGuess.revealPct")
             if totalClues > 0 {
                 Text("playkit.imageGuess.cluesCount \(revealLevel) \(totalClues)")
+                    .accessibilityLabel(Text("playkit.imageGuess.cluesCount.a11y \(revealLevel) \(totalClues)"))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
@@ -227,7 +238,7 @@ extension PlayKitScreen {
         }
         .sensoryFeedback(.selection, trigger: pickedIndex)
         .sensoryFeedback(.impact(weight: .light), trigger: order)
-        .sensoryFeedback(.success, trigger: solved) { old, next in !old && next }
+        .sensoryFeedback(.success, trigger: solved, condition: CYHapticTransition.turnedOn)
         .onAppear { if order.isEmpty { order = serverOrder } }
         .onChange(of: serverOrder) { _, incoming in order = incoming; pickedIndex = nil }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
@@ -336,7 +347,9 @@ extension PlayKitScreen {
                                 : Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current)))
             .accessibilityIdentifier("playkit.scratchCard.surface")
         }
-        .sensoryFeedback(.success, trigger: isRevealed) { old, next in !old && next }
+        .sensoryFeedback(.success, trigger: isRevealed, condition: CYHapticTransition.turnedOn)
+        // Motion r2 R3: a selection tick per quarter scratched.
+        .sensoryFeedback(.selection, trigger: Int(tracker.progress * 4)) { old, next in NativeR2Flags.motion2 && next > old }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
     }
 
@@ -353,6 +366,7 @@ extension PlayKitScreen {
                 PlayKitArtwork(source: url, approvedHosts: approvedHosts)
             }
         }
+        .motionR2HoloSheen(active: isRevealed, cornerRadius: CYRadius.card) // motion r2 R2: the prize shines once revealed
         .accessibilityHidden(!isRevealed)
     }
 
@@ -431,6 +445,8 @@ extension PlayKitScreen {
     @State private var selection = PlayCompareSelection()
     @State private var confirmReload = false
     @State private var issue: PlayExperienceError?
+    /// MP `onToggle` clears the verdict line: once the player changes a mark, the last 还没标对 line goes away.
+    @State private var editedSinceVerdict = false
 
     private var question: PlayCompareQuestion? { try? PlayCompareQuestion(segment) }
     private var stale: Bool { selection.revision != revision }
@@ -438,15 +454,17 @@ extension PlayKitScreen {
 
     var body: some View {
         Group {
+            // MP `playkit-compare`: prompt (shell header) → both timelines in order → one feedback line → 就标这些 / 继续.
             if let question {
-                statusSection(question)
                 side(question.left, question: question)
                 side(question.right, question: question)
+                statusSection(question)
             } else {
                 Section { Text("playkit.compare.invalid") }
             }
         }
         .onAppear { if selection.revision == nil, let question { selection.restore(question, revision: revision) } }
+        .onChange(of: question?.attempts) { _, _ in editedSinceVerdict = false }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.selection, trigger: selection.marked)
         .confirmationDialog(Text("playkit.compare.reloadQuestion"), isPresented: $confirmReload, titleVisibility: .visible) {
@@ -458,40 +476,33 @@ extension PlayKitScreen {
         }
     }
 
+    /// MP `so__fb`: 全标对了 / 次数用完了，这次不扣生命 / 还没标对，再对照一遍 once judged; a changed question and a write
+    /// issue stay here too (native recovery).
     @ViewBuilder private func statusSection(_ question: PlayCompareQuestion) -> some View {
-        Section {
-            Text("playkit.compare.instructions").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let remaining = question.remainingAttempts {
-                LabeledContent {
-                    Text(verbatim: String(remaining)).monospacedDigit().contentTransition(.numericText())
-                } label: { Text("playkit.compare.remaining") }
-            } else {
-                Text("playkit.compare.unlimited").foregroundStyle(.secondary)
-            }
-            LabeledContent {
-                Text(verbatim: String(question.attempts)).monospacedDigit().contentTransition(.numericText())
-            } label: { Text("playkit.compare.attempts") }
-            if question.attempts > 0 {
-                Label(question.lastCorrect ? LocalizedStringKey("playkit.compare.correct") : LocalizedStringKey("playkit.compare.incorrect"),
-                      systemImage: question.lastCorrect ? "checkmark.circle" : "xmark.circle")
-                    .foregroundStyle(question.lastCorrect ? Color.green : Color.red)
-                    .accessibilityIdentifier("playkit.compare.receipt")
-            }
-            if !question.finished {
-                LabeledContent {
-                    Text(verbatim: String(selection.marked.count)).monospacedDigit().contentTransition(.numericText())
-                } label: { Text("playkit.compare.marked") }
-            }
-            if let issue {
-                Label { PlayExperienceIssueView(issue: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
-            }
-        } footer: {
-            if !question.finished && stale {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("playkit.compare.changed")
-                    Button("playkit.compare.reload") { confirmReload = true }
-                        .disabled(!enabled)
-                        .accessibilityIdentifier("playkit.compare.reload")
+        let judged = question.finished || (question.attempts > 0 && !editedSinceVerdict)
+        let recover = !question.finished && stale
+        if judged || recover || issue != nil {
+            Section {
+                if judged {
+                    let ok = question.passed || question.lastCorrect
+                    Label(ok ? LocalizedStringKey("playkit.compare.correct")
+                              : (question.finished ? LocalizedStringKey("playkit.compare.outOfTries") : LocalizedStringKey("playkit.compare.incorrect")),
+                          systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                        .accessibilityIdentifier("playkit.compare.receipt")
+                }
+                if let issue {
+                    Label { PlayExperienceIssueView(issue: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
+                }
+            } footer: {
+                if recover {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("playkit.compare.changed")
+                        Button("playkit.compare.reload") { confirmReload = true }
+                            .disabled(!enabled)
+                            .accessibilityIdentifier("playkit.compare.reload")
+                    }
                 }
             }
         }
@@ -503,32 +514,48 @@ extension PlayKitScreen {
                 let on = selection.marked.contains(item.id)
                 Button {
                     selection.toggle(item.id, question: question, revision: currentRevision())
+                    editedSinceVerdict = true
                     onDirty()
                 } label: {
+                    // MP `cp__row`: the year in the sort row's italic numeral column (ink while marked), the event beside it.
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.time).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            Text(verbatim: item.text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                        if !item.time.isEmpty {
+                            Text(verbatim: item.time)
+                                .font(.body.weight(.heavy).italic())
+                                .monospacedDigit()
+                                .foregroundStyle(question.passed && on ? AnyShapeStyle(CYColor.successText)
+                                                 : (on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
+                                .frame(minWidth: 48, alignment: .leading)
                         }
+                        Text(verbatim: item.text).fontWeight(.semibold).foregroundStyle(.primary).lineLimit(2)
                         Spacer(minLength: 0)
-                        if on { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) }
+                        if on {
+                            Image(systemName: "checkmark").fontWeight(.semibold)
+                                .foregroundStyle(question.passed ? AnyShapeStyle(CYColor.successText) : AnyShapeStyle(.tint))
+                                .accessibilityHidden(true)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
+                // MP: marked rows take the sort row's `is-pick` ink ring; after a pass they turn success-soft (`is-right`).
+                .listRowBackground(on ? (question.passed
+                    ? AnyView(CYColor.successSoft)
+                    : AnyView(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(.primary, lineWidth: 2))) : nil)
                 .disabled(!enabled || stale || question.finished)
-                .accessibilityLabel(Text(verbatim: side.label + ", " + item.time + ", " + item.text))
+                .accessibilityLabel(Text(verbatim: [side.label, item.time, item.text].filter { !$0.isEmpty }.joined(separator: ", ")))
                 .accessibilityValue(Text(on ? LocalizedStringKey("playkit.compare.selected") : LocalizedStringKey("playkit.compare.unselected")))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("playkit.compare.item." + item.id)
             }
         } header: {
-            Text(verbatim: side.label)
+            if !side.label.isEmpty { Text(verbatim: side.label) }
         }
     }
 
     private var primaryAction: NativeGameSubmit? {
         guard let question, !question.finished else { return nil }
-        return NativeGameSubmit(title: Text("playkit.compare.submit"), enabled: enabled && !stale, busy: busy,
+        // MP: 就标这些 stays grey until at least one row is marked.
+        return NativeGameSubmit(title: Text("playkit.compare.submit"), enabled: enabled && !stale && !selection.marked.isEmpty, busy: busy,
                                 identifier: "playkit.submit.compare",
                                 action: {
                                     do {
@@ -571,8 +598,8 @@ extension PlayKitScreen {
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
-        .sensoryFeedback(.error, trigger: projection.wrongAttempt) { old, next in !old && next }
-        .sensoryFeedback(.success, trigger: won) { old, next in !old && next }
+        .sensoryFeedback(.error, trigger: projection.wrongAttempt, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.success, trigger: won, condition: CYHapticTransition.turnedOn)
         .confirmationDialog(confirmTitle, isPresented: $confirmOpen, titleVisibility: .visible, presenting: suspect) { target in
             Button("playkit.accusation.confirm", role: .destructive) {
                 guard let accuse else {
@@ -638,7 +665,7 @@ extension PlayKitScreen {
                 } icon: {
                     Image(systemName: "xmark.circle")
                 }
-                .foregroundStyle(.red)
+                .foregroundStyle(CYColor.dangerText)
                 .accessibilityIdentifier("playkit.accusation.wrong")
             }
         }
@@ -650,12 +677,21 @@ extension PlayKitScreen {
         }
         if let suspect {
             Section {
+                // MP: tap the card for the next suspect; swipe left / right (≥ 40 pt, mostly horizontal) for next / previous.
                 suspectCard(suspect)
                     .id(suspect.id)
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
+                    .contentShape(Rectangle())
+                    .onTapGesture { next() }
+                    .gesture(DragGesture(minimumDistance: 20).onEnded { value in
+                        let dx = value.translation.width, dy = value.translation.height
+                        guard abs(dx) >= 40, abs(dx) > abs(dy) * 1.5 else { return }
+                        flip(by: dx < 0 ? 1 : -1)
+                    })
                 if projection.suspects.count > 1 {
+                    // MP ghost button 再想想 next to 指认 X: look at the next suspect.
                     Button(action: next) {
-                        Label("playkit.accusation.next", systemImage: "chevron.right")
+                        Label("playkit.accusation.thinkAgain", systemImage: "chevron.right")
                     }
                     .accessibilityIdentifier("playkit.accusation.next")
                 }
@@ -683,7 +719,7 @@ extension PlayKitScreen {
             }
             ForEach(Array(suspect.testimony.enumerated()), id: \.offset) { _, line in
                 Label {
-                    Text(verbatim: "「" + line + "」").fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: appQuoted(line, locale: locale)).fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "quote.opening")
                 }
@@ -691,21 +727,45 @@ extension PlayKitScreen {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: suspect.identity.isEmpty ? suspect.name : suspect.name + "，" + suspect.identity))
+        // G6-a11y: the label keeps the testimony (a bare name override dropped it), and swipe up / down is the
+        // VoiceOver twin of the card's tap / horizontal swipe, so the previous suspect is reachable without a drag.
+        .accessibilityLabel(Text(verbatim: suspectSpoken(suspect)))
         .accessibilityValue(Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)"))
+        .accessibilityHint(projection.suspects.count > 1 ? Text("g6a11y.accusation.flip.hint") : Text(verbatim: ""))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: flip(by: 1)
+            case .decrement: flip(by: -1)
+            @unknown default: break
+            }
+        }
     }
 
-    private func next() {
+    /// Name, identity and each testimony line, joined with the locale's list comma (G6-a11y).
+    private func suspectSpoken(_ suspect: PlayKitAccusationProjection.Suspect) -> String {
+        let lines: [String] = suspect.testimony.filter { !$0.isEmpty }.map { appQuoted($0, locale: locale) }
+        return appJoinedList([suspect.name, suspect.identity] + lines, locale: locale)
+    }
+
+    private func next() { flip(by: 1) }
+
+    /// MP `_flipBy(±1)`: wraps both ways; blocked while the confirmation is open.
+    private func flip(by step: Int) {
         let count = projection.suspects.count
         guard count > 1, !confirmOpen else { return }
-        withAnimation(reduceMotion ? nil : .smooth) { current = (current + 1) % count }
+        withAnimation(reduceMotion ? nil : .smooth) { current = ((current + step) % count + count) % count }
     }
 
     private func clueSheet(_ clue: PlayKitAccusationProjection.Clue) -> some View {
         NavigationStack {
             List {
-                if let image = clue.image {
-                    Section { PlayKitArtwork(source: image, approvedHosts: approvedHosts).frame(maxWidth: .infinity).accessibilityHidden(true) }
+                // MP clue popup: 线索 heading, then image, name, text, 收起.
+                Section {
+                    if let image = clue.image {
+                        PlayKitArtwork(source: image, approvedHosts: approvedHosts).frame(maxWidth: .infinity).accessibilityHidden(true)
+                    }
+                } header: {
+                    Text("playkit.accusation.clue").accessibilityAddTraits(.isHeader)
                 }
                 if !clue.text.isEmpty {
                     Section { Text(verbatim: clue.text).fixedSize(horizontal: false, vertical: true) }

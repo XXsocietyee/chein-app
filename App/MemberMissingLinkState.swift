@@ -17,3 +17,26 @@ struct MemberMissingLinkState: View {
             .accessibilityIdentifier(identifier)
     }
 }
+
+/// k60-states F7: the one "this page isn't available" state for routes the app can't open (deep link with a bad id,
+/// a page without a native screen, a context that isn't set up). Was four copies of a bare `CYEmptyState` with no
+/// action, a dead end after a link. Now the shared `CYStateLayout` with 返回 / Back when the page was pushed or
+/// presented (`isPresented`); a tab root shows the sentence alone because there is nowhere to go back to.
+struct RouteUnavailableState: View {
+    var identifier = "mp.route.unavailable"
+    /// k60-states F11: the page's own "not available" words (e.g. `d7.checkin.unavailable`, a tabled
+    /// `Text("unavailable.title", tableName:)`), so a pushed page whose flow/context isn't set up can use this state and
+    /// get 返回 / Back instead of a bare `ContentUnavailableView` with no way forward.
+    var title: Text = Text("mp.route.unavailable")
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
+    var body: some View {
+        CYStateLayout(kind: .generic, title: title,
+                      primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
+                      primaryIdentifier: "\(identifier).back")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+            .accessibilityIdentifier(identifier)
+    }
+}

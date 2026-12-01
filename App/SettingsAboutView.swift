@@ -40,18 +40,13 @@ import UIKit
                 marketRow
             } header: { Text("settingsNative.about.appSection") } footer: { AIGCFilingNumberText() }
             .labelStyle(SettingsTileLabelStyle())
-            // B-AB-01 (hand-off MC-43): 我的二维码 shows only once a real player code exists; no permanent error voucher.
-            if model.playerCode.imageURL != nil {
-                Section {
-                    playerCodeVoucher
-                } header: { Text("settingsNative.about.playerCode") }
-            }
             Section {
                 ForEach([SettingsLegalType.userAgreement, .privacyPolicy]) { type in
                     NavigationLink {
-                        SettingsLegalDocumentView(type: type, market: market, reader: legalReader)
+                        SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                     } label: {
-                        Label { Text(LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
+                        // MP about/index.wxml:19 names the second row 隐私保护指引; the pushed document keeps its own title.
+                        Label { Text(type == .privacyPolicy ? LocalizedStringKey("settingsNative.about.privacyGuide") : LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
                             .environment(\.settingsTileTint, type == .privacyPolicy ? SettingsTint.blue : SettingsTint.gray)
                     }
                     .accessibilityIdentifier("settingsNative.about.openLegal.\(type.rawValue)")
@@ -97,6 +92,13 @@ import UIKit
                 .labelStyle(SettingsTileLabelStyle())
             }
             SettingsAttributionsSection(copyText: copyText)
+            // B-AB-01 (hand-off MC-43): 我的二维码 shows only once a real player code exists; no permanent error voucher.
+            // mp-settings r3: app-only, so it follows the MP about sections (hero → links → 联系我们 → 素材署名).
+            if model.playerCode.imageURL != nil {
+                Section {
+                    playerCodeVoucher
+                } header: { Text("settingsNative.about.playerCode") }
+            }
         }
         .cyDomainPageBackground()
         .cyPageTitle("settingsNative.about.title")
@@ -110,12 +112,19 @@ import UIKit
         let phase = model.playerCode
         VStack {
             ZStack {
-                if case .loading = phase {
-                    ProgressView()
-                } else if let url = phase.imageURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().interpolation(.none).scaledToFit().padding()
-                    } placeholder: { ProgressView() }
+                if let url = phase.imageURL {
+                    // mp-states r3: a failed code image falls back to the qrcode glyph instead of an endless spinner.
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().interpolation(.none).scaledToFit().padding()
+                        } else if phase.error != nil {
+                            Image(systemName: "qrcode")
+                                .font(.largeTitle).imageScale(.large)
+                                .foregroundStyle(.tertiary)
+                        } else {
+                            ProgressView()
+                        }
+                    }
                     .accessibilityLabel(Text("settingsNative.about.playerCode"))
                 } else {
                     Image(systemName: "qrcode")
@@ -129,7 +138,8 @@ import UIKit
             case .ready:
                 EmptyView()
             case .loading:
-                Text("settingsNative.loading").font(.footnote).foregroundStyle(.secondary)
+                CYSkeleton(variant: .row, label: "settingsNative.loading")
+                    .accessibilityIdentifier("settingsNative.about.playerCodeLoading")
             case .error:
                 Text("settingsNative.about.playerCodeUnavailable").font(.body.weight(.medium)).foregroundStyle(.primary)
                     .accessibilityIdentifier("settingsNative.about.playerCodeUnavailable")
@@ -167,8 +177,8 @@ import UIKit
     }
 
     private var appName: some View {
-        // B-AB-04: MP about/index.wxml:24 shows the product name 城瘾 only.
-        Text(verbatim: "城瘾")
+        // B-AB-04: MP about/index.wxml:24 shows the product name 城瘾 only; the English brand is Chein.
+        Text(verbatim: AppLanguage.interfaceIsChinese(locale) ? "城瘾" : "Chein")
             .font(.title2.bold())
             .foregroundStyle(.primary)
             .multilineTextAlignment(.center)
@@ -244,7 +254,7 @@ private struct SettingsFactRow: View {
         SettingsAboutView(
             market: .china,
             appInformation: SettingsAppInformation(info: [
-                "CFBundleDisplayName": "Questify",
+                "CFBundleDisplayName": "Chein",
                 "CFBundleShortVersionString": "0.1.0",
                 "CFBundleVersion": "1"
             ]),

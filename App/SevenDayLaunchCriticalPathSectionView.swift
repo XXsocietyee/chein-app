@@ -231,7 +231,7 @@ public struct SevenDayLaunchCriticalPathSectionView: View {
                 .font(.caption.monospaced())
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .background(Capsule().fill(CYColor.brand.opacity(0.15)))
                 .accessibilityIdentifier("sevenDayLaunchPlan.planBadge")
         }
     }
@@ -315,7 +315,7 @@ public struct SevenDayLaunchCriticalPathSectionView: View {
                         .cyText(.caption, weight: .semibold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                        .background(Capsule().fill(CYColor.brand.opacity(0.14)))
                         .accessibilityIdentifier("sevenDayLaunchPlan.day.\(milestone.id).status")
                 }
                 .padding(.vertical, 3)

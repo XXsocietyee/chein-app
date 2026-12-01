@@ -79,7 +79,7 @@ struct MerchantInsightPoolCardsSection: View {
             ZStack(alignment: .bottomLeading) {
                 RoundedRectangle(cornerRadius: 10).fill(CYColor.bgRaised)
                 if let raw = row.cover, let url = URL(string: raw), url.scheme?.lowercased() == "https" {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if case .success(let image) = phase { image.resizable().scaledToFill() } else { Color.clear }
                     }
                 }

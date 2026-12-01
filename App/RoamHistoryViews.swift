@@ -11,35 +11,40 @@ import SwiftUI
     @State private var historyRead = RoamHistoryListRead()
     /// RHIST-3: empty / in-progress states offer the MP next step (出发第一次漫游 / 回到地图).
     @Environment(\.dismiss) private var dismissHistory
+    @Environment(\.locale) private var historyLocale
+    @Environment(\.dynamicTypeSize) private var historyTypeSize
     @State private var startFirstWalk = false
     @State private var liveEntry = RoamHistoryLiveEntry()
     @State private var localWalk = RoamHistoryLocalWalkState()
+    @State private var historyTool: RoamHistoryToolDestination?
+    @State private var historyToolTicket = UUID()
     @Namespace private var hero
     @ViewBuilder private var unreadableNotice: some View {
-        Label("roam.historyLocal.unreadable", systemImage: "exclamationmark.circle")
-            .cyText(.meta).foregroundStyle(.secondary)
-        Button("action.retry", action: load).accessibilityIdentifier("roam.historyLocal.retry")
+        CYSectionFailure {
+            Text("roam.historyLocal.unreadable")
+        } actions: {
+            Button("action.retry", action: load).accessibilityIdentifier("roam.historyLocal.retry")
+        }
     }
     var body: some View {
         let records = historyRead.records(for: reader)
         let error = historyRead.error(for: reader)
         let loaded = historyRead.loaded(for: reader)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+        // N-RHIST (r10): a system List of NavigationLink rows (MP subpackageRoam/history/index.wxml).
+        List {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
                 if let error {
                     if RoamHistoryErrorPresentation.resolve(error: error) == .denied {
                         Label("roam.history.denied", systemImage: "lock")
-                            .cyText(.body).foregroundStyle(CYColor.textSecondary)
-                            .padding(CYSpacing.lg).frame(maxWidth: .infinity, alignment: .leading)
-                            .cyNightGlass(cornerRadius: CYRadius.md)
+                            .foregroundStyle(.secondary)
                             .accessibilityIdentifier("roam.experience.history.denied")
-                    } else { RoamExperienceIssue(error: error, retry: load) }
+                    } else { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.history.loadFailed") }
                 }
-                else if !loaded { CYSkeleton().accessibilityLabel(Text("roamSub.w208.history.loading")) }
+                // MP history-loading: 正在读取漫游记录… in words (P10), not a bare spinner.
+                else if !loaded { CYSkeleton(variant: .row, label: "roamSub.w208.history.loading").listRowBackground(Color.clear) }
                 else if records.isEmpty {
                     RoamHistoryRemoteStatusBanner()   // RHIST-2
-                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination) }
+                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool) }
                     if let keys = localWalk.noticeKeys(reader: reader) {
                         CYEmptyState(systemImage: "pause.circle", LocalizedStringKey(keys.title), detail: LocalizedStringKey(keys.hint),
                                      actionTitle: "roam.historyLocal.backToMap", actionIdentifier: "roam.history.backToMap",
@@ -51,7 +56,7 @@ import SwiftUI
                                      actionTitle: "roamSub.w208.history.emptyCTA", actionIdentifier: "roam.history.startFirst",
                                      actionStyle: .primary,
                                      action: { if liveDestination != nil { startFirstWalk = true } else { dismissHistory() } })
-                            .navigationDestination(isPresented: $startFirstWalk) { liveDestination?() }
+                            // The 出发第一次漫游 destination is declared on the List below, never inside this lazy row.
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("roam.experience.history.empty")
                     }
@@ -61,7 +66,7 @@ import SwiftUI
                         Button("roam.experience.live", systemImage: "figure.walk") {
                             liveEntry.activate(reader: reader, hasDestination: liveDestination != nil, presentationID: presentationID)
                         }
-                        .buttonStyle(.cyPrimary(fullWidth: true))
+                        .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
                         .accessibilityIdentifier("roam.experience.history.live.open")
                     }
                 } else {
@@ -70,12 +75,12 @@ import SwiftUI
                     RoamHistoryRemoteStatusBanner()   // RHIST-2: server page unreadable, local rows only
                     let summary = RoamHistorySummary(records)
                     // Mini-program order: total (big km, then trips and shops), tools, then run cards.
-                    RoamExperienceCard { VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Group {
                                 if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
                                     Text(distance, format: .number.precision(.fractionLength(2)))
-                                } else { Text(verbatim: "—") }
+                                } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
                             }
                             .cyText(.data2XL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                             .contentTransition(.numericText())
@@ -85,35 +90,38 @@ import SwiftUI
                         .accessibilityElement(children: .combine)
                         // 次漫游 · 家店 · 用时 columns under the total, as in the mini-program.
                         RoamHistoryParityStrip(records: records)
-                    } }
-                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination) }
+                    }
+                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool) }
                     ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                         if RoamHistoryMonthHead.isNewMonth(record, after: index > 0 ? records[index - 1] : nil), let date = record.recordedAt {
                             RoamHistoryMonthHead(date: date)
                         }
                         // Mini-program RunCard: route sketch on top, then route icon + title with dateCard, three stats, badges.
                         NavigationLink { RoamHistoryDetailView(reader: reader, timestamp: record.ts, hero: hero) } label: {
-                            RoamExperienceCard {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    RoamRouteSketchView(record: record)
-                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                        Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                                            .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
-                                        RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
-                                        Spacer(minLength: 8)
+                                    RoamRouteThumbView(record: record) // ROAM-r11-10: real basemap when the track has coordinates
+                                    // a11y-dt r3: at accessibility sizes the date goes under the title instead of squeezing it.
+                                    let titleLayout = historyTypeSize.isAccessibilitySize
+                                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                                    titleLayout {
+                                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                                                .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
+                                            RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
+                                        }
+                                        if !historyTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                                         RoamRunCardDateText(record: record)
                                     }
                                     RoamRunCardParityMeta(record: record)
                                 }
-                            }
-                        }.buttonStyle(QuestifyCardButtonStyle())
+                        }
                             .cyHeroSource(record.ts, in: hero)
-                            .accessibilityLabel(record.portRunCardAccessibilityLabel)
+                            .accessibilityLabel(record.portRunCardAccessibilityLabel(locale: historyLocale))
                             .accessibilityIdentifier("roam.experience.history.record")
                     }
                 }
-            }.padding(CYSpacing.pageHorizontal)
-        }.background(CYColor.bgPage.ignoresSafeArea()).cyPageTitle("roam.experience.history").cyHideTabBar()
+        }.listStyle(.insetGrouped).cyPageTitle("roam.experience.history").cyHideTabBar()
             .task(id: RoamHistoryLiveOwner(reader: reader)) { load() }
             .onAppear { liveEntry.appear() }
             .onDisappear { liveEntry.disappear() }
@@ -128,16 +136,45 @@ import SwiftUI
                     liveDestination()
                 }
             }
+            // A navigationDestination inside a lazy List row is re-registered whenever that row re-renders (e.g. the
+            // appear/disappear presentationID change), which pops pushes made from sibling rows such as the 那年今日 tool.
+            .navigationDestination(isPresented: $startFirstWalk) { liveDestination?() }
+            .navigationDestination(item: $historyTool) { tool in historyToolPage(tool) }
             .modifier(RoamPassportHistoryNavigation(localReader: reader))
             .background {
                 if error == nil, loaded, !records.isEmpty {
                     RoamHostedAccessibilityAnchor(identifier: "roam.experience.history.record")
+                } else if error == nil, loaded, localWalk.noticeKeys(reader: reader) == nil {
+                    RoamHostedAccessibilityAnchor(identifier: "roam.experience.history.empty")
                 }
             }
             // A screen-level identifier is only exposed when the screen is an accessibility container (iOS 27 SwiftUI drops
             // it otherwise); `.contain` keeps every child element as it was.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roam.experience.history")
+    }
+    private func showHistoryTool(_ tool: RoamHistoryToolDestination) {
+        historyToolTicket = UUID()
+        historyTool = tool
+    }
+    private func historyToolPage(_ tool: RoamHistoryToolDestination) -> some View {
+        let ticket = historyToolTicket
+        return Group {
+            switch tool {
+            case .anniversary:
+                RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination)
+            case .recap:
+                RoamMonthlyRecapView(reader: toolsReader, routeDestination: anniversaryRouteDestination)
+            case .export:
+                RoamExplorationExportView(tools: privateToolsReader)
+            }
+        }
+        .background(RoamHistoryToolPopSync {
+            // A non-animated UIKit pop removes the hosting controller without clearing this selection, so the
+            // history tools never return. Clear only the ticket that was popped.
+            guard historyTool == tool, historyToolTicket == ticket else { return }
+            historyTool = nil
+        })
     }
     private func load() {
         localWalk.invalidate()
@@ -146,6 +183,64 @@ import SwiftUI
         let records = historyRead.records(for: reader)
         if records.isEmpty { localWalk.load(reader: reader) }
         liveEntry.acceptRead(isEmpty: records.isEmpty, snapshot: snapshot, reader: reader)
+    }
+}
+
+/// Notices a UIKit `popViewController(animated: false)`. That pop never sets `isMovingFromParent`, and SwiftUI
+/// keeps the history-tool selection, so the list's tools stay covered. The callback runs only after this page has left the stack.
+@MainActor private struct RoamHistoryToolPopSync: UIViewControllerRepresentable {
+    var onPop: () -> Void
+    func makeUIViewController(context: Context) -> Controller { Controller(onPop: onPop) }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.onPop = onPop }
+    @MainActor final class Controller: UIViewController {
+        var onPop: () -> Void
+        private var wasInNavigation = false
+        private var departing = false
+        init(onPop: @escaping () -> Void) { self.onPop = onPop; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { return nil }
+        private var ancestry: [UIViewController] {
+            var values: [UIViewController] = [], next: UIViewController? = self
+            while let value = next { values.append(value); next = value.parent }
+            return values
+        }
+        private func navigationHost() -> UIViewController? {
+            var current: UIViewController? = self
+            while let value = current {
+                if let navigation = value.navigationController {
+                    var node: UIViewController? = value
+                    while let item = node {
+                        if navigation.viewControllers.contains(where: { $0 === item }) { return item }
+                        node = item.parent
+                    }
+                }
+                current = value.parent
+            }
+            return nil
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            if navigationHost() != nil { wasInNavigation = true }
+            departing = false
+        }
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            if navigationHost() != nil { wasInNavigation = true }
+            departing = ancestry.contains { $0.isMovingFromParent || $0.isBeingDismissed }
+        }
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            guard transitionCoordinator?.isCancelled != true else { return }
+            notifyIfPopped()
+            // The hosting controller can still be on the stack during viewDidDisappear. Recheck on the next turn.
+            DispatchQueue.main.async { [weak self] in self?.notifyIfPopped() }
+        }
+        private func notifyIfPopped() {
+            guard transitionCoordinator?.isCancelled != true else { return }
+            let leaving = departing || ancestry.contains { $0.isMovingFromParent || $0.isBeingDismissed }
+            let popped = wasInNavigation && navigationHost() == nil
+            guard leaving || popped else { return }
+            onPop()
+        }
     }
 }
 
@@ -284,6 +379,8 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     @State private var showShare = false
     @State private var selectedMedal: RoamMedalShareSelection?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var detailTypeSize
+    @Environment(\.locale) private var detailLocale
     @State private var loaded = false
     @State private var error: Error?
     @State private var loadedOwner: ReadKey?
@@ -299,23 +396,28 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
-                if let error = currentError { RoamExperienceIssue(error: error, retry: load) }
+                // mp-states r3 (MP scene-roam-session wxml:5): 这次漫游无法打开 · 重试.
+                if let error = currentError { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.session.openFailed") }
                 else if let record = currentRecord {
                     // Mini-program scene-roam-session: date · time under 本次漫游, the 本次路线 replay card,
                     // the 总距离 / 时长 / 探店 / 探索度 rows, then 解锁奖励 and 点亮地点, each with its own empty line.
                     RoamSessionParityHeader(record: record)
                     RoamExperienceCard {
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .firstTextBaseline) {
+                            let eyebrowLayout = detailTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                            eyebrowLayout {
                                 Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                                     .accessibilityAddTraits(.isHeader)
-                                Spacer(minLength: 8)
+                                if !detailTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                                 if let date = record.recordedAt {
-                                    Text(date, format: .dateTime.year().month().day().weekday(.abbreviated))
+                                    // MP scene-roam-session wxml:14 `dateFull` (M月D日 周X, no year).
+                                    Text(date, format: .dateTime.month().day().weekday(.abbreviated))
                                         .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                                 }
                             }
-                            RoamSavedRouteReplayView(reader: reader, record: record)
+                            RoamSavedRouteReplayView(reader: reader, record: record).environment(\.roamSketchSessionEmptyCopy, true)
                         }
                     }
                     RoamRecordedStats(record: record)
@@ -327,10 +429,9 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                     ForEach(medals) { medal in
                         Button { showShare = false; selectedMedal = medal } label: {
                             HStack(spacing: CYSpacing.md) {
-                                Image(systemName: "star").font(.title3.weight(.semibold)).foregroundStyle(CYNight.ink0)
-                                    .frame(width: 52, height: 56)
-                                    .background(CYNight.lantern, in: RoamHexagon())
-                                    .accessibilityHidden(true)
+                                // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
+                                Image(systemName: "star.fill").font(.title3).foregroundStyle(CYColor.brand)
+                                    .frame(width: 32).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: medal.card.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                                     Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYColor.textSecondary)
@@ -340,32 +441,51 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                             }
                             .frame(minHeight: 44, alignment: .leading)
                         }
-                        .buttonStyle(QuestifyCardButtonStyle())
-                        .accessibilityLabel(Text("roam.medalShare.open") + Text(verbatim: ": " + medal.card.name))
+                        .buttonStyle(.plain)
+                        // G6-a11y: the English ": " was also spoken in Chinese; join with the reader's own separator.
+                        .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("roam.medalShare.open", locale: detailLocale),
+                                                                         medal.card.name, locale: detailLocale)))
                         .accessibilityIdentifier("roam.medalShare.open." + medal.card.kind.rawValue)
+                    }
+                    // Design pass roam (P8): a kept medal has two exits, share (above) and the collection.
+                    if !medals.isEmpty {
+                        NavigationLink { RoamBadgeWallDestination(roamReader: reader) } label: {
+                            Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
+                                .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("roam.experience.session.collection")
                     }
                     Text("roam.experience.recordedPlaces").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
                     if record.pois.isEmpty {
                         Text("roam.experience.recordedPlacesEmpty").foregroundStyle(CYColor.textSecondary)
                     }
                     ForEach(Array(record.pois.enumerated()), id: \.offset) { _, place in
+                        // MP rw__row: icon by cat (shop / park / landmark), name, then the 点亮 category line.
                         HStack(spacing: CYSpacing.md) {
-                            Image(systemName: place.cat == "merchant" ? "storefront" : "mappin").font(.title3).foregroundStyle(CYColor.textPrimary)
-                                .frame(width: 52, height: 56).background(CYNight.ink2, in: RoamHexagon()).accessibilityHidden(true)
-                            RoamTitle(place.name)
+                            Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
+                                .font(.title3).foregroundStyle(.secondary)
+                                .frame(width: 32).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                RoamTitle(place.name)
+                                Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                            }
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     Button { showShare = true } label: {
                         Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.questifyPrimary)
+                    .buttonStyle(.borderedProminent).controlSize(.large)
                     .accessibilityIdentifier("roam.share.open")
                 } else if currentLoaded {
                     // Mini-program empty state: 找不到这次漫游 with one way back to the history list.
                     CYEmptyState(systemImage: "info.circle", "roam.experience.recordMissing",
                                  actionTitle: "roamSub.w208.session.missingBack", action: { dismiss() })
                         .accessibilityIdentifier("roam.experience.history.missing")
-                } else { ProgressView("roam.loading") }
+                } else {
+                    // MP scene-roam-session loading: 正在读取本次漫游 (not the map's loading line).
+                    CYSkeleton(variant: .detail, label: "roam.session.loading")
+                }
             }.padding()
         }.background(CYColor.bgPage.ignoresSafeArea())
             .modifier(RoamHistoryHeroDestination(id: timestamp, hero: hero))

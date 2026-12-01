@@ -22,7 +22,10 @@ struct ClubManagementView: View {
     @StateObject private var reviewOwner = ClubManagementReviewOwner()
     @State private var detailHostVisible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var state: ClubManagementState = .idle
     @State private var loading = false
     @State private var stale = false
@@ -60,14 +63,23 @@ struct ClubManagementView: View {
         List {
             // X1 (parity r2): inline bar title, no hero in the content.
             if identity == nil {
-                ContentUnavailableView("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark")
+                // mp-states r3: MP join-requests wxml:5 cy-access-gate (kind club) asks a guest to 登录 first, not a dead end.
+                ContentUnavailableView {
+                    Label("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("club.management.signIn")
+                    }
+                } }
+                .listRowBackground(Color.clear)
             } else if !access.isConfigured {
-                ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash")
+                ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash").listRowBackground(Color.clear)
             } else {
                 if loading && snapshot == nil {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("club.management.loading"))
+                    // mp-club r3 (MP join-requests wxml:11, P10): say 正在加载入会申请 in words.
+                    CYSkeleton(variant: .row, label: "club.joinRequests.loading").listRowBackground(Color.clear)
                 }
                 let loadIssue = ClubOpsJoinRequestCopy.loadIssue(failed: failed, denied: denied, stale: stale, hasSnapshot: contextMatches && snapshot != nil)
                 if let issue = loadIssue {
@@ -87,11 +99,8 @@ struct ClubManagementView: View {
                     // Mini-program club/join-requests: title, the 「N 条待审 · 可直接通过或拒绝」 line, then the cards.
                     Section {
                         if snapshot.requests.isEmpty {
-                            ContentUnavailableView(
-                                "club.management.empty",
-                                systemImage: "person.badge.clock",
-                                description: Text("club.management.emptyHint")
-                            )
+                            // MP join-requests wxml:20: the title only (暂无待审申请).
+                            ContentUnavailableView("club.management.empty", systemImage: "person.badge.clock")
                         }
                         ForEach(snapshot.requests) { request in
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -174,7 +183,7 @@ struct ClubManagementView: View {
         .cyPageTitle(joinRequestsOnly ? "club.management.requests" : "club.management.title")
         .refreshable { await refresh() }
         // CLB-join-requests-05 (fix-r3-club-b), MC-21: a handled card slides out when the readback replaces the list.
-        .animation(.easeOut(duration: 0.16), value: snapshot?.requests.map(\.id))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: snapshot?.requests.map(\.id))
         .navigationDestination(item: $selection) { selected in detail(selected) }
         .task(id: readContext) {
             guard screenContext != readContext || snapshot == nil && state == .idle else { return }
@@ -198,7 +207,7 @@ struct ClubManagementView: View {
         }()
         Form {
             // X1 (parity r2): inline bar title, no hero in the content.
-            if loading { ProgressView().accessibilityIdentifier("club.management.detail.loading").accessibilityLabel(Text("club.management.loading")) }
+            if loading && snapshot == nil { CYSkeleton(variant: .row, label: "club.management.loading").listRowBackground(Color.clear).accessibilityIdentifier("club.management.detail.loading") }
             status
             if contextMatches, access.identity == identity, let snapshot {
                 switch selected {
@@ -285,7 +294,7 @@ struct ClubManagementView: View {
         let attachment = reviewOwner.attachment, source = reviewContext
         let busy = loading || state == .checking || state == .awaitingConfirmation || state == .submitting
         return VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text("clubR8b.join.rowFailed").font(.body.weight(.semibold)).foregroundStyle(.red)
+            Text("clubR8b.join.rowFailed").font(.body.weight(.semibold)).foregroundStyle(CYColor.dangerText)
             if let message = failure.message { Text(verbatim: message).font(.footnote).foregroundStyle(.secondary) }
             if let row = failedRow {
                 Button("clubR8b.retry") { Task { await prepare(row.action, memberID: request.id, attachment: attachment, source: source) } }
@@ -313,9 +322,9 @@ struct ClubManagementView: View {
             Button {
                 Task { await prepare(.approve, memberID: request.id, attachment: attachment, source: source) }
             } label: { Text(verbatim: clubR1("request.approve", locale)) }
-            .buttonStyle(.bordered)
+            // CLB-r10-nat-join-requests-01 (MP join-requests wxml: 通过 is the primary action): small `.borderedProminent`.
+            .buttonStyle(.borderedProminent)
             .controlSize(.small)
-            .tint(.green)
             .accessibilityIdentifier("club.management.row.approve.\(request.id)")
         }
         .disabled(busy)
@@ -328,7 +337,7 @@ struct ClubManagementView: View {
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Group {
-                    if let time = request.requestTimeText { Text("club.management.requestedAt \(time)") }
+                    if let time = request.requestTimeText { Text("club.management.requestedAt \(LocaleDisplay.civil(time, locale: locale))") }
                     else { Text("club.management.timeUnknown") }
                 }
                 .font(.subheadline)
@@ -364,7 +373,7 @@ struct ClubManagementView: View {
                             .font(.headline).fixedSize(horizontal: false, vertical: true)
                     }
                     if let time = request.requestTimeText {
-                        Text("club.management.requestedAt \(time)")
+                        Text("club.management.requestedAt \(LocaleDisplay.civil(time, locale: locale))")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -424,7 +433,7 @@ struct ClubManagementView: View {
     @ViewBuilder private var status: some View {
         if stale { statusLine("club.management.stale", symbol: "clock.arrow.circlepath", identifier: "club.management.stale") }
         switch state {
-        case .checking, .submitting: ProgressView().accessibilityLabel(Text("club.management.loading"))
+        case .checking, .submitting: ProgressView { Text("club.management.loading") }
         case .notSent: statusLine("club.management.not_sent", symbol: "paperplane")
         case .acknowledged(let receipt):
             if let message = receipt.message { serverMessage(message) }
@@ -559,13 +568,7 @@ struct ClubManagementView: View {
                     LabeledContent("club.management.target") { Text(verbatim: Self.namedID(pending.memberName, pending.memberID)) }
                     if pending.action == .reject { ClubOpsJoinRejectReasonField(text: $reviewReasonDraft).disabled(state == .submitting || state.preventsNewAction) }
                     confirmControl(pending, item: item)
-                        .cyHaptic(.impactMedium, trigger: state) { old, new in
-                            if case .submitting = new {
-                                if case .submitting = old { return false }
-                                return true
-                            }
-                            return false
-                        }
+                        .cyHaptic(.impactMedium, trigger: state == .submitting, where: CYHapticTransition.turnedOn)
                 }
                 // CLB-join-requests-09 (fix-r3-club-b): a sheet title, not a 34 pt hero.
                 .navigationTitle(Text(LocalizedStringKey("club.management." + pending.action.rawValue)))
@@ -641,7 +644,7 @@ struct ClubManagementView: View {
         guard run == generation, access.identity == pending.identity, !Task.isCancelled, viewerRevision == revision, screenRevision == revision,
               reviewOwner.permitsDispatch(item, context: reviewContext, active: scenePhase == .active) else { return }
         state = coordinator.state(clubID: clubID)
-        if case .rejected = state { failedRow = (pending.action, pending.memberID) } else { failedRow = nil }
+        if case .rejected = state { failedRow = (pending.action, pending.memberID); CYHaptics.warning.play() } else { failedRow = nil }
         switch coordinator.readback(clubID: clubID) {
         case .received(let result): snapshot = result
         case .unavailable: readbackUnavailable = true

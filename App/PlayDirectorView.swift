@@ -6,6 +6,7 @@ import UIKit
     @Environment(\.locale) private var locale
     @Environment(\.popupCloseActions) private var popupCloseActions
     @State private var editor: PlayDirectorAction?
+    @State private var showingIncidents = false
     @State private var showingPlanFallbackSheet = false
     @State private var planFallbackReason = ""
     @State private var planFallbackStatus: PlayPlanFallbackStatus?
@@ -24,6 +25,11 @@ import UIKit
                     CYPillButton("playx.retryExact", style: .tertiary) { Task { await model.retryExact() } }.listRowBackground(Color.clear)
                 }
             }
+            if model.projection == nil, model.phase == "loading" {
+                CYSkeleton(variant: .detail, label: "playx.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.director.loading")
+            }
             if let projection = model.projection {
                 projectionSections(projection)
             }
@@ -35,6 +41,7 @@ import UIKit
                         .cyDomainSheet(detents: [.half, .full])
                 }
             }
+            .cySheet(isPresented: $showingIncidents) { incidentSheet }
             .cySheet(isPresented: $showingPlanFallbackSheet) {
                 if let projection = model.projection {
                     PlayCloseSheetHost(
@@ -104,6 +111,19 @@ import UIKit
         .cyDomainScreen(.game)
     }
 
+    /// MP topic-detail wxml:414-422: 现场事件 is one sheet for station pause / resume and submission reject.
+    @ViewBuilder private var incidentSheet: some View {
+        if let projection = model.projection {
+            NavigationStack {
+                PlayDirectorIncidentEditor(projection: projection) { command in
+                    showingIncidents = false
+                    Task { await model.submit(command) }
+                }
+            }
+            .cyDomainSheet(detents: [.half, .full])
+        }
+    }
+
     @ViewBuilder
     private func projectionSections(_ projection: PlayDirectorProjection) -> some View {
         Section("playx.director.readiness") {
@@ -111,7 +131,7 @@ import UIKit
             LabeledContent("playx.advanced.version") { Text(verbatim: String(projection.revision)) }
             let readiness = projection.club["readiness"]
             if let ready = readiness["readyStations"].integer, let required = readiness["requiredStations"].integer {
-                LabeledContent("playx.director.stationProgress") { Text(verbatim: "\(ready) / \(required)") }
+                LabeledContent("playx.director.stationProgress") { Text(verbatim: "\(ready) / \(required)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(ready) \(required)")) }
             } else { Text("playx.director.unknownCounts") }
             ForEach(Array((readiness["blockers"].array ?? []).enumerated()), id: \.offset) { _, blocker in if let text = blocker.text { Text(verbatim: text) } }
         }
@@ -124,15 +144,37 @@ import UIKit
         directorRecapSection(projection)
     }
 
+    /// a11y-dt r3 run 58: a missing name shows "—" but VoiceOver says "Unknown" / "未知", never "dash".
+    static func nameText(_ name: String?) -> Text {
+        guard let name, !name.isEmpty else { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: name)
+    }
+
+    /// MP D6 merges 角色接管 into the 角色分配 sheet, so TAKEOVER_ROLE has no own entry while ASSIGN_ROLES is offered.
+    static func listsAction(_ action: PlayDirectorAction, projection: PlayDirectorProjection, hidden: [PlayDirectorAction]) -> Bool {
+        let available = projection.availableActions
+        guard available.contains(action.rawValue), !hidden.contains(action) else { return false }
+        if action == .takeover, available.contains(PlayDirectorAction.assign.rawValue) { return false }
+        return true
+    }
+
     @ViewBuilder
     private func directorActionsSection(_ projection: PlayDirectorProjection) -> some View {
-        let actions: [PlayDirectorAction] = PlayDirectorAction.allCases.filter { projection.availableActions.contains($0.rawValue) }
+        let incidentActions: [PlayDirectorAction] = [.pause, .resume, .reject]
+        let actions: [PlayDirectorAction] = PlayDirectorAction.allCases.filter { Self.listsAction($0, projection: projection, hidden: incidentActions) }
+        let hasIncidents = !PlayDirectorIncidents.rows(projection).isEmpty && incidentActions.contains { projection.availableActions.contains($0.rawValue) }
         Section("playx.director.actions") {
             ForEach(actions) { action in
                 CYPillButton(LocalizedStringKey("playx.director.action." + action.rawValue), style: .secondary) { editor = action }
                     .listRowBackground(Color.clear)
                     .disabled(model.phase != "ready" || (action == .start && !projection.canStart))
                     .accessibilityIdentifier("playx.director.action.\(action.rawValue)")
+            }
+            if hasIncidents {
+                CYPillButton("playx.director.incident.title", style: .secondary) { showingIncidents = true }
+                    .listRowBackground(Color.clear)
+                    .disabled(model.phase != "ready")
+                    .accessibilityIdentifier("playx.director.action.incidents")
             }
             Button {
                 showingPlanFallbackSheet = true
@@ -154,27 +196,29 @@ import UIKit
         Section("playx.director.stations") {
             ForEach(Array(projection.stations.enumerated()), id: \.offset) { _, station in
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: station["nodeName"].text ?? station["stationName"].text ?? station["name"].text ?? "—").cyText(.cardTitle)
+                    Self.nameText(station["nodeName"].text ?? station["stationName"].text ?? station["name"].text).cyText(.cardTitle)
                     if let status = station["status"].text { Text(verbatim: status) }
                     if let reason = station["pauseReason"].text ?? station["blockedReason"].text ?? station["issue"].text { Text(verbatim: reason) }
                     if let eta = station["resumeEta"].text { LabeledContent("playx.player.resumeETA") { Text(verbatim: eta) } }
                     if let count = station["pendingVerificationCount"].integer { LabeledContent("playx.director.pendingCount") { Text(verbatim: String(count)) } }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.teams") {
             ForEach(Array(projection.teams.enumerated()), id: \.offset) { _, team in
                 VStack(alignment: .leading) {
-                    Text(verbatim: team["name"].text ?? team["teamName"].text ?? "—").cyText(.cardTitle)
-                    if let completed = team["completedNodes"].integer, let total = team["totalNodes"].integer { Text(verbatim: "\(completed) / \(total)") }
+                    Self.nameText(team["name"].text ?? team["teamName"].text).cyText(.cardTitle)
+                    if let completed = team["completedNodes"].integer, let total = team["totalNodes"].integer { Text(verbatim: "\(completed) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(completed) \(total)")) }
                     if let stuck = team["blockedReason"].text ?? team["issue"].text { Text(verbatim: stuck) }
                     if let event = team["recentEvent"]["action"].text { Text(verbatim: event).cyText(.meta) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.roles") {
             ForEach(Array(projection.roles.enumerated()), id: \.offset) { _, role in
-                LabeledContent { Text(verbatim: role["roleName"].text ?? role["roleLabel"].text ?? "—") } label: { Text(verbatim: role["memberName"].text ?? role["name"].text ?? "—") }
+                LabeledContent { Self.nameText(role["roleName"].text ?? role["roleLabel"].text) } label: { Self.nameText(role["memberName"].text ?? role["name"].text) }
             }
         }
     }
@@ -188,16 +232,18 @@ import UIKit
                     if let status = broadcast["receiptStatus"].text ?? broadcast["status"].text { Text(verbatim: status).cyText(.meta) }
                     if let count = broadcast["recipientCount"].integer { LabeledContent("playx.director.recipients") { Text(verbatim: String(count)) } }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.submissions") {
             Text("playx.director.noEvidence").cyText(.bodyCompact)
             ForEach(Array(projection.submissions.enumerated()), id: \.offset) { _, submission in
                 VStack(alignment: .leading) {
-                    Text(verbatim: submission["nodeName"].text ?? "—")
+                    Self.nameText(submission["nodeName"].text)
                     if let status = submission["status"].text { Text(verbatim: status) }
                     if let reason = submission["decisionReason"].text { Text(verbatim: reason) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -213,7 +259,14 @@ import UIKit
                     }
                 }
                 if recap["exportAvailable"].bool == true {
-                    Button("playx.director.copyRecap") { Task { if let export = await model.exportRecap() { LocalPasteboard.copy(export) } } }
+                    Button("playx.director.copyRecap") {
+                        Task {
+                            if let export = await model.exportRecap() {
+                                LocalPasteboard.copy(export)
+                                toastMessage = PlayCloseCopy.text("已复制复盘", "Recap copied", locale)
+                            }
+                        }
+                    }
                         .disabled(model.phase != "ready").accessibilityIdentifier("playx.director.copyRecap")
                 }
             } else { Text("playx.director.recapPending") }
@@ -230,6 +283,8 @@ import UIKit
     @State private var memberID = 0
     @State private var sourceMemberID = 0
     @State private var roleCode = ""
+    @State private var takeoverSource = ""
+    @State private var takeoverTarget = 0
     @State private var nodeID = 0
     @State private var chapterID = 0
     @State private var submissionID = 0
@@ -244,19 +299,148 @@ import UIKit
     @State private var invalid = false
     var body: some View {
         Form {
+            if action == .broadcast {
+                broadcastBody
+            } else if action == .unlock {
+                chapterBody
+            } else if action == .assign || action == .takeover {
+                roleBody
+            } else {
+                commandBody
+            }
+        }.cyGroupedSurface().cyPageTitle(verbatim: editorTitle)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playx.cancel") { dismiss() }.accessibilityIdentifier("playx.director.cancelEditor") } }
+            .cyModalOverlay(isPresented: confirm) {
+                CYModal(
+                    title: PlayCloseCopy.text("确认指令", "Confirm command", locale),
+                    message: directorLocalized(noticeKey),
+                    cancelTitle: PlayCloseCopy.cancel(locale),
+                    confirmTitle: PlayCloseCopy.confirm(locale),
+                    onCancel: { confirm = false },
+                    onConfirm: {
+                        confirm = false
+                        if let draft { submit(draft) }
+                    }
+                )
+            }
+    }
+    /// MP club-director-broadcast-sheet: 发给 → 范围 → rows → 内容 → 发送给 N 人 (one primary).
+    @ViewBuilder private var broadcastBody: some View {
+        PlayDirectorBroadcastSections(projection: projection, targetType: $targetType, teamID: $teamID, roleCode: $roleCode, content: $content)
+        Section {
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            Button { prepare() } label: {
+                broadcastSendTitle.frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(!broadcastReady)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("playx.director.review")
+        }
+    }
+    /// MP club-director-chapter-sheet: chapter rows → 现场原因（选填） → 放行 (one primary).
+    @ViewBuilder private var chapterBody: some View {
+        PlayDirectorChapterSections(projection: projection, chapterID: $chapterID, reason: $reason)
+        Section {
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            Button { prepare() } label: {
+                Text("playx.director.chapter.confirm").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(chapterID <= 0)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("playx.director.review")
+        }
+    }
+    /// MP club-director-role-sheet: 选择成员 → 分配角色 → 角色接管 → 确认分配 (or 确认接管 while a takeover is open).
+    @ViewBuilder private var roleBody: some View {
+        PlayDirectorRoleSections(projection: projection,
+                                 canTakeover: projection.availableActions.contains(PlayDirectorAction.takeover.rawValue),
+                                 teamID: $teamID, memberID: $memberID, roleCode: $roleCode,
+                                 takeoverSource: $takeoverSource, takeoverTarget: $takeoverTarget, reason: $reason)
+        Section {
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            Button { prepareRole() } label: {
+                roleConfirmTitle.frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(!roleReady)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("playx.director.review")
+        }
+    }
+    @ViewBuilder private var roleConfirmTitle: some View {
+        if takeoverSource.isEmpty { Text("playx.director.role.confirm") } else { Text("playx.director.role.confirmTakeover") }
+    }
+    private var roleTakeoverMember: PlayDirectorRoles.Member? {
+        PlayDirectorRoles.takeoverSources(projection).first { $0.id == takeoverSource }
+    }
+    private var roleReady: Bool {
+        if let source = roleTakeoverMember {
+            return PlayDirectorRoles.takeoverPayload(projection, source: source, targetMemberID: takeoverTarget, reason: reason) != nil
+        }
+        return PlayDirectorRoles.assignPayload(teamID: teamID, memberID: memberID, roleCode: roleCode) != nil
+    }
+    private func prepareRole() {
+        var roleAction = PlayDirectorAction.assign
+        var payload: [String: PlayWireValue]?
+        if let source = roleTakeoverMember {
+            roleAction = .takeover
+            payload = PlayDirectorRoles.takeoverPayload(projection, source: source, targetMemberID: takeoverTarget, reason: reason)
+        } else {
+            payload = PlayDirectorRoles.assignPayload(teamID: teamID, memberID: memberID, roleCode: roleCode)
+        }
+        guard let payload else { invalid = true; return }
+        do {
+            let command = try PlayDirectorCommand(activityID: projection.activityID, nodeID: nil,
+                expectedRevision: projection.revision, action: roleAction, payload: payload)
+            guard projection.allows(command) else { throw PlayExperienceError.invalidAction }
+            draft = command; confirm = true; invalid = false
+        } catch { invalid = true }
+    }
+    /// MP wxml:376: 角色分配 · 成员名 once a member is picked.
+    private var roleTitle: String {
+        let member = PlayDirectorRoles.members(projection, teamID: teamID).first { $0.memberID == memberID }
+        if let name = member?.name { return directorLocalized("playx.director.role.titleMember \(name)") }
+        return directorLocalized("playx.director.role.title")
+    }
+    private var editorTitle: String {
+        switch action {
+        case .assign, .takeover: return roleTitle
+        case .broadcast: return directorLocalized("club.topic.broadcast")
+        case .unlock: return PlayDirectorChapterRelease.title(projection, locale: locale)
+        default: return directorLocalized("playx.director.title")
+        }
+    }
+    private var broadcastRecipients: Int? {
+        let selected = targetType == "TEAM" ? String(teamID) : (targetType == "ROLE" ? roleCode : "")
+        return PlayDirectorBroadcastAudience.recipientCount(targetType, selectedID: selected, projection: projection)
+    }
+    /// director.js:409 confirm-disabled: no confirmed recipients or no text.
+    private var broadcastReady: Bool {
+        (broadcastRecipients ?? 0) > 0 && !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    @ViewBuilder private var broadcastSendTitle: some View {
+        if let count = broadcastRecipients, count > 0 {
+            Text("playx.director.broadcast.sendTo \(count)")
+        } else {
+            Text("playx.director.broadcast.send")
+        }
+    }
+    @ViewBuilder private var commandBody: some View {
             Section {
                 Text(LocalizedStringKey("playx.director.action." + action.rawValue)).cyText(.cardTitle)
                 Text("playx.director.commandNotice").cyText(.bodyCompact)
-                if action == .broadcast {
-                    Picker("playx.director.target", selection: $targetType) {
-                        Text("playx.director.target.all").tag("ALL"); Text("playx.director.target.team").tag("TEAM"); Text("playx.director.target.role").tag("ROLE")
-                    }
-                    TextField("playx.lead.text", text: $content, axis: .vertical)
-                }
-                if action == .assign || action == .takeover || (action == .broadcast && targetType == "TEAM") {
+                if action == .assign || action == .takeover {
                     idPicker("playx.director.team", rows: projection.teams, idKey: "teamId", labelKeys: ["name", "teamName"], selection: $teamID)
                 }
-                if action == .assign || (action == .broadcast && targetType == "ROLE") {
+                if action == .assign {
                     Picker("playx.director.role", selection: $roleCode) {
                         Text("playx.choose").tag("")
                         ForEach(Array(projection.roleOptions.enumerated()), id: \.offset) { _, role in
@@ -291,26 +475,12 @@ import UIKit
                 if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
                 CYPillButton("playx.review") { prepare() }.listRowBackground(Color.clear).accessibilityIdentifier("playx.director.review")
             }
-        }.cyGroupedSurface().cyPageTitle("playx.director.title")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playx.cancel") { dismiss() }.accessibilityIdentifier("playx.director.cancelEditor") } }
-            .cyModalOverlay(isPresented: confirm) {
-                CYModal(
-                    title: PlayCloseCopy.text("确认指令", "Confirm command", locale),
-                    message: directorLocalized(noticeKey),
-                    cancelTitle: PlayCloseCopy.cancel(locale),
-                    confirmTitle: PlayCloseCopy.confirm(locale),
-                    onCancel: { confirm = false },
-                    onConfirm: {
-                        confirm = false
-                        if let draft { submit(draft) }
-                    }
-                )
-            }
     }
     private var noticeKey: String.LocalizationValue {
         switch action {
         case .finish: return "playx.director.finishNotice"
         case .broadcast: return "playx.director.broadcastNotice"
+        case .unlock: return "playx.director.chapter.caption"
         default: return "playx.director.commandNotice"
         }
     }
@@ -332,10 +502,10 @@ import UIKit
         case .assign: payload = ["teamId": .int(teamID), "assignments": .array([.object(["memberId": .int(memberID), "roleCode": .string(roleCode)])])]
         case .takeover: payload = ["teamId": .int(teamID), "sourceMemberId": .int(sourceMemberID), "targetMemberId": .int(memberID), "reason": .string(reason)]
         case .broadcast:
-            payload = ["targetType": .string(targetType), "content": .string(content)]
+            payload = ["targetType": .string(targetType), "content": .string(content.trimmingCharacters(in: .whitespacesAndNewlines))]
             if targetType == "TEAM" { payload["targetId"] = .int(teamID) }
             if targetType == "ROLE" { payload["roleCode"] = .string(roleCode) }
-        case .unlock: payload = ["chapterId": .int(chapterID), "reason": .string(reason)]
+        case .unlock: payload = PlayDirectorChapterRelease.payload(chapterID: chapterID, reason: reason)
         case .visibility: payload = ["visible": .bool(visible)]
         case .pause:
             payload = ["reasonCode": .string("ONSITE"), "reason": .string(reason), "resumeEta": .string(resumeETA)]

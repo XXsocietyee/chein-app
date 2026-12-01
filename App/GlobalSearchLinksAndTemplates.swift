@@ -74,7 +74,8 @@ struct GlobalTemplateSearchLanes {
                     // R7-PC-A7-1: like the shelf, a 主题模板 result opens the topic-preview deck; 查看详情 pushes the detail.
                     let id = row.sourceID
                     return AnyView(DiscoveryTopicTemplateDeckHost(coordinator: session.publicTopicTemplateCoordinator(id: id), readonly: false,
-                                                                  makeDetail: { session.publicTopicTemplateCoordinator(id: id) }))
+                                                                  makeDetail: { session.publicTopicTemplateCoordinator(id: id) })
+                        .environment(\.topicEditorDestination, PublishTabRootView.topicEditorDestination(session: session)))
                 case .playTemplate:
                     return AnyView(DiscoveryTemplateDetailView(id: row.sourceID, reader: session, authoringFactory: { session.templateAuthoringEditor(adopting: $0) },
                                                        authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext)
@@ -98,12 +99,15 @@ extension EnvironmentValues {
     @EnvironmentObject private var session: AppSession
     var initialQuery: GlobalSearchQuery?
     var startsOnMap = false
+    /// Function audit P2-3 (MP `pages/searchmap` loads `getList` at once around the known position): the map opens on
+    /// this area instead of the 选择区域 prompt. Nil keeps the prompt.
+    var initialArea: RoamSearchArea? = nil
     var onSignIn: (() -> Void)? = nil
     var body: some View {
         Group {
             if startsOnMap {
                 SearchMapExplorerView(reader: session.searchMapReader, mode: .city, initialFilter: initialQuery ?? .init(),
-                                      onSignIn: onSignIn, destination: destination)
+                                      initialArea: initialArea, onSignIn: onSignIn, destination: destination)
             } else {
                 GlobalSearchView(reader: session.searchMapReader, historyNamespace: session.searchMapHistoryNamespace,
                                  publicMerchant: session.publicMerchantHomeContext, onSignIn: onSignIn,
@@ -271,7 +275,7 @@ enum PlayerContentMPAppWire {
         do {
             let topics = try await lane { try await self.topicRows(query, token: credential) }
             let activities = try await lane { try await self.activityRows(query, token: credential) }
-            let clubs = try await lane { try await self.clubRows(query, token: credential) }
+            let clubs = try await clubLane { try await self.clubRows(query, token: credential) }
             let merchants = try await lane { try await self.merchantRows(query, token: credential) }
             try Task.checkCancellation()
             guard scope == captured else { throw CancellationError() }
@@ -296,7 +300,8 @@ enum PlayerContentMPAppWire {
             var seen = Set<String>()
             let results = GlobalSearchResults(rows: rows.filter { seen.insert($0.id).inserted },
                 failedKinds: failures.compactMap { $0.1 != nil && $0.1 != .unauthorized ? $0.0 : nil },
-                gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil })
+                gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil },
+                deniedKinds: clubs.denied ? [.club] : [])
             if credential != nil, !results.gatedKinds.isEmpty { throw APIError.unauthorized }
             return results
         } catch {
@@ -324,7 +329,7 @@ enum PlayerContentMPAppWire {
     }
 
     private func clubRows(_ query: GlobalSearchQuery, token: String?) async throws -> [ClubRecord] {
-        guard token != nil else { throw APIError.unauthorized }
+        // MP discover-search sends club/list for guests too; the backend route is @Anonymous (guest projection).
         guard let base = baseURL() else { throw APIError.notConfigured }
         let drafted = try PlayerContentMPContract.searchClubList(baseURL: base, name: query.keyword, categoryID: query.categoryID)
         let data = try await post(drafted, token: token)
@@ -372,6 +377,17 @@ enum PlayerContentMPAppWire {
         }
     }
 
+    /// MP `search2/result/index.js:190-192`: a 403 on club/list empties only the 俱乐部 lane and the page says
+    /// 当前身份不能搜索俱乐部; topics, activities and shops still show. Other lanes keep rethrowing 403.
+    private func clubLane<T>(_ operation: () async throws -> [T]) async throws -> (rows: [T], failure: SearchMapFailure?, denied: Bool) {
+        do {
+            let result = try await lane(operation)
+            return (result.rows, result.failure, false)
+        } catch let error as APIError where error == .httpStatus(403) || error == .businessCode(403) {
+            return ([], nil, true)
+        }
+    }
+
     private struct DataBox<T: Decodable>: Decodable { let data: T }
     private struct PagedRows<T: Decodable>: Decodable {
         let rows: [T]
@@ -411,6 +427,8 @@ enum PlayerContentMPAppWire {
     var isOfflineExample: Bool { inner.isOfflineExample }
     var scope: UUID { inner.scope }
     func detail(id: Int) async throws -> OfficialEvent { try await inner.detail(id: id) }
+    /// ROAM-r11-2: forwards the guest-readable roam list (MP scene-roam-task-list/index.js:62-66).
+    func activeForRoam() async throws -> [OfficialEvent] { try await inner.activeForRoam() }
     func partyInbox() async throws -> [OfficialPartyInvite] { try await inner.partyInbox() }
     func myPublished() async throws -> OfficialPublished { try await inner.myPublished() }
     func broadcastStats(id: Int) async throws -> OfficialBroadcastStats { try await inner.broadcastStats(id: id) }
@@ -521,7 +539,7 @@ enum PlayerContentMPAppWire {
     }
 }
 
-/// Topic self-play create consults `registrationCreate` and does not send it.
+/// Topic self-play create (R8-PC-B1-1). Free orders always send; paid orders follow the payment switch.
 /// Quote and activity signup stay on their existing services.
 @MainActor final class PlayerContentSelfPlayClient: TopicSelfPlayServing {
     private let inner: TopicSelfPlayHTTPClient
@@ -545,15 +563,15 @@ enum PlayerContentMPAppWire {
     func readOrder(registrationID: Int) async throws -> OrderLifecycleDetail {
         try await inner.readOrder(registrationID: registrationID)
     }
+    /// R8-PC-B1-1: MP pages/topic/index/index.js:1469 posts `/api/registration/create`.
+    /// A paid total follows `ReleaseMoneyWriteSwitch.paymentEnabled` (owner 11-26: money is on in Release).
+    /// A free (¥0) self-play order is not money and is always sent.
     func create(_ intent: TopicSelfPlayIntent) async throws -> RegistrationCreateResult {
-        do {
-            _ = try PlayerContentMPContract.registrationCreate(
-                baseURL: baseURL, ownerType: 1, ownerID: intent.topic.rawValue, realName: intent.realName,
-                phone: intent.phone, isUsePoint: 0, requestID: intent.requestID, quoteSign: nil,
-                sourceClubID: intent.sourceClubId, sourceChannelCode: intent.sourceChannelCode)
-        } catch {
+        if PlayerContentMPContract.moneyEnabled { return try await inner.create(intent) }
+        let fresh = try await inner.freshTopic(intent.topic)
+        guard PlayerContentMPContract.selfPlayCreateOpen(price: fresh.selfPlayPrice) else {
             throw TopicSelfPlayFailure.unavailable
         }
-        throw TopicSelfPlayFailure.unavailable
+        return try await inner.create(intent)
     }
 }

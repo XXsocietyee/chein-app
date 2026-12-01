@@ -1958,7 +1958,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This source node does not declare this trigger and outcome pair."
+            "value": "This source node doesn't declare this trigger and outcome pair."
           }
         },
         "zh-Hans": {
@@ -2246,7 +2246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The referenced branch does not exist."
+            "value": "The referenced branch doesn't exist."
           }
         },
         "zh-Hans": {
@@ -2502,7 +2502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A terminal node cannot have outgoing branches."
+            "value": "A terminal node can't have outgoing branches."
           }
         },
         "zh-Hans": {

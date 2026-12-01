@@ -23,6 +23,8 @@ struct CitySheetHost: View {
 
     @State private var detent: PresentationDetent = .height(CityTokens.propertyDetent)
     @State private var fittedHeight: CGFloat = 280
+    /// a11y-dt: the "place is gone" line grows with Dynamic Type, so its one detent grows too (no clipping at AX sizes).
+    @ScaledMetric(relativeTo: .body) private var goneDetent: CGFloat = 200
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -62,7 +64,7 @@ struct CitySheetHost: View {
                 }
             } else {
                 CityEmptyLine(symbol: "mappin.slash", text: ChannelCopy.text("这个地点已经不在地图上了。", "This place is no longer on the map.", locale: .current))
-                    .padding().presentationDetents([.height(200)])
+                    .padding().presentationDetents([.height(goneDetent)])
             }
         }
         .presentationDragIndicator(.visible)
@@ -86,7 +88,8 @@ struct CitySheetTitle: View {
                 Text(verbatim: title).cyText(.sheetTitle).foregroundStyle(palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if !tags.isEmpty || district != nil {
-                    HStack(spacing: CYSpacing.xs) {
+                    // a11y-dt: status tags + district chip wrap at accessibility sizes instead of clipping.
+                    TemplateChipFlow(spacing: CYSpacing.xs) {
                         ForEach(tags, id: \.self) { CityStatusTag(text: $0) }
                         if let district { CityDistrictChip(index: districtIndex, text: district) }
                     }
@@ -144,7 +147,13 @@ struct CityFactTable: View {
         } else {
             HStack(spacing: 4) {
                 if row.coin { CityCoin() }
-                Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                if row.value == "—" {
+                    // A missing value is drawn as a dash; VoiceOver says "Unknown" / "未知", not "dash".
+                    Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                        .accessibilityLabel(Text("growth.unknownValue"))
+                } else {
+                    Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                }
             }
         }
     }
@@ -188,6 +197,7 @@ struct CityPropertySheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var copy: CityCopy { CityCopy(locale: locale) }
     private var display: CityPlace {
@@ -210,7 +220,7 @@ struct CityPropertySheet: View {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 HStack { Spacer(); closeButton }.padding(.bottom, -CYSpacing.md)
                 CityDeedCard(place: display, size: expanded ? .full : .sheet)
-                    .animation(CityTokens.sheetSpring, value: expanded)
+                    .animation(reduceMotion ? CYMotion.reduced : CityTokens.sheetSpring, value: expanded)
                 banner
                 table
                 if let issue = store.issueCode {
@@ -315,7 +325,8 @@ struct CityPropertySheet: View {
                     .accessibilityIdentifier("city.property.claim")
                 if let holdings = store.holdings {
                     Text(verbatim: copy("持有 \(holdings.count) / \(holdings.limit)", "Holding \(holdings.count) / \(holdings.limit)"))
-                        .cyText(.caption).foregroundStyle(palette.textTertiary).frame(maxWidth: .infinity)
+                        .cyText(.caption).monospacedDigit().foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity)
+                        .accessibilityLabel(Text(verbatim: copy("持有 \(holdings.count)，共 \(holdings.limit)", "Holding \(holdings.count) of \(holdings.limit)")))
                 }
             case .other:
                 if let until = display.protectedUntil, until > Date() {

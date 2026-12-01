@@ -17,6 +17,7 @@ import UIKit
     private var pinchStart = RoamStampFramingState.defaultRatio
     private var ready = false
     private var shotFailed = false
+    private let pinchRelay = PinchRelay()
     private let finished: (Result<RetainedSelectedImage?, Error>) -> Void
     private var locale: Locale
 
@@ -28,24 +29,35 @@ import UIKit
     override var shouldAutorotate: Bool { false }
     override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .portrait }
     override func viewDidLoad() {
-        super.viewDidLoad(); view.backgroundColor = .systemBackground
+        // G8-C: MP stamp-camera wxss:6 dims the whole page (sc-dim) around the viewfinder card.
+        super.viewDidLoad(); view.backgroundColor = .black
         preview.backgroundColor = .black; preview.layer.cornerRadius = 20; preview.clipsToBounds = true
         preview.accessibilityIdentifier = "roam.stampFraming.preview"
-        preview.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
+        // The recognizer retains its target. A relay keeps that off this controller, which already owns preview.
+        pinchRelay.owner = self
+        preview.addGestureRecognizer(UIPinchGestureRecognizer(target: pinchRelay, action: #selector(PinchRelay.pinched(_:))))
         scale.minimumValue = Float(RoamStampFramingState.minimumRatio)
         scale.maximumValue = Float(RoamStampFramingState.maximumRatio)
         scale.accessibilityLabel = appLocalized("roam.stampFraming.range", locale: locale)
         scale.accessibilityIdentifier = "roam.stampFraming.range"
         scale.addTarget(self, action: #selector(sliderChanged), for: .valueChanged)
+        // G8-C: MP wxml:22-24 — the crop percentage sits over the viewfinder, no helper caption (status lines only).
         percent.textAlignment = .center; percent.font = .preferredFont(forTextStyle: .headline)
-        percent.adjustsFontForContentSizeCategory = true
-        hint.text = appLocalized("roam.stampFraming.hint", locale: locale); hint.numberOfLines = 0
+        percent.adjustsFontForContentSizeCategory = true; percent.textColor = .white
+        percent.shadowColor = UIColor.black.withAlphaComponent(0.6); percent.shadowOffset = CGSize(width: 0, height: 1)
+        hint.text = ""; hint.numberOfLines = 0; hint.textColor = .white
         hint.textAlignment = .center; hint.font = .preferredFont(forTextStyle: .caption1)
         hint.adjustsFontForContentSizeCategory = true
-        shutter.setTitle(appLocalized("media.stamp.capture", locale: locale), for: .normal)
-        shutter.configuration = .filled(); shutter.accessibilityIdentifier = "roam.stampFraming.shutter"
+        // G8-C: MP wxml:33-34 / wxss:13-15 — a round white shutter (62 pt + 4 pt translucent ring), spoken 拍照.
+        shutter.backgroundColor = .white
+        shutter.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor; shutter.layer.borderWidth = 4
+        shutter.accessibilityLabel = appLocalized("media.stamp.capture", locale: locale)
+        shutter.accessibilityIdentifier = "roam.stampFraming.shutter"
         shutter.addTarget(self, action: #selector(capture), for: .touchUpInside)
-        close.setTitle(appLocalized("action.cancel", locale: locale), for: .normal)
+        // G8-C: MP wxml:17-20 — a round ✕ (close-sm on a dark disc) at the top left, spoken 关闭取景框.
+        close.setImage(UIImage(systemName: "xmark"), for: .normal); close.tintColor = .white
+        close.backgroundColor = UIColor.black.withAlphaComponent(0.5); close.layer.cornerRadius = 22
+        close.accessibilityLabel = G8JC.string("g8c.stampCamera.close", locale: locale)
         close.accessibilityIdentifier = "roam.stampFraming.cancel"
         close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
         [preview, scale, percent, hint, shutter, close].forEach(view.addSubview)
@@ -66,19 +78,24 @@ import UIKit
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let safe = view.bounds.inset(by: view.safeAreaInsets)
-        close.frame = CGRect(x: safe.minX + 16, y: safe.minY, width: 100, height: 44)
+        close.frame = CGRect(x: safe.minX + 16, y: safe.minY, width: 44, height: 44)
         let percentHeight = max(28, ceil(percent.font.lineHeight))
-        let hintHeight = max(44, ceil(hint.sizeThatFits(CGSize(width: max(1, safe.width - 32), height: .greatestFiniteMagnitude)).height))
-        let reservedHeight = 48 + 8 + percentHeight + 4 + 44 + hintHeight + 8 + 48 + 8
+        let hintText = hint.text ?? ""
+        let hintHeight = hintText.isEmpty ? 0 : max(44, ceil(hint.sizeThatFits(CGSize(width: max(1, safe.width - 32), height: .greatestFiniteMagnitude)).height))
+        let shutterSide: CGFloat = 70
+        let reservedHeight = 48 + 8 + 44 + hintHeight + 8
         let width = max(0, min(safe.width - 32, (safe.height - reservedHeight) * 0.8))
         preview.frame = CGRect(x: safe.midX - width / 2, y: safe.minY + 48, width: width, height: width / 0.8)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.frame = preview.bounds
         CATransaction.commit()
-        percent.frame = CGRect(x: safe.minX + 16, y: preview.frame.maxY + 8, width: safe.width - 32, height: percentHeight)
-        scale.frame = CGRect(x: safe.minX + 24, y: percent.frame.maxY + 4, width: safe.width - 48, height: 44)
+        // The percentage over the card's centre; the shutter centred inside the card's bottom edge (MP layout.js).
+        percent.frame = CGRect(x: preview.frame.minX, y: preview.frame.midY - percentHeight / 2, width: preview.frame.width, height: percentHeight)
+        shutter.frame = CGRect(x: preview.frame.midX - shutterSide / 2, y: preview.frame.maxY - shutterSide - 16, width: shutterSide, height: shutterSide)
+        shutter.layer.cornerRadius = shutterSide / 2
+        // The slider stays as the VoiceOver / one-hand alternative to the pinch.
+        scale.frame = CGRect(x: safe.minX + 24, y: preview.frame.maxY + 8, width: safe.width - 48, height: 44)
         hint.frame = CGRect(x: safe.minX + 16, y: scale.frame.maxY, width: safe.width - 32, height: hintHeight)
-        shutter.frame = CGRect(x: safe.minX + 24, y: hint.frame.maxY + 8, width: safe.width - 48, height: 48)
         refreshControls()
     }
     override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); invalidate() }
@@ -87,8 +104,8 @@ import UIKit
         guard locale != value else { return }; locale = value
         guard isViewLoaded else { return }
         scale.accessibilityLabel = appLocalized("roam.stampFraming.range", locale: locale)
-        shutter.setTitle(appLocalized("media.stamp.capture", locale: locale), for: .normal)
-        close.setTitle(appLocalized("action.cancel", locale: locale), for: .normal)
+        shutter.accessibilityLabel = appLocalized("media.stamp.capture", locale: locale)
+        close.accessibilityLabel = G8JC.string("g8c.stampCamera.close", locale: locale)
         refreshControls()
     }
     private func refreshControls() {
@@ -96,13 +113,16 @@ import UIKit
         let value = framing.ratio.formatted(.percent.precision(.fractionLength(0)))
         percent.text = value; scale.accessibilityValue = value
         let idle = ready && framing.isActive && framing.pending == nil && view.bounds.height >= view.bounds.width && preview.bounds.width >= 16
-        scale.isEnabled = idle; shutter.isEnabled = idle
+        scale.isEnabled = idle; shutter.isEnabled = idle; shutter.alpha = idle ? 1 : 0.5
         close.isEnabled = framing.isActive
-        let message = appLocalized(view.bounds.width > view.bounds.height ? "roam.stampFraming.portrait" : (framing.pending != nil ? "roam.stampFraming.capturing" : (shotFailed ? "roam.stampFraming.retry" : "roam.stampFraming.hint")), locale: locale)
+        // G8-C: no idle helper caption (MP has none); only the portrait / capturing / retry status lines.
+        let key: String? = view.bounds.width > view.bounds.height ? "roam.stampFraming.portrait"
+            : (framing.pending != nil ? "roam.stampFraming.capturing" : (shotFailed ? "roam.stampFraming.retry" : nil))
+        let message = key.map { appLocalized(String.LocalizationValue($0), locale: locale) } ?? ""
         if hint.text != message { hint.text = message; view.setNeedsLayout() }
     }
     @objc private func sliderChanged() { framing.adjust(to: Double(scale.value)); refreshControls() }
-    @objc private func pinched(_ gesture: UIPinchGestureRecognizer) {
+    private func pinched(_ gesture: UIPinchGestureRecognizer) {
         guard ready, framing.isActive, framing.pending == nil else { return }
         if gesture.state == .began { pinchStart = framing.ratio }
         if gesture.state == .began || gesture.state == .changed {
@@ -139,6 +159,12 @@ import UIKit
     private func fail() {
         guard framing.isActive else { return }
         invalidate(); finished(.failure(RetainedImageFailure.invalid))
+    }
+
+    /// Gesture recognizers retain their target. This target does not retain the controller.
+    @MainActor private final class PinchRelay: NSObject {
+        weak var owner: RoamStampFramingCameraController?
+        @objc func pinched(_ gesture: UIPinchGestureRecognizer) { owner?.pinched(gesture) }
     }
 }
 

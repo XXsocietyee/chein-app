@@ -8,6 +8,17 @@ import UIKit
     let complianceCoordinator: AccountComplianceCoordinator?
     private(set) var showsNPCChatDataEntry: Bool
     func hidingNPCChatDataEntry() -> Self { var copy = self; copy.showsNPCChatDataEntry = false; return copy }
+    private(set) var showsMarketingEntry = true
+    /// r11 B-SZ-10: SettingsView places 营销消息与优惠券 itself (MP shezhi.wxml:21-22).
+    func hidingMarketingEntry() -> Self { var copy = self; copy.showsMarketingEntry = false; return copy }
+    private(set) var followsMPShezhiOrder = false
+    /// mp-settings r3: MP pages/shezhi/shezhi.wxml:31-35 shows 用户服务协议 → 账号注销 → 关于 only. 隐私保护指引 lives in
+    /// 隐私与定位 and 关于; 漫游定位 lives inside 隐私与定位 (privacy-sheet); 注销须知 lives inside 账号注销.
+    func followingMPShezhiOrder() -> Self { var copy = self; copy.followsMPShezhiOrder = true; return copy }
+    private var legalTypes: [SettingsLegalType] { followsMPShezhiOrder ? [.userAgreement] : SettingsLegalType.allCases }
+    /// Agreement and privacy follow the storefront. Compliance (including account deletion) keeps `market`,
+    /// the deployment, so the deletion notice stays the versioned source document.
+    private var legalDocumentMarket: RegionalMarket? { UserMarketMemory.legalDocumentMarket(deployment: market) }
     let soundStore: any SettingsSoundStoring
     let legalReader: any SettingsLegalReading
     let appInformation: SettingsAppInformation
@@ -24,17 +35,10 @@ import UIKit
         self.appInformation = appInformation; self.copyText = copyText
     }
     var body: some View {
-        Section {
-            NavigationLink {
-                SettingsSoundPreferencesView(store: soundStore)
-            } label: { Label("settingsNative.sound.title", systemImage: "speaker.wave.2.fill") }
-            .accessibilityIdentifier("settingsNative.openSound")
-        }
-        .environment(\.settingsTileTint, SettingsTint.pink)
         Section("settingsNative.legal.title") {
-            ForEach(SettingsLegalType.allCases) { type in
+            ForEach(legalTypes) { type in
                 NavigationLink {
-                    SettingsLegalDocumentView(type: type, market: market, reader: legalReader)
+                    SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                 } label: {
                     // MP shezhi 用户服务协议 = icon_lc_scroll-text; the other legal rows use about's icon_agreement.
                     Label { Text(LocalizedStringKey(type.titleKey)) } icon: {
@@ -44,19 +48,9 @@ import UIKit
                 .accessibilityIdentifier("settingsNative.openLegal.\(type.rawValue)")
             }
         }
-        // UIV-06: 关于 sits with legal; privacy/compliance (incl. account deregistration) follows, then sign-out last.
-        Section {
-            NavigationLink {
-                SettingsAboutView(market: market, appInformation: appInformation, legalReader: legalReader, copyText: copyText)
-            } label: {
-                // MP shezhi.wxml:35: the row reads 关于 only (no description line).
-                Label { Text("settingsNative.about.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcInfo) }
-            }
-            .accessibilityIdentifier("settingsNative.openAbout")
-        }
-        .environment(\.settingsTileTint, SettingsTint.blue)
         if let complianceCoordinator {
-            AccountComplianceSettingsSection(makeCoordinator: { complianceCoordinator }, market: market, legalReader: legalReader, showsNPCChatDataEntry: showsNPCChatDataEntry)
+            AccountComplianceSettingsSection(makeCoordinator: { complianceCoordinator }, market: market, legalReader: legalReader, showsNPCChatDataEntry: showsNPCChatDataEntry,
+                showsMarketingEntry: showsMarketingEntry, showsRoamEntry: !followsMPShezhiOrder)
         } else {
         Section("settingsNative.privacy.title") {
             ForEach(SettingsUnavailableFeature.allCases) { feature in
@@ -67,6 +61,24 @@ import UIKit
             }
         }
         }
+        // r11 B-SZ-10: MP shezhi.wxml:31-35 用户服务协议 → 账号注销 → 关于; app-only rows (sound) come after 关于.
+        Section {
+            NavigationLink {
+                SettingsAboutView(market: market, appInformation: appInformation, legalReader: legalReader, copyText: copyText)
+            } label: {
+                // MP shezhi.wxml:35: the row reads 关于 only (no description line).
+                Label { Text("settingsNative.about.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcInfo) }
+            }
+            .accessibilityIdentifier("settingsNative.openAbout")
+        }
+        .environment(\.settingsTileTint, SettingsTint.blue)
+        Section {
+            NavigationLink {
+                SettingsSoundPreferencesView(store: soundStore)
+            } label: { Label("settingsNative.sound.title", systemImage: "speaker.wave.2.fill") }
+            .accessibilityIdentifier("settingsNative.openSound")
+        }
+        .environment(\.settingsTileTint, SettingsTint.pink)
     }
 }
 
@@ -96,15 +108,30 @@ import UIKit
                     }
                 }
             } else if model.state.isBusy {
-                ProgressView("settingsNative.loading").accessibilityIdentifier("settingsNative.sound.loading")
+                Section {
+                    CYSkeleton(variant: .row, label: "settingsNative.loading")
+                        .accessibilityIdentifier("settingsNative.sound.loading")
+                }
             }
             if let key = model.state.messageKey {
-                Section {
-                    Text(LocalizedStringKey(key)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("settingsNative.sound.error")
-                    if model.state.preferences == nil {
+                if model.state.preferences == nil {
+                    // mp-states r3 (MP cy-error · 重试): nothing loaded, so the failure is the page state.
+                    ContentUnavailableView {
+                        Label {
+                            Text(LocalizedStringKey(key)).accessibilityIdentifier("settingsNative.sound.error")
+                        } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
                         Button("settingsNative.retry") { Task { await model.load() } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .disabled(model.state.isBusy)
                             .accessibilityIdentifier("settingsNative.sound.retry")
+                    }
+                    .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        Text(LocalizedStringKey(key)).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("settingsNative.sound.error")
                     }
                 }
             }
@@ -148,7 +175,7 @@ import UIKit
             Section {
                 let type: SettingsLegalType = feature == .accountDeletion ? .cancellationNotice : .privacyPolicy
                 NavigationLink {
-                    SettingsLegalDocumentView(type: type, market: market, reader: legalReader)
+                    SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                 } label: { Text(LocalizedStringKey(type.titleKey)) }
                 .accessibilityIdentifier("settingsNative.blocked.openDocument")
             }
@@ -182,15 +209,17 @@ import UIKit
 
 /// iOS Settings style row icon: a 30pt continuous rounded-square tile, filled with the group tint
 /// (`settingsTileTint`, a system colour) and a white glyph, exactly as the Settings app draws its rows.
+/// mp-mine r3: the tile scales with the `.body` glyph so the glyph never spills out of it at AX sizes.
 struct SettingsTileLabelStyle: LabelStyle {
     @Environment(\.settingsTileTint) private var tint
+    @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = 30
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .center, spacing: 12) {
             configuration.icon
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(width: tileSide, height: tileSide)
+                .background(tint, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .accessibilityHidden(true)
             configuration.title
                 .fixedSize(horizontal: false, vertical: true)

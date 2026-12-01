@@ -7,33 +7,86 @@ import SwiftUI
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: NativeStepCoordinator?
+    /// MP `onSkip` 1.5 s debounce: one ask per tap burst, no confirmation dialog.
+    @State private var skipping = false
+    /// MP `buildSteps`: today's server steps (never typed in), the merchant goal (locked), and the derived figures.
+    private var todaySteps: Int { max(0, segment["todaySteps"].integer ?? 0) }
+    private var goal: Int { max(0, segment["goal"].integer ?? 0) }
+    private var left: Int { max(0, goal - todaySteps) }
+    private var reached: Bool { goal > 0 && todaySteps > 0 && left == 0 }
+    private var percent: Int { goal > 0 ? min(100, Int((Double(todaySteps) / Double(goal) * 100).rounded())) : 0 }
+    /// MP `co2Of`: 0.00008 kg per step, two decimals; the stat only shows above zero.
+    private var co2: Double { Double(todaySteps) * 0.00008 }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            Label("nativePlatform.steps.title", systemImage: "figure.walk")
-                .font(.headline)
+            // MP `playkit-walk` (node play `steps` → `walk`, playkit-view.js:74): heading 还差多少 / 走到了 →
+            // 还差 + remaining steps (步 / 到了) → bar + steps / goal · % → 目标 · 已走 · 少排 → read error / 已跳过 → CTA.
+            // G8: MP `wk__h` is the bare heading (no icon), display weight.
+            Text(LocalizedStringKey(reached ? "playkit.walk.heading.done" : "playkit.walk.heading.left"))
+                .font(.title2.weight(.black))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("nativePlatform.steps.host")
-            if let goal = segment["goal"].integer {
-                LabeledContent("playkit.walk.goal") {
-                    Text("playkit.steps.goalSteps \(goal)").monospacedDigit()
+            // MP draws the LCD and stats even with a goal of 0.
+            Group {
+                // MP `wk__lcd`: amber dot-matrix panel — 还差 → amber figure → 步 / 到了 → amber bar → steps / goal · %.
+                VStack(spacing: CYSpacing.sm) {
+                    Text("playkit.walk.left").font(.caption).foregroundStyle(CYWalkPalette.label)
+                    Text(left, format: .number).cyText(.dataXL).monospacedDigit()
+                        .foregroundStyle(CYWalkPalette.amber)
+                        .contentTransition(.numericText())
+                    Text(LocalizedStringKey(reached ? "playkit.walk.arrived" : "playkit.walk.unit")).font(.caption).foregroundStyle(CYWalkPalette.hint)
+                    GeometryReader { geometry in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(CYWalkPalette.amber.opacity(0.16))
+                            Capsule().fill(CYWalkPalette.amber).frame(width: geometry.size.width * Double(percent) / 100)
+                        }
+                    }
+                    .frame(height: 5)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: percent)
+                    Text("playkit.walk.progress \(todaySteps.formatted()) \(goal.formatted()) \(percent)")
+                        .font(.caption).monospacedDigit().foregroundStyle(CYWalkPalette.hint)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.init(top: 16, leading: 14, bottom: 14, trailing: 14))
+                .background(LinearGradient(colors: CYWalkPalette.panel, startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(CYWalkPalette.amber.opacity(0.3), lineWidth: 1))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("playkit.steps.today")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CYSpacing.sm) { walkStats }
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) { walkStats }
                 }
             }
-            ForEach(["co2Label", "remainLabel"], id: \.self) { key in
-                if let line = segment[key].text, !line.isEmpty {
-                    Text(verbatim: line).font(.footnote).foregroundStyle(.secondary)
-                }
+            // MP `readError` (报过失败、还没同步到步数) unless skipped, then the skipped station line.
+            if segment["skipped"].bool == true {
+                Text("playkit.sensor.skipped").font(.footnote).foregroundStyle(.secondary)
+            } else if reached || segment["reached"].bool == true {
+                // MP 落章 `stage.win('走到了 N 步')` is the shell's verdict line now (`NativeGameVerdictLine`); the heading says 走到了.
+                EmptyView()
+            } else if ((segment["failedReads"].integer ?? 0) > 0 && todaySteps <= 0)
+                        || stage?.issue == .denied || stage?.issue == .restricted {
+                // MP sets 需要授权…才能计步 on the client right after a denial too, not only from the server count.
+                Label("playkit.steps.readError", systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(CYColor.warningText)
             }
             if let enrollment = runtime?.enrollment {
                 NavigationLink("nativeEnrollment.manage") { NativeEnrollmentView(model: enrollment, privacyURL: runtime?.acceptance.privacyNoticeURL) }
                     .accessibilityIdentifier("nativeEnrollment.open")
             }
-            if let stage, let runtime { NativeStepsControls(stage: stage, advanced: advanced, privacyURL: runtime.acceptance.privacyNoticeURL) }
-            else {
+            if segment["skipped"].bool == true || reached || segment["reached"].bool == true {
+                EmptyView()
+            } else if let stage, let runtime {
+                NativeStepsControls(stage: stage, advanced: advanced, privacyURL: runtime.acceptance.privacyNoticeURL)
+                if showsSkip(stage) { skipButton }
+            } else {
                 Label("nativePlatform.disabled", systemImage: "lock.shield")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativePlatform.steps.disabled")
+                // MP `wk__skip` shows whenever the server allows it; without the step runtime the player is not stuck.
+                if PlayKitSensorStation.offersSkip(segment) && advanced.canInteract { skipButton }
             }
         }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
@@ -41,8 +94,60 @@ import SwiftUI
     }
 }
 
+extension NativeStepsHostView {
+    /// MP `playkit-walk` `onSkip`: the server decides (`canSkip`); the client only asks, with `{game: steps}`.
+    func showsSkip(_ stage: NativeStepCoordinator) -> Bool {
+        PlayKitSensorStation.offersSkip(segment) && advanced.canInteract
+            && !["reading", "signing", "submitting", "review"].contains(stage.phase)
+    }
+    /// MP `wk__skip`: 跳过这一站 only when the server says `canSkip`, never while syncing; it asks at once.
+    var skipButton: some View {
+        Button("playkit.sensor.skip") {
+            guard !skipping else { return }
+            skipping = true
+            Task {
+                await skipStation()
+                try? await Task.sleep(for: .milliseconds(1500))
+                skipping = false
+            }
+        }
+        .buttonStyle(.bordered)
+        .disabled(skipping)
+        .accessibilityIdentifier("playkit.sensor.skip")
+    }
+    func skipStation() async {
+        guard let review = try? advanced.review(kind: PlayKitScreenKind.steps.rawValue, action: PlayKitSensorStation.skipAction) else { return }
+        await advanced.submit(review)
+    }
+    /// MP `wk__stats`: 目标 · 已走 · 少排 N kg (the last only above zero).
+    @ViewBuilder var walkStats: some View {
+        stat("playkit.walk.stat.goal", value: Text(goal, format: .number))
+        stat("playkit.walk.stat.walked", value: Text(todaySteps, format: .number))
+        if co2 > 0 {
+            stat("playkit.walk.stat.co2", value: Text("playkit.walk.co2 \(co2.formatted(.number.precision(.fractionLength(2))))"))
+        }
+    }
+    /// MP `wk__stat`: a dark tile each (grey label, light number).
+    private func stat(_ title: LocalizedStringKey, value: Text) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(CYWalkPalette.statLabel)
+            value.font(.headline.weight(.bold)).monospacedDigit().foregroundStyle(CYWalkPalette.statInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(CYWalkPalette.statFace, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CYWalkPalette.statEdge, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 @MainActor struct NativeStepsControls: View {
     @Bindable var stage: NativeStepCoordinator
+    // Split out of `body` so the type checker stays fast (CI: expression too complex).
+    private var acceptedDelta: Int? { stage.receipt?["acceptedDelta"].integer }
+    private var stepsCompleted: Bool? { stage.receipt?["completed"].bool }
+    private static func stepsAdvanced(_ old: Int?, _ next: Int?) -> Bool { (next ?? 0) > (old ?? 0) }
+    private static func stepsJustCompleted(_ old: Bool?, _ next: Bool?) -> Bool { old != true && next == true }
     @Bindable var advanced: PlayAdvancedCoordinator
     let privacyURL: URL?
     @State private var purpose = false
@@ -51,15 +156,17 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            Text(LocalizedStringKey("nativePlatform.steps.phase." + stage.phase))
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("nativePlatform.steps.phase")
+            // MP shows no status headline; only states that need a word of explanation keep one.
+            if ["review", "unknown", "blocked", "failed", "stale"].contains(stage.phase) {
+                Text(LocalizedStringKey("nativePlatform.steps.phase." + stage.phase))
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nativePlatform.steps.phase")
+            }
             if let issue = stage.issue { issueText("nativePlatform.issue." + issue.rawValue, identifier: "nativePlatform.steps.issue") }
             if stage.phase == "review", let sample = stage.reading, let challenge = stage.challenge {
                 Text(verbatim: String(sample.steps))
-                    .font(.largeTitle.bold())
-                    .monospacedDigit()
+                    .cyText(.dataXL)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativePlatform.steps.count")
                 LabeledContent("nativePlatform.steps.day") { Text(verbatim: challenge.dayKey).monospacedDigit() }
@@ -89,24 +196,17 @@ import SwiftUI
                     .disabled(!advanced.isCurrent)
                     .accessibilityIdentifier("nativePlatform.steps.retry")
             } else if ["reading", "signing", "submitting"].contains(stage.phase) {
-                ProgressView().accessibilityLabel(Text("nativePlatform.working"))
+                // MP CTA while syncing: 同步中…
+                ProgressView { Text("playkit.walk.syncing") }.accessibilityLabel(Text("playkit.walk.syncing"))
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
                     .buttonStyle(.borderless)
             } else {
-                if let receipt = stage.receipt {
-                    if let baseline = receipt["baselineSteps"].integer {
-                        LabeledContent("nativePlatform.steps.baseline") { Text(verbatim: String(baseline)).monospacedDigit() }
-                    }
-                    if let delta = receipt["acceptedDelta"].integer {
-                        LabeledContent("nativePlatform.steps.delta") { Text(verbatim: String(delta)).monospacedDigit() }
-                    }
-                }
-                Button { purpose = true } label: {
+                Button { readTapped() } label: {
                     Label("nativePlatform.steps.read", systemImage: "figure.walk")
                 }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                    .disabled(!advanced.canInteract || !stage.supported)
+                    .disabled(!advanced.canInteract)
                     .accessibilityIdentifier("nativePlatform.steps.read")
                 if !stage.supported {
                     Text("nativePlatform.issue.unsupported")
@@ -142,13 +242,10 @@ import SwiftUI
                 .roleThemedPresentation()
             }
         }
+        .modifier(NativeStepsFailureReport(issue: stage.issue, advanced: advanced))
         .onChange(of: advanced.state?.version) { _, version in if let version { stage.observeVersion(version) } }
-        .cyHapticEvent(.sensorStepsProgress, trigger: stage.receipt?["acceptedDelta"].integer) { old, next in
-            (next ?? 0) > (old ?? 0)
-        }
-        .cyHapticEvent(.sensorStepsComplete, trigger: stage.receipt?["completed"].bool) { old, next in
-            old != true && next == true
-        }
+        .cyHapticEvent(.sensorStepsProgress, trigger: acceptedDelta, where: Self.stepsAdvanced)
+        .cyHapticEvent(.sensorStepsComplete, trigger: stepsCompleted, where: Self.stepsJustCompleted)
         .onChange(of: advanced.isCurrent) { _, current in if !current { purpose = false; stage.invalidate() } }
         .onChange(of: scenePhase) { _, next in if next == .background { purpose = false; stage.interrupt() } }
         .onDisappear { stage.interrupt() }
@@ -160,6 +257,35 @@ import SwiftUI
             .accessibilityIdentifier(identifier)
     }
     private func refresh() async { if stage.latestState != nil && advanced.isCurrent { await advanced.refreshAuthoritative() } }
+    /// MP `_submitSteps`: a device that cannot count steps fails at once (no purpose sheet), which reports it.
+    private func readTapped() {
+        guard !stage.supported else { purpose = true; return }
+        guard let state = advanced.state else { return }
+        Task { await stage.read(sessionID: state.sessionID, version: state.version) }
+    }
+}
+
+/// MP `_submitSteps` `weRunDenied` (round 11 i1): a denied, restricted or missing step sensor is reported once to
+/// the server as `REPORT_SENSOR_FAILURE {game: steps, denied: true}`, which counts it to the skip threshold at once.
+/// Other failures (network, clock, interruption) are not sensor failures and are not reported.
+@MainActor struct NativeStepsFailureReport: ViewModifier {
+    let issue: NativePlatformIssue?
+    let advanced: PlayAdvancedCoordinator
+
+    func body(content: Content) -> some View {
+        content.onChange(of: issue) { (old: NativePlatformIssue?, next: NativePlatformIssue?) in changed(old, next) }
+    }
+
+    static func reports(_ issue: NativePlatformIssue) -> Bool {
+        issue == .denied || issue == .restricted || issue == .unsupported
+    }
+
+    private func changed(_ old: NativePlatformIssue?, _ next: NativePlatformIssue?) {
+        guard let next, next != old, Self.reports(next),
+              let review = try? advanced.review(kind: PlayKitScreenKind.steps.rawValue, action: PlayKitSensorStation.reportAction,
+                                                detail: ["denied": .bool(true)]) else { return }
+        Task { await advanced.submit(review) }
+    }
 }
 
 @MainActor struct NativeTimeWindowHostView: View {
@@ -172,12 +298,18 @@ import SwiftUI
     @State private var stage: NativeLocalReminderCoordinator?
     @State private var reviewed: NativeTimeWindow?
     @State private var readIssue: NativePlatformIssue?
+    @State private var openRequested = false
     @Environment(\.locale) private var locale
     private var active: Bool { runtime?.isCurrent == true }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            Label("nativePlatform.reminder.title", systemImage: "bell")
-                .font(.headline)
+            // MP `playkit-timewindow` body: eyebrow (server, default 时段限定) → glyph + title (server, else playkit-view.js 还没到开放时间)
+            // + 开放时段 from – to → clock + 后开播 · 到点提醒我 → footer CTA 订阅开播提醒 / 已订阅 · 到点会提醒你.
+            Text(verbatim: serverText("eyebrow") ?? appLocalized("playkit.window.eyebrow", locale: locale))
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            // MP `tw__badge`: the server glyph, default 🌙.
+            Label { Text(verbatim: serverText("title") ?? appLocalized("playkit.window.titleDefault", locale: locale)) } icon: { Text(verbatim: serverText("glyph") ?? "🌙").accessibilityHidden(true) }
+                .font(.title2.bold())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("nativePlatform.reminder.host")
@@ -189,29 +321,30 @@ import SwiftUI
                     .accessibilityIdentifier("nativePlatform.reminder.range")
             }
             if let window = stage?.window, !window.openNow {
+                // Owner OPT-042b: the clock is the server gap (refreshed every 20 s), never a phone-clock tick. When the
+                // server reports 0 it asks again (MP `open` → refreshState) instead of opening locally.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(window.countdownSeconds); afterLabel }
                     VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(window.countdownSeconds); afterLabel }
                 }
+                .onChange(of: window.countdownSeconds == 0, initial: true) { _, reached in if reached { reachedOpening() } }
                 .accessibilityIdentifier("nativePlatform.reminder.countdown")
-            } else if stage?.window == nil, readIssue != nil {
-                countdown(nil)
-                    .accessibilityIdentifier("nativePlatform.reminder.countdown")
+            } else if stage?.window == nil {
+                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(nil); afterLabel }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(nil); afterLabel }
+                }
+                .accessibilityIdentifier("nativePlatform.reminder.countdown")
             }
-            Text("nativePlatform.reminder.boundary")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             // Legacy subscribed is deliberately neither read nor written here.
             if let stage {
-                if let window = stage.window {
-                    LabeledContent("nativePlatform.timeZone") { Text(verbatim: window.timeZone.isEmpty ? "—" : window.timeZone) }
-                    LabeledContent("nativePlatform.reminder.next") { Text(verbatim: formatted(window.nextOpenAt, zone: window.timeZone)).monospacedDigit() }
-                    Label(LocalizedStringKey(window.openNow ? "nativePlatform.reminder.open" : "nativePlatform.reminder.closed"), systemImage: window.openNow ? "clock" : "clock.badge.xmark")
-                        .foregroundStyle(window.openNow ? Color.green : Color.secondary)
+                if let window = stage.window, window.openNow {
+                    Label("nativePlatform.reminder.open", systemImage: "clock")
+                        .foregroundStyle(CYColor.successText)
                 }
                 if let scheduled = stage.scheduled {
-                    Label("nativePlatform.reminder.scheduled", systemImage: "bell.badge")
+                    Label("playkit.window.subscribed", systemImage: "bell.badge")
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("nativePlatform.reminder.scheduled")
@@ -226,7 +359,7 @@ import SwiftUI
                         .accessibilityIdentifier("nativePlatform.reminder.cancel")
                 } else {
                     Button { reviewed = stage.window } label: {
-                        Label("nativePlatform.reminder.enable", systemImage: "bell")
+                        Label("playkit.window.subscribe", systemImage: "bell")
                     }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
@@ -239,11 +372,19 @@ import SwiftUI
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("nativePlatform.reminder.issue")
                 }
+                // Under the MP CTA: the next opening in the service zone and what the reminder does (one local alert).
+                if let window = stage.window {
+                    LabeledContent("nativePlatform.reminder.next") { Text(verbatim: formatted(window.nextOpenAt, zone: window.timeZone)).monospacedDigit() }
+                        .font(.footnote)
+                }
+                Text("nativePlatform.reminder.boundary")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button { Task { await refresh() } } label: {
                     Label("nativePlatform.reminder.refresh", systemImage: "arrow.clockwise")
                 }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.borderless)
                     .disabled(!active)
                     .accessibilityIdentifier("nativePlatform.reminder.refresh")
             } else {
@@ -296,6 +437,10 @@ import SwiftUI
             }
         }
     }
+    private func serverText(_ key: String) -> String? {
+        let value = (segment[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
     private func clock(_ value: String?) -> String {
         let shown = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return shown.isEmpty ? "—" : shown
@@ -308,17 +453,24 @@ import SwiftUI
             text = "—"
         }
         return Text(verbatim: text)
-            .font(.largeTitle.bold()).monospacedDigit()
+            .cyText(.dataXL)
+    }
+    /// MP `open`: the page refreshes the play state so the node's real game appears; the phone clock never opens it.
+    private func reachedOpening() {
+        guard !openRequested, active, advanced.pending == nil, advanced.phase != "submitting" else { return }
+        openRequested = true
+        Task { await advanced.refreshAuthoritative(); await refresh() }
     }
     private var afterLabel: some View {
-        Text("playkitLegacy.window.after").font(.footnote).foregroundStyle(.secondary)
+        Text("playkit.window.afterRemind").font(.footnote).foregroundStyle(.secondary)
     }
     private func refresh() async {
         guard let runtime, let stage, active else { return }
         do {
             let window = try await runtime.service.timeWindow(activityID: advanced.activityID, topicID: advanced.topicID, nodeID: advanced.nodeID)
             guard active else { stage.invalidate(); return }
-            readIssue = nil; await stage.refresh(window)
+            readIssue = nil; openRequested = false
+            await stage.refresh(window)
         } catch { readIssue = error as? NativePlatformIssue ?? .network; await stage.refresh(nil) }
     }
     private func formatted(_ date: Date, zone: String) -> String {

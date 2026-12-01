@@ -22,7 +22,7 @@ public struct ActivityPeople: Decodable, Equatable {
     /// The roster can be partial. Its length is never treated as the total.
     public let registrationCount: Int?
     private enum Keys: String, CodingKey { case collaboratorsList, registrationList, registrationCount }
-    private enum PersonKeys: String, CodingKey { case memberId, memberRealName, nickname, memberAvatar, avatar }
+    private enum PersonKeys: String, CodingKey { case memberId, memberNickname, memberRealName, nickname, memberAvatar, avatar }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
@@ -47,10 +47,17 @@ public struct ActivityPeople: Decodable, Equatable {
         let person: ActivityPerson
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: PersonKeys.self)
+            // MP wave2 (a3b2b2ca): the public lineup sends only memberNickname; memberRealName is kept for older servers.
+            let nickname = ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberNickname))
+            let realName = ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberRealName))
             person = ActivityPerson(memberID: ActivityPeople.memberID(values),
-                                    name: try values.decodeIfPresent(String.self, forKey: .memberRealName),
+                                    name: nickname ?? realName,
                                     avatarURL: (try? values.decodeIfPresent(String.self, forKey: .memberAvatar)) ?? nil)
         }
+    }
+    private static func nonempty(_ value: String?) -> String? {
+        guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return value
     }
     private struct Registrant: Decodable {
         let person: ActivityPerson

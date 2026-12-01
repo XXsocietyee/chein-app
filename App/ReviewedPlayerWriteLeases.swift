@@ -67,8 +67,21 @@ extension ReviewedProductionFormMutationRoute {
             return true
         }
         if relative.hasPrefix("api/club/roles/") || relative.hasPrefix("api/merchant/") || relative.hasPrefix("api/mod-commerce") { return false }
+        // fix-1128b-social #4/#27: 发布 tab, club 发布活动 and 我的项目 activity 编辑 (POST, MP pages/publish/*).
+        if let publishing = MPFirstSocialApprovals.publishingDecision(relative: relative, method: method, request: request) { return publishing }
+        // fix/1128c-ai-showcase: the player/club AI creation calls (theme draft, quota, club design, template fill, safety).
+        if let aiCreation = AICreationReleaseApprovals.decision(relative: relative, method: method, request: request) { return aiCreation }
+        if let reportRead = MPFirstSocialApprovals.reportReadDecision(relative: relative, method: method, request: request) { return reportRead }
+        if let official = officialParticipationDecision(request, relative: relative, method: method, url: url) {
+            return official
+        }
+        if AppCompositionRoot.registrationWaitlistPaths.contains(relative) {
+            // Gap #8: the player waitlist rides on the registration grant; JSON exactly `{activityId, ticketId}`.
+            return method == "POST" && grant.registration.paths.contains("api/registration/create") && waitlistScopeBody(request)
+        }
         if relative == "api/registration/create" {
-            return method == "POST" && grant.registration.paths.contains(relative) && freeRegistrationBody(request)
+            return method == "POST" && grant.registration.paths.contains(relative)
+                && registrationCreateBody(request, paymentsOpen: ReleaseMoneyWriteSwitch.paymentEnabled)
         }
         if let channel = NativeChannelTextRoute(request: request, baseURL: baseURL) {
             let approval = channel.operation == .send ? grant.channelTextSend : grant.channelTextReceipt
@@ -91,8 +104,10 @@ extension ReviewedProductionFormMutationRoute {
         if relative == "api/verify/dyncode/issue" {
             // E2E rerun 3 (R8): the signed-in owner's own ticket entry code, shown from the wallet or Present pass. Exactly one
             // multipart field `registrationId` > 0; the server checks the registration's owner. Issuing a code moves no money.
+            // G2-api-player: a multi-seat order also names the chosen `seatNo` > 0 (MP scene-qr-ticket:146), nothing else.
             return method == "POST" && covers("api/registration/create", grant.registration)
-                && singlePositiveFormField(request, url: url, key: "registrationId", token: token)
+                && (singlePositiveFormField(request, url: url, key: "registrationId", token: token)
+                    || positiveFormFields(request, url: url, keys: ["registrationId", "seatNo"], token: token))
         }
         if relative == "api/play/theme/state" {
             return method == "GET" && (request.httpBody == nil || request.httpBody?.isEmpty == true)
@@ -105,6 +120,13 @@ extension ReviewedProductionFormMutationRoute {
                   let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
                   Set(object.keys) == ["clubId"], let id = object["clubId"] as? Int, id > 0 else { return false }
             return true
+        }
+        if relative == ReviewedProductionGateLeases.clubLeadSettlePath {
+            // mp-club r3 J-18: 全团结算 redeems the team's bought tickets into settlement. Open only where money payments
+            // open; the form body carries the activity id alone (MP pages/play/index.js:5966).
+            guard method == "POST", ReviewedAreaSwitch.moneyPayments(apiHost: context.baseURL.host),
+                  request.httpBody?.isEmpty == false else { return false }
+            return covers(relative, grant.play)
         }
         if relative == "api/club/chat" {
             // E2E R3: enter a club's group chat. ClubChatService sends JSON exactly {"id": <club id>}.
@@ -135,6 +157,12 @@ extension ReviewedProductionFormMutationRoute {
         }
         if let surface = hostTipSurfaceDecision(method: method, relative: relative, request: request, paths: grant.play.paths) {
             return surface
+        }
+        if ReviewedProductionGateLeases.isBodilessPlayTagWrite(relative) {
+            // fix-1128b #19 (J-09e): tag confirm/revoke are bodiless POSTs (PlayExperienceService `postWithoutBody`);
+            // the server checks the tag owner. A GET of the same path is not a player write. `correct` carries JSON
+            // and takes the generic POST rule below.
+            return method == "POST" && (request.httpBody?.isEmpty ?? true) && covers(relative, grant.play)
         }
         if method == "GET" {
             let emptyBody = request.httpBody?.isEmpty ?? true
@@ -186,6 +214,23 @@ extension ReviewedProductionFormMutationRoute {
     }
 
     /// One multipart form field `key` holding a positive integer, byte-equal to the canonical `AuthRequestBuilder` form.
+    /// Exactly these multipart fields, each a canonical positive integer, rebuilt byte for byte (no extra or duplicate field).
+    static func positiveFormFields(_ request: URLRequest, url: URL, keys: [String], token: String) -> Bool {
+        guard !keys.isEmpty, request.httpBodyStream == nil, url.query == nil,
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix("multipart/form-data; boundary="),
+              let body = request.httpBody, body.count <= 1024, let text = String(data: body, encoding: .utf8) else { return false }
+        let boundary = String(type.dropFirst("multipart/form-data; boundary=".count))
+        var fields: [String: String] = [:]
+        for key in keys {
+            let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n"
+            guard let range = text.range(of: marker), let end = text[range.upperBound...].range(of: "\r\n") else { return false }
+            let raw = String(text[range.upperBound..<end.lowerBound])
+            guard let value = Int(raw), value > 0, String(value) == raw else { return false }
+            fields[key] = raw
+        }
+        guard let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary) else { return false }
+        return canonical.httpBody == body
+    }
     static func singlePositiveFormField(_ request: URLRequest, url: URL, key: String, token: String) -> Bool {
         guard request.httpBodyStream == nil, url.query == nil,
               let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix("multipart/form-data; boundary="),
@@ -429,15 +474,18 @@ extension ReviewedProductionFormMutationRoute {
         return mode == "PERK" || mode == "TRAFFIC"
     }
 
-    /// A create with `payChannel` or a positive amount is a payment step and stays closed.
-    static func freeRegistrationBody(_ request: URLRequest) -> Bool {
+    /// fix/1128-cn-pay P0-1: `POST api/registration/create` (backend `RegistrationRequest`, JSON body).
+    /// A free create carries no channel. A paid create carries `payChannel` = `APP` (WeChat APP prepay, backend
+    /// `RegistrationCheckoutServiceImpl.isAppChannel`) and is admitted only while the payment switch is on.
+    /// Any other channel (MP JSAPI, XPAY) and any client-side amount stay refused: the server prices from `quoteSign`.
+    static func registrationCreateBody(_ request: URLRequest, paymentsOpen: Bool) -> Bool {
         guard let body = request.httpBody,
-              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-              object["payChannel"] == nil else { return false }
-        for key in ["payAmount", "price", "amount", "payableAmount"] {
-            if let number = object[key] as? NSNumber, number.doubleValue > 0 { return false }
+              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return false }
+        for key in ["payAmount", "price", "amount", "payableAmount"] where object[key] != nil {
+            guard let number = object[key] as? NSNumber, number.doubleValue <= 0 || paymentsOpen else { return false }
         }
-        return true
+        guard let channel = object["payChannel"] else { return true }
+        return paymentsOpen && (channel as? String) == "APP"
     }
 
     static func stableCommunityRequestID(_ request: URLRequest) -> Bool {
@@ -447,6 +495,36 @@ extension ReviewedProductionFormMutationRoute {
             if let value = object[key] as? String, !value.isEmpty { return true }
         }
         return false
+    }
+
+    /// Gap #17: the bodies `OfficialActionService.request` sends for the player participation routes. Nil when `relative`
+    /// is not one of them. Signup / complete / organizer replies carry no body (or `{reason}`), a party reply `{}` or
+    /// `{reason}`, an arrival exactly the `OfficialArrivalEvidence` keys.
+    static func officialParticipationDecision(_ request: URLRequest, relative: String, method: String, url: URL) -> Bool? {
+        let template = OfficialActionProductionApproval.template(relative)
+        guard OfficialActionProductionApproval.playerTargetPaths.contains(template),
+              ["signup", "complete", "arrivals", "ACCEPT", "DECLINE", "WITHDRAW", "accept", "decline"].contains(where: { template.hasSuffix("/" + $0) }) else { return nil }
+        guard method == "POST", url.query == nil, request.httpBodyStream == nil else { return false }
+        let body = request.httpBody ?? Data()
+        if body.isEmpty { return !template.hasSuffix("/arrivals") }
+        guard request.value(forHTTPHeaderField: "Content-Type") == "application/json", body.count <= 1024,
+              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return false }
+        if template.hasSuffix("/arrivals") {
+            return Set(object.keys) == ["missionCode", "latitude", "longitude", "accuracyM", "sessionId", "requestId"]
+        }
+        if template.hasSuffix("/signup") || template.hasSuffix("/complete") { return false }
+        return object.isEmpty || (Set(object.keys) == ["reason"] && object["reason"] is String)
+    }
+
+    /// `RegistrationWaitlistService` body: exactly two positive JSON integers `activityId` and `ticketId`.
+    static func waitlistScopeBody(_ request: URLRequest) -> Bool {
+        guard request.value(forHTTPHeaderField: "Content-Type") == "application/json", let body = request.httpBody, body.count <= 128,
+              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any], Set(object.keys) == ["activityId", "ticketId"],
+              let activity = object["activityId"] as? NSNumber, let ticket = object["ticketId"] as? NSNumber,
+              CFGetTypeID(activity as CFTypeRef) != CFBooleanGetTypeID(), CFGetTypeID(ticket as CFTypeRef) != CFBooleanGetTypeID(),
+              activity.intValue > 0, ticket.intValue > 0,
+              activity.doubleValue == Double(activity.intValue), ticket.doubleValue == Double(ticket.intValue) else { return false }
+        return true
     }
 
     static func teamRequestID(_ request: URLRequest) -> Bool {
@@ -506,7 +584,9 @@ enum ReviewedPlayerReadRoute {
     static let paths: Set<String> = [
         "api/club/home", "api/club/my", "api/club/detail", "api/club/members", "api/club/access/me", "api/coop/list", "api/user/info", "api/project/my",
         "api/config/features", "api/medal/wall", "api/badge/wall-v2", "api/growth/leaderboard",
-        "api/object-card/list", "api/registration/my-joined", "api/registration/info", "api/play/my-completed", "api/registration/quote"
+        "api/object-card/list", "api/registration/my-joined", "api/registration/info", "api/play/my-completed", "api/registration/quote",
+        // R11-MEM-17-1: MP scene-member-order-detail/index.js:833-835 reads 探店图鉴/通关奖励 for a paid explore order.
+        "api/registration/explore-completion"
     ]
     // player-read-paths-end
     static let moneyKeys: Set<String> = ["payAmount", "payChannel", "amount", "price", "payableAmount"]
@@ -567,8 +647,10 @@ enum ReviewedPlayerReadRoute {
     private var walletHistoryByContext: [String: WalletHistoryReadApproval] = [:]
     private var messagingHistoryByContext: [String: MessagingHistoryReadApproval] = [:]
     private var ownedOrderByContext: [String: OwnedOrderReadApproval] = [:]
+    private var exploreCompletionByContext: [String: ExploreCompletionReadApproval] = [:]
     private var profileOwnedCouponByContext: [String: ProfileOwnedCouponReadAccess] = [:]
     private var profileFavoritesByContext: [String: ProfileFavoritesReadAccess] = [:]
+    private var profileInviteHistoryByContext: [String: ProfileInviteHistoryReadAccess] = [:]
     private var profileFavoriteTopicByContext: [String: ProfileFavoriteTopicReadAccess] = [:]
     private var profileFavoriteDetailByContext: [String: ProfileFavoriteDetailAccess] = [:]
     private var profileFavoriteRemovalByScope: [String: [ProfileFavoriteRemovalAccess]] = [:]
@@ -583,15 +665,22 @@ enum ReviewedPlayerReadRoute {
     private var roamPassportHistoryByContext: [String: RoamPassportHistoryReadAccess] = [:]
     private var roamEntryNearbyByContext: [String: RoamEntryNearbyReadAccess] = [:]
     private var roamNearbyPlayersByContext: [String: RoamNearbyPlayersReadAccess] = [:]
+    private var roamNearbyEventsByContext: [String: RoamNearbyEventsReadAccess] = [:]
+    private var roamReceivedStampByContext: [String: RoamReceivedStampReadAccess] = [:]
+    private var roamAlbumMetadataByContext: [String: RoamAlbumMetadataReadAccess] = [:]
+    private var roamTileMemoryByContext: [String: RoamTileMemoryReadAccess] = [:]
+    private var roamSessionFactByContext: [String: RoamSessionFactReadAccess] = [:]
     private var teamReadByContext: [String: TeamReadApproval] = [:]
     private var growthNormalReadByContext: [String: GrowthNormalReadApproval] = [:]
     private var nearbyTeamReadByContext: [String: OperationEndpointApproval] = [:]
     private var merchantOperationsWriteByContext: [String: OperationEndpointApproval] = [:]
     private var nearbyTeamWriteByContext: [String: OperationEndpointApproval] = [:]
+    private var teamMembershipWriteByContext: [String: OperationEndpointApproval] = [:]
     private var cityVoucherIssueByContext: [String: VerificationCodeApproval] = [:]
     private var playerWritesEnabled = false
     private var playerWritersByContext: [String: ReviewedPlayerWriteGrant] = [:]
     private var playConfigurationByContext: [String: RuntimeDependencyConfiguration] = [:]
+    let playerReads = ReleasePlayerReadLeases()
     private var cityGameByContext: [String: CityGameCapabilityLease] = [:]
     private var clubPublicTopicsByKey: [ClubPublicTopicsKey: ClubPublicTopicsApproval] = [:]
     private struct ClubPublicTopicsKey: Hashable { let context: ClubPublicTopicsContext; let clubID: Int }
@@ -619,7 +708,7 @@ enum ReviewedPlayerReadRoute {
     static let imPaths: Set<String> = ["api/im/send", "api/im/send-receipt"]
     static let clubCommunityPaths: Set<String> = [
         "api/club/post/create", "api/club/post/update", "api/club/post/like", "api/club/post/report",
-        "api/club/post/delete", "api/club/post/comment/create", "api/club/post/comment/delete",
+        "api/club/post/delete", "api/club/post/pin", "api/club/post/comment/create", "api/club/post/comment/delete",
         "api/club/post/comment/report", "api/club/post/repost", "api/club/post/repost/undo", "api/club/chat"
     ]
     static let squarePaths: Set<String> = [
@@ -715,6 +804,7 @@ enum ReviewedPlayerReadRoute {
         // C-F6 MP-first: the author's 到访方式 read/save (fabu/theme-fe-visit.js:40, :87). Not money.
         "api/topic/free-explore/visit-config"
     ]).union(capabilityReadPaths).union(playRuntimeReadPaths).union(wp07CommercePaths).union(wp08Paths).union(publisherLifecyclePaths)
+        .union(playFinishAndProfilePaths).union(clubLeadWritePaths).union(aiNPCPlayPaths) // fix/1128c: shop NPC text/voice, hints, NPC log delete
     /// MP-first (owner 2026-11-25, R7-PC-B4-1 / R7-PC-B1-2): pages/topic/pricing preview + confirm (a final-price save that moves
     /// the topic to PRICING for sale review, not a payment) and the publisher reads it needs. Cancel-with-refund stays off.
     static let publisherLifecyclePaths: Set<String> = [
@@ -733,6 +823,8 @@ enum ReviewedPlayerReadRoute {
         "api/community-trust/contributions/taxonomy", "api/community-trust/safety/taxonomy",
         "api/community-trust/safety/merchants/{}", "api/template/adoption-source", "api/template/adoption-receipt",
         "api/template/adoption-detail", "api/map/weather", "api/search/unified", "api/free-explore/bundle/exit-options",
+        // fix/1128c-ai-weather: the topic environment + weather events read (`ApiPlayEnvironmentController`, GET, signed in).
+        "api/play/environment",
         "api/free-explore/bundle/order/receipt",
         // G6 player reads on the same reviewed gate. Money, attribution, and order reads are not here.
         "api/ai/npc/profile", "api/ai/npc/event", "api/ai/theme/draft/recovery",
@@ -740,7 +832,12 @@ enum ReviewedPlayerReadRoute {
     ]
     /// G1 play runtime GET reads. Host control/export and circle instance configure are not here.
     static let playRuntimeReadPaths: Set<String> = [
-        "api/play/encounter", "api/play/check/receipt", "api/play/advanced/receipt", "api/play/history",
+        "api/play/encounter", "api/play/check/receipt", "api/play/advanced/receipt",
+        // K40 (plan audit J-08f / J-09h, J-07 leaderboard modifier): kit refresh and recovery read
+        // `advanced/state`; the per-node board reads `advanced/leaderboard`. GET, query, no body.
+        // `advanced/start` and `/action` were already on the play grant. Not money.
+        "api/play/advanced/state", "api/play/advanced/leaderboard",
+        "api/play/history",
         "api/play/setup", "api/play/contact",
         // g-partials: TEAM backpack projection, `perspective=PLAYER` only (see `playerPerspective`).
         "api/game/session/view",
@@ -749,8 +846,21 @@ enum ReviewedPlayerReadRoute {
         // E2E-20261113b (coordinator): the paused-run read restoreRun needs before Start can run.
         "api/play/run-session",
         // Popup parity closure: player & organizer event attendance readback.
-        "api/official/events/{}/attendance", "api/official/events/{}/attendance/manage"
+        "api/official/events/{}/attendance", "api/official/events/{}/attendance/manage",
+        // mp-club r3 J-15: the club topic director's session recap export (`PlayDirectorRecap`, GET `activityId`, no body).
+        // A read; the server checks that the caller directs the activity (BE ApiGameSessionController.java:83).
+        "api/game/session/recap/export",
+        // mp-club r3 J-18 / P2-4: the club-lead bar's team read and the chapter-release receipt re-read (MP pages/play/index.js:5604,5881).
+        "api/club/lead/team-progress", "api/club/lead/unlock-chapter-receipt"
     ]
+    /// mp-club r3 J-18 / P2-4: the club-lead tools the MP play page sends (pages/play/index.js:5741,5845,5882,5966; topic-detail
+    /// index.js:530). The server admits only the activity's lead (BE ApiClubLeadController). `settle` (全团结算, ticket
+    /// redemption into settlement) is admitted only where `moneyPayments` opens; see `clubLeadSettlePath`.
+    static let clubLeadWritePaths: Set<String> = [
+        "api/club/lead/start", "api/club/lead/unlock-chapter", "api/club/lead/release-station", "api/club/lead/edit-ops",
+        "api/club/lead/settle"
+    ]
+    static let clubLeadSettlePath = "api/club/lead/settle"
     nonisolated static let externalGamePaths: Set<String> = [
         "api/external-game/submissions", "api/external-game/submissions/mine", "api/external-game/submissions/{}",
         "api/external-game/submissions/{}/cancel", "api/external-game/submissions/{}/resubmit",
@@ -785,6 +895,7 @@ enum ReviewedPlayerReadRoute {
         "api/club/governance/cases/appeal", "api/orient/scoring/appeal", "api/orient/scoring/dispute",
         "api/external-game/reports", "api/merchant/reviews/report", "api/team/report",
         "api/community-trust/reports/taxonomy", "api/community-trust/reports/mine",
+        "api/community-trust/reports/submit", // K40 M-04b: MEMBER/ACTIVITY reports (v1 /reports 404s those targets)
         "api/native/blacklist/list",
         "api/ai/safety/precheck"
     ]
@@ -812,8 +923,42 @@ enum ReviewedPlayerReadRoute {
         "api/marketing/product/activate",
         "api/coupon/usability"
     ]
+    /// fix-1128b: `.mediaUpload` (#5, play photo upload), `.preference` and `.tags` (#19, preference groups and tag
+    /// confirm/correct/revoke) join the release play grant. mp-club r3 J-18: `.leader` joins for the club-lead tools; `.circle` stays with its lane.
     static let playCapabilities: Set<PlayExperienceCapability> = [
-        .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding
+        .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding,
+        .mediaUpload, .preference, .tags, .leader
+    ]
+    /// fix-1128b #19: `api/play/tag/{id}/confirm` and `/revoke`, the two bodiless tag writes.
+    static func isBodilessPlayTagWrite(_ relative: String) -> Bool {
+        let key = ChinaReviewedRouteCapability.normalized("/" + relative)
+        return key == "/api/play/tag/{}/confirm" || key == "/api/play/tag/{}/revoke"
+    }
+    /// fix-1128b #5: the device kinds a play node may ask for (MP vm 2 photo, vm 4 scan, GPS arrive, shake).
+    static let playDevices: Set<PlayDeviceKind> = [.photo, .scan, .location, .motion]
+    /// K13: kit sensors the nodes already ask for. The struct default stays empty; Release passes this set.
+    static let playSensors: Set<PlayKitSensorKind> = [.acceleration, .soundPeak, .heading]
+    /// fix-1128b #22: bare hosts (what `PlayKitCameraAssets.approvedURL` compares) of the approved upload-result origins.
+    /// An origin with a non-443 port is dropped because kit artwork only loads from the default https port.
+    static func playArtworkHosts(apiBase: URL, extra: String? = Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String) -> Set<String> {
+        let origins = RetainedImageOrigin.configured(apiBase: apiBase, extra: extra)
+        return Set(origins.compactMap { origin -> String? in
+            guard let url = URL(string: origin), url.port == nil || url.port == 443, let host = url.host, !host.isEmpty else { return nil }
+            return host.lowercased()
+        })
+    }
+    /// fix-1128b #16, #19, #21, #5: the finish ending/ranking reads, the templated preference/tag/人生 OS routes, the
+    /// in-store consent read/write, and the play photo upload. All non-money player routes the MP sends.
+    static let playFinishAndProfilePaths: Set<String> = [
+        "api/play/ending", "api/play/leaderboard",
+        "api/play/preference/{}", "api/play/preference/{}/submit",
+        "api/play/tag/{}/confirm", "api/play/tag/{}/correct", "api/play/tag/{}/revoke", "api/play/os/{}",
+        "api/compliance/consents", "api/compliance/consents/latest",
+        "api/common/uploadOSS",
+        // mp-journey r3 (plan audit J-09a / J-10b): the stop hint ladder (MP pages/play/index.js useHint → puzzle/hint
+        // {session, nodeId, level}) and the points hint unlock after the 解锁提示 confirm (unlockHint → hint/unlock
+        // {session, nodeId}). Points, not money; the server checks the run.
+        "api/play/puzzle/hint", "api/play/hint/unlock"
     ]
     /// Handover 35, WP-06. Same paths as `ChinaReviewedRouteCapability.wp06PartialPagesOwnerGrant`.
     /// Address, invoice, roam, and passport calls stay on their dedicated transports: this set does not
@@ -954,7 +1099,26 @@ enum ReviewedPlayerReadRoute {
                    accountID: context.session.accountID, paths: paths)
     }
 
+    /// Audit P1-8 (MP pages/topic/index/index.js:1246-1268, scene-play-activity-detail/index.js:644):
+    /// 写评价 posts `api/comment/add` for any topic / activity the signed-in player opens; the writer
+    /// re-reads the detail first and only reports success on the inserted row the server returns.
+    static let contextualReviewPaths: Set<String> = ["api/comment/add", "api/topic/info-to-user", "api/activity/info"]
+
+    func contextualReview(_ context: RuntimeDependencyContext) -> ContextualReviewApproval? {
+        guard socialRole(context), context.session.accountID > 0,
+              let endpoints = makeEndpoint(context, paths: Self.contextualReviewPaths) else { return nil }
+        return try? ContextualReviewApproval(market: .china, endpoints: endpoints, targets: [], allowsAnyPositiveTarget: true)
+    }
+
     // MARK: Channels + friends social writes (owner approval: non-money player/club social writes)
+
+    /// Gap #17: the official participation lease (player / club only; merchant routes stay off).
+    func officialPlayerActions(_ context: RuntimeDependencyContext) -> OfficialActionProductionApproval? {
+        guard socialRole(context),
+              let endpoints = makeEndpoint(context, paths: OfficialActionProductionApproval.playerTargetPaths) else { return nil }
+        return try? OfficialActionProductionApproval(playerMarket: .china, endpoints: endpoints,
+                                                     reviewedPolicyVersion: "mp-official-participation-1128")
+    }
 
     private func socialRole(_ context: RuntimeDependencyContext) -> Bool {
         playerWritesEnabled && context.market == .china && (context.role == "player" || context.role == "club")
@@ -974,11 +1138,11 @@ enum ReviewedPlayerReadRoute {
 
     /// E2E R5: club post lists, feed, comment lists and history for signed-in China players and clubs. Read-only; cached per
     /// context and reissued when the hour-long lease lapses or is revoked.
-    /// Owner 2026-11-13 (money ON for TEST/DEBUG only): the signed-in account's own purchased packages. Open only where
-    /// `ReviewedAreaSwitch.moneyPayments(apiHost:)` opens, so www.chengyinhub.com stays closed.
+    /// The signed-in account's own purchased packages. Owner 2026-12-01 (v1 without IAP): owned content stays usable, so
+    /// this read follows an installed host (`ownedPurchaseReads`), not the payment switch.
     func workshopPurchasedRead(_ context: RuntimeDependencyContext) -> WorkshopPurchasedReadApproval? {
         guard playerWritesEnabled, context.market == .china, ["player", "club", "merchant"].contains(context.role),
-              ReviewedAreaSwitch.moneyPayments(apiHost: context.baseURL.host) else { return nil }
+              ReviewedAreaSwitch.ownedPurchaseReads(apiHost: context.baseURL.host) else { return nil }
         let key = contextKey(context)
         if let existing = workshopPurchasedByContext[key], existing.matches(context) { return existing }
         guard let issued = try? WorkshopPurchasedReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
@@ -992,6 +1156,22 @@ enum ReviewedPlayerReadRoute {
         if let existing = clubCommunityReadByContext[key], !existing.isRevoked, Date() < existing.expiresAt { return existing }
         guard let issued = try? ClubCommunityReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
         clubCommunityReadByContext[key] = issued
+        return issued
+    }
+
+    private var clubPostImageUploadByKey: [String: ClubPostImageUploadApproval] = [:]
+    /// P1-13 (MP pages/club/detail post composer → `api/common/uploadOSS`, `bizType=COMMUNITY_POST`): the club post
+    /// image upload, issued per viewer context and club with the same OSS/CDN origins as the avatar upload. Cached so
+    /// the transport's equality fence holds. Not money.
+    func clubPostImageUpload(_ context: RuntimeDependencyContext, clubID: Int) -> ClubPostImageUploadApproval? {
+        guard socialRole(context), clubID > 0 else { return nil }
+        let key = contextKey(context) + "|club:\(clubID)"
+        if let existing = clubPostImageUploadByKey[key] { return existing }
+        let origins = RetainedImageOrigin.configured(apiBase: context.baseURL,
+            extra: Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String)
+        guard let issued = try? ClubPostImageUploadApproval(baseURL: context.baseURL, namespace: context.session.namespace,
+            accountID: context.session.accountID, clubID: clubID, approvedOrigins: origins, nativePicker: true) else { return nil }
+        clubPostImageUploadByKey[key] = issued
         return issued
     }
 
@@ -1131,7 +1311,8 @@ enum ReviewedPlayerReadRoute {
         return issued
     }
 
-    /// Static IM routes for audit, chain, check-in, poll receipts, moderation and role create.
+    /// Static IM routes for audit, chain, check-in, moderation and role create. The poll create-receipt read is not
+    /// granted: the MP has no such call, the poll `create` reply / `result` read is the record.
     /// Per-message and per-record routes are not issued here; the channel tools screen calls them.
     static func beGapImRoutes() -> [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] {
         func post(_ path: String) -> BusinessRuntimeRoute? { try? BusinessRuntimeRoute.post(path) }
@@ -1143,7 +1324,6 @@ enum ReviewedPlayerReadRoute {
             .imChainRead: [get("api/im/chain/info")], .imChainReceipt: [get("api/im/interaction/request")],
             .imCheckinWrite: [post("api/im/channel/checkin")], .imCheckinStatus: [get("api/im/channel/checkin-status")],
             .imCheckinRank: [get("api/im/channel/checkin-rank")], .imCheckinReceipt: [get("api/im/channel/checkin-request")],
-            .imPollCreateReceipt: [get("api/im/poll/create-receipt")],
             .imChannelModerationRead: [get("api/im/moderation/actions")],
             .imChannelModerationWrite: [post("api/im/moderation/timeout"), post("api/im/moderation/kick"), post("api/im/moderation/ban")],
             .imChannelRoleRead: [get("api/im/roles")], .imChannelRoleWrite: [post("api/im/roles")],
@@ -1165,8 +1345,9 @@ enum ReviewedPlayerReadRoute {
         guard context.market == .china else { return nil }
         let key = contextKey(context)
         if let existing = roamLiveByContext[key] { return existing }
-        guard let endpoints = makeEndpoint(context, paths: RoamLiveApproval.requiredPaths) else { return nil }
-        let approval = RoamLiveApproval(endpoints: endpoints, foregroundLocation: true, presence: false)
+        // P1-18: MP _reportPresence (30 s POST /api/roam/presence) runs only after the separate presence consent.
+        guard let endpoints = makeEndpoint(context, paths: RoamLiveApproval.requiredPaths.union(["api/roam/presence"])) else { return nil }
+        let approval = RoamLiveApproval(endpoints: endpoints, foregroundLocation: true, presence: true)
         roamLiveByContext[key] = approval
         return approval
     }
@@ -1228,6 +1409,72 @@ enum ReviewedPlayerReadRoute {
         return issued
     }
 
+    /// Function audit P1-23 (mp-roam): the roam reads below had a reader but no lease, so they stayed "not configured" in
+    /// Release. Same shape as `roamNearbyPlayers`: signed-in China player/club/merchant, one exact path, re-issued per context.
+    private func roamRoleAllowed(_ context: RuntimeDependencyContext) -> Bool {
+        context.market == .china && ["player", "club", "merchant"].contains(context.role)
+    }
+
+    /// MP subpackageRoam/nearby `GET /api/roam/hangout/nearby` (地点玩法 layer of the roam browser).
+    func roamNearbyEvents(_ context: RuntimeDependencyContext) -> RoamNearbyEventsReadAccess? {
+        guard roamRoleAllowed(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = roamNearbyEventsByContext[key], existing.matches(context) { return existing }
+        roamNearbyEventsByContext[key]?.revoke()
+        guard let endpoints = makeEndpoint(context, paths: [RoamNearbyEventsReadRoute.path]),
+              let issued = try? RoamNearbyEventsReadAccess(context: context, approval: endpoints) else { return nil }
+        roamNearbyEventsByContext[key] = issued
+        return issued
+    }
+
+    /// MP scene-roam-stamp-album tab 收到的 `/api/roam/stamp/received`.
+    func roamReceivedStamp(_ context: RuntimeDependencyContext) -> RoamReceivedStampReadAccess? {
+        guard roamRoleAllowed(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = roamReceivedStampByContext[key], existing.matches(context) { return existing }
+        roamReceivedStampByContext[key]?.revoke()
+        guard let endpoints = makeEndpoint(context, paths: [RoamReceivedStampReadRoute.path]),
+              let issued = try? RoamReceivedStampReadAccess(context: context, approval: endpoints) else { return nil }
+        roamReceivedStampByContext[key] = issued
+        return issued
+    }
+
+    /// MP scene-roam-stamp-album tab 我的 `/api/roam/stamp/list`.
+    func roamAlbumMetadata(_ context: RuntimeDependencyContext) -> RoamAlbumMetadataReadAccess? {
+        guard roamRoleAllowed(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = roamAlbumMetadataByContext[key], existing.matches(context) { return existing }
+        roamAlbumMetadataByContext[key]?.revoke()
+        guard let endpoints = makeEndpoint(context, paths: [RoamAlbumMetadataReadRoute.path]),
+              let issued = try? RoamAlbumMetadataReadAccess(context: context, approval: endpoints) else { return nil }
+        roamAlbumMetadataByContext[key] = issued
+        return issued
+    }
+
+    /// MP pages/roam/index history fog `/api/roam/tiles/page`.
+    func roamTileMemory(_ context: RuntimeDependencyContext) -> RoamTileMemoryReadAccess? {
+        guard roamRoleAllowed(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = roamTileMemoryByContext[key], existing.matches(context) { return existing }
+        roamTileMemoryByContext[key]?.revoke()
+        guard let endpoints = makeEndpoint(context, paths: [RoamTileMemoryReadRoute.path]),
+              let issued = try? RoamTileMemoryReadAccess(context: context, approval: endpoints) else { return nil }
+        roamTileMemoryByContext[key] = issued
+        return issued
+    }
+
+    /// MP subpackageRoam/session `GET /api/roam/session` (one walk's facts).
+    func roamSessionFact(_ context: RuntimeDependencyContext) -> RoamSessionFactReadAccess? {
+        guard roamRoleAllowed(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = roamSessionFactByContext[key], existing.matches(context) { return existing }
+        roamSessionFactByContext[key]?.revoke()
+        guard let endpoints = makeEndpoint(context, paths: [RoamSessionFactReadRoute.path]),
+              let issued = try? RoamSessionFactReadAccess(context: context, approval: endpoints) else { return nil }
+        roamSessionFactByContext[key] = issued
+        return issued
+    }
+
     func teamRead(_ context: RuntimeDependencyContext) -> TeamReadApproval? {
         guard context.market == .china, ["player", "club", "merchant"].contains(context.role) else { return nil }
         let key = contextKey(context)
@@ -1266,6 +1513,17 @@ enum ReviewedPlayerReadRoute {
         if let existing = nearbyTeamWriteByContext[key] { return existing }
         guard let approval = makeEndpoint(context, paths: ReviewedNearbyTeamWriteRoute.approvalPaths) else { return nil }
         nearbyTeamWriteByContext[key] = approval
+        return approval
+    }
+
+    /// P0-8: join by code, quit, kick, disband and join-mode (`ReviewedTeamMembershipWriteRoute`). The server checks
+    /// membership and captaincy; `TeamHTTPService` still re-reads `/api/team/info` and journals the operation first.
+    func teamMembershipWrite(_ context: RuntimeDependencyContext) -> OperationEndpointApproval? {
+        guard context.market == .china, ["player", "club", "merchant"].contains(context.role) else { return nil }
+        let key = contextKey(context)
+        if let existing = teamMembershipWriteByContext[key] { return existing }
+        guard let approval = makeEndpoint(context, paths: ReviewedTeamMembershipWriteRoute.approvalPaths) else { return nil }
+        teamMembershipWriteByContext[key] = approval
         return approval
     }
 
@@ -1319,6 +1577,16 @@ enum ReviewedPlayerReadRoute {
         return approval
     }
 
+    /// R11-MEM-17-1: read lease for `api/registration/explore-completion` (MP scene-member-order-detail/index.js:833-835).
+    func exploreCompletion(_ context: RuntimeDependencyContext) -> ExploreCompletionReadApproval? {
+        guard context.market == .china else { return nil }
+        let key = contextKey(context)
+        if let existing = exploreCompletionByContext[key], !existing.isRevoked, existing.matches(context) { return existing }
+        guard let approval = try? ExploreCompletionReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
+        exploreCompletionByContext[key] = approval
+        return approval
+    }
+
     func profileOwnedCoupon(_ context: RuntimeDependencyContext) -> ProfileOwnedCouponReadAccess? {
         guard context.market == .china else { return nil }
         let key = contextKey(context)
@@ -1326,6 +1594,19 @@ enum ReviewedPlayerReadRoute {
         guard let endpoints = makeEndpoint(context, paths: [ProfileOwnedCouponReadRoute.path]),
               let access = try? ProfileOwnedCouponReadAccess(context: context, approval: endpoints) else { return nil }
         profileOwnedCouponByContext[key] = access
+        return access
+    }
+
+    /// 1128 gap #29 (O-14b; MP scene-member-invite-history/index.js:245): 我的邀请 reads `api/user/invite_list`
+    /// and the first reward-ledger page `api/user/points/list`. One stable access per signed-in context (the composition
+    /// transport re-checks identity with `===`). Read only; 填写邀请人 (P1-15) is a separate write.
+    func profileInviteHistory(_ context: RuntimeDependencyContext) -> ProfileInviteHistoryReadAccess? {
+        guard context.market == .china else { return nil }
+        let key = contextKey(context)
+        if let existing = profileInviteHistoryByContext[key], !existing.isRevoked { return existing }
+        guard let endpoints = makeEndpoint(context, paths: ProfileInviteHistoryReadRoute.paths),
+              let access = try? ProfileInviteHistoryReadAccess(context: context, approval: endpoints) else { return nil }
+        profileInviteHistoryByContext[key] = access
         return access
     }
 
@@ -1410,6 +1691,13 @@ enum ReviewedPlayerReadRoute {
         return approval
     }
 
+    /// K13: object-card list and IM message images for a signed-in China player or club.
+    func socialReader(_ context: RuntimeDependencyContext) -> SocialReaderProductionApproval? {
+        guard socialRole(context),
+              let endpoints = makeEndpoint(context, paths: ["api/object-card/list", "api/im/messages"]) else { return nil }
+        return playerReads.socialReader(context, endpoints: endpoints)
+    }
+
     func sessionDependencies(_ context: RuntimeDependencyContext) -> NativeRuntimeDependencies {
         guard context.market == .china else { return .dormant }
         let couponPaths: Set<String> = ["api/coupon/qr-token", "api/coupon/status"]
@@ -1417,11 +1705,18 @@ enum ReviewedPlayerReadRoute {
         let couponCodeApproval = couponEndpoints.map {
             CouponCodeApproval(market: .china, endpoints: $0, imageOrigins: [context.baseURL.absoluteString])
         }
+        let devicePaymentOpen = !ReleaseCommerce.closes(.payment, host: context.baseURL.host)
         let orderConfiguration = try? OrderLifecycleProductionConfiguration(
             market: .china, baseURL: context.baseURL, namespace: context.session.namespace,
             accountID: context.session.accountID, role: context.role,
             sourceRevision: OrderLifecycleSourceContract.revision, approvals: [],
-            externalCheckoutApproved: false, devicePaymentApproved: false,
+            // fix/1128-cn-pay P0-2: order-detail Pay runs through RegistrationPaySection (`pay/app` → WeChat SDK → one
+            // `registration/info` read); the review-sheet payment stays closed (externalCheckoutApproved false, no payment
+            // approval) and is not shown (P1-4). Gap #9 (1128 plan): device payment is approved in Release; the WeChat
+            // SDK path is gated by its own build flag (`WeChatPaymentBuildSettings`) and the pay route by
+            // `ReleaseMoneyWriteSwitch` in the composition firewall. Cancel / cancel-refund are the reviewed order actions.
+            // Owner 2026-12-01 (v1 without IAP): device payment is off on the production host (`ReleaseCommerce`).
+            externalCheckoutApproved: false, devicePaymentApproved: devicePaymentOpen,
             allowsReviewedCancellationAndRefund: true
         )
         var imRoutes: [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] = [
@@ -1434,21 +1729,39 @@ enum ReviewedPlayerReadRoute {
             .imStart: Set([try? BusinessRuntimeRoute.post("api/im/start")].compactMap { $0 }),
             .imSend: Set([try? BusinessRuntimeRoute.post("api/im/send"), try? BusinessRuntimeRoute.post("api/im/send-receipt")].compactMap { $0 }),
             .imUnreadTotal: Set([try? BusinessRuntimeRoute.post("api/im/unread-total")].compactMap { $0 }),
-            .inGameChannels: Set([try? BusinessRuntimeRoute.post("api/im/ingame/resolve"), try? BusinessRuntimeRoute.get("api/im/ingame/summary")].compactMap { $0 }),
             .clubChat: Set([try? BusinessRuntimeRoute.post("api/club/chat")].compactMap { $0 })
         ]
         if socialRole(context) { imRoutes.merge(Self.imMediaRoutes()) { $0.union($1) } }
+        // P1-28 (MP chat/index.js chooseMedia → uploadOSS → im/send msg_type image): the chat image row now works.
+        if socialRole(context) { imRoutes[.imUpload] = Set([try? BusinessRuntimeRoute.post("api/common/uploadOSS")].compactMap { $0 }) }
         if socialRole(context) { imRoutes.merge(Self.projectEditorRoutes(baseURL: context.baseURL)) { $0.union($1) } }
         if socialRole(context) { imRoutes.merge(Self.beGapImRoutes()) { $0.union($1) } }
+        // fix-1128b-social #4 (audit H-06a, H-13a): the 发布 tab "+" and club 发布活动 need `publishingService`.
+        if socialRole(context) { imRoutes.merge(MPFirstSocialApprovals.publishingRoutes(baseURL: context.baseURL)) { $0.union($1) } }
+        // fix/1128c-ai-showcase: AI theme draft + quota (player, club); club design, template fill, safety precheck (club).
+        if socialRole(context) { imRoutes.merge(AICreationReleaseApprovals.routes(baseURL: context.baseURL, role: context.role)) { $0.union($1) } }
         let businessConfiguration = try? BusinessRuntimeConfiguration(
             market: .china, baseURL: context.baseURL, namespace: context.session.namespace,
-            accountID: context.session.accountID, routes: imRoutes
+            accountID: context.session.accountID, routes: imRoutes,
+            imMediaOrigins: RetainedImageOrigin.configured(apiBase: context.baseURL,
+                extra: Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String),
+            imImageSelection: socialRole(context)
         )
         let rewardPledge = context.market == .china
         return NativeRuntimeDependencies(
+            // Gap #17 (1128 plan, G-10b): official v1 报名 / 完成, v2 到达 and inbox 接受 / 拒绝 for the signed-in player.
+            officialActionApproval: officialPlayerActions(context),
             configuration: playConfiguration(context),
             businessConfiguration: businessConfiguration,
+            weChatPaymentConfiguration: WeChatPaymentBuildSettings.current,
+            // fix/1128c (plan audit J-04a): shop NPC text + voice reach the server; `shopNpcChat` decides there.
+            shopNPCGrants: playerWritesEnabled ? Self.releaseShopNPCGrants() : .init(),
             couponCodeApproval: couponCodeApproval,
+            // K13: object cards and IM message images. Player and club only.
+            socialReaderApproval: socialReader(context),
+            contextualReviewApproval: contextualReview(context),
+            // CLB-r11-checkin-detail-01 (MP checkin-detail/index.js:143-200): the owner 清退并退款.
+            ownerRefundApproval: playerWritesEnabled ? MPFirstClubApprovals.ownerRefund(context) : nil,
             clubGovernanceApproval: playerWritesEnabled ? MPFirstClubApprovals.governance(context) : nil,
             merchantBusinessApproval: MPFirstMerchantApprovals.business(context),
             merchantEngagementApproval: MPFirstMerchantApprovals.engagement(context),
@@ -1468,8 +1781,13 @@ enum ReviewedPlayerReadRoute {
               let endpoints = makeEndpoint(context, paths: Self.playPaths) else { return nil }
         let key = contextKey(context)
         if let existing = playConfigurationByContext[key] { return existing }
+        // fix-1128b #5 (J-06d/J-12b/J-11c): photo, scan, location and shake device kinds are on, so photo nodes, the filter
+        // camera and the in-store photo step can capture → uploadOSS → `api/play/photo`. #22 (J-07 #2/#6/#7): kit artwork
+        // loads from the same upload-result origins the avatar approval uses (API origin + `CYStampImageOrigins`).
+        // K13: sensors sit between devices and artworkHosts (initializer order).
         let configuration = RuntimeDependencyConfiguration(market: .china, endpoints: endpoints, play: Self.playCapabilities,
-            publisherReads: true, playReadApprovalID: UUID())
+            publisherReads: true, devices: Self.playDevices, sensors: Self.playSensors,
+            artworkHosts: Self.playArtworkHosts(apiBase: context.baseURL), shopNPCWrites: true, playReadApprovalID: UUID())
         playConfigurationByContext[key] = configuration
         return configuration
     }
@@ -1521,6 +1839,7 @@ extension AppCompositionRoot {
         nativeFriendTeamInviteApproval = { [gates] context, mode in gates.friendTeamInvite(context, mode: mode) }
         nativeFriendChannelSourceApproval = { [gates] context, channelID in gates.friendChannelSource(context, channelID: channelID) }
         clubCommunityReadApproval = { [gates] context in gates.clubCommunityRead(context) }
+        clubPostImageUploadApproval = { [gates] context, clubID in gates.clubPostImageUpload(context, clubID: clubID) }
         nativeChannelManagementApproval = { [gates] context, viewer, scope in
             gates.channelManagement(context, viewerRevision: viewer, scope: scope)
         }
@@ -1661,7 +1980,7 @@ extension ReviewedProductionFormMutationRoute {
             guard ReviewedAreaSwitch.merchantWrites(apiHost: url.host) else { return false }
         }
         if isActivityCancel {
-            guard ReviewedAreaSwitch.moneyPayments(apiHost: url.host),
+            guard ReviewedAreaSwitch.hostCancelRefund(apiHost: url.host),
                   let reason = fields["reason"], !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   reason.count <= 200 else { return false }
         }

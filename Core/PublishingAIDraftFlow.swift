@@ -25,8 +25,9 @@ public struct PublishingAIThemeDraft: Equatable {
         guard let body = value.object else { throw PublishModesError.invalidContract }
         var draft = try QuickPublishDraft.parseAI(body); draft.product = product
         draft.subtitle = body["draft"]?.object?["subtitle"]?.text
-        draft.aiTraceID = body["traceId"]?.text
-        self.draft = draft; traceID = draft.aiTraceID; remaining = body["remainingQuota"]?.integer
+        // OWN-D-08.b: a parsed draft is AI content, so a missing traceId falls back to the mark sentinel.
+        draft.aiTraceID = OwnerDecisionAILabel.draftTraceID(body["traceId"]?.text, hasAIContent: true)
+        self.draft = draft; traceID = OwnerDecisionAILabel.persistedTraceID(draft.aiTraceID); remaining = body["remainingQuota"]?.integer
     }
 }
 @MainActor public protocol PublishingAIDraftServing: AnyObject {

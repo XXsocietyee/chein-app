@@ -11,6 +11,13 @@ import SwiftUI
 enum MPCommerceGate {
     static let purchasesEnabled = false
     static let claimsEnabled = false
+    /// JLAND-r11-1: a seat claim is not money or virtual goods (`JourneyLoopSource` `seatClaim … money: false`), so an
+    /// invited friend can claim the seat. MP subpackageJourney/pages/landing/index.js:144-157, 171-199 (`_claimSeat`).
+    /// Gift claims stay on `claimsEnabled`.
+    static let seatClaimsEnabled = true
+    /// JLAND-r11-2: the journey landing gift claim sends only the gift token (no amount, payment or payout), the same
+    /// write as the market gift page (owner rule 2026-11-25). MP subpackageJourney/pages/landing/index.js:201-215.
+    static let journeyGiftClaimsEnabled = true
     static let payoutEnabled = false
 }
 
@@ -166,7 +173,8 @@ enum MPParityRoute: Hashable, Identifiable {
         func positiveIDString(_ key: String) -> String? { positiveID(key).map(String.init) }
         func safeIdentifier(_ key: String) -> String? {
             guard let v = nonEmpty(key),
-                  v.range(of: "\\A[A-Za-z0-9._-]{1,64}\\z", options: .regularExpression) != nil else { return nil }
+                  v.range(of: "\\A[A-Za-z0-9._-]{1,64}\\z", options: .regularExpression) != nil,
+                  v != ".", v != "..", !v.contains("..") else { return nil }
             return v
         }
         switch page {
@@ -286,10 +294,8 @@ enum MPParityRoute: Hashable, Identifiable {
                 // MP cy-empty missing-param: 链接已失效 + 返回 (the deep-link sheet has no system back).
                 MemberMissingLinkState(title: "mp.gift.linkInvalid", identifier: "passGift.missing")
             } else if bindings.isSignedIn?() == false {
-                CYStateLayout(kind: .generic, title: Text("mp.gift.signIn"),
-                              primary: (title: "mp.pass.signIn.action", action: { PlayerJourneySignInBridge.shared.request() }),
-                              primaryStyle: .primary, primaryIdentifier: "passGift.signIn")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // MP market/gift: a guest still sees 好友送你一份通行证 · 领取; 领取 asks to sign in (`ensureLoginFor`, js:96).
+                PassGiftClaimView(state: PassGiftClaimState(), onClaim: { PlayerJourneySignInBridge.shared.request() }, onOpenGifts: {})
             } else if let make = bindings.passGift { PassGiftClaimHost(binding: make(token)) } else { unavailable }
         case .platformCode:
             PlatformCodeRedeemPage()
@@ -311,6 +317,12 @@ enum MPParityRoute: Hashable, Identifiable {
             if let make = bindings.journeyReport { JourneyReportHost(binding: make(scope), scope: scope) } else { unavailable }
         case .journeySettle(let scope):
             if let make = bindings.journeySettle { JourneySettleHost(binding: make(scope), scope: scope) } else { unavailable }
+        // Owner 2026-12-01 (v1 without IAP): payout and settlement pages open only while payouts are on; a link to one
+        // lands on the quiet unavailable state instead of a page whose actions are all closed.
+        case .clubPayoutReceiver where !ReleaseMoneyWriteSwitch.payoutEnabled,
+             .merchantPayoutAccount where !ReleaseMoneyWriteSwitch.payoutEnabled,
+             .clubSettlement where !ReleaseMoneyWriteSwitch.payoutEnabled:
+            unavailable
         case .clubPayoutReceiver(let clubID, let mine):
             ClubPayoutReceiverView(clubID: clubID, mine: mine)
         case .merchantPayoutAccount:
@@ -325,9 +337,7 @@ enum MPParityRoute: Hashable, Identifiable {
     }
 
     private var unavailable: some View {
-        CYEmptyState(systemImage: "tray", "mp.route.unavailable", messageIdentifier: "mp.route.unavailable")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CYNight.ink0.ignoresSafeArea())
+        RouteUnavailableState()
     }
 }
 
@@ -418,7 +428,7 @@ struct MPRow: View {
 
 /// Hairline between rows inside an `MPCard`.
 struct MPDivider: View {
-    var body: some View { Rectangle().fill(CYColor.borderSubtle).frame(height: 0.5).padding(.leading, CYSpacing.lg).accessibilityHidden(true) }
+    var body: some View { Divider().padding(.leading, CYSpacing.lg).accessibilityHidden(true) } // native-r3-b: system hairline
 }
 
 /// Rows separated by hairlines.
@@ -432,70 +442,6 @@ struct MPRows<Item: Identifiable, Row: View>: View {
                 row(item)
             }
         }
-    }
-}
-
-struct MPSectionHeader: View {
-    let title: LocalizedStringKey
-    var body: some View {
-        // Native inset-grouped section header (native-ios-r1 §3.2): .footnote secondary, sentence case, row inset.
-        Text(title).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            .textCase(nil)
-            .padding(.horizontal, CYSpacing.lg)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// Chip tabs with a sliding selection pill (matched geometry; cross-fade under Reduce Motion).
-struct MPChipTabs<Tab: Hashable & Identifiable>: View {
-    let tabs: [Tab]
-    @Binding var selection: Tab?
-    let title: (Tab) -> Text
-    var identifier: (Tab) -> String
-    @Namespace private var pill
-
-    init(tabs: [Tab], selection: Binding<Tab?>, title: @escaping (Tab) -> Text, identifier: @escaping (Tab) -> String = { "mp.tab.\($0.id)" }) {
-        self.tabs = tabs; self._selection = selection; self.title = title; self.identifier = identifier
-    }
-
-    init(tabs: [Tab], selection: Binding<Tab>, title: @escaping (Tab) -> Text, identifier: @escaping (Tab) -> String = { "mp.tab.\($0.id)" }) {
-        self.init(tabs: tabs, selection: Binding<Tab?>(get: { selection.wrappedValue }, set: { if let new = $0 { selection.wrappedValue = new } }),
-                  title: title, identifier: identifier)
-    }
-    @QuestifyReduceMotion private var reduceMotion
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYSpacing.sm) {
-                ForEach(tabs) { tab in
-                    let on = tab == selection
-                    Button {
-                        withAnimation(CYMotion.resolve(.spring(response: 0.32, dampingFraction: 0.82), reduceMotion: reduceMotion)) { selection = tab }
-                    } label: {
-                        title(tab)
-                            .cyText(.label)
-                            .foregroundStyle(on ? CYColor.textOnAccent : CYColor.textSecondary)
-                            .padding(.horizontal, CYSpacing.lg)
-                            .frame(minHeight: 36)
-                            .background {
-                                if on {
-                                    Capsule(style: .continuous).fill(CYColor.selection).matchedGeometryEffect(id: "pill", in: pill)
-                                } else {
-                                    Capsule(style: .continuous).fill(CYColor.bgElevated)
-                                }
-                            }
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
-                    .accessibilityIdentifier(identifier(tab))
-                    .cyHaptic(.selection, trigger: on)
-                }
-            }
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-        }
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -547,16 +493,18 @@ struct MPAvatar: View {
     let initial: String
     var size: CGFloat = 40
     var body: some View {
+        // One avatar fallback app-wide: the MP default face `/images/d_profile.png` (as `CYAvatarView`,
+        // `ClubMPAvatar`, square and settings), never a per-screen monogram. `initial` stays for callers.
         ZStack {
-            Circle().fill(CYNight.ink2)
+            MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
             if let url {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Text(verbatim: initial).cyText(.label) }
-                    .clipShape(Circle())
-            } else {
-                Text(verbatim: initial).cyText(.label).foregroundStyle(CYColor.textPrimary)
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
+                }
             }
         }
         .frame(width: size, height: size)
+        .clipShape(Circle())
         .accessibilityHidden(true)
     }
 }
@@ -576,7 +524,8 @@ struct MPLoadSwitch<Value: Equatable, Content: View>: View {
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .accessibilityIdentifier("\(identifier).loading")
         case .failed(let message):
-            CYStateLayout(kind: .failure, title: message.map { Text(verbatim: $0) } ?? Text(errorTitle),
+            // MP cy-error: the page's own title (e.g. 读取失败) stays the title; the server sentence is the sub.
+            CYStateLayout(kind: .failure, title: Text(errorTitle), detail: message.map { Text(verbatim: $0) },
                           primary: (title: "action.retry", action: onRetry), primaryStyle: .secondary, primaryIdentifier: "\(identifier).retry")
                 .accessibilityIdentifier("\(identifier).error")
         case .ready(let value):

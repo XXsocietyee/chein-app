@@ -8,7 +8,8 @@ final class ClubEnrollmentFlowTests: XCTestCase {
     }
     func testFocusedRosterOpensTicketAndCheckinReturnsToRoster() {
         let app = launch(); XCTAssertTrue(app.buttons["club.enroll.team.91"].waitForExistence(timeout: 5))
-        let checkin = app.buttons["club.enroll.checkin.121"]
+        // G6-a11y: the status chip is hidden from accessibility (duplicate stop); the person button opens the same detail.
+        let checkin = app.buttons["club.enroll.profile.121"]
         XCTAssertTrue(revealFixtureElement(checkin, in: app), app.debugDescription)
         XCTAssertTrue(checkin.waitForExistence(timeout: 5)); checkin.tap()
         XCTAssertTrue(app.descendants(matching: .any)["club.gov.fact.registrationId"].waitForExistence(timeout: 5))

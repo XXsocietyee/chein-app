@@ -103,15 +103,12 @@ enum BundleOrderStatusPresentation {
             if let order {
                 orderBody(order)
             } else if banner == .none {
-                ContentUnavailableView(
-                    Cloud03Copy.line("还没有可显示的订单", "No order to show", locale: locale),
-                    systemImage: "shippingbox"
-                )
-                .listRowBackground(Color.clear)
+                RouteUnavailableState(identifier: "bundle.order.empty", title: Text("cloud03.order.empty"))
+                    .listRowBackground(Color.clear)
             }
         }
         .cyAnimation(value: poller?.state)
-        .cyHaptic(.success, trigger: receiptFound) { _, new in new }
+        .cyHaptic(.success, trigger: receiptFound, where: CYHapticTransition.isOn)
         .onDisappear { poller?.poller.stop() }
     }
 
@@ -240,7 +237,7 @@ struct Cloud03Note: View {
         case .success: return .green
         case .warning: return .orange
         case .danger: return .red
-        case .info, .rare: return .accentColor
+        case .info, .rare: return CYColor.brand
         }
     }
 }

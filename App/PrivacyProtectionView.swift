@@ -10,11 +10,18 @@ struct PrivacyProtectionView: View {
         privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true
     )
     @State private var granted: Bool
+    private let signedIn: Bool
     @State private var document: AuthEntryLegalSheet?
+    /// mp-settings r3: MP pages/privacy settled state lists 首页城市自动定位 · 附近的人位置分享 · 漫游定位 · 我的待审媒体
+    /// under the guide link. Signed-in hosts pass the same controls page Settings › 隐私与定位 opens; nil hides the row.
+    var moreSettings: (() -> AnyView)? = nil
 
     init(market: RegionalMarket?, policy: UsageConsentPolicy = UsageConsentEnvironment.policy,
-         legalReader: (any SettingsLegalReading)? = nil) {
+         legalReader: (any SettingsLegalReading)? = nil, signedIn: Bool = false,
+         moreSettings: (() -> AnyView)? = nil) {
         self.market = market
+        self.moreSettings = moreSettings
+        self.signedIn = signedIn
         self.policy = policy
         let resolvedReader = legalReader ?? SettingsBundledLegalReader(
             privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true
@@ -44,6 +51,7 @@ struct PrivacyProtectionView: View {
                         Text(LocalizedStringKey(item.id + ".detail"), tableName: "PrivacyGuideSummary").font(.subheadline).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
             .accessibilityIdentifier("privacy.guide.summaryItems")
@@ -51,8 +59,6 @@ struct PrivacyProtectionView: View {
                 Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: { Text("authEntry.gate.openPrivacyGuide", tableName: "AuthEntry") }
                     .accessibilityIdentifier("authEntry.privacy.guide")
                     .accessibilityLabel(Text("authEntry.gate.openPrivacyGuide", tableName: "AuthEntry"))
-                    .accessibilityValue(Text("authEntry.gate.lead", tableName: "AuthEntry"))
-                    .accessibilityHint(Text("authEntry.privacy.manage", tableName: "AuthEntry"))
                 if !isPrivacyPolicyBundled {
                     ContentUnavailableView {
                         Label { Text("authEntry.privacy.guideUnavailable", tableName: "AuthEntry") } icon: { Image(systemName: "doc.questionmark") }
@@ -62,19 +68,34 @@ struct PrivacyProtectionView: View {
                 Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: { Text("authEntry.gate.openAgreement", tableName: "AuthEntry") }
                     .accessibilityIdentifier("authEntry.privacy.agreement")
                     .accessibilityLabel(Text("authEntry.gate.openAgreement", tableName: "AuthEntry"))
-                    .accessibilityValue(Text("authEntry.gate.lead", tableName: "AuthEntry"))
-                    .accessibilityHint(Text("authEntry.privacy.manage", tableName: "AuthEntry"))
+            }
+            if granted, signedIn, let moreSettings {
+                Section {
+                    NavigationLink { moreSettings() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("privacy.page.moreSettings")
+                            Text("privacy.page.moreSettingsDetail").font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityIdentifier("privacy.page.moreSettings")
+                }
             }
             Section {
                 LabeledContent {
-                    if granted { Label { Text("authEntry.privacy.consentGranted", tableName: "AuthEntry") } icon: { Image(systemName: "checkmark.seal") }.foregroundStyle(.green) }
-                    else { Label { Text("authEntry.privacy.consentMissing", tableName: "AuthEntry") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(.orange) }
+                    if granted { Label { Text("authEntry.privacy.consentGranted", tableName: "AuthEntry") } icon: { Image(systemName: "checkmark.seal") }.foregroundStyle(CYColor.successText) }
+                    else { Label { Text("authEntry.privacy.consentMissing", tableName: "AuthEntry") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(CYColor.warningText) }
                 } label: { Text("authEntry.privacy.consentStatus", tableName: "AuthEntry") }
                     .accessibilityIdentifier("authEntry.privacy.consentStatus")
                     .accessibilityLabel(Text("authEntry.privacy.consentStatus", tableName: "AuthEntry"))
                     .accessibilityValue(Text(LocalizedStringKey(granted ? "authEntry.privacy.consentGranted" : "authEntry.privacy.consentMissing"), tableName: "AuthEntry"))
-                    .accessibilityHint(Text("authEntry.privacy.manage", tableName: "AuthEntry"))
                 Text("authEntry.privacy.manage", tableName: "AuthEntry").font(.footnote).foregroundStyle(.secondary)
+                // MP pages/privacy: agreed while signed out -> recorded once back online.
+                if granted && !signedIn {
+                    Text("usageConsent.offline.signedOut").font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("usageConsent.offline.signedOut")
+                }
                 if granted {
                     Button(role: .destructive) {
                         policy.decline()
@@ -94,7 +115,7 @@ struct PrivacyProtectionView: View {
         .navigationTitle(Text("authEntry.privacy.title", tableName: "AuthEntry")).navigationBarTitleDisplayMode(.inline)
         .cySheet(item: $document) { sheet in Group {
             NavigationStack {
-                SettingsLegalDocumentView(type: sheet.type, market: market, reader: legalReader)
+                SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { document = nil } } }
             }
             }

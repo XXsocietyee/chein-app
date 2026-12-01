@@ -69,7 +69,11 @@ class PaidInstallReentrySourceContracts(unittest.TestCase):
         added = '.disabled(confirmedRequestId != nil || !presentation.canConfirmUpgrade(confirmedByBuyer: confirmedByBuyer))'
         self.assertEqual(source.count(added), 1)
         original = source.replace(added, '.disabled(!presentation.canConfirmUpgrade(confirmedByBuyer: confirmedByBuyer))')
-        self.assertEqual(hashlib.sha256(original.encode()).hexdigest(), '2a0e7d4396b71e579fa0fd8a1692989b4fcdd23d3b962e9c419af48ae4339300')
+        # Re-pinned after 225fd1fb8 (native r2 group 5): CYPillButton/cyText -> Apple Button/.font only;
+        # the submitUpgradeDraft action and the confirmedRequestId single-request guard are unchanged.
+        # Re-pinned in ds-consistency r3 run 48: manifest / error notice `.red` -> `CYColor.dangerText`, removed note `.orange` -> `CYColor.warningText` (colour only).
+        # Re-pinned in ds-consistency r3 run 49: added / saved `.green` -> `CYColor.successText` (colour only).
+        self.assertEqual(hashlib.sha256(original.encode()).hexdigest(), '64c19313947c01e1cb89679ef5d29f43f55a0b01715722d59a044a88e5103f7f')
         self.assertIn('guard confirmedRequestId == nil else { return }', source)
         self.assertNotIn('.modWorkflow', source)
 

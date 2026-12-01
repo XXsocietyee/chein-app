@@ -34,7 +34,8 @@ class JoinedInvitationDetailNavigationTests(unittest.TestCase):
         presentation = (ROOT / 'Core/TeamPagePresentation.swift').read_text()
         self.assertIn('public static let unknownCountText = "\u2014"', presentation)
         self.assertNotEqual('\u2014', '0')
-        self.assertIn('joined >= 0, maximum > 0 else { return unknownCountText }', presentation)
+        # MP ec6bda99 member-count.wxs: a lone known side shows alone; neither known hides the cell (nil), never 0.
+        self.assertIn('case (nil, nil): return nil', presentation)
         self.assertNotIn('joined ?? 0', presentation)
         self.assertNotIn('maximum ?? 0', presentation)
         for forbidden in ['showsMerchantChoice = true', 'paymentEnabled = true', 'payoutEnabled = true', 'withdrawalEnabled = true', 'virtualGoodsEnabled = true', 'http://', 'https://']:

@@ -36,7 +36,7 @@ import UIKit
                         preferenceModel: { nodeID in session.playPreference(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()) },
                         summaryModel: { session.playOperatingSummary(topicID: $0) },
                         playerModel: session.playPlayer(scope: scope),
-                        circleModel: session.playCircle(topicID: model.snapshot?.result.topicID) ?? session.productionPlayCircle(topicID: model.snapshot?.result.topicID),
+                        circleModel: session.productionPlayCircle(topicID: model.snapshot?.result.topicID) ?? session.playCircle(topicID: model.snapshot?.result.topicID),
                         finishRouteModel: finishRoute,
                         themeRecordsModel: auxiliary.records,
                         backpackModel: auxiliary.backpack,
@@ -49,7 +49,8 @@ import UIKit
                         narrativeModel: { session.journeyNarrative(scope: scope, topicID: model.snapshot?.result.topicID, query: $0) },
                         narrativeImageReader: session.journeyNarrativeImageReader, shopNPCModel: { session.shopNPCNodeHost(scope: scope, nodeID: $0, runtime: model) },
                         invalidateShopNPC: session.invalidateShopNPCConversations,
-                        storeDayModel: { session.playStoreDay(scope: scope, nodeID: $0) },
+                        storeDayModel: { nodeID in session.playStoreDay(scope: scope, nodeID: nodeID, evidence: PlayStoreDayDeviceEvidence(makeDevice: {
+                            session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()) })) },
                         teamPoolModel: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
                         mediaScope: session.platformConsumers.scope,
                         makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
@@ -63,6 +64,8 @@ import UIKit
                         .environment(\.inGameChannelHost, session.inGameChannelHost)
                         .task(id: session.cityPlayerReadIdentity) { await session.loadCityGamePlayRead() }
                         .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
+                        .environment(\.playToolsSessionStatsLoader, PlayToolsSessionStatsRead.make(session: session))
+                        .environment(\.playOrientBoardLoader, OrientScoreBoardRead.make(session: session))
                         .task(id: session.sessionRevision) { await mountTeamAndFinish(scope: scope, model: model) }
                         .task(id: session.sessionRevision) { await consumeInviteCode(scope: scope) }
                 } else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }
@@ -94,7 +97,7 @@ import UIKit
     private func consumeInviteCode(scope: PlaySessionScope) async {
         guard !consumedInviteCode, let code = inviteCode?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty,
               case .topic(let topicID) = scope,
-              let circle = session.playCircle(topicID: topicID) ?? session.productionPlayCircle(topicID: topicID) else { return }
+              let circle = session.productionPlayCircle(topicID: topicID) ?? session.playCircle(topicID: topicID) else { return }
         consumedInviteCode = true
         await circle.loadOffers()
         await circle.open(inviteCode: code)

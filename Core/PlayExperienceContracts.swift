@@ -107,6 +107,8 @@ public struct PlayExperienceDocument: Decodable, Equatable {
     public let contentVersion: String?
     /// Cast fields from this nodes read. `.null` when the route has no cast.
     public let castPayload: PlayWireValue
+    /// G3: MP `utils/walking-sync.js` corridor beats; root first, else `chapters[0].corridorBeats`. Empty when absent.
+    public let corridorBeats: [PlayCorridorBeat]
     public init(from decoder: Decoder) throws {
         base = try PlayNodesResult(from: decoder)
         let raw = try PlayWireValue(from: decoder)
@@ -131,6 +133,8 @@ public struct PlayExperienceDocument: Decodable, Equatable {
         else if let published = raw["publishedConfigVersion"].tolerantInteger, published > 0 { contentVersion = "p\(published)" }
         else { contentVersion = nil }
         castPayload = CastRuntimeFacts.payload(from: raw)
+        let rootBeats = PlayCorridorBeat.parse(raw["corridorBeats"])
+        corridorBeats = rootBeats.isEmpty ? PlayCorridorBeat.parse(raw["chapters"].array?.first?["corridorBeats"] ?? .null) : rootBeats
     }
 }
 public struct PlayNodeExtras: Equatable {
@@ -150,10 +154,17 @@ public struct PlayNodeExtras: Equatable {
     public let audioURL: String?
     public let medalName: String?
     public let medalImage: String?
+    /// MP `pages/play/index.js:5296` `medalStyle: n.medalStyle || 'glow'`: `glow` (二维发光) or `enamel` (3D 珐琅).
+    public let medalStyle: String
+    public var medalIsEnamel: Bool { medalStyle == "enamel" }
     public let couponID: Int?
     public let dispatchedTask: PlayRandomDispatchedTask?
     /// `photoCheck.mode`. `"RECORD"` is the skippable photo record; anything else is an ordinary photo.
     public let photoCheckMode: String?
+    /// G3: author `mistakeCooldownSec` (server clamps 0–15). Nil = not set; use `PlayMistakeCooldown.seconds`.
+    public let mistakeCooldownSec: Double?
+    /// G3: MP `remoteFallbackImage` (现场被围挡/找不到？查看实景参考图继续). Raw ref; may be `media-asset:<id>`.
+    public let remoteFallbackImage: String?
     init(raw: PlayWireValue) {
         merchantID = raw["merchantId"].tolerantInteger
         hint1 = raw["hint1"].text; hint2 = raw["hint2"].text; hintCost = raw["hintCost"].tolerantInteger
@@ -162,9 +173,13 @@ public struct PlayNodeExtras: Equatable {
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
         usedHints = raw["usedHints"].array?.compactMap(\.text) ?? []
         sensorConfig = raw["sensorConfig"]; uploadedImage = raw["imgUrl"].text; storyImage = raw["storyImg"].text; audioURL = raw["audioUrl"].text
-        medalName = raw["medalName"].text; medalImage = raw["medalImg"].text; couponID = raw["couponId"].tolerantInteger
+        medalName = raw["medalName"].text; medalImage = raw["medalImg"].text
+        medalStyle = raw["medalStyle"].text.flatMap { $0.isEmpty ? nil : $0 } ?? "glow"; couponID = raw["couponId"].tolerantInteger
         dispatchedTask = PlayRandomDispatchedTask(wire: raw["dispatchedTask"])
         photoCheckMode = raw["photoCheck"]["mode"].text
+        mistakeCooldownSec = raw["mistakeCooldownSec"].parityNumber
+        let fallback = raw["remoteFallbackImage"].parityText
+        remoteFallbackImage = fallback.isEmpty ? nil : fallback
     }
 }
 
@@ -218,6 +233,13 @@ public enum PlayRunKeepsakes {
             return PlayEvidenceCard(id: node.id, title: node.name, text: String(text.prefix(4_000)))
         }
     }
+    /// PLAY-r11-2: the 游玩工具 证据卡 — finished stations' `passText` (MP pages/play/utils/evidence-cards.js:1-6).
+    public static func passTextEvidence(in snapshot: PlaySnapshot) -> [PlayEvidenceCard] {
+        snapshot.visibleNodes.compactMap { node in
+            guard snapshot.isDone(node), let text = node.passText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return PlayEvidenceCard(id: node.id, title: node.name, text: String(text.prefix(4_000)))
+        }
+    }
     public static func photos(in snapshot: PlaySnapshot) -> [PlayRunPhoto] {
         snapshot.visibleNodes.compactMap { node in
             guard node.done == true, let url = node.photoURL?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty else { return nil }
@@ -225,6 +247,140 @@ public enum PlayRunKeepsakes {
         }
     }
 }
+/// mp-journey r3: one 旅程手记 row (MP pages/play/index.js `buildJournal`, `.jkv` key · title · first line).
+public struct PlayJournalRow: Equatable, Identifiable {
+    public enum Key: Equatable {
+        /// City run, finished station: 第 N 站 (title = station name, shown as 已抵达).
+        case station(Int)
+        /// Free exploration, finished place in the player's own order: 我的第 K 步.
+        case step(Int)
+        /// The next place to go: 此刻.
+        case now
+        /// City run, a station after the next one: 前路未知 (no detail entry).
+        case ahead
+        /// Free exploration, not visited yet: 未到 (name only).
+        case notYet
+    }
+    public let id: Int
+    public let key: Key
+    public let title: String
+    /// First paragraph, at most 40 characters (MP `kvS`). Nil when the MP writes none.
+    public let excerpt: String?
+    /// True for a station further ahead: the MP shows a scrambled line instead of the text.
+    public let redacted: Bool
+    /// Chapter title before the first row of each chapter, only on multi-chapter routes.
+    public let chapterHead: String?
+    /// Full story for the detail page (MP `openStory`); nil for rows without a detail entry.
+    public let story: String?
+    public let coverURL: String?
+    public var opensStory: Bool { key != .ahead && key != .notYet }
+}
+
+public enum PlayJournal {
+    /// MP 旅程手记 head rows (`journeyAttributes` = `routeState.attributes`), before the station rows.
+    public static func attributes(in snapshot: PlaySnapshot) -> [PlayRouteAttribute] {
+        (snapshot.authority ?? snapshot.result.routeState)?.attributes ?? []
+    }
+    /// MP `buildJournal`: branch routes in the MP `orderedJourneyNodes` order, city runs in station order,
+    /// free exploration finished-first.
+    public static func rows(in snapshot: PlaySnapshot) -> [PlayJournalRow] {
+        let cityRun = snapshot.result.mode == 1
+        let branchRoute = snapshot.route?.isBranch == true
+        let visible = snapshot.visibleNodes
+        let ordered: [PlayNode]
+        let focusIndex: Int?
+        if let route = snapshot.route, branchRoute {
+            ordered = branchOrder(visible, route: route, snapshot: snapshot)
+            focusIndex = branchFocus(ordered, route: route, snapshot: snapshot)
+        } else if cityRun {
+            ordered = visible.enumerated().sorted { lhs, rhs in
+                (lhs.element.sortID ?? Int.max, lhs.offset) < (rhs.element.sortID ?? Int.max, rhs.offset)
+            }.map { $0.element }
+            focusIndex = ordered.firstIndex { !snapshot.isDone($0) }
+        } else {
+            ordered = visible.filter { snapshot.isDone($0) } + visible.filter { !snapshot.isDone($0) }
+            focusIndex = ordered.firstIndex { !snapshot.isDone($0) }
+        }
+        let chapterIDs = ordered.compactMap { $0.chapterID }
+        let multiChapter = chapterIDs.count == ordered.count && Set(chapterIDs).count > 1
+        var chapterNames: [Int: String] = [:]
+        for chapter in snapshot.result.chapters { chapterNames[chapter.id] = chapter.name ?? "" }
+        var previousChapter: Int? = nil
+        var rows: [PlayJournalRow] = []
+        for (index, node) in ordered.enumerated() {
+            let done = snapshot.isDone(node)
+            let paragraph = firstParagraph(node.description)
+            let key: PlayJournalRow.Key
+            var excerpt: String? = paragraph
+            var redacted = false
+            if done {
+                key = cityRun && !branchRoute ? .station(index + 1) : .step(index + 1)
+            } else if index == focusIndex {
+                key = .now
+            } else if cityRun {
+                key = .ahead
+                let gap = index - (focusIndex ?? ordered.count) - 1
+                if gap > 0 { excerpt = nil; redacted = true }
+            } else {
+                key = .notYet
+                excerpt = nil
+            }
+            var head: String? = nil
+            if multiChapter, let chapterID = node.chapterID, chapterID != previousChapter {
+                head = chapterNames[chapterID] ?? ""
+                previousChapter = chapterID
+            }
+            let opens = key != .ahead && key != .notYet
+            let cover = node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL)
+            rows.append(PlayJournalRow(id: node.id, key: key, title: node.name ?? "", excerpt: excerpt, redacted: redacted,
+                                       chapterHead: head, story: opens ? (node.description ?? "") : nil,
+                                       coverURL: opens ? cover : nil))
+        }
+        return rows
+    }
+
+    /// MP `play-route-state.js` `orderedJourneyNodes`: finished first, then the current / recommended stop, then the
+    /// rest; inside each group by the decision-log order, then `sortId`.
+    static func branchOrder(_ nodes: [PlayNode], route: PlayRouteState, snapshot: PlaySnapshot) -> [PlayNode] {
+        var decisionOrder: [Int: Int] = [:]
+        if let log = route.decisionLog {
+            for (position, entry) in log.entries.enumerated() {
+                let index = position < log.sourceIndices.count ? log.sourceIndices[position] : position
+                if decisionOrder[entry.fromNodeID] == nil { decisionOrder[entry.fromNodeID] = index * 2 }
+                if decisionOrder[entry.toNodeID] == nil { decisionOrder[entry.toNodeID] = index * 2 + 1 }
+            }
+        }
+        func rank(_ node: PlayNode) -> Int {
+            if snapshot.isDone(node) { return 0 }
+            if node.id == route.currentNodeID || node.id == route.recommendedNodeID { return 1 }
+            return 2
+        }
+        return nodes.enumerated().sorted { lhs, rhs in
+            let left = (rank(lhs.element), decisionOrder[lhs.element.id] ?? Int.max, lhs.element.sortID ?? 0, lhs.offset)
+            let right = (rank(rhs.element), decisionOrder[rhs.element.id] ?? Int.max, rhs.element.sortID ?? 0, rhs.offset)
+            return left < right
+        }.map { $0.element }
+    }
+
+    /// MP `resolveNextRouteNode` for a branch route: the recommended, else the current stop, only while it is
+    /// unfinished and PLAYABLE; otherwise there is no 此刻 row.
+    static func branchFocus(_ ordered: [PlayNode], route: PlayRouteState, snapshot: PlaySnapshot) -> Int? {
+        for candidate in [route.recommendedNodeID, route.currentNodeID] {
+            guard let candidate, let index = ordered.firstIndex(where: { $0.id == candidate }) else { continue }
+            let node = ordered[index]
+            if !snapshot.isDone(node), route.nodeStates[node.id] == "PLAYABLE" { return index }
+        }
+        return nil
+    }
+
+    static func firstParagraph(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let first = text.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        let trimmed = first.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : String(trimmed.prefix(40))
+    }
+}
+
 public enum PlayNodeTask: String, CaseIterable {
     case answer, photo, scan, arrive, preference, sensor, merchantScan, merchantPhoto, merchantVerify, unsupported
     public static func resolve(mode: Int?, node: PlayNode) -> Self {
@@ -275,9 +431,13 @@ public struct PlayEndingDocument: Decodable, Equatable {
 public struct PlayCompanionLeaderboard: Equatable {
     public struct Row: Equatable, Identifiable {
         public let id: Int; public let rank: Int?; public let name: String?; public let score: Int; public let rankPercentage: String?
+        /// G8 tools_popups #23 (MP index.wxml:2016-2017): the member's avatar, https only; nil shows the grey placeholder.
+        public let avatar: String?
         init(_ raw: PlayWireValue) throws {
             guard let id = raw["memberId"].integer, id > 0, let score = raw["score"].integer, score >= 0 else { throw PlayExperienceError.malformed }
             self.id = id; self.score = score; rank = raw["rank"].integer; name = raw["nickname"].text; rankPercentage = raw["rankPercentage"].text
+            avatar = raw["avatar"].text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.lowercased().hasPrefix("https://") ? $0 : nil }
             guard raw["rank"] == .null || (rank ?? 0) > 0 else { throw PlayExperienceError.malformed }
         }
     }
@@ -293,9 +453,31 @@ public struct PlayCompanionLeaderboard: Equatable {
         } else if me.rank != nil { throw PlayExperienceError.malformed }
     }
 }
+/// MP pages/play/utils/lead-chapter-hold.js (P-08 / P-35). The real gate stays on the server; this only says it first.
+public enum PlayLeadChapterHold {
+    /// A running led team (status 2) whose released chapter is earlier than `chapterID` in the route's chapter order.
+    public static func holds(lead: PlayLeadProgress?, chapterID: Int?, chapterOrder: [Int]) -> Bool {
+        guard let lead, lead.exists, lead.status == 2, let current = lead.currentChapterID, let chapterID,
+              current != chapterID, let mine = chapterOrder.firstIndex(of: chapterID),
+              let released = chapterOrder.firstIndex(of: current) else { return false }
+        return mine > released
+    }
+
+    /// 队长放行了「name」 / 队长放行了下一章 when the released chapter changed between two reads. A first read is not a release.
+    public static func releaseCue(previous: PlayLeadProgress?, next: PlayLeadProgress?) -> String? {
+        guard let previous, let next, previous.exists, next.exists, let before = previous.currentChapterID,
+              let after = next.currentChapterID, before != after else { return nil }
+        let name = (next.chapterName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? W8Text.t("队长放行了下一章", "The captain opened the next chapter")
+                            : W8Text.t("队长放行了「\(name)」", "The captain opened “\(name)”")
+    }
+}
+
 public struct PlayLeadProgress: Equatable {
     public struct Member: Equatable, Identifiable {
         public let id: Int; public let name: String?; public let done: Int?; public let arrived: Bool; public let isLeader: Bool
+        /// mp-journey-b r3: MP 集合屏 `item.avatar` (an image only when set; dimmed until the member arrives).
+        public var avatar: String? = nil
     }
     public let exists: Bool
     public let isLeader: Bool
@@ -311,19 +493,29 @@ public struct PlayLeadProgress: Equatable {
     public let nextChapterID: Int?
     /// Members stuck at a sensor station who asked to skip it. At most eight, as the mini-program shows.
     public let skipRequests: [SkipRequest]
+    /// mp-journey r3: MP `lead.total` (the whole team; `members` is capped at eight), `sessionEnded`, `freeEntry` (P-13).
+    public let total: Int?
+    public let ended: Bool
+    public let freeEntry: Bool
+    /// MP `hud.topBanner` leadbar: a team in progress (status 2) or an ended session; a free-entry team only once ended.
+    public var showsLeadBar: Bool { exists && (status == 2 || ended) && (!freeEntry || ended) }
     public struct SkipRequest: Equatable, Identifiable {
         public var id: String { "\(memberID):\(nodeID)" }
         public let memberID: Int; public let nodeID: Int; public let nickname: String?
     }
     public var allArrived: Bool { !members.isEmpty && (arrived ?? -1) >= members.count }
+    /// MP 集合屏 (`index.wxml:1090`): the team is gathering and not a free-entry team.
+    public var isGathering: Bool { exists && status == 1 && !freeEntry }
     init(_ raw: PlayWireValue) throws {
         guard let exists = raw["exists"].bool else { throw PlayExperienceError.malformed }
         self.exists = exists; isLeader = raw["isLeader"].bool == true; leaderMemberID = raw["leaderMemberId"].integer
         status = raw["status"].integer; chapterName = raw["chapterName"].text; broadcast = raw["broadcast"].text
+        total = raw["total"].integer; ended = raw["sessionEnded"].bool == true; freeEntry = raw["freeEntry"].bool == true
         arrived = raw["arrived"].integer; meArrived = raw["meArrived"].bool == true || raw["meArrived"].integer == 1
         members = try (raw["members"].array ?? []).map { item in
             guard let id = item["memberId"].integer, id > 0 else { throw PlayExperienceError.malformed }
-            return Member(id: id, name: item["nickname"].text, done: item["done"].integer, arrived: item["arrived"].bool == true, isLeader: item["isLeader"].bool == true)
+            return Member(id: id, name: item["nickname"].text, done: item["done"].integer, arrived: item["arrived"].bool == true, isLeader: item["isLeader"].bool == true,
+                          avatar: item["avatar"].text.flatMap { $0.isEmpty ? nil : $0 })
         }
         guard Set(members.map(\.id)).count == members.count else { throw PlayExperienceError.malformed }
         currentChapterID = raw["currentChapterId"].integer.flatMap { $0 > 0 ? $0 : nil }
@@ -336,7 +528,9 @@ public struct PlayLeadProgress: Equatable {
     public func allows(_ action: PlayLeadAction, accountID: Int) -> Bool {
         if action == .arrive { return exists && !meArrived }
         guard isLeader, leaderMemberID == accountID else { return false }
-        if action == .start { return !exists }
+        // MP index.wxml:1103 / index.js:6189 (`leadStart`): the leader also starts from the gathering screen
+        // (`lead.exists && status == 1 && !freeEntry`) with 开始行程.
+        if action == .start { return !exists || isGathering }
         guard exists else { return false }
         return action != .unlockChapter || ChapterArrivalLock.opens(arrivedAtStop: meArrived && allArrived, chapterLocked: false)
     }
@@ -461,6 +655,183 @@ public struct PlayRandomDispatchedTask: Equatable, Decodable, Sendable {
 
     fileprivate static func isEnglish(_ locale: Locale) -> Bool {
         locale.identifier.lowercased().hasPrefix("en")
+    }
+}
+
+/// mp-journey r3: M2 夜间提示. A self-play completion between 22:00 and 06:00 comes back with `nightWarning: true`
+/// (MP pages/play/index.js `_flashNightHint`); the player shows one non-blocking line that fades on its own.
+public enum PlayNightWarning {
+    /// MP shows the line for 4.6 s.
+    public static let displaySeconds: Double = 4.6
+    /// Only a literal true (or 1) turns it on; a missing or malformed field never does.
+    public static func isOn(_ receipt: PlayWireValue?) -> Bool {
+        guard let receipt else { return false }
+        return receipt["nightWarning"].bool == true || receipt["nightWarning"].integer == 1
+    }
+}
+
+/// mp-journey r3: MP `pages/play/index` `.play-timebar` (路线恢复横幅, `_routeNoticeForState`) by route status.
+/// The route notice wins over the 非阻断 time line (`timeNote` while `playable == false`).
+public enum PlayRunRouteNotice: String, Equatable {
+    case withdrawn, ended, fallback
+
+    public static func of(_ route: PlayRouteState?) -> PlayRunRouteNotice? {
+        switch route?.status ?? "" {
+        case "UNAVAILABLE", "WITHDRAWN", "CONFIG_WITHDRAWN": return .withdrawn
+        case "ENDED", "CANCELLED", "EXPIRED": return .ended
+        case "FALLBACK": return .fallback
+        default: return nil
+        }
+    }
+
+    public var key: String { "playx.routeNotice." + rawValue }
+
+    /// The time line under the route notice: only when the run is not playable and the server wrote one.
+    public static func timeLine(_ result: PlayNodesResult) -> String? {
+        guard result.playable == false else { return nil }
+        let note = (result.timeNote ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return note.isEmpty ? nil : note
+    }
+}
+
+/// mp-journey r3: MP `pages/play/utils/play-puzzle-summary.js` for the finish grid 解谜分: the sum of the done stops'
+/// `puzzleScore` (each held to 0…100); `count` is how many done stops carried one (0 hides the cell).
+public struct PlayPuzzleSummary: Equatable {
+    public let score: Int
+    public let count: Int
+
+    public init(snapshot: PlaySnapshot) {
+        var score = 0
+        var count = 0
+        for node in snapshot.visibleNodes where snapshot.isDone(node) {
+            guard let value = node.puzzleScore else { continue }
+            score += min(max(value, 0), 100)
+            count += 1
+        }
+        self.score = score
+        self.count = count
+    }
+
+    /// mp-journey-b r3: MP `_puzzlePersonalBest` → finish grid `个人最佳 N` (`finishPuzzleBest > 0`). The latest completion
+    /// receipt's `puzzlePersonalBest` wins (MP `index.js:7472`), else the `/api/play/nodes` value (`index.js:4608`).
+    public static func personalBest(result: PlayNodesResult?, receipt: PlayWireValue?) -> Int? {
+        let fromReceipt = receipt?["puzzlePersonalBest"].tolerantInteger
+        let value = fromReceipt ?? result?.puzzlePersonalBest ?? 0
+        return value > 0 ? value : nil
+    }
+}
+
+public struct PlayWonNodeMedal: Equatable, Sendable {
+    public let nodeID: Int
+    public let name: String?
+    public let imageURL: String?
+    public let rank: Int
+}
+
+/// MP `pages/play/utils/play-milestone.js` `buildMilestone(count)`: the finish 城市探索 rail over the player's cumulative
+/// completed topics. Tiers 1 / 5 / 10 / 30 / 100. Nil count (no read) means no rail, never a pretend 0.
+public struct PlayMilestone: Equatable {
+    public enum TierState: Equatable { case past, current, future }
+    public struct Tier: Equatable { public let value: Int; public let state: TierState }
+    public struct Next: Equatable { public let value: Int; public let remaining: Int }
+    public static let tierValues = [1, 5, 10, 30, 100]
+    public let count: Int
+    public let tiers: [Tier]
+    public let next: Next?
+    /// 0…100: where the fill stops on an evenly spaced rail.
+    public let progress: Int
+
+    public init?(count: Int?) {
+        guard let count, count >= 0 else { return nil }
+        let values = Self.tierValues
+        let currentIndex = values.lastIndex(where: { count >= $0 }) ?? -1
+        self.count = count
+        tiers = values.enumerated().map { index, value in
+            Tier(value: value, state: index < currentIndex ? .past : (index == currentIndex ? .current : .future))
+        }
+        let nextValue = values.first(where: { $0 > count })
+        next = nextValue.map { Next(value: $0, remaining: $0 - count) }
+        if currentIndex < 0 {
+            progress = 0
+        } else {
+            let lower = Double(values[currentIndex])
+            let interval = nextValue.map { (Double(count) - lower) / max(1, Double($0) - lower) } ?? 1
+            let raw = (Double(currentIndex) + interval) / Double(max(1, values.count - 1)) * 100
+            progress = min(100, max(0, Int(raw.rounded())))
+        }
+    }
+
+    /// 你已完成第 N 个主题 / 第一个主题还没完成 (play-milestone.js:42).
+    public var title: String {
+        count > 0 ? W8Text.t("你已完成第 \(count) 个主题", "You have finished \(count) themes")
+                  : W8Text.t("第一个主题还没完成", "Your first theme isn't finished yet")
+    }
+
+    /// pages/play/index.wxml:1464-1465: 下一档 N 个主题 / 再完成 N 个到 M 个 / 已到达当前最高里程碑.
+    public var nextText: String {
+        guard let next else { return W8Text.t("已到达当前最高里程碑", "You've reached the top milestone") }
+        return next.remaining == next.value
+            ? W8Text.t("下一档 \(next.value) 个主题", "Next tier: \(next.value) themes")
+            : W8Text.t("再完成 \(next.remaining) 个到 \(next.value) 个", "\(next.remaining) more to reach \(next.value)")
+    }
+
+    /// MP `loadMilestone`: distinct `topicId`s from `/api/play/my-completed`, plus this run's topic when the server
+    /// has just judged it complete. A malformed read is nil.
+    public static func completedTopicCount(_ rows: PlayWireValue, currentTopicID: Int?, currentCompleted: Bool) -> Int? {
+        guard let list = rows.array else { return nil }
+        var ids = Set(list.compactMap { $0["topicId"].tolerantInteger.map(String.init) ?? $0["topicId"].text })
+        ids.remove("")
+        if currentCompleted, let topic = currentTopicID, topic > 0 { ids.insert(String(topic)) }
+        return ids.count
+    }
+}
+
+/// mp-journey r3: MP 飞分 `+N 探索值` at the completion moment (pages/play/index.js `_onCompleted`): `xp`, else `score`,
+/// only when positive and not a repeat completion (`firstTime == false`).
+public enum PlayFlyScore {
+    /// MP `RM.CAPS.waitMs` (the celebrate motion, originally 1100 ms).
+    public static let displaySeconds: Double = 1.1
+    public static func points(_ receipt: PlayWireValue?) -> Int? {
+        guard let receipt else { return nil }
+        if receipt["firstTime"].bool == false { return nil }
+        let value = receipt["xp"].tolerantInteger ?? receipt["score"].tolerantInteger
+        guard let value, value > 0 else { return nil }
+        return value
+    }
+}
+
+/// mp-journey r3: MP `coupontoast` — 已放入卡券包 · 到店出示核销 · 点击查看, 5 s, when the node just completed carries a
+/// coupon (`couponId` > 0). Mode 2 (shop day) never does (MP maps its `couponId` to 0).
+public enum PlayCouponToast {
+    public static let displaySeconds: Double = 5
+    public static func shows(receipt: PlayWireValue?, snapshot: PlaySnapshot?) -> Bool {
+        guard let receipt, let snapshot, snapshot.result.mode != 2,
+              let nodeID = receipt["nodeId"].tolerantInteger,
+              let node = snapshot.result.nodes.first(where: { $0.id == nodeID }) else { return false }
+        return (node.couponID ?? 0) > 0
+    }
+}
+
+/// mp-journey r3: MP `cy-ai-score-card` (AI 参考分). The photo receipt (`/api/play/photo` data) may carry
+/// `aiScore {score, comment, note}`; MP `_applyAiScore` keeps it on that node only when `score > 0` and never invents a
+/// placeholder. Display only: it does not decide completion (最终以商家审核为准).
+public struct PlayAIScoreCard: Equatable, Sendable {
+    public let nodeID: Int
+    public let score: Double
+    public let comment: String
+    /// Server note; nil means the MP default (最终以商家审核为准), localized by the view.
+    public let note: String?
+
+    public init?(receipt: PlayWireValue?) {
+        guard let receipt, let nodeID = receipt["nodeId"].tolerantInteger else { return nil }
+        let ai = receipt["aiScore"]
+        let raw: Double? = ai["score"].double ?? ai["score"].text.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        guard let score = raw, score.isFinite, score > 0 else { return nil }
+        self.nodeID = nodeID
+        self.score = score
+        self.comment = (ai["comment"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = (ai["note"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        self.note = note.isEmpty ? nil : note
     }
 }
 

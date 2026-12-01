@@ -137,12 +137,9 @@ enum CommunityMemberReportTaxonomy {
     @ViewBuilder private var content: some View {
         switch stage {
         case .loading:
-            Section {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("im.reportPeer.loading").foregroundStyle(.secondary)
-                }
-            }
+            CYSkeleton(variant: .formSection, label: "im.reportPeer.loading")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("im.reportPeer.loading")
         case .loadFailed(let why):
             result(title: "im.reportPeer.loadFailed.title", why: why, identifier: "im.reportPeer.loadFailed",
                    systemImage: "exclamationmark.triangle") {
@@ -207,10 +204,10 @@ enum CommunityMemberReportTaxonomy {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let message = detailError {
-                    Text(verbatim: message).foregroundStyle(.red)
+                    Text(verbatim: message).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("im.reportPeer.detailError")
                 }
-                Text(verbatim: "\(detail.count)/\(CommunityMemberReportDraft.descriptionMax)").monospacedDigit()
+                Text(verbatim: "\(detail.count)/\(CommunityMemberReportDraft.descriptionMax)").accessibilityLabel(Text("a11y.value.characters \(Int(detail.count)) \(Int(CommunityMemberReportDraft.descriptionMax))")).monospacedDigit()
                 Text("im.reportPeer.anonymous")
             }
         }

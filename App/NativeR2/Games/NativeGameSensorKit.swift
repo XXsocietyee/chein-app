@@ -5,6 +5,8 @@ import SwiftUI
 // Logic is `PlayKitSensorChallengeView`'s, unchanged: the same `PlayKitSensorStageModel`
 // (calibrate → START_CHALLENGE review → run → measured → SUBMIT_*), the same Core run
 // machines and payloads. Only the drawing changes; the primary action goes to the bottom bar.
+// G8: content, order and copy follow MP `playkit-{ballshake,quiethold,shout,compass}` (docs/parity-g8/kits-parts/sensor.md):
+// no purpose paragraph, phase header or 停止 button (MP has none; 退出 on the stage ends a run).
 @MainActor struct NativeGameSensorKit: View {
     let kind: PlayKitScreenKind
     let segment: PlayWireValue
@@ -15,19 +17,39 @@ import SwiftUI
     let revisionIdentity: String
     let currentRevisionIdentity: (() -> String)?
     let publish: (NativeGameSubmit?) -> Void
+    /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
+    let reportFailure: ((Bool) -> Void)?
+    /// MP ballshake `challenge` (session `challenge`) and `sharedChallenge` (team-owned session, `ownerType == 2`).
+    var challenge: PlayWireValue = .null
+    var sharedChallenge = false
     @State private var stage: PlayKitSensorStageModel
+    /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
+    @State private var attemptAtRun: Int?
+    /// The attempt whose measured result was already sent (MP sends each finished run once).
+    @State private var autoSent: UUID?
+    /// MP `freshAttempt`: the server attemptId held when this run began; only a newer one is sent with the result.
+    @State private var sensorAttemptAtRun = 0
+    /// MP `cy-play-countin`: 3 → 2 → 1 (620 ms each) before a timed ballshake run starts; nil when not counting.
+    @State private var countIn: Int?
+    /// MP `bl__trail`: the ball's last four positions (board units), newest first.
+    @State private var trail: [CGPoint] = []
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nativeGameSkin) private var skin
+    @Environment(\.cyThemeLook) private var look
 
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool,
          onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest,
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
          makeSensorProvider: (@MainActor () -> any PlayKitSensorProviding)? = nil,
+         reportFailure: ((Bool) -> Void)? = nil,
+         challenge: PlayWireValue = .null, sharedChallenge: Bool = false,
          publish: @escaping (NativeGameSubmit?) -> Void) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
-        self.publish = publish
+        self.publish = publish; self.reportFailure = reportFailure
+        self.challenge = challenge; self.sharedChallenge = sharedChallenge
         // Empty by default. Having a device implementation is not acceptance of a backend
         // contract, a privacy declaration or a sensor grant.
         _stage = State(initialValue: PlayKitSensorStageModel(kind: kind, segment: segment,
@@ -36,7 +58,7 @@ import SwiftUI
 
     var body: some View {
         Group {
-            purposeSection
+            kickerSection
                 .onAppear { stage.isActive = active }
                 .onChange(of: revisionIdentity) { _, next in stage.updateRevision(next, segment: segment) }
                 .onChange(of: active) { _, value in stage.isActive = value; if !value { stage.interrupt(.interrupted) } }
@@ -46,89 +68,147 @@ import SwiftUI
                     if value == .background || (value != .active && stage.phase != .authorizing) { stage.interrupt(.interrupted) }
                 }
                 .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+                // MP quiethold / shout: one tap on 开始 — listen, then the run starts and submits by itself.
+                .onChange(of: stage.phase) { _, next in
+                    guard audioKit, enabled, active else { return }
+                    if next == .ready { startRun() }
+                    if next == .measured { submitRun() }
+                }
                 .onDisappear { stage.interrupt(.interrupted) }
-            if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable || issue == .configurationUnavailable {
+                .onChange(of: stage.phase) { _, next in autoAdvance(next) }
+                // MP compass `driftHint`: after 20 s the run reports a failed read once (`readfail {drift: true}`).
+                .onChange(of: stage.compass.driftHint) { old, next in
+                    if kind == .compass, !old, next { reportFailure?(false) }
+                }
+                // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
+                .cyOnShake(enabled: kind == .ballShake && enabled && active && stage.supported
+                           && (stage.phase == .idle || stage.phase == .interrupted) && segment["skipped"].bool != true
+                           && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
+                    onDirty(); stage.begin(active: active)
+                }
+            if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable && kind != .compass || issue == .configurationUnavailable {
                 Section { permissionView(issue) }
             } else if !stage.supported {
                 Section { permissionView(.configurationUnavailable) }
             } else {
                 liveSection
-                if let issue = stage.issue {
-                    Section {
-                        Label(LocalizedStringKey("playkit.sensor.error." + issue.rawValue), systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                            .accessibilityIdentifier("playkit.sensor.issue")
-                    }
-                }
             }
-            if [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
+            if showsSkip {
                 Section {
-                    Button("playkit.sensor.stop", role: .cancel) { stage.interrupt(.interrupted) }
-                        .accessibilityIdentifier("playkit.sensor.stop")
+                    Button("playkit.sensor.skip") { askSkip() }
+                        .accessibilityIdentifier("playkit.sensor.skip")
                 }
             }
         }
         .accessibilityIdentifier("playkit.sensor." + kind.rawValue)
+        .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
+    }
+
+    /// MP `bl__skip` / `cp__skip` / `qt__skip` / `sh__skip`: 跳过这一站 only when the server says `canSkip` (two failed
+    /// reads, the author switch or a leader release), never while a run is open or once skipped.
+    private var showsSkip: Bool {
+        PlayKitSensorStation.offersSkip(segment) && enabled && active
+            && (stage.phase == .idle || stage.phase == .interrupted)
+    }
+
+    private func askSkip() {
+        requestReview(PlayKitSensorStation.skipAction, ["game": .string(kind.rawValue)], {})
     }
 
     // MARK: Sections
 
-    private var purposeSection: some View {
+    /// MP `g-kicker`: the server `kicker` only (`playkit-view.js` passes `seg.kicker || ''`), never a stand-in.
+    /// The quiet-hold kicker sits inside its own dark card (`qt__k`), so it is drawn on the board.
+    @ViewBuilder private var kickerSection: some View {
         Section {
-            Text(LocalizedStringKey("playkit.sensor.purpose." + kind.rawValue))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("playkit.sensor.purpose")
-            kicker
-        } footer: {
-            if kind == .quietHold || kind == .shout { Text("playkit.sensor.audioPrivacy") }
-            else if kind == .compass { Text("playkit.compass.caution") }
+            if kind != .quietHold, let line = kickerLine {
+                Text(verbatim: line)
+                    .font(.footnote.weight(.heavy))
+                    .tracking(kind == .compass ? 0 : 3.6)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("playkit.sensor.kicker")
+            }
         }
     }
 
-    @ViewBuilder private var kicker: some View {
-        Group {
-            switch kind {
-            case .ballShake:
-                Text("playkit.ball.kicker \(stage.ball.goal)")
-                if stage.ball.limitSeconds > 0 { Text("playkit.ball.limitLine \(decimal(stage.ball.limitSeconds))") }
-            case .quietHold: Text("playkit.quiet.kicker")
-            case .shout: Text("playkit.shout.kicker")
-            case .compass: Text("playkit.compass.kicker")
-            default: EmptyView()
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .accessibilityIdentifier("playkit.sensor.kicker")
+    /// The shell title falls back to the kicker (`PlayKitProjection.title`); never print it twice.
+    private var kickerLine: String? {
+        guard let line = serverText("kicker"),
+              line != (segment["title"].text ?? segment["question"].text ?? segment["kicker"].text ?? "") else { return nil }
+        return line
+    }
+
+    /// MP `rewardNote(rewardCeiling)`: only the server's XP_BADGE_ONLY ceiling earns a line; anything else says nothing.
+    private var xpBadgeOnly: Bool { segment["rewardCeiling"].text == "XP_BADGE_ONLY" }
+    private var skipped: Bool { segment["skipped"].bool == true }
+
+    private func serverText(_ key: String) -> String? {
+        let text = segment[key].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
     }
 
     @ViewBuilder private var liveSection: some View {
         Section {
             if stage.phase == .authorizing {
-                ProgressView().frame(maxWidth: .infinity)
+                CYLoadingState()
             } else if stage.phase == .calibrating {
-                ProgressView {
-                    Text(LocalizedStringKey(kind == .ballShake ? "playkit.ball.calibration" : "playkit.audio.calibration"))
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(Text("playkit.sensor.calibrating"))
+                NativeSensorCalibrationView(kind: kind, startedAt: stage.calibrationStartedAt ?? Date(), seconds: stage.calibrationSeconds)
+            } else if let countIn {
+                Text(verbatim: "\(countIn)")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Text("playkit.countIn \(countIn)"))
+                    .accessibilityIdentifier("playkit.countIn")
             }
             board
-        } header: {
-            Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
-                .accessibilityIdentifier("playkit.sensor.phase")
         }
         .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
-        .sensoryFeedback(.warning, trigger: stage.quiet.exceeded) { old, next in kind == .quietHold && !old && next }
-        .sensoryFeedback(.alignment, trigger: stage.compass.aligned) { old, next in kind == .compass && !old && next }
-        .sensoryFeedback(.success, trigger: stage.phase == .measured) { old, next in !old && next }
+        .sensoryFeedback(.impact(weight: .medium), trigger: stage.ball.kicks) { old, next in kind == .ballShake && next > old }
+        .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.alignment, trigger: kind == .compass && stage.compass.aligned, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.success, trigger: stage.phase == .measured, condition: CYHapticTransition.turnedOn)
     }
 
     @ViewBuilder private var board: some View {
         switch kind {
-        case .ballShake:
-            bigValue("\(stage.ball.hits) / \(stage.ball.goal)", label: "playkit.ball.hits")
-            if stage.ball.limitSeconds > 0 {
+        case .ballShake: ballBoard
+        case .quietHold: quietBoard
+        case .shout: shoutBoard
+        case .compass: compassBoard
+        default: EmptyView()
+        }
+    }
+
+    // MARK: Ball shake (MP `bl__hud` over the field)
+
+    /// MP order: figure {hits}/ {goal} 次 (or the team's) → 本次撞击 N · … → disabled reason → {seconds} 秒内撞满 →
+    /// local notice → 这一站已跳过, then the field (walls = its four edges).
+    @ViewBuilder private var ballBoard: some View {
+        if sharedChallenge, challenge.object != nil {
+            bigValue("\(challenge["progress"].integer ?? 0)/ \(challenge["goal"].integer ?? stage.ball.goal)", label: "playkit.ball.teamUnit")
+                .accessibilityLabel(Text("playkit.ball.hits"))
+                .accessibilityValue(Text("a11y.value.ofTotal \(challenge["progress"].integer ?? 0) \(challenge["goal"].integer ?? stage.ball.goal)"))
+            Text("playkit.ball.sharedLine \(stage.ball.hits)").font(.subheadline).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+        } else {
+            bigValue("\(stage.ball.hits)/ \(stage.ball.goal)", label: "playkit.ball.unit")
+                .accessibilityLabel(Text("playkit.ball.hits"))
+                .accessibilityValue(Text("a11y.value.ofTotal \(stage.ball.hits) \(stage.ball.goal)"))
+        }
+        if let reason = challenge["disabledReason"].text, !reason.isEmpty {
+            Group {
+                if reason == "CHALLENGE_LIMIT" { Text("playkit.ball.limitUsed") } else { Text(verbatim: reason) }
+            }
+            .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+        if stage.ball.limitSeconds > 0 {
+            // MP `{{seconds}} 秒内撞满`: the configured number as written.
+            Text("playkit.ball.limitLine \(plain(stage.ball.limitSeconds))").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            if stage.phase == .running {
+                // The stage's 限时 bar for this run (MP `limit-seconds` on cy-play-stage).
                 Gauge(value: max(0, stage.ball.limitSeconds - stage.ball.elapsedSeconds), in: 0...max(0.1, stage.ball.limitSeconds)) {
                     Text("playkit.sensor.secondsLeft")
                 } currentValueLabel: {
@@ -136,95 +216,281 @@ import SwiftUI
                 }
                 .gaugeStyle(.linearCapacity)
             }
-            // The ball is game content (owner decision in the spec): one SF Symbol on a plain fill.
-            GeometryReader { geometry in
-                ZStack(alignment: .topLeading) {
-                    Rectangle().fill(.quaternary)
-                    Image(systemName: "circle.fill")
-                        .resizable()
-                        .foregroundStyle(.tint)
-                        .frame(width: geometry.size.width * 26 / 300, height: geometry.size.width * 26 / 300)
-                        .position(x: geometry.size.width * stage.ball.x / 300, y: geometry.size.height * stage.ball.y / 420)
-                }
-                .clipped()
-            }
-            .aspectRatio(300.0 / 420.0, contentMode: .fit)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("playkit.ball.board"))
-            Text("playkit.ball.instruction").font(.footnote).foregroundStyle(.secondary)
-        case .quietHold, .shout:
-            let level = kind == .quietHold ? stage.quiet.level : stage.shout.level
-            let warning = kind == .quietHold ? stage.quiet.warningThreshold : stage.shout.warningThreshold
-            let threshold = kind == .quietHold ? stage.quiet.stopThreshold : stage.shout.loudThreshold
-            let held = kind == .quietHold ? stage.quiet.heldSeconds : stage.shout.heldSeconds
-            let total = kind == .quietHold ? stage.quiet.targetSeconds : stage.shout.targetSeconds
-            let color: Color = level > threshold ? .red : level > warning ? .orange : .green
-            bigValue(decimal(max(0, total - held)), label: "playkit.sensor.secondsLeft")
-            Gauge(value: min(max(level, 0), 1), in: 0...1) {
-                Text("playkit.audio.livePeak")
-            }
-            .gaugeStyle(.linearCapacity)
-            .tint(color)
-            Label(LocalizedStringKey(level > threshold ? "playkit.audio.hot" : level > warning ? "playkit.audio.warning" : "playkit.audio.quiet"),
-                  systemImage: level > threshold ? "waveform" : "waveform.path")
-                .foregroundStyle(color)
-            ProgressView(value: min(held, total), total: max(0.1, total)) { Text("playkit.sensor.holdProgress") }
-            if kind == .quietHold { Text("playkit.quiet.relative").font(.footnote).foregroundStyle(.secondary) }
-            if kind == .quietHold, stage.quiet.exceeded { Label("playkit.quiet.limitReached", systemImage: "speaker.wave.3").foregroundStyle(.red) }
-            if kind == .shout { Text("playkit.shout.continuous").font(.footnote).foregroundStyle(.secondary) }
-        case .compass:
-            VStack(spacing: 8) {
-                Image(systemName: "location.north.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(stage.compass.aligned ? Color.green : Color.accentColor)
-                    .rotationEffect(.degrees(stage.compass.needleDegrees))
-                    .opacity(stage.compass.heading == nil ? 0.25 : 1)
-                    .animation(reduceMotion ? nil : .linear(duration: 0.15), value: stage.compass.needleDegrees)
-                    .accessibilityHidden(true)
-                Text(verbatim: stage.compass.heading.map { "\(Int($0.rounded()) % 360)°" } ?? "—")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold)).monospacedDigit()
-                    .contentTransition(.numericText())
-                    .accessibilityLabel(Text("playkit.compass.heading"))
-            }
-            .frame(maxWidth: .infinity)
-            LabeledContent { Text(verbatim: "\(Int(stage.compass.target))°").monospacedDigit() } label: { Text("playkit.compass.target") }
-            if stage.compass.heading != nil {
-                if stage.compass.lowAccuracy { Label("playkit.compass.lowAccuracy", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                else if stage.compass.aligned { Label("playkit.compass.hold", systemImage: "scope") }
-                else {
-                    Label {
-                        Text(LocalizedStringKey(stage.compass.signedDelta > 0 ? "playkit.compass.turnRight" : "playkit.compass.turnLeft"))
-                            + Text(verbatim: " \(Int(abs(stage.compass.signedDelta).rounded()))°")
-                    } icon: {
-                        Image(systemName: stage.compass.signedDelta > 0 ? "arrow.turn.up.right" : "arrow.turn.up.left")
-                    }
-                }
-            } else {
-                Text("playkit.compass.waitingHeading").foregroundStyle(.secondary)
-            }
-            Gauge(value: min(stage.compass.heldSeconds, stage.compass.holdSeconds), in: 0...max(0.1, stage.compass.holdSeconds)) {
-                Text("playkit.sensor.holdProgress")
-            } currentValueLabel: {
-                Text(verbatim: decimal(max(0, stage.compass.holdSeconds - stage.compass.heldSeconds))).monospacedDigit()
-            }
-            .gaugeStyle(.accessoryCircularCapacity)
-            .frame(maxWidth: .infinity)
-        default:
-            EmptyView()
+        }
+        // MP `bl__notice`: hidden while a team challenge is closed.
+        if let issue = stage.issue, challenge["success"].bool != true, (challenge["disabledReason"].text ?? "").isEmpty,
+           let key = issueKey(issue) {
+            Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
+        }
+        if skipped { Text("playkit.sensor.skipped").foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+        if challenge["success"].bool == true {
+            Label("playkit.ball.challengeDone", systemImage: "checkmark.seal.fill").foregroundStyle(skinOK)
+        }
+        ballField
+        if NativeR2Flags.motion2 {
+            // Motion r2 R4: each hit from the kit's CoreMotion reader stirs the snow globe; it settles after.
+            MotionR2SnowGlobe(shakes: stage.ball.hits)
         }
     }
 
-    private func bigValue(_ value: String, label: LocalizedStringKey) -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: value)
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+    /// MP `.bl--embed`: the field is `--pk-embed-soft` (white 5 %) over the dark ground (`--pk-embed-bg`, near-black) with a
+    /// 1 pt white 14 % edge; the ball is flat `--pk-embed-ink` (#fff), four fading trail dots (white 16 %), and a hit lights
+    /// the touched wall with a soft gradient that fades in 0.42 s (Reduce Motion: held at half strength).
+    private var ballField: some View {
+        let ground = look?.colors.bg.swiftUIColor ?? NativeSensorTone.field
+        let soft = look.map { CYRGB(r: $0.colors.ink.r, g: $0.colors.ink.g, b: $0.colors.ink.b, a: 0.1).swiftUIColor } ?? Color.white.opacity(0.05)
+        let ink = look?.colors.ink.swiftUIColor ?? Color.white
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return GeometryReader { geometry in
+            let scale: CGFloat = geometry.size.width / PlayKitBallRun.width
+            let diameter: CGFloat = PlayKitBallRun.radius * 2 * scale
+            ZStack(alignment: .topLeading) {
+                ground
+                soft
+                if let edge = stage.ball.lastEdge, stage.ball.hits > 0 {
+                    edgeGlow(edge, depth: geometry.size.width * 0.256)
+                        .opacity(reduceMotion ? 0.5 : 1)
+                        .keyframeAnimator(initialValue: reduceMotion ? 1.0 : 0.0, trigger: stage.ball.hits) { [reduceMotion] content, value in
+                            content.opacity(reduceMotion ? 1 : value)
+                        } keyframes: { _ in
+                            LinearKeyframe(1.0, duration: 0.001)
+                            CubicKeyframe(0.0, duration: 0.42)
+                        }
+                }
+                ForEach(Array(trail.enumerated()), id: \.offset) { index, point in
+                    let fade: Double = max(0, 0.14 - Double(index) * 0.035)
+                    let x: CGFloat = point.x * scale
+                    let y: CGFloat = point.y * scale
+                    Circle().fill(Color.white.opacity(0.16))
+                        .frame(width: diameter, height: diameter)
+                        .opacity(fade)
+                        .position(x: x, y: y)
+                }
+                let ballX: CGFloat = stage.ball.x * scale
+                let ballY: CGFloat = stage.ball.y * scale
+                Circle().fill(ink)
+                    .frame(width: diameter, height: diameter)
+                    .position(x: ballX, y: ballY)
+            }
+        }
+        .aspectRatio(PlayKitBallRun.width / PlayKitBallRun.height, contentMode: .fit)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .onChange(of: stage.ball) { old, next in
+            guard next.phase == .running else { if next.phase != .measured { trail = [] }; return }
+            trail = Array(([CGPoint(x: old.x, y: old.y)] + trail).prefix(4))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("playkit.ball.board"))
+        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+    }
+
+    private func edgeGlow(_ edge: String, depth: CGFloat) -> some View {
+        let stops = Gradient(stops: [.init(color: .white.opacity(0.62), location: 0),
+                                     .init(color: .white.opacity(0.22), location: 0.34),
+                                     .init(color: .white.opacity(0), location: 1)])
+        let start: UnitPoint, end: UnitPoint, alignment: Alignment
+        switch edge {
+        case "top": start = .top; end = .bottom; alignment = .top
+        case "bottom": start = .bottom; end = .top; alignment = .bottom
+        case "left": start = .leading; end = .trailing; alignment = .leading
+        default: start = .trailing; end = .leading; alignment = .trailing
+        }
+        let horizontal = edge == "top" || edge == "bottom"
+        return LinearGradient(gradient: stops, startPoint: start, endPoint: end)
+            .frame(maxWidth: horizontal ? .infinity : depth, maxHeight: horizontal ? depth : .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            .allowsHitTesting(false)
+    }
+
+    // MARK: Quiet hold (MP `.qt` dark card, band colours on the figure and the card)
+
+    private enum Band { case ok, mid, hot }
+    private var quietBand: Band {
+        if stage.quiet.exceeded { return .hot }
+        guard stage.phase == .running else { return .ok }
+        let level = stage.quiet.level
+        return level > stage.quiet.stopThreshold ? .hot : level > stage.quiet.warningThreshold ? .mid : .ok
+    }
+
+    /// MP order: kicker → seconds left → sub → reward note → 这一站已跳过 (the skip button follows below). The figure is
+    /// green / amber / red by band (`NativeSensorTone`) and dimmed while listening; the card warms with it.
+    @ViewBuilder private var quietBoard: some View {
+        let band = quietBand
+        let ink = NativeSensorTone.quietInk
+        VStack(spacing: 20) {
+            if let line = kickerLine {
+                Text(verbatim: line).font(.footnote.weight(.heavy)).tracking(3.6).foregroundStyle(ink.opacity(0.68))
+                    .accessibilityIdentifier("playkit.sensor.kicker")
+            }
+            audioFigure(decimal(max(0, stage.quiet.targetSeconds - stage.quiet.heldSeconds)),
+                        color: band == .hot ? NativeSensorTone.quietHot : band == .mid ? NativeSensorTone.quietMid : NativeSensorTone.ok)
+                .opacity(stage.phase == .calibrating ? 0.4 : 1)
+            if let sub = serverText("sub") { Text(verbatim: sub).foregroundStyle(ink.opacity(0.75)) }
+            if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").foregroundStyle(ink.opacity(0.75)) }
+            if let issue = stage.issue, let key = issueKey(issue) {
+                Text(key).foregroundStyle(ink.opacity(0.75)).accessibilityIdentifier("playkit.sensor.issue")
+            }
+            if skipped { Text("playkit.sensor.skipped").foregroundStyle(ink.opacity(0.75)) }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28).padding(.horizontal, 16)
+        .background(LinearGradient(colors: NativeSensorTone.quietGround(band == .hot ? 2 : band == .mid ? 1 : 0),
+                                   startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .animation(reduceMotion ? nil : .linear(duration: 0.2), value: band)
+        .environment(\.colorScheme, .dark)
+        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+    }
+
+    // MARK: Shout (MP `.sh`, transparent in the story flow; the figure turns green while loud)
+
+    /// MP order: kicker (above) → seconds left → one line (再大声一点 / 就是这样，别停 while running, 连续喊满 N 秒 before)
+    /// → reward note → safety line (not while running) → 这一站已跳过.
+    @ViewBuilder private var shoutBoard: some View {
+        let running = stage.phase == .running
+        let loud = running && stage.shout.loud
+        audioFigure(decimal(max(0, stage.shout.targetSeconds - stage.shout.heldSeconds)),
+                    color: loud ? NativeSensorTone.ok : (skin?.ink.swiftUIColor ?? .primary))
+        Group {
+            if running {
+                Text(LocalizedStringKey(loud ? "playkit.shout.keepGoing" : "playkit.shout.louder"))
+            } else {
+                // MP `'连续喊满 ' + seconds + ' 秒'`: the configured number as written.
+                Text("playkit.shout.goal \(plain(stage.shout.targetSeconds))")
+            }
+        }
+        .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+        if !running {
+            Text("playkit.shout.safe").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+        if let issue = stage.issue, let key = issueKey(issue) {
+            Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
+        }
+        if skipped { Text("playkit.sensor.skipped").foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+    }
+
+    // MARK: Compass
+
+    /// MP `playkit-compass` order: dial → heading figure (running) → one status line → low-accuracy line → drift line
+    /// (+ 跳过此站) → 已对准 mark → 跳过这一站 (below) → safety line → reward note.
+    @ViewBuilder private var compassBoard: some View {
+        NativeCompassDial(compass: stage.compass, running: stage.phase == .running, reduceMotion: reduceMotion)
+        let noData = stage.issue == .missingSamples || stage.issue == .sensorUnavailable
+        if stage.phase == .running, let heading = stage.compass.heading {
+            Text(verbatim: "\(Int(heading.rounded()) % 360)°")
+                .cyText(.dataXL)
                 .monospacedDigit()
                 .contentTransition(.numericText())
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+                .foregroundStyle(stage.compass.aligned ? NativeSensorTone.ok : (skin?.ink.swiftUIColor ?? .primary))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text("playkit.compass.heading"))
+                .accessibilityValue(Text(verbatim: "\(Int(heading.rounded()) % 360)°"))
+        }
+        compassStatus(noData: noData)
+        if stage.phase == .running, stage.compass.heading != nil, stage.compass.lowAccuracy {
+            Text("playkit.compass.lowAccuracy").foregroundStyle(NativeSensorTone.caution).frame(maxWidth: .infinity)
+        }
+        if stage.phase == .running, stage.compass.driftHint, !noData {
+            let canSkip = segment["canSkip"].bool == true
+            VStack(spacing: 8) {
+                Text(LocalizedStringKey(canSkip ? "playkit.compass.drift.skip" : "playkit.compass.drift.retry"))
+                    .foregroundStyle(NativeSensorTone.caution)
+                if canSkip, segment["done"].bool != true {
+                    // MP `onDriftSkip`: stop the run, then ask the server to skip.
+                    Button("playkit.compass.drift.skipButton") { stage.interrupt(.interrupted); askSkip() }
+                        .buttonStyle(.bordered)
+                        .disabled(!enabled || !active)
+                        .accessibilityIdentifier("playkit.compass.driftSkip")
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        if segment["done"].bool == true, !skipped {
+            Label("playkit.compass.doneMark", systemImage: "checkmark")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(NativeSensorTone.ok)
+                .padding(.horizontal, 22).frame(minHeight: 52)
+                .overlay(Capsule().strokeBorder(NativeSensorTone.ok.opacity(0.6), lineWidth: 1.5))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text("playkit.compass.doneA11y"))
+        }
+        if (stage.phase == .idle || stage.phase == .interrupted), segment["done"].bool != true {
+            Text("playkit.compass.safe").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+        if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+    }
+
+    /// MP `cp__hold` / `cp__s` / `cp__how` + `cp__hint`: exactly one line under the figure.
+    @ViewBuilder private func compassStatus(noData: Bool) -> some View {
+        let done = segment["done"].bool == true
+        Group {
+            if stage.phase == .running, stage.compass.aligned {
+                Text("playkit.compass.holdLeft \(decimal(max(0, stage.compass.holdSeconds - stage.compass.heldSeconds)))")
+                    .font(.title3.weight(.heavy)).monospacedDigit()
+                    .foregroundStyle(NativeSensorTone.ok)
+            } else if noData {
+                Text("playkit.compass.noData").foregroundStyle(.secondary).accessibilityIdentifier("playkit.sensor.issue")
+            } else if stage.phase == .measured, !done {
+                // MP `_finish`: the hold is sent at once (the verdict line 对准了，保持了 N 秒 comes from the shell).
+                Text("playkit.compass.sent").foregroundStyle(.secondary)
+            } else if done, skipped {
+                Text("playkit.sensor.skipped").foregroundStyle(.secondary)
+            } else if done {
+                Text("playkit.compass.doneLine").foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 12) {
+                    if stage.phase == .running, stage.compass.heading != nil {
+                        // MP `turnText`: 往右转 / 往左转 N°.
+                        (Text(LocalizedStringKey(stage.compass.signedDelta > 0 ? "playkit.compass.turnRight" : "playkit.compass.turnLeft"))
+                            + Text(verbatim: " \(Int(abs(stage.compass.signedDelta).rounded()))°"))
+                            .font(.body.weight(.semibold))
+                    } else {
+                        Text("playkit.compass.how").font(.body.weight(.semibold))
+                    }
+                    if let hint = serverText("hint") {
+                        (Text("playkit.compass.hintLabel").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                            + Text(verbatim: "  ") + Text(verbatim: hint))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// MP `g-figure` for the audio kits: seconds left only (no unit on screen), coloured by the live band.
+    private func audioFigure(_ value: String, color: Color) -> some View {
+        Text(verbatim: value)
+            .cyText(.dataXL)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .foregroundStyle(color)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: color)
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(Text("playkit.sensor.secondsLeft"))
+            .accessibilityValue(Text(verbatim: value))
+    }
+
+    private func bigValue(_ value: String, label: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: value)
+                .cyText(.dataXL)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text(label).font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
+
+    private var skinOK: Color { skin?.ok.swiftUIColor ?? NativeSensorTone.ok }
 
     /// Permission denied / no sensor: a system empty state with Open Settings (denied only).
     @ViewBuilder private func permissionView(_ issue: PlayKitSensorError) -> some View {
@@ -234,7 +500,8 @@ import SwiftUI
                 NativeGamePermissionView(title: "nativeGames.permission.location", systemImage: "location.slash",
                                          description: "nativeGames.permission.location.detail", retry: retry)
             case .shout, .quietHold:
-                NativeGamePermissionView(title: "nativeGames.permission.mic", systemImage: "mic.slash",
+                // MP quiethold / shout inline line: 需要授权麦克风才能开始.
+                NativeGamePermissionView(title: "playkit.sensor.micDenied", systemImage: "mic.slash",
                                          description: "nativeGames.permission.mic.detail", retry: retry)
             default:
                 NativeGamePermissionView(title: "nativeGames.permission.motion", systemImage: "figure.walk.motion",
@@ -254,34 +521,342 @@ import SwiftUI
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)"
+        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)|\(challenge["success"].bool == true)|\(challenge["disabledReason"].text ?? "")|\(challenge.object != nil)"
     }
 
     private var primaryAction: NativeGameSubmit? {
+        // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`); a done compass hides it too.
+        guard !skipped else { return nil }
+        if audioKit {
+            // MP buttons: 开始 → 准备中 (listening / server start) → 安静中 | 喊！ while running; 开始 again once finished.
+            let a11y = Text(LocalizedStringKey(kind == .quietHold ? "playkit.quiet.beginA11y" : "playkit.shout.beginA11y"))
+            switch stage.phase {
+            case .idle, .interrupted:
+                return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active && stage.supported,
+                                        identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) },
+                                        accessibilityLabel: a11y)
+            case .authorizing, .calibrating, .ready:
+                return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
+                                        identifier: "playkit.sensor.preparing", action: {})
+            case .running:
+                return NativeGameSubmit(title: Text(kind == .quietHold ? "playkit.quiet.running" : "playkit.shout.running"),
+                                        enabled: false, identifier: "playkit.sensor.running", action: {})
+            case .measured:
+                // MP: the finished run was sent by itself; 开始 starts a fresh one (`_abort` → `onStart`).
+                return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active && stage.supported,
+                                        identifier: "playkit.sensor.calibrate", action: {
+                    onDirty(); stage.interrupt(.interrupted); stage.begin(active: active)
+                }, accessibilityLabel: a11y)
+            }
+        }
+        if kind == .compass, segment["done"].bool == true { return nil }
+        // MP: a finished or used-up team challenge greys 开始 / 免费重试.
+        let challengeClosed = kind == .ballShake && (challenge["success"].bool == true || !(challenge["disabledReason"].text ?? "").isEmpty)
+        let a11y = Text(LocalizedStringKey(kind == .compass ? "playkit.compass.beginA11y" : "playkit.ball.beginA11y"))
         switch stage.phase {
+        case .measured where kind == .ballShake && challenge.object != nil && autoSent == stage.attempt:
+            // MP `awaitingResult`: 正在确认… until the team challenge answers.
+            return NativeGameSubmit(title: Text("playkit.ball.confirming"), enabled: false,
+                                    identifier: "playkit.ball.confirming", action: {})
         case .measured:
+            // Normally already sent by itself; this stays as the resend if that write did not go out.
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
                                     identifier: "playkit.sensor.review", action: {
                 guard let payload = stage.payload else { return }
                 requestReview(stage.submitAction, payload, {})
             })
-        case .ready:
-            return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
-                                    identifier: "playkit.sensor.start", action: {
-                let token = stage.attempt
-                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
-                    // Called only after a successful, current server acknowledgement.
-                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
-                }
-            })
+        case .running where kind == .ballShake && sharedChallenge && challenge.object != nil:
+            return NativeGameSubmit(title: Text("playkit.ball.submitHits"), enabled: enabled && active,
+                                    identifier: "playkit.ball.submitHits", action: { stage.finishBallRun() })
+        case .running where kind == .ballShake, .authorizing where kind == .ballShake,
+             .calibrating where kind == .ballShake, .ready where kind == .ballShake:
+            // MP: the button stays and greys while the ball runs (撞！).
+            return NativeGameSubmit(title: Text(LocalizedStringKey(stage.phase == .running ? "playkit.ball.running" : startKey)),
+                                    enabled: false, identifier: "playkit.sensor.running", action: {})
         case .idle, .interrupted:
-            return NativeGameSubmit(title: Text(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")),
-                                    enabled: enabled && active && stage.supported,
-                                    identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
+            return NativeGameSubmit(title: Text(LocalizedStringKey(startKey)),
+                                    enabled: enabled && active && stage.supported && !challengeClosed,
+                                    identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) },
+                                    accessibilityLabel: a11y)
         default:
             return nil
         }
     }
 
+    /// Quiet-hold and shout: the MP audio kits (one-tap flow, no purpose paragraph or stop button).
+    private var audioKit: Bool { kind == .quietHold || kind == .shout }
+
+    private func submitRun() {
+        guard enabled, active, var payload = stage.payload else { return }
+        // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
+        if PlayKitChallengeAttempt.kinds.contains(kind),
+           let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
+            payload[PlayKitChallengeAttempt.key] = .int(id)
+        }
+        requestReview(stage.submitAction, payload, {})
+    }
+
+    private func startRun() {
+        let token = stage.attempt
+        attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
+        requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+            // Called only after a successful, current server acknowledgement.
+            if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+        }
+    }
+
     private func decimal(_ number: Double) -> String { String(format: "%.1f", number) }
+    /// MP JS number text: 5 → "5", 7.5 → "7.5".
+    private func plain(_ number: Double) -> String { NativeGameVerdictLine.sensorNumber(number) }
+
+    /// MP: ballshake and compass have one 开始 button; the audio kits keep theirs.
+    private var startKey: String {
+        switch kind {
+        case .compass: return "playkit.compass.begin"
+        case .ballShake: return challenge.object != nil ? "playkit.ball.retryFree" : "playkit.sensor.reviewStart"
+        default: return "playkit.sensor.calibrate"
+        }
+    }
+
+    /// MP per-kit lines for a broken run (ballshake `localNotice`); read-failure lines for the audio kits (MP toast
+    /// quiethold 声音读取失败，请重试或退出; shout 声音读取中断，可重试或退出). A plain interruption (退出, background,
+    /// a new session version) says nothing in quiethold / shout / compass, as MP `_abort`. nil = no line.
+    private func issueKey(_ issue: PlayKitSensorError) -> LocalizedStringKey? {
+        switch (kind, issue) {
+        case (.quietHold, .missingSamples), (.quietHold, .sensorUnavailable): return "playkit.quiet.readFailed"
+        case (.shout, .missingSamples), (.shout, .sensorUnavailable): return "playkit.shout.readFailed"
+        case (.ballShake, .interrupted): return "playkit.ball.notice.interrupted"
+        case (.ballShake, .missingSamples): return "playkit.ball.notice.readLost"
+        case (.ballShake, .sensorUnavailable): return "playkit.ball.notice.unavailable"
+        case (.compass, .missingSamples), (.compass, .sensorUnavailable): return "playkit.compass.noData"
+        default: return nil
+        }
+    }
+
+    /// MP `attemptOf`: a positive safe integer (or digit string), otherwise none.
+    static func attempt(_ value: PlayWireValue) -> Int {
+        if let number = value.integer, number > 0 { return number }
+        if let text = value.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text.allSatisfy(\.isASCII), let number = Int(text), number > 0 { return number }
+        return 0
+    }
+
+    /// MP flow for ballshake / compass: after calibration the run starts by itself (START_CHALLENGE), and a
+    /// finished run is sent by itself (`_finish` / goal / timeout). The host sends these without a review sheet.
+    private func autoAdvance(_ phase: PlayKitSensorStageModel.Phase) {
+        guard [.ballShake, .compass].contains(kind), enabled, active else { return }
+        switch phase {
+        case .calibrating where kind == .ballShake:
+            sensorAttemptAtRun = Self.attempt(segment["attemptId"])
+        case .running where kind == .compass:
+            // MP `compass:start` → START_CHALLENGE {game}: the server issues the attemptId for this run.
+            sensorAttemptAtRun = Self.attempt(segment["attemptId"])
+            // The run keeps going while it is sent (MP fires `start` and runs); its acknowledgement bumps the session
+            // version, which must not interrupt the open run.
+            requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                stage.adoptRevision(currentRevisionIdentity?() ?? revisionIdentity)
+            }
+        case .ready where kind == .ballShake:
+            let token = stage.attempt
+            let start = {
+                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+                }
+            }
+            // MP play-stage `_afterCalibrate`: a timed run counts in first; Reduce Motion skips it.
+            guard stage.ball.limitSeconds > 0, !reduceMotion else { start(); return }
+            Task { @MainActor in
+                for value in [3, 2, 1] {
+                    countIn = value
+                    try? await Task.sleep(for: .milliseconds(620))
+                    guard stage.attempt == token, stage.phase == .ready else { countIn = nil; return }
+                }
+                countIn = nil
+                try? await Task.sleep(for: .milliseconds(260))
+                guard stage.attempt == token, stage.phase == .ready else { return }
+                start()
+            }
+        case .measured:
+            guard autoSent != stage.attempt, var payload = stage.payload else { return }
+            autoSent = stage.attempt
+            let current = Self.attempt(segment["attemptId"])
+            if current > 0, current != sensorAttemptAtRun { payload["attemptId"] = .integer(Int64(current)) }
+            requestReview(stage.submitAction, payload, {})
+        default:
+            break
+        }
+    }
+}
+
+extension NativeGameVerdictLine {
+    /// MP JS number text for the sensor win lines: 5 → "5", 7.5 → "7.5".
+    static func sensorNumber(_ number: Double) -> String {
+        number.isFinite ? number.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))) : "—"
+    }
+}
+
+
+/// MP `cp__dial`: the dial is the phone's facing (top = where you face). The rose turns with the heading, the white
+/// lubber line marks the top, the green arc is the tolerance zone, the arrow points at the target and turns green
+/// inside the zone; the hold ring fills while aligned. Drawn with system shapes and SF Symbols, no images.
+@MainActor struct NativeCompassDial: View {
+    let compass: PlayKitCompassRun
+    let running: Bool
+    let reduceMotion: Bool
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 240
+
+    private var hasHeading: Bool { compass.heading != nil }
+    /// MP `cp__head` / `cp__spoke`: needle red, aligned green inside the zone.
+    private var tone: Color { compass.aligned ? NativeSensorTone.ok : NativeSensorTone.needle }
+
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(.quaternary, lineWidth: 2)
+            if running, compass.aligned {
+                Circle()
+                    .trim(from: 0, to: min(1, compass.heldSeconds / max(0.1, compass.holdSeconds)))
+                    .stroke(NativeSensorTone.ok, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(2)
+            }
+            Circle()
+                .trim(from: 0, to: min(1, compass.tolerance / 180))
+                .stroke(NativeSensorTone.ok, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
+                .rotationEffect(.degrees(-90 - compass.tolerance))
+                .padding(10)
+            rose
+                .rotationEffect(.degrees(compass.roseDegrees))
+                .animation(reduceMotion ? nil : .linear(duration: 0.16), value: compass.roseDegrees)
+            VStack {
+                Capsule().fill(.primary).frame(width: 3, height: 18)
+                Spacer()
+            }
+            arrow
+                .rotationEffect(.degrees(hasHeading ? compass.needleDegrees : 0))
+                .animation(reduceMotion ? nil : .linear(duration: 0.16), value: compass.needleDegrees)
+                .opacity(hasHeading ? 1 : 0.35)
+            Circle().fill(.primary).frame(width: 12, height: 12)
+        }
+        .frame(width: min(size, 300), height: min(size, 300))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("playkit.compass.dial"))
+    }
+
+    private var rose: some View {
+        ZStack {
+            ForEach(0..<72, id: \.self) { index in
+                VStack {
+                    Capsule()
+                        .fill(index % 6 == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                        .frame(width: index % 6 == 0 ? 2 : 1, height: index % 6 == 0 ? 12 : 6)
+                    Spacer()
+                }
+                .padding(.top, 16)
+                .rotationEffect(.degrees(Double(index) * 5))
+            }
+            if hasHeading {
+                ForEach(0..<12, id: \.self) { index in
+                    VStack {
+                        label(index * 30)
+                        Spacer()
+                    }
+                    .padding(.top, 32)
+                    .rotationEffect(.degrees(Double(index) * 30))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func label(_ degrees: Int) -> some View {
+        switch degrees {
+        case 0: Text("playkit.compass.north").font(.headline).foregroundStyle(NativeSensorTone.needle)
+        case 90: Text("playkit.compass.east").font(.subheadline.weight(.semibold))
+        case 180: Text("playkit.compass.south").font(.subheadline.weight(.semibold))
+        case 270: Text("playkit.compass.west").font(.subheadline.weight(.semibold))
+        default: Text(verbatim: "\(degrees)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    private var arrow: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.title)
+                    .foregroundStyle(tone)
+                Capsule().fill(tone.opacity(0.5)).frame(width: 3)
+            }
+            .padding(.top, 58)
+            .frame(maxHeight: .infinity)
+            Color.clear.frame(maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+
+/// MP `cy-play-calibrate` (play-stage, before ballshake / quiethold / shout): the kit's label
+/// (拿成你打算玩的姿势 / 先听一下这儿有多吵), a bar that fills over the calibration window, then
+/// 别动，量一下这儿的底子. One alert-style VoiceOver element, as the MP `aria-label`.
+@MainActor struct NativeSensorCalibrationView: View {
+    let kind: PlayKitScreenKind
+    let startedAt: Date
+    let seconds: TimeInterval
+
+    private var labelKey: LocalizedStringKey {
+        LocalizedStringKey(kind == .ballShake ? "playkit.calibrate.ball" : "playkit.calibrate.audio")
+    }
+
+    var body: some View {
+        VStack(spacing: CYSpacing.sm) {
+            Text(labelKey)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+            ProgressView(timerInterval: startedAt...startedAt.addingTimeInterval(seconds), countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .tint(.primary)
+            .frame(maxWidth: 220)
+            Text("playkit.calibrate.sub")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYSpacing.sm)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(labelKey))
+        .accessibilityValue(Text("playkit.calibrate.sub"))
+        .accessibilityIdentifier("playkit.sensor.calibrating")
+    }
+}
+
+/// MP `readfail` / `micdenied` (`playkit-view.js` P-23, round 11 i1): every failed read is reported once to
+/// the server, which counts it toward the skip threshold. A denied permission or a missing sensor counts in
+/// full (`denied: true`); a user stop or a background interruption is not a failure.
+@MainActor struct NativeSensorFailureReport: ViewModifier {
+    let kind: PlayKitScreenKind
+    let issue: PlayKitSensorError?
+    let report: ((Bool) -> Void)?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: issue) { (old: PlayKitSensorError?, next: PlayKitSensorError?) in changed(old, next) }
+    }
+
+    private func changed(_ old: PlayKitSensorError?, _ next: PlayKitSensorError?) {
+        guard let report, let next, next != old, let denied = Self.denied(kind: kind, issue: next) else { return }
+        report(denied)
+    }
+
+    /// nil = not a reportable failure.
+    static func denied(kind: PlayKitScreenKind, issue: PlayKitSensorError) -> Bool? {
+        switch issue {
+        case .permissionDenied: return kind != .ballShake
+        case .sensorUnavailable: return kind == .compass
+        case .missingSamples: return false
+        case .interrupted, .configurationUnavailable: return nil
+        }
+    }
 }

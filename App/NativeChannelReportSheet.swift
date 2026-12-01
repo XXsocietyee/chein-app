@@ -20,14 +20,14 @@ import SwiftUI
                                 } label: { Text("d7.channelReport.reason") }
                                 TextField("d7.channelReport.note", text: Binding(get: { owner.note }, set: { owner.select(reason: owner.selectedReason, note: $0) }), axis: .vertical).lineLimit(3...8)
                                 if owner.note.utf16.count > 500 {
-                                    Text("d7.channelReport.noteTooLong").font(.footnote).foregroundStyle(.red)
+                                    Text("d7.channelReport.noteTooLong").font(.footnote).foregroundStyle(CYColor.dangerText)
                                 }
                             }
                             Section {
                                 Button { Task { await owner.submit() } } label: { Text("d7.channelReport.submit") }
                                     .disabled(!owner.canSubmit || owner.selectedReason == nil || owner.note.utf16.count > 500)
                             }
-                        case .submitting, .reading: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("d7.channelReport.submit"))
+                        case .submitting, .reading: ProgressView { Text("d7.channelReport.submit") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                         case .unknown:
                             Section {
                                 NativeChannelFlowNotice(title: Text("d7.channelReport.unknown"), symbol: "clock.arrow.circlepath")
@@ -86,7 +86,7 @@ import SwiftUI
         if ["ACCEPTED", "DUPLICATE", "PENDING", "REJECTED"].contains(status) {
             Text(LocalizedStringKey("status." + status), tableName: "NativeChannelReport")
         } else {
-            Text(verbatim: "—")
+            Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }

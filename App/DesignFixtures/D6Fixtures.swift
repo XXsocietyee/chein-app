@@ -19,8 +19,13 @@ struct D6MapFixture: View {
             content
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
-        .background(Color.black)
+        .preferredColorScheme(followsSystem ? nil : .dark)
+        .background(followsSystem ? Color.clear : Color.black)
+    }
+
+    /// Play maps follow the system appearance (one map style across d2-play / d6-play, sweep 11-27 23:50).
+    private var followsSystem: Bool {
+        kind == .roam || kind == .play || kind == .playLoading
     }
 
     @ViewBuilder private var content: some View {
@@ -42,7 +47,7 @@ struct D6MapFixture: View {
                 HStack {
                     CYGlassButton(systemImage: "chevron.left", label: "Back", action: {})
                     Spacer()
-                    CYGlassButton(systemImage: "location.fill", label: "Locate", action: {})
+                    // ADA 1128: the MP play map has no locate control (P9); only More stays.
                     CYGlassButton(systemImage: "ellipsis", label: "More", action: {})
                 }
                 .padding(.horizontal, CYSpacing.lg)
@@ -64,10 +69,10 @@ struct D6MapFixture: View {
                     }
                     Text(verbatim: t("Find the Lantern Gate", "找到灯笼门"))
                         .cyText(.display)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     Text(verbatim: t("Follow the river and look for red lanterns above a stone arch.",
                                      "沿着河走，找到石拱门上方的红灯笼。"))
-                        .cyText(.body).foregroundStyle(Color.white.opacity(0.7))
+                        .cyText(.body).foregroundStyle(.secondary)
                     CYPillButton(LocalizedStringKey(t("I've arrived", "我到了")), action: {})
                     CYSectionHeader(LocalizedStringKey(t("Next stops", "接下来")))
                     CYListRow(LocalizedStringKey(t("Tea House", "茶馆")), meta: LocalizedStringKey(t("Locked until task 2", "完成任务 2 后解锁")), trailing: .none, card: true) { CYRowIcon(systemImage: "lock") }
@@ -82,30 +87,67 @@ struct D6MapFixture: View {
 
     // MARK: Roam: title top-left, passport menu, GO
 
+    /// mp-roam r3 (sweep 19:50): the same tab-root chrome as the shipping roam root over a map (d2-roam):
+    /// inline 漫游 on the `.bar` material with one ⋯ item, never a hand-drawn large title.
     private var roam: some View {
-        VStack {
-            HStack(alignment: .top) {
-                Text(verbatim: t("Roam", "漫游"))
-                    .cyText(.pageTitle).foregroundStyle(.white)
-                Spacer()
-                CYGlassCapsule {
-                    HStack(spacing: CYSpacing.lg) {
-                        Image(systemName: "book.closed").accessibilityLabel(Text(verbatim: t("Passport", "漫游护照")))
-                        Image(systemName: "ellipsis").accessibilityLabel(Text(verbatim: t("More", "更多")))
-                    }.foregroundStyle(.white).cyText(.cardTitle)
+        NavigationStack {
+            roamBody
+                .navigationTitle(Text(verbatim: t("Roam", "漫游")))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.bar, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: {}) { Label("roam.toolbar.more", systemImage: "ellipsis.circle") }
+                    }
                 }
-            }
-            .padding(.horizontal, CYSpacing.pageHorizontal)
+        }
+    }
+
+    private var roamBody: some View {
+        VStack {
             Spacer()
-            Text(verbatim: t("Walk anywhere — the fog lifts as you go.", "走到哪，雾散到哪。"))
-                .cyText(.body).foregroundStyle(Color.white.opacity(0.75)).padding(.bottom, CYSpacing.lg)
-            HStack(spacing: CYSpacing.xxl) {
-                CYGlassButton(systemImage: "info", label: "Rules", action: {})
-                CYGoButton(action: {})
-                CYGlassButton(systemImage: "map", label: "Nearby", action: {})
+            // Same floating row as the shipping roam root: material circles + the one `.borderedProminent` 走起.
+            HStack(spacing: CYSpacing.xl) {
+                Button(action: {}) {
+                    Label("roam.preflightRules.availability", systemImage: "info").labelStyle(.iconOnly)
+                        .modifier(RoamMapGlassControl())
+                }
+                .buttonStyle(.plain)
+                Button(action: {}) { Label("roam.w208.intro.start", systemImage: "figure.walk") }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                Button(action: {}) {
+                    Label("nearby.title", systemImage: "map").labelStyle(.iconOnly)
+                        .modifier(RoamMapGlassControl())
+                }
+                .buttonStyle(.plain)
             }
             .padding(.bottom, CYSpacing.xxl * 2)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { CYMapPlaceholder(fog: true).ignoresSafeArea() }
+        .cyMapSheet(isPresented: $sheet, detents: [.height(236), .medium]) { roamEmptyPeek }
+    }
+
+    /// MP P-26 (wxml 2026-10-27): the 附近活动 peek always shows; with nothing nearby it is the
+    /// `entry-peek__state` card 附近暂无活动 · 打开地图寻找附近活动 (same copy and action as the shipping map home).
+    /// d6-roam is now the empty-nearby state, so it no longer duplicates d2-roam (ADA 1128 P1).
+    private var roamEmptyPeek: some View {
+        List {
+            Section {
+                ContentUnavailableView {
+                    Label("roam.w208.entry.empty", systemImage: "mappin.slash")
+                } actions: {
+                    Button("roam.w208.entry.emptyHint", action: {})
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("roam.mapHome.nearby.openMap")
+                }
+            } header: {
+                Text("roam.w208.entry.title")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
     }
 
     // MARK: Search map: back + search + locate, callouts, one pill primary

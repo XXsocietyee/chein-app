@@ -68,7 +68,7 @@
     "zh-Hans": "仅编辑已有媒体引用。此处不上传或读取远程媒体。"
   },
   "templateAuthor.advanced": {
-    "en": "Advanced game settings",
+    "en": "Advanced play settings",
     "zh-Hans": "高级玩法设置"
   },
   "templateAuthor.reward": {
@@ -80,16 +80,16 @@
     "zh-Hans": "剧情"
   },
   "templateAuthor.voice": {
-    "en": "Audio",
-    "zh-Hans": "语音"
+    "en": "Audio narration",
+    "zh-Hans": "语音讲解"
   },
   "templateAuthor.storyTimeline": {
     "en": "Story timeline",
     "zh-Hans": "剧情时间流"
   },
   "templateAuthor.addBeat": {
-    "en": "Add story beat",
-    "zh-Hans": "添加剧情段落"
+    "en": "Add a moment · extend the timeline",
+    "zh-Hans": "添加时间节点 · 延长时间线"
   },
   "templateAuthor.storyInvalid": {
     "en": "This story data cannot be decoded safely. The original draft is preserved.",
@@ -412,8 +412,8 @@
     "zh-Hans": "题目音频引用"
   },
   "templateAuthor.field.questionAnswer": {
-    "en": "Correct text answer",
-    "zh-Hans": "正确文字答案"
+    "en": "Correct answer",
+    "zh-Hans": "正确答案"
   },
   "templateAuthor.field.questionA": {
     "en": "Option A",
@@ -480,16 +480,20 @@
     "zh-Hans": "音频引用"
   },
   "templateAuthor.field.audioDuration": {
-    "en": "Audio duration",
-    "zh-Hans": "音频时长"
+    "en": "Duration (optional)",
+    "zh-Hans": "时长（选填）"
+  },
+  "templateAuthor.prompt.audioDuration": {
+    "en": "e.g. 45",
+    "zh-Hans": "例如：45"
   },
   "templateAuthor.field.beatTag": {
-    "en": "Story tag",
-    "zh-Hans": "剧情标签"
+    "en": "Moment tag",
+    "zh-Hans": "时刻标签"
   },
   "templateAuthor.field.beatText": {
-    "en": "Story text",
-    "zh-Hans": "剧情内容"
+    "en": "Story passage",
+    "zh-Hans": "剧情片段"
   },
   "templateAuthor.field.beatImages": {
     "en": "Image references, one per line",
@@ -842,5 +846,13 @@
   "templateAuthor.adopt": {
     "en": "Adopt as a local play draft",
     "zh-Hans": "套用为本地玩法草稿"
+  },
+  "templateAuthor.prompt.beatTag": {
+    "en": "Moment tag, e.g. “Right now”",
+    "zh-Hans": "时刻标签，如「此刻」"
+  },
+  "templateAuthor.prompt.beatText": {
+    "en": "What happens at this moment? Write the passage players read here…",
+    "zh-Hans": "这一刻发生了什么？写下玩家此时读到的片段…"
   }
 }

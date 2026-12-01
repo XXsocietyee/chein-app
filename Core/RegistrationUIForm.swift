@@ -13,9 +13,11 @@ public struct RegistrationUIFormDraft: Equatable {
     public var validation: RegistrationUIValidation? {
         if trimmedName.isEmpty { return .nameRequired }
         if trimmedPhone.isEmpty { return .phoneRequired }
-        // Source activity checkout uses ^1\d{10}$. Accept ASCII wire digits only.
+        // MP utils/form-state.js MOBILE_PATTERN is ^1[3-9]\d{9}$ (baoming.js:1707). Accept ASCII wire digits only.
+        // US launch r1: a US registration phone is sent in E.164 (`+1` and a valid NANP number).
+        if PhoneCountryCode.isValidUnitedStatesWire(trimmedPhone) { return nil }
         let bytes = Array(trimmedPhone.utf8)
-        if bytes.count != 11 || bytes.first != 49 || !bytes.allSatisfy({ (48...57).contains($0) }) {
+        if bytes.count != 11 || bytes[0] != 49 || !(51...57).contains(bytes[1]) || !bytes.allSatisfy({ (48...57).contains($0) }) {
             return .invalidPhone
         }
         return nil
@@ -32,7 +34,7 @@ public enum RegistrationUIValidation: Equatable { case nameRequired, phoneRequir
 /// service independently checks the scoped grant and maintains a durable replay lock.
 public enum RegistrationUICreationPolicy: Equatable {
     case disabled
-    /// A signed-in player may confirm only a known zero quote. Payment stays closed.
+    /// A signed-in player confirms a known quote. A paid quote needs the payment switch on (fix/1128-cn-pay P0-1).
     case free
     case approved(RegistrationProductionApproval)
     #if DEBUG
@@ -136,15 +138,31 @@ public enum MoneyDisplay {
 
 public enum RegistrationUIMoney {
     public static let yuanCurrencyCode = "CNY"
+    public static let dollarCurrencyCode = "USD"
+    /// The quote's own currency when the server sent one (`USD` → `$`, `RMB` read as `CNY`).
+    /// Nil when the quote has no currency, so a China total stays the unconfirmed decimal.
+    /// Named `*Yuan` fields do not use this: they stay CNY and are not converted.
+    public static func quoteDisplayCode(_ currency: String?) -> String? {
+        let code = (currency ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if code.isEmpty { return nil }
+        return code == "RMB" ? yuanCurrencyCode : code
+    }
+    /// US r2: with a currency code the amount carries the order currency's own narrow symbol in every
+    /// locale (`USD` → `$12.50`, `CNY` → `¥12.50`); the device locale only picks separators. Without a
+    /// code the amount stays a bare decimal (currency unknown).
     public static func display(_ amount: Decimal?, locale: Locale, currencyCode: String? = nil) -> String? {
         guard let amount, !amount.isNaN, amount >= .zero else { return nil }
+        let code = (currencyCode ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if !code.isEmpty {
+            let digits = MoneyDisplay.minimumFractionDigits()...MoneyDisplay.maximumFractionDigits
+            let style = Decimal.FormatStyle.Currency(code: code == "RMB" ? yuanCurrencyCode : code, locale: locale)
+                .presentation(.narrow)
+                .precision(.fractionLength(digits))
+            return style.format(amount)
+        }
         let formatter = NumberFormatter()
         formatter.locale = locale
-        if let currencyCode {
-            formatter.numberStyle = .currency
-            formatter.currencyCode = currencyCode
-            formatter.currencySymbol = currencyCode
-        } else { formatter.numberStyle = .decimal }
+        formatter.numberStyle = .decimal
         formatter.minimumFractionDigits = MoneyDisplay.minimumFractionDigits()
         formatter.maximumFractionDigits = MoneyDisplay.maximumFractionDigits
         return formatter.string(from: NSDecimalNumber(decimal: amount))

@@ -54,18 +54,43 @@ typealias TicketWalletLoadKey = TicketWalletReadOwner
 struct TicketWalletIssueView: View {
     let issue: TicketWalletIssue
     var retry: (() -> Void)? = nil
+    /// mp-states r3 (sweep 07:05): an optional MP failure title (票夹没能打开). With a title the reason moves to the
+    /// description, so the wallet shows one ContentUnavailableView (title + reason + 重试), not a header row above it.
+    var titleKey: String? = nil
+    /// mp-states r3 (sweep 13:03 e4-tickets-guest): MP cy-empty no-permission 登录 sits inside the one state view,
+    /// like 消息 (prominent capsule under the title), not as a full-width row below the card.
+    var signIn: (() -> Void)? = nil
+    /// mp-states r3: the one state pattern — ContentUnavailableView with one bordered 重试.
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ContentUnavailableView {
             Label {
-                if case .server(let text) = issue { Text(verbatim: text) }
-                else { Text(LocalizedStringKey(issue.localizationKey)) }
+                if let titleKey {
+                    Text(LocalizedStringKey(titleKey))
+                        .accessibilityIdentifier("ticketWallet.errorTitle")
+                } else { reason }
             } icon: { Image(systemName: issue == .login ? "lock" : "exclamationmark.triangle") }
-            if let retry {
+        } description: {
+            if titleKey != nil { reason }
+        } actions: {
+            if let signIn {
+                Button(action: signIn) { Text("ticketWallet.signIn") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("ticketWallet.signIn")
+            } else if let retry {
                 Button("ticketWallet.retry", action: retry)
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("ticketWallet.retry")
             }
-        }.padding(.vertical, 8)
+        }
+        // ds-consistency r3 run 63: a page-level state is drawn on the page, not in a white row card.
+        .listRowBackground(Color.clear)
+    }
+}
+
+extension TicketWalletIssueView {
+    @ViewBuilder var reason: some View {
+        if case .server(let text) = issue { Text(verbatim: text) }
+        else { Text(LocalizedStringKey(issue.localizationKey)) }
     }
 }
 

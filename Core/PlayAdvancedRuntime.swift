@@ -14,6 +14,14 @@ public struct PlayAdvancedState: Equatable {
     /// UG-03/04 accusation config and the clues this run has earned. `.null` and empty hide the accusation screen.
     public let accusation: PlayWireValue
     public let clues: [PlayWireValue]
+    /// MP terminal result (`playkit-view.js` terminal fields): server retry permission, challenge marker,
+    /// outcome reply/images, completed units and, after a challenge RETRY, the session it replaced.
+    public let canRetry: Bool
+    public let challenge: PlayWireValue
+    public let outcomeFeedback: PlayWireValue
+    public let completedUnits: Int?
+    public let plainOutcome: Bool
+    public let retrySourceSessionID: Int?
     let modInstallationReceipt: PlayWireValue
     public var isMultiplayer: Bool { config["multiplayer"]["enabled"].bool == true }
     public var needsUnverifiedSteps: Bool { playKit["steps"].object != nil && playKit["steps"]["reached"].bool != true }
@@ -33,6 +41,10 @@ public struct PlayAdvancedState: Equatable {
         objectCard = PlayObjectCardReceiptDecoder.decode(raw["objectCard"])
         modInstallationRuntime = raw["modInstallationRuntime"]
         accusation = raw["accusation"]; clues = raw["clues"].array ?? []
+        canRetry = raw["canRetry"].bool == true; challenge = raw["challenge"]; outcomeFeedback = raw["outcomeFeedback"]
+        completedUnits = raw["completedUnits"].integer.flatMap { $0 >= 0 ? $0 : nil }
+        plainOutcome = raw["plainOutcome"].bool == true
+        retrySourceSessionID = raw["retrySourceSessionId"].integer
         modInstallationReceipt = modInstallationRuntime == .null ? .null : raw
     }
     /// `deadlineAt` is a server deadline. This payload has no server clock (`serverNow` is not a field here),
@@ -48,15 +60,20 @@ public enum PlayKitActionCatalog {
     public static let actions: [String: Set<String>] = [
         "sort": ["SUBMIT_SORT"], "match": ["SUBMIT_MATCH"], "classify": ["SUBMIT_CLASSIFY"],
         "compare": ["SUBMIT_COMPARE"], // Current backend-only family, absent from historical client hosts.
-        "compass": ["SUBMIT_COMPASS"], "shout": ["START_CHALLENGE", "SUBMIT_SHOUT"],
+        // MP 以物换物 / 调音台 (playkit-view.js `barter:submit` / `mixer:submit`).
+        "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"],
+        "compass": ["START_CHALLENGE", "SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
+        "shout": ["START_CHALLENGE", "SUBMIT_SHOUT", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "qa": ["SUBMIT_QA"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
         "pricePair": ["SUBMIT_PRICE_PAIR"], "hiddenObject": ["SUBMIT_HIDDEN_OBJECT"],
         "countdown": ["START_CHALLENGE", "SUBMIT_COUNTDOWN"], "stopwatch": ["START_CHALLENGE", "SUBMIT_STOPWATCH"],
-        "blindTaste": ["SUBMIT_BLIND_TASTE"], "diyName": ["SUBMIT_DIY_NAME"], "steps": ["SUBMIT_STEPS"],
+        "blindTaste": ["SUBMIT_BLIND_TASTE"], "diyName": ["SUBMIT_DIY_NAME"], "steps": ["SUBMIT_STEPS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "dailySign": ["CLAIM_DAILY_SIGN"], "slowTask": ["START_SLOW_TASK", "CLAIM_SLOW_TASK"], "silentOrder": [],
-        "coinFlip": ["FLIP_COIN"], "diceRoll": ["ROLL_DICE"], "predict": ["SUBMIT_PREDICT"],
-        "reaction": ["START_CHALLENGE", "SUBMIT_REACTION"], "ballShake": ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
-        "quietHold": ["START_CHALLENGE", "SUBMIT_QUIET_HOLD"], "random": ["DRAW"], "scan": ["SUBMIT_SCAN"],
+        "coinFlip": ["FLIP_COIN"], "diceRoll": ["ROLL_DICE"], "predict": ["SUBMIT_PREDICT", "SKIP_CLOSED_PREDICT"],
+        "reaction": ["START_CHALLENGE", "SUBMIT_REACTION"],
+        "ballShake": ["START_CHALLENGE", "SUBMIT_BALL_SHAKE", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
+        "quietHold": ["START_CHALLENGE", "SUBMIT_QUIET_HOLD", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
+        "random": ["DRAW"], "scan": ["SUBMIT_SCAN"],
         "profile": ["SUBMIT_PROFILE"], "photoCheck": ["SUBMIT_PHOTO_CHECK", PlayKitInputContract.recordAction], "note": ["SUBMIT_NOTE"],
         "typeIn": ["START_CHALLENGE", "SUBMIT_TYPE_IN"], "timeWindow": [], "musicCorner": [], "walk": [], "gameTimer": [], "stickerBook": [], "bingo": [],
         // UG-01 and the album completion are play actions. Album carries image URLs, not a price or payment.
@@ -68,20 +85,45 @@ public enum PlayKitActionCatalog {
         guard actions[kind]?.contains(action) == true else { throw PlayExperienceError.unsupported }
         switch action {
         case "FLIP_COIN", "ROLL_DICE": return [:] // Never invent a random outcome client-side.
+        case "SKIP_CLOSED_PREDICT": return [:] // MP `predict:skip`: the server re-checks that the round is closed.
+        case PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction:
+            return PlayKitSensorStation.payload(kind: kind, action: action, denied: detail["denied"]?.bool == true)
         case "START_CHALLENGE":
-            if ["reaction", "ballShake", "quietHold", "typeIn", "countdown", "stopwatch", "shout"].contains(kind) { return ["game": .string(kind)] }
+            if ["reaction", "ballShake", "quietHold", "typeIn", "countdown", "stopwatch", "shout", "compass"].contains(kind) { return ["game": .string(kind)] }
             return detail
         case "SUBMIT_REACTION":
             guard let times = detail["times"]?.array, !times.isEmpty, times.allSatisfy({ ($0.integer ?? -1) >= 0 }) else { throw PlayExperienceError.invalidAction }
-            return ["roundsMs": .array(times)]
+            return PlayKitChallengeAttempt.attach(["roundsMs": .array(times)], detail: detail)
         case "SUBMIT_QUIET_HOLD":
             guard let seconds = detail["heldSeconds"]?.double, seconds.isFinite, seconds >= 0, seconds <= 3600 else { throw PlayExperienceError.invalidAction }
-            return ["heldMs": .int(Int((seconds * 1000).rounded()))]
+            return PlayKitChallengeAttempt.attach(["heldMs": .int(Int((seconds * 1000).rounded()))], detail: detail)
         case "SUBMIT_BALL_SHAKE":
             guard let hits = detail["hits"]?.integer, hits >= 0 else { throw PlayExperienceError.invalidAction }
+            // MP `withAttempt`: carry a fresh server attemptId when the kit has one.
+            if let attempt = detail["attemptId"]?.integer, attempt > 0 { return ["hits": .int(hits), "attemptId": .int(attempt)] }
             return ["hits": .int(hits)]
         default: return detail
         }
+    }
+}
+
+/// MP P-23 / round 11 i1 (`playkit-view.js` `compass|ballshake|quiethold|shout:readfail|micdenied|skip`):
+/// a sensor station never traps the player. The client only reports a failed read (or a denied
+/// permission, which the server counts to the threshold at once) and only asks to skip; the server
+/// counts the failures, applies the author switch / leader release and sends `canSkip`. A skipped
+/// station is finished with 0 points.
+public enum PlayKitSensorStation {
+    public static let reportAction = "REPORT_SENSOR_FAILURE"
+    public static let skipAction = "SKIP_SENSOR_STATION"
+    public static let kinds: Set<String> = ["compass", "ballShake", "quietHold", "shout", "steps"]
+    public static func payload(kind: String, action: String, denied: Bool) -> [String: PlayWireValue] {
+        if action == reportAction, denied { return ["game": .string(kind), "denied": .bool(true)] }
+        return ["game": .string(kind)]
+    }
+    /// The skip control follows the server only: `canSkip`, not yet skipped, not already done.
+    public static func offersSkip(_ segment: PlayWireValue) -> Bool {
+        segment["canSkip"].bool == true && segment["skipped"].bool != true && segment["done"].bool != true
+            && segment["submitted"].bool != true && segment["reached"].bool != true
     }
 }
 
@@ -326,6 +368,11 @@ extension PlayExperienceService {
         }
     }
     public var isCurrent: Bool { owner != nil && owner == currentSession() }
+    /// MP `story-resume.js#draftKey` account part: drafts are kept per signed-in account and namespace.
+    public var draftScope: String? {
+        guard isCurrent, let owner, let state else { return nil }
+        return "\(owner.namespace):\(owner.accountID):s\(state.sessionID):n\(state.nodeID)"
+    }
     public var canInteract: Bool {
         isCurrent && phase == "ready" && pending == nil && !modInstallationRecoveryRequired && state?.status == "RUNNING" &&
         (!modProofRequired || (modJournal != nil && state.flatMap { try? ModInstallationNativeRuntimeProof(state: $0) } != nil))
@@ -386,6 +433,19 @@ extension PlayExperienceService {
     public func submit(kind: String, action: String, detail: [String: PlayWireValue] = [:]) async {
         do { _ = await submit(try review(kind: kind, action: action, detail: detail)) }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
+    }
+    /// MP terminal panel retry gate (`advanced-game` `retry()` + page `retry` case).
+    public var canRetryTerminal: Bool {
+        guard isCurrent, phase == "ready", pending == nil, !modInstallationRecoveryRequired, !modProofRequired,
+              let state, let terminal = PlayKitTerminalProjection(state: state) else { return false }
+        return terminal.canRetry
+    }
+    /// Sends `RETRY {}` for the current session and version; the server opens the new attempt.
+    public func retryTerminal() async {
+        guard canRetryTerminal, let state, owner == currentSession() else { return }
+        pending = .init(sessionID: state.sessionID, version: state.version, key: UUID().uuidString,
+                        action: PlayKitTerminalProjection.retryAction, payload: [:])
+        await sendPending()
     }
     public func assignRole(memberID: Int, roleID: String) async {
         guard canTeamInteract, let state, let team = teamProjection, team.canAssign(memberID: memberID, roleID: roleID), owner == currentSession(),
@@ -760,8 +820,12 @@ extension PlayExperienceService {
     }
     private func validate(_ state: PlayAdvancedState, session: PlayExperienceSession, generation: UInt64) throws {
         guard self.generation == generation, currentSession() == session, !Task.isCancelled else { throw PlayExperienceError.staleSession }
+        // MP `responseMatchesSession`: a challenge RETRY answers with a new session that names the old one.
+        let retried = pending?.action == PlayKitTerminalProjection.retryAction && self.state?.challenge.object != nil
+            && state.retrySourceSessionID != nil && state.retrySourceSessionID == self.state?.sessionID
+            && state.ownerType == self.state?.ownerType
         guard state.activityID == activityID, state.topicID == topicID, state.nodeID == nodeID,
-              self.state == nil || self.state?.sessionID == state.sessionID else { throw PlayExperienceError.malformed }
+              self.state == nil || self.state?.sessionID == state.sessionID || retried else { throw PlayExperienceError.malformed }
     }
     private func accept(_ state: PlayAdvancedState, session: PlayExperienceSession, generation: UInt64) throws {
         try validate(state, session: session, generation: generation)

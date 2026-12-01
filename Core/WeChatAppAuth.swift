@@ -54,6 +54,13 @@ public protocol WeChatAppAuthorizing: AnyObject {
     func start(_ request: WeChatAppAuthorizationRequest,
                callback: @escaping (String?, WeChatAppAuthorizationOutcome) -> Void)
     func cancel(attemptID: UUID)
+    /// WeChat is installed and new enough to authorize. The login screen shows the WeChat button only then
+    /// (round 3 sweep 04:50: "shown only when WeChat is installed").
+    var isAppAvailable: Bool { get }
+}
+
+extension WeChatAppAuthorizing {
+    public var isAppAvailable: Bool { true }
 }
 
 @MainActor
@@ -73,7 +80,22 @@ public struct WeChatAppAuthService: WeChatAppExchanging {
         self.transport = transport
         auth = AuthService(configuration: configuration, transport: transport)
     }
-    private struct Envelope: Decodable { let code: Int; let token: String?; let data: Account? }
+    /// `linkedMiniProgram` is a Bool the server adds when this WeChat account is the mini-program account.
+    /// A missing or non-Bool value stays false and still signs in. The raw `msg` is never read.
+    private struct Envelope: Decodable {
+        let code: Int
+        let token: String?
+        let data: Account?
+        let linkedMiniProgram: Bool
+        private enum CodingKeys: String, CodingKey { case code, token, data, linkedMiniProgram }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            code = try c.decode(Int.self, forKey: .code)
+            token = try c.decodeIfPresent(String.self, forKey: .token)
+            data = try c.decodeIfPresent(Account.self, forKey: .data)
+            linkedMiniProgram = (try? c.decode(Bool.self, forKey: .linkedMiniProgram)) ?? false
+        }
+    }
     public func exchange(code: String) async throws -> LoginResult {
         guard !code.isEmpty, code.utf8.count <= 4096,
               code.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7f }) else { throw WeChatAppAuthError.invalidCode }
@@ -91,7 +113,7 @@ public struct WeChatAppAuthService: WeChatAppExchanging {
         guard body.code == 200 else { throw WeChatAppAuthError.rejected }
         guard let token = body.token, AuthRequestBuilder.isValidToken(token),
               let account = body.data, account.id > 0 else { throw WeChatAppAuthError.invalidResponse }
-        return LoginResult(token: token, account: account)
+        return LoginResult(token: token, account: account, linkedMiniProgram: body.linkedMiniProgram)
     }
     public func currentAccount(token: String) async throws -> Account {
         try Task.checkCancellation()
@@ -109,6 +131,9 @@ public final class WeChatAppAuthCoordinator {
     public var onChange: (() -> Void)?
     public var isWorking: Bool { phase == .authorizing || phase == .exchanging }
     public var canStart: Bool { !isWorking && phase != .signedIn && gate().permitsAuthorization && context().permitsLogin && adapter != nil && service != nil }
+    /// The channel exists in this build (gate open, SDK and exchange wired). When false the login screen hides the row:
+    /// players never see an unavailable sign-in method (round 3 sweep 19:15, OWNER RULE 2: no dead controls).
+    public var isOffered: Bool { gate().permitsAuthorization && adapter?.isAppAvailable == true && service != nil }
     private let adapter: (any WeChatAppAuthorizing)?
     private let service: (any WeChatAppExchanging)?
     private let gate: () -> WeChatAppAuthGate
@@ -172,12 +197,17 @@ public final class WeChatAppAuthCoordinator {
             try Task.checkCancellation()
             guard current(attemptID) else { stop(issue: .staleSession); return }
             guard AuthRequestBuilder.isValidToken(result.token), result.account.id > 0 else { throw WeChatAppAuthError.invalidResponse }
-            let account = try await service.currentAccount(token: result.token)
+            var account = try await service.currentAccount(token: result.token)
+            // `/api/userInfo` carries no `role` (ApiLoginController.userInfoView); the login body's
+            // `data.role` is the same `ums_member.role` column `/api/role/info` serves. Same fallback as phone/Apple.
+            if account.role.isEmpty, ["player", "club", "merchant"].contains(result.account.role) {
+                account = account.withFallbackRole(result.account.role)
+            }
             try Task.checkCancellation()
             guard current(attemptID) else { stop(issue: .staleSession); return }
             guard account.id == result.account.id else { throw WeChatAppAuthError.invalidResponse }
             let committed: Bool
-            do { committed = try commit(LoginResult(token: result.token, account: account), captured) }
+            do { committed = try commit(LoginResult(token: result.token, account: account, linkedMiniProgram: result.linkedMiniProgram), captured) }
             catch { throw WeChatAppAuthError.storage }
             stop(issue: committed ? nil : .staleSession)
             if committed { phase = .signedIn; onChange?() }

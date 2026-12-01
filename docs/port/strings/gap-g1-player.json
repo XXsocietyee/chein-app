@@ -1,11 +1,11 @@
 {
   "topicPreview.title": {
     "zh-Hans": "主题模板预览",
-    "en": "Topic Template Preview"
+    "en": "Topic template preview"
   },
   "topicPreview.viewDetail": {
     "zh-Hans": "查看详情",
-    "en": "View Details"
+    "en": "View details"
   },
   "topicPreview.useTemplate": {
     "zh-Hans": "用这个模板",
@@ -21,19 +21,19 @@
   },
   "topicRoute.progress.title": {
     "zh-Hans": "站点进度",
-    "en": "Stop Progress"
+    "en": "Stop progress"
   },
   "topicRoute.teams.title": {
     "zh-Hans": "附近队伍",
-    "en": "Nearby Teams"
+    "en": "Nearby teams"
   },
   "topicRoute.teams.viewAll": {
     "zh-Hans": "查看本场全部队伍",
-    "en": "View All Teams"
+    "en": "View all teams"
   },
   "topicRoute.merchants.title": {
     "zh-Hans": "参与商家",
-    "en": "Participating Merchants"
+    "en": "Participating shops"
   },
   "registration.merchantClosed.banner": {
     "zh-Hans": "商家暂停营业，暂不可预约",
@@ -41,7 +41,7 @@
   },
   "registration.childAge.title": {
     "zh-Hans": "儿童年龄",
-    "en": "Child Age"
+    "en": "Child age"
   },
   "registration.childAge.placeholder": {
     "zh-Hans": "请选择",
@@ -53,7 +53,7 @@
   },
   "registration.clubPriority.label": {
     "zh-Hans": "俱乐部会员权益",
-    "en": "Club Member Priority"
+    "en": "Club member priority"
   },
   "registration.pass.label": {
     "zh-Hans": "通行证",
@@ -65,7 +65,7 @@
   },
   "registration.hostResv.title": {
     "zh-Hans": "主持预约",
-    "en": "Host Reservation"
+    "en": "Host reservation"
   },
   "registration.hostResv.status": {
     "zh-Hans": "状态",
@@ -85,11 +85,11 @@
   },
   "official.leaderboard.title": {
     "zh-Hans": "赛事榜单",
-    "en": "Event Leaderboard"
+    "en": "Event leaderboard"
   },
   "topicPricing.perTicket.title": {
     "zh-Hans": "分票种定价",
-    "en": "Per-Ticket Pricing"
+    "en": "Per-ticket pricing"
   },
   "topicPricing.extra.title": {
     "zh-Hans": "售卖与结算状态",
@@ -121,35 +121,35 @@
   },
   "playTools.title": {
     "zh-Hans": "游玩工具",
-    "en": "Play Tools"
+    "en": "Play tools"
   },
   "playTools.lead.section": {
     "zh-Hans": "队长工具",
-    "en": "Leader Tools"
+    "en": "Leader tools"
   },
   "playTools.lead.scanMemberTicket": {
     "zh-Hans": "扫成员票核销",
-    "en": "Scan Member Ticket"
+    "en": "Scan a member’s ticket"
   },
   "playTools.lead.showGroupCode": {
     "zh-Hans": "展示整团码",
-    "en": "Show Group Code"
+    "en": "Show group code"
   },
   "playTools.lead.unlockNext": {
     "zh-Hans": "解锁下一章节",
-    "en": "Unlock Next Chapter"
+    "en": "Unlock next chapter"
   },
   "playTools.lead.releaseStation": {
     "zh-Hans": "放行这一站",
-    "en": "Release Station"
+    "en": "Release this stop"
   },
   "playTools.lead.settle": {
     "zh-Hans": "整团结算",
-    "en": "Settle Team"
+    "en": "Settle for the team"
   },
   "playTools.content.section": {
     "zh-Hans": "本局信息",
-    "en": "Session Info"
+    "en": "This run"
   },
   "playTools.cast": {
     "zh-Hans": "人物表",
@@ -157,15 +157,15 @@
   },
   "playTools.evidence": {
     "zh-Hans": "证据卡",
-    "en": "Evidence Cards"
+    "en": "Evidence cards"
   },
   "playTools.rewards": {
     "zh-Hans": "各站奖励",
-    "en": "Station Rewards"
+    "en": "Rewards by stop"
   },
   "playTools.entryCode": {
     "zh-Hans": "入场码",
-    "en": "Entry Code"
+    "en": "Entry code"
   },
   "playTools.thoughts.section": {
     "zh-Hans": "伏笔",
@@ -173,7 +173,7 @@
   },
   "playTools.stats.section": {
     "zh-Hans": "本局读数",
-    "en": "Run Stats"
+    "en": "Run stats"
   },
   "playTools.stats.chapters": {
     "zh-Hans": "章节数",
@@ -185,7 +185,7 @@
   },
   "playTools.stats.remainingGames": {
     "zh-Hans": "还有游戏数",
-    "en": "Remaining Games"
+    "en": "Games left"
   },
   "playTools.preferences.section": {
     "zh-Hans": "游玩设置",
@@ -193,11 +193,11 @@
   },
   "playTools.pref.bgm": {
     "zh-Hans": "背景音乐",
-    "en": "Background Music"
+    "en": "Background music"
   },
   "playTools.pref.narration": {
     "zh-Hans": "旁白自动播放",
-    "en": "Narration Autoplay"
+    "en": "Autoplay narration"
   },
   "playTools.pref.reduceMotion": {
     "zh-Hans": "减少动态效果",
@@ -205,15 +205,15 @@
   },
   "roamTools.title": {
     "zh-Hans": "更多工具",
-    "en": "More Tools"
+    "en": "More tools"
   },
   "roamTools.runners.section": {
     "zh-Hans": "附近正在走的人",
-    "en": "Nearby Walkers"
+    "en": "People walking nearby"
   },
   "roamTools.runners.greet": {
     "zh-Hans": "打个招呼",
-    "en": "Say Hi"
+    "en": "Say hi"
   },
   "roamTools.runners.greeted": {
     "zh-Hans": "已打招呼",
@@ -221,7 +221,7 @@
   },
   "roamTools.map.section": {
     "zh-Hans": "地图与显示",
-    "en": "Map & Display"
+    "en": "Map and display"
   },
   "roamTools.fog": {
     "zh-Hans": "迷雾",
@@ -229,7 +229,7 @@
   },
   "roamTools.mapStyle": {
     "zh-Hans": "地图样式",
-    "en": "Map Style"
+    "en": "Map style"
   },
   "roamTools.reduceMotion": {
     "zh-Hans": "减少动态效果",
@@ -237,7 +237,7 @@
   },
   "roamTools.presenceSharing": {
     "zh-Hans": "附近的人位置分享",
-    "en": "Share Location Nearby"
+    "en": "Share location nearby"
   },
   "roamTools.permissions.section": {
     "zh-Hans": "系统权限",
@@ -245,11 +245,11 @@
   },
   "roamTools.locationSettings": {
     "zh-Hans": "位置权限设置",
-    "en": "Location Settings"
+    "en": "Location settings"
   },
   "roamTools.clearCache": {
     "zh-Hans": "清空本机缓存",
-    "en": "Clear Local Cache"
+    "en": "Clear local cache"
   },
   "roamTools.clearCache.confirmTitle": {
     "zh-Hans": "确认清空本机缓存",
@@ -281,7 +281,7 @@
   },
   "citystamp.messageTitle": {
     "zh-Hans": "留给你的一句",
-    "en": "A Note for You"
+    "en": "A note for you"
   },
   "citystamp.tapToReveal": {
     "zh-Hans": "点按揭开",
@@ -329,7 +329,7 @@
   },
   "bundle.receipt.title": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "bundle.receipt.orderNo": {
     "zh-Hans": "订单号",
@@ -345,7 +345,7 @@
   },
   "bundle.units.title": {
     "zh-Hans": "套票权益",
-    "en": "Bundle Units"
+    "en": "Bundle units"
   },
   "bundle.unit.reserve": {
     "zh-Hans": "预约",
@@ -357,7 +357,7 @@
   },
   "bundle.exitCases.title": {
     "zh-Hans": "售后记录",
-    "en": "After-Sales Records"
+    "en": "After-sales records"
   },
   "orientScore.board.title": {
     "zh-Hans": "本场榜单",
@@ -369,19 +369,19 @@
   },
   "orientScore.board.mineSection": {
     "zh-Hans": "本人名次",
-    "en": "My Rank"
+    "en": "My rank"
   },
   "orientScore.board.allSection": {
     "zh-Hans": "全部成绩",
-    "en": "All Ranks"
+    "en": "All scores"
   },
   "orientScore.appeal.singleEntry": {
     "zh-Hans": "申诉这一条计分",
-    "en": "Appeal This Score Entry"
+    "en": "Appeal this score"
   },
   "orientScore.appeal.missingNodeTitle": {
     "zh-Hans": "漏记任务的节点编号",
-    "en": "Missing Task Node ID"
+    "en": "Missing task ID"
   },
   "orientScore.appeal.missingNodePlaceholder": {
     "zh-Hans": "请输入数字节点编号",
@@ -393,7 +393,7 @@
   },
   "orientScore.syncTasks": {
     "zh-Hans": "同步已通过任务",
-    "en": "Sync Passed Tasks"
+    "en": "Sync completed tasks"
   },
   "orientScore.settleRun": {
     "zh-Hans": "结算本局",
@@ -457,7 +457,7 @@
   },
   "passOrder.refund.reasonTitle": {
     "zh-Hans": "退款原因",
-    "en": "Refund Reason"
+    "en": "Refund reason"
   },
   "passOrder.actionGated": {
     "zh-Hans": "通行证订单取消与退款当前版本暂未开放。",
@@ -493,7 +493,7 @@
   },
   "topicShare.qrCode": {
     "zh-Hans": "分享二维码",
-    "en": "Share QR Code"
+    "en": "Share QR code"
   },
   "finishOffer.passBadge": {
     "zh-Hans": "通行证优惠",
@@ -525,15 +525,15 @@
   },
   "orderDetail.club.followOrJoin": {
     "zh-Hans": "关注 / 加入俱乐部",
-    "en": "Follow / Join Club"
+    "en": "Follow or join the club"
   },
   "participation.freeExploreBundle": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "participation.editMerchantApply": {
     "zh-Hans": "去修改",
-    "en": "Edit Application"
+    "en": "Edit Request"
   },
   "bundle.catalog.empty": {
     "zh-Hans": "暂无参与商家",
@@ -541,7 +541,7 @@
   },
   "bundle.catalog.merchants": {
     "zh-Hans": "参与商家",
-    "en": "Participating Merchants"
+    "en": "Participating shops"
   },
   "bundle.catalog.openTopic": {
     "zh-Hans": "查看主题详情",
@@ -557,7 +557,7 @@
   },
   "roamHistory.title": {
     "zh-Hans": "漫游记录",
-    "en": "Roam History"
+    "en": "Roam history"
   },
   "orientScore.syncTasks.confirmTitle": {
     "zh-Hans": "确认同步本场任务？",
@@ -566,9 +566,5 @@
   "orientScore.settleRun.confirmTitle": {
     "zh-Hans": "确认结束并结算本场？",
     "en": "Settle and end this run?"
-  },
-  "common.cancel": {
-    "zh-Hans": "取消",
-    "en": "Cancel"
   }
 }

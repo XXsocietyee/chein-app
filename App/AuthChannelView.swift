@@ -57,13 +57,13 @@ struct AuthChannelView: View {
 
     private var form: some View {
         PhoneSignInForm(
-            phone: $model.phone, code: $model.code,
+            phone: $model.phone, code: $model.code, country: $model.country,
             phoneEnabled: domesticPhoneVisible, locked: model.state.isWorking,
             smsSent: model.state.smsSent,
             issueKey: model.state.issue?.localizationKey,
             issueIsSoft: model.state.issue == .appleIncomplete,
             requiresAppUpdate: model.state.requiresAppUpdate && model.state.issue != .upgradeRequired,
-            cooldown: model.coordinator.smsCooldownRemaining,
+            cooldown: model.coordinator.smsCooldownRemaining, cooldownUntil: model.state.nextSMSAllowedAt,
             isSending: model.state.work == .sendingSMS, isSigningIn: model.state.work == .phoneLogin,
             canStart: model.canStart, hasSentBefore: model.state.nextSMSAllowedAt != nil,
             notConfigured: !model.coordinator.isConfigured, showsApple: !embedded && model.coordinator.appleConfigurationVerified,
@@ -85,6 +85,8 @@ struct AuthChannelView: View {
         .onChange(of: model.phone) { _, _ in model.phoneChanged() }
         .onChange(of: model.state.signedIn) { _, signedIn in
             guard signedIn else { return }
+            // One-app: the sign-in phone country code decides the user market when the account has no region.
+            UserMarketMemory.recordSignIn(phoneCountry: model.signInCountry)
             model.clear()
             if !embedded { dismiss() }
         }
@@ -101,6 +103,8 @@ struct AuthChannelView: View {
 struct PhoneSignInForm<AppleContent: View>: View {
     @Binding var phone: String
     @Binding var code: String
+    /// i18n r1: country code chip (+86 / +1). Fixtures keep the China default.
+    var country: Binding<PhoneCountryCode> = .constant(.china)
     var phoneEnabled = true
     var locked = false
     var smsSent = false
@@ -108,6 +112,8 @@ struct PhoneSignInForm<AppleContent: View>: View {
     var issueIsSoft = false
     var requiresAppUpdate = false
     var cooldown = 0
+    /// Live countdown source: the stored `cooldown` is a snapshot that does not change between parent redraws.
+    var cooldownUntil: Date? = nil
     var isSending = false
     var isSigningIn = false
     var canStart = true
@@ -133,10 +139,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
             if phoneEnabled {
                 Section {
                     HStack {
-                        Text(verbatim: "+86")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel(Text("auth.phone.country"))
+                        countryMenu
                         phoneInput
                     }
                     sendButton
@@ -168,12 +171,9 @@ struct PhoneSignInForm<AppleContent: View>: View {
                         Text("auth.phone.or").textCase(nil)
                     }
                 }
-            } else {
-                Section {
-                    Text("region.usLoginPending").foregroundStyle(.secondary).accessibilityIdentifier("region.auth.pending")
-                } footer: {
-                    status
-                }
+            } else if issueKey != nil {
+                // Owner 11-28 04:30: no regional "not available" notice; a gated phone channel renders nothing (P27).
+                Section {} footer: { status }
             }
             if notConfigured {
                 Section {
@@ -192,18 +192,48 @@ struct PhoneSignInForm<AppleContent: View>: View {
             if value != digits { code = digits }
         }
         .onChange(of: phone) { _, value in
-            let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(11))
-            if value != digits { phone = digits }
+            // US launch r1: the US groups as `(555) 123-4567` while typing; China keeps bare digits.
+            let text = country.wrappedValue.fieldText(value)
+            if value != text { phone = text }
+        }
+        .onChange(of: country.wrappedValue) { _, picked in
+            let text = picked.fieldText(phone)
+            if phone != text { phone = text }
         }
         .onChange(of: smsSent) { _, sent in if sent { focus = .code } }
         .onChange(of: issueKey) { _, key in if key != nil, !issueIsSoft { shakes += 1 } }
         .onChange(of: code) { _, value in if value.count == 6, validPhone, canStart, !isSigningIn { focus = nil; onSignIn() } }
-        .sensoryFeedback(.success, trigger: signedIn) { _, new in new }
+        .sensoryFeedback(.success, trigger: signedIn, condition: CYHapticTransition.isOn)
         .sensoryFeedback(.error, trigger: shakes)
     }
 
+    /// i18n r1: +86 / +1 picker in the country chip's place. The chip shows only the dial code so the
+    /// field keeps its width in both languages; the menu rows carry the country names.
+    private var countryMenu: some View {
+        Menu {
+            Picker(selection: country) {
+                ForEach(PhoneCountryCode.allCases) { option in
+                    (Text(LocalizedStringKey(option.nameKey)) + Text(verbatim: " " + option.dialCode)).tag(option)
+                }
+            } label: {
+                Text("auth.phone.countryCode")
+            }
+        } label: {
+            HStack(spacing: 2) {
+                Text(verbatim: country.wrappedValue.dialCode).monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+            }
+            .foregroundStyle(.secondary)
+            .fixedSize()
+        }
+        .disabled(locked)
+        .accessibilityLabel(Text("auth.phone.countryCode"))
+        .accessibilityValue(Text(LocalizedStringKey(country.wrappedValue.nameKey)) + Text(verbatim: " " + country.wrappedValue.dialCode))
+        .accessibilityIdentifier("auth.phone.countryCode")
+    }
+
     private var phoneInput: some View {
-        TextField("auth.channels.phone", text: $phone)
+        TextField(LocalizedStringKey(country.wrappedValue == .china ? "auth.channels.phone" : "auth.channels.phone.us"), text: $phone)
             .monospacedDigit()
             .keyboardType(.phonePad).textContentType(.telephoneNumber)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -214,15 +244,17 @@ struct PhoneSignInForm<AppleContent: View>: View {
     }
 
     private var sendButton: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = cooldownUntil == nil ? cooldown
+                : AuthChannelCoordinator.smsCooldownRemaining(until: cooldownUntil, now: context.date)
             Button { focus = nil; onSend() } label: {
                 HStack(spacing: 6) {
                     if isSending { ProgressView() }
-                    if cooldown > 0 { Text("auth.phone.resendIn \(cooldown)").monospacedDigit() }
+                    if remaining > 0 { Text("auth.phone.resendIn \(remaining)").monospacedDigit() }
                     else { Text(hasSentBefore ? "auth.channels.resendCode" : "auth.channels.sendCode") }
                 }
             }
-            .disabled(!canSend)
+            .disabled(!canSend(cooldown: remaining))
             .accessibilityIdentifier("auth.channels.sendCode")
         }
     }
@@ -244,10 +276,10 @@ struct PhoneSignInForm<AppleContent: View>: View {
     @ViewBuilder private var status: some View {
         if let issueKey {
             Label { Text(LocalizedStringKey(issueKey)) } icon: { Image(systemName: issueIsSoft ? "info.circle" : "exclamationmark.circle.fill") }
-                .foregroundStyle(issueIsSoft ? Color.secondary : Color.red)
+                .foregroundStyle(issueIsSoft ? Color.secondary : CYColor.dangerText)
                 .accessibilityIdentifier("auth.channels.error")
             if requiresAppUpdate {
-                Text("auth.channels.upgradeRequired").foregroundStyle(.red)
+                Text("auth.channels.upgradeRequired").foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("auth.channels.upgradeRequired")
             }
         } else if smsSent {
@@ -282,9 +314,12 @@ struct PhoneSignInForm<AppleContent: View>: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var validPhone: Bool { (try? AuthChannelInput.phone(phone)) != nil }
+    private var validPhone: Bool {
+        guard let wire = country.wrappedValue.wireValue(country.wrappedValue.sanitize(phone)) else { return false }
+        return (try? AuthChannelInput.phone(wire)) != nil
+    }
     private var validCode: Bool { (try? AuthChannelInput.code(code)) != nil }
-    private var canSend: Bool { canStart && cooldown <= 0 && validPhone && !isSending && !locked }
+    private func canSend(cooldown: Int) -> Bool { canStart && cooldown <= 0 && validPhone && !isSending && !locked }
 }
 
 extension PhoneSignInForm where AppleContent == EmptyView {

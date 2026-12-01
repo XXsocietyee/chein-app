@@ -36,7 +36,7 @@ import QuestifyCore
                     ForEach(scopeTopics) { topic in Text(verbatim: topic.title ?? "#\(topic.id)").tag(Optional(topic.id)) }
                 }.accessibilityIdentifier("creatorStudio.outcome.topic")
             } footer: { Text("creatorStudio.outcome.definition") }
-            if loading && outcome == nil { Section { HStack { Spacer(); ProgressView(); Spacer() } } }
+            if loading && outcome == nil { Section { CYSkeleton(variant: .merchantMetric, label: "social.loading").accessibilityIdentifier("creatorStudio.outcome.loading").listRowBackground(Color.clear) } }
             else if let outcome { report(outcome) }
             else { Section { CreatorStudioIssueView(failure: failure) { Task { await load() } } } }
         }
@@ -72,8 +72,8 @@ import QuestifyCore
         let report = outcome.report
         Section {
             HStack {
-                if report.mature { Label("creatorStudio.outcome.mature", systemImage: "checkmark.seal").foregroundStyle(.green) }
-                else { Label("creatorStudio.outcome.notMature", systemImage: "hourglass").foregroundStyle(.orange) }
+                if report.mature { Label("creatorStudio.outcome.mature", systemImage: "checkmark.seal").foregroundStyle(CYColor.successText) }
+                else { Label("creatorStudio.outcome.notMature", systemImage: "hourglass").foregroundStyle(CYColor.warningText) }
                 Spacer()
             }.accessibilityIdentifier("creatorStudio.outcome.maturity")
             if !report.mature { Text("creatorStudio.outcome.notMatureBody").font(.footnote).foregroundStyle(.secondary) }

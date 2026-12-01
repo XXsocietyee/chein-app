@@ -75,7 +75,7 @@ import XCTest
             "--uitesting-module", "projectEdit", "--project-edit-starter-probe", "--project-edit-pending", "--project-story-template"]
         app.launch(); XCTAssertTrue(revealProjectEditorNameInForm(in: app), app.debugDescription); XCTAssertTrue(app.textFields["projectEdit.name"].waitForExistence(timeout: 5))
         assertFixtureEnvironment(in: app, dynamicTypeSize: "large")
-        tap("projectEdit.saveLocal", app, fixed: true); return app
+        tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app); return app
     }
     private func backToEditor(_ app: XCUIApplication) {
         let button = app.navigationBars.buttons.firstMatch
@@ -97,7 +97,16 @@ import XCTest
         if let anchor {
             tap("projectStoryMedia.gap." + anchor, app)
             tap("projectStoryTemplate.insertBefore." + anchor, app, fixed: true)
-        } else { tap("projectStoryTemplate.add", app) }
+        } else {
+            // parity/g1-template: an opening chapter's 玩法 asks 选择或创建玩法模板; elsewhere the pick is in 添加故事块.
+            tap("projectEdit.rich.addBlock", app)
+            if app.buttons["projectStoryTemplate.add"].waitForExistence(timeout: 2) {
+                app.buttons["projectStoryTemplate.add"].tap()
+            } else {
+                app.tap() // close the menu; the opening chapter offers the pick under 玩法
+                tap("projectEdit.add.play", app); tap("projectStoryTemplate.add", app)
+            }
+        }
         XCTAssertTrue(app.buttons["projectStoryTemplate.refresh"].waitForExistence(timeout: 5))
     }
     private func preview(_ kind: Kind, _ app: XCUIApplication) {
@@ -193,7 +202,7 @@ import XCTest
         tap("projectEdit.fixture.reopen", app, fixed: true); tap("projectEdit.restore", app)
         // Resave the restored editor state so the probe cannot pass by merely rereading
         // an untouched old envelope while the visible coordinator failed to restore it.
-        tap("projectEdit.saveLocal", app, fixed: true)
+        tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app)
         let restored = try snapshot(app)
         XCTAssertEqual(restored.savedDraft, applied.savedDraft)
         XCTAssertEqual(restored.storyTemplateListCount, 3); XCTAssertEqual(restored.storyTemplateDetailCount, 4)

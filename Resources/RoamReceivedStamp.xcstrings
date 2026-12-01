@@ -60,7 +60,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows received-stamp metadata only. Images are not authorized. No photo-library access, exchange, or creation."
+            "value": "Shows details of the stamps you've received. Stamp images aren't shown here, your photo library isn't opened, and nothing is exchanged or created."
           }
         }
       }
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server stamp total"
+            "value": "Stamps received"
           }
         }
       }
@@ -102,13 +102,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有收到交换的城市签"
+            "value": "还没有收到的邮票"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No exchanged stamps received yet"
+            "value": "No received stamps yet"
           }
         }
       }
@@ -124,7 +124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The viewing session or permission changed. Go back and reopen."
+            "value": "Your account or access changed. Go back and open this page again."
           }
         }
       }
@@ -134,13 +134,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这次读取已结束。重新读取会建立新的只读页面。"
+            "value": "此页已过期，重新打开可查看最新内容。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read has ended. Reopen to start a fresh read-only page."
+            "value": "This page has expired. Open it again to see the latest."
           }
         }
       }
@@ -156,7 +156,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read again"
+            "value": "Reload"
           }
         }
       }
@@ -204,7 +204,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled stamp"
+            "value": "Canceled stamp"
           }
         }
       }

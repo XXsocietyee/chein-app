@@ -126,7 +126,7 @@ struct ProfileSettingsFavoritesRoute: Identifiable, Hashable {
     let owner: ProfileSettingsFavoritesOwner
     var body: some View {
         if ProfileSettingsFavoritesAccess.current(session) != nil {
-            Section {
+            SettingsEntrySection {
                 Button { owner.open(.current(session)) } label: {
                     Label { Text("accountCollection.favorites.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeart) }
                 }
@@ -170,9 +170,9 @@ struct ProfileSettingsFavoritesRoute: Identifiable, Hashable {
             } else {
                 ContentUnavailableView {
                     Label { Text("settingsNative.favorites.changed", tableName: "ProfileSettingsFavorites") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.favorites.closeChanged")
-                }
+                } }
             }
         }
         .background {
@@ -185,7 +185,7 @@ struct ProfileSettingsFavoritesRoute: Identifiable, Hashable {
                         accountReader: session.socialAccountReader, actions: session.socialActionCoordinator).id(selected.id)
                 }
                 ProfileFavoriteTopicNavigationLayer(owner: owner.topics) { selected in
-                    ProfileFavoriteTopicDestination(selection: selected, session: session,
+                    ProfileFavoriteTopicDestination(selection: selected, session: session, navigationOwner: owner.topics,
                         makeReader: { session.makeProfileFavoriteTopicReader(selected) }).id(selected.id)
                 }
             }

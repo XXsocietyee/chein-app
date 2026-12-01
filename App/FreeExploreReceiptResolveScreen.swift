@@ -48,11 +48,11 @@ import SwiftUI
         case .pending:
             ContentUnavailableView {
                 Label("freeBundle.receipt.pending", systemImage: "clock")
-            } actions: {
+            } actions: { CYStateActions {
                 Button(reloadAction.title, action: reloadAction.action)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("freeBundle.receipt.reload")
-            }
+            } }
             .cyPageTitle("bundle.receipt.title")
             .accessibilityIdentifier("freeBundle.receipt.pending")
         case .failed(let message):
@@ -63,11 +63,11 @@ import SwiftUI
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 Button(reloadAction.title, action: reloadAction.action)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("freeBundle.receipt.reload")
-            }
+            } }
             .cyPageTitle("bundle.receipt.title")
             .accessibilityIdentifier("freeBundle.receipt.failed")
         }
@@ -111,6 +111,7 @@ import SwiftUI
         case .unauthorized: phase = .signedOut
         // R8-MEM-7-3: MP free-explore/index.js:116 `res.msg || '加载失败，请稍后重试'`.
         case .refused(_, let message): phase = .failed(message: message)
+        case .retryable(let message): phase = .failed(message: message)
         case .unknown: phase = .failed(message: nil)
         }
     }

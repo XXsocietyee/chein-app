@@ -133,6 +133,7 @@ import Combine
             if editor.isSupported && editor.kind == .overlay {
                 Section("templateScan.overlay") {
                     Slider(value: editor.scaleInput(), in: 20...100, step: 5).accessibilityLabel("creator.field.overlayScale").accessibilityIdentifier("templateScan.scale")
+                        .accessibilityValue(Text(verbatim: (editor.scaleInput().wrappedValue / 100).formatted(.percent.precision(.fractionLength(0)))))
                     Text("templateScan.width \(Int(editor.widthPercent))").cyText(.meta)
                     arPicker
                     ForEach(editor.currentFields.filter { [.markerUrl, .modelUrl].contains($0) }) { field in textField(field) }
@@ -148,11 +149,11 @@ import Combine
                 Section("templateScan.preview") {
                     Button("templateScan.load", systemImage: "photo", action: editor.loadAction()).disabled(!editor.canLoad).accessibilityIdentifier("templateScan.load")
                     if let scene = editor.scene {
-                        AsyncImage(url: scene.url) { phase in
+                        CYAsyncImage(url: scene.url) { phase in
                             if let image = phase.image {
                                 GeometryReader { geometry in
                                     ZStack {
-                                        Color.gray.opacity(0.15)
+                                        CYColor.bgSurfaceSubtle
                                         image.resizable().scaledToFit().frame(width: geometry.size.width * editor.widthPercent / 100, height: geometry.size.height)
                                     }.frame(width: geometry.size.width, height: geometry.size.height)
                                 }.frame(height: 240).onAppear { editor.imageReady(scene) }

@@ -13,6 +13,9 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
     /// CLB-detail-28 (parity r2): the club page's own states. Sign-in reads 登录后查看俱乐部, and a business rejection
     /// (a dissolved or closed club) shows the server sentence with 返回 instead of a pointless 重试. Default off.
     let usesClubPageStates: Bool
+    /// mp-states r3 (MP talent/list wxml:65 cy-error): the club tab's list titles — 登录后查看我的俱乐部 /
+    /// 当前身份不能查看俱乐部 / 俱乐部列表加载失败. Default off.
+    let usesClubTabStates: Bool
     @Environment(\.dismiss) private var dismiss
     private struct LoadIdentity: Equatable {
         let identity: ClubReadIdentity
@@ -31,11 +34,12 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
     @State private var generation: UInt64 = 0
 
     init(reader: Reader, accessibilityPrefix: String, requiresSignIn: Bool = false, refreshRevision: UInt64 = 0,
-         showsToolbarRefresh: Bool = false, usesClubPageStates: Bool = false, onSignIn: (() -> Void)? = nil, load: @escaping () async throws -> Value,
+         showsToolbarRefresh: Bool = false, usesClubPageStates: Bool = false, usesClubTabStates: Bool = false, onSignIn: (() -> Void)? = nil, load: @escaping () async throws -> Value,
          @ViewBuilder content: @escaping (Value) -> Content) {
         self.reader = reader; self.accessibilityPrefix = accessibilityPrefix
         self.refreshRevision = refreshRevision; self.showsToolbarRefresh = showsToolbarRefresh
         self.usesClubPageStates = usesClubPageStates
+        self.usesClubTabStates = usesClubTabStates
         self.requiresSignIn = requiresSignIn; self.onSignIn = onSignIn
         self.load = load; self.content = content
     }
@@ -49,10 +53,10 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
     var body: some View {
         Group {
             if isInitialLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text("club.loading"))
-                    .accessibilityIdentifier(accessibilityPrefix + ".loading")
+                // mp-club r3 pass 50 (P42, MP cy-skeleton): the page's own shape, not a centred spinner.
+                ClubReadSkeleton(style: usesClubPageStates ? .detail : .rows(3),
+                                 label: usesClubPageStates ? "club.detail.loading" : "club.loading",
+                                 identifier: accessibilityPrefix + ".loading")
             } else {
                 readBody
             }
@@ -84,13 +88,13 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                     }
                 } description: {
                     Text("auth.notConfigured")
-                } actions: {
+                } actions: { CYStateActions {
                     if rootTabSwitch.isAvailable {
                         Button("settings.title") { rootTabSwitch(.mine) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier(accessibilityPrefix + ".openSettings")
                     }
-                }
+                } }
             } else if requiresSignIn && !reader.clubIdentity.isSignedIn {
                 issueView(ClubLoadIssue(ClubReadFailure.unauthorized(message: nil)))
             } else if issueIdentity == reader.clubIdentity, let issue {
@@ -98,10 +102,26 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
             } else if loadedIdentity == reader.clubIdentity, let value {
                 content(value)
                     .overlay(alignment: .top) {
-                        if isLoading { ProgressView().padding(8).background(.regularMaterial, in: Capsule()) }
+                        if isLoading {
+                            // pages/talent/list `clubsState === 'refreshing'`: 正在更新俱乐部 while the list stays.
+                            // The tab keeps its own 正在更新俱乐部; other club reads say 正在更新… instead of a wordless spinner.
+                            Group {
+                                if usesClubTabStates {
+                                    ProgressView { Text("club.tab.updating") }
+                                } else {
+                                    ProgressView { Text("club.read.updating") }
+                                }
+                            }
+                            .accessibilityIdentifier(accessibilityPrefix + ".updating")
+                            .padding(8)
+                            .background(.regularMaterial, in: Capsule())
+                        }
                     }
             } else {
-                Color.clear
+                // k60-states r3 (P42): first load showed a blank page; the shared club read host now shows the skeleton.
+                CYSkeleton(variant: .row, label: "club.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
     }
@@ -111,41 +131,57 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 Label { Text(LocalizedStringKey(sentence)).accessibilityIdentifier(accessibilityPrefix + ".error") } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.back") { dismiss() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(accessibilityPrefix + ".back")
-            }
+            } }
         } else {
             defaultIssueView(issue)
         }
     }
     @ViewBuilder private func defaultIssueView(_ issue: ClubLoadIssue) -> some View {
         let symbol = issue.needsSignIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle"
-        let actionTitle: LocalizedStringKey? = issue.needsSignIn ? (onSignIn == nil ? nil : "club.signIn") : (issue.canRetry ? "action.retry" : nil)
+        // mp-states r3 (MP club/detail wxml:291,305): the members page reads 成员列表加载失败 · 重新加载, and a non-member
+        // sees 加入俱乐部后可查看成员 with no button.
+        let membersGate = isMembersPage && issue.titleKey == "club.membersUnavailable"
+        let retryTitle: LocalizedStringKey = isMembersPage ? "club.members.reload" : "action.retry"
+        let actionTitle: LocalizedStringKey? = issue.needsSignIn ? (onSignIn == nil ? nil : "club.signIn") : (issue.canRetry && !membersGate ? retryTitle : nil)
         let actionID = issue.needsSignIn ? accessibilityPrefix + ".signIn" : accessibilityPrefix + ".retry"
         let action: (() -> Void)? = actionTitle == nil ? nil : {
             if issue.needsSignIn { onSignIn?() }
             else { Task { await reload() } }
         }
         let signInPage = usesClubPageStates && issue.needsSignIn
+        let titleKey = usesClubTabStates ? clubTabTitleKey(issue) : (isMembersPage ? membersTitleKey(issue) : (signInPage ? "club.detail.signIn" : issue.titleKey))
         ContentUnavailableView {
             Label {
-                Text(LocalizedStringKey(signInPage ? "club.detail.signIn" : issue.titleKey))
+                Text(LocalizedStringKey(titleKey))
                     .accessibilityIdentifier(accessibilityPrefix + ".error")
             } icon: { Image(systemName: symbol) }
         } description: {
-            if !signInPage {
+            if !signInPage && !(usesClubTabStates && issue.needsSignIn) && !membersGate {
                 if let message = issue.message { Text(verbatim: message) }
                 else { Text(LocalizedStringKey(issue.hintKey)) }
             }
-        } actions: {
+        } actions: { CYStateActions {
             if let actionTitle, let action {
                 Button(action: action) { Text(actionTitle) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(actionID)
             }
-        }
+        } }
+    }
+    private var isMembersPage: Bool { accessibilityPrefix == "club.members" }
+    private func membersTitleKey(_ issue: ClubLoadIssue) -> String {
+        if issue.titleKey == "club.membersUnavailable" { return "club.members.joinToView" }
+        if issue.titleKey == "club.loadFailed" { return "club.members.loadFailed" }
+        return issue.titleKey
+    }
+    private func clubTabTitleKey(_ issue: ClubLoadIssue) -> String {
+        if issue.needsSignIn { return "club.tab.state.signIn" }
+        if issue.titleKey == "club.accessDenied" { return "club.tab.state.forbidden" }
+        return "club.tab.state.loadFailed"
     }
     private func reload() async {
         // A cancelled refresh must not retire a newer read or clear its accepted state.

@@ -83,7 +83,7 @@ ROWS = {
  'proofConfirm.photo': ('Submit photo proof', '提交照片凭证'),
  'proofConfirm.notice': ('This only submits arrival or photo proof. The store confirms redemption separately.', '此操作仅提交到店或照片凭证，核销由门店另行确认。'),
  'modal.title': ('Authorize this store only', '仅授权当前门店'),
- 'modal.body': ('For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@”. No other store is authorized, and you can withdraw at any time.', '为现场叫号与核销，同意向「%@」提供你的姓名、头像、到店/核销状态和报名手机号。不会授权其他门店，可随时撤回。'),
+ 'modal.body': ('For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@.” No other store is authorized, and you can withdraw at any time.', '为现场叫号与核销，同意向「%@」提供你的姓名、头像、到店/核销状态和报名手机号。不会授权其他门店，可随时撤回。'),
  'modal.confirm': ('Agree and continue', '同意并继续'),
  'notice.arrivalRecorded': ('Arrival recorded', '已记录到店'),
  'notice.photoRecorded': ('Arrival photo recorded. You can show the redemption code to staff.', '到店照片已记录，可以向店员出示核销码'),

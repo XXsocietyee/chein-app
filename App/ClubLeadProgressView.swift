@@ -143,6 +143,7 @@ enum ClubOwnerStageNow {
     var destinations = ClubLeadPrimaryDestinations()
     @StateObject private var model = ClubLeadProgressReadModel()
     @State private var expanded = false
+    @Environment(\.locale) private var locale
     private var context: ClubLeadProgressContext { .init(club: club, clubReader: clubReader, reader: reader, access: access, projects: projects) }
     var body: some View {
         let scope = context
@@ -151,20 +152,17 @@ enum ClubOwnerStageNow {
             if !scope.canRead || model.phase == .denied {
                 ContentUnavailableView {
                     Label { Text("club.leadProgress.ownerRequired").accessibilityIdentifier("club.leadProgress.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                }
+                }.listRowBackground(Color.clear)
             }
             else {
                 if model.phase == .loading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("club.leadProgress.loading"))
-                        .accessibilityIdentifier("club.leadProgress.loading")
+                    CYSkeleton(variant: .card, label: "club.leadProgress.loading")
+                        .accessibilityIdentifier("club.leadProgress.loading").listRowBackground(Color.clear)
                 }
                 if model.phase == .failed {
                     ContentUnavailableView {
                         Label { Text("club.leadProgress.failed").accessibilityIdentifier("club.leadProgress.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 if let snapshot = model.accepted(scope, clubReader: clubReader, reader: reader, access: access, projects: projects) {
                     Section {
@@ -172,7 +170,7 @@ enum ClubOwnerStageNow {
                             .accessibilityIdentifier("club.leadProgress.stage")
                         if snapshot.hasPartialProjects {
                             Label("club.leadProgress.partial", systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(CYColor.warningText)
                                 .accessibilityIdentifier("club.leadProgress.partial")
                         }
                         countRow("club.leadProgress.topicCount", snapshot.topicCount, symbol: "map")
@@ -181,13 +179,14 @@ enum ClubOwnerStageNow {
                     }
                     if !snapshot.nodes.isEmpty {
                         Section {
-                            DisclosureGroup("club.leadProgress.timeline", isExpanded: $expanded) {
+                            DisclosureGroup(isExpanded: $expanded) {
                                 ForEach(snapshot.nodes) { node in
                                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                                         Label {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(LocalizedStringKey(node.titleKey))
-                                                Text(LocalizedStringKey(node.stateKey)).font(.subheadline).foregroundStyle(.secondary)
+                                                nodeDescription(node.id, snapshot).font(.subheadline).foregroundStyle(.secondary)
+                                                Text(LocalizedStringKey(node.stateKey)).font(.footnote).foregroundStyle(.secondary)
                                             }
                                         } icon: {
                                             Image(systemName: node.state == .done ? "checkmark.circle" : node.state == .doing ? "record.circle" : "circle")
@@ -198,6 +197,8 @@ enum ClubOwnerStageNow {
                                     }.accessibilityElement(children: .combine)
                                         .accessibilityIdentifier("club.leadProgress.node.\(node.id)")
                                 }
+                            } label: {
+                                timelineSummary(snapshot)
                             }.accessibilityIdentifier("club.leadProgress.toggle")
                         }
                     }
@@ -231,6 +232,21 @@ enum ClubOwnerStageNow {
             Text(verbatim: String(count)).monospacedDigit()
         } label: {
             Label(title, systemImage: symbol)
+        }
+    }
+    /// MP `buildLeadTimeline` summary 「带队进度 · 当前站」 on the collapsed row.
+    private func timelineSummary(_ snapshot: ClubLeadProgressSnapshot) -> Text {
+        guard let key = snapshot.currentStationKey else { return Text("club.leadProgress.timeline") }
+        let station = appLocalized(String.LocalizationValue(key), locale: CYKitCopy(locale: locale).resourceLocale)
+        return Text("club.leadProgress.summary \(station)")
+    }
+    /// MP `buildLeadTimeline` descs, one per station (pages/club/detail/index.js:1569-1574).
+    private func nodeDescription(_ id: Int, _ snapshot: ClubLeadProgressSnapshot) -> Text {
+        switch id {
+        case 0: return snapshot.topicCount > 0 ? Text("club.leadProgress.desc.published \(snapshot.topicCount)") : Text("club.leadProgress.desc.publishFirst")
+        case 1: return snapshot.sentCount > 0 ? Text("club.leadProgress.desc.sent \(snapshot.sentCount)") : Text("club.leadProgress.desc.chooseTopic")
+        case 2: return snapshot.pendingCount > 0 ? Text("club.leadProgress.desc.waiting \(snapshot.pendingCount)") : Text("club.leadProgress.desc.waitHere")
+        default: return Text("club.leadProgress.desc.accepted")
         }
     }
     private func reload(_ scope: ClubLeadProgressContext) {

@@ -83,7 +83,7 @@ import SwiftUI
             if !scope.canRead || model.phase == .denied {
                 Section {
                     Label("club.projectLaunch.ownerRequired", systemImage: "lock")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                 }
             } else {
                 launchActions(scope)
@@ -128,11 +128,11 @@ import SwiftUI
                 if model.phase == .loading { launchLoading }
                 if model.phase == .failed {
                     Label("club.projectLaunch.failed", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(CYColor.dangerText)
                 }
                 if model.phase == .editorUnavailable {
                     Label("club.projectLaunch.editorUnavailable", systemImage: "square.and.pencil")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                 }
             }
         }
@@ -149,9 +149,7 @@ import SwiftUI
         }
     }
     private var launchLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: "club.loading")
     }
     private func modeButton(_ product: ProjectEditProduct, _ title: LocalizedStringKey, _ symbol: String, _ scope: ClubProjectLaunchContext) -> some View {
         let identifier = product == .city ? "club.projectLaunch.city" : "club.projectLaunch.freeExplore"
@@ -198,7 +196,7 @@ private struct ClubCloud14Banner: View {
             .overlay {
                 CYCoverArt(seed: seed, symbol: symbol)
                 if let imageURL {
-                    AsyncImage(url: imageURL) { phase in
+                    CYAsyncImage(url: imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                     }
                 }

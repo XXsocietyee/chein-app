@@ -7,13 +7,16 @@ import SwiftUI
     /// Optional source confirmation copy (e.g. official-inbox modal title/content).
     var noticeTitleKey: String? = nil
     var noticeBodyKey: String? = nil
+    /// R7-PC-C5-2: tells the inbox card while the write runs (MP official-inbox/index.js:177-193 `busyId`).
+    var onBusyChange: ((Bool) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: OfficialActionPresentationModel
     init(coordinator: OfficialActionCoordinator, command: OfficialActionCommand,
-         noticeTitleKey: String? = nil, noticeBodyKey: String? = nil) {
+         noticeTitleKey: String? = nil, noticeBodyKey: String? = nil, onBusyChange: ((Bool) -> Void)? = nil) {
         self.coordinator = coordinator; self.command = command
         self.noticeTitleKey = noticeTitleKey; self.noticeBodyKey = noticeBodyKey
+        self.onBusyChange = onBusyChange
         _model = StateObject(wrappedValue: OfficialActionPresentationModel(coordinator: coordinator, command: command))
     }
     var body: some View {
@@ -28,6 +31,7 @@ import SwiftUI
                 Button("officialAction.close") { model.disappear(); dismiss() }.disabled(model.busy)
             } }
             .interactiveDismissDisabled(model.busy)
+            .onChange(of: model.busy) { _, busy in onBusyChange?(busy) }
             .onAppear { model.appear(isActive: scenePhase == .active) }
             .onChange(of: scenePhase) { _, phase in model.sceneChanged(isActive: phase == .active) }
             .onChange(of: coordinator.identity) { _, _ in model.synchronizeIdentity() }
@@ -70,7 +74,7 @@ import SwiftUI
                 }
             }
             if model.busy {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("officialAction.working"))
+                ProgressView { Text("officialAction.working") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 // R7-PC-C5-2 (MP official-inbox/index.wxml:32): the inbox card's polite busy line while the write runs.
                 if noticeTitleKey != nil {
                     Text("official.inbox.submitting").font(.caption).foregroundStyle(.secondary)
@@ -89,6 +93,7 @@ import SwiftUI
             if let receipt = model.receipt { receiptView(receipt) }
         }
         .formStyle(.grouped)
+        .modifier(OfficialActionSheetHaptics(outcome: model.outcome))
     }
     @ViewBuilder private func receiptView(_ receipt: OfficialActionReceipt) -> some View {
         Section("officialAction.result") {
@@ -96,8 +101,10 @@ import SwiftUI
             case .published(let id): Text("officialAction.published"); Text(String(id))
             case .broadcastSubmitted(let id): Text("officialAction.broadcastSubmitted"); Text(String(id))
             case .invitesIssued(let ids): Text("officialAction.invitesIssued"); Text(ids.map(String.init).joined(separator: ", "))
-            case .arrival(let accepted, let completed, _):
-                Text(accepted ? "officialAction.arrivalAccepted" : "officialAction.arrivalRejected")
+            case .arrival(let accepted, let completed, let reason):
+                // MP pages/roam `verifyEventArrival` / `_arrivalReason`: success line, else the server reason in MP words.
+                Text(LocalizedStringKey(accepted ? "roamG1.arrival.accepted" : OfficialArrivalReasonCopy.key(reason)))
+                    .accessibilityIdentifier("officialAction.arrivalReason")
                 Text(completed ? "officialAction.serverCompleted" : "officialAction.serverNotCompleted")
             case .acknowledged: Text("officialAction.acknowledged")
             }
@@ -225,6 +232,8 @@ import SwiftUI
     @State private var actionFailed = false
     @State private var transferHint = false
     @State private var toastMessage: String?
+    /// R7-PC-C5-2: MP official-inbox/index.wxml:20-32 — 正在提交，请稍候 on the card and its buttons disabled while the write runs.
+    @State private var writing = false
     private var actions: [OfficialResponseAction] { OfficialInboxPresentation.actions(for: invite) }
     var body: some View {
         Group {
@@ -235,11 +244,13 @@ import SwiftUI
         .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil; reviewedAction = nil } }), onDismiss: {
             // R7-PC-C5-2 (MP `cy-inline-error` 这次操作没有完成 + 重试): a rejected or unknown write stays visible on the card.
             actionFailed = lastReviewed != nil && [.rejected, .unknown].contains(coordinator.state)
+            writing = false
         }) {
             if let reviewed {
                 OfficialActionSheet(coordinator: coordinator, command: reviewed,
                                     noticeTitleKey: reviewedAction.map { OfficialInboxPresentation.confirmationTitleKey(invite, action: $0) },
-                                    noticeBodyKey: reviewedAction.map { OfficialInboxPresentation.confirmationBodyKey(invite, action: $0) })
+                                    noticeBodyKey: reviewedAction.map { OfficialInboxPresentation.confirmationBodyKey(invite, action: $0) },
+                                    onBusyChange: { busy in writing = busy })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -249,11 +260,13 @@ import SwiftUI
             if actionFailed, let last = lastReviewed {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("official.inbox.actionFailed", systemImage: "exclamationmark.circle")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
-                    Button("action.retry") {
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.dangerText)
+                    Button {
                         actionFailed = false
                         reviewedAction = last.action
                         reviewed = last.command
+                    } label: {
+                        Text("action.retry").frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("official.inbox.retry.\(invite.id)")
@@ -262,22 +275,22 @@ import SwiftUI
             }
             if let window {
                 LabeledContent("official.privateParity.inbox.window") {
-                    Text(verbatim: window.sourceText)
+                    OfficialPrivateFactsText.window(window, locale: locale)
+                        .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(window, locale: locale))
                 }.font(.subheadline).accessibilityIdentifier("official.inbox.actionWindow.\(invite.id)")
             }
             if OfficialInboxPresentation.showsOrganizerTransferNotice(invite) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("official.privateParity.inbox.organizerTransferHint").font(.subheadline)
-                    Text("official.privateParity.inbox.organizerTransferDetail").font(.subheadline).foregroundStyle(.secondary)
-                }.fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("official.inbox.organizerTransfer.\(invite.id)")
+                // K50-P03 lane-layout: the MP oi-summary is one line (official-inbox/index.wxml:28).
+                Text("official.inbox.organizerHandover").font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("official.inbox.organizerTransfer.\(invite.id)")
             }
             ForEach(actions, id: \.self) { action in
                 // PC-C-5-2: 接受职责 is the likely action (MP primary); decline / withdraw stay secondary.
                 Button {
                     if OfficialInboxPresentation.requiresOrganizerTransfer(invite, action: action) {
                         transferHint = true
-                        toastMessage = PlayCloseCopy.text("请前往主办方转移入口处理", "Handle this in organizer transfer", locale)
+                        toastMessage = appLocalized("official.privateParity.inbox.organizerTransferHint", locale: locale)
                         return
                     }
                     transferHint = false
@@ -292,7 +305,13 @@ import SwiftUI
                     Text(LocalizedStringKey(OfficialInboxPresentation.buttonKey(action))).frame(maxWidth: .infinity)
                 }
                     .modifier(OfficialInboxActionButtonStyle(prominent: action == .accept))
+                    .disabled(writing)
                     .accessibilityIdentifier("official.inbox.\(action.rawValue.lowercased()).\(invite.id)").e1ActionRow()
+            }
+            if writing {
+                Text("official.inbox.submitting").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("official.inbox.submitting.\(invite.id)")
             }
             if transferHint {
                 Text("official.privateParity.inbox.organizerTransferHint").font(.subheadline).foregroundStyle(.secondary)
@@ -341,6 +360,8 @@ struct OfficialParticipationPresentation {
     let event: OfficialEvent
     var arrival: OfficialArrivalEvidence? = nil
     var onReturn: (() -> Void)? = nil
+    /// K50-P03: the detail page's signup flow; its recovery card sits at the top of the page.
+    var signupFlow: OfficialSignupCommandFlow? = nil
     @State private var presentation = OfficialParticipationPresentation()
     @State private var safetyConsented = false
     @Environment(\.playerGapService) private var gapService
@@ -374,7 +395,9 @@ struct OfficialParticipationPresentation {
             // The mini-program signs up through the SIGNUP command with a kept request id.
             if case .signup(let eventID)? = command, gapService != nil {
                 OfficialSignupCommandSection(eventID: eventID, onSettled: { onReturn?() },
-                                             consented: !needsSafetyConsent || safetyConsented)
+                                             consented: !needsSafetyConsent || safetyConsented,
+                                             part: signupFlow == nil ? .all : .action,
+                                             sharedFlow: signupFlow)
             } else if let command {
                 Button {
                     // Capture the detail visit at presentation time. A late dismissal
@@ -420,5 +443,20 @@ struct OfficialParticipationPresentation {
             .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
                 if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
             }.cySheet() }
+    }
+}
+
+/// MP pages/roam `_arrivalReason(reason)`: one sentence per `/api/official/events/{id}/arrivals` refusal code;
+/// unknown or missing codes fall back to 这次到达还没有确认成功，请稍后重试。
+enum OfficialArrivalReasonCopy {
+    static let codes: Set<String> = [
+        "NOT_SIGNED", "ACTIVITY_NOT_LIVE", "LOCATION_INVALID", "LOCATION_ACCURACY_TOO_LOW", "DISTANCE_TOO_FAR",
+        "MOVE_TOO_FAST", "ROAM_CONTEXT_REQUIRED", "SESSION_NOT_OWNED", "SESSION_NOT_ACTIVE", "ARRIVAL_TOO_FREQUENT",
+        "MISSION_ALREADY_COMPLETED", "ROAM_POI_ADAPTER_DISABLED", "POI_UNAVAILABLE", "EVENT_POINT_ADAPTER_DISABLED",
+        "EVENT_POINT_CONFIG_INVALID",
+    ]
+    static func key(_ reason: String?) -> String {
+        guard let reason, codes.contains(reason) else { return "roamG1.arrival.reason.unknown" }
+        return "roamG1.arrival.reason." + reason
     }
 }

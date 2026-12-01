@@ -75,8 +75,10 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         pages["pages/club/notify/index"] = Rule(allowed: ["clubId", "id", "activityId", "silent"], required: [], ids: ["clubId", "id", "activityId"])
         pages["pages/club/topic-detail/index"] = Rule(allowed: ["topicId", "clubId", "activityId", "id"], required: [], ids: ["topicId", "clubId", "activityId", "id"])
         pages["pages/club/topic-story/index"] = Rule(allowed: ["topicId", "clubId", "scope", "id"], required: [], ids: ["topicId", "clubId", "id"])
+        // CLB-r8-governance-01 (MP governance js:204-207): no clubId still opens the page; the screen shows the
+        // missing-param state (链接已失效 + 返回, `ClubGovernanceEntryRoute.Failure.missingClub`).
         pages["pages/club/governance/index"] = Rule(allowed: ["clubId", "memberId", "mode", "targetId", "targetMemberId", "targetName", "targetType"],
-                                                    required: ["clubId"], ids: ["clubId", "memberId", "targetId", "targetMemberId"])
+                                                    required: [], ids: ["clubId", "memberId", "targetId", "targetMemberId"])
         pages["pages/club/roles/index"] = Rule(allowed: ["clubId", "id", "activityId", "activityLabel", "memberId"], required: [], ids: ["clubId", "id", "activityId", "memberId"])
         // Subscribe-message landing pages from public hengyin (cur-push). Set last: `pages/coop/list/index` keeps `tab`.
         // `order/order?detailId=` (subscribe-message landing) opens that order; `orderinfo?outTradeNo=` (payment
@@ -105,8 +107,11 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         pages["pages/play/poi-challenge/index"] = Rule(allowed: ["poiId", "photo"], required: [], ids: ["poiId"])
         pages["subpackageRoam/citystamp/index"] = Rule(allowed: ["kind", "place"], required: [], ids: [])
         pages["subpackageRoam/official-route/index"] = optionalID
-        pages["subpackageRoam/session/index"] = Rule(allowed: ["id", "shareToken", "sessionId", "ts"], required: [], ids: ["id"])
+        pages["subpackageRoam/session/index"] = Rule(allowed: ["id", "shareToken", "sessionId", "ts"], required: [], ids: ["id", "sessionId"])
         pages["subpackageRoam/my-teams/index"] = Rule(allowed: ["tab", "ownerType", "ownerId", "scope"], required: [], ids: ["ownerType", "ownerId"])
+        // mp-nav r3: MP poi-detail onLoad reads `poiId` (index.js:27; share path utils/place-share.js); native links use
+        // `id`. Exactly one of the two, checked in init (`chein://mp/…` and notification `page` paths reach this rule).
+        pages["subpackageRoam/poi-detail/index"] = Rule(allowed: ["id", "poiId"], required: [], ids: ["id", "poiId"])
         pages["subpackageRoam/citynode-code/index"] = Rule(allowed: ["poiId", "name"], required: [], ids: ["poiId"])
         // Parity r1 (player-content): pages whose MP `onLoad` reads a query now carry it to the native screen.
         for (page, rule) in queryPages { pages[page] = rule }
@@ -121,9 +126,6 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         pages["pages/publish/temp/index"] = Rule(allowed: ["id", "scope", "from"], required: [], ids: ["id"])
         pages["pages/publish/activity/index"] = Rule(allowed: ["id", "scope"], required: [], ids: ["id"])
         pages["pages/publish/template-intro/index"] = Rule(allowed: ["scope"], required: [], ids: [])
-        // R8-MEM-26-1: mytemplate stays the template author's 我的 page. `id` and `scope`
-        // are kept; the link does not open 我发布的 or drop the query.
-        pages["subpackageMember/mytemplate/mytemplate"] = Rule(allowed: ["id", "scope"], required: [], ids: ["id"])
         pages["pages/team/detail/index"] = Rule(allowed: ["teamId"], required: [], ids: ["teamId"])
         // Only the manual-code form; `?code=` invitations keep the team-invitation parser (NativeNavigationCompletion).
         pages["pages/team/join/index"] = Rule(allowed: ["entry"], required: ["entry"], ids: [])
@@ -192,6 +194,9 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         "pages/shezhi/marketing/index",
         "pages/mylike/mylike",
         "pages/crop/index",
+        // Placeholder galleries: onLoad reLaunch home. No query, no API.
+        "pages/playkit/index/index",
+        "pages/publishkit/index/index",
         "subpackageMember/invoice-apply/index",
         "subpackageMember/invoice-titles/index",
         "subpackageMember/invoice-title-edit/index",
@@ -228,7 +233,7 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         // shelf/index.js:405-414, topic-detail/index.js:295-300
         "pages/templatedetail/topic-preview/index": .init(allowed: ["id", "scope", "readonly"], required: [], ids: ["id"]),
         "pages/templatedetail/topic-detail/index": .init(allowed: ["id", "scope", "readonly", "tab"], required: [], ids: ["id"]),
-        "pages/templatedetail/templatedetail": .init(allowed: ["id", "scope", "readonly"], required: ["id"], ids: ["id"]),
+        "pages/templatedetail/templatedetail": .init(allowed: ["id", "scope", "readonly", "tab"], required: ["id"], ids: ["id"]),
         // search2/index.js:505-513, search2/result/index.js:36-50, searchmap/index.js:1175-1190
         "pages/search2/index": .init(allowed: ["keyword"], required: [], ids: []),
         "pages/search2/result/index": .init(allowed: ["keyword", "categoryId", "cityCode", "city_code", "startDate", "endDate", "minPrice", "maxPrice", "sortType"],
@@ -253,7 +258,6 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         "pages/topic/index/index",
         "pages/square/detail/index",
         "subpackageMember/orderinfo/orderinfo",
-        "subpackageRoam/poi-detail/index",
     ]
 
     /// Same `id` key, not required: a bare path still opens, and a non-canonical id still rejects the link.
@@ -275,7 +279,6 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         "pages/publish/temp/index": ["scope": ["MERCHANT", "my"], "from": ["fabu", "citynode"]],
         "pages/publish/activity/index": ["scope": ["MERCHANT"]],
         "pages/publish/template-intro/index": ["scope": ["MERCHANT"]],
-        "subpackageMember/mytemplate/mytemplate": ["scope": ["MERCHANT"]],
         "pages/team/join/index": ["entry": ["code"]],
         "pages/merchant/ledger/order-detail/index": ["recordType": ["redemption", "activity_ticket", "session_fee"]],
         "pages/coop/list/index": ["scope": ["MERCHANT"]],
@@ -286,11 +289,18 @@ public struct MiniProgramPageLink: Equatable, Sendable {
     ]
 
     public init?(path: String, query: [String: String]) {
-        let page = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        var page = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        var incoming = query
+        // fix-r10 R8-MEM-26-1b: the MP removed `subpackageMember/mytemplate/mytemplate` from app.json
+        // (xcx 910de033). The page rule is gone; only this redirect is kept. It opens 我的发布 and drops the query.
+        if page == "subpackageMember/mytemplate/mytemplate" {
+            page = "pages/activity/official-mine/index"
+            incoming = [:]
+        }
         guard let rule = Self.reviewedPages[page] else { return nil }
         // Empty values are absent (the mini-program reads `options.x || ''`).
-        let present = query.filter { !$0.value.isEmpty }
-        guard Set(query.keys).isSubset(of: rule.allowed), rule.required.isSubset(of: Set(present.keys)) else { return nil }
+        let present = incoming.filter { !$0.value.isEmpty }
+        guard Set(incoming.keys).isSubset(of: rule.allowed), rule.required.isSubset(of: Set(present.keys)) else { return nil }
         for (key, value) in present {
             guard value.utf16.count <= 512, value.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }) else { return nil }
             if rule.ids.contains(key), Self.positiveID(value) == nil { return nil }
@@ -298,6 +308,7 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         if page == "subpackageJourney/pages/landing/index", !["r", "g", "s"].contains(present["k"] ?? "") { return nil }
         // MP group-code accepts activityId or topicId. A name alone is not enough.
         if page == "pages/club/group-code/index", present["activityId"] == nil, present["topicId"] == nil { return nil }
+        if page == "subpackageRoam/poi-detail/index", present.count != 1 { return nil }
         if page == "pages/coop/list/index", let tab = present["tab"], tab != "sent", tab != "received" { return nil }
         if page == "pages/merchant/ledger/index", MerchantFinanceRoute.normalize(present) == nil { return nil }
         if page == "pages/merchant/profile/index", MerchantPublicHomeLink.target(present) == nil { return nil }
@@ -305,8 +316,15 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         if let values = Self.enumeratedValues[page] {
             for (key, value) in present { if let allowed = values[key], !allowed.contains(value) { return nil } }
         }
+        var accepted = present
+        if let token = accepted["shareToken"], !Self.opaqueShareToken(token) { return nil }
+        for key in ["photo", "avatar"] {
+            if let value = accepted[key], value.contains(":"), ObjectCardMediaPolicy.origin(value) == nil {
+                accepted.removeValue(forKey: key)
+            }
+        }
         self.page = page
-        self.query = present
+        self.query = accepted
     }
 
     /// Query items as a URL carries them: each name once, every item with a value.
@@ -338,6 +356,12 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         if let id = intake.topicID { query["tid"] = String(id) }
         page = "subpackageJourney/pages/landing/index"
         self.query = query
+    }
+
+    /// A share token may be the catalog placeholder or 32 hex. It may not be a path or a URL.
+    private static func opaqueShareToken(_ value: String) -> Bool {
+        value != "." && value != ".." && !value.contains("..") && !value.contains("/") && !value.contains("\\")
+            && !value.contains("%") && !value.lowercased().contains("://")
     }
 
     private static func positiveID(_ text: String) -> Int? {

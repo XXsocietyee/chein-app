@@ -12,17 +12,27 @@ public enum PlayHelpReply: Equatable {
     case refused(code: Int, reason: String?, message: String?)
     case unauthorized
     case unknown
+    /// A sentence arrived, and the write is not a proven 4xx refusal. The same request id is still the retry.
+    case retryable(message: String)
 
     /// Mini-program `definitive`: only a 4xx business code proves the server did not apply the request.
+    /// A non-empty `msg` on any other outcome is kept so the panel can show it beside the same-id retry.
     static func classify(data: Data, status: Int) -> PlayHelpReply {
         let envelope = try? JSONDecoder().decode(PlayWireValue.self, from: data)
         let code = envelope?["code"].tolerantInteger
+        let raw = envelope?["msg"].text
         if status == 401 || code == 401 { return .unauthorized }
-        guard (200..<300).contains(status), let envelope, let code else { return .unknown }
+        guard (200..<300).contains(status), let envelope, let code else {
+            if let sentence = PlayerGapReply.sentence(raw) { return .retryable(message: sentence) }
+            return .unknown
+        }
         if code == 200 { return .ok(envelope["data"]) }
-        guard (400..<500).contains(code) else { return .unknown }
+        guard (400..<500).contains(code) else {
+            if let sentence = PlayerGapReply.sentence(raw) { return .retryable(message: sentence) }
+            return .unknown
+        }
         let reason = envelope["reasonCode"].text ?? envelope["data"]["reason"].text ?? envelope["data"]["reasonCode"].text
-        return .refused(code: code, reason: reason, message: envelope["msg"].text)
+        return .refused(code: code, reason: reason, message: raw)
     }
 }
 
@@ -79,11 +89,51 @@ public enum PlayHelpAction: String, Sendable { case use, skip }
     }
 }
 
+/// MP wave2 play-help-panel.js:42-72, 204-266 (`hintChallenge`, 898094d2 / cc2e9485): a free hint is unlocked by a short
+/// charge ritual — shake the phone or tap the orb. `targetTaps` = min(12, floor(target ?? targetTaps)) when positive,
+/// else 6; the prompt is the author's or 摇一摇手机或轻点光球 N 次充能.
+public struct PlayHintChallenge: Equatable, Sendable {
+    public let targetTaps: Int
+    public let prompt: String?
+    public init(targetTaps: Int = 6, prompt: String? = nil) { self.targetTaps = targetTaps; self.prompt = prompt }
+    public init?(raw: PlayWireValue) {
+        guard raw.object != nil else { return nil }
+        let rawTarget = raw["target"] != .null ? raw["target"] : raw["targetTaps"]
+        let target = rawTarget.double ?? rawTarget.text.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        targetTaps = (target ?? 0) > 0 ? min(12, Int(floor(target ?? 6))) : 6
+        prompt = raw["prompt"].text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+    }
+}
+
+/// One charge in progress. Each orb tap or accepted shake adds one; at 100 % the hint is used.
+public struct PlayHintCharge: Equatable, Sendable {
+    public let level: Int
+    public let typeLabelKey: String
+    public let targetTaps: Int
+    public let prompt: String?
+    public private(set) var taps = 0
+    public init(row: PlayHelpRow, challenge: PlayHintChallenge?) {
+        level = row.level; typeLabelKey = row.typeLabelKey
+        let rule = challenge ?? PlayHintChallenge()
+        targetTaps = max(1, rule.targetTaps); prompt = rule.prompt
+    }
+    /// 0…100, rounded (MP `Math.round(taps / target * 100)`).
+    public var progress: Int { min(100, Int((Double(taps) / Double(targetTaps) * 100).rounded())) }
+    /// Adds one; true when the charge is full.
+    public mutating func tap() -> Bool { taps += 1; return progress >= 100 }
+    /// MP shake rule: accelerometer magnitude ≥ 1.85 g, at least 260 ms after the last accepted shake.
+    public static func acceptsShake(x: Double, y: Double, z: Double, now: TimeInterval, last: TimeInterval?) -> Bool {
+        (x * x + y * y + z * z).squareRoot() >= 1.85 && now - (last ?? -.infinity) >= 0.26
+    }
+}
+
 public struct PlayHelpRow: Equatable, Identifiable {
     public enum State: String, Equatable { case review, gated, free, cost, unavailable }
     public enum Problem: Equatable {
         /// Sent, no definitive answer. The only action is to resend the same id.
         case pending
+        /// Same as pending, with the server sentence to show beside the resend.
+        case pendingNote(String)
         case insufficient
         case refused(String?)
     }
@@ -98,11 +148,22 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public internal(set) var chargedPoints: Int?
     public internal(set) var balanceAfter: Int?
     public internal(set) var problem: Problem?
+    /// The layer's own `hintChallenge`, else the view's (MP `layer.hintChallenge || rootChallenge`).
+    public internal(set) var hintChallenge: PlayHintChallenge? = nil
     public var id: Int { level }
-    public var pending: Bool { problem == .pending }
+    public var pending: Bool {
+        switch problem {
+        case .pending, .pendingNote: return true
+        default: return false
+        }
+    }
     public var tappable: Bool { pending || state == .review || state == .free || state == .cost }
     /// First unlocks confirm; a re-view or a resend of the same request does not.
     public var needsConfirmation: Bool { !pending && (state == .free || state == .cost) }
+    /// G5 wave2 (`play-help.wxml` data-charge='1' on every free row): a free first unlock is charged, not confirmed.
+    public var needsCharge: Bool { !pending && state == .free }
+    /// The ritual for this row: its own (or the panel's) challenge, else the MP default of 6 taps.
+    public var charge: PlayHintChallenge { hintChallenge ?? PlayHintChallenge() }
     public var typeLabelKey: String { "playHelp.type." + (PlayHelpProjection.renderable.contains(type) ? type.lowercased() : "other") }
 }
 
@@ -115,12 +176,15 @@ public struct PlayHelpProjection: Equatable {
     public let skipLevel: Int?
     /// `remainingFreeUses` as sent. Missing or malformed stays nil and is never shown as 0.
     public let freeLeft: Int?
+    /// The view's root `hintChallenge` (MP `helpPanel.hintChallenge`).
+    public var hintChallenge: PlayHintChallenge? = nil
 
     public static let disabled = PlayHelpProjection(enabled: false, rows: [], skipLevel: nil, freeLeft: nil)
 
     /// Author order. A layer after a not-yet-unlocked (non-skip) layer is gated.
     public static func project(_ view: PlayWireValue, identity: PlayHelpIdentity? = nil, poolTrimEnabled: Bool = false) -> PlayHelpProjection {
         guard view["enabled"].bool == true, let layers = view["layers"].array else { return .disabled }
+        let rootChallenge = PlayHintChallenge(raw: view["hintChallenge"])
         if let identity {
             if let run = view["runId"].tolerantInteger, run != identity.runID { return .disabled }
             if let node = view["nodeId"].tolerantInteger, node != identity.nodeID { return .disabled }
@@ -150,11 +214,13 @@ public struct PlayHelpProjection: Equatable {
             else if usable, cost == 0 { state = .free }
             else { state = .unavailable }
             rows.append(PlayHelpRow(level: level, type: type, state: state, cost: state == .cost ? (cost ?? 0) : 0,
-                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil))
+                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil,
+                                    hintChallenge: PlayHintChallenge(raw: layer["hintChallenge"]) ?? rootChallenge))
             previousUnlocked = unlocked
         }
         let free = view["remainingFreeUses"].integer.flatMap { $0 >= 0 ? $0 : nil }
-        return PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free)
+        return PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free,
+                                  hintChallenge: rootChallenge)
     }
 }
 
@@ -218,7 +284,10 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
 @MainActor @Observable public final class PlayHelpLadderModel {
     public enum Notice: Equatable {
         case storageUnavailable
+        /// MP play-help-panel.js:287 / :352 「无法保存原请求，暂不提交」: the request id could not be saved.
+        case saveFailed
         case pending
+        case pendingNote(String)
         case refused(String?)
     }
     public private(set) var projection = PlayHelpProjection.disabled
@@ -232,6 +301,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
     public private(set) var receiptUnavailable = false
     public private(set) var receiptOpen = false
     public private(set) var loaded = false
+    /// A failed read. Cached rows stay; an empty ladder is the offline state, not a blank sheet.
+    public private(set) var readFailed = false
     /// Bumps after a POOL_TRIM use so the host can re-read the trimmed pool.
     public private(set) var poolTrimGeneration = 0
 
@@ -244,6 +315,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
     public var identity: PlayHelpIdentity { client.identity }
     public var enabled: Bool { projection.enabled }
     public var freeLeft: Int? { projection.freeLeft }
+    public var hintChallenge: PlayHintChallenge? { projection.hintChallenge }
     public var showsSkip: Bool { (projection.skipLevel != nil && !skipped) || skipPending }
 
     public init(client: PlayHelpClient, store: any PlayHelpRequestStore,
@@ -257,7 +329,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         "h" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
-    /// One read when the task opens. A failed read leaves the legacy entries alone.
+    /// One read when the task opens. A failed read keeps rows already on screen.
     public func load() async {
         epoch &+= 1
         let ticket = epoch
@@ -265,10 +337,18 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         guard current(ticket) else { return }
         loaded = true
         guard case .ok(let data) = reply else {
-            if reply == .unauthorized { client.onUnauthorized() }
-            projection = .disabled; rows = []
+            if reply == .unauthorized {
+                client.onUnauthorized()
+                readFailed = false
+                projection = .disabled
+                rows = []
+                return
+            }
+            readFailed = true
+            if rows.isEmpty { projection = .disabled }
             return
         }
+        readFailed = false
         apply(PlayHelpProjection.project(data, identity: client.identity, poolTrimEnabled: poolTrimEnabled), keepContent: false)
     }
 
@@ -279,10 +359,12 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
 
     public func use(_ level: Int) async {
         guard !busy, let row = row(level), row.tappable else { return }
+        // MP play-help-panel.js:268 (L02-078): a review row already showing its content is not sent again.
+        if row.state == .review, row.content != nil, !row.pending { return }
         let key = client.identity.storageKey(.use, level: level)
         let requestID = store.requestID(for: key) ?? makeRequestID()
         guard store.remember(requestID, for: key), store.requestID(for: key) == requestID else {
-            notice = .storageUnavailable; return
+            notice = .saveFailed; return
         }
         let ticket = epoch
         busy = true; busyLevel = level; notice = nil
@@ -333,6 +415,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         case .unauthorized:
             patch(level) { $0.problem = .pending }
             client.onUnauthorized()
+        case .retryable(let message):
+            patch(level) { $0.problem = .pendingNote(message) }
         case .unknown:
             patch(level) { $0.problem = .pending }
         }
@@ -343,7 +427,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         let key = client.identity.storageKey(.skip)
         let requestID = store.requestID(for: key) ?? makeRequestID()
         guard store.remember(requestID, for: key), store.requestID(for: key) == requestID else {
-            notice = .storageUnavailable; return
+            notice = .saveFailed; return
         }
         let ticket = epoch
         busy = true; notice = nil
@@ -364,6 +448,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         case .unauthorized:
             skipPending = true; notice = .pending
             client.onUnauthorized()
+        case .retryable(let message):
+            skipPending = true; notice = .pendingNote(message)
         case .ok, .unknown:
             skipPending = true; notice = .pending
         }
@@ -387,9 +473,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         else { receipt = nil; receiptUnavailable = true }
     }
 
-    /// LETTER and DIGIT carry exactly one character. Anything else is not drawn.
+    /// MP play-help.wxml:15 draws every text layer as given (LETTER / DIGIT included, any length).
     static func renderable(content: String, type: String) -> String? {
-        if type == "LETTER" || type == "DIGIT" { return content.unicodeScalars.count == 1 ? content : nil }
         return PlayHelpProjection.renderable.contains(type) ? content : nil
     }
 

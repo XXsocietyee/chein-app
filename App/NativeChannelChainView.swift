@@ -10,12 +10,11 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeChannelChainView(flow: flow, current: current) }
-            else if attempted { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number") }
+            else if attempted { RouteUnavailableState(identifier: "channel.chain.unavailable", title: Text("d7.chain.unavailable")) }
             else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("d7.channelActivity.loading"))
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }.task {
             guard !attempted else { return }
@@ -40,7 +39,7 @@ import SwiftUI
     private var available: Bool { current() && scene == .active }
     var body: some View {
         Form {
-            if !flow.isCurrent { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number") }
+            if !flow.isCurrent { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number").listRowBackground(Color.clear) }
             else {
                 status
                 // A confirmed original receipt survives a separate current-roster read failure.
@@ -57,11 +56,11 @@ import SwiftUI
                 else if flow.reference != nil, !flow.busy, flow.phase != .appliedRedacted {
                     ContentUnavailableView {
                         Label("d7.chain.loadFailed", systemImage: "list.number")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                             .buttonStyle(.bordered)
-                    }
-                    .disabled(!flow.service.canRead || flow.review != nil)
+                    } }
+                    .disabled(!flow.service.canRead || flow.review != nil).listRowBackground(Color.clear)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {
                     createSection
                 }
@@ -69,6 +68,7 @@ import SwiftUI
         }
         .nativeChannelScreen()
         .navigationTitle(Text("d7.chain.title"))
+        .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .task(id: available) {
             if available { await flow.activate(current: current) }
@@ -91,7 +91,7 @@ import SwiftUI
             LabeledContent("d7.chain.status") { chainStatusChip(page) }
             LabeledContent("d7.chain.joined") {
                 if page.chain.maxSlots == 0 { Text("d7.chain.joined.unlimited \(page.chain.activeCount)").monospacedDigit() }
-                else { Text("d7.chain.joined.limited \(page.chain.activeCount) \(page.chain.maxSlots)").monospacedDigit() }
+                else { Text("d7.chain.joined.limited \(page.chain.activeCount) \(page.chain.maxSlots)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(page.chain.activeCount) \(page.chain.maxSlots)")) }
             }
             if let end = page.chain.deadlineAt {
                 LabeledContent("d7.chain.deadline") { Text(Date(timeIntervalSince1970: Double(end) / 1000), format: .dateTime.month().day().hour().minute()) }
@@ -101,14 +101,12 @@ import SwiftUI
         }
         Section {
             if flow.entries.isEmpty {
-                Label("d7.chain.entries.empty", systemImage: "tray")
-                    .foregroundStyle(.secondary)
-                    .accessibilityElement(children: .combine)
+                ContentUnavailableView("d7.chain.entries.empty", systemImage: "tray")
             }
             ForEach(flow.entries) { entry in chainEntry(entry) }
             if page.hasMore {
-                Button("d7.chain.showMore") { run { _ in await flow.more() } }
-                    .disabled(flow.busy || flow.review != nil)
+                CYLoadMoreRow("d7.chain.showMore", isLoading: flow.busy) { run { _ in await flow.more() } }
+                    .disabled(flow.review != nil)
             }
         } header: { Text("d7.chain.entries") }
         if flow.pending == nil, flow.review == nil { mineSection(page) }
@@ -191,18 +189,16 @@ import SwiftUI
         if page.chain.status == "CLOSED" {
             Label("d7.chain.status.closed", systemImage: "lock").foregroundStyle(.secondary)
         } else if page.chain.accepting {
-            Label("d7.chain.status.open", systemImage: "checkmark.circle").foregroundStyle(.green)
+            Label("d7.chain.status.open", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
         } else {
-            Label("d7.chain.status.ended", systemImage: "clock").foregroundStyle(.orange)
+            Label("d7.chain.status.ended", systemImage: "clock").foregroundStyle(CYColor.warningText)
         }
     }
     @ViewBuilder private var status: some View {
         switch flow.phase {
         case .reading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("d7.channelActivity.loading"))
+            CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                .listRowBackground(Color.clear)
         case .submitting:
             ProgressView("d7.channelActivity.sending")
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)

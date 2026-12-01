@@ -20,49 +20,83 @@ extension EnvironmentValues {
     @Environment(\.objectCardMedia) private var envMedia
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-    /// OCARDS-2: card opened from the pile (offset into the loaded collection, with the scope it was tapped in).
+    /// OCARDS-2: card opened from the pile or the grid (offset into the loaded collection, with the scope it was tapped in).
+    /// Grid cells are plain buttons, not `NavigationLink`s: inside a List row the system draws a disclosure chevron next to
+    /// every link, which put stray chevrons between the grid's cards.
     @State private var pileSelection: PileSelection?
-    private struct PileSelection: Hashable, Identifiable { let id = UUID(); let offset: Int; let scope: UUID }
+    private struct PileSelection: Hashable, Identifiable { let id = UUID(); let offset: Int; let scope: UUID; var fromGrid = false }
     @Namespace private var hero
     private var scope: UUID { reader.scope }
     private var effectiveMedia: (any ObjectCardImageLoading)? { media ?? envMedia }
+    /// OCARDS-3b: the category filter is a system `Menu` in the toolbar, labelled with the MP category icon
+    /// (subpackageP3/object-cards/index/index.wxml:14-16, 45-52; `CAT_ICON` index.js:18-22).
+    @ToolbarContentBuilder private var categoryToolbar: some ToolbarContent {
+        if reader.isAuthenticated && reader.isConfigured {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    ForEach(ObjectCardCategory.allCases) { category in
+                        Button { Task { await model.load(category: category, reader: reader) } } label: {
+                            Label { Text(LocalizedStringKey(category.localizationKey)) } icon: { category.mpIcon }
+                        }
+                        .accessibilityIdentifier("objects.category.\(category.localizationKey)")
+                        .accessibilityAddTraits(category == model.category ? .isSelected : [])
+                    }
+                } label: {
+                    Label {
+                        Text(LocalizedStringKey(model.category.localizationKey))
+                    } icon: {
+                        model.category.mpIcon.resizable().scaledToFit().frame(width: 24, height: 24)
+                    }
+                }
+                .disabled(model.loading)
+                .accessibilityLabel(Text("objects.category"))
+                .accessibilityValue(Text(LocalizedStringKey(model.category.localizationKey)))
+                .accessibilityIdentifier("objects.filter")
+            }
+        }
+    }
     var body: some View {
         List {
-            // OCARDS-4 (signed-out part): 去登录 opens 我的, like the MP access gate.
+            // OCARDS-4 (signed-out part): 去登录 like the MP access gate (mp-states r3: the sign-in sheet over this page).
             if !reader.isAuthenticated {
-                CYEmptyState(systemImage: "person.crop.circle", "objects.login",
-                             actionTitle: rootTabSwitch.isAvailable ? "auth.signIn" : nil, actionIdentifier: "objects.signIn",
-                             action: rootTabSwitch.isAvailable ? { rootTabSwitch(.mine) } : nil)
+                let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+                CYEmptyState(systemImage: "person.crop.circle", "objectCards.signIn",  // MP 登录后查看自己的册子
+                             // G8-C: MP object-cards wxml:27 cta 去登录.
+                             actionTitle: signIn == nil ? nil : "action.goSignIn", actionIdentifier: "objects.signIn",
+                             action: signIn)
             }
             else if !reader.isConfigured { CYEmptyState(systemImage: "rectangle.stack", "objects.disabled") }
             else {
                 Section {
-                    Menu {
-                        ForEach(ObjectCardCategory.allCases) { category in
-                            Button(LocalizedStringKey(category.localizationKey)) { Task { await model.load(category: category, reader: reader) } }
-                                .accessibilityIdentifier("objects.category.\(category.localizationKey)")
-                        }
-                    } label: {
-                        // MP object-cards wxml:15: the filter shows the category's own icon (`cat/*.png`, MP assets).
-                        Label {
-                            Text(LocalizedStringKey(model.category.localizationKey))
-                        } icon: {
-                            model.category.mpIcon.resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
-                        }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                    if model.loading {
+                        // k60 #44 (P42): the page's own card skeleton; the words are the VoiceOver label.
+                        CYSkeleton(variant: .card, label: "objectCards.loading")
+                            .accessibilityIdentifier("objectCards.loading").listRowBackground(Color.clear)
                     }
-                    .buttonStyle(.borderless)
-                    .disabled(model.loading).accessibilityIdentifier("objects.filter")
-                    if model.loading { CYSkeleton().accessibilityLabel(Text("objects.loading")) }
+                    // mp-states r3 (MP object-cards wxml:27-29): denied and 藏品册无法打开 · 重试 as ContentUnavailableView.
                     if model.failed, model.access == .denied {
-                        Text("objectCards.denied").accessibilityIdentifier("objects.denied")
+                        ContentUnavailableView {
+                            Label { Text("objectCards.denied").accessibilityIdentifier("objects.denied") } icon: { Image(systemName: "lock") }
+                        }
                     } else if model.failed {
-                        Text(model.collection == nil ? "objects.failed" : "objects.filterFailed")
-                            .accessibilityIdentifier("objects.failed")
-                        CYPillButton("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
+                        ContentUnavailableView {
+                            Label {
+                                Text(LocalizedStringKey(model.collection == nil ? "objectCards.openFailed" : "objects.filterFailed"))
+                                    .accessibilityIdentifier("objects.failed")
+                            } icon: { Image(systemName: "exclamationmark.triangle") }
+                        } actions: {
+                            // G1-collect: MP `_loadFailed` — a failed category switch keeps the pile and the old
+                            // category (这一类没读到，再点一次试试: pick the category again); only the first read retries here.
+                            if model.collection == nil {
+                                CYStateActions {
+                                    Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
+                                        .buttonStyle(.bordered)
+                                }
+                            }
+                        }
                     }
                 }
                 if model.loadedScope == scope, let collection = model.collection {
@@ -88,9 +122,8 @@ extension EnvironmentValues {
                             LazyVGrid(columns: CYCollectionGrid.columns(accessibility: dynamicTypeSize.isAccessibilitySize), alignment: .leading, spacing: CYCollectionGrid.spacing) {
                                 ForEach(Array(collection.cards.enumerated()), id: \.offset) { offset, card in
                                     let capturedScope = model.loadedScope ?? scope
-                                    NavigationLink {
-                                        ObjectCardDetailView(card: card, reader: reader, expectedScope: capturedScope, media: effectiveMedia)
-                                            .cyHeroDestination(offset, in: hero)
+                                    Button {
+                                        pileSelection = .init(offset: offset, scope: capturedScope, fromGrid: true)
                                     } label: {
                                         ObjectCardTile(card: card, media: effectiveMedia, expectedScope: capturedScope, currentScope: { reader.scope })
                                             .cyHeroSource(offset, in: hero)
@@ -105,6 +138,7 @@ extension EnvironmentValues {
             }
         }.cyGroupedSurface()
         .cyAlbumChildTitle("objects.title")
+        .toolbar { categoryToolbar }
         .themeDomain(.player).privacySensitive()
         .task(id: scope) {
             if model.loadedScope != scope { model.invalidate() }
@@ -116,8 +150,13 @@ extension EnvironmentValues {
         .navigationDestination(item: $pileSelection) { selected in
             if selected.scope == reader.scope, model.loadedScope == selected.scope,
                let cards = model.collection?.cards, cards.indices.contains(selected.offset) {
-                ObjectCardDetailView(card: cards[selected.offset], reader: reader, expectedScope: selected.scope, media: effectiveMedia)
-            } else { Text("objects.sessionChanged") }
+                if selected.fromGrid {
+                    ObjectCardDetailView(card: cards[selected.offset], reader: reader, expectedScope: selected.scope, media: effectiveMedia)
+                        .cyHeroDestination(selected.offset, in: hero)
+                } else {
+                    ObjectCardDetailView(card: cards[selected.offset], reader: reader, expectedScope: selected.scope, media: effectiveMedia)
+                }
+            } else { ObjectSessionChangedState() }
         }
         .onChange(of: scope) { _, _ in pileSelection = nil }
         .onDisappear { model.cancel() }
@@ -134,37 +173,41 @@ extension EnvironmentValues {
     @State private var drag: CGFloat = 0
     @State private var flipped = false
     @State private var renamedTitle: String?
+    @State private var renameToast: LocalizedStringKey?
     @Environment(\.locale) private var locale
     private var isFoil: Bool { card.cardStyle != "plain" }
+    private var shownTitle: String { renamedTitle ?? ObjectCardTitleOverrides.shared.title(for: card) }
     var body: some View {
         List {
-            if reader.scope != expectedScope || !reader.isAuthenticated { Text("objects.sessionChanged") }
+            if reader.scope != expectedScope || !reader.isAuthenticated { ObjectSessionChangedState() }
             else {
                 Section {
-                    // Front: the artwork (drag still turns the frames). Back: the card's facts. Foil cards catch the light.
-                    CYFlipCard(flipped: $flipped, flipActionTitle: Text("objects.flip")) {
-                        artwork
-                    } back: {
-                        facts
-                    }
-                    .cyFoilSheen(active: isFoil, trigger: flipped ? 0 : 1)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    // N-OCARDS (r10): an image row (drag still turns the frames) and the card's facts as a row below;
+                    // no flip or foil (MP subpackageP3/object-cards/index/index.wxml detail).
+                    // G1-collect: MP oc-big__stage is the card alone (no style / image-source rows on the detail).
+                    artwork
                     if card.hasRotationFrames {
                         HStack {
                             Button("objects.previous") { move(-1) }.accessibilityIdentifier("objects.frame.previous")
                             Spacer()
-                            Text("\(frame + 1) / \(card.frames.count)").monospacedDigit()
+                            Text("\(frame + 1) / \(card.frames.count)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(Int(frame + 1)) \(Int(card.frames.count))"))
                             Spacer()
                             Button("objects.next") { move(1) }.accessibilityIdentifier("objects.frame.next")
                         }.buttonStyle(.bordered).frame(minHeight: 44)
                     }
                     if !card.caption.isEmpty { Text(verbatim: card.caption) }
                 }
-                Section("objects.information") {
+                // G1-collect: MP oc-group — 名称 (rename) and 分类 first, then 物品信息 with 地点 only.
+                Section {
                     HStack {
-                        LabeledContent("objects.name", value: renamedTitle ?? card.title)
+                        LabeledContent("objects.name", value: shownTitle)
                         // BL-79: rename; the server's saved title replaces the shown one.
-                        ObjectCardRenameButton(cardID: Int(card.id) ?? 0, title: renamedTitle ?? card.title) { renamedTitle = $0 }
+                        // OCARDS-r11-1: it also updates the grid / pile, with 已改名 (MP object-cards/index/index.js:450-458).
+                        ObjectCardRenameButton(cardID: Int(card.id) ?? 0, title: shownTitle) { saved in
+                            renamedTitle = saved
+                            ObjectCardTitleOverrides.shared.set(saved, for: card.id)
+                            renameToast = "objects.renamed"
+                        }
                     }
                     if !card.category.isEmpty {
                         LabeledContent("objects.category") {
@@ -172,21 +215,28 @@ extension EnvironmentValues {
                             else { Text(verbatim: card.category) }
                         }
                     }
-                    if !card.place.isEmpty { LabeledContent("objects.place", value: card.place) }
-                    // OCARDS-7 (MP wxml:65-86): 名称 / 分类 / 地点 (+ 3D 生成中) only; style and source sit on the card's back.
-                    if card.generating { Label("objects.generating", systemImage: "hourglass") }
+                }
+                if !card.place.isEmpty {
+                    Section("objects.information") { LabeledContent("objects.place", value: card.place) }
+                }
+                // OCARDS-7 (MP wxml:65-87): 名称 / 分类 / 物品信息·地点, then the 3D 生成中 note.
+                if card.generating {
+                    Section { Label("objects.generating", systemImage: "hourglass").foregroundStyle(.secondary) }
                 }
             }
-        }.cyGroupedSurface().cyPageTitle("objects.item").privacySensitive()
+        }.cyGroupedSurface()
+            // MP cy-sheet title="{{active.title || '藏品'}}": the card's own name heads the detail.
+            .cyPageTitle(verbatim: shownTitle.isEmpty ? appLocalized("objects.item", locale: locale) : shownTitle)
+            .privacySensitive()
+            .cyToast(message: $renameToast)
             .accessibilityIdentifier("objects.detail")
     }
     private var artwork: some View {
         ObjectCardArtwork(url: card.frame(at: frame), label: card.title, media: media,
             expectedScope: expectedScope, currentScope: { reader.scope })
             .frame(maxWidth: .infinity, minHeight: 240)
-            .padding(CYSpacing.md)
-            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-            .accessibilityValue(card.hasRotationFrames ? "\(frame + 1) / \(card.frames.count)" : "")
+            .accessibilityValue(card.hasRotationFrames ? Text("carousel.position \(frame + 1) \(card.frames.count)") : Text(verbatim: ""))
+            .accessibilityHint(card.hasRotationFrames ? Text("objects.framesHint") : Text(verbatim: ""))
             .accessibilityAdjustableAction { direction in
                 guard card.hasRotationFrames else { return }
                 switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
@@ -231,6 +281,7 @@ extension EnvironmentValues {
 /// Collection tile: artwork on a raised plate, title, one state chip, place. Foil cards catch the light; a generating card says so.
 @MainActor struct ObjectCardTile: View {
     let card: ObjectCard
+    @Environment(\.dynamicTypeSize) private var typeSize
     var media: (any ObjectCardImageLoading)? = nil
     let expectedScope: UUID
     let currentScope: () -> UUID
@@ -244,15 +295,15 @@ extension EnvironmentValues {
             }
             .frame(height: 132)
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            .cyFoilSheen(active: isFoil, cornerRadius: CYRadius.md)
-            Text(verbatim: card.title)
+            Text(verbatim: ObjectCardTitleOverrides.shared.title(for: card))
                 .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                 .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if card.generating { CYStatusChip("objects.generating", tone: .info, systemImage: "hourglass") }
             else if isFoil { CYStatusChip("objects.foil", tone: .info, systemImage: "sparkles") }
             else { CYStatusChip("objects.plain") }
             if !card.place.isEmpty {
-                Text(verbatim: card.place).cyText(.meta).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+                Text(verbatim: card.place).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,6 +320,9 @@ extension EnvironmentValues {
     let media: (any ObjectCardImageLoading)?
     let expectedScope: UUID
     let currentScope: () -> UUID
+    /// MP `cy-spin-card` broken photo: when set, a failed image shows this title (or 这张卡) + 照片没读出来.
+    var brokenTitle: String? = nil
+    @Environment(\.locale) private var locale
     @State private var image: UIImage?
     @State private var loadedKey: Key?
     @State private var failed = false
@@ -283,6 +337,10 @@ extension EnvironmentValues {
             else {
                 Image(systemName: "photo").cyText(.display).accessibilityHidden(true)
                 if loading { ProgressView("objects.loading") }
+                else if failed, let brokenTitle {
+                    Text(verbatim: brokenTitle.isEmpty ? appLocalized("playCard.thisCard", locale: locale) : brokenTitle).font(.headline)
+                    Text("playCard.photoUnreadable").cyText(.meta)
+                }
                 else { Text(media == nil ? "objects.mediaDisabled" : failed ? "objects.mediaFailed" : "objects.noImage").cyText(.meta) }
             }
         }.accessibilityElement(children: .combine).accessibilityLabel(Text(verbatim: label))
@@ -305,8 +363,11 @@ extension EnvironmentValues {
                   let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
                   let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
                   width.doubleValue > 0, height.doubleValue > 0,
-                  width.doubleValue * height.doubleValue <= 32_000_000,
-                  let decoded = UIImage(data: data) else { throw ObjectCardMediaFailure.unsupportedImage }
+                  width.doubleValue * height.doubleValue <= 32_000_000 else { throw ObjectCardMediaFailure.unsupportedImage }
+            // G6-perf: downsample off the main actor (tiles and the detail card are at most a phone width) instead of
+            // `UIImage(data:)`, which kept the full bitmap and decoded it on the main thread at first draw.
+            let downsampled = await Task.detached(priority: .userInitiated) { CYImageDownsampler.downsample(data, maxPixel: 1200) }.value
+            guard let decoded = downsampled else { throw ObjectCardMediaFailure.unsupportedImage }
             guard !Task.isCancelled, run == generation, captured == key, currentScope() == expectedScope else { return }
             loadedKey = captured; image = decoded
         } catch is CancellationError { }
@@ -349,5 +410,35 @@ extension ObjectCardCategory {
         case .household: MPAsset.FeatureIcon.daily
         case .other: MPAsset.FeatureIcon.subpackageP3ImagesCatOther
         }
+    }
+}
+
+/// OCARDS-r11-1: titles saved by rename in this app session, keyed by card id, so the grid and pile show the new
+/// name without a re-read (MP subpackageP3/pages/object-cards/index/index.js:450-458 updates the cached card).
+@MainActor @Observable final class ObjectCardTitleOverrides {
+    static let shared = ObjectCardTitleOverrides()
+    private var titles: [String: String] = [:]
+    func title(for card: ObjectCard) -> String { titles[card.id] ?? card.title }
+    func set(_ title: String, for id: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        titles[id] = trimmed
+    }
+}
+
+/// mp-states r3: the account-changed state of a card / badge detail. "请重新登录后打开此物件" was a bare line with
+/// no way forward; it now offers 登录 (the root sign-in sheet over the page, or the 我的 tab), as every other
+/// signed-out state does. No button when the host has neither, so there is never a dead control.
+@MainActor struct ObjectSessionChangedState: View {
+    var systemImage: String = "person.crop.circle.badge.exclamationmark"
+    var identifier: String = "objects.sessionChanged"
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    private var signIn: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
+    var body: some View {
+        CYEmptyState(systemImage: systemImage, "objects.sessionChanged",
+                     actionTitle: signIn == nil ? nil : "auth.signIn", actionIdentifier: identifier + ".signIn",
+                     actionStyle: .primary, action: signIn)
+            .accessibilityIdentifier(identifier)
     }
 }

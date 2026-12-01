@@ -30,6 +30,7 @@ struct ClubOperatingRulesView: View {
                             Text(LocalizedStringKey("context.rules." + section.0 + "." + row + ".body"))
                                 .foregroundStyle(.secondary)
                         }
+                            .accessibilityElement(children: .combine)
                     }
                 } header: {
                     Text(LocalizedStringKey("context.rules." + section.0))
@@ -55,11 +56,14 @@ struct ClubOperatingRulesView: View {
     @State private var revision = 0
     @State private var serverDate: String?
     @State private var readFailed = false
+    @Environment(\.locale) private var locale
     init(activityID: Int, original: String, owner: ClubOpsTimeCoordinator?, onReadback: @escaping () -> Void) {
         self.activityID = activityID; self.original = original; self.owner = owner; self.onReadback = onReadback
         _date = State(initialValue: ClubOpsTimeRequest.date(original) ?? Date())
     }
     private var state: ClubOpsTimeState { let _ = revision; return owner?.state ?? .idle }
+    private static func acknowledged(_ old: ClubOpsTimeState, _ new: ClubOpsTimeState) -> Bool { new == .acknowledged }
+    private static func rejected(_ old: ClubOpsTimeState, _ new: ClubOpsTimeState) -> Bool { new == .rejected }
     private var canPreview: Bool { !busy && state != .unknown && ClubOpsTimeRequest.date(original) != nil }
     var body: some View {
         Form {
@@ -82,30 +86,25 @@ struct ClubOperatingRulesView: View {
                         Label("context.ops.disabled", systemImage: "nosign").foregroundStyle(.secondary)
                     }
                     if state == .unknown {
-                        Label("context.ops.unknown", systemImage: "clock").foregroundStyle(.orange)
+                        Label("context.ops.unknown", systemImage: "clock").foregroundStyle(CYColor.warningText)
                     }
                     if state == .acknowledged {
-                        Label("context.ops.acknowledged", systemImage: "checkmark.circle").foregroundStyle(.green)
+                        Label("context.ops.acknowledged", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
                     }
                     if state == .rejected {
-                        Label("context.ops.rejected", systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                        Label("context.ops.rejected", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
                     }
                     if readFailed {
-                        Label("context.ops.readFailed", systemImage: "arrow.clockwise").foregroundStyle(.orange)
+                        Label("context.ops.readFailed", systemImage: "arrow.clockwise").foregroundStyle(CYColor.warningText)
                     }
                 }
             }
             Section {
-                if busy {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("club.loading"))
-                }
                 Button {
                     review = try? ClubOpsTimeRequest(activityID: activityID, startDate: ClubOpsTimeRequest.submissionTime(date))
                     captured = owner?.service.session
                 } label: {
-                    Label("context.review.preview", systemImage: "eye")
+                    CYBusyLabel(busy: busy) { Label("context.review.preview", systemImage: "eye") }
                 }
                 .disabled(!canPreview)
                 if owner?.service.isConfigured == true {
@@ -134,11 +133,12 @@ struct ClubOperatingRulesView: View {
             }
             .disabled(owner?.canSave != true)
         } message: { pending in
-            Text(verbatim: pending.startDate)
+            // mp-club r3 pass 111: the confirm shows the new start in the reader's locale, without server seconds.
+            Text(verbatim: LocaleDisplay.civil(pending.startDate, locale: locale))
         }
         .onChange(of: owner?.service.session) { _, _ in review = nil; captured = nil; serverDate = nil; revision += 1 }
-        .cyHaptic(.success, trigger: state) { _, new in new == .acknowledged }
-        .cyHaptic(.warning, trigger: state) { _, new in new == .rejected }
+        .cyHaptic(.success, trigger: state, where: Self.acknowledged)
+        .cyHaptic(.warning, trigger: state, where: Self.rejected)
         .cyDomainScreen(.player)
     }
     private func save(_ review: ClubOpsTimeRequest, captured: ClubOpsTimeSession?) async {

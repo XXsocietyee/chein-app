@@ -7,9 +7,27 @@ import SwiftUI
     var body: some View {
         Group {
             JourneyRoleViewSection(model: model.roleContent)
-            if model.visible, let problem = model.problem {
-                Section {
-                    VStack(alignment: .leading, spacing: CYSpacing.md) {
+            journeyProblem
+        }
+    }
+    @ViewBuilder private var journeyProblem: some View {
+        if model.visible, let problem = model.problem {
+            journeyCheckSection(problem)
+        } else if model.problem != nil && !model.nodeDone {
+            Button("journey.check.title") { model.reopen() }.accessibilityIdentifier("journey.check.reopen")
+        }
+    }
+    private func journeyCheckSection(_ problem: JourneyCheckProblem) -> some View {
+        Section {
+            journeyCheckStack(problem)
+                .padding(CYSpacing.xl)
+                .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.sheet, style: .continuous))
+                .modifier(JourneyCheckHaptics(dice: model.receipt?.dice ?? [], success: model.receipt?.success))
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)).listRowBackground(Color.clear)
+        }
+    }
+    private func journeyCheckStack(_ problem: JourneyCheckProblem) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
                         HStack(spacing: CYSpacing.sm) {
                             Image(systemName: "dice.fill").font(.title3).foregroundStyle(CYColor.textSecondary)
                             Text("journey.check.title").cyText(.meta).foregroundStyle(CYColor.textTertiary)
@@ -77,18 +95,22 @@ import SwiftUI
                         Button("journey.close") { model.close() }.cyText(.label).foregroundStyle(CYColor.textSecondary)
                             .frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("journey.check.close")
                     }
-                    .padding(CYSpacing.xl)
-                    .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.sheet, style: .continuous))
-                    .cyHapticEvent(.diceLand, trigger: model.receipt?.dice ?? []) { old, next in !next.isEmpty && old != next }
-                    .cyHapticEvent(.rewardOrMedal, trigger: model.receipt?.success) { _, next in next == true }
-                    .cyHapticEvent(.warning, trigger: model.receipt?.success) { _, next in next == false }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)).listRowBackground(Color.clear)
-                }
-            } else if model.problem != nil && !model.nodeDone {
-                Button("journey.check.title") { model.reopen() }.accessibilityIdentifier("journey.check.reopen")
-            }
-        }
     }
+
+/// Typed haptic conditions. Untyped `old, next` closures in the check card were a type-check hot spot.
+private struct JourneyCheckHaptics: ViewModifier {
+    let dice: [Int]
+    let success: Bool?
+    func body(content: Content) -> some View {
+        content
+            .cyHapticEvent(.diceLand, trigger: dice, where: Self.landed)
+            .cyHapticEvent(.rewardOrMedal, trigger: success, where: Self.rewarded)
+            .cyHapticEvent(.warning, trigger: success, where: Self.missed)
+    }
+    private static func landed(_ old: [Int], _ next: [Int]) -> Bool { !next.isEmpty && old != next }
+    private static func rewarded(_ old: Bool?, _ next: Bool?) -> Bool { next == true }
+    private static func missed(_ old: Bool?, _ next: Bool?) -> Bool { next == false }
+}
     /// Big total against the pass line, with icon + words so colour is never the only signal.
     private func resultCard(_ receipt: JourneyCheckReceipt) -> some View {
         let tone = receipt.success == true ? CYColor.successText : receipt.success == false ? CYColor.warningText : CYColor.textSecondary
@@ -97,12 +119,14 @@ import SwiftUI
                 Label(success ? "journey.success" : "journey.failure", systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .cyText(.cardTitle).foregroundStyle(tone)
             }
-            Text(verbatim: receipt.total.map(String.init) ?? "—").cyText(.data2XL)
-                .foregroundStyle(CYColor.textPrimary)
+            if let total = receipt.total {
+                Text(verbatim: String(total)).cyText(.data2XL).monospacedDigit()
+                    .foregroundStyle(CYColor.textPrimary)
+            }
             HStack(spacing: CYSpacing.md) {
                 number("journey.kept", receipt.kept); number("journey.dc", receipt.dc)
             }.cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            if !receipt.nat.isEmpty { Text(verbatim: receipt.nat).cyText(.meta) }
+            if let natKey = JourneyCheckNatTag.key(receipt.nat) { Text(natKey).cyText(.meta) }
             HStack(spacing: CYSpacing.md) { number("journey.hp", receipt.hp); number("journey.luck", receipt.luck) }
                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
         }.frame(maxWidth: .infinity).padding(CYSpacing.lg)
@@ -120,14 +144,10 @@ import SwiftUI
     @ViewBuilder private func checkChips(_ problem: JourneyCheckProblem) -> some View {
         if let lit = JourneyCheckTier(raw: problem.tier) {
             // Three difficulty tiers with the author's choice lit; the exact line comes from the receipt's DC.
-            HStack(spacing: CYSpacing.xxs) {
-                ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
-                    Text(LocalizedStringKey("journey.tier." + tier.rawValue))
-                        .cyText(.label)
-                        .padding(.horizontal, CYSpacing.md).frame(minHeight: 32)
-                        .foregroundStyle(tier == lit ? CYColor.bgPage : CYColor.textSecondary)
-                        .background(tier == lit ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.15), in: Capsule())
-                }
+            // At accessibility sizes the three capsules no longer fit one row; they stack instead of clipping.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CYSpacing.xxs) { tierCapsules(lit) }
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) { tierCapsules(lit) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("journey.tier.label") + Text(verbatim: " ") + Text(LocalizedStringKey("journey.tier." + lit.rawValue)))
@@ -136,6 +156,15 @@ import SwiftUI
         }
         if problem.advantage { CYStatusChip("journey.advantage", tone: .success, systemImage: "plus.circle") }
         if problem.disadvantage { CYStatusChip("journey.disadvantage", tone: .warning, systemImage: "minus.circle") }
+    }
+    private func tierCapsules(_ lit: JourneyCheckTier) -> some View {
+        ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
+            Text(LocalizedStringKey("journey.tier." + tier.rawValue))
+                .cyText(.label)
+                .padding(.horizontal, CYSpacing.md).frame(minHeight: 32)
+                .foregroundStyle(tier == lit ? CYColor.bgPage : CYColor.textSecondary)
+                .background(tier == lit ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.15), in: Capsule())
+        }
     }
     private func modifiers(_ mods: [JourneyCheckMod]) -> some View {
         ForEach(Array(mods.enumerated()), id: \.offset) { _, mod in
@@ -166,6 +195,18 @@ enum JourneyCheckTier: String, CaseIterable {
 
 /// 1-20 track with the DC marker and the total filled up to it (mini-program `.jc__track`).
 /// Colour is never the only signal: the result card states success in words.
+/// mp-journey r3 (MP playkit-journey-check `index.js:34` `natTag`): the server code CRIT / FUMBLE reads as
+/// 天然 20 / 天然 1 · 手滑了; any other code shows nothing (never the raw enum).
+enum JourneyCheckNatTag {
+    static func key(_ nat: String) -> LocalizedStringKey? {
+        switch nat.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "CRIT": return "journey.nat.crit"
+        case "FUMBLE": return "journey.nat.fumble"
+        default: return nil
+        }
+    }
+}
+
 struct JourneyCheckDCTrack: View {
     let total: Int
     let dc: Int
@@ -238,7 +279,7 @@ struct JourneyCheckDCTrack: View {
     var locationSource: (any JourneyAmbientLocationSource)? = nil
     var body: some View {
         Group {
-            if let line = model.line { Section("journey.companion") { Text(verbatim: line).accessibilityIdentifier("journey.companion.line") } }
+            // The companion line is the MP floating bubble (`PlayNavBubbleOverlay`), not a list row.
             if let egg = model.eggBubble {
                 Section("journey.egg") {
                     Text(verbatim: egg.text).accessibilityIdentifier("journey.egg.text")

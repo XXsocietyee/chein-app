@@ -192,25 +192,25 @@ struct NearbyMapDiscoveryControls: View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(selection: $filter.layer) {
                 Text("nearby.map.all", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.all)
-                Text("nearby.map.teams", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.team)
+                G8JS.text("g8js.nearby.teamsChip").tag(NearbyMapDiscoveryLayer.team) // MP nearby wxml:34 主题队伍
                 Text("nearby.map.places", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.place)
                 Text("nearby.map.shops", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.shop)
             } label: { Text("nearby.map.layers", tableName: "NearbyMapDiscovery") }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .padding(4)
                 .accessibilityIdentifier("nearby.discovery.layers")
             if filter.layer == .place || filter.layer == .shop {
                 let options = NearbyMapDiscoveryFilter.options(items: items, layer: filter.layer)
                 if filter.tag.isEmpty || options.contains(filter.tag) {
                     Picker(selection: $filter.tag) {
-                        Text("nearby.map.allTags", tableName: "NearbyMapDiscovery").tag("")
+                        G8JS.text(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces").tag("") // MP map-layers.js:30
                         ForEach(options, id: \.self) { value in Text(verbatim: value).tag(value) }
                     } label: { Text("nearby.map.category", tableName: "NearbyMapDiscovery") }
                         .accessibilityIdentifier("nearby.discovery.category")
                 } else {
                     HStack {
                         Text(verbatim: filter.tag)
-                        CYPillButton(verbatim: String(localized: LocalizedStringResource("nearby.map.allTags", table: "NearbyMapDiscovery", locale: locale)), style: .secondary, fullWidth: false) { filter.tag = "" }
+                        CYPillButton(verbatim: G8JS.string(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces", locale: locale), style: .secondary, fullWidth: false) { filter.tag = "" }
                     }
                     Text("nearby.map.selectedCondition", tableName: "NearbyMapDiscovery").cyText(.meta)
                 }
@@ -232,23 +232,29 @@ struct NearbyMapDiscoveryStatusView: View {
             }
         }.accessibilityIdentifier("nearby.discovery.readStatus")
     }
+    @ViewBuilder private func failedLine(events: Bool) -> some View {
+        if events { Text("nearby.map.eventsFailed", tableName: "NearbyMapDiscovery") }
+        else { Text("nearby.map.poisFailed", tableName: "NearbyMapDiscovery") }
+    }
     @ViewBuilder private func status(_ phase: NearbyMapDiscoveryModel.Phase, issue: RoamScreenIssue?, events: Bool) -> some View {
         switch phase {
         case .loading:
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                CYSkeletonBlock(height: 12).frame(maxWidth: 160)
-                if events { Text("nearby.map.eventsLoading", tableName: "NearbyMapDiscovery") }
-                else { Text("nearby.map.poisLoading", tableName: "NearbyMapDiscovery") }
+            // k60-states #14 (P42): the layer's rows load as the shared row skeleton; its MP words are the spoken label.
+            // When places and events both load, only the places skeleton draws so one placeholder stands for the list.
+            if !events {
+                CYSkeleton(variant: .row, label: "nearby.map.poisLoading")
+            } else if model.placesPhase != .loading {
+                CYSkeleton(variant: .row, label: "nearby.map.eventsLoading")
             }
-            .cyText(.meta).foregroundStyle(CYColor.textTertiary)
-            .accessibilityElement(children: .combine)
         case .failed:
-            Group {
-                if events { Text("nearby.map.eventsFailed", tableName: "NearbyMapDiscovery") }
-                else { Text("nearby.map.poisFailed", tableName: "NearbyMapDiscovery") }
+            // mp-states r3 (MP subpackageRoam/nearby/index.wxml:62 cy-error 附近信息获取失败 · 重试): one titled state with
+            // 重试 inside when the read can be retried; the per-layer sentence only when there is no issue to show.
+            if let issue {
+                RoamStatusView(issue: issue, retry: retry, failureTitle: "nearby.w208.issue.failed")
+            } else {
+                failedLine(events: events)
+                    .cyText(.label).foregroundStyle(CYColor.warningText)
             }
-            .cyText(.label).foregroundStyle(CYColor.warningText)
-            if let issue { RoamStatusView(issue: issue, retry: retry) }
         case .unavailable:
             if events {
                 CYEmptyState(systemImage: "wifi.slash", LocalizedStringKey("nearby.map.eventsUnavailable"), tableName: "NearbyMapDiscovery", kind: .offline)

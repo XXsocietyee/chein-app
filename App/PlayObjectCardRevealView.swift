@@ -7,7 +7,7 @@ extension PlayKitScreen {
                 isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
-            CYSkeleton().accessibilityLabel(Text("playCard.processing")).accessibilityIdentifier("playCard.processing")
+            CYSkeleton(label: "playCard.processing").accessibilityIdentifier("playCard.processing")
         } else if raw["passed"].bool == true || raw["flagged"].bool == true {
             // Completion and minting are different server facts. A refresh or a
             // failed mint may have no card; do not manufacture a successful reveal.
@@ -55,7 +55,7 @@ extension PlayKitScreen {
                     HStack {
                         Button("objects.previous") { move(-1) }.accessibilityIdentifier("playCard.previous")
                         Spacer()
-                        Text("\(frame + 1) / \(card.frames.count)").monospacedDigit()
+                        Text("\(frame + 1) / \(card.frames.count)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(Int(frame + 1)) \(Int(card.frames.count))"))
                         Spacer()
                         Button("objects.next") { move(1) }.accessibilityIdentifier("playCard.next")
                     }.buttonStyle(.cySecondary(fullWidth: false))

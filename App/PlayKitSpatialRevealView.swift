@@ -34,7 +34,7 @@ import simd
                     .accessibilityValue(Text("playkitSpatial.error.permissionDenied"))
                     .accessibilityHint(Text("playkitSpatial.purposeDetail"))
             }
-            if working { CYSkeleton().accessibilityLabel(Text("playkitSpatial.loading")) }
+            if working { CYSkeleton(label: "playkitSpatial.loading") }
         }
         .confirmationDialog("playkitSpatial.purpose", isPresented: $purpose, titleVisibility: .visible) {
             Button("playkitSpatial.open") { prepare() }
@@ -86,12 +86,16 @@ import simd
                     return
                 }
                 guard UIApplication.shared.applicationState == .active, !Task.isCancelled else { throw PlayKitSpatialError.interrupted }
-                working = false; prepared = Prepared(request: configuration, image: image, marker: marker, model: model)
+                working = false; prepared = Prepared(request: configuration, image: image, marker: marker, model: model, title: scanTitle)
             } catch {
                 guard token == generation else { return }
                 working = false; authorizing = false; issue = error as? PlayKitSpatialError ?? .assetUnavailable
             }
         }
+    }
+    /// MP `sc__pill-t`: the scan's `titleText` (the server title, else 扫描这一站的二维码) heads the AR view.
+    private var scanTitle: String {
+        segment["title"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
     private func cancel() { generation = UUID(); loadTask?.cancel(); loadTask = nil; working = false; authorizing = false; prepared = nil; purpose = false }
     private func openCameraSettings() {
@@ -99,6 +103,7 @@ import simd
     }
     struct Prepared: Identifiable {
         let id = UUID(); let request: PlayKitSpatialRequest; let image: UIImage; let marker: UIImage?; let model: SCNScene?
+        var title = ""
     }
 }
 
@@ -112,17 +117,29 @@ import simd
                 PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 }, onFailure: fallback).ignoresSafeArea()
                 VStack(spacing: 10) {
                     if phase != .placed {
+                        // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
+                        if prepared.request.mode == .marker, let marker = prepared.marker {
+                            Image(uiImage: marker).resizable().scaledToFill()
+                                .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: CYRadius.sm))
+                                .accessibilityLabel(Text("playkitSpatial.markerImage"))
+                        }
                         Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
                     } else if !prepared.request.reply.isEmpty { Text(verbatim: prepared.request.reply) }
                 }.padding().frame(maxWidth: .infinity).background(.ultraThinMaterial).allowsHitTesting(false)
-            }.navigationTitle("playkitSpatial.title").navigationBarTitleDisplayMode(.inline)
+            }
+            // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
+            .navigationTitle(prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))
+            .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("playkit.close", action: close) }
-                    ToolbarItem(placement: .primaryAction) { Button("playkitSpatial.fallback", action: fallback) }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("playkitSpatial.fallback", action: fallback).accessibilityLabel(Text("playkitSpatial.fallback.a11y"))
+                    }
                 }
         }
         .task {
-            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            // MP `AR_GIVE_UP_MS`: 15 s without a placement falls back to the screen overlay.
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
             if phase != .placed { fallback() }
         }
     }

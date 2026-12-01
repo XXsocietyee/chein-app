@@ -20,7 +20,9 @@ import SwiftUI
         List {
             switch model.phase {
             case .idle, .loading:
+                // MP `cy-skeleton type="list" count="{{4}}"`.
                 CYSkeleton(variant: .row).accessibilityIdentifier("withdrawal.history.loading")
+                ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .row) }
             case .ready:
                 // Revolut-style: rows grouped by China calendar day, tap opens a read-only detail sheet.
                 ForEach(Array(WithdrawalHistoryGrouping.groups(model.rows).enumerated()), id: \.offset) { _, group in
@@ -38,31 +40,33 @@ import SwiftUI
                 }
                 // FIN-19-1: tixianjilu shows 加载更多 while another page exists.
                 // loadMore is the existing read; a failure keeps the rows already on screen.
-                if model.hasMore {
-                    Button("wallet.loadMore") { Task { await model.loadMore() } }
-                        .frame(minHeight: 44)
+                if model.hasMore && !model.loadMoreFailed {
+                    // ADA 11-28 §3: the shared paging row (loads when it scrolls in, MP onReachBottom).
+                    CYLoadMoreRow("wallet.loadMore") { Task { await model.loadMore() } }
                         .accessibilityIdentifier("withdrawal.history.loadMore")
                 }
                 // FIN-19-1: MP scene-member-withdraw-history index.wxml:16 `cy-error` 更多提现记录加载失败 · 重试 (onPageRetry).
                 if model.loadMoreFailed {
+                    // mp-states r3: one state with 重试 inside (cy-error), not a label over a separate button row.
                     Section {
-                        Label("withdrawal.history.loadMoreFailed", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("withdrawal.history.loadMoreFailed")
-                        Button("wallet.retry") { Task { await model.loadMore() } }
-                            .accessibilityIdentifier("withdrawal.history.loadMoreRetry")
+                        CYEmptyState(systemImage: "exclamationmark.triangle", "withdrawal.history.loadMoreFailed",
+                                     messageIdentifier: "withdrawal.history.loadMoreFailed",
+                                     actionTitle: "wallet.retry", actionIdentifier: "withdrawal.history.loadMoreRetry",
+                                     kind: .failure) { Task { await model.loadMore() } }
                     }
                 }
             case .empty:
                 CYEmptyState(systemImage: "tray", "wallet.withdrawals.emptyTitle", messageIdentifier: "withdrawal.history.empty")
+            // mp-states r3: MP scene-member-withdraw-history index.wxml:19 cy-error is the title alone (no sub line);
+            // only the not-configured read keeps its explanation.
             case .login:
-                state(title: "withdrawal.history.login.title", detail: "withdrawal.history.login.detail", image: "person.crop.circle", id: "login")
+                state(title: "withdrawal.history.login.title", detail: nil, image: "person.crop.circle", id: "login")
             case .denied:
-                state(title: "withdrawal.history.denied.title", detail: "withdrawal.history.denied.detail", image: "lock", id: "denied")
+                state(title: "withdrawal.history.denied.title", detail: nil, image: "lock", id: "denied")
             case .unavailable:
                 state(title: "withdrawal.history.failed.title", detail: "withdrawal.history.unavailable.detail", image: "nosign", id: "unavailable")
             case .failed:
-                state(title: "withdrawal.history.failed.title", detail: "withdrawal.history.failed.detail", image: "exclamationmark.triangle", id: "failed")
+                state(title: "withdrawal.history.failed.title", detail: nil, image: "exclamationmark.triangle", id: "failed")
             }
         }
         .cyGroupedSurface()
@@ -75,7 +79,7 @@ import SwiftUI
         .cySheet(item: $selected) { item in WithdrawalHistoryDetailSheet(row: item.row) }
         .accessibilityIdentifier("withdrawal.history")
     }
-    @ViewBuilder private func state(title: LocalizedStringKey, detail: LocalizedStringKey, image: String, id: String) -> some View {
+    @ViewBuilder private func state(title: LocalizedStringKey, detail: LocalizedStringKey?, image: String, id: String) -> some View {
         // Retry only re-reads; FIN-19-4: the signed-out state offers 登录 when the host supplies it.
         if model.phase == .login, let onSignIn {
             CYEmptyState(systemImage: image, title, detail: detail, messageIdentifier: "withdrawal.history." + id,
@@ -88,21 +92,52 @@ import SwiftUI
     }
 }
 
+/// MP L09-023 `moneyText`: −¥ with the site amount format (¥0 for zero), never a bare "-12.00".
+enum WithdrawalAmountDisplay {
+    static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
+        guard let amount = row.receivedAmount else { return "—" }
+        // Shared money policy: narrow `¥` in every locale (en never `CN¥`), the minus as U+2212 like the ledger.
+        return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
+    }
+}
+
 struct WithdrawalHistoryRowView: View {
     let row: WithdrawalHistoryRow
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes amount + status go under the title and time (same order) instead of
+    /// squeezing both columns to a few letters a line.
+    private var columns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+    }
+    private var trailingAlignment: HorizontalAlignment {
+        typeSize.isAccessibilitySize ? .leading : .trailing
+    }
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
+        columns {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text("wallet.withdrawal.rowTitle").cyText(.cardTitle)
-                Text(verbatim: row.createTime ?? "—").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                timeText.cyText(.meta).foregroundStyle(CYColor.textSecondary)
             }
-            Spacer(minLength: CYSpacing.sm)
-            VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                Text(verbatim: row.amountText ?? "—").cyText(.cardTitle, monospacedDigit: true)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+            VStack(alignment: trailingAlignment, spacing: CYSpacing.xs) {
+                amountText.cyText(.cardTitle, monospacedDigit: true)
                 CYStatusChip(LocalizedStringKey(row.statusKey), tone: tone)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+    /// a11y-dt r3: a missing time / amount shows "—" but is spoken "Unknown" / "未知", not "dash".
+    private var timeText: Text {
+        if let time = row.createTime { return Text(verbatim: LocaleDisplay.civil(time, locale: locale)) }
+        return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+    }
+    private var amountText: Text {
+        if row.receivedAmount == nil { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale))
     }
     private var tone: CYStatusTone {
         switch row.status {
@@ -123,17 +158,29 @@ struct WithdrawalHistorySelection: Identifiable {
 struct WithdrawalHistoryDetailSheet: View {
     let row: WithdrawalHistoryRow
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     LabeledContent("withdrawal.history.detail.amount") {
-                        Text(verbatim: row.amountText ?? "—").monospacedDigit()
+                        if row.receivedAmount == nil {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        } else {
+                            Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).monospacedDigit()
+                        }
                     }
                     LabeledContent("withdrawal.history.detail.status") { Text(LocalizedStringKey(row.statusKey)) }
-                    LabeledContent("withdrawal.history.detail.created") { Text(verbatim: row.createTime ?? "—") }
+                    LabeledContent("withdrawal.history.detail.created") {
+                        if let time = row.createTime {
+                            Text(verbatim: LocaleDisplay.civil(time, locale: locale))
+                        } else {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        }
+                    }
                     if let id = row.id {
-                        LabeledContent("withdrawal.history.detail.id") { Text(verbatim: String(id)).monospacedDigit() }
+                        // a11y-dt r3: the record number is read digit by digit (support quotes it), like invoice numbers.
+                        LabeledContent("withdrawal.history.detail.id") { Text(verbatim: String(id)).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
                     }
                 } footer: { Text("withdrawal.history.detail.note") }
             }

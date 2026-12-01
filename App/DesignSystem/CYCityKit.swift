@@ -121,20 +121,55 @@ struct CYCollectedLockedSummary: View {
     let collected: Int
     let locked: Int
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            line(collected, ChannelCopy.text("已收集", "Collected", locale: locale), symbol: "checkmark.seal.fill")
+            line(collected, ChannelCopy.text("已收集", "Unlocked", locale: locale), symbol: "checkmark.seal.fill")
             line(locked, ChannelCopy.text("未解锁", "Locked", locale: locale), symbol: "lock.fill")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: ChannelCopy.text("已收集 \(collected) 枚，未解锁 \(locked) 枚", "\(collected) collected, \(locked) locked", locale: locale)))
+        .accessibilityLabel(Text(verbatim: ChannelCopy.text("已收集 \(collected) 枚，未解锁 \(locked) 枚", "\(collected) unlocked, \(locked) locked", locale: locale)))
     }
     private func line(_ n: Int, _ label: String, symbol: String) -> some View {
         LabeledContent {
             Text(verbatim: String(n)).monospacedDigit()
         } label: {
             Label(label, systemImage: symbol)
+                .labelStyle(CYSummaryLabelStyle(iconVisible: !dynamicTypeSize.isAccessibilitySize))
         }
+        .labeledContentStyle(CYTrailingCountStyle())
+    }
+}
+
+/// a11y-dt r3 (sweep d70797fe2, `a11y-badges-ax5`): at accessibility sizes the seal / lock glyph took a quarter of
+/// the row and "Unlocked" broke mid-word ("Un- / locked"). The glyph is decorative (the word says it), so it drops
+/// there and the word gets the width; below AX sizes the row is unchanged.
+struct CYSummaryLabelStyle: LabelStyle {
+    let iconVisible: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+            if iconVisible {
+                configuration.icon
+            }
+            configuration.title
+        }
+    }
+}
+
+/// a11y-dt r3 (sweep 6778563ac, P49): the default `LabeledContent` outside a List stacks the count under its label at
+/// accessibility sizes ("Unlocked" / "3" on two lines). The count stays trailing on the label's line so the pair reflows
+/// as one row; a long label wraps, the count keeps its width.
+struct CYTrailingCountStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+            configuration.label
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: CYSpacing.sm)
+            configuration.content
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

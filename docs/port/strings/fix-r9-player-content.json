@@ -657,7 +657,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确定"
+            "value": "恢复"
           }
         }
       }
@@ -667,7 +667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the original recipients are restored. Deliveries with an unknown result or pending history are not resent."
+            "value": "Only the original recipients are restored. Deliveries with an unknown result or pending history aren't resent."
           }
         },
         "zh-Hans": {

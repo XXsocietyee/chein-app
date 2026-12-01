@@ -38,7 +38,7 @@ class W204TicketWalletParity(unittest.TestCase):
             self.assertEqual(self.catalog[key], entry)
 
     def test_full_failure_title_and_empty_hint_do_not_claim_partial_empty(self):
-        self.assertIn('Text("ticketWallet.parity.error.title")', self.view)
+        self.assertIn('titleKey: "ticketWallet.parity.error.title"', self.view)
         empty = self.view.split('if snapshot.tickets.isEmpty {', 1)[1].split('ForEach(', 1)[0]
         # MP empty is「还没有票」with no sub line (PLY-21-11); a partial read still never claims the wallet is empty.
         self.assertIn('snapshot.partialFailure == nil ? "ticketWallet.empty" : "ticketWallet.partialEmpty"', empty)
@@ -67,7 +67,8 @@ class W204TicketWalletParity(unittest.TestCase):
     def test_ready_rows_still_open_detail_first(self):
         # Direct play would bypass the tested fresh-detail gate; parity records this gap.
         # Upcoming / refunding tickets are locked (MP wLocked) and do not open.
-        self.assertIn('if ticket.action == .detail && !ticket.isWalletLocked {\n                            NavigationLink {\n                                TicketWalletDetailView(', self.view)
+        # mp-mine r3: each ticket now sits in its own Section (pass card), so the pin ignores indentation.
+        self.assertRegex(self.view, r'if ticket\.action == \.detail && !ticket\.isWalletLocked \{\n\s+NavigationLink \{\n\s+TicketWalletDetailView\(')
         self.assertNotIn('ticketWalletPlayProvider', self.view)
 
     def test_list_request_sends_page_size_ten(self):

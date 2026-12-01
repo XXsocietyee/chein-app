@@ -14,7 +14,9 @@ class OfficialSourceChecks(unittest.TestCase):
     def test_only_seven_source_backed_read_routes(self):
         service = read("Core/OfficialEventService.swift")
         routes = set(re.findall(r'"(api/official/[^"\n]+)"', service))
-        expected = {"api/official/events", r"api/official/events/\(id)", "api/official/my-events", "api/official/v2/party-inbox", "api/official/can-publish", "api/official/my-published", r"api/official/broadcast/\(id)/stats"}
+        expected = {"api/official/events", r"api/official/events/\(id)", "api/official/my-events", "api/official/v2/party-inbox", "api/official/can-publish", "api/official/my-published", r"api/official/broadcast/\(id)/stats",
+                    # ROAM-r11-2 (D-73): MP subpackageRoam/components/cy/scene-roam-task-list/index.js:62-66.
+                    "api/official/active-for-roam"}
         self.assertEqual(routes, expected)
         self.assertEqual(re.findall(r'httpMethod\s*=\s*"([A-Z]+)"', service), ["GET", "GET"])
         self.assertNotIn("request.httpBody =", service)
@@ -39,8 +41,9 @@ class OfficialSourceChecks(unittest.TestCase):
         # Source pages/activity/list hides cy-search on tab 3 ("我的"); the hidden keyword
         # must not filter the private list, while the shared query keeps mine search for roam.
         browser = read("App/OfficialEventsBrowserView.swift")
-        self.assertIn('TextField("official.search", text: $keyword)', browser)
-        self.assertIn('if bucket.isSearchable {', browser)
+        # R10-PC-C-N10: system `.searchable`, applied only while the tab is searchable (MP pages/activity/list/index.wxml).
+        self.assertIn('.searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("official.search"))', browser)
+        self.assertIn('OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword)', browser)
         self.assertNotIn('if !privateList {', browser)
         self.assertIn('private var query: OfficialEventBrowseQuery { .sourceList(bucket: bucket, keyword: keyword) }', browser)
         self.assertIn('let visible = page.visible', browser)
@@ -90,7 +93,7 @@ class OfficialSourceChecks(unittest.TestCase):
         identifiers = {"official.published.loading", "official.published.empty", "official.published.empty.events",
                        "official.published.empty.broadcasts", "official.published.error", "official.published.unknown",
                        "official.organizer.empty", "official.organizer.unknown", "official.organizer.counts"}
-        ignored = identifiers | {"official.issue", "official.browser", "official.filter", "official.event.", "official.detail.content", "official.participationState", "official.mission.", "official.invite.", "official.inbox.content", "official.broadcast.", "official.published.content", "official.stats.content", "official.fixture.guest", "official.fixture.account", "official.bucket.", "official.organizer.content", "official.organizer.denied", "official.organizer.error", "official.organizer.loading", "official.organizer.formError", "official.organizer.recovery", "official.organizer.result", "official.organizer.header", "official.organizer.resume.reason", "official.detail.cta.roam"}
+        ignored = identifiers | {"official.issue", "official.browser", "official.filter", "official.event.", "official.detail.content", "official.participationState", "official.mission.", "official.invite.", "official.inbox.content", "official.broadcast.", "official.published.content", "official.stats.content", "official.fixture.guest", "official.fixture.account", "official.bucket.", "official.organizer.content", "official.organizer.denied", "official.organizer.signedOut", "official.organizer.signIn", "official.organizer.error", "official.organizer.loading", "official.organizer.formError", "official.organizer.recovery", "official.organizer.recovery.request", "official.organizer.recovery.copy", "official.organizer.recovery.acknowledge", "official.organizer.result", "official.organizer.header", "official.organizer.resume.reason", "official.detail.cta.roam"}
         literals = set()
         for directory in ["App", "Core"]:
             for path in (ROOT / directory).glob("Official*.swift"):
@@ -160,7 +163,7 @@ class OfficialSourceChecks(unittest.TestCase):
             self.assertNotIn(flag + "=true", model)
         service = read("Core/OfficialEventService.swift")
         routes = set(re.findall(r'"(api/official/[^"\n]+)"', service))
-        self.assertEqual(len(routes), 7)
+        self.assertEqual(len(routes), 8)  # ROAM-r11-2 adds api/official/active-for-roam (MP scene-roam-task-list/index.js:62-66)
         self.assertIn("#if DEBUG", read("Core/OfficialEventSyntheticFixtures.swift"))
         spec_path = "docs/release/ui-strings-pages-activity-list-index.json"
         spec = json.loads(read(spec_path))
@@ -177,13 +180,19 @@ class OfficialSourceChecks(unittest.TestCase):
             self.assertNotIn("https://", item["en"])
             self.assertNotIn("https://", item["zh-Hans"])
             entry = catalog[key]["localizations"]
-            self.assertEqual(entry["en"]["stringUnit"]["value"], item["en"])
+            # en-layout r3: English count strings carry plural variations; read the `other` form.
+            en_unit = entry["en"].get("stringUnit") or entry["en"]["variations"]["plural"]["other"]["stringUnit"]
+            self.assertEqual(en_unit["value"], item["en"])
             self.assertEqual(entry["zh-Hans"]["stringUnit"]["value"], item["zh-Hans"])
         self.assertEqual(len(keys), len(set(keys)))
         ids = [item["id"] for item in spec["accessibilityIdentifiers"]]
         browser = read("App/OfficialEventsBrowserView.swift")
         components = read("App/OfficialEventComponents.swift")
-        for identifier in ("official.search", "official.filter", "official.publishedLink", "official.inboxLink", "officialList.summary"):
+        # R10-PC-C-N10: official.search is now the system search bar (`.searchable`), which takes no identifier;
+        # the UI test finds it as `app.searchFields.firstMatch`.
+        self.assertIn("official.search", ids)
+        self.assertIn('prompt: Text("official.search")', browser)
+        for identifier in ("official.filter", "official.publishedLink", "official.inboxLink", "officialList.summary"):
             self.assertIn(identifier, ids)
             self.assertIn('accessibilityIdentifier("%s")' % identifier, browser)
         for identifier in ("official.issue", "official.signIn", "official.retry"):

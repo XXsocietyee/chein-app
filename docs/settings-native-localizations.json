@@ -71,17 +71,17 @@
   },
   {
     "key": "settingsNative.legal.user_agreement",
-    "en": "User service agreement",
+    "en": "Terms of Service",
     "zh-Hans": "用户服务协议"
   },
   {
     "key": "settingsNative.legal.privacy_policy",
-    "en": "Privacy policy",
+    "en": "Privacy Policy",
     "zh-Hans": "隐私政策"
   },
   {
     "key": "settingsNative.legal.cancellation_notice",
-    "en": "Account cancellation notice",
+    "en": "Account closure notice",
     "zh-Hans": "账号注销须知"
   },
   {
@@ -106,7 +106,7 @@
   },
   {
     "key": "settingsNative.legal.loadFailed",
-    "en": "This document could not be loaded",
+    "en": "This document couldn't be loaded",
     "zh-Hans": "文档读取失败"
   },
   {
@@ -171,7 +171,7 @@
   },
   {
     "key": "settingsNative.about.playerCodeHint",
-    "en": "Your 城瘾 identity code, used to show who you are at events. It's still being set up and will appear here automatically once it's ready.",
+    "en": "Your Chein ID code, used to show who you are at events. It's still being set up and will appear here automatically once it's ready.",
     "zh-Hans": "你的城瘾身份码，用来在活动现场亮明身份。这项功能还在开通中，开通后会自动出现在这里。"
   },
   {
@@ -221,12 +221,12 @@
   },
   {
     "key": "settingsNative.blocked.accountDeletion.title",
-    "en": "Account cancellation",
+    "en": "Close account",
     "zh-Hans": "账号注销"
   },
   {
     "key": "settingsNative.blocked.accountDeletion.message",
-    "en": "Account cancellation can't be requested in the app yet. Read the cancellation notice to see how it works.",
+    "en": "Account closure can't be requested in the app yet. Read the account closure notice to see how it works.",
     "zh-Hans": "暂不能在 App 内申请注销账号。可先阅读注销须知了解流程。"
   },
   {
@@ -236,7 +236,7 @@
   },
   {
     "key": "settingsNative.attribution.context",
-    "en": "Credits for artwork used in 城瘾.",
+    "en": "Credits for artwork used in Chein.",
     "zh-Hans": "城瘾所用素材的署名。"
   },
   {

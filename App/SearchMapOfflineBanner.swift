@@ -53,7 +53,7 @@ struct SearchMapOfflineBannerView: View {
                 Label {
                     Text(LocalizedStringKey(key)).font(.subheadline.weight(.semibold))
                 } icon: {
-                    Image(systemName: "wifi.slash").foregroundStyle(.orange)
+                    Image(systemName: "wifi.slash").foregroundStyle(CYColor.warningText)
                 }
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("searchMap.w208.offline.message")
@@ -64,7 +64,7 @@ struct SearchMapOfflineBannerView: View {
                 }
                 if stillOffline {
                     Text("searchMap.w208.offline.stillOffline").font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("searchMap.w208.offline.stillOffline")
                 }
                 Button("searchMap.w208.offline.retry", action: retry)
@@ -83,11 +83,11 @@ struct SearchMapOfflineBannerView: View {
         }
     }
 
-    /// No cached clock is unknown. A shown time stays the clock already on the bar.
+    /// No cached clock is unknown: VoiceOver reads no value (never the literal "em dash"). A shown time stays the clock on the bar.
     private var spokenCache: Text {
         if case .cached(let date) = state {
             return Text(date, format: .dateTime.hour().minute())
         }
-        return Text(verbatim: "—")
+        return Text(verbatim: "")
     }
 }

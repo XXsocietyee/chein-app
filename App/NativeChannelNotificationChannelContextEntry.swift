@@ -18,7 +18,7 @@ import SwiftUI
             if let captured, channels.contextIsCurrent(captured) {
                 Group {
                     if let model { NativeChannelNotificationConversationView(model: model, permission: permission) }
-                    else { ContentUnavailableView(c("entry.unavailable"), systemImage: "bell.slash") }
+                    else { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: c("entry.unavailable"))) }
                 }.toolbar {
                         if captured.ownerType == "CLUB", captured.serverPermissionNames.contains("VIEW_CHANNEL"),
                            captured.serverPermissionNames.contains("MANAGE_CHANNEL"), let makeSharedDefaultFlow {
@@ -30,8 +30,8 @@ import SwiftUI
                             }
                         }
                     }
-            } else if attempted { ContentUnavailableView(c("entry.unavailable"), systemImage: "bell.slash") }
-            else { ProgressView().accessibilityLabel(c("state.loading")) }
+            } else if attempted { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: c("entry.unavailable"))) }
+            else { CYSkeleton(variant: .row, labelText: Text(verbatim: c("state.loading"))) }
         }.nativeChannelScreen().task(id: channelID) {
             do {
                 let context = try await channels.currentChannelContext(channelID: channelID)

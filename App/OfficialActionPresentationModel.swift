@@ -10,6 +10,8 @@ import SwiftUI
     @Published private(set) var message: String?
     @Published private(set) var receipt: OfficialActionReceipt?
     @Published private(set) var rejectionReason: String?
+    /// Next round item 2: the server-confirmed result of the last confirm, for the sheet's result haptic.
+    @Published private(set) var outcome: OfficialActionSheetOutcome = .pending
     private var presentation: OfficialActionPresentation?
     private var visible = false
     private var active = false
@@ -71,7 +73,7 @@ import SwiftUI
     private func retire() {
         operation = nil; task?.cancel(); task = nil
         if let presentation { coordinator.cancelReview(presentation: presentation) }
-        busy = false; review = nil; receipt = nil; message = nil; rejectionReason = nil
+        busy = false; review = nil; receipt = nil; message = nil; rejectionReason = nil; outcome = .pending
     }
     private func isCurrent(_ id: UUID, _ lease: OfficialActionPresentation) -> Bool {
         visible && active && !ended && operation == id && !Task.isCancelled &&
@@ -83,7 +85,7 @@ import SwiftUI
     }
     private func prepare(_ lease: OfficialActionPresentation) {
         let id = UUID(); operation = id; busy = true
-        review = nil; receipt = nil; message = nil; rejectionReason = nil
+        review = nil; receipt = nil; message = nil; rejectionReason = nil; outcome = .pending
         task = Task { [weak self, coordinator, command] in
             defer { self?.finish(id) }
             guard self?.isCurrent(id, lease) == true else { return }
@@ -100,7 +102,7 @@ import SwiftUI
     func submit(_ review: OfficialActionReview) {
         guard canConfirm, self.review == review, let lease = presentation else { return }
         // Reserve synchronously, before Task scheduling, so duplicate taps cannot queue a write.
-        let id = UUID(); operation = id; busy = true; message = nil; rejectionReason = nil
+        let id = UUID(); operation = id; busy = true; message = nil; rejectionReason = nil; outcome = .pending
         task = Task { [weak self, coordinator] in
             defer { self?.finish(id) }
             guard self?.isCurrent(id, lease) == true else { return }
@@ -108,9 +110,10 @@ import SwiftUI
                 let result = try await coordinator.confirm(review, presentation: lease)
                 guard let self, self.isCurrent(id, lease) else { return }
                 self.receipt = result
+                self.outcome = OfficialActionSheetOutcome.of(result)
             } catch {
                 guard let self, self.isCurrent(id, lease) else { return }
-                if case let OfficialActionFailure.rejected(_, reason) = error { self.rejectionReason = reason }
+                if case let OfficialActionFailure.rejected(_, reason) = error { self.rejectionReason = reason; self.outcome = .refused }
                 self.message = self.issue(error); self.review = nil
             }
         }
@@ -126,4 +129,26 @@ import SwiftUI
         default: return coordinator.state == .unknown ? "officialAction.unknown" : "officialAction.rejected"
         }
     }
+}
+
+/// Server-confirmed outcome of one official action confirm. An unknown result stays `.pending` (silent),
+/// like the coop sends: only an applied or refused write is felt.
+enum OfficialActionSheetOutcome: Equatable {
+    case pending, applied, refused
+    static func of(_ receipt: OfficialActionReceipt) -> OfficialActionSheetOutcome {
+        if case .arrival(let accepted, _, _) = receipt, !accepted { return .refused }
+        return .applied
+    }
+}
+
+/// `.success` when the server applies the action, `.warning` when it refuses it (typed static conditions, untyped-haptic gate).
+struct OfficialActionSheetHaptics: ViewModifier {
+    let outcome: OfficialActionSheetOutcome
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: outcome, where: Self.applied)
+            .cyHaptic(.warning, trigger: outcome, where: Self.refused)
+    }
+    private static func applied(_ old: OfficialActionSheetOutcome, _ new: OfficialActionSheetOutcome) -> Bool { old != new && new == .applied }
+    private static func refused(_ old: OfficialActionSheetOutcome, _ new: OfficialActionSheetOutcome) -> Bool { old != new && new == .refused }
 }

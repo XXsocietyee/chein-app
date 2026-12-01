@@ -260,7 +260,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Comments failed to load"
+          "value": "Couldn't load comments"
         }
       },
       "zh-Hans": {
@@ -294,7 +294,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "More comments failed to load"
+          "value": "Couldn't load more comments"
         }
       },
       "zh-Hans": {
@@ -413,7 +413,29 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "%lld joined, %lld seats open"
+          "value": "%1$lld joined, %#@seat@ open"
+        },
+        "substitutions": {
+          "seat": {
+            "argNum": 2,
+            "formatSpecifier": "lld",
+            "variations": {
+              "plural": {
+                "one": {
+                  "stringUnit": {
+                    "state": "translated",
+                    "value": "%arg seat"
+                  }
+                },
+                "other": {
+                  "stringUnit": {
+                    "state": "translated",
+                    "value": "%arg seats"
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "zh-Hans": {
@@ -600,7 +622,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Chengyin player"
+          "value": "Chein player"
         }
       },
       "zh-Hans": {

@@ -6,6 +6,7 @@ import SwiftUI
 // MARK: - JSETTLE-r7-1: 完局优惠卡
 
 public struct JourneyFinishOfferCardView: View {
+    @Environment(\.locale) private var locale
     public let offer: JourneyFinishOffer
     public let purchaseGated: Bool
     public var onAppearTrack: () -> Void = {}
@@ -42,7 +43,7 @@ public struct JourneyFinishOfferCardView: View {
                     }
                 }
                 Spacer()
-                Text(offer.priceText)
+                Text(verbatim: LocaleDisplay.yuanAmounts(in: offer.priceText, locale: locale))
                     .cyText(.sectionTitle, monospacedDigit: true)
                     .foregroundStyle(CYColor.brand)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
@@ -57,7 +58,7 @@ public struct JourneyFinishOfferCardView: View {
         .buttonStyle(.plain)
         // MP aria-label="{{offer.name}} {{offer.price}}".
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: offer.name + " " + offer.priceText))
+        .accessibilityLabel(Text(verbatim: offer.name + " " + LocaleDisplay.yuanAmounts(in: offer.priceText, locale: locale)))
         .accessibilityAddTraits(.isButton)
         .onAppear(perform: onAppearTrack)
     }
@@ -89,6 +90,7 @@ public struct RoamCityStripTabView: View {
                 Image(systemName: "chevron.right")
                     .cyText(.meta)
                     .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityHidden(true)
             }
             .padding(CYSpacing.md)
             .background(CYColor.bgSurface)
@@ -106,10 +108,13 @@ public struct ObjectCardPileAndGridView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isGathered = false
     @State private var dragOffsets: [String: CGSize] = [:]
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: typeSize.isAccessibilitySize ? 2 : 3)
+    }
 
     public init(items: [ObjectCardPileItem], onSelectItem: @escaping (ObjectCardPileItem) -> Void = { _ in }) {
         self.items = items
@@ -118,7 +123,7 @@ public struct ObjectCardPileAndGridView: View {
 
     public var body: some View {
         let latest = Array(items.prefix(40))
-        if reduceMotion || voiceOverEnabled {
+        if reduceMotion || voiceOverEnabled || typeSize.isAccessibilitySize {
             gridLayout(latest)
         } else {
             pileLayout(latest)
@@ -192,7 +197,7 @@ public struct ObjectCardPileAndGridView: View {
                 Text(item.title)
                     .cyText(.meta)
                     .foregroundStyle(CYColor.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             }
             .padding(CYSpacing.xs)
             .background(CYColor.bgSurface)

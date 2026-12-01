@@ -80,25 +80,25 @@ struct MerchantCorrectionSheet: View {
                 ) {
                     switch stage {
                     case .loading:
-                        VStack(spacing: CYSpacing.md) {
-                            ProgressView()
+                        ProgressView {
                             Text(verbatim: PlayerCapabilityCopy.text("正在读取纠错类型", "Loading issue types", locale))
-                                .cyText(.meta)
-                                .foregroundStyle(CYColor.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, CYSpacing.lg)
                     case .loadFailed:
-                        VStack(spacing: CYSpacing.md) {
-                            CYEmptyState(
-                                systemImage: "exclamationmark.triangle",
-                                LocalizedStringKey(message.isEmpty ? PlayerCapabilityCopy.text("暂时无法纠错", "Unable to correct info right now", locale) : message),
-                                kind: .failure
-                            )
-                            HStack(spacing: CYSpacing.sm) {
-                                CYPillButton(verbatim: PlayerCapabilityCopy.text("取消", "Cancel", locale), style: .secondary) { dismiss() }
-                                CYPillButton(verbatim: PlayerCapabilityCopy.text("重试", "Retry", locale), style: .primary) { Task { await load() } }
-                            }
+                        // MP merchant-correction-sheet loadfail: title 暂时无法纠错, why = failText, 重试 primary + 取消 secondary.
+                        ContentUnavailableView {
+                            Label(PlayerCapabilityCopy.text("暂时无法纠错", "Unable to correct info right now", locale), systemImage: "exclamationmark.triangle")
+                        } description: {
+                            if !message.isEmpty { Text(verbatim: message) }
+                        } actions: {
+                            Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("merchant.correction.retry")
+                            Button(PlayerCapabilityCopy.text("取消", "Cancel", locale)) { dismiss() }
+                                .buttonStyle(.bordered)
+                                .controlSize(.large)
                         }
                     case .done:
                         VStack(spacing: CYSpacing.md) {
@@ -144,7 +144,7 @@ struct MerchantCorrectionSheet: View {
                                     )
                                     .lineLimit(3...6)
                                     .textFieldStyle(.roundedBorder)
-                                    Text(verbatim: "\(text.trimmingCharacters(in: .whitespacesAndNewlines).count)/\(CommunityTrustPlayerService.descriptionMax)")
+                                    Text(verbatim: "\(text.trimmingCharacters(in: .whitespacesAndNewlines).count)/\(CommunityTrustPlayerService.descriptionMax)").accessibilityLabel(Text("a11y.value.characters \(Int(text.trimmingCharacters(in: .whitespacesAndNewlines).count)) \(Int(CommunityTrustPlayerService.descriptionMax))"))
                                         .cyText(.meta)
                                         .foregroundStyle(CYColor.textSecondary)
                                 }
@@ -186,13 +186,13 @@ struct MerchantCorrectionSheet: View {
 
     private func load() async {
         stage = .loading
-        guard merchantID > 0 else { message = "商家信息不完整，暂时无法纠错"; stage = .loadFailed; return }
+        guard merchantID > 0 else { message = PlayerCapabilityCopy.text("商家信息不完整，暂时无法纠错", "This shop's details are incomplete, so you can't suggest a fix right now", locale); stage = .loadFailed; return }
         do {
             issues = try await service.contributionIssueTypes()
             stage = issues.isEmpty ? .loadFailed : .pickType
-            if issues.isEmpty { message = "暂时无法纠错" }
+            if issues.isEmpty { message = PlayerCapabilityCopy.text("暂时无法纠错", "You can't suggest a fix right now", locale) }
         }
-        catch { message = "纠错类型没有读取成功，请稍后再试"; stage = .loadFailed }
+        catch { message = PlayerCapabilityCopy.text("纠错类型没有读取成功，请稍后再试", "Couldn't load the fix types. Try again later.", locale); stage = .loadFailed }
     }
 
     private func submit() async {
@@ -203,9 +203,9 @@ struct MerchantCorrectionSheet: View {
             let receipt = try await service.submitContribution(merchantID: merchantID, issueType: issue, description: text, idempotencyKey: key)
             key = ""; message = receipt.text; stage = .done
         } catch PlayerCapabilityFailure.outcomeUnknown {
-            message = "网络异常，结果未确认；再次提交会沿用同一编号"; stage = .unknown
+            message = PlayerCapabilityCopy.text("网络异常，结果未确认；再次提交会沿用同一编号", "Network problem: we don't know if it went through. Sending again reuses the same request, so it won't be sent twice.", locale); stage = .unknown
         } catch {
-            key = ""; message = PlayerCapabilityCopy.failure(error, fallback: "纠错没有提交成功，请稍后再试"); stage = .failed
+            key = ""; message = PlayerCapabilityCopy.failure(error, fallback: PlayerCapabilityCopy.text("纠错没有提交成功，请稍后再试", "Your fix wasn't sent. Try again later.", locale)); stage = .failed
         }
     }
 }
@@ -233,33 +233,62 @@ struct MerchantSafetyRatingSheet: View {
 
     var body: some View {
         NavigationStack {
+            // mp-journey r3 (MP `pages/play/merchant/components/safety-rating-sheet`): intro 评价仅平台可见 first,
+            // 正在读取评价选项… / 评价选项没有加载 + 重试, levels, 说说原因 with its hint and count, 评价没有提交成功,
+            // then the 评价已提交 result with 知道了.
             Form {
                 if let receipt {
-                    Label { Text(verbatim: receipt.isEmpty ? "评价已提交" : receipt) } icon: { Image(systemName: "checkmark.circle") }
-                        .accessibilityIdentifier("merchant.safety.receipt")
-                } else if loading {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else if levels.isEmpty {
-                    Text(verbatim: error.isEmpty ? "评价选项暂时不可用" : error).foregroundStyle(CYColor.textSecondary)
-                    Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
-                } else {
-                    Section(PlayerCapabilityCopy.text("到访安全感受", "How safe did it feel", locale)) {
-                        Picker(PlayerCapabilityCopy.text("感受", "Feeling", locale), selection: Binding(
-                            get: { level }, set: { key = ""; level = $0 })) {
-                            ForEach(levels, id: \.key) { item in Text(verbatim: item.label).tag(item.key) }
-                        }
-                        .pickerStyle(.segmented)
-                        TextField(PlayerCapabilityCopy.text("说说原因", "Why", locale),
-                                  text: Binding(get: { reason }, set: { key = ""; reason = $0 }), axis: .vertical)
-                            .lineLimit(3...6)
+                    Section {
+                        Label { Text(verbatim: PlayerCapabilityCopy.text("评价已提交", "Rating sent", locale)) } icon: { Image(systemName: "checkmark.circle") }
+                            .accessibilityIdentifier("merchant.safety.receipt")
+                        if !receipt.isEmpty { Text(verbatim: receipt).foregroundStyle(CYColor.textSecondary) }
+                        Button(PlayerCapabilityCopy.text("知道了", "Got it", locale)) { dismiss() }
+                            .accessibilityIdentifier("merchant.safety.done")
                     }
-                    if !error.isEmpty { Text(verbatim: error).foregroundStyle(CYColor.dangerText) }
-                    Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
-                        .disabled(!canSubmit)
-                        .accessibilityIdentifier("merchant.safety.submit")
+                } else {
+                    Section {
+                        if loading {
+                            ProgressView { Text(verbatim: PlayerCapabilityCopy.text("正在读取评价选项…", "Loading rating options…", locale)) }
+                                .frame(maxWidth: .infinity)
+                        } else if levels.isEmpty {
+                            Text(verbatim: PlayerCapabilityCopy.text("评价选项没有加载", "Rating options didn't load", locale))
+                            if !error.isEmpty { Text(verbatim: error).foregroundStyle(CYColor.textSecondary) }
+                            Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
+                        } else {
+                            Picker(PlayerCapabilityCopy.text("感受", "Feeling", locale), selection: Binding(
+                                get: { level }, set: { key = ""; level = $0 })) {
+                                ForEach(levels, id: \.key) { item in Text(verbatim: item.label).tag(item.key) }
+                            }
+                            .cyAdaptiveSegmented()
+                            TextField(PlayerCapabilityCopy.text("说说原因", "Why", locale),
+                                      text: Binding(get: { reason }, set: { key = ""; reason = String($0.prefix(1000)) }),
+                                      prompt: Text(verbatim: PlayerCapabilityCopy.text("例如：照明、店员引导、周边环境", "For example: lighting, staff help, the street around it", locale)),
+                                      axis: .vertical)
+                                .lineLimit(3...6)
+                                .accessibilityLabel(Text(verbatim: PlayerCapabilityCopy.text("说说原因", "Why", locale)))
+                            Text(verbatim: "\(reason.count)/1000")
+                                .font(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    } header: {
+                        Text(verbatim: PlayerCapabilityCopy.text("评价仅平台可见", "Only the platform sees your rating", locale)).textCase(nil)
+                    }
+                    if !levels.isEmpty {
+                        if !error.isEmpty {
+                            Section {
+                                Text(verbatim: PlayerCapabilityCopy.text("评价没有提交成功", "Your rating wasn't sent", locale)).foregroundStyle(CYColor.dangerText)
+                                Text(verbatim: error).foregroundStyle(CYColor.textSecondary)
+                            }
+                        }
+                        Section {
+                            Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
+                                .disabled(!canSubmit)
+                                .accessibilityIdentifier("merchant.safety.submit")
+                        }
+                    }
                 }
             }
-            .navigationTitle(PlayerCapabilityCopy.text("安全感受评价", "Safety rating", locale))
+            .navigationTitle(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -274,19 +303,19 @@ struct MerchantSafetyRatingSheet: View {
     private func load() async {
         loading = true; error = ""
         do { levels = try await CommunityTrustPlayerService(client: client).safetyLevels() }
-        catch { self.error = PlayerCapabilityCopy.failure(error, fallback: "网络异常，评价选项没有加载") }
+        catch { self.error = PlayerCapabilityCopy.failure(error, fallback: PlayerCapabilityCopy.text("网络异常，评价选项没有加载", "Network problem: rating options didn't load", locale)) }
         loading = false
     }
 
     private func submit() async {
-        guard canSubmit, merchantID > 0 else { error = "没有找到这家商家"; return }
+        guard canSubmit, merchantID > 0 else { error = PlayerCapabilityCopy.text("没有找到这家商家", "We couldn't find this shop", locale); return }
         submitting = true; error = ""
         if key.isEmpty { key = CommunityTrustPlayerService.safetyKey(merchantID: merchantID) }
         do {
             receipt = try await CommunityTrustPlayerService(client: client)
                 .submitSafetyRating(merchantID: merchantID, level: level, reason: reason, idempotencyKey: key)
         } catch {
-            self.error = PlayerCapabilityCopy.failure(error, fallback: "评价没有提交成功，请稍后重试")
+            self.error = PlayerCapabilityCopy.failure(error, fallback: PlayerCapabilityCopy.text("评价没有提交成功，请稍后重试", "Your rating wasn't sent. Try again later.", locale))
         }
         submitting = false
     }
@@ -431,6 +460,9 @@ struct SquareMineListView: View {
     let list: SquareMineList
     let service: SquareService
     let token: String
+    /// When supplied, a row opens the v1 post detail (MP mylike/member tap → square detail).
+    var detailReader: (any SquareReading)? = nil
+    var detailActions: SocialActionCoordinator? = nil
     @Environment(\.locale) private var locale
     @State private var items: [SquarePost] = []
     @State private var cursor: SquareCursor?
@@ -441,14 +473,28 @@ struct SquareMineListView: View {
     var body: some View {
         List {
             ForEach(items) { post in
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: String((post.contents ?? "").prefix(140)))
-                        .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+                if let detailReader {
+                    NavigationLink {
+                        SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
+                    } label: { row(post) }
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
+                } else {
+                    row(post).accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
                 }
-                .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
+            }
+            if loading && items.isEmpty && !failed {
+                // k60-states #175 (P42): first load is the list's own row skeleton, not a blank list.
+                CYSkeleton(variant: .row, label: "square.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).loading")
             }
             if hasMore { Button(PlayerCapabilityCopy.text("加载更多", "Load more", locale)) { Task { await load(reset: false) } }.disabled(loading) }
-            if failed { Text(verbatim: PlayerCapabilityCopy.text("加载失败，请重试", "Couldn't load", locale)).foregroundStyle(CYColor.textSecondary) }
+            if failed {
+                CYInlineError(text: Text(verbatim: PlayerCapabilityCopy.text("加载失败，请重试", "Couldn't load", locale)),
+                              retryTitle: "square.retry",
+                              retryIdentifier: "square.mine.\(list.rawValue).retry") { Task { await load(reset: items.isEmpty) } }
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).failed")
+            }
             if !loading && !failed && items.isEmpty {
                 Text(verbatim: list == .posts ? PlayerCapabilityCopy.text("还没有发过帖文", "No posts yet", locale)
                                               : PlayerCapabilityCopy.text("还没有收藏", "No bookmarks yet", locale))
@@ -460,6 +506,13 @@ struct SquareMineListView: View {
         .refreshable { await load(reset: true) }
         .task { await load(reset: true) }
         .cyDomainScreen(.player)
+    }
+
+    private func row(_ post: SquarePost) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: String((post.contents ?? "").prefix(140)))
+                .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+        }
     }
 
     private func load(reset: Bool) async {

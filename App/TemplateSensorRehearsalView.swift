@@ -80,8 +80,11 @@ import Combine
                     .id(controller.formID)
                 Section {
                     sensorText("feedback." + state.feedback.rawValue).accessibilityIdentifier("templateSensor.feedback")
-                    ProgressView(value: state.heldSeconds, total: state.duration)
-                    LabeledContent { Text(verbatim: String(format: "%.1f / %.1f", state.heldSeconds, state.duration)) }
+                    ProgressView(value: state.heldSeconds, total: state.duration).accessibilityHidden(true)
+                    LabeledContent {
+                        Text(verbatim: String(format: "%.1f / %.1f", state.heldSeconds, state.duration))
+                            .accessibilityLabel(Text("a11y.value.ofTotalText \(String(format: "%.1f", state.heldSeconds)) \(String(format: "%.1f", state.duration))"))
+                    }
                         label: { sensorText("held") }
                     Button(action: controller.resetAction()) { sensorText("retry") }
                         .accessibilityIdentifier("templateSensor.retry")
@@ -115,9 +118,11 @@ import Combine
                     label: { sensorText("target") }
                 LabeledContent { Text(verbatim: "\(Int(bearing))°") } label: { sensorText("bearing") }
                 Slider(value: $bearing, in: 0...359, step: 1) { sensorText("bearing") }
+                    .accessibilityValue(Text(verbatim: Measurement(value: bearing.rounded(), unit: UnitAngle.degrees).formatted(.measurement(width: .wide))))
                     .accessibilityIdentifier("templateSensor.bearing")
                 LabeledContent { Text(verbatim: "\(Int(accuracy))°") } label: { sensorText("accuracy") }
                 Slider(value: $accuracy, in: 0...180, step: 1) { sensorText("accuracy") }
+                    .accessibilityValue(Text(verbatim: Measurement(value: accuracy.rounded(), unit: UnitAngle.degrees).formatted(.measurement(width: .wide))))
                     .accessibilityIdentifier("templateSensor.accuracy")
             } else {
                 sensorText("baseline").font(.subheadline).foregroundStyle(.secondary)
@@ -125,6 +130,7 @@ import Combine
                     label: { sensorText("threshold") }
                 LabeledContent { Text(verbatim: String(format: "%.2f", peak)) } label: { sensorText("peak") }
                 Slider(value: $peak, in: 0...1, step: 0.01) { sensorText("peak") }
+                    .accessibilityValue(Text(verbatim: String(format: "%.2f", peak)))
                     .accessibilityIdentifier("templateSensor.peak")
             }
             Button { advance(bearing, accuracy, peak) } label: { sensorText("advance") }

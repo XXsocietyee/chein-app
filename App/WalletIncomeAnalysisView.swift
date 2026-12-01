@@ -32,18 +32,30 @@ import Accessibility
             }
             else if model.loading {
                 Section {
-                    ProgressView { text("loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                        .listRowBackground(Color.clear)
                 }.accessibilityIdentifier("wallet.analysis.loading")
             }
             else if model.unavailable { text("unavailable") }
             else if model.failed {
-                Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
-                    .font(.headline).fixedSize(horizontal: false, vertical: true)
-                Button { Task { await load() } } label: { text("retry") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                // ds-consistency r3 run 68: the page-level failure is the page state look (run 63), not a headline row.
+                ContentUnavailableView {
+                    Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle") }
+                } actions: { CYStateActions {
+                    Button { Task { await load() } } label: { text("retry") }
+                        .buttonStyle(.borderedProminent)
+                } }
+                .listRowBackground(Color.clear)
             } else if let slice = model.displayedResult(for: reader) {
                 content(slice)
-            } else { ProgressView().frame(maxWidth: .infinity) }
+            } else {
+                // mp-mine r3 (P42): the frame before the first read starts is the same skeleton as the read itself,
+                // so the page never swaps a spinner for a skeleton.
+                Section {
+                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                        .listRowBackground(Color.clear)
+                }.accessibilityIdentifier("wallet.analysis.loading")
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("wallet.analysis.title", tableName: "WalletIncomeAnalysis"))
@@ -62,6 +74,14 @@ import Accessibility
         .accessibilityIdentifier("wallet.analysis")
         .cyDomainScreen(.player)
     }
+    /// `yyyy-MM` → the locale's short month (zh 「11月」, en 「Nov」), as the MP month label.
+    private func monthLabel(_ id: String) -> String {
+        let parts = id.split(separator: "-")
+        guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]) else { return id }
+        var components = DateComponents(); components.year = year; components.month = month; components.day = 15
+        guard let date = Calendar(identifier: .gregorian).date(from: components) else { return id }
+        return date.formatted(Date.FormatStyle(locale: locale).month(.abbreviated))
+    }
     @ViewBuilder private func content(_ slice: WalletIncomeAnalysisSlice) -> some View {
         let currencies = WalletIncomeAnalysisPresentation.currencies(slice.rows)
         let currency = selectedCurrency.flatMap { currencies.contains($0) ? $0 : nil } ?? currencies.first
@@ -69,15 +89,17 @@ import Accessibility
         Section {
             // Mini-program `an-seg` 收入 / 提现 first; read-mechanics notes are not user copy.
             if slice.isPartial {
-                Label { readText("partial") } icon: { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
-                Button { Task { await load() } } label: { text("retry") }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("wallet.analysis.partial.retry")
+                CYSectionFailure {
+                    readText("partial")
+                } actions: {
+                    Button { Task { await load() } } label: { text("retry") }
+                        .accessibilityIdentifier("wallet.analysis.partial.retry")
+                }
             } else if slice.stop == .budget {
                 readText("budget").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if dynamicTypeSize.isAccessibilitySize { modePicker.pickerStyle(.menu) }
-            else { modePicker.pickerStyle(.segmented) }
+            else { modePicker.cyAdaptiveSegmented() }
             if currencies.count > 1 {
                 Picker(selection: Binding(get: { currency ?? "" }, set: { selectedCurrency = $0 })) {
                     ForEach(currencies, id: \.self) { Text(verbatim: $0).tag($0) }
@@ -104,15 +126,20 @@ import Accessibility
             Section {
                 if let current = summary.months.last {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: current.id).font(.footnote).foregroundStyle(.secondary)
+                        // MP an-card__k: 「{月}收入」 / 「{月}提现」 (was the raw yyyy-MM id).
+                        Group {
+                            if mode == .income { Text("mp.analysis.monthIncome \(monthLabel(current.id))") }
+                            else { Text("mp.analysis.monthWithdraw \(monthLabel(current.id))") }
+                        }
+                        .font(.footnote).foregroundStyle(.secondary)
                         if summary.unknownCount > 0, current.count == 0 {
                             monthAmount(current, summary: summary, currency: currency)
-                                .font(.largeTitle.bold()).monospacedDigit()
+                                .cyText(.dataXL)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
                             // Headline amount rolls when the month figure changes (reload, currency switch).
                             Text(verbatim: WalletIncomeAnalysisPresentation.text(current.amount, currency: currency, locale: locale))
-                                .font(.largeTitle.bold()).monospacedDigit().contentTransition(.numericText())
+                                .cyText(.dataXL).contentTransition(.numericText())
                         }
                         if summary.unknownCount > 0 { text("knownSubtotal").font(.footnote).foregroundStyle(.secondary) }
                     }
@@ -163,7 +190,7 @@ import Accessibility
         Chart(summary.months) { month in
             BarMark(x: .value(month.id, month.id),
                     y: .value(month.id, (summary.unknownCount == 0 || month.count > 0) ? summary.fraction(month.amount) : 0))
-                .foregroundStyle(month.id == summary.months.last?.id ? Color.accentColor : Color.secondary.opacity(0.4))
+                .foregroundStyle(month.id == summary.months.last?.id ? CYColor.brand : Color.secondary.opacity(0.4))
         }
         .chartYAxis(.hidden)
         .chartXAxis {

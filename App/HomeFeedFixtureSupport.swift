@@ -12,25 +12,32 @@ import SwiftUI
     /// Design fixture only: three synthetic banners without a cover (the pager shows the MP default cover).
     func banners() async throws -> [DiscoveryBanner] {
         guard showsBanners else { return [] }
-        let titles = ["Night market after rain", "Old Town: ten hidden spots", "Riverside lantern walk"]
+        let titles = HomeFixtureLanguage.zh ? ["雨后夜市", "老城：十个隐藏角落", "滨江灯笼漫步"]
+            : ["Night market after rain", "Old Town: ten hidden spots", "Riverside lantern walk"]
         return try (1...3).map { index in
             let json = "{\"id\":\(index),\"picUrl\":null,\"linkType\":0,\"dataId\":null,\"contents\":\"\(titles[index - 1])\"}"
             return try JSONDecoder().decode(DiscoveryBanner.self, from: Data(json.utf8))
         }
     }
     func categories() async throws -> [DiscoveryCategory] {
-        try JSONDecoder().decode([DiscoveryCategory].self, from: Data(#"[{"id":2,"categoryName":"Sample category"}]"#.utf8))
+        if scenario == "offline" { throw URLError(.notConnectedToInternet) }
+        return try JSONDecoder().decode([DiscoveryCategory].self, from: Data("[{\"id\":2,\"categoryName\":\"\(HomeFixtureLanguage.zh ? "示例分类" : "Sample category")\"}]".utf8))
     }
     func section(_ section: HomeFeedSection) async throws -> [HomeFeedItem] {
         if scenario == "empty" { return [] }
-        return try section == .recommended ? [HomeFeedSyntheticFixtures.topic()] : [HomeFeedSyntheticFixtures.activity()]
+        if scenario == "offline" { throw URLError(.notConnectedToInternet) }
+        // mp-home r3 (all states): MP index.wxml:92 cy-error 编辑精选加载失败 + 重试 while the other rails load.
+        if scenario == "sectionFailed", section == .recommended { throw APIError.httpStatus(503) }
+        return try section == .recommended ? [HomeFixtureLanguage.topic()] : [HomeFixtureLanguage.activity()]
     }
     func page(query: HomeFeedQuery, number: Int) async throws -> HomeFeedPage {
+        if scenario == "offline" { throw URLError(.notConnectedToInternet) }
         if scenario == "retry", !failedOnce { failedOnce = true; throw APIError.httpStatus(503) }
+        if scenario == "offline" { throw URLError(.notConnectedToInternet) }
         if scenario == "empty" || number > 1 || (!query.keyword.isEmpty && !"sample".contains(query.keyword.lowercased())) {
             return HomeFeedPage(items: [], number: number, size: query.pageSize)
         }
-        let item = try query.kind == .topics ? HomeFeedSyntheticFixtures.topic() : HomeFeedSyntheticFixtures.activity()
+        let item = try query.kind == .topics ? HomeFixtureLanguage.topic() : HomeFixtureLanguage.activity()
         // Full raw page of duplicate IDs verifies dedup does not disable next-page probing.
         return HomeFeedPage(items: Array(repeating: item, count: query.pageSize), number: number, size: query.pageSize)
     }
@@ -46,30 +53,27 @@ import SwiftUI
     private let hero: Bool
     /// `d2-home` only: the continuity lab (zoom into a real activity detail). The module fixture `home-feed` keeps its plain text destinations.
     private let continuity: Bool
-    /// `--design-today ticket|club|activity` seeds the Today card (`activity`: a club event that opens the activity detail); anything else shows the start-a-roam prompt.
-    private let todayState: String?
     /// Design fixture override. Nil keeps the UI-test argument.
     private let unavailableKey: String?
     init(forceHero: Bool = false, scenario: String? = nil, unavailableMessageKey: String? = nil) {
-        let todayIndex = ProcessInfo.processInfo.arguments.firstIndex(of: "--design-today")
-        todayState = todayIndex.flatMap { ProcessInfo.processInfo.arguments.indices.contains($0 + 1) ? ProcessInfo.processInfo.arguments[$0 + 1] : nil }
         continuity = forceHero
         hero = forceHero || ProcessInfo.processInfo.arguments.contains("--design-hero")
         unavailableKey = unavailableMessageKey
         let args = ProcessInfo.processInfo.arguments
         let index = args.firstIndex(of: "--uitesting-home-feed-scenario")
         let chosen = scenario ?? (index.flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? "content")
-        _reader = State(initialValue: HomeFeedFixtureReader(scenario: chosen, showsBanners: forceHero && unavailableMessageKey == nil))
+        _reader = State(initialValue: HomeFeedFixtureReader(scenario: chosen))
     }
     var body: some View {
         NavigationStack(path: $path) {
             HomeFeedView(reader: reader, unavailableMessageKey: unavailableKey, viewerNickname: hero ? "Mia" : nil,
-                         selectedCity: hero ? "Shanghai" : nil,
+                         selectedCity: hero ? "上海" : nil,
                          showsHeroBanners: hero,
-                         continuationCards: hero ? [.init(id: "fx-continue", kind: .continueExploration, destination: .topic(7), title: "Old Town: ten hidden spots", subtitle: "Stop 4 of 10 · 18 min in")] : [],
+                         // mp-home r3: exactly the MP 首页 content — no continuation, Today or `/banner` seeding.
+                         continuationCards: [],
                          onActionBanner: hero ? { _ in } : nil,
-                         todayTicket: todayState == "ticket" ? HomeTodayFixtures.ticket : nil,
-                         todayClubEvent: todayState == "club" ? HomeTodayFixtures.clubEvent : (todayState == "activity" ? HomeTodayFixtures.activityEvent : nil),
+                         todayTicket: nil,
+                         todayClubEvent: nil,
                          onOpenTodayTicket: {}, onOpenTodayClubEvent: {}, onStartRoam: {},
                          onOpenUnifiedSearch: hero ? { _ in } : nil) { path.append($0) }
                 .modifier(HomeFeedFixtureHero(namespace: heroNamespace, enabled: continuity))
@@ -99,13 +103,52 @@ private struct HomeFeedFixtureHero: ViewModifier {
     }
 }
 
+/// mp-home r3 (19:50 sweep): 首页 fixture data follows the UI language (zh-Hans gets Chinese names).
+enum HomeFixtureLanguage {
+    static var zh: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") == true }
+    /// mp-home r3 (23:07 sweep): `--design-fixture` shots show real names, not 示例… / Sample… placeholders;
+    /// UI-test runs keep the synthetic values.
+    static var isDesignFixture: Bool { ProcessInfo.processInfo.arguments.contains("--design-fixture") }
+    static func topic() throws -> HomeFeedItem {
+        let names: (String, String)
+        if zh {
+            names = isDesignFixture ? ("老城灯笼夜行", "老城") : ("示例街区路线", "示例街区")
+        } else {
+            guard isDesignFixture else { return try HomeFeedSyntheticFixtures.topic() }
+            names = ("Old Town Lantern Walk", "Old Town")
+        }
+        let json = HomeFeedSyntheticFixtures.topicJSON
+            .replacingOccurrences(of: "Sample neighborhood route", with: names.0)
+            .replacingOccurrences(of: "Sample district", with: names.1)
+        return .topic(try JSONDecoder().decode(TopicSummary.self, from: Data(json.utf8)))
+    }
+    static func activity() throws -> HomeFeedItem {
+        let names: (String, String)
+        if zh {
+            names = isDesignFixture ? ("滨江灯笼漫步", "西岸码头") : ("示例滨江漫步", "示例集合点")
+        } else {
+            guard isDesignFixture else { return try HomeFeedSyntheticFixtures.activity() }
+            names = ("Riverside Lantern Walk", "West Bund Pier")
+        }
+        let json = HomeFeedSyntheticFixtures.activityJSON
+            .replacingOccurrences(of: "Sample riverside walk", with: names.0)
+            .replacingOccurrences(of: "Sample meeting point", with: names.1)
+        return .activity(try JSONDecoder().decode(ActivitySummary.self, from: Data(json.utf8)))
+    }
+}
+
 /// Design fixtures for the three Today states (and an unknown-time ticket that must fall back to roam).
 enum HomeTodayFixtures {
     static var now: Date { Date() }
-    static var ticket: HomeTodayCandidate { HomeTodayCandidate(id: "fx-ticket", title: "Riverside lantern walk", start: now.addingTimeInterval(5 * 3600), place: "West Bund", imageURL: nil) }
-    static var clubEvent: HomeTodayCandidate { HomeTodayCandidate(id: "fx-club", title: "Old Town photo walk", start: now.addingTimeInterval(0), place: "Old Town", imageURL: nil) }
-    /// A club event that is a real activity (id 7 matches the synthetic feed activity): the Today card zooms into its detail.
-    static var activityEvent: HomeTodayCandidate { HomeTodayCandidate(id: "fx-club", title: "Sample riverside walk", start: now.addingTimeInterval(0), place: "Sample meeting point", imageURL: nil, activityID: 7) }
+    static var ticket: HomeTodayCandidate {
+        HomeTodayCandidate(id: "fx-ticket", title: HomeFixtureLanguage.zh ? "滨江灯笼漫步" : "Riverside lantern walk", start: now.addingTimeInterval(5 * 3600),
+                           place: HomeFixtureLanguage.zh ? "西岸" : "West Bund", imageURL: nil)
+    }
+    static var clubEvent: HomeTodayCandidate {
+        HomeTodayCandidate(id: "fx-club", title: HomeFixtureLanguage.zh ? "老城摄影漫步" : "Old Town photo walk", start: now.addingTimeInterval(0),
+                           place: HomeFixtureLanguage.zh ? "老城" : "Old Town", imageURL: nil,
+                           meetingPoint: HomeTodayMeetingPoint(latitude: 31.2272, longitude: 121.4920))
+    }
     static var unknownTime: HomeTodayCandidate { HomeTodayCandidate(id: "fx-unknown", title: "Mystery ticket", start: nil, place: nil, imageURL: nil) }
 }
 

@@ -12,9 +12,20 @@ import SwiftUI
     @Published private(set) var loading = false
     @Published private(set) var loadingPage = false
     @Published private(set) var pageFailed = false
+    /// mp-states r3: the last first-page failure was the device being offline (MP cy-empty kind `offline`).
+    @Published private(set) var pageOffline = false
 
     var streamReadiness: HomeFeedSurfaceState {
         HomeFeedSurfaceState.slot(failed: pageFailed, loaded: pageLoaded, loading: loading || loadingPage, isEmpty: pagination.items.isEmpty)
+    }
+    /// ADA 1128 gap 4: what the stream shows when it has no rows yet. Empty only after a page
+    /// has loaded with nothing in it. Before that — including the frame before `loadingPage` flips — it is loading.
+    enum StreamPlaceholder: Equatable { case loading, empty, error, ready }
+    var streamPlaceholder: StreamPlaceholder {
+        if pageFailed { return .error }
+        if !pageLoaded { return .loading }
+        if pagination.items.isEmpty { return .empty }
+        return .ready
     }
     func sectionReadiness(_ section: HomeFeedSection) -> HomeFeedSurfaceState {
         if failedSections.contains(section) { return .error }
@@ -130,34 +141,63 @@ import SwiftUI
         await loadMissing(reader: reader)
     }
     private func loadMissing(reader: any HomeFeedReading) async {
-        let needsRead = !bannersLoaded && !bannerFailed || !categoriesLoaded && !categoryFailed ||
-            HomeFeedSection.allCases.contains { sections[$0] == nil && !failedSections.contains($0) } || !pageLoaded && !pageFailed
+        // mp-home r3: MP pages/index/index.js reads neither `/banner` ("固定行动 Banner 不再请求后台随机图") nor the
+        // category list on 首页, so a resume reads only the three rails and the stream. `schedule(.banners/.categories)`
+        // still reads them on explicit request.
+        let needsRead = HomeFeedSection.allCases.contains { sections[$0] == nil && !failedSections.contains($0) } || !pageLoaded && !pageFailed
         guard needsRead else { return }
         let ticket = generation, pageTicket = pageGeneration
         loading = true
-        let bannersNeeded = !bannersLoaded && !bannerFailed
-        let categoriesNeeded = !categoriesLoaded && !categoryFailed
         let recommendedNeeded = sections[.recommended] == nil && !failedSections.contains(.recommended)
         let nearbyNeeded = sections[.nearby] == nil && !failedSections.contains(.nearby)
         let upcomingNeeded = sections[.upcoming] == nil && !failedSections.contains(.upcoming)
         let pageNeeded = !pageLoaded && !pageFailed
-        async let a: Void = bannersNeeded ? loadBanners(reader: reader, expected: ticket) : ()
-        async let b: Void = categoriesNeeded ? loadCategories(reader: reader, expected: ticket) : ()
         async let c: Void = recommendedNeeded ? loadSection(.recommended, reader: reader, expected: ticket) : ()
         async let d: Void = nearbyNeeded ? loadSection(.nearby, reader: reader, expected: ticket) : ()
         async let e: Void = upcomingNeeded ? loadSection(.upcoming, reader: reader, expected: ticket) : ()
         async let f: Void = pageNeeded ? loadMore(reader: reader, expected: ticket, expectedPage: pageTicket) : ()
-        _ = await (a, b, c, d, e, f)
+        _ = await (c, d, e, f)
         if owns(ticket, reader) { loading = false }
     }
     private var bannersLoaded = false
     private var categoriesLoaded = false
     private var query = HomeFeedQuery()
+    /// Pull to refresh. mp-home r3 continue 72: loaded rails and the first page stay on screen and are replaced in
+    /// place when the new read lands (MP `正在更新…`), instead of every section flashing back to its skeleton.
+    /// A different query still starts from an empty stream.
     func reload(reader: any HomeFeedReading, query: HomeFeedQuery) async {
         guard active, matches(reader), !Task.isCancelled else { return }
-        let key = bound
-        invalidate(); bound = key; snapshot = key; active = true; self.query = query
-        await loadMissing(reader: reader)
+        cancelScheduledReads()
+        generation = UUID(); pageGeneration = UUID(); loadingPage = false
+        if self.query != query { replacePageQuery(query) }
+        let ticket = generation, pageTicket = pageGeneration
+        loading = true
+        async let c: Void = loadSection(.recommended, reader: reader, expected: ticket)
+        async let d: Void = loadSection(.nearby, reader: reader, expected: ticket)
+        async let e: Void = loadSection(.upcoming, reader: reader, expected: ticket)
+        async let f: Void = refreshFirstPage(reader: reader, expected: ticket, expectedPage: pageTicket)
+        _ = await (c, d, e, f)
+        if owns(ticket, reader) { loading = false }
+    }
+    /// The page generation a pull-to-refresh first-page read belongs to; scroll pagination waits only for that one.
+    private var refreshingPage: UUID?
+    private func refreshFirstPage(reader: any HomeFeedReading, expected ticket: UUID, expectedPage pageTicket: UUID) async {
+        guard valid(ticket, reader), pageTicket == pageGeneration else { return }
+        let requestedQuery = query
+        refreshingPage = pageTicket
+        defer { if refreshingPage == pageTicket { refreshingPage = nil } }
+        do {
+            var fresh = HomeFeedPagination()
+            let result = try await reader.page(query: requestedQuery, number: fresh.nextPage)
+            guard valid(ticket, reader), pageTicket == pageGeneration else { return }
+            try fresh.accept(result)
+            pagination = fresh; pageLoaded = true; pageFailed = false; pageOffline = false
+        } catch {
+            if valid(ticket, reader), pageTicket == pageGeneration {
+                pageFailed = true
+                pageOffline = HomeFeedModel.isOffline(error)
+            }
+        }
     }
     private func owns(_ ticket: UUID, _ reader: any HomeFeedReading) -> Bool {
         active && ticket == generation && matches(reader) && reader.isConfigured
@@ -199,7 +239,7 @@ import SwiftUI
         await loadMore(reader: reader, expected: generation, expectedPage: pageGeneration)
     }
     func loadMore(reader: any HomeFeedReading, expected: UUID? = nil, expectedPage: UUID? = nil) async {
-        guard active, matches(reader), !Task.isCancelled, !loadingPage, pagination.hasMore else { return }
+        guard active, matches(reader), !Task.isCancelled, !loadingPage, refreshingPage != pageGeneration, pagination.hasMore else { return }
         let ticket = expected ?? generation
         guard valid(ticket, reader), expectedPage == nil || expectedPage == pageGeneration else { return }
         let pageTicket = pageGeneration; let requestedQuery = query
@@ -209,6 +249,15 @@ import SwiftUI
             let result = try await reader.page(query: requestedQuery, number: pagination.nextPage)
             guard valid(ticket, reader), pageTicket == pageGeneration else { return }
             try pagination.accept(result); pageLoaded = true
-        } catch { if valid(ticket, reader), pageTicket == pageGeneration { pageFailed = true } }
+        } catch {
+            if valid(ticket, reader), pageTicket == pageGeneration {
+                pageFailed = true
+                pageOffline = HomeFeedModel.isOffline(error)
+            }
+        }
+    }
+    static func isOffline(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return code == .notConnectedToInternet || code == .networkConnectionLost || code == .dataNotAllowed
     }
 }

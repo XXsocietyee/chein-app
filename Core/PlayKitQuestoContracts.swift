@@ -64,7 +64,7 @@ public struct PlayKitHangmanProjection: Equatable {
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
         let rawFeedback = segment["feedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        feedback = solved ? rawFeedback : ""
+        feedback = solved ? PlayKitHandMark.strip(rawFeedback) : ""
         caseSensitive = segment["caseSensitive"].bool == true
         let note = segment["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         howTo = note?.isEmpty == false ? note : nil
@@ -107,7 +107,7 @@ public struct PlayKitHangmanProjection: Equatable {
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
         let rawFeedback = segment["feedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        feedback = solved ? rawFeedback : ""
+        feedback = solved ? PlayKitHandMark.strip(rawFeedback) : ""
         caseSensitive = segment["caseSensitive"].bool == true
         let note = segment["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         howTo = note?.isEmpty == false ? note : nil
@@ -150,7 +150,7 @@ public struct PlayKitHangmanProjection: Equatable {
     public func stationFeedback(passText: String?) -> String {
         guard solved else { return "" }
         if !feedback.isEmpty { return feedback }
-        return passText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return PlayKitHandMark.strip(passText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
     }
 
     public var editable: [PlayKitHangmanSlot] { slots.filter(\.isEditable) }
@@ -344,7 +344,9 @@ public struct PlayKitAccusationProjection: Equatable {
                 }
             }
             let id = (row["id"].text ?? row["id"].integer.map(String.init) ?? "") + ":" + (row["scope"].text ?? "")
-            return Clue(id: id, name: row["name"].text ?? "", text: texts.joined(separator: "\n"), image: image)
+            // MP playkit-questo.js:193: an unnamed clue reads 线索.
+            let clueName = row["name"].text.flatMap { $0.isEmpty ? nil : $0 } ?? W8Text.t("线索", "Clue")
+            return Clue(id: id, name: clueName, text: texts.joined(separator: "\n"), image: image)
         }.prefix(Self.maxPins).map { $0 }
         let result = acc["result"]
         switch result["verdict"].text {
@@ -357,7 +359,7 @@ public struct PlayKitAccusationProjection: Equatable {
         pending = !hasResult && qa["finished"].bool == true
         let wrong = outcome == .wrong || (!hasResult && (qa["attempts"].integer ?? 0) > 0 && qa["finished"].bool != true && qa["passed"].bool != true)
         wrongAttempt = wrong
-        retryNote = wrong ? (qa["lastFeedback"].text ?? "") : ""
+        retryNote = wrong ? PlayKitHandMark.strip(qa["lastFeedback"].text ?? "") : ""
         screen = result["terminal"].bool == true ? Self.blocks(acc["screen"]) : []
         title = qa["title"].text ?? ""
     }
@@ -420,7 +422,8 @@ public struct PlayKitAlbumProjection: Equatable {
         let r5 = outcomeRulesVersion == 1
         done = segment["done"].bool == true
         completionEnabled = r5
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         // Before completion, R5 images are author art; only the completion receipt is player evidence.
         let rows = r5 && !done ? [] : (segment["images"].array ?? [])
         photos = rows.enumerated().compactMap { offset, row in
@@ -449,6 +452,46 @@ public enum PlayKitPublishedWrites {
 }
 
 /// Photo upload outcome for album completion. Failure stays failed and does not mint a request id.
+/// MP `playkit-album` `uploaded` / `uploadFailure` ('' | retry | review_pending | rejected | reselect).
+public enum PlayKitAlbumUploadState: String, Equatable, Sendable {
+    case none, uploaded, retry, reviewPending, rejected, reselect
+
+    /// The status line above the CTA (nil = no line).
+    public var lineKey: String? {
+        switch self {
+        case .reviewPending: return "playkit.album.status.reviewPending"
+        case .rejected: return "playkit.album.status.rejected"
+        case .retry: return "playkit.album.status.retry"
+        case .reselect: return "playkit.album.status.reselect"
+        case .none, .uploaded: return nil
+        }
+    }
+    /// MP CTA label order: review_pending → retry → uploaded → reselect/rejected → default.
+    public var ctaKey: String {
+        switch self {
+        case .reviewPending: return "playkit.album.cta.review"
+        case .retry: return "playkit.album.cta.retryUpload"
+        case .uploaded: return "playkit.album.cta.resubmit"
+        case .reselect, .rejected: return "playkit.album.cta.reselect"
+        case .none: return "playkit.album.complete"
+        }
+    }
+    /// 重新选择照片 as a second action after an upload or a retryable failure.
+    public var offersReselect: Bool { self == .uploaded || self == .retry }
+
+    /// MP `onUploadFailed`: a retryable failure (network / 5xx / unknown) re-sends the same photo; anything else
+    /// asks for a new one. The app's upload adapter reports no moderation state, so review_pending / rejected
+    /// only come from a server rejection that says so.
+    public static func failure(_ issue: PlayExperienceError?) -> Self {
+        switch issue {
+        case .some(.unknownResult), .some(.busy), .some(.persistenceUnavailable): return .retry
+        case .some(.rejected(_, let message)) where (message ?? "").contains("审核中"): return .reviewPending
+        case .some(.rejected(_, let message)) where (message ?? "").contains("审核"): return .rejected
+        default: return .reselect
+        }
+    }
+}
+
 public enum PlayAlbumUploadOutcome: Equatable, Sendable {
     case failed
     case ready(String)

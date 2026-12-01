@@ -152,11 +152,24 @@ struct CYFogLayer: View {
     @QuestifyReduceMotion private var reduceMotion
     @State private var boost: CGFloat = 1
 
-    private var drifts: Bool { animated && !reduceMotion }
+    private var drifts: Bool { animated && !reduceMotion && CYLightBudget.shadersAllowed }
 
-    /// Native r2: no fog vignette (decorative). Draws nothing; the map shows as is. Coverage numbers stay in Core.
     var body: some View {
-        EmptyView()
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !drifts)) { timeline in
+            CYFogCanvas(scale: boost * radiusScale,
+                        time: drifts ? timeline.date.timeIntervalSinceReferenceDate : 0,
+                        explored: min(max(explored ?? 0.15, 0), 1), trail: trail, player: player)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: revealTick) { _, _ in
+            guard !reduceMotion else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { boost = 1.2 }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(380))
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { boost = 1 }
+            }
+        }
     }
 }
 
@@ -285,9 +298,8 @@ struct CYRevealToast: View {
             CYCountUpPercent(percent: percent).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
         }
         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-        .background(.ultraThinMaterial, in: Capsule(style: .continuous))
-        .background(Color.black.opacity(0.5), in: Capsule(style: .continuous))
-        .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .overlay(Capsule(style: .continuous).strokeBorder(CYColor.borderSubtle, lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(percent.map { Text("roam.fog.toast.a11y \($0)") } ?? Text("roam.fog.toast.a11yUnknown"))
         .accessibilityAddTraits(.updatesFrequently)
@@ -362,7 +374,7 @@ struct CYRoamNearbySheet<Peek: View, Content: View>: View {
             let height = min(max(detent.height(in: total, peekHeight: peekLine) - drag, lowest * 0.9), total * 0.96)
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    Capsule().fill(Color.white.opacity(0.3)).frame(width: 40, height: 5).padding(.top, CYSpacing.sm)
+                    Capsule().fill(Color(uiColor: .tertiaryLabel)).frame(width: 40, height: 5).padding(.top, CYSpacing.sm)
                     peek.padding(.horizontal, CYSpacing.lg).padding(.top, CYSpacing.sm).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(minHeight: 44)
@@ -413,21 +425,30 @@ struct CYRoamNearbyCard: View {
     var selected = false
     var onTap: () -> Void = {}
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hue: Double { Double(item.seed.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) % 360 }) / 360 }
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: CYSpacing.md) {
-                art
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: item.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).lineLimit(2)
-                    Text(verbatim: item.meta).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary).lineLimit(2)
+            // Art beside the title at the default size. At an accessibility size the 64 pt tile sits above the title.
+            Group { if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    HStack(spacing: CYSpacing.md) {
+                        art
+                        Spacer(minLength: 0)
+                        nearbyChevron
+                    }
+                    nearbyText(titleLines: 4, metaLines: 3)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "mappin.circle.fill" : "chevron.right")
-                    .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
-            }
+            } else {
+                HStack(spacing: CYSpacing.md) {
+                    art
+                    nearbyText(titleLines: 2, metaLines: 2)
+                    Spacer(minLength: 0)
+                    nearbyChevron
+                }
+            } }
             .padding(CYSpacing.md)
             .background(selected ? CYColor.brandSoft : CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
@@ -436,8 +457,25 @@ struct CYRoamNearbyCard: View {
         }
         .buttonStyle(CYPressableStyle())
         .modifier(CYRoamCardParallax(enabled: !reduceMotion))
-        .cyHaptic(.selection, trigger: selected) { old, new in !old && new }
+        .cyHaptic(.selection, trigger: selected, where: CYHapticTransition.turnedOn)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func nearbyText(titleLines: Int, metaLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: item.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                .lineLimit(titleLines)
+                .fixedSize(horizontal: false, vertical: titleLines > 2)
+            Text(verbatim: item.meta).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                .lineLimit(metaLines)
+                .fixedSize(horizontal: false, vertical: metaLines > 2)
+        }
+    }
+
+    private var nearbyChevron: some View {
+        Image(systemName: selected ? "mappin.circle.fill" : "chevron.right")
+            .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
+            .accessibilityHidden(true)
     }
 
     private var art: some View {

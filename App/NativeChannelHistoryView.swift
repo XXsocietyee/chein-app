@@ -52,7 +52,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label { Text("channel.noMessages", tableName: "NativeChannel") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                         }
-                        .listRowSeparator(.hidden)
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     // Same row rules as direct chat: grouped time, avatar and name on received rows only.
                     let dividers = IMInboxTime.dividers(for: renderedMessages, now: Date())
@@ -68,11 +68,11 @@ import SwiftUI
                             // message detail page as before.
                             HStack(alignment: .bottom, spacing: 8) {
                                 if !isOwn {
-                                    Image(systemName: "person.crop.circle.fill")
+                                    MPAsset.AvatarDefault.dProfile
                                         .resizable()
-                                        .scaledToFit()
-                                        .foregroundStyle(.secondary)
+                                        .scaledToFill()
                                         .frame(width: avatarSize, height: avatarSize)
+                                        .clipShape(Circle())
                                         .accessibilityHidden(true)
                                 }
                                 ChatMessageBubble(isOwn: isOwn) {
@@ -114,19 +114,17 @@ import SwiftUI
                     if let receipt = model.receipt {
                         LabeledContent {
                             Text(receipt.unread, format: .number).monospacedDigit()
+                                .contentTransition(.numericText(value: Double(receipt.unread)))
                         } label: { Text("channel.unreadRemaining", tableName: "NativeChannel") }
                             .font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("channel.history.readResult")
                             .listRowSeparator(.hidden)
                     }
                     if model.isLoading && renderedMessages.isEmpty {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("messaging.loading"))
-                            .listRowSeparator(.hidden)
+                        CYSkeleton(variant: .row, label: "messaging.loading")
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     } else if model.isLoading {
-                        ProgressView("messaging.loading").frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                        ProgressView("messaging.loading").frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.plain)
@@ -171,6 +169,11 @@ import SwiftUI
                             .foregroundStyle(.secondary)
                     }
                 }
+                // a11y-dt r3 run 87: two lines in the fixed-height principal slot clipped at AX sizes; capped like
+                // the system inline title, one line each, Large Content Viewer on long-press.
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }

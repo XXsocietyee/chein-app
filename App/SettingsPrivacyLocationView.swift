@@ -4,26 +4,30 @@ import SwiftUI
 /// after 我的收藏 as in the source.
 @MainActor struct SettingsPrivacyLocationEntry: View {
     let session: AppSession
+    /// mp-settings r3: shared by this row and MP pages/privacy (城市定位与更多隐私设置) so both open the same controls.
+    static func destination(session: AppSession) -> SettingsPrivacyLocationView {
+        SettingsPrivacyLocationView(
+            mediaReader: session.ownMediaReader,
+            compliance: session.accountComplianceCoordinator,
+            market: session.operationalMarket,
+            imagePreview: session.ownMediaImagePreviewAccess,
+            approvedLink: session.ownMediaApprovedLinkAccess,
+            audioPreview: session.ownMediaAudioPreviewAccess,
+            modelPreview: session.ownMediaModelPreviewAccess,
+            legalReader: session.legalReader,
+            disablePresence: (session.isSignedIn && session.isConfigured) ? {
+                await session.disableRoamPresenceVisibility()
+            } : nil,
+            readPresence: (session.isSignedIn && session.isConfigured) ? {
+                await session.readRoamPresenceVisibility()
+            } : nil
+        )
+    }
     var body: some View {
         if session.account != nil {
-            Section {
+            SettingsEntrySection {
                 NavigationLink {
-                    SettingsPrivacyLocationView(
-                        mediaReader: session.ownMediaReader,
-                        compliance: session.accountComplianceCoordinator,
-                        market: session.operationalMarket,
-                        imagePreview: session.ownMediaImagePreviewAccess,
-                        approvedLink: session.ownMediaApprovedLinkAccess,
-                        audioPreview: session.ownMediaAudioPreviewAccess,
-                        modelPreview: session.ownMediaModelPreviewAccess,
-                        legalReader: session.legalReader,
-                        disablePresence: (session.isSignedIn && session.isConfigured) ? {
-                            await session.disableRoamPresenceVisibility()
-                        } : nil,
-                        readPresence: (session.isSignedIn && session.isConfigured) ? {
-                            await session.readRoamPresenceVisibility()
-                        } : nil
-                    )
+                    Self.destination(session: session)
                 } label: {
                     Label { Text("member.privacy.title", tableName: "MemberProfile") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcLockKeyhole) }
                 }.accessibilityIdentifier("settings.privacyLocation")
@@ -47,6 +51,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @State private var showsRoam = false
     @State private var disablingPresence = false
+    @State private var presenceOffFailed = false
     @State private var toastMessage: LocalizedStringKey?
     @State private var toastTone: CYToastTone = .info
     @State private var lastRoamCleanup: ComplianceRoamCleanup = .idle
@@ -54,7 +59,7 @@ import SwiftUI
 
     var body: some View {
         Form {
-            // Mini-program privacy sheet: the location sentence, the guide, then home city, presence, roam and own media.
+            // Mini-program privacy sheet (privacy-sheet/index.wxml): the location sentence, the guide, 更多隐私设置 (home city + own media), presence, roam.
             Section {
                 Text("member.privacy.sheetBody", tableName: "MemberProfile")
                     .font(.subheadline)
@@ -63,18 +68,24 @@ import SwiftUI
             }
             Section {
                 NavigationLink {
-                    SettingsLegalDocumentView(type: .privacyPolicy, market: market, reader: legalReader)
+                    SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                 } label: { Text(LocalizedStringKey(SettingsLegalType.privacyPolicy.titleKey)) }
             }
             Section {
                 SettingsHomeCityLocationControls(compliance: compliance)
             } header: { Text("member.privacy.homeCity.title", tableName: "MemberProfile") }
             Section {
+                NavigationLink { OwnMediaReviewView(reader: mediaReader, imagePreview: imagePreview, approvedLink: approvedLink, audioPreview: audioPreview, modelPreview: modelPreview) } label: {
+                    Text("member.privacy.media.open", tableName: "MemberProfile")
+                }.accessibilityIdentifier("member.privacy.media")
+            } header: { Text("member.privacy.media.title", tableName: "MemberProfile") }
+            Section {
                 Text("member.privacy.presence.detail", tableName: "MemberProfile").font(.subheadline).foregroundStyle(.secondary)
                 if presenceSharing != false {
                 Button {
                     guard let disablePresence, !disablingPresence else { return }
                     disablingPresence = true
+                    presenceOffFailed = false
                     Task {
                         let outcome = await disablePresence()
                         disablingPresence = false
@@ -85,23 +96,22 @@ import SwiftUI
                                 "已关闭附近的人位置分享",
                                 "Nearby presence sharing turned off",
                                 locale: locale))
-                        case .rejected(let msg):
-                            toastTone = .warning
-                            toastMessage = LocalizedStringKey(msg ?? MemberPopupCopy.text(
-                                "关闭位置分享失败，请稍后重试",
-                                "Failed to turn off presence sharing",
-                                locale: locale))
-                        case .unavailable, .failed:
-                            toastTone = .warning
-                            toastMessage = LocalizedStringKey(MemberPopupCopy.text(
-                                "关闭位置分享失败，请稍后重试",
-                                "Failed to turn off presence sharing",
-                                locale: locale))
+                        case .rejected, .unavailable, .failed:
+                            // MP wave2 a1a5f33a (privacy wxml:38 cy-inline-error kind="field"): an inline line under the
+                            // row, no server text; cleared when the next attempt starts.
+                            presenceOffFailed = true
                         }
                     }
                 } label: { Text("member.privacy.presence.off", tableName: "MemberProfile") }
                     .disabled(disablePresence == nil || disablingPresence)
                     .accessibilityIdentifier("member.privacy.presence.off")
+                if presenceOffFailed {
+                    Label { Text(verbatim: MemberPopupCopy.text("附近的人位置分享未能关闭，请重试", "Couldn't turn off nearby presence sharing. Try again.", locale: locale)) }
+                        icon: { Image(systemName: "exclamationmark.circle") }
+                        .font(.footnote)
+                        .foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("member.privacy.presence.offFailed")
+                }
                 }
             } header: { Text("member.privacy.presence.title", tableName: "MemberProfile") } footer: {
                 if disablePresence == nil {
@@ -119,11 +129,6 @@ import SwiftUI
                 }
             } header: { Text("member.privacy.roam.title", tableName: "MemberProfile") }
             SessionLocationHoldsSection()
-            Section {
-                NavigationLink { OwnMediaReviewView(reader: mediaReader, imagePreview: imagePreview, approvedLink: approvedLink, audioPreview: audioPreview, modelPreview: modelPreview) } label: {
-                    Text("member.privacy.media.open", tableName: "MemberProfile")
-                }.accessibilityIdentifier("member.privacy.media")
-            } header: { Text("member.privacy.media.title", tableName: "MemberProfile") }
         }
         // B-PV-03 (T&C §2): pushed page → one inline system title, no in-content hero title.
         .navigationTitle(Text("member.privacy.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
@@ -164,6 +169,8 @@ import SwiftUI
 /// The controller, not unstructured button tasks, owns each visible read lifetime.
 @MainActor struct OwnMediaReviewView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var controller: OwnMediaReviewController
     private let statusReader: (any OwnMediaStatusReading)?
     private let imagePreview: OwnMediaImagePreviewAccess?
@@ -182,18 +189,43 @@ import SwiftUI
         List {
             switch controller.phase {
             case .idle, .loading:
-                ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("member.media.loading")
-            case .signedOut: mediaState("member.media.signedOut", systemImage: "person.crop.circle")
+                CYSkeleton(variant: .row, label: "mpd.common.loading").accessibilityIdentifier("member.media.loading").listRowBackground(Color.clear) // k60 #24, P42
+            case .signedOut:
+                // mp-states r3: a guest gets the global 登录 inside the state instead of a dead end.
+                ContentUnavailableView {
+                    Label {
+                        Text("member.media.signedOut", tableName: "MemberProfile")
+                    } icon: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                } actions: {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("member.media.signIn")
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("member.media.signedOut")
             case .unavailable: mediaState("member.media.unavailable", systemImage: "nosign")
             case .denied: mediaState("member.media.denied", systemImage: "lock")
             case .failed:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("member.media.failed", tableName: "MemberProfile")
+                // mp-states r3: the first-read failure is the system error state with 重试 inside it.
+                ContentUnavailableView {
+                    Label {
+                        Text("member.media.failed", tableName: "MemberProfile")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                } actions: {
                     Button { controller.retry() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
                         .buttonStyle(.bordered)
+                        .controlSize(.large)
                         .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retry")
-                }.accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("member.media.failed")
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("member.media.failed")
             case .ready:
                 if controller.rows.isEmpty {
                     mediaState("member.media.empty", systemImage: "photo.on.rectangle")
@@ -224,7 +256,7 @@ import SwiftUI
                         .accessibilityIdentifier("member.media.moreFailed")
                 } else if controller.nextCursor != nil {
                     Button { controller.more() } label: {
-                        if controller.loadingMore { ProgressView() } else { Text("member.media.older", tableName: "MemberProfile") }
+                        CYBusyLabel(busy: controller.loadingMore) { Text("member.media.older", tableName: "MemberProfile") }
                     }.disabled(!controller.canLoadMore).accessibilityLabel(Text("member.media.older", tableName: "MemberProfile")).accessibilityIdentifier("member.media.older")
                 }
             }
@@ -280,9 +312,9 @@ struct OwnMediaRow: View {
     }
     @ViewBuilder private var state: some View {
         switch asset.reviewState {
-        case .hold: Text("member.media.state.hold", tableName: "MemberProfile").foregroundStyle(.orange)
-        case .approved: Text("member.media.state.approved", tableName: "MemberProfile").foregroundStyle(.green)
-        case .rejected: Text("member.media.state.rejected", tableName: "MemberProfile").foregroundStyle(.red)
+        case .hold: Text("member.media.state.hold", tableName: "MemberProfile").foregroundStyle(CYColor.warningText)
+        case .approved: Text("member.media.state.approved", tableName: "MemberProfile").foregroundStyle(CYColor.successText)
+        case .rejected: Text("member.media.state.rejected", tableName: "MemberProfile").foregroundStyle(CYColor.dangerText)
         case .unavailable: Text("member.media.state.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
         }
     }

@@ -12,21 +12,26 @@ import SwiftUI
     let openDetail: (MapLayerItem) -> Void
     let destination: (SearchMapDestination) -> Destination
 
+    /// The section's copy lives in `MapPublicLayers.xcstrings` (several keys exist only there).
+    static var table: String { "MapPublicLayers" }
+
+    static func label(_ key: String) -> Text {
+        Text(LocalizedStringKey(key), tableName: table)
+    }
+
+    /// mp-home r3 continue 106: no MP base, so a guest or an unconfigured route renders nothing
+    /// (P27 / OWNER RULE 2: no dead line, no toggles that cannot load).
     var body: some View {
+        if coordinator.isConfigured && coordinator.isAuthenticated {
+            panel
+        }
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
             layerFilterBar
-            if !coordinator.isConfigured {
-                Text("mapPublicLayers.notConfigured")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.notConfigured")
-            } else if !coordinator.isAuthenticated {
-                Text("mapPublicLayers.signInRequired")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.signInRequired")
-            } else {
+            Group {
                 if let errorKey = coordinator.errorKey {
                     SearchMapIssue(key: errorKey) {
                         if coordinator.canRetry {
@@ -40,14 +45,6 @@ import SwiftUI
                 if !coordinator.pages.isEmpty {
                     layerStatusList
                 }
-                if !coordinator.withheldItems.isEmpty {
-                    LabeledContent("mapPublicLayers.withheldCount") {
-                        Text(coordinator.withheldItems.count, format: .number)
-                    }
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.withheldCount")
-                }
                 if !coordinator.visibleReadyItems.isEmpty {
                     readyItemsList
                 }
@@ -56,23 +53,25 @@ import SwiftUI
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
+        .background(.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.hero))
         .accessibilityIdentifier("mapPublicLayers.section")
     }
 
     private var headerSection: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("mapPublicLayers.title")
+                Self.label("mapPublicLayers.title")
                     .cyText(.cardTitle)
-                Text("mapPublicLayers.datumNotice")
+                Self.label("mapPublicLayers.datumNotice")
                     .cyText(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if coordinator.isConfigured && coordinator.isAuthenticated, let area {
-                Button("mapPublicLayers.load") {
+            if let area {
+                Button {
                     coordinator.loadManualArea(area)
+                } label: {
+                    Self.label("mapPublicLayers.load")
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)
@@ -90,14 +89,15 @@ import SwiftUI
                     Button {
                         coordinator.toggleLayer(source)
                     } label: {
-                        Label(
-                            LocalizedStringKey(Self.layerTitleKey(for: source)),
-                            systemImage: isSelected ? "checkmark.circle.fill" : "circle"
-                        )
+                        Label {
+                            Self.label(Self.layerTitleKey(for: source))
+                        } icon: {
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        }
                         .cyText(.meta)
                     }
                     .buttonStyle(.bordered)
-                    .tint(isSelected ? .accentColor : .secondary)
+                    .tint(isSelected ? CYColor.brand : .secondary)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("mapPublicLayers.toggle.\(source)")
                 }
@@ -121,9 +121,9 @@ import SwiftUI
                 .accessibilityHidden(true).foregroundStyle(Self.statusColor(for: page.status))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(LocalizedStringKey(Self.layerTitleKey(for: page.source)))
+                    Self.label(Self.layerTitleKey(for: page.source))
                         .cyText(.bodyMedium)
-                    Text(LocalizedStringKey(Self.statusTitleKey(for: page)))
+                    Self.label(Self.statusTitleKey(for: page))
                         .cyText(.meta)
                         .foregroundStyle(.secondary)
                 }
@@ -136,8 +136,10 @@ import SwiftUI
             }
             Spacer()
             if page.status == .failed && coordinator.canRetry {
-                Button("mapPublicLayers.retry") {
+                Button {
                     coordinator.retryFailedPage()
+                } label: {
+                    Self.label("mapPublicLayers.retry")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -145,7 +147,7 @@ import SwiftUI
             }
         }
         .padding(8)
-        .background(.background, in: RoundedRectangle(cornerRadius: 8))
+        .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.sm))
         .accessibilityIdentifier(Self.layerStatusIdentifier(for: page))
     }
 
@@ -170,6 +172,7 @@ import SwiftUI
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: Self.itemSymbol(for: item.key.type))
                         .font(.headline)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: item.title)
                             .cyText(.bodyMedium)
@@ -190,24 +193,21 @@ import SwiftUI
                                 .multilineTextAlignment(.leading)
                         }
                         HStack(spacing: 8) {
-                            Text(LocalizedStringKey(Self.clientTypeTitleKey(for: item.key.type)))
+                            Self.label(Self.clientTypeTitleKey(for: item.key.type))
                                 .cyText(.meta)
                                 .foregroundStyle(.secondary)
-                            Text(LocalizedStringKey(Self.markerStateTitleKey(for: item.state)))
-                                .cyText(.caption)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(.secondary.opacity(0.14), in: Capsule())
+                            CYStatusChip(LocalizedStringKey(Self.markerStateTitleKey(for: item.state)), tableName: Self.table)
                         }
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.card))
             }
             .buttonStyle(QuestifyCardButtonStyle())
             .accessibilityIdentifier("mapPublicLayers.item.\(item.key.type.rawValue).\(item.key.id)")
@@ -255,30 +255,33 @@ import SwiftUI
     @ViewBuilder
     private var paginationControls: some View {
         if coordinator.isLoading {
-            ProgressView("mapPublicLayers.loading")
+            ProgressView {
+                Self.label("mapPublicLayers.loading")
+            }
                 .accessibilityIdentifier("mapPublicLayers.loading")
         } else if coordinator.canRetry {
-            HStack(spacing: 12) {
-                Label("mapPublicLayers.failedRetainedCursor", systemImage: "exclamationmark.triangle")
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("mapPublicLayers.retry") {
+            // ds-consistency r3 run 69: a failed next page is the kit section failure (rows above stay).
+            CYSectionFailure {
+                Self.label("mapPublicLayers.failedRetainedCursor")
+            } actions: {
+                Button {
                     coordinator.retryFailedPage()
+                } label: {
+                    Self.label("mapPublicLayers.retry")
                 }
-                .buttonStyle(.questifyPrimary)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("mapPublicLayers.retry")
             }
         } else if coordinator.canLoadNextPage {
-            Button("mapPublicLayers.nextPage") {
+            Button {
                 coordinator.loadNextPage()
+            } label: {
+                Self.label("mapPublicLayers.nextPage")
             }
             .buttonStyle(.bordered)
             .frame(minHeight: 44)
             .accessibilityIdentifier("mapPublicLayers.nextPage")
         } else if coordinator.isComplete {
-            Text("mapPublicLayers.complete")
+            Self.label("mapPublicLayers.complete")
                 .cyText(.meta)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("mapPublicLayers.complete")

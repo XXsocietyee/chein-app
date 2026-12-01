@@ -18,7 +18,9 @@ import SwiftUI
                 }
             }
             switch model.phase {
-            case .idle, .loading: ProgressView("feVisitConfig.loading")
+            case .idle, .loading:
+                CYSkeleton(variant: .formSection, label: "feVisitConfig.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("feVisitConfig.loading")
             case .failed(let error):
                 Label(LocalizedStringKey(error.localizationKey), systemImage: "exclamationmark.triangle")
                 Button("feVisitConfig.reload", systemImage: "arrow.clockwise") { Task { await model.load() } }
@@ -29,7 +31,7 @@ import SwiftUI
                         .id("\(row.id)-\(row.visitCheck.rawValue)-\(row.visitRadius ?? 0)")
                 }
             }
-        }.navigationTitle("feVisitConfig.title").accessibilityIdentifier("feVisitConfig.list")
+        }.navigationTitle("feVisitConfig.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("feVisitConfig.list")
             .task { if model.phase == .idle { await model.load() } }
             .refreshable { await model.load() }
     }

@@ -1,0 +1,413 @@
+{
+  "allowed": {
+    "App/AccountComplianceViews.swift": {
+      "section failure": "action failure, not a section load: the roam-consent revoke did not finish and 重试 re-sends the revoke command (warning, one row beside the privacy control)"
+    },
+    "App/AppStoreReviewRejectionPreventionSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/AssetPointsAndOrderCancellationSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/BundlePayResultView.swift": {
+      "page spinner": "P10 status, not a page loader: the bundle payment is processing on the result page (details replace it once the order resolves; reviewed run 100)"
+    },
+    "App/BundleRenewalIntentView.swift": {
+      "page spinner": "P42/P10 pair: CYSkeleton(.formSection) is the first load; the HStack spinner is the inline reload over the shown intent (reviewed run 100)"
+    },
+    "App/ChannelRedeemSheet.swift": {
+      "page spinner": "P10 command status, not a page loader: the redeem command after the user taps submit; the form stays on screen"
+    },
+    "App/CityKit/CityDeedCard.swift": {
+      "shrink words": "City board game art (level A): the deed card's photo-slot title is drawn inside a fixed-size game card cover"
+    },
+    "App/CityKit/CityDiceKit.swift": {
+      "card shadow": "game art (level A): the rolled die casts its own shadow on the City board, drawn to its size; not a card"
+    },
+    "App/CityKit/CityMomentView.swift": {
+      "card shadow": "reward art (level A celebration): the gold coin ticket that lands on a city moment; not a card",
+      "raw radius": "procedural reward art: the tilted gold coin ticket that lands on a city moment (P7), drawn to its own size, not a card"
+    },
+    "App/CityKit/CityPropertySheet.swift": {
+      "card shadow": "map chrome (level A): Maps-style persistent place sheet lifted over the live 漫游 map; not an in-flow card",
+      "custom sheet": "full-screen 漫游 City board map: Maps-style persistent place sheet over the live map (map stays interactive, deed tile flies into it); map chrome"
+    },
+    "App/CityKit/CityRoamRootView.swift": {
+      "custom sheet": "full-screen 漫游 City board map: Maps-style persistent nearby drawer (peek / medium / large) over the live map; map chrome",
+      "hidden nav": "full-screen City board map (漫游): map chrome owns the top edge"
+    },
+    "App/CityKit/CityTokens.swift": {
+      "font design": "procedural coin art: the sparkle glyph is part of the drawn token, sized with the coin, not text"
+    },
+    "App/CloseW5dPageState.swift": {
+      "page spinner": "merchant-only users (out of scope this round), reviewed run 98"
+    },
+    "App/CloudCIShardStatusSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/ClubBadgeManagementView.swift": {
+      "badge art": "club admin (level C): a club-defined badge with no uploaded iconUrl gets the club crest family art (MC-30); uploaded art shows the image. Club lane owns the file"
+    },
+    "App/ClubChannelMessagingView.swift": {
+      "monogram avatar": "system-message sender (isSystemGroup): not a person, so no face; the orange warning disc marks a channel system notice"
+    },
+    "App/ClubGovernanceCommandForm.swift": {
+      "section failure": "action failures, not a section load: 保存 / 提交 / 预览 refused by the server (MP cy-inline-error with the server sentence and 重试保存); the form keeps its inputs"
+    },
+    "App/CommunityTrustPlayerViews.swift": {
+      "page spinner": "merchant rating sheet (out of scope this round), reviewed run 98"
+    },
+    "App/ConfigR4Kit.swift": {
+      "card shadow": "drag feedback: the lifted row casts a shadow only while dragged (clear otherwise), the iOS reorder lift"
+    },
+    "App/CooperationContextualViews.swift": {
+      "manual paging": "merchant cooperation pages (lines 215/386: merchant target / proposal lists) - merchant is out of scope for the player release"
+    },
+    "App/CooperationInviteDetailView.swift": {
+      "status hue": "merchant cooperation invite (out of scope for the player release)"
+    },
+    "App/DesignSystem/CYAlbum.swift": {
+      "locked look": "stamp album card: the locked stamp carries its own name and date on the card, so it dims to 0.78 with 0.85 contrast to keep that text >= 4.5:1 (a card look, not badge art)",
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYBadgeCraft.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYCelebrationViews.swift": {
+      "raw font": "celebration medal glyph sized from the medal frame (s * 0.38); reading text uses text styles"
+    },
+    "App/DesignSystem/CYChapterFlip.swift": {
+      "raw font": "full-screen chapter numeral / seal art (decorative, accessibilityHidden); captions use text styles"
+    },
+    "App/DesignSystem/CYCityBoard.swift": {
+      "card shadow": "procedural map art (level A): lantern glow on the remaining city-board cells, clear when spent",
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYCollectible.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYCoverArt.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYGoHold.swift": {
+      "card shadow": "map chrome (level A): the GO hold-to-start control floating over the roam map and its lantern glow"
+    },
+    "App/DesignSystem/CYInPlaceResult.swift": {
+      "card shadow": "floating chrome: the in-place result toast capsule over content, and the result seal stamp art (celebration)",
+      "shrink words": "reward art (level A celebration): the gold coin ticket's word is sized to the procedural coin, not page text"
+    },
+    "App/DesignSystem/CYMapChrome.swift": {
+      "card shadow": "map chrome (level A, settled by the coordinator 02:05): floating map control and the map panel edge",
+      "raw font": "map pin tail glyph inside a fixed-size map annotation (full-screen map chrome)",
+      "shrink words": "map panel settled by the coordinator 02:05 (do not edit): map chrome title, level A"
+    },
+    "App/DesignSystem/CYMedalStack.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYOnboarding.swift": {
+      "card shadow": "onboarding / welcome (level A signature): fog-disc art and lantern glows, state-driven",
+      "shrink words": "onboarding / welcome (level A signature): the lantern line sits in a fixed fog disc; at AX sizes it wraps to two lines at full size"
+    },
+    "App/DesignSystem/CYOnboardingLight.swift": {
+      "raw font": "brand wordmark 城瘾 / Chein drawn as a logo, not reading text"
+    },
+    "App/DesignSystem/CYPassVerified.swift": {
+      "card shadow": "payment moment (level A): the verified pass tile lands with its own depth and lantern glow",
+      "shrink words": "payment / pass-verified moment (level A): heading and title fit the stamped pass art; compact heading wraps at full size"
+    },
+    "App/DesignSystem/CYShareCard.swift": {
+      "card shadow": "export art: rendered to a fixed-size share image (text legibility on the photo and the card lift in the export)",
+      "raw font": "share card is rendered to a fixed-size image for export (ImageRenderer); type must not reflow with Dynamic Type",
+      "shrink words": "rendered to a fixed-size export image (share card), not on-screen Dynamic Type text"
+    },
+    "App/DesignSystem/CYShareComposer.swift": {
+      "card shadow": "share preview: the export card floats over the composer backdrop, and caption text-shadow on the user photo"
+    },
+    "App/DesignSystem/CYSheetModal.swift": {
+      "card shadow": "floating chrome: centred confirm dialog panels over the dimmed page (alert-style elevation), not in-flow cards"
+    },
+    "App/DesignSystem/CYSignature.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYStampContinuity.swift": {
+      "card shadow": "stamp celebration (level A): earned stamp seals and their foil glow, clear when not earned"
+    },
+    "App/DesignSystem/CYStarBloom.swift": {
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYThemeLook.swift": {
+      "card shadow": "per-theme game look (story-flow, out of scope): the cyber theme glow, clear for every other theme",
+      "tracking": "per-theme game look (story-flow / theme looks are out of scope for round 3)"
+    },
+    "App/DesignSystem/CYTicketPass.swift": {
+      "effect on clean page": "cyCodeReveal: one silver sweep as a pass / code tile lands after payment (OWNER RULE 3 item 3, payment moment); no call site on a clean page",
+      "shrink words": "ticket object art (P36): the status ribbon is a fixed 168x24 band across the ticket stub"
+    },
+    "App/DiceD20View.swift": {
+      "raw colour": "game HUD: shaded 3D dice faces computed per face"
+    },
+    "App/FinalReleaseSignoffAndZeroGapCertificateView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/FinalThreeDocumentAndSevenDayGoalCompletionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/FinalTwentyBatchMasterCompletionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/FogOverlayLayer.swift": {
+      "raw colour": "full-screen map fog layer: colour components come from the fog engine"
+    },
+    "App/GroupPollOriginalResultView.swift": {
+      "refresh no pull": "IM poll result is an in-chat card (MP im poll has no onPullDownRefresh); reload re-reads the original result only"
+    },
+    "App/GroupPollViews.swift": {
+      "refresh no pull": "IM poll: refresh clears the chosen option and runs the poll owner command (.refresh); a pull gesture would drop an unsent vote; MP im poll has no onPullDownRefresh"
+    },
+    "App/GrowthAndLeaderboardParitySectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/HomeFeedView.swift": {
+      "list style": "首页 is a shelf feed (App Store-style horizontal rails that run to the screen edge, no cell chrome); .grouped is the full-width variant of the grouped system list"
+    },
+    "App/HomeSearchTabParityViews.swift": {
+      "custom tabs": "MerchantRootModeSwitchBannerView: merchant root container mode switch (merchant is out of scope)"
+    },
+    "App/IMVoiceViews.swift": {
+      "page spinner": "P10 status, not a page loader: voice clip fetch inside the compose bar (reviewed run 98)"
+    },
+    "App/ImageAndVideoDiskCacheBudgetSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/JourneyReportViews.swift": {
+      "rating hue": "celebration art, not a rating: the large bouncing star of the MP settle 谢谢 (st-pop) thanks sheet"
+    },
+    "App/LocalizationCompletenessSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/MapCoreEntryHubView.swift": {
+      "raw colour": "map legend swatch built from the map style manifest token (data, not a literal)"
+    },
+    "App/MapPublicLayerSectionView.swift": {
+      "manual paging": "non-lazy host: the section is a VStack inside SearchMapExplorerView, so an appearing load row would fire at once and chain every page; stays a 下一页 button until the host is lazy (search lane page)"
+    },
+    "App/MasterSevenDayLaunchCommandCenterView.swift": {
+      "list style": "unreferenced internal command hub, not reachable from player navigation"
+    },
+    "App/MasterThreeDocument312LaneCommandHubView.swift": {
+      "list style": "unreferenced internal command hub, not reachable from player navigation"
+    },
+    "App/MiniProgramVsNativeSupersetClassifierSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/NativeAttributeAuthorViews.swift": {
+      "raw colour": "preview of a server-provided #RRGGBB attribute colour (data, not a literal)"
+    },
+    "App/NativeChannelHistoryView.swift": {
+      "list style": "chat transcript (Messages-style plain list anchored to the bottom above the composer), not a settings-style list page"
+    },
+    "App/NativeChannelManagementPermissionsView.swift": {
+      "page spinner": "P10 status, not a page loader: busy row over the shown permissions form (reviewed run 98)"
+    },
+    "App/NativeChannelMessageContextView.swift": {
+      "manual paging": "re-anchor, not append: 更早/更晚 recentres the message context on a new anchor message, so an auto-load on appear would jump the reader; explicit buttons on purpose"
+    },
+    "App/NativeGallery/NativeGalleryScreens.swift": {
+      "locale money": "DEBUG native component gallery: static Chinese sample prices showing the zh look; not a player screen, never localized"
+    },
+    "App/NativeNotificationDeliveryLogView.swift": {
+      "manual paging": "replace paging, not append: \"Next page\" resets the stored page (read() drops the previous rows), so an auto-load on appear would chain through every page of a short log; an explicit Next page button is the right control"
+    },
+    "App/NativeR2/FreeExplore/NativeFreeExploreMapView.swift": {
+      "hidden nav": "full-screen free-explore map"
+    },
+    "App/NativeR2/FreeExplore/NativeStampCaptureView.swift": {
+      "section failure": "stamp exchange command failed (a write), the Section button itself becomes 重试; not a section load (run 69)"
+    },
+    "App/NativeR2/Motion/MotionR2Rewards.swift": {
+      "raw radius": "procedural reward art: postage stamp with a 6 pt paper margin and dashed perforation edge (P8), not a card"
+    },
+    "App/NativeR2/Story/NR2StoryRouteSections.swift": {
+      "avatar fallback": "story-flow cast rail (story-flow theme is out of scope this round); move to MPAsset.AvatarDefault.dProfile when the story lane resumes"
+    },
+    "App/NativeStoryWalkingAuthorView.swift": {
+      "hidden nav": "unsaved-changes guarded exit (confirmation dialog) in the story authoring flow; story-flow is out of scope"
+    },
+    "App/NearbyTeamMapViews.swift": {
+      "raw segmented": "Toolbar control (地图 / 列表, two short titles) sized with .fixedSize() in the navigation bar; the adaptive ViewThatFits/menu swap is for in-content pickers."
+    },
+    "App/OwnMediaApprovedLinkCopyButton.swift": {
+      "page spinner": "P10 action status, not a page loader: the approved-link fetch after the user taps Copy, shown under the button"
+    },
+    "App/ParticipantFormView.swift": {
+      "page spinner": "P10 status, not a page loader: read-back after submit, form stays (reviewed run 98)"
+    },
+    "App/ParticipantManagementDetailView.swift": {
+      "refresh no pull": "常用参与人 detail: refresh is disabled while a delete awaits confirmation / runs; a pull gesture cannot carry that guard; MP page has no onPullDownRefresh"
+    },
+    "App/PassMembershipViews.swift": {
+      "card shadow": "payment moment (level A pass reveal): MP `.ky__txt` text-shadow keeps white copy readable on the copper-gold band"
+    },
+    "App/PhotoLibraryAndCameraPermissionSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/PlayHUD.swift": {
+      "button style": "game HUD circle controls over the live play surface"
+    },
+    "App/PlayJourneyContentViews.swift": {
+      "status capsule": "Journey check difficulty scale: three tiers in a row with the author's tier lit (a read-only scale, one accessibility label), not a status word."
+    },
+    "App/PlayKitQuestoViews.swift": {
+      "font design": "game board: crossword grid letters are the puzzle face (fixed 34x44 cells), not reading text"
+    },
+    "App/PlayNativeDeviceProvider.swift": {
+      "raw colour": "camera filter rendering (night vision scanlines / pet POV frame) drawn into a photo"
+    },
+    "App/PlayerGapViews.swift": {
+      "page spinner": "P10 command status, not a page loader: the 报名 SIGNUP command is running in place of the button (MP official-detail keeps 报名 busy)"
+    },
+    "App/ProductionCanaryRolloutAndPhasedReleaseSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/ProfileBadgesView.swift": {
+      "raw radius": "holo sheen on the round 96 pt medal: radius = half the medal size, so the sheen stays a circle"
+    },
+    "App/ProfileEditView.swift": {
+      "page spinner": "P10 status, not a page loader: save/reload busy row under the loaded form (snapshot != nil; reviewed run 100)"
+    },
+    "App/ProfileInviteHistoryIssueView.swift": {
+      "section failure": "page issue view with a title + detail sentence and an optional retry per issue kind (signed out / forbidden have none); not a section rail"
+    },
+    "App/ProfileParticipantsView.swift": {
+      "monogram avatar": "saved registration participant (a contact card, not an app account; no avatar field). MP pages/address lists name + phone only: mp-mine may drop the disc"
+    },
+    "App/ProjectEditChapterRulesSection.swift": {
+      "silent spinner": "story-flow chapter rule editor placeholder (story-flow theme on hold this round)"
+    },
+    "App/ProjectEditOverviewKit.swift": {
+      "hidden nav": "full-bleed 地图 page: transparent bar over the map, system back and inline title kept"
+    },
+    "App/PublishingModesViews.swift": {
+      "page spinner": "P10 search status, not a page loader: the place-search query runs over the map and kept results in the picker sheet"
+    },
+    "App/PushNotificationAndLiveActivitySectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/QuestifyMotion.swift": {
+      "button style": "QuestifyCardButtonStyle: press-scale feedback for tappable cards, not a button look"
+    },
+    "App/QuestifyMotionComponents.swift": {
+      "button style": "QuestifyPrimaryButtonStyle definition kept for merchant call sites (out of scope); player sites now use .borderedProminent"
+    },
+    "App/QuestifyPalette.swift": {
+      "raw colour": "brand tint token definition (light/dark), the palette itself"
+    },
+    "App/ReformWorkPackagesW02ToW20SectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/RegistrationPaySection.swift": {
+      "locale money": "amountText is RegistrationUIMoney.display(_:locale:currencyCode:) — already the locale money rule (CN¥ in en, ¥ in zh) from the order currency"
+    },
+    "App/ReleaseArchiveChecklistSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/RoamAndExplorationParitySectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/RoamBrowserView.swift": {
+      "card shadow": "map chrome (level A): the round material control floating over the 漫游 map",
+      "custom search": "漫游 browser map mode: Maps-style search field pinned inside the persistent results sheet over the live map; list mode uses system .searchable (RoamBrowserView searchable modifier)",
+      "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list"
+    },
+    "App/RoamExplorationExportView.swift": {
+      "page spinner": "P10 status, not a page loader: export preparing after the Prepare tap, form stays (reviewed run 100)"
+    },
+    "App/RoamLiveSessionView.swift": {
+      "hidden nav": "live roam game HUD over a full-screen map"
+    },
+    "App/RoamPOIActions.swift": {
+      "section failure": "place-sheet command result: a refused check-in / location error with the server title and message, then 重试 the command"
+    },
+    "App/RoamPassportPrivateToolsViews.swift": {
+      "section failure": "private-tool issue with two actions (重试 + 知道了 dismiss) in the passport tools sheet; not a section load"
+    },
+    "App/RoamPosterScanView.swift": {
+      "page spinner": "P10 status, not a page loader: poster scan phase words in place of the status row (reviewed run 100)"
+    },
+    "App/RoamSubpageParityViews.swift": {
+      "raw radius": "MP stamp printer art (printer slot 2 pt, paper 12.5 pt sized to the 63.5 pt printer image) and the scratch-to-reveal foil; drawn art, not cards"
+    },
+    "App/SearchMapCanvas.swift": {
+      "raw colour": "map route stroke with light/dark values on a full-screen map"
+    },
+    "App/SevenDayLaunchCriticalPathSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/SocialPublicProfileView.swift": {
+      "hidden nav": "full-screen photo viewer (black stage), system close button"
+    },
+    "App/StoreKit2SubscriptionAndRefundSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/StoryWalkingAndFogSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/ThreeDocumentMasterCrosswalkSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/UITestFlowReadinessAnchorSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/Wave3HandoffStatusSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/WeChatAndAppleSignInNonceStateSectionView.swift": {
+      "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/WorkshopCreatorPendingView.swift": {
+      "section failure": "workshop submission issue (a write) with the saved attempt and its own retry below; not a section load (run 69)"
+    },
+    "App/NativeMotionReminderViews.swift": {
+      "status capsule": "G8-kits: mini-program walk step panel pill (playkit-walk/index.wxss)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/CameraKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/ChoiceKits.swift": {
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)"
+    },
+    "App/NativeR2/Games/NativeGameBarterMixerKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameSensorKit.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameSortKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameTimedKit.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    }
+  },
+  "baseline": {
+    "App/MessagingHistoryView.swift": {
+      "manual paging": 1
+    },
+    "App/RoamCreatedStampView.swift": {
+      "manual paging": 1
+    },
+    "App/RoamExperienceHubView.swift": {
+      "manual paging": 1
+    }
+  }
+}

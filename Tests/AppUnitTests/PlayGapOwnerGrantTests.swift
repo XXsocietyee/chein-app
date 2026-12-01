@@ -12,12 +12,12 @@ final class PlayGapOwnerGrantTests: XCTestCase {
     }
 
     func testGrantDoesNotRaiseTheContractBaseline() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 12)  // 2026-11-13 backend-final-gaps: only the 12 backend-closed workshop stubs stay missing (each row says why)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home/return/restore"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/npc/chat/delete"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/action-budget/command"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/npc/chat/delete"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/action-budget/command"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/sms/send"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/merchant/operations/intent"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/marketing/product/order"))
@@ -45,7 +45,7 @@ final class PlayGapOwnerGrantTests: XCTestCase {
         for gated in [PlayerGapService.editionEmptyReasonPath, "api/club/lead/release-station", "api/club/lead/unlock-chapter-receipt"] {
             XCTAssertFalse(ReviewedProductionGateLeases.playPaths.contains(gated), gated)
         }
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(apiHost: "www.chengyinhub.com"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: "www.chengyinhub.com"))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: "www.chengyinhub.com"))
     }
 }

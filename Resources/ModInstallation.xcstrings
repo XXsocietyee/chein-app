@@ -330,7 +330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation could not be confirmed. Check the original request before trying another action."
+            "value": "Cancellation couldn't be confirmed. Check the original request before trying another action."
           }
         },
         "zh-Hans": {
@@ -1248,7 +1248,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installation cancelled"
+            "value": "Installation canceled"
           }
         },
         "zh-Hans": {
@@ -2330,7 +2330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original review: 0 pending, 1 approved, 2 rejected, 3 escalated, 4 cancelled. Approval is not W02 commercial publication."
+            "value": "Original review: 0 pending, 1 approved, 2 rejected, 3 escalated, 4 canceled. Approval is not W02 commercial publication."
           }
         }
       }
@@ -2703,7 +2703,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original local request journal is unavailable. Its records have not been cleared or replaced."
+            "value": "The original local request journal is unavailable. Its records haven't been cleared or replaced."
           }
         },
         "zh-Hans": {
@@ -2720,7 +2720,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read did not confirm the original request’s result (UNKNOWN). A 404, failure or timeout does not authorize a new installation request."
+            "value": "This read didn't confirm the original request’s result (UNKNOWN). A 404, failure or timeout doesn't authorize a new installation request."
           }
         },
         "zh-Hans": {
@@ -2846,6 +2846,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新同一原请求与原历史"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the result of your earlier answer. It doesn't mean you can still answer below, and using up your tries doesn't mean you got it right."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是该原请求的服务端回执，不代表下方最新状态仍可提交；次数耗尽不等于答对。"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.request": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回执版本"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.qaCorrect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answer was correct"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务端判定：答对"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.qaIncorrect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your answer wasn't correct"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务端判定：未答对"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.qaFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question is finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本题已结束"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.qaOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question isn't finished yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本题尚未结束"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.attempts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tries used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用次数"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.step": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current step"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务端记录步骤"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.stepFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This choice is finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该选择步骤已结束"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.stepOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This choice isn't finished yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该选择步骤尚未结束"
+          }
+        }
+      }
+    },
+    "modInstallation.nativeReceipt.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your earlier answer (may have changed since)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原动作回执（非当前状态）"
           }
         }
       }

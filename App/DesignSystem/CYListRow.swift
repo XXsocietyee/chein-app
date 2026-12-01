@@ -167,7 +167,7 @@ struct CYListRow<Leading: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(tone == .danger ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
+        .foregroundStyle(tone == .danger ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.primary))
         .opacity(effectiveDisabled ? 0.4 : 1)
         .contentShape(Rectangle())
         // One VoiceOver stop per row: "title, meta, value".

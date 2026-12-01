@@ -68,10 +68,14 @@ import SwiftUI
             } else if attempted {
                 ContentUnavailableView {
                     Label("d7.channelPersonal.unavailableTitle", systemImage: "pin.slash")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelPersonal.reload") { Task { await open() } }
-                }
-            } else { ProgressView() }
+                } }
+            } else {
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .nativeChannelFlowPage()
         .navigationTitle(Text("d7.channelPersonal.title")).navigationBarTitleDisplayMode(.inline)

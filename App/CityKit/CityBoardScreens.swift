@@ -71,7 +71,7 @@ struct CityBoardView: View {
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .environment(\.colorScheme, .dark)
         .frame(height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             if let holdings = store.holdings {
                 HStack(spacing: 6) {
@@ -81,6 +81,8 @@ struct CityBoardView: View {
                 }
                 .cyText(.caption, weight: .semibold).foregroundStyle(palette.textPrimary)
                 .padding(.horizontal, 10).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()).padding(CYSpacing.md)
+                // a11y-dt: the capsule repeats the 持有 stat and menu row below; capped so it never overflows the 220 pt map at AX sizes.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -117,14 +119,7 @@ struct CityBoardView: View {
     }
 
     private var skeleton: some View {
-        VStack(spacing: CYSpacing.md) {
-            CYSkeleton().frame(height: 220)
-            CYSkeleton().frame(height: 60)
-            CYSkeleton().frame(height: 52)
-            CYSkeleton().frame(height: 52)
-            ForEach(0..<3, id: \.self) { _ in CYSkeleton().frame(height: 72) }
-        }
-        .accessibilityLabel(Text(verbatim: copy("加载中", "Loading")))
+        CYSkeleton(variant: .detail)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -140,7 +135,7 @@ struct CityBoardView: View {
 
     private func moreLink(_ text: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack { Text(verbatim: text); Image(systemName: "chevron.right").imageScale(.small) }
+            HStack { Text(verbatim: text); Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
                 .cyText(.meta).foregroundStyle(palette.textSecondary).frame(minHeight: 44)
         }
         .buttonStyle(.plain)
@@ -150,7 +145,7 @@ struct CityBoardView: View {
         Button(action: action) {
             HStack(spacing: CYSpacing.md) {
                 Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(palette.textPrimary)
-                    .frame(width: 36, height: 36).background(palette.bgRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(width: 36, height: 36).background(palette.bgRaised, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title).cyText(.cardTitle).foregroundStyle(palette.textPrimary)
@@ -160,7 +155,7 @@ struct CityBoardView: View {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.textTertiary).accessibilityHidden(true)
             }
             .padding(CYSpacing.md).frame(minHeight: 60)
-            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -200,7 +195,7 @@ struct CityMyPropertiesView: View {
                         }
                     }
                     .padding(CYSpacing.md)
-                    .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
                 }
             }
             .padding(.horizontal, CYSpacing.pageHorizontal).padding(.bottom, CYSpacing.xxxl)
@@ -224,6 +219,7 @@ struct CityRentLedgerView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var copy: CityCopy { CityCopy(locale: locale) }
 
     var body: some View {
@@ -241,7 +237,8 @@ struct CityRentLedgerView: View {
                 }
             }
             Section {
-                HStack(spacing: 0) {
+                let totalsLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(spacing: 0))
+                totalsLayout {
                     total(store.revenue?.todayPending, copy("今天待入账", "Pending today"))
                     total(store.revenue?.todayAvailable, copy("今天已入账", "Settled today"))
                     total(store.revenue?.threshold, copy("每日上限", "Daily threshold"))
@@ -256,16 +253,18 @@ struct CityRentLedgerView: View {
                 }
                 ForEach(events) { event in
                     let place = store.place(id: event.propertyId)
-                    HStack(spacing: CYSpacing.md) {
+                    let rowLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+                    rowLayout {
                         CityDeedPhoto(url: place?.photoURL, corner: 10).frame(width: 44, height: 44)
                             .overlay(alignment: .leading) { Rectangle().fill(CityTokens.district(place?.districtIndex ?? 0)).frame(width: 3) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: place.map { copy.title($0) } ?? copy("我的地盘", "My place")).cyText(.cardTitle).foregroundStyle(palette.textPrimary)
                             Text(verbatim: [event.visitorMasked, event.createdAt.map { copy.clock($0.date) }].compactMap { $0 }.joined(separator: " · "))
                                 .cyText(.caption).foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                             Text(verbatim: "+\(event.granted)").cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textPrimary)
                             CityStatusTag(text: stateLabel(event.yieldState), tone: event.yieldState == .void ? .error : .neutral)
                         }
@@ -290,12 +289,14 @@ struct CityRentLedgerView: View {
     }
 
     private func total(_ value: Int64?, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: value.map { "\($0)" } ?? "—").cyText(.dataXL).foregroundStyle(palette.textPrimary)
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {
+            Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(value ?? 0)))
+                .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
         .accessibilityElement(children: .combine)
     }
 

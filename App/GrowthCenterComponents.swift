@@ -22,7 +22,10 @@ struct GrowthCenterIssueView: View {
     /// MP copy per slot: the failure / denied title the MP shows where this issue sits (nil keeps the shared key).
     var failedTitle: LocalizedStringKey? = nil
     var deniedTitle: LocalizedStringKey? = nil
+    /// G8-C: the MP button copy where it differs from 重新加载 (growthcenter wxml:71 徽章 failure reads 重试).
+    var retryTitle: LocalizedStringKey? = nil
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
         Group {
             if issue == .network {
@@ -32,12 +35,12 @@ struct GrowthCenterIssueView: View {
                              actionIdentifier: "growth.retry",
                              kind: .offline,
                              action: retry)
-            } else if issue == .login, rootTabSwitch.isAvailable {
-                // GROWTH-3: MP access gate — 登录 opens 我的 instead of a dead-end line.
+            } else if issue == .login, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                // GROWTH-3: MP access gate — 登录 instead of a dead-end line (mp-states r3: the sign-in sheet over this page).
                 CYEmptyState(systemImage: "lock", issueTitle,
                              messageIdentifier: "growth.issue",
                              actionTitle: "auth.signIn", actionIdentifier: "growthCenter.signIn",
-                             action: { rootTabSwitch(.mine) })
+                             action: signIn)
             } else if issue == .login || issue == .notConfigured {
                 Label {
                     Text(issue == .login ? issueTitle : LocalizedStringKey(issue.localizationKey))
@@ -49,7 +52,8 @@ struct GrowthCenterIssueView: View {
                              issueTitle,
                              detailVerbatim: serverDetail,
                              messageIdentifier: "growth.issue",
-                             actionTitle: retry == nil ? nil : "growth.retry",
+                             // G1-collect: MP growthcenter wxml:12 — the page-level 当前身份不能查看成长记录 CTA reads 刷新.
+                             actionTitle: retry == nil ? nil : (issue == .denied && deniedTitle == nil ? "growth.refresh" : (retryTitle ?? "growth.retry")),
                              actionIdentifier: "growth.retry",
                              kind: .failure,
                              action: retry)

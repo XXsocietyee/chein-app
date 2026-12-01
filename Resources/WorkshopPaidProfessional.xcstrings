@@ -118,7 +118,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取…"
+            "value": "加载中…"
           }
         },
         "en": {
@@ -380,7 +380,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City orientation"
+            "value": "City orienteering"
           }
         }
       }
@@ -908,7 +908,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request is terminally cancelled and cannot be revived."
+            "value": "This request is terminally canceled and cannot be revived."
           }
         }
       }

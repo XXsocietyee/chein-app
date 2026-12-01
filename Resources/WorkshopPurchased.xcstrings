@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No purchased license records are available."
+            "value": "You haven’t bought any packages yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无可读取的已购许可记录。"
+            "value": "还没有已购的玩法包。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account or read approval changed. Return and reopen this page."
+            "value": "Your account changed. Go back and open this page again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号或读取批准已变化，请返回后重新打开。"
+            "value": "账号已切换，请返回后重新打开。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The purchased record could not be verified. Try again later."
+            "value": "Couldn’t load your purchased packages. Try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法验证已购记录，请稍后重试。"
+            "value": "暂时无法读取已购记录，请稍后重试。"
           }
         }
       }
@@ -566,13 +566,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Purchased library is not configured"
+            "value": "Purchased packages aren’t available yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已购库尚未配置"
+            "value": "已购玩法包暂未开放"
           }
         }
       }
@@ -582,13 +582,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Independent purchased-record read approval and a reviewed service are required. Sign-in or FREE claim access cannot enable this page."
+            "value": "This feature is still being set up. Check back later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要独立的已购记录读取批准和已审查服务，登录或免费领取读取权限不能启用此页。"
+            "value": "这项功能还在准备中，稍后再来看看。"
           }
         }
       }

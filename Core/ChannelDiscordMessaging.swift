@@ -563,12 +563,49 @@ public enum ChannelMessageBurstGrouper {
     public static func formatDivider(_ divider: IMInboxTime.DividerText, locale: Locale = ChannelCopy.defaultLocale) -> String {
         switch divider {
         case let .today(clock):
-            return ChannelCopy.text("今天 \(clock)", "Today \(clock)", locale: locale)
+            return ChannelCopy.text("今天 \(clock)", "Today \(localeClock(clock, locale: locale))", locale: locale)
         case let .yesterday(clock):
-            return ChannelCopy.text("昨天 \(clock)", "Yesterday \(clock)", locale: locale)
+            return ChannelCopy.text("昨天 \(clock)", "Yesterday \(localeClock(clock, locale: locale))", locale: locale)
         case let .date(month, day, clock):
-            return String(format: "%02d-%02d %@", month, day, clock)
+            // Same fields as the MP `MM-dd HH:mm`, written the way each language reads a date (ADA 1128 d4-channel-chat):
+            // zh "11月7日 09:00"; en "Nov 7, 9:00 AM" (a bare "11-07" reads as a range).
+            if ChannelCopy.isChinese(locale) { return "\(month)月\(day)日 \(clock)" }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            let months: [String] = formatter.shortMonthSymbols ?? []
+            let name = months.indices.contains(month - 1) ? months[month - 1] : String(month)
+            return "\(name) \(day), \(localeClock(clock, locale: locale))"
         }
+    }
+
+    /// Discord-style day divider: only the day ("今天" / "昨天" / "11月7日"; en "Today" / "Yesterday" / "Nov 7").
+    public static func formatDayDivider(_ divider: IMInboxTime.DividerText, locale: Locale = ChannelCopy.defaultLocale) -> String {
+        switch divider {
+        case .today: return ChannelCopy.text("今天", "Today", locale: locale)
+        case .yesterday: return ChannelCopy.text("昨天", "Yesterday", locale: locale)
+        case let .date(month, day, _):
+            if ChannelCopy.isChinese(locale) { return "\(month)月\(day)日" }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            let months: [String] = formatter.shortMonthSymbols ?? []
+            let name = months.indices.contains(month - 1) ? months[month - 1] : String(month)
+            return "\(name) \(day)"
+        }
+    }
+
+    /// en-layout r3: the MP "HH:mm" clock in the locale's own hour cycle ("9:00 AM" in en-US); unparsable text is kept.
+    static func localeClock(_ clock: String, locale: Locale) -> String {
+        let parts: [Int] = clock.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return clock }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? calendar.timeZone
+        guard let date = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1, hour: parts[0], minute: parts[1])) else { return clock }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
+        return formatter.string(from: date)
     }
 
     public static func group(
@@ -655,11 +692,21 @@ public enum ChannelMessageBurstGrouper {
 
         for (index, item) in visibleAfterBlock.enumerated() {
             let message = item.wireMessage
-            let rawDivider = dividersByMessageID[message.id].map { formatDivider($0, locale: contentFilter.locale) }
-            // The first message in the transcript always gets a divider in `IMInboxTime.dividers`,
-            // while subsequent dividers indicate a >5m gap.
-            let gapDivider = index == 0 ? nil : rawDivider
+            // Discord channel rule (owner 11-29): a divider only where the calendar day changes (China time),
+            // never inside a day; the author header carries the time. The 5-minute burst window still splits groups.
             let parsedDate = IMInboxTime.parse(message.createdAt)
+            let previousDate = index == 0 ? nil : IMInboxTime.parse(visibleAfterBlock[index - 1].wireMessage.createdAt)
+            let dayChanged: Bool = {
+                guard index > 0 else { return true }
+                guard let parsedDate, let previousDate else { return dividersByMessageID[message.id] != nil }
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = IMInboxTime.chinaZone
+                return !calendar.isDate(parsedDate, inSameDayAs: previousDate)
+            }()
+            let rawDivider: String? = dayChanged
+                ? parsedDate.map { formatDayDivider(IMInboxTime.dividerText($0, now: now), locale: contentFilter.locale) }
+                : nil
+            let gapDivider = index == 0 ? nil : rawDivider
             let senderID = message.senderID ?? 0
             let isSystemOrTombstone = senderID <= 0 || !message.isPayloadVisible
 
@@ -747,8 +794,7 @@ public enum ChannelMessageBurstGrouper {
     }
 
     private static func isApprovedAttachmentURL(_ raw: String) -> Bool {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return trimmed.hasPrefix("https://") || trimmed.hasPrefix("http://127.0.0.1") || trimmed.hasPrefix("http://localhost")
+        ObjectCardMediaPolicy.origin(raw) != nil
     }
 
     private static func extractReplyReference(
@@ -3025,8 +3071,7 @@ public enum ClubTabAndAdminParityCatalog {
             surfaceKey: "club.create_edit",
             miniProgramRoute: "pages/club/create/index",
             title: "创建与编辑俱乐部",
-            backendEndpoints: ["api/club/create"],
-            nativeOnlyEndpoints: ["api/club/update"]
+            backendEndpoints: ["api/club/create", "api/club/update-mine"]
         ),
         ClubAdminSurfaceContractStatus(
             surfaceKey: "club.roles",
@@ -3112,4 +3157,43 @@ public enum ChannelCopy {
     public static let defaultLocale = Locale(identifier: "zh-Hans")
     public static func isChinese(_ locale: Locale) -> Bool { AppLanguage.interfaceIsChinese(locale) }
     public static func text(_ zh: String, _ en: String, locale: Locale) -> String { isChinese(locale) ? zh : en }
+}
+
+/// MP `pages/club/governance` shows a ban as 封禁原因：{{banReason}}: the reason sentence only, never a
+/// machine code. Older writes stored "CODE: text" in `reason`, and reads without `reasonCode` default to
+/// "VIOLATION", so the line strips a leading code and falls back to a localized label for the code.
+public enum ChannelBanReasonCopy {
+    /// Stored English sentence of earlier channel bans; shown in the reader's language.
+    public static let legacyDefaultSentence = "Banned by club administrator for violating channel safety rules"
+
+    public static func defaultSentence(locale: Locale) -> String {
+        ChannelCopy.text("违反频道安全规则，已被管理员封禁", legacyDefaultSentence, locale: locale)
+    }
+
+    public static func label(code: String, locale: Locale) -> String {
+        switch code.uppercased() {
+        case "HARASSMENT": return ChannelCopy.text("骚扰或辱骂", "Harassment or abuse", locale: locale)
+        case "SPAM", "SPAM_SCAM": return ChannelCopy.text("垃圾或诈骗信息", "Spam or scam", locale: locale)
+        case "OBJECT_CONTENT": return ChannelCopy.text("违法或不良内容", "Illegal or objectionable content", locale: locale)
+        default: return ChannelCopy.text("违反频道规则", "Broke the channel rules", locale: locale)
+        }
+    }
+
+    public static func reason(code: String, text: String, locale: Locale) -> String {
+        var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = body.firstIndex(of: ":") {
+            let prefix = body[body.startIndex..<colon]
+            let isCode = !prefix.isEmpty && prefix.allSatisfy { ch in ch == "_" || (ch.isASCII && (ch.isUppercase || ch.isNumber)) }
+            if isCode {
+                body = String(body[body.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        if body == legacyDefaultSentence { return defaultSentence(locale: locale) }
+        if body.isEmpty { return label(code: code, locale: locale) }
+        return body
+    }
+
+    public static func line(code: String, text: String, locale: Locale) -> String {
+        ChannelCopy.text("封禁原因：", "Reason: ", locale: locale) + reason(code: code, text: text, locale: locale)
+    }
 }

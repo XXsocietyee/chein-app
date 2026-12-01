@@ -53,7 +53,7 @@ struct TeamReformEntries: View {
             }
             if hooks.capabilities.allows(.teamFirstMeeting), let owner = hooks.meetingOwner, let journal = hooks.meetingJournal,
                journal.outstanding(owner: owner, teamId: String(detail.team.id)) != nil {
-                Button { open(.meeting(teamID: detail.team.id)) } label: { Text(verbatim: "查原会面请求") }
+                Button { open(.meeting(teamID: detail.team.id)) } label: { Text("teamReform.r3.meeting.recovery") }
                     .accessibilityIdentifier("teamReform.meeting.recovery")
             }
         }
@@ -89,13 +89,16 @@ struct TeamReformSheetHost: View {
                 case .closed:
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.invite.unavailable") } icon: { Image(systemName: "lock") }
-                    }
-                case .loading: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("teamReform.loading"))
+                    }.listRowBackground(Color.clear)
+                case .loading: CYSkeleton(variant: .row, label: "teamReform.loading").listRowBackground(Color.clear)
                 case .failed:
-                    Label { Text("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.red) }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("teamReform.invite.loadFailed")
-                    Button("action.retry") { Task { await box.run { await $0.open() } } }
+                    ContentUnavailableView {
+                        Label { Text("teamReform.invite.loadFailed").accessibilityIdentifier("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: { CYStateActions {
+                        Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("teamReform.invite.retry")
+                    } }.listRowBackground(Color.clear)
                 case .ready: content
                 }
             }.cyPageTitle("teamReform.invite.title")
@@ -118,9 +121,9 @@ struct TeamReformSheetHost: View {
                         .accessibilityIdentifier("teamReform.invite.friend.\(friend.friendId)")
                 }
             } header: { Text("teamReform.invite.choose") } footer: {
-                Text(verbatim: "\(batch.selected.count) / \(batch.maximum)").accessibilityIdentifier("teamReform.invite.count")
+                Text(verbatim: "\(batch.selected.count) / \(batch.maximum)").accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: batch.selected.count)) \(String(describing: batch.maximum))")).accessibilityIdentifier("teamReform.invite.count")
             }
-            if flow.issue == .overLimit { Label { Text("teamReform.invite.overLimit") } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) } }
+            if flow.issue == .overLimit { Label { Text("teamReform.invite.overLimit") } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText) } }
             if let reviewed = flow.reviewed {
                 Section("teamReform.invite.review") {
                     Text(verbatim: "\(reviewed.count)").cyText(.numericBody).monospacedDigit().accessibilityIdentifier("teamReform.invite.reviewCount")
@@ -167,14 +170,14 @@ struct TeamReformSheetHost: View {
                     Spacer()
                     switch batch.deliveries[friend.friendId] ?? .notSent {
                     case .sent:
-                        if flow.revokeUnknown.contains(friend.friendId) { Text("teamReform.invite.revokeUnknown").font(.subheadline).foregroundStyle(.orange) }
+                        if flow.revokeUnknown.contains(friend.friendId) { Text("teamReform.invite.revokeUnknown").font(.subheadline).foregroundStyle(CYColor.warningText) }
                         Button("teamReform.invite.revoke", role: .destructive) { Task { await box.run { await $0.revoke(friendId: friend.friendId) } } }
                             .buttonStyle(.borderless)
                             .disabled(flow.busy).accessibilityIdentifier("teamReform.invite.revoke.\(friend.friendId)")
                     case .revoked: Text("teamReform.invite.revokedState").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("teamReform.invite.revoked.\(friend.friendId)")
-                    case .rejected: Text("teamReform.invite.rejected").font(.subheadline).foregroundStyle(.red)
-                    case .unknown: Text("teamReform.invite.unknown").font(.subheadline).foregroundStyle(.orange)
-                    case .failed, .notSent: Text("teamReform.invite.retryable").font(.subheadline).foregroundStyle(.orange)
+                    case .rejected: Text("teamReform.invite.rejected").font(.subheadline).foregroundStyle(CYColor.dangerText)
+                    case .unknown: Text("teamReform.invite.unknown").font(.subheadline).foregroundStyle(CYColor.warningText)
+                    case .failed, .notSent: Text("teamReform.invite.retryable").font(.subheadline).foregroundStyle(CYColor.warningText)
                     }
                 }
             }
@@ -201,15 +204,20 @@ struct TeamReformSheetHost: View {
                 case .closed:
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.meeting.unavailable") } icon: { Image(systemName: "lock") }
-                    }
-                case .loading: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("teamReform.loading"))
+                    }.listRowBackground(Color.clear)
+                case .loading: CYSkeleton(variant: .row, label: "teamReform.loading").listRowBackground(Color.clear)
                 case .notEligible:
                     ContentUnavailableView {
                         Label { Text("teamReform.meeting.notEligible").accessibilityIdentifier("teamReform.meeting.notEligible") } icon: { Image(systemName: "person.crop.circle.badge.xmark") }
-                    }
+                    }.listRowBackground(Color.clear)
                 case .failed:
-                    Label { Text("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.red) }
-                    Button("action.retry") { Task { await box.run { await $0.open() } } }
+                    ContentUnavailableView {
+                        Label { Text("teamReform.meeting.loadFailed").accessibilityIdentifier("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: { CYStateActions {
+                        Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("teamReform.meeting.retry")
+                    } }.listRowBackground(Color.clear)
                 case .active: if let meeting = flow.meeting { active(meeting) }
                 }
             }.cyPageTitle("teamReform.meeting.title")
@@ -233,19 +241,19 @@ struct TeamReformSheetHost: View {
             case .confirmationPending:
                 Text("teamReform.meeting.pending").accessibilityIdentifier("teamReform.meeting.pending")
                 if flow.cancelCase == .sentUnknown {
-                    Text(verbatim: "确认已发出但结果未知，不能重发。请查原请求。").accessibilityIdentifier("teamReform.meeting.cancel.sentUnknown")
+                    Text("teamReform.r3.meeting.sentUnknown").accessibilityIdentifier("teamReform.meeting.cancel.sentUnknown")
                 }
                 Button("teamReform.meeting.checkResult") { Task { await box.run { await $0.readBackConfirmation() } } }
                     .disabled(flow.busy).accessibilityIdentifier("teamReform.meeting.checkResult")
             case .met:
                 statusLabel("teamReform.meeting.met", systemImage: "checkmark.seal.fill", tint: .green).accessibilityIdentifier("teamReform.meeting.met")
                 if flow.cancelCase == .confirmed {
-                    Text(verbatim: "会面已确认，取消不会再次确认。").accessibilityIdentifier("teamReform.meeting.cancel.confirmed")
+                    Text("teamReform.r3.meeting.alreadyConfirmed").accessibilityIdentifier("teamReform.meeting.cancel.confirmed")
                 }
             case .cancelled:
                 statusLabel("teamReform.meeting.cancelled", systemImage: "xmark.octagon", tint: .secondary).accessibilityIdentifier("teamReform.meeting.cancelled")
                 if flow.cancelCase == .notSent {
-                    Text(verbatim: "确认尚未发送，已在本地取消。").accessibilityIdentifier("teamReform.meeting.cancel.notSent")
+                    Text("teamReform.r3.meeting.notSent").accessibilityIdentifier("teamReform.meeting.cancel.notSent")
                 }
                 if flow.cancelUnknown { Text("teamReform.meeting.cancelUnknown") }
             case .expired: statusLabel("teamReform.meeting.expired", systemImage: "clock.badge.xmark", tint: .orange)
@@ -298,12 +306,9 @@ struct TeamReformSheetHost: View {
 /// Renders the server-issued opaque code locally; nothing is cached or shared.
 private struct TeamMeetingCodeImage: View {
     let payload: String
+    @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(payload.utf8); filter.correctionLevel = "M"
-        guard let output = filter.outputImage,
-              let bitmap = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: bitmap)
+        memo.image(key: payload) { CYQRCodeRenderer.image(for: payload, correctionLevel: "M") }
     }
     var body: some View {
         if let image {

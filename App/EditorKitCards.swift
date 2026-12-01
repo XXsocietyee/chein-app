@@ -93,7 +93,8 @@ struct EditorCardFooter: View {
                         EditorStepper(
                             value: Binding(get: { count }, set: { limit = .limited(EditorNumber.clamp($0, to: EditorAttemptLimit.range)) }),
                             range: EditorAttemptLimit.range,
-                            unit: .times
+                            unit: .times,
+                            fieldLabel: EditorKitText.text("editorKit.cardFooter.limit")
                         )
                     }
                     .frame(minHeight: EditorKitMetric.switchRowMinHeight)
@@ -277,13 +278,13 @@ struct EditorBottomBar<Secondary: View>: View {
                     secondary()
                 }
                 Button(action: primary) {
-                    if primaryBusy {
-                        ProgressView().tint(palette.actionPrimaryFg)
-                    } else {
+                    CYBusyLabel(busy: primaryBusy) {
                         primaryTitle
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.editorPrimary(fullWidth: true))
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .disabled(!primaryEnabled || primaryBusy)
                 .modifier(EditorOptionalIdentifier(identifier: primaryID))
             }

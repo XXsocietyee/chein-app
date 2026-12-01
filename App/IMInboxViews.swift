@@ -29,7 +29,9 @@ struct IMInboxTimeLabel: View {
         case .clock(let value)?: Text(verbatim: value)
         case .yesterday?: Text("im.time.yesterday")
         case .weekday(let day)?: Text(Self.weekdayKey(day))
-        case .monthDay(let month, let day)?: Text("im.time.monthDay \(month) \(day)")
+        case .monthDay(let month, let day)?:
+            Text("im.time.monthDay \(month) \(day)")
+                .accessibilityLabel(Text(verbatim: PageTemplateVoiceOver.monthDay(month: month, day: day)))
         case nil: EmptyView()
         }
     }
@@ -53,7 +55,9 @@ struct IMChatDividerLabel: View {
         switch divider {
         case .today(let clock): Text(verbatim: clock)
         case .yesterday(let clock): Text("im.time.yesterdayAt \(clock)")
-        case .date(let month, let day, let clock): Text("im.time.monthDayAt \(month) \(day) \(clock)")
+        case .date(let month, let day, let clock):
+            Text("im.time.monthDayAt \(month) \(day) \(clock)")
+                .accessibilityLabel(Text(verbatim: PageTemplateVoiceOver.monthDay(month: month, day: day) + " " + clock))
         }
     }
 }
@@ -65,6 +69,7 @@ struct IMUnreadBadge: View {
     let count: Int?
     var muted = false
     var unknownAsDash = false
+    @QuestifyReduceMotion private var reduceMotion
     private var text: String? {
         unknownAsDash ? IMListPageReady.rowUnreadBadge(count) : IMInboxSummary.badgeText(count)
     }
@@ -75,9 +80,11 @@ struct IMUnreadBadge: View {
             Text(verbatim: text)
                 .font(.subheadline.weight(.semibold)).monospacedDigit()
                 .contentTransition(.numericText())
-                .foregroundStyle(quiet ? Color.secondary : Color.accentColor)
+                .foregroundStyle(quiet ? Color.secondary : CYColor.brand)
                 .accessibilityLabel(Text("messaging.unread"))
                 .accessibilityValue(text == IMListPageReady.unknownMark ? Text("im.list.unread.unknown") : Text(verbatim: text))
+                // C5 social: drive the numericText roll when the count changes (instant under Reduce Motion).
+                .animation(reduceMotion ? nil : .snappy, value: text)
         }
     }
 }
@@ -95,7 +102,13 @@ struct IMInboxRow: View {
         HStack(alignment: .center) {
             IMRemoteAvatar(url: conversation.kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(conversation.counterparty?.avatar)) {
                 // MP im/list/index.wxml:138-141: the system row keeps its glyph; a person falls back to `/images/d_profile.png`.
-                if conversation.kind == .system || conversation.kind == .group {
+                if conversation.kind == .system {
+                    // G8 messages-square (MP im/list/index.wxss:51-55 `.sys-avatar`): bell in `--cy-info` on the raised card fill.
+                    ZStack {
+                        CYColor.bgRaised
+                        Image(systemName: "bell.fill").font(.title2).foregroundStyle(CYColor.infoText)
+                    }
+                } else if conversation.kind == .group {
                     CYIMCoverArt(seed: "\(conversation.id)", systemImage: symbol, symbolSize: avatarSize * 0.4)
                 } else {
                     MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
@@ -103,12 +116,7 @@ struct IMInboxRow: View {
             }
                 .frame(width: typeSize.isAccessibilitySize ? 44 : avatarSize, height: typeSize.isAccessibilitySize ? 44 : avatarSize)
                 .clipShape(Circle())
-                .overlay(alignment: .topTrailing) {
-                    // Unread dot on the avatar; the count badge stays on the preview line.
-                    if (conversation.unread ?? 0) > 0 && conversation.muted != true {
-                        Circle().fill(Color.accentColor).frame(width: 12, height: 12).offset(x: 2, y: -2)
-                    }
-                }
+                // G8 messages-square: MP im/list has no avatar dot; the unread count is the red pill on the preview line.
                 .accessibilityHidden(true)
             VStack(alignment: .leading) {
                 if typeSize >= .xxLarge {
@@ -121,8 +129,10 @@ struct IMInboxRow: View {
                     }
                 } else {
                     HStack(alignment: .firstTextBaseline) {
+                        // MP im/list/index.wxss:62-66: the name is one line with an ellipsis.
                         MessagingConversationName(conversation: conversation)
                             .font(.headline)
+                            .lineLimit(1)
                         officialChip.fixedSize()
                         muteMark
                         Spacer(minLength: 4)
@@ -132,11 +142,15 @@ struct IMInboxRow: View {
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
+                    // MP im/list/index.wxss:69-73: the preview is one line with an ellipsis (wraps only at AX sizes).
                     MessagingPreview(conversation: conversation)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .lineLimit(typeSize >= .xxLarge ? 3 : 1)
                     Spacer(minLength: 4)
-                    IMUnreadBadge(count: conversation.unread, muted: conversation.muted == true, unknownAsDash: true)
+                    // G8 messages-square (MP im/list/index.wxml:152, index.wxss:71-77,125-127): `unread > 0` only, a red
+                    // `--cy-danger` pill with white digits (99+), the quiet grey pill on a muted conversation.
+                    CYUnreadBadge(count: conversation.unread, style: conversation.muted == true ? .muted : .danger)
                 }
             }
         }
@@ -144,9 +158,12 @@ struct IMInboxRow: View {
     }
     @ViewBuilder private var officialChip: some View {
         if conversation.kind == .merchant {
+            // G8 messages-square (MP im/list/index.wxss:103-110 `.official-tag`): `--cy-color-status-info` on its soft fill.
             Text("im.inbox.officialTag")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(CYColor.infoText)
+                .padding(.horizontal, CYSpacing.xs)
+                .background(CYColor.infoSoft, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .accessibilityIdentifier("im.inbox.official.\(conversation.id)")
         }
     }
@@ -183,11 +200,15 @@ struct IMInboxRow: View {
             let value = try await reader.unreadTotal()
             guard !Task.isCancelled, reader.identity == identity else { return }
             total = value; loadedFor = identity
+            QuestWidgetBoardPublisher.unread(value)
             // Native r2 M4: the same read going up while the app is open pops a message island (no extra request).
             IslandUnreadBridge.observe(source: "imTotal", total: value, title: { .localized("island.message.new \($0)") }) {
                 MPNotificationTapRouter.shared.open(pagePath: IslandRoutes.messageCenter)
             }
-        } catch { if reader.identity == identity { total = nil } }
+        } catch {
+            // MP wave2 6bb7318d: a failed or malformed read keeps the count already shown for this account.
+            if reader.identity == identity, loadedFor != identity { total = nil }
+        }
     }
 }
 
@@ -312,12 +333,16 @@ struct IMRemoteAvatar<Fallback: View>: View {
         return url
     }
     var body: some View {
-        if let url {
-            AsyncImage(url: url) { phase in
-                if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback() }
+        // G6-a11y: decorative; the name always sits next to it, and the fallback asset name must never be spoken.
+        Group {
+            if let url {
+                CYAsyncImage(url: url) { phase in
+                    if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback() }
+                }
+            } else {
+                fallback()
             }
-        } else {
-            fallback()
         }
+        .accessibilityHidden(true)
     }
 }

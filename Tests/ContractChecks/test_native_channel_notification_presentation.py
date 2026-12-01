@@ -102,9 +102,9 @@ class NativeChannelNotificationPresentationSourceContracts(unittest.TestCase):
     def test_empty_loading_unverified_and_changed_access_do_not_claim_success(self):
         rows=self.catalog()
         def en(key):return rows['notification.'+key]['localizations']['en']['stringUnit']['value']
-        self.assertIn('original request is retained',en('state.outcomeUnknown'))
-        self.assertIn('current settings could not be loaded',en('state.refreshFailed'))
-        self.assertIn('historical result is hidden',en('state.appliedRedacted'))
+        self.assertIn("couldn't confirm your changes",en('state.outcomeUnknown'))
+        self.assertIn("couldn't load the latest settings",en('state.refreshFailed'))
+        self.assertIn('the details are hidden',en('state.appliedRedacted'))
         self.assertIn('empty list does not mean all channels are enabled',en('global.overrideBoundary'))
         self.assertIn('permission is still valid',en('recovery.confirm'))
 if __name__=='__main__':unittest.main()

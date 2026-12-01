@@ -80,7 +80,7 @@ import SwiftUI
                 Picker("merchantMarketing.section", selection: $selected) {
                     ForEach(surfaces) { item in Text(LocalizedStringKey(item.titleKey)).tag(item) }
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
                 .labelsHidden()
                 .accessibilityIdentifier("merchantMarketing.sectionPicker")
             }

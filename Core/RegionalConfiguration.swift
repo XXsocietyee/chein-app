@@ -5,12 +5,17 @@ public enum RegionalMarket: String, CaseIterable, Hashable, Sendable {
     case china = "CN"
     case unitedStates = "US"
 
+    /// The market's own language. One-app (owner 2026-11-27): no longer the first-launch default;
+    /// with no stored choice the UI follows the phone (`AppLanguage.deviceDefault`).
     public var defaultLanguage: AppLanguage {
         self == .china ? .simplifiedChinese : .english
     }
     /// Preserve every existing preference, including explicit System and its legacy fallback.
-    public func language(storedValue: String?) -> AppLanguage {
-        storedValue.map(AppLanguage.init(storedValue:)) ?? defaultLanguage
+    /// With no stored choice, follow the phone's preferred language (zh* → zh-Hans, otherwise English),
+    /// whatever the build market. The derived default is never written back.
+    public func language(storedValue: String?,
+                         preferredLanguages: [String] = Locale.preferredLanguages) -> AppLanguage {
+        storedValue.map(AppLanguage.init(storedValue:)) ?? AppLanguage.deviceDefault(preferredLanguages: preferredLanguages)
     }
 }
 
@@ -88,7 +93,9 @@ public struct RegionalConfiguration {
     /// route requires a mini-program WeChat code; a capability flag cannot supply it.
     /// Provider/deployment verification is still required before enabling SMS.
     public var implementedCapabilities: Set<RegionalCapability> {
-        market == .china ? [.domesticChinaPhone] : []
+        // Owner 11-28 04:30: the US market signs in with a +1 phone (E.164 through the same `api/login/phone` /
+        // `api/sms/send` routes). Still gated: the deployment must verify `.internationalPhone` before it shows.
+        market == .china ? [.domesticChinaPhone] : [.internationalPhone]
     }
     public func availability(of capability: RegionalCapability) -> RegionalCapabilityAvailability {
         guard desiredCapabilities.contains(capability) else { return .notRequested }
@@ -104,6 +111,12 @@ public struct RegionalConfiguration {
     public var canUseDomesticChinaPhone: Bool {
         availability(of: .domesticChinaPhone) == .available
     }
+    /// US +1 phone sign-in (E.164). Verified per deployment like the CN phone; never inferred from the language.
+    public var canUseInternationalPhone: Bool {
+        availability(of: .internationalPhone) == .available
+    }
+    /// Either market's phone sign-in can be called by this deployment.
+    public var canUsePhoneSignIn: Bool { canUseDomesticChinaPhone || canUseInternationalPhone }
 
     /// Absent capabilities stay hidden. Only an available capability is shown.
     public func isFeatureShown(_ capability: RegionalCapability) -> Bool {
@@ -142,6 +155,15 @@ public enum ReviewedMarketLaunch {
         let realm = realm.trimmingCharacters(in: .whitespacesAndNewlines)
         guard market == .china, base == chinaProductionBaseURL else { return false }
         return (try? storageScope(market: market, baseURL: base, bundleIdentifier: bundle, realm: realm)) != nil
+    }
+
+    /// US launch r1 (owner 2026-11-27): the US storefront runs on the same reviewed production backend.
+    /// The backend has no market split, so the US build is admitted onto the China backend deployment
+    /// (same host, same realm rules, same verified capabilities); the storefront market stays US for
+    /// presentation (phone country default, locale, merchant center off). Any other host returns false.
+    public static func admitsShippedUnitedStates(market: RegionalMarket, baseURL: String, bundleIdentifier: String, realm: String) -> Bool {
+        guard market == .unitedStates else { return false }
+        return admitsShippedChina(market: .china, baseURL: baseURL, bundleIdentifier: bundleIdentifier, realm: realm)
     }
 
     public static func configuration(market: RegionalMarket, baseURL: String) throws -> RegionalConfiguration {

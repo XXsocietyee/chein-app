@@ -78,7 +78,7 @@ struct RouteActionPageReadRequest {
                     Section { Text("playRoute.noCoordinates").accessibilityIdentifier("playRoute.noCoordinates") }
                 }
                 Section("playRoute.list") {
-                    if presentation.stops.isEmpty { Text("playRoute.empty").accessibilityIdentifier("playRoute.empty") }
+                    if presentation.stops.isEmpty { ContentUnavailableView("playRoute.empty", systemImage: "mappin.slash").accessibilityIdentifier("playRoute.empty") }
                     ForEach(presentation.stops) { stop in
                         if stop.canOpen {
                             Button { choose(stop.id, snapshot: snapshot, context: context) } label: { stopLabel(stop) }
@@ -92,8 +92,16 @@ struct RouteActionPageReadRequest {
                 }
             } else {
                 Section {
-                    Text("playRoute.unavailable").accessibilityIdentifier("playRoute.unavailable")
-                    if model.phase == .loading { CYLoadingStateView(rows: 2).accessibilityLabel(Text("playx.loading")) }
+                    // k60-states 314: while the first read runs only the loading rows show; a finished read with no
+                    // route is the failure state with its own retry (same read as the 刷新 pill below).
+                    if model.phase == .loading {
+                        CYLoadingStateView(rows: 2, label: "playx.loading")
+                    } else {
+                        CYStateLayout(kind: .failure, title: Text("playRoute.unavailable"),
+                                      primary: model.available ? (title: "playx.refresh", action: { retryRouteRead() }) : nil,
+                                      primaryIdentifier: "playRoute.unavailable.retry")
+                            .accessibilityIdentifier("playRoute.unavailable")
+                    }
                 }
             }
             if actionRead != nil {
@@ -110,14 +118,7 @@ struct RouteActionPageReadRequest {
                 }
             }
             Section {
-                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") {
-                    selected = nil
-                    Task {
-                        await model.load()
-                        appearActionRead()
-                        await readThisAction()
-                    }
-                }
+                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { retryRouteRead() }
                     .disabled(!model.available || model.phase == .loading || model.phase == .submitting)
                     .accessibilityIdentifier("playRoute.refresh").e1ActionRow()
                 CYPillButton("playRoute.back", style: .tertiary) { selected = nil; dismiss() }
@@ -126,8 +127,8 @@ struct RouteActionPageReadRequest {
         }.cyGroupedSurface()
         .privacySensitive()
         .cyHeroScreen()
-        .cyPushedChrome(domain: .game)
-        .tint(CYColor.gameAccent)
+        .cyPushedChrome(domain: .player)
+        .tint(CYColor.brand)
         .accessibilityIdentifier("playRoute.screen")
         .navigationDestination(item: $selected) { choice in
             let nodeID = choice.nodeID(in: model)
@@ -136,7 +137,7 @@ struct RouteActionPageReadRequest {
                     nodeDestination(nodeID)
                 } else { Text("playRoute.unavailable").accessibilityIdentifier("playRoute.selectionUnavailable") }
             }
-            .cyPushedChrome(domain: .game)
+            .cyPushedChrome(domain: .player)
             // The map is covered while its task is pushed. Observe retirement on
             // the visible destination too, including a read retired before mount.
             .onChange(of: nodeID, initial: true) { _, _ in
@@ -161,6 +162,15 @@ struct RouteActionPageReadRequest {
         let transport = actionRead?.transport == nil ? "0" : "1"
         let approved = actionRead?.approval?.paths.contains("api/play/route-action") == true ? "1" : "0"
         return "\(actionRead?.sessionID ?? -1)|\(actionRead?.memberID ?? -1)|\(actionRead?.actionID ?? "")|\(base)|\(account)|\(tokenMark)|\(transport)|\(approved)"
+    }
+    /// The 刷新 pill and the failure state's retry: one route read, then this page's action read.
+    private func retryRouteRead() {
+        selected = nil
+        Task {
+            await model.load()
+            appearActionRead()
+            await readThisAction()
+        }
     }
     /// Appearance records the route page only. It does not read and does not write.
     private func appearActionRead() {
@@ -380,7 +390,7 @@ struct RouteActionPageReadRequest {
         return Map(position: $cameraPosition, interactionModes: [.pan, .zoom]) {
             ForEach(presentation.segments) { segment in
                 MapPolyline(coordinates: [coordinate(segment.start), coordinate(segment.end)])
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
             }
             ForEach(presentation.mappedStops) { stop in
                 if let location = stop.coordinate {
@@ -393,10 +403,11 @@ struct RouteActionPageReadRequest {
                                 Text(verbatim: String(stop.order)).cyText(.meta, weight: .bold)
                             }.foregroundStyle(stop.state == .current ? CYColor.textOnAccent : Color.primary)
                                 .frame(minWidth: 44, minHeight: 44)
-                                .padding(4).background(stop.state == .current ? CYColor.actionPrimaryBg : Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(inspecting ? Color.primary : Color.clear, lineWidth: 2))
+                                .padding(4).background(stop.state == .current ? CYColor.actionPrimaryBg : Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: CYRadius.card))
+                                .overlay(RoundedRectangle(cornerRadius: CYRadius.card).stroke(inspecting ? Color.primary : Color.clear, lineWidth: 2))
                         }.buttonStyle(.plain).disabled(request == nil)
-                            .accessibilityLabel(stopName(stop) + Text(verbatim: ", ") + Text(LocalizedStringKey(stop.state.labelKey)))
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .accessibilityLabel(Text(verbatim: "\(stop.order). ") + stopName(stop) + Text(verbatim: ", ") + Text(LocalizedStringKey(stop.state.labelKey)))
                             .accessibilityHint(request == nil ? Text(verbatim: "") : Text("playRouteCamera.notice"))
                             .accessibilityIdentifier("playRoute.pin.\(stop.id)")
                             .accessibilityAddTraits(inspecting ? .isSelected : [])
@@ -405,7 +416,6 @@ struct RouteActionPageReadRequest {
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted))
-        .environment(\.colorScheme, .light)
         .background { CYMapPlaceholder(fog: false) }
         .onAppear {
             if cameraPosition == .automatic {
@@ -433,9 +443,9 @@ struct RouteActionPageReadRequest {
         VStack(alignment: .leading, spacing: 6) {
             stopName(stop).cyText(.cardTitle)
             Label(LocalizedStringKey(stop.state.labelKey), systemImage: stop.state.symbol).cyText(.label)
-            if let address = stop.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
-            if stop.state != .locked && stop.coordinate == nil { Text("playRoute.noStopCoordinate").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
-            if stop.state == .available || stop.state == .unknown { Text("playRoute.useJourney").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+            if let address = stop.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            if stop.state != .locked && stop.coordinate == nil { Text("playRoute.noStopCoordinate").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            if stop.state == .available || stop.state == .unknown { Text("playRoute.useJourney").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
         }.fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 4)
     }

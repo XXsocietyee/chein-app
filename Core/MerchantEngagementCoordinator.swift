@@ -85,6 +85,8 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
     public private(set) var exportScope: MerchantBusinessScope?
     public private(set) var exportMerchantID: Int?
     public private(set) var failure: MerchantBusinessFailure?
+    /// The command the last `confirm` ran, so a failure can be titled by what failed (MP 保存分群失败). Cleared on prepare.
+    public private(set) var lastConfirmedCommand: MerchantEngagementCommand?
     public private(set) var busy = false
     public private(set) var locked = false
     private var generation = 0
@@ -97,12 +99,14 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
     public func cancelReview() { generation += 1; review = nil; busy = false }
     public func invalidate() {
         generation += 1; review = nil; receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil; exportTicket = nil; exportScope = nil; exportMerchantID = nil; failure = nil; busy = false
+        lastConfirmedCommand = nil
     }
     public func clearSensitiveReceipt() { receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil }
     public func prepare(_ command: MerchantEngagementCommand) async {
         guard !busy else { return }
         generation += 1; let stamp = generation, scope = reader.scope, authorizationGeneration = reader.authorizationGeneration
         review = nil; receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil; failure = nil; busy = true
+        lastConfirmedCommand = nil
         defer { if generation == stamp { busy = false } }
         do {
             guard let scope else { throw MerchantBusinessFailure.stale }
@@ -124,6 +128,7 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
         } catch { if generation == stamp, reader.scope == scope { failure = error as? MerchantBusinessFailure ?? .invalid } }
     }
     public func confirm(_ frozen: MerchantEngagementReview) async {
+        lastConfirmedCommand = frozen.command
         guard !busy, review == frozen, reader.scope == frozen.scope else { failure = .stale; return }
         guard reader.canExecute(frozen.command, merchantID: frozen.proof.access.merchantID ?? 0),
               reader.isSyntheticEnabled || journal.isDurable else { failure = .disabled; return }
@@ -221,4 +226,24 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
         clearSensitiveReceipt()
         try await delivery.deliverSynthetic(phone: contact.phone, purpose: contact.purpose)
     }
+}
+
+/// MP wave2 27c8c9bf (merchant/customer/index.js:864-960): at most 20 status polls per run; a failed poll backs off
+/// `min(30 s, 1.5 s · 2^failures)` and more than 6 failures in a row stop. Exhausting the polls without a failing last
+/// poll shows 「导出仍在进行，可稍后再次查询」. A manual refresh or a new export starts a fresh run.
+public struct MerchantExportPollPolicy: Equatable {
+    public static let maxPolls = 20
+    public static let maxConsecutiveFailures = 6
+    public private(set) var polls = 0
+    public private(set) var failures = 0
+    public init() {}
+    /// Seconds to wait before the next poll, or nil when this run must stop.
+    public func nextDelay() -> Double? {
+        guard polls < Self.maxPolls, failures <= Self.maxConsecutiveFailures else { return nil }
+        guard failures > 0 else { return 1.5 }
+        return min(30, 1.5 * pow(2, Double(failures)))
+    }
+    public mutating func record(failed: Bool) { polls += 1; failures = failed ? failures + 1 : 0 }
+    /// The run ran out of polls and the last one did not fail: the export is simply still going.
+    public var showsStillRunning: Bool { polls >= Self.maxPolls && failures == 0 }
 }

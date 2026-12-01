@@ -4,20 +4,18 @@ import SwiftUI
 /// Four-tab IA fixtures (W1-1 / W1-4 / W3-6). Synthetic and clearly labelled; never shipped in Release.
 /// Names: ia-tabs, ia-explore-create, ia-passport, ia-passport-unknown, ia-passport-ax5, ia-deeplinks.
 
-/// The real player bar chrome over four placeholder roots: Explore, Roam, Clubs, Passport (no Publish).
+/// The real player bar chrome over the tab roots, each with the standard large top-left title (OWNER RULE 2); no debug copy.
 struct IATabsFixture: View {
     @State private var selection: RootTab = .home
     var body: some View {
         TabView(selection: $selection) {
             ForEach(RootTab.playerTabs, id: \.self) { tab in
                 NavigationStack {
-                    VStack(spacing: CYSpacing.md) {
-                        Image(systemName: tab.playerSystemImage).accessibilityHidden(true).font(.largeTitle)
-                        Text(LocalizedStringKey(tab.playerTitleKey)).cyText(.pageTitle)
-                        Text(verbatim: "Synthetic fixture").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    ScrollView {
+                        IATabsLoadingCards()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .cyDomainPageBackground()
+                    .cyRootHeader(tab)
                 }
                 .tabItem { CYDomainTabLabel(tab: tab, selected: selection, domain: .player) }
                 .tag(tab)
@@ -26,6 +24,30 @@ struct IATabsFixture: View {
         .cyScreenStyle()
         .cyDomainTabBar(.player)
         .overlay { CYNightTabBar(selection: selection) }
+    }
+}
+
+/// mp-nav r3 (sweep 17:30 P2): a tab root while its content loads = system redacted placeholder cards under
+/// the large title (CYSkeletonBlock), never a lone tab glyph on an empty page. VoiceOver reads 加载中… once.
+private struct IATabsLoadingCards: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
+            ForEach(0..<3, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+                        .fill(.quaternary)
+                        .frame(height: 120)
+                    CYSkeletonBlock(height: 18)
+                    CYSkeletonBlock(height: 12)
+                }
+                .padding(CYSpacing.md)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+            }
+        }
+        .padding(.horizontal, CYSpacing.lg)
+        .padding(.top, CYSpacing.sm)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("cy.state.loading"))
     }
 }
 
@@ -61,29 +83,34 @@ struct IAExploreCreateFixture: View {
     }
 }
 
+/// Synthetic fixture copy in the launch language (zh-Hans or en), like `tt` in the e5b fixtures.
+func iaFixtureText(_ en: String, _ zh: String) -> String {
+    Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
+}
+
 /// Passport actions + stamp grid in its real Form section. `count == nil` is the unknown state (em dash, all locked).
 struct IAPassportFixture: View {
     let count: Int?
     /// nil = unknown (em dash), [] = known none (rail hidden).
     var badges: [PassportBadge]? = nil
+    /// design-r2-play: the wall total, so the rail reads "n of N" like the stamps.
+    var badgeTotal: Int? = nil
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(verbatim: "Synthetic fixture: identity card goes here (MemberIdentityCardSection)")
-                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                }
-                Section { PassportOverviewContent(stampCount: count, badges: badges) }
+                // mp-mine r3 (19:36 sweep): no developer placeholder line on a player screen; the identity card
+                // is shown by d2-me, this fixture hosts only the passport overview.
+                Section { PassportOverviewContent(stampCount: count, badges: badges, badgeTotal: badgeTotal) }
                     .listRowBackground(CYColor.bgSurface)
             }
             .scrollContentBackground(.hidden)
             .cyDomainPageBackground()
-            .navigationTitle(Text("tabBar.passport")).navigationBarTitleDisplayMode(.inline)
+            .cyRootHeader(.mine)
             .cyPassportStampHost()
         }
-        // Player domain is dark: the real app sets this through roleTheme(.player); without it the preview renders light.
+        // mp-mine r3 (18:15 sweep): fixtures follow the system appearance (player forcedColorScheme == nil);
+        // the Passport tab root carries the large top-left title (OWNER RULE 2).
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
     }
 }
 

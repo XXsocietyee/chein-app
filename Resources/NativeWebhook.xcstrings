@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The event catalog is unavailable. Existing subscriptions are preserved; events cannot be added or changed right now."
+            "value": "The event catalog is unavailable. Existing subscriptions are preserved; events can't be added or changed right now."
           }
         }
       }
@@ -421,7 +421,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These credentials are shown only once on this screen. They are cleared when the screen closes, the app leaves the foreground, or authorization changes. Normal queries and original-request recovery cannot retrieve them."
+            "value": "These credentials are shown only once on this screen. They are cleared when the screen closes, the app leaves the foreground, or authorization changes. Normal queries and original-request recovery can't retrieve them."
           }
         }
       }
@@ -863,7 +863,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Canceled"
           }
         }
       }
@@ -1441,7 +1441,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operation was cancelled."
+            "value": "The operation was canceled."
           }
         }
       }
@@ -3866,7 +3866,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled"
+            "value": "Canceled"
           }
         },
         "zh-Hans": {
@@ -3951,7 +3951,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In review"
+            "value": "Under review"
           }
         },
         "zh-Hans": {
@@ -4529,7 +4529,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelled."
+            "value": "Canceled."
           }
         },
         "zh-Hans": {

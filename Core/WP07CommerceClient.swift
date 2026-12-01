@@ -65,6 +65,14 @@ public struct WP07CommerceClient {
         writesOpen()
     }
 
+    static func reasonCode(_ value: Any?) -> String? {
+        guard let text = value as? String else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...64).contains(trimmed.utf8.count),
+              trimmed.utf8.allSatisfy({ (65...90).contains($0) || (48...57).contains($0) || $0 == 95 }) else { return nil }
+        return trimmed
+    }
+
     private func post(_ path: String, body: Data?, contentType: String?) async throws -> Data {
         var request = URLRequest(url: path.split(separator: "/").reduce(configuration.baseURL) { $0.appendingPathComponent(String($1)) })
         request.httpMethod = "POST"
@@ -79,8 +87,13 @@ public struct WP07CommerceClient {
         if status == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
         let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
-        guard let object, PlatformPassJSON.isBizOK(object) else {
-            throw APIError.businessCode(PlatformPassJSON.code((try? JSONSerialization.jsonObject(with: bytes) as? [String: Any])?["code"]) ?? -1)
+        guard let object else { throw APIError.malformedResponse }
+        guard PlatformPassJSON.isBizOK(object) else {
+            let code = PlatformPassJSON.code(object["code"]) ?? -1
+            if code == 401 { throw APIError.unauthorized }
+            // A server refusal (`MarketingProductException` → top-level `reasonCode`). MP `market/pass` index.js:100-104
+            // shows the reason and no retry; only a network failure offers 重试.
+            throw WP07CommerceRejection(code: code, reasonCode: Self.reasonCode(object["reasonCode"]))
         }
         guard let data = PlatformPassJSON.dataValue(object) else { throw APIError.malformedResponse }
         let encoded = try JSONSerialization.data(withJSONObject: data)
@@ -90,6 +103,17 @@ public struct WP07CommerceClient {
 
 public enum WP07CommerceRefusal: Error, Equatable, Sendable {
     case closed
+}
+
+/// The server answered and refused (a business code, not a transport failure). `reasonCode` is the backend
+/// `MarketingProductException` code when one was sent, e.g. `PRODUCT_NOT_ON_SALE`.
+public struct WP07CommerceRejection: Error, Equatable, Sendable {
+    public let code: Int
+    public let reasonCode: String?
+    public init(code: Int, reasonCode: String?) {
+        self.code = code
+        self.reasonCode = reasonCode
+    }
 }
 
 /// Server quote for a group or school product. `totalText` is `quote.payAmount`. Nil is unknown.

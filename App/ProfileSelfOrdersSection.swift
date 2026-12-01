@@ -52,8 +52,35 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
         Group {
             if reader.isCurrentContext {
                 Section("profile.selfOrders.title") {
-                    if model.isLoading || model.loadedScope == nil { ProgressView("profile.loading") }
-                    if let issue = model.issue {
+                    // mp-mine r3 (k60 #274): first read (nothing on screen) is the kit ticket skeleton; a reload above
+                    // kept rows stays the inline spinner (P10).
+                    if model.rows == nil && (model.isLoading || model.loadedScope == nil) && model.issue == nil {
+                        CYSkeleton(variant: .ticket, label: "profile.loading")
+                            .listRowBackground(Color.clear)
+                    } else if model.isLoading || model.loadedScope == nil { ProgressView("profile.loading") }
+                    // mp-states r3: MP profile index.wxml:177 cy-error 订单加载失败 · 重试 — with nothing on screen the failure
+                    // is one state with 重试 inside; over stale rows it stays a line above them.
+                    if model.issue == .readFailed && model.rows == nil {
+                        CYEmptyState(systemImage: "exclamationmark.triangle", "profile.selfOrders.readFailed",
+                                     messageIdentifier: "profile.selfOrders.issue",
+                                     actionTitle: "action.retry", actionIdentifier: "profile.selfOrders.retry",
+                                     kind: .failure) { Task { await model.load(reader: reader) } }
+                            .disabled(model.isLoading)
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    } else if model.issue == .signIn && model.rows == nil {
+                        // mp-states r3: MP profile index.wxml:177-180 orderAuthError → cy-error 登录未成功 · sub · 重试.
+                        CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "profile.selfOrders.signIn.title",
+                                     detail: "profile.selfOrders.signIn", messageIdentifier: "profile.selfOrders.issue",
+                                     actionTitle: "action.retry", actionIdentifier: "profile.selfOrders.retry",
+                                     kind: .failure) { Task { await model.load(reader: reader) } }
+                            .disabled(model.isLoading)
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    } else if model.issue == .unavailable && model.rows == nil {
+                        // mp-states r3: reader not switched on — one state view, not a bare list line.
+                        CYEmptyState(systemImage: "lock", "profile.selfOrders.unavailable.title",
+                                     detail: "profile.selfOrders.unavailable", messageIdentifier: "profile.selfOrders.issue")
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    } else if let issue = model.issue {
                         Text(LocalizedStringKey(issue.titleKey)).accessibilityIdentifier("profile.selfOrders.issue")
                         if model.rows != nil { Text("profile.selfOrders.stale").font(.footnote).foregroundStyle(.secondary) }
                         if issue == .readFailed {

@@ -33,7 +33,7 @@ import Combine
                 }
             }
             Section { NavigationLink("creatorRoot.rehearse") { TemplateRootRehearsalView(draft: model.draft.advanced) }.disabled(!model.draft.advanced.issues.isEmpty) }
-            if !issues.isEmpty { Section("templateAuthor.validationTitle") { ForEach(issues) { issue in VStack(alignment: .leading) { Text(LocalizedStringKey(issue.labelKey)).foregroundStyle(.red) } } } }
+            if !issues.isEmpty { Section("templateAuthor.validationTitle") { ForEach(issues) { issue in VStack(alignment: .leading) { Text(LocalizedStringKey(issue.labelKey)).foregroundStyle(CYColor.dangerText) } } } }
         }.navigationTitle("creatorRoot.rules").navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }.disabled(!model.canEdit)
     }
 }
@@ -69,7 +69,7 @@ import Combine
                 }.disabled(newField == nil)
             }
             let issues = model.draft.advanced.rootCreatorIssues.filter { $0.path.hasPrefix("variants[\(index + 1)]") }
-            if !issues.isEmpty { Section("templateAuthor.validationTitle") { ForEach(issues) { issue in Text(LocalizedStringKey(issue.labelKey)).foregroundStyle(.red) } } }
+            if !issues.isEmpty { Section("templateAuthor.validationTitle") { ForEach(issues) { issue in Text(LocalizedStringKey(issue.labelKey)).foregroundStyle(CYColor.dangerText) } } }
         }.navigationTitle("creatorRoot.variant").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -150,11 +150,12 @@ private struct TemplateConditionEditor: View {
     @ObservedObject var model: TemplateAuthoringModel
     private func binding(_ key: String) -> Binding<String> { Binding(get: { model.draft.advanced.text("diceRoll", key) }, set: { model.draft.advanced.set("diceRoll", key, .string($0)) }) }
     var body: some View {
-        TextField("creatorRoot.dc", text: binding("dc")).keyboardType(.numberPad)
-        TextField("creatorRoot.modifier", text: binding("modifier")).keyboardType(.numbersAndPunctuation)
-        Picker("creatorRoot.rollMode", selection: binding("rollMode")) { ForEach(["normal", "advantage", "disadvantage"], id: \.self) { Text(LocalizedStringKey("creatorRoot.roll." + $0)).tag($0) } }
-        TextField("creator.field.successText", text: binding("successText"), axis: .vertical)
-        TextField("creator.field.failText", text: binding("failText"), axis: .vertical)
+        // MP temp/index.wxml:438-449: 难度 DC · 1 至 40 · 加值（−20–20） · 掷骰方式 · 成功结果 / 失败结果 with their placeholders.
+        TextField("creatorRoot.mp.dc", text: binding("dc")).keyboardType(.numberPad)
+        TextField("creatorRoot.mp.modifier", text: binding("modifier")).keyboardType(.numbersAndPunctuation)
+        Picker("creatorRoot.mp.rollMode", selection: binding("rollMode")) { ForEach(["normal", "advantage", "disadvantage"], id: \.self) { Text(LocalizedStringKey("creatorRoot.roll." + $0)).tag($0) } }
+        TextField(text: binding("successText"), prompt: Text("creatorRoot.mp.successText.prompt"), axis: .vertical) { Text("creatorRoot.mp.successText") }
+        TextField(text: binding("failText"), prompt: Text("creatorRoot.mp.failText.prompt"), axis: .vertical) { Text("creatorRoot.mp.failText") }
         NavigationLink("creatorRoot.d20Preview") { TemplateD20RehearsalView(draft: model.draft.advanced) }.disabled(!model.draft.advanced.legacyVariantIssues.isEmpty)
     }
 }

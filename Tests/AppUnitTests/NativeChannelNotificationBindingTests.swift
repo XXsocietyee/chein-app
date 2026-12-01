@@ -181,8 +181,9 @@ extension NativeChannelNotificationBindingTests {
 extension NativeChannelNotificationBindingTests {
     func testNotificationOriginalStateCopyRendersBothSelectedLocales() {
         let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
+        // ds-consistency r3 run 96: "Loading X" reads 正在加载X (no MP 读取 wording for this screen).
         let states: [(NativeChannelNotificationState, String)] = [
-            (.loading, "正在读取通知设置"), (.saving, "正在保存原请求"), (.checkingReceipt, "正在核对原请求回执"),
+            (.loading, "正在加载通知设置"), (.saving, "正在保存原请求"), (.checkingReceipt, "正在核对原请求回执"),
             (.outcomeUnknown, "结果待确认。保留了原请求，请先核对回执。"),
             (.pending, "原请求仍在处理中，请稍后查询。"), (.applied, "原请求已保存，已重新读取当前设置。"),
             (.appliedRedacted, "原请求已完成；当前权限已变化，历史结果已隐藏。"),
@@ -208,7 +209,8 @@ extension NativeChannelNotificationBindingTests {
             XCTAssertNil(NativeChannelNotificationPresentation.failureDetail(unknown, state: .outcomeUnknown, locale: locale))
             XCTAssertFalse(NativeChannelNotificationPresentation.state(.failed(unknown), locale: locale)?.contains("private server detail") == true)
         }
-        XCTAssertEqual(NativeChannelNotificationPresentation.state(.failed(unknown), locale: Locale(identifier: "zh-Hans")), "读取失败，请重试。")
+        // ds-consistency r3 run 94: house failure words (Couldn't load ↔ 加载失败), same wording as d7.channelNotify.error.read.
+        XCTAssertEqual(NativeChannelNotificationPresentation.state(.failed(unknown), locale: Locale(identifier: "zh-Hans")), "设置加载失败，请重试。")
         XCTAssertEqual(NativeChannelNotificationPresentation.failureDetail(conflict, state: .outcomeUnknown, locale: Locale(identifier: "zh-Hans")), "设置已被另一端更新，请读取当前设置并先核对原请求。")
     }
     func testNotificationPermissionUnknownAndQuietAuthorizationStayDistinct() {

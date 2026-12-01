@@ -62,7 +62,7 @@ import QuestifyCore
                 // Native r2: the state is secondary text (green while running), not a capsule.
                 Text(card.statusText)
                     .font(.subheadline)
-                    .foregroundStyle(card.running ? Color.green : Color.secondary)
+                    .foregroundStyle(card.running ? CYColor.successText : Color.secondary)
                     .accessibilityLabel(Text(verbatim: card.heading))
                     .accessibilityValue(Text(verbatim: card.statusText.isEmpty ? "—" : card.statusText))
                     .accessibilityHint(Text(verbatim: card.definitionNote(for: definitionSource)))
@@ -173,7 +173,7 @@ import QuestifyCore
                     ForEach(0..<attribute.max, id: \.self) { index in
                         Image(systemName: index < attribute.value ? "star.fill" : "star")
                             .font(.footnote)
-                            .foregroundStyle(index < attribute.value ? Color.yellow : Color.secondary)
+                            .foregroundStyle(index < attribute.value ? CYColor.ratingStar : Color.secondary)
                     }
                 }
                 .accessibilityHidden(true)
@@ -189,7 +189,7 @@ import QuestifyCore
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(attribute.label)
-        .accessibilityValue("\(attribute.value) / \(attribute.max)" + (levelText.isEmpty ? "" : ", \(levelText)"))
+        .accessibilityValue(Text("a11y.value.ofTotal \(attribute.value) \(attribute.max)") + Text(verbatim: levelText.isEmpty ? "" : ", \(levelText)"))
         .accessibilityHint(Text(verbatim: levelText.isEmpty ? "—" : levelText))
     }
 }

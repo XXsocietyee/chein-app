@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 import UIKit
 import VisionKit
 
@@ -23,9 +24,16 @@ import VisionKit
     var frame: PlayKitPhotoFrame? = nil
     var submitFailed: Bool = false
     var judging: Bool = false
+    /// MP record-only station (`recordOnly`): with the camera denied, 不拍照，继续 after a confirmation.
+    var continueWithout: (() -> Void)? = nil
+    /// MP main-button ladder: 再拍一张 when a photo is already on file, 这一张已定 once passed, 保存中… for a record-only save.
+    var hasPrior = false
+    var locked = false
+    var recordOnly = false
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
+    @State private var confirmWithout = false
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
@@ -39,7 +47,6 @@ import VisionKit
         guard capturedBytes != nil, let evidence = model.reviewedPhoto(), case .photo(let url) = evidence else { return nil }
         return url
     }
-    private var step: Int { uploadedURL != nil ? 3 : (capturedBytes != nil ? 2 : 1) }
     private var denied: Bool { model.issue == .disabled }
 
     var body: some View {
@@ -49,12 +56,13 @@ import VisionKit
             VStack(alignment: .leading, spacing: 12) {
                 if denied {
                         ContentUnavailableView {
-                            Label("nativeR2.gamesB.camera.denied.title", systemImage: "camera.slash")
+                            // MP `utils/media-denied.js`: 打开相机和相册 / 去设置 (the iOS path stays in the hint).
+                            Label("playkit.media.denied.title", systemImage: "camera.slash")
                         } description: {
                             Text("nativeR2.gamesB.camera.denied.hint")
-                        } actions: {
+                        } actions: { CYStateActions {
                             if let url = CameraKitSettings.url {
-                                Button("playkit.media.openSettings") { openURL(url) }
+                                Button("playkit.media.goSettings") { openURL(url) }
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("playkit.photo.openSettings")
                             }
@@ -63,23 +71,39 @@ import VisionKit
                                     .buttonStyle(.bordered)
                                     .disabled(!enabled || model.busy)
                             }
-                        }
+                            if continueWithout != nil {
+                                Button("playkit.photo.continueWithout") { confirmWithout = true }
+                                    .disabled(!enabled || model.busy)
+                                    .accessibilityIdentifier("playkit.photo.continueWithout")
+                            }
+                        } }
                 }
                 if let bytes = capturedBytes {
                     if let image = UIImage(data: bytes) {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFit()
-                            .clipShape(.rect(cornerRadius: 12))
+                            .clipShape(.rect(cornerRadius: CYRadius.card))
                             .accessibilityLabel(Text("playkit.photo.preview"))
                     }
                     if bytes.count > 10 * 1024 * 1024 { Label("playkit.photo.tooLarge", systemImage: "exclamationmark.triangle") }
+                } else if locked {
+                    // MP 这一张已定: the station is settled; the button stays, disabled.
+                    Button {} label: {
+                        Label("playkit.photo.locked", systemImage: "checkmark.seal").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(true)
+                    .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
-                    HStack(spacing: 12) {
+                    // i18n r1: stacks "Take a photo" / "Choose a photo" when they don't fit side by side.
+                    CYAdaptiveButtonRow(spacing: 12) {
                         Button {
                             cameraPurpose = true
                         } label: {
-                            Label("playkit.photo.capture", systemImage: "camera").frame(maxWidth: .infinity)
+                            Label(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture"), systemImage: "camera")
+                                .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!enabled || model.busy || !model.supports(.photo))
@@ -99,7 +123,7 @@ import VisionKit
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy { ProgressView("playkit.photo.working") }
-                if judging { ProgressView("playkit.photo.judging") }
+                if judging { ProgressView(LocalizedStringKey(recordOnly ? "playkit.photo.saving" : "playkit.photo.judging")) }
                 if let bytes = capturedBytes {
                     if let url = uploadedURL {
                         Label("playkit.photo.uploaded", systemImage: "checkmark.circle")
@@ -136,6 +160,10 @@ import VisionKit
                 }
                 if let issue = model.issue, !denied { PlayExperienceIssueView(issue: issue) }
             }
+            .alert("playkit.photo.skipConfirm.title", isPresented: $confirmWithout) {
+                Button("playkit.photo.skipConfirm.continue") { continueWithout?() }
+                Button("playkit.photo.skipConfirm.retry", role: .cancel) {}
+            } message: { Text("playkit.photo.skipConfirm.message") }
             .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
                 Button("playkit.photo.capture") { takePhoto() }
                 Button("playkit.cancel", role: .cancel) {}
@@ -148,21 +176,28 @@ import VisionKit
                 }
                 Button("playkit.cancel", role: .cancel) {}
             } message: { Text("playkit.photo.uploadBoundary") }
-            .sensoryFeedback(.success, trigger: uploadedURL != nil) { _, next in next }
+            .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
+            // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
+            .onChange(of: uploadedURL) { _, url in
+                if let url, mounted, capturedIdentity == identity, enabled { onURL(url) }
+            }
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; cameraPurpose = false; uploadReview = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; model.cancel() }
         } footer: {
+                // MP has no step counter; the footer keeps only the upload / submit notes.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("nativeR2.gamesB.camera.step \(step) \(3)")
                     if capturedBytes != nil, !model.canUpload, model.uploadedPhoto == nil, !model.busy {
                         Text("playkit.photo.uploadGate")
                     }
+                    // MP `pc__verdict--no`: 上传失败，请重拍 / 提交失败，照片已保留 in the danger colour.
                     if capturedBytes != nil, model.uploadedPhoto == nil, model.issue != nil, !denied {
                         Label("playkit.photo.uploadFailedRetake", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(CYColor.dangerText)
                     }
                     if uploadedURL != nil, submitFailed {
                         Label("playkit.photo.submitFailedKept", systemImage: "arrow.clockwise.circle")
+                            .foregroundStyle(CYColor.dangerText)
                     }
                     if model.busy, capturedBytes != nil { Text("nativeR2.gamesB.camera.uploading") }
                 }
@@ -252,15 +287,19 @@ import VisionKit
                     .accessibilityIdentifier("playkit.scan.submit")
                 }
                 if let issue = model.issue {
+                    // MP `sc__camoff`: 相机没开成。 then 去设置 (WeChat 扫一扫 has no iOS counterpart; 扫码 above retries).
+                    Text("playkit.scan.cameraFailed").font(.headline)
                     PlayExperienceIssueView(issue: issue)
                     if issue == .disabled, let url = CameraKitSettings.url {
-                        Button("playkit.media.openSettings") { openURL(url) }
+                        Button("playkit.scan.goSettings") { openURL(url) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("playkit.scan.openSettings")
                     }
                 }
             }
-            .sensoryFeedback(.success, trigger: code) { _, next in next != nil }
+            .sensoryFeedback(.success, trigger: code, condition: CYHapticTransition.isSet)
+            // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
+            .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
             .cyFullScreenCover(isPresented: $scanning) {
                 NativeQRScanner { scanned in
                     guard mounted, enabled else { return }
@@ -283,8 +322,6 @@ import VisionKit
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; liveCode = nil; model.cancel() }
-        } footer: {
-            Text("playkit.scan.scopeLine")
         }
     }
 }
@@ -297,17 +334,32 @@ import VisionKit
     var approvedHosts: Set<String> = []
     var complete: (() -> Void)? = nil
     var close: () -> Void
+    /// MP `uploaded` / `uploadFailure`: drives the status line, the CTA label and 重新选择照片.
+    var upload: PlayKitAlbumUploadState = .none
+    var reselect: (() -> Void)? = nil
     @State private var current = 0
+    @State private var pageWidth: CGFloat = 0
+    @State private var openedAt = Date()
+    @Environment(\.cyThemeLook) private var look
+    /// MP `.album`: the owner's white album space; inside a theme the look's bg / ink / mute (`--alb-*`).
+    private var albumBg: Color { CYCameraKitPalette.albumBg(look) }
+    private var albumInk: Color { CYCameraKitPalette.albumInk(look) }
+    private var albumSub: Color { CYCameraKitPalette.albumSub(look) }
     var body: some View {
         VStack(spacing: 16) {
             Group {
                 if projection.title.isEmpty { Text("playkit.album.title") } else { Text(verbatim: projection.title) }
             }
             .font(.headline)
+            .foregroundStyle(albumInk)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("playkit.album.title")
             if projection.photos.isEmpty {
-                ContentUnavailableView("playkit.album.title", systemImage: "photo.on.rectangle")
+                // MP: an R5 album before completion is the bare glass — no photo, no count.
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .fill(.quaternary)
+                    .frame(minHeight: 320)
+                    .accessibilityHidden(true)
             } else {
                 TabView(selection: $current) {
                     ForEach(Array(projection.photos.enumerated()), id: \.element.id) { index, photo in
@@ -319,40 +371,111 @@ import VisionKit
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
                 .frame(minHeight: 320)
+                // MP album-glass: tap the left 30% / right 70% for the previous / next photo; the ring wraps.
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { pageWidth = geometry.size.width }
+                        .onChange(of: geometry.size.width) { _, width in pageWidth = width }
+                })
+                .simultaneousGesture(SpatialTapGesture().onEnded { value in sideTap(value.location.x) })
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("playkit.album.carousel"))
+                // G6-a11y: the ring wraps like the side taps; swipe up / down pages it for VoiceOver.
+                .accessibilityValue(Text("playkit.album.page \(min(current, projection.photos.count - 1) + 1) \(projection.photos.count)"))
+                .accessibilityAdjustableAction { direction in
+                    let count = projection.photos.count
+                    guard count > 1 else { return }
+                    switch direction {
+                    case .increment: current = (current + 1) % count
+                    case .decrement: current = (current - 1 + count) % count
+                    @unknown default: break
+                    }
+                }
                 .accessibilityIdentifier("playkit.album.ring")
+                // MP `album`: page count right under the photos, then the photo's line (only when it has one).
                 let index = min(current, projection.photos.count - 1)
-                Text(verbatim: projection.photos[index].line)
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("playkit.album.line")
                 Text(verbatim: "\(index + 1) / \(projection.photos.count)")
-                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.footnote).monospacedDigit().foregroundStyle(albumSub)
+                    .accessibilityLabel(Text("playkit.album.page \(index + 1) \(projection.photos.count)"))
                     .accessibilityIdentifier("playkit.album.count")
+                if !projection.photos[index].line.isEmpty {
+                    Text(verbatim: projection.photos[index].line)
+                        .font(.body)
+                        .foregroundStyle(albumInk)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("playkit.album.line")
+                }
             }
             if projection.completionEnabled && projection.done {
                 Label("playkit.album.locked", systemImage: "lock")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(albumInk)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.album.locked")
             }
-            if projection.completionEnabled && !projection.done, let complete {
-                Button(action: complete) {
-                    Label("playkit.album.complete", systemImage: "camera").frame(maxWidth: .infinity)
+            if projection.completionEnabled && !projection.done {
+                if let line = upload.lineKey {
+                    Text(LocalizedStringKey(line))
+                        .font(.footnote).foregroundStyle(albumInk)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("playkit.album.status")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("playkit.album.complete")
+                if let complete {
+                    // MP `album__cta`: the dark capsule (ink fill, album-bg text).
+                    Button(action: complete) {
+                        Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera").frame(maxWidth: .infinity)
+                            .foregroundStyle(albumBg)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.complete")
+                }
+                if upload.offersReselect, let reselect {
+                    Button("playkit.album.cta.reselect", action: reselect)
+                        .foregroundStyle(albumInk)
+                        .accessibilityIdentifier("playkit.album.reselect")
+                }
             }
-            Button("playkit.album.close", action: close)
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .accessibilityIdentifier("playkit.album.close")
+            // MP `album__back`: the dark capsule; `album__back--ghost` (ink outline) while 完成相册 is the main action.
+            if projection.completionEnabled && !projection.done {
+                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumInk) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.close")
+            } else {
+                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumBg) }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.close")
+            }
         }
         .padding()
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("playkit.album.view")
-        .cyDomainScreen(.game)
+        .themeDomain(.game)
+        .background(albumBg.ignoresSafeArea())
+        .environment(\.colorScheme, look?.colorScheme ?? .light)
+        .onAppear { openedAt = Date(); current = 0 }
+        // MP: when the album finishes while open (> 0.5 s), it closes itself 1.2 s later to reveal 继续故事.
+        .onChange(of: projection.done) { old, next in
+            guard !old, next, Date().timeIntervalSince(openedAt) > 0.5 else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                close()
+            }
+        }
+    }
+
+    private func sideTap(_ x: CGFloat) {
+        let count = projection.photos.count
+        guard count > 1, pageWidth > 0 else { return }
+        if x < pageWidth * 0.3 { current = (current - 1 + count) % count }
+        else if x > pageWidth * 0.7 { current = (current + 1) % count }
     }
 }
 
@@ -360,14 +483,51 @@ import VisionKit
 
 /// Native replacement for `PlayObjectCardRevealView` (same inputs, same bounded image loader).
 /// No foil, no tilt; the reveal is a plain fade plus success haptic.
+/// MP `playkit-objectcard` processing: spinner + tip; `WAIT_MS` (45 s) without a result says so instead of spinning on.
+/// The pending write is not cancelled here: the server answer (or the screen's reconcile path) still settles it.
+@MainActor struct CameraObjectCardProcessingSection: View {
+    static let waitSeconds = 45
+    @State private var timedOut = false
+    var body: some View {
+        Section {
+            if timedOut {
+                Label("playCard.waitTimeout", systemImage: "clock.badge.exclamationmark")
+                    .accessibilityIdentifier("playCard.waitTimeout")
+            } else {
+                // A busy indicator for the submitted photo (P10), not a page loader.
+                ProgressView("nativeR2.gamesB.objectCard.processing")
+                    .accessibilityLabel(Text("playCard.processing"))
+                    .accessibilityIdentifier("playCard.processing")
+            }
+        } footer: {
+            if !timedOut { Text("playCard.processingTip") }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.waitSeconds))
+            if !Task.isCancelled { timedOut = true }
+        }
+    }
+}
+
 @MainActor struct CameraObjectCardRevealView: View {
     let receipt: PlayObjectCardReceipt
     let approvedHosts: Set<String>
     let isCurrent: () -> Bool
-    @State private var frame = 0
     @State private var scope = UUID()
     @State private var appeared = false
+    /// MP: the full-screen `playkit-objectcard` shows one still; inline (story flow) the kit falls back to
+    /// `playkit-photocheck`, whose card is the `cy-spin-card` turntable.
+    var inline = false
+    @State private var frame = 0
+    @Environment(\.playObjectCardPlace) private var pagePlace
+    /// MP spin-card turntable: the frame where the current drag started.
+    @State private var dragStartFrame: Int?
+    /// MP spin-card single frame: the card follows the phone's tilt, ±11°.
+    @State private var tilt = CardTiltReader()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var card: ObjectCard { receipt.card }
+    /// MP `oc__form` 地点: the page's 「主题名 · 节点名」, empty without it.
+    private var place: String { pagePlace ?? "" }
     private var media: (any ObjectCardImageLoading)? {
         let origins = Set(approvedHosts.compactMap { host -> String? in
             let origin = "https://" + host
@@ -380,36 +540,78 @@ import VisionKit
             if isCurrent() {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
-                                          media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
-                            .frame(maxWidth: .infinity, minHeight: 240)
-                            .accessibilityAdjustableAction { direction in
-                                guard isCurrent(), card.hasRotationFrames else { return }
-                                switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
+                        if inline {
+                            ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
+                                              media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() },
+                                              brokenTitle: card.title)
+                                .frame(maxWidth: .infinity, minHeight: 240)
+                                .rotation3DEffect(.degrees(tilt.pitch), axis: (x: 1, y: 0, z: 0))
+                                .rotation3DEffect(.degrees(tilt.roll), axis: (x: 0, y: 1, z: 0))
+                                .onAppear { if !card.hasRotationFrames && !reduceMotion { tilt.start() } }
+                                .onDisappear { tilt.stop() }
+                                // MP `cy-spin-card`: drag sideways to turn the card, one frame per 30 pt.
+                                .gesture(DragGesture(minimumDistance: 8).onChanged { value in
+                                    guard isCurrent(), card.hasRotationFrames else { return }
+                                    let start = dragStartFrame ?? frame
+                                    if dragStartFrame == nil { dragStartFrame = start }
+                                    let count = card.frames.count
+                                    let step = Int((value.translation.width / 30).rounded(.towardZero))
+                                    frame = ((start + step) % count + count) % count
+                                }.onEnded { _ in dragStartFrame = nil })
+                                .accessibilityLabel(Text("playCard.spinLabel \(card.title)"))
+                                .accessibilityAdjustableAction { direction in
+                                    guard isCurrent(), card.hasRotationFrames else { return }
+                                    switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
+                                }
+                            // MP `sc__cap`: the card title, then the caption, on the card.
+                            Text(verbatim: card.title).font(.headline)
+                                .accessibilityIdentifier("playCard.title")
+                            if !card.caption.isEmpty {
+                                Text(verbatim: card.caption).font(.footnote).foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("playCard.caption")
                             }
-                        if card.hasRotationFrames {
-                            HStack {
-                                Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.previous")
-                                Spacer()
-                                Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
-                                Spacer()
-                                Button("objects.next", systemImage: "chevron.forward") { move(1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.next")
+                            if card.hasRotationFrames {
+                                Text("playCard.dragHint").font(.footnote).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityIdentifier("playCard.dragHint")
+                                HStack {
+                                    Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityIdentifier("playCard.previous")
+                                    Spacer()
+                                    Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("objects.next", systemImage: "chevron.forward") { move(1) }
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityIdentifier("playCard.next")
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
+                        } else {
+                            // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
+                            ObjectCardArtwork(url: card.thumbnail, label: card.title,
+                                              media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() },
+                                              brokenTitle: card.title)
+                                .frame(maxWidth: .infinity, minHeight: 240)
                         }
-                        Text(verbatim: card.title).font(.headline).accessibilityIdentifier("playCard.title")
-                        if !card.caption.isEmpty { Text(verbatim: card.caption).foregroundStyle(.secondary) }
-                        if !card.place.isEmpty { LabeledContent("objects.place", value: card.place) }
-                        LabeledContent("objects.style") { Text(card.cardStyle == "plain" ? "objects.plain" : "objects.foil") }
-                        if card.generating { Label("objects.generating", systemImage: "hourglass") }
+                        // MP `oc__form` (full screen only): 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册
+                        // (· 3D 生成中…); no caption, no card style. Inline (`playkit-photocheck` `pc__card`) has no form.
+                        if !inline {
+                            LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
+                                .accessibilityIdentifier("playCard.title")
+                            if !card.category.isEmpty { LabeledContent("objects.category", value: card.category) }
+                            if !place.isEmpty {
+                                Text("playCard.itemInfo").font(.footnote).foregroundStyle(.secondary)
+                                    .accessibilityAddTraits(.isHeader)
+                                LabeledContent("objects.place", value: place)
+                            }
+                        }
                         if card.generationStatus == "FAILED" { Text("playCard.framesUnavailable").foregroundStyle(.secondary) }
                     }
                 } label: {
-                    Label("playCard.received", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                    // MP head 成功！ once the card is revealed; inline the photocheck verdict 这张过了 heads the card.
+                    Label(LocalizedStringKey(inline ? "playkit.photo.verdict.passed" : "playCard.success"), systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(inline ? CYColor.successText : Color.primary)
                         .accessibilityIdentifier("playCard.received")
                 }
                 .opacity(appeared ? 1 : 0)
@@ -417,17 +619,96 @@ import VisionKit
                 Text("objects.sessionChanged")
             }
         } footer: {
-            Text("playCard.collectionHint")
+            Text(card.generating ? LocalizedStringKey("playCard.savedGenerating") : LocalizedStringKey("playCard.saved"))
         }
         .privacySensitive()
         .accessibilityIdentifier("playCard.reveal")
-        .sensoryFeedback(.success, trigger: appeared) { _, next in next }
+        .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
         .onAppear { withAnimation(.easeOut) { appeared = true } }
-        .onDisappear { scope = UUID(); frame = 0 }
+        .onDisappear { scope = UUID() }
     }
+
     private func move(_ delta: Int) {
         guard isCurrent(), card.hasRotationFrames else { return }
         frame = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
+    }
+}
+
+/// MP `cy-spin-card` tilt: device attitude relative to where the card was first seen, clamped to ±11°.
+@MainActor @Observable final class CardTiltReader {
+    private(set) var pitch = 0.0
+    private(set) var roll = 0.0
+    @ObservationIgnored private let manager = CMMotionManager()
+    @ObservationIgnored private var base: (pitch: Double, roll: Double)?
+
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        base = nil
+        manager.deviceMotionUpdateInterval = 1.0 / 30
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self, let motion else { return }
+            let p = motion.attitude.pitch * 180 / .pi, r = motion.attitude.roll * 180 / .pi
+            if self.base == nil { self.base = (p, r) }
+            guard let base = self.base else { return }
+            self.pitch = min(11, max(-11, p - base.pitch))
+            self.roll = min(11, max(-11, r - base.roll))
+        }
+    }
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+        pitch = 0; roll = 0; base = nil
+    }
+}
+
+/// MP `sc__bub`: the merchant's reply in a white bubble with black text, centred.
+private struct CameraScanBubble: View {
+    let text: String
+    var body: some View {
+        Text(verbatim: text)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .environment(\.colorScheme, .light)
+            .accessibilityIdentifier("playkit.scan.reply")
+    }
+}
+
+// MARK: - Stage skin tones (lead `NativeGameSkin`, MP play-surface var(--sub) / var(--soft))
+
+/// MP `color: var(--sub)`: the stage skin's sub colour inside the shell, the system secondary outside it.
+struct CameraSkinSub: ViewModifier {
+    @Environment(\.nativeGameSkin) private var skin
+    func body(content: Content) -> some View {
+        if let skin { content.foregroundStyle(skin.sub.swiftUIColor) } else { content.foregroundStyle(.secondary) }
+    }
+}
+
+/// MP `pc__verdict--ok` / `--no` (`--cy-color-status-success` / `-danger`); no conclusion stays in var(--sub).
+private struct CameraVerdictTone: ViewModifier {
+    let ok: Bool; let no: Bool
+    func body(content: Content) -> some View {
+        if ok { content.foregroundStyle(NativeGameSkin.success.swiftUIColor) }
+        else if no { content.foregroundStyle(NativeGameSkin.danger.swiftUIColor) }
+        else { content.modifier(CameraSkinSub()) }
+    }
+}
+
+/// MP `pc__frame` empty: dashed frame on var(--soft) with the camera glyph in var(--sub).
+private struct CameraPhotoPlaceholder: View {
+    @Environment(\.nativeGameSkin) private var skin
+    var body: some View {
+        RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+            .fill(skin.map { AnyShapeStyle($0.soft.swiftUIColor) } ?? AnyShapeStyle(.quaternary))
+            .overlay {
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+            }
+            .overlay { Image(systemName: "camera").font(.largeTitle).modifier(CameraSkinSub()) }
+            .frame(height: 240)
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("playkit.photo.placeholder")
     }
 }
 
@@ -441,50 +722,130 @@ extension PlayKitScreen {
     @ViewBuilder var cameraPhotoCheckForm: some View {
         if raw["mode"].text == "CARD" { cameraObjectCardForm } else { cameraOrdinaryPhotoCheck }
     }
+    /// MP `playkit-photocheck` under the shell kicker (title, default 拍一张): shotNote → last photo → verdict → reason →
+    /// 照片已核验 → reward note → 还能重拍 N 次 (only while there is no verdict) → capture flow. The framing outline is used
+    /// only inside the camera (MP `pcv`), never drawn on the page.
     @ViewBuilder private var cameraOrdinaryPhotoCheck: some View {
+        let passed = raw["passed"].bool == true
+        let used = raw["tries"].integer ?? 0
+        let cap = raw["maxTries"].integer ?? 0
+        let verdict = cameraPhotoVerdict
+        let reason = cameraPhotoReason
+        let recordOnly = cameraPhotoRecordOnly
         Section {
-            if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).font(.headline) }
-            if let frame = raw["frameUrl"].text, !frame.isEmpty { artwork(frame) }
-            if let prior = raw["lastUrl"].text, !prior.isEmpty { artwork(prior) }
-            if raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
-                Label("playkit.photo.retryTitle", systemImage: "arrow.clockwise")
-                if let reason = raw["lastReason"].text, !reason.isEmpty { Text(verbatim: reason).foregroundStyle(.secondary) }
+            // MP `pc__note`: body size in the sub colour.
+            if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).modifier(CameraSkinSub()) }
+            // MP `pc__frame`: the fresh shot (drawn by the capture section below) replaces the last one; with neither,
+            // the dashed frame with a camera glyph.
+            if let prior = raw["lastUrl"].text, !prior.isEmpty {
+                if !cameraPhotoPending { artwork(prior).accessibilityLabel(Text("playkit.photo.lastShot")) }
+            } else if !cameraPhotoPending {
+                CameraPhotoPlaceholder()
             }
-            if let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
-                LabeledContent("playkit.photo.remaining") { Text(verbatim: String(max(0, cap - used))).monospacedDigit() }
+            if let verdict {
+                Label { Text(verdict.text) } icon: {
+                    Image(systemName: verdict.ok ? "checkmark.circle.fill" : (verdict.no ? "xmark.circle.fill" : "questionmark.circle"))
+                }
+                .font(.headline)
+                // MP `pc__verdict--ok` / `--no`: status success / danger; no conclusion stays in the sub colour.
+                .modifier(CameraVerdictTone(ok: verdict.ok, no: verdict.no))
+                .accessibilityIdentifier("playkit.photo.verdict")
             }
-            if raw["flagged"].bool == true { Label("playkit.photo.fallbackRecorded", systemImage: "info.circle") }
+            if let reason { Text(verbatim: reason).modifier(CameraSkinSub()) }
+            if passed, raw["photoVerified"].bool == true {
+                Text("playkit.photo.verified").font(.footnote).modifier(CameraSkinSub())
+            }
+            if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
+                Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).modifier(CameraSkinSub())
+            }
+            // MP `triesLabel && !verdict && !reason && !uploadFail`.
+            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD", !cameraPhotoUploadFailed {
+                Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
+            }
         }
-        cameraPhotoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
-                                                  approvedHosts: approvedArtworkHosts)) { url in
-            prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)])
+        cameraPhotoInput(frame: cameraPhotoFrame,
+                         continueWithout: recordOnly && !passed ? {
+                             prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
+                         } : nil) { url in
+            // MP `photoSubmitAction`: a record-only station (mode RECORD) writes SUBMIT_PHOTO_RECORD, never a review.
+            if recordOnly { prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.image(url))) }
+            else { prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
         }
+    }
+    /// MP `frameUrl` / `frameOpacity` outline plus the title for the viewfinder tip (`pcv__tip`).
+    private var cameraPhotoFrame: PlayKitPhotoFrame? {
+        var frame = PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
+                                      approvedHosts: approvedArtworkHosts)
+        frame?.title = projection.title
+        return frame
+    }
+    /// A captured photo waiting for 提交这张 (MP `pendingPath`).
+    private var cameraPhotoPending: Bool {
+        guard let output = device?.output, case .photo = output else { return false }
+        return true
+    }
+    /// MP `uploadFail`: the upload or the submit of the last shot failed.
+    private var cameraPhotoUploadFailed: Bool {
+        (cameraPhotoPending && device?.uploadedPhoto == nil && device?.issue != nil && device?.issue != .disabled)
+            || (model.phase != "submitting" && model.issue != nil)
+    }
+    /// MP `recordOnly: String(seg.mode).toUpperCase() === 'RECORD'` (the server sends no `recordOnly` flag).
+    private var cameraPhotoRecordOnly: Bool { (raw["mode"].text ?? "").uppercased() == "RECORD" }
+    /// MP verdict ladder: degraded (no conclusion) → record-only → fallback pass → pass → retake after a try.
+    private var cameraPhotoVerdict: (text: LocalizedStringKey, ok: Bool, no: Bool)? {
+        let passed = raw["passed"].bool == true
+        if raw["degraded"].bool == true {
+            return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
+        }
+        if passed, cameraPhotoRecordOnly {
+            return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
+        }
+        if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }
+        if passed { return ("playkit.photo.verdict.passed", true, false) }
+        if (raw["tries"].integer ?? 0) > 0 { return ("playkit.photo.retryTitle", false, true) }
+        return nil
+    }
+    /// The server's real reason, only after a failed try or an unjudged retake.
+    private var cameraPhotoReason: String? {
+        guard raw["passed"].bool != true else { return nil }
+        guard raw["degraded"].bool == true || (raw["tries"].integer ?? 0) > 0 else { return nil }
+        // MP `tidyText` (utils/keep-numerals.js) on the photo-check reason.
+        let reason = PlayKitTerminalProjection.tidy(raw["lastReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        return reason.isEmpty ? nil : reason
     }
     @ViewBuilder private var cameraObjectCardForm: some View {
         if let receipt = model.objectCardReceipt {
             CameraObjectCardRevealView(receipt: receipt, approvedHosts: approvedArtworkHosts,
-                isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
+                isCurrent: { model.isCurrent && model.objectCardReceipt == receipt }, inline: presentation == .inline)
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
-            Section {
-                ProgressView("nativeR2.gamesB.objectCard.processing")
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("playCard.processing"))
-                    .accessibilityIdentifier("playCard.processing")
-            }
+            // MP 处理中… · 背景越干净，效果越好; after 45 s 这次没等到结果，再拍一次.
+            CameraObjectCardProcessingSection()
         } else if raw["passed"].bool == true || raw["flagged"].bool == true {
             // Completion and minting are different server facts; never fake a reveal.
+            // MP `_note`: degraded pass 这次没能审，先往下走 · passed without a card 这张过了 · out of tries 机会用完了 (这张先算过).
             Section {
-                Label("playCard.noReceipt", systemImage: "rectangle.badge.questionmark")
-                    .accessibilityIdentifier("playCard.noReceipt")
-            } footer: {
-                Text("playCard.noReceiptDetail")
+                if raw["degraded"].bool == true, raw["passed"].bool == true {
+                    Label("playkit.photo.verdict.degradedPass", systemImage: "questionmark.circle")
+                        .accessibilityIdentifier("playCard.degraded")
+                } else if raw["passed"].bool == true, raw["flagged"].bool != true {
+                    Label("playkit.photo.verdict.passed", systemImage: "checkmark.circle.fill")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                } else {
+                    Label("playCard.outOfTries", systemImage: "info.circle")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                    if raw["fallback"].text == "pass" { Text("playCard.countsForNow").foregroundStyle(.secondary) }
+                }
             }
         } else {
             Section {
-                if raw["degraded"].bool == true { Text("playCard.degraded").accessibilityIdentifier("playCard.degraded") }
+                if raw["degraded"].bool == true {
+                    Text("playkit.photo.verdict.degradedRetry").accessibilityIdentifier("playCard.degraded")
+                }
             } header: {
-                Text("playCard.capture")
+                Text("playCard.frameHint")
+            } footer: {
+                Text("playCard.tips")
             }
             cameraOrdinaryPhotoCheck
         }
@@ -492,18 +853,43 @@ extension PlayKitScreen {
     /// Replaces `scanForm` (`SUBMIT_SCAN` with `code`).
     @ViewBuilder var cameraScanForm: some View {
         if projection.complete {
+            // MP `sc__wrap` per kind: 语音 = the merchant's voice, then the reply; 图片 = the picture (or 扫完给的那张图), then
+            // the reply; 文字 = the reply only. A kind's media is never shown under another kind.
+            let scanKind = (raw["kind"].text ?? "TEXT").uppercased()
+            let reply = raw["reply"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             Section {
-                if let reply = raw["reply"].text, !reply.isEmpty { Text(verbatim: reply).font(.headline) }
-                artwork(raw["imageUrl"].text)
-                PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
+                if scanKind == "VOICE" {
+                    PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
+                    // MP `sc__sec`: the voice length N″ (`audioSeconds`), only above zero.
+                    if let seconds = raw["audioSeconds"].integer, seconds > 0 {
+                        Text(verbatim: "\(seconds)″").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                            .accessibilityIdentifier("playkit.scan.audioSeconds")
+                    }
+                } else if scanKind == "IMAGE" {
+                    if let image = raw["imageUrl"].text, !image.isEmpty {
+                        artwork(image)
+                    } else {
+                        Label("playkit.scan.imagePending", systemImage: "photo")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                // MP: 语音 puts the reply under the voice bar as `sc__sub` (small, grey); 图片 / 文字 in the white bubble
+                // (`sc__bub`: "给玩家的话", white with black text, not the stage colours).
+                if !reply.isEmpty, scanKind == "VOICE" {
+                    Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                } else if !reply.isEmpty, scanKind != "OVERLAY" { CameraScanBubble(text: reply) }
             }
             if raw["kind"].text == "OVERLAY" || raw["overlayUrl"].text?.isEmpty == false {
                 Section {
                     if let overlay = PlayKitScanOverlay(segment: raw, approvedHosts: approvedArtworkHosts) {
                         PlayKitCameraOverlayButton(overlay: overlay, identity: runtimeIdentity,
-                            cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent)
+                            cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent,
+                            autoOpen: presentation != .inline)
                     }
                     artwork(raw["overlayUrl"].text)
+                    // MP `sc__bub`: the 显形 reply sits with the revealed picture.
+                    if scanKind == "OVERLAY", !reply.isEmpty { CameraScanBubble(text: reply) }
                     if ["PLANE", "MARKER"].contains(raw["arMode"].text ?? "") {
                         PlayKitSpatialRevealButton(segment: raw, approval: spatialApproval, identity: runtimeIdentity, active: model.isCurrent)
                     }
@@ -511,13 +897,14 @@ extension PlayKitScreen {
             }
         } else if let device {
             CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled, onDirty: { dirty = true }) { code in
-                prepare("SUBMIT_SCAN", ["code": .string(code)])
+                nativePrepare("SUBMIT_SCAN", ["code": .string(code)])
             }
         } else {
             Section { Label("playkit.camera.gated", systemImage: "camera") }
         }
     }
-    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, onURL: @escaping (String) -> Void) -> some View {
+    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, continueWithout: (() -> Void)? = nil,
+                                               onURL: @escaping (String) -> Void) -> some View {
         if let device {
             CameraPhotoInput(
                 model: device,
@@ -526,6 +913,10 @@ extension PlayKitScreen {
                 frame: frame,
                 submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                 judging: kind == .photoCheck && model.phase == "submitting",
+                continueWithout: continueWithout,
+                hasPrior: !(raw["lastUrl"].text ?? "").isEmpty,
+                locked: kind == .photoCheck && raw["passed"].bool == true,
+                recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
                 onDirty: { dirty = true },
                 onURL: onURL
             )

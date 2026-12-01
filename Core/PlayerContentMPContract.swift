@@ -5,12 +5,32 @@ import FoundationNetworking
 
 /// Wire contracts for player-content mini-program `sendRequest` calls at hengyin
 /// `chengyinhub-xcx` `25eb6a0c`. Paths, methods, and field names match that source.
-/// Quote, registration create, and pricing confirm follow the payment host switch.
+/// Quote and registration create follow the payment host switch. Pricing confirm does not (R7-PC-B4-1).
 /// They refuse while no host derivation is installed. Nothing here chooses a payment provider.
 public enum PlayerContentMPContract {
+    /// The builders below set the URL path to `/api/...`, which drops a base path such as the production
+    /// `/prod-api` (MP utils/config.js API_BASE_URL). Callers that send directly must put the request back on the base.
+    public static func onBase(_ drafted: URLRequest, baseURL: URL) throws -> URLRequest {
+        guard let url = drafted.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        let relative = parts.path.hasPrefix("/") ? String(parts.path.dropFirst()) : parts.path
+        guard !relative.isEmpty, var rebuilt = URLComponents(url: baseURL.appendingPathComponent(relative), resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        rebuilt.percentEncodedQuery = parts.percentEncodedQuery
+        guard let final = rebuilt.url else { throw Refusal.invalidBase }
+        var request = drafted
+        request.url = final
+        return request
+    }
     public static var moneyEnabled: Bool { ReleaseMoneyWriteSwitch.paymentEnabled }
-    /// Pricing confirm is a payment write and uses the same host gate.
-    public static var pricingGrantEnabled: Bool { moneyEnabled }
+    /// R7-PC-B4-1: pricing confirm saves the final price and waits for sale review
+    /// (MP pages/topic/pricing/index.js:419-460). It is not a payment, so it does not follow the money switch.
+    public static var pricingGrantEnabled: Bool { true }
+
+    /// R8-PC-B1-1: MP pages/topic/index/index.js:1469. A ¥0 self-play order is not money and is always open;
+    /// a paid total follows the payment switch. A missing price is closed.
+    public static func selfPlayCreateOpen(price: Decimal?) -> Bool {
+        guard let price, !price.isNaN, price >= 0 else { return false }
+        return price == 0 || moneyEnabled
+    }
 
     public enum Refusal: Error, Equatable {
         case moneyDisabled
@@ -133,15 +153,23 @@ public enum PlayerContentMPContract {
     }
 
     /// `pages/topic/index/index.js` comment add. POST form.
-    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String) throws -> URLRequest {
-        try form(baseURL, commentAddPath, [
+    /// `requestID` (MP nearby/index.js:1059 `request_id`) lets backend ApiCommentController dedup a retried review;
+    /// it is sent only when it matches the backend's `[A-Za-z0-9_-]{16,64}`.
+    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String,
+                                  requestID: String? = nil) throws -> URLRequest {
+        var fields: [(String, String)] = [
             ("owner_type", String(ownerType)),
             ("owner_id", String(ownerID)),
             ("rating", String(rating)),
             ("contents", contents),
             ("reply_id", String(replyID)),
             ("img_arr", images),
-        ])
+        ]
+        if let requestID, (16...64).contains(requestID.count),
+           requestID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) {
+            fields.append(("request_id", requestID))
+        }
+        return try form(baseURL, commentAddPath, fields)
     }
 
     /// `pages/topic/index/index.js` beta graduate. POST form.
@@ -388,7 +416,7 @@ public enum PlayerContentMPContract {
         return try json(baseURL, pricingPreviewPath, fields)
     }
 
-    /// `pages/topic/pricing/index.js` confirm. Money write. Refused while `pricingGrantEnabled` is false.
+    /// `pages/topic/pricing/index.js` confirm. Final-price save, not money. Refused only while `pricingGrantEnabled` is false.
     public static func pricingConfirm(
         baseURL: URL, topicID: Int, scope: String?, guidedPrice: Int?, ticketPrices: [TicketPrice],
         leadCost: Int?, teamSize: Int?, selfPrice: Int?

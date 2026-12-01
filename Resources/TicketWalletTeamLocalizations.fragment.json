@@ -52,13 +52,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Retry lookup"
+          "value": "Reload"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "重新查询"
+          "value": "重新加载"
         }
       }
     }
@@ -196,7 +196,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not verify your current team information. Try again."
+          "value": "Couldn't verify your current team information. Try again."
         }
       },
       "zh-Hans": {
@@ -219,6 +219,38 @@
         "stringUnit": {
           "state": "translated",
           "value": "该队伍的归属、状态或成员资格已不匹配，请重新查询。"
+        }
+      }
+    }
+  },
+  "ticketTeam.manage": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Open team"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "进入队伍"
+        }
+      }
+    }
+  },
+  "ticketTeam.failedTitle": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "This team isn’t available right now"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "队伍暂时不可用"
         }
       }
     }

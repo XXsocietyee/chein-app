@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact the organiser of this run."
+            "value": "Contact the organizer of this run."
           }
         },
         "zh-Hans": {
@@ -177,7 +177,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trying again will not help. The organiser needs to fix this stop."
+            "value": "Trying again will not help. The organizer needs to fix this stop."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow location for Questify, then locate again."
+            "value": "Allow location for Chein, then locate again."
           }
         },
         "zh-Hans": {
@@ -466,7 +466,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is not precise enough"
+            "value": "Location isn't precise enough"
           }
         },
         "zh-Hans": {
@@ -568,7 +568,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The location could not be used"
+            "value": "The location couldn't be used"
           }
         },
         "zh-Hans": {
@@ -585,7 +585,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No location reached the server"
+            "value": "No location was received"
           }
         },
         "zh-Hans": {
@@ -670,7 +670,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not record this arrival"
+            "value": "Your arrival wasn't recorded"
           }
         },
         "zh-Hans": {
@@ -755,7 +755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The organiser approved going to this stop instead. You still need to arrive there."
+            "value": "The organizer approved going to this stop instead. You still need to arrive there."
           }
         },
         "zh-Hans": {
@@ -823,13 +823,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrival not recorded"
+            "value": "Arrival not verified by the platform"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "到达未记录"
+            "value": "本次到达未通过平台核验"
           }
         }
       }
@@ -840,7 +840,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location access is off for Questify, so no arrival was sent."
+            "value": "Location access is off for Chein, so no arrival was sent."
           }
         },
         "zh-Hans": {
@@ -1010,7 +1010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server checksum"
+            "value": "Verified"
           }
         },
         "zh-Hans": {
@@ -1129,7 +1129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The content list could not be read. Nothing was changed."
+            "value": "Couldn't load the file list. Nothing was changed."
           }
         },
         "zh-Hans": {
@@ -1197,7 +1197,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Files are downloaded but the server has not verified them, so offline reading is not declared."
+            "value": "Files are downloaded but not verified yet, so they can't be read offline."
           }
         },
         "zh-Hans": {
@@ -1299,7 +1299,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -1333,7 +1333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revision"
+            "value": "Version"
           }
         },
         "zh-Hans": {
@@ -1348,9 +1348,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld file(s) with no stated size"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file with no stated size"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files with no stated size"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -1384,7 +1396,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published revision"
+            "value": "Published version"
           }
         },
         "zh-Hans": {
@@ -1401,7 +1413,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run's frozen content"
+            "value": "Locked for this run"
           }
         },
         "zh-Hans": {
@@ -1452,7 +1464,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloads are not available for this run right now."
+            "value": "Downloads aren't available for this run right now."
           }
         },
         "zh-Hans": {
@@ -1469,7 +1481,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The route was changed by the organiser. This run cannot continue for now."
+            "value": "The route was changed by the organizer. This run cannot continue for now."
           }
         },
         "zh-Hans": {
@@ -1571,7 +1583,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questions? Ask the on-site staff or the organiser of this run."
+            "value": "Questions? Ask the on-site staff or the organizer of this run."
           }
         },
         "zh-Hans": {
@@ -1690,7 +1702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original result…"
+            "value": "Checking whether it went through…"
           }
         },
         "zh-Hans": {
@@ -1707,7 +1719,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original submission went through. It was counted once."
+            "value": "Your submission went through. It was counted once."
           }
         },
         "zh-Hans": {
@@ -1775,7 +1787,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server recorded this try as not completed. A new try is a new submission."
+            "value": "This try wasn't counted. Trying again counts as a new submission."
           }
         },
         "zh-Hans": {
@@ -1809,7 +1821,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has not confirmed this submission yet. It is not a failure, and it will not be sent again."
+            "value": "Your submission isn't confirmed yet. That doesn't mean it failed, and it won't be sent twice."
           }
         },
         "zh-Hans": {
@@ -1833,6 +1845,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "待确认"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.accuracy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get your location again, or scan the code on site. This isn't a cheating verdict."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新获取定位，或使用现场扫码。此结果不是作弊判定。"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.appealable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can check this run's appeal eligibility and submit a reason. No appeal has been submitted yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可读取原局申诉资格并提交理由；当前尚未提交申诉。"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.noAppeal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify on site again as prompted. There is no online appeal for this result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按提示重新现场核验；此结果没有在线申诉入口。"
           }
         }
       }

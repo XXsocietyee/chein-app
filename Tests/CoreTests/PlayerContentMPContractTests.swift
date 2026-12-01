@@ -96,6 +96,15 @@ final class PlayerContentMPContractTests: XCTestCase {
             ["owner_type", "owner_id", "rating", "contents", "reply_id", "img_arr"])
     }
 
+    func testCommentAddCarriesAValidRequestIDOnly() throws {
+        let keyed = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "review_0123456789abcdef")
+        XCTAssertEqual(body(keyed), "owner_type=4&owner_id=9&rating=5&contents=note&reply_id=0&img_arr=&request_id=review_0123456789abcdef")
+        let bad = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "a.b:c")
+        XCTAssertFalse(body(bad).contains("request_id"))
+    }
+
     func testBetaGraduatePinsTopicId() throws {
         let request = try PlayerContentMPContract.betaGraduate(baseURL: base, topicID: 6)
         XCTAssertEqual(request.httpMethod, "POST")
@@ -382,7 +391,8 @@ final class PlayerContentMPContractTests: XCTestCase {
     }
 
     func testPricingConfirmStaysOff() {
-        XCTAssertFalse(PlayerContentMPContract.pricingGrantEnabled)
+        // R7-PC-B4-1: pricing confirm is a final-price save, not money (MP pages/topic/pricing/index.js:419-460).
+        XCTAssertTrue(PlayerContentMPContract.pricingGrantEnabled)
         XCTAssertNil(PublisherLifecycleGrants.dormant.pricing)
         XCTAssertFalse(TopicPricingXcx.showsConfirm(
             baseURL: URL(string: "https://example.com"), playerFirstEntry: false, pricingGrantPresent: false))
@@ -391,18 +401,41 @@ final class PlayerContentMPContractTests: XCTestCase {
         XCTAssertEqual(method, "POST")
         XCTAssertEqual(PlayerContentMPContract.pricingConfirmPath, "api/topic/pricing/confirm")
         XCTAssertEqual(fields, ["topicId", "scope", "guidedPrice", "ticketPrices", "leadCost", "teamSize", "selfPrice"])
-        XCTAssertThrowsError(try PlayerContentMPContract.pricingConfirm(
+        XCTAssertNoThrow(try PlayerContentMPContract.pricingConfirm(
             baseURL: base, topicID: 6, scope: "mine", guidedPrice: 10,
             ticketPrices: [PlayerContentMPContract.TicketPrice(ticketID: 2, price: 3)],
-            leadCost: nil, teamSize: 4, selfPrice: nil)) { error in
-            XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .pricingGrantDisabled)
-        }
+            leadCost: nil, teamSize: 4, selfPrice: nil))
+    }
+
+    /// R8-PC-B1-1: MP pages/topic/index/index.js:1469. A ¥0 self-play order always sends; a paid one follows the payment switch.
+    func testSelfPlayCreateOpensFreeOrdersAndPaidFollowsMoney() {
+        let prior = ReleaseMoneyWriteSwitch.testDerivation
+        defer { ReleaseMoneyWriteSwitch.testDerivation = prior }
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        XCTAssertTrue(PlayerContentMPContract.selfPlayCreateOpen(price: 0))
+        XCTAssertFalse(PlayerContentMPContract.selfPlayCreateOpen(price: 12))
+        XCTAssertFalse(PlayerContentMPContract.selfPlayCreateOpen(price: nil))
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .payment }
+        XCTAssertTrue(PlayerContentMPContract.selfPlayCreateOpen(price: 12))
+        XCTAssertFalse(PlayerContentMPContract.selfPlayCreateOpen(price: -1))
     }
 
     private func body(_ request: URLRequest) -> String {
         String(data: request.httpBody ?? Data(), encoding: .utf8) ?? ""
     }
 
+    /// Production base is `https://…/prod-api/` (MP utils/config.js); the builders' `/api/...` path must keep it.
+    @MainActor func testOnBaseKeepsBasePathAndQuery() throws {
+        let base = URL(string: "https://api.example.test/prod-api/")!
+        let like = try TopicLikeHostController.miniProgramLikeRequest(baseURL: base, topicID: 6, direction: .like, token: "fixture-token")
+        XCTAssertEqual(like.url?.path, "/prod-api/api/topic/like")
+        XCTAssertEqual(like.httpMethod, "POST")
+        var drafted = URLRequest(url: URL(string: "https://api.example.test/api/x/list?a=1&b=2")!)
+        drafted.httpMethod = "GET"
+        let rehomed = try PlayerContentMPContract.onBase(drafted, baseURL: base)
+        XCTAssertEqual(rehomed.url?.absoluteString, "https://api.example.test/prod-api/api/x/list?a=1&b=2")
+        XCTAssertEqual(rehomed.httpMethod, "GET")
+    }
     private func query(_ request: URLRequest) throws -> [URLQueryItem] {
         let url = try XCTUnwrap(request.url)
         return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

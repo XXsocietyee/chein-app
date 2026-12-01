@@ -299,6 +299,16 @@ import FoundationNetworking
         run.interrupt(); XCTAssertEqual(run.phase,.interrupted); XCTAssertEqual(run.elapsed(now:1000),0)
         run.beginAfterAcknowledgement(now:2000); run.measure(now:2001.5); XCTAssertEqual(run.elapsedMilliseconds,1500)
     }
+    /// MP playkit-stopwatch 暂停 / 继续: a paused clock holds, cannot be stopped, and resumes from the held reading.
+    func testStopwatchPauseHoldsAndResumesFromTheHeldReading() {
+        var run = PlayKitTimingRun(); run.beginAfterAcknowledgement(now:10)
+        run.pause(now:12); XCTAssertTrue(run.isPaused); XCTAssertEqual(run.elapsed(now:50),2000)
+        run.measure(now:51); XCTAssertEqual(run.phase,.running)
+        run.resume(now:60); XCTAssertFalse(run.isPaused); XCTAssertEqual(run.elapsed(now:61),3000)
+        run.measure(now:61.5); XCTAssertEqual(run.phase,.measured); XCTAssertEqual(run.elapsedMilliseconds,3500)
+        run.beginAfterAcknowledgement(now:100); run.pause(now:101); run.interrupt()
+        XCTAssertFalse(run.isPaused); XCTAssertEqual(run.phase,.interrupted)
+    }
     func testReactionEarlyTapDoesNotManufactureARound() {
         var run = PlayKitReactionRun(rounds:2)
         run.beginAfterAcknowledgement(now:10, randomUnit:0); run.tap(now:10.5)
@@ -572,4 +582,26 @@ private final class PlayKitTestTransport: HTTPTransport {
     let operation: @MainActor (URLRequest) async throws -> (Data, Int)
     init(_ operation: @escaping @MainActor (URLRequest) async throws -> (Data, Int)) { self.operation = operation }
     func send(_ request: URLRequest) async throws -> (Data, Int) { requests.append(request); return try await operation(request) }
+}
+
+/// mp-journey r3: MP `predict:skip` → SKIP_CLOSED_PREDICT (不选，继续) only for a closed round with no pick.
+final class PlayPredictSkipTests: XCTestCase {
+    private func segment(closed: Bool, skipped: Bool = false, mine: String = "") -> PlayWireValue {
+        .object([
+            "question": .string("Which stall sells out first?"),
+            "options": .array([.object(["key": .string("A"), "label": .string("Tea")]), .object(["key": .string("B"), "label": .string("Cake")])]),
+            "closed": .bool(closed), "skipped": .bool(skipped), "myOptionKey": .string(mine)
+        ])
+    }
+    func testSkipIsOnlyAcceptedForAClosedRound() throws {
+        XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "predict", action: "SKIP_CLOSED_PREDICT", payload: [:], segment: segment(closed: true)))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "predict", action: "SKIP_CLOSED_PREDICT", payload: [:], segment: segment(closed: false)))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "predict", action: "SKIP_CLOSED_PREDICT", payload: ["optionKey": .string("A")], segment: segment(closed: true)))
+        XCTAssertEqual(try PlayKitActionCatalog.payload(kind: "predict", action: "SKIP_CLOSED_PREDICT", detail: ["x": .string("y")]), [:])
+    }
+    func testSkippedOrPickedRoundIsComplete() {
+        XCTAssertTrue(PlayKitScreenProjection(kind: .predict, segment: segment(closed: true, skipped: true)).complete)
+        XCTAssertTrue(PlayKitScreenProjection(kind: .predict, segment: segment(closed: false, mine: "A")).complete)
+        XCTAssertFalse(PlayKitScreenProjection(kind: .predict, segment: segment(closed: true)).complete)
+    }
 }

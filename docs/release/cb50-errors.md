@@ -38,7 +38,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `429` | `backendError.status.429` | Too many attempts. Please wait and try again. | 操作过于频繁，请稍后再试。 |
 | `500` | `backendError.status.500` | The service couldn't complete that. Please try again. | 服务未能完成此操作，请重试。 |
 | `503` | `backendError.status.503` | The service is unavailable right now. Please try again. | 服务暂不可用，请重试。 |
-| `520` | `backendError.status.520` | The original result is still unknown. | 原命令结果仍未知。 |
+| `520` | `backendError.status.520` | We're still confirming that result. Refresh before trying again. | 原命令结果仍未知。 |
 | `501` | `backendError.status.501` | That action isn't implemented yet. Try a different action. | 此接口尚未实现，请改用其他操作。 |
 | `601` | `backendError.status.601` | The service sent a warning. Read it and try again. | 服务返回了警告，请查看后再试。 |
 
@@ -51,13 +51,13 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `ARRIVE_ACCURACY_INVALID` | `backendError.code.ARRIVE_ACCURACY_INVALID` | Locate again. This is not a cheating verdict. | 请重新定位。这不是作弊判定。 |
 | `ARRIVE_ACCURACY_LOW` | `backendError.code.ARRIVE_ACCURACY_LOW` | Move into the open and locate again. A weak signal does not widen the stop's area. | 请到开阔处重新定位。信号差不会放宽这一站的范围。 |
 | `ARRIVE_ACCURACY_MISSING` | `backendError.code.ARRIVE_ACCURACY_MISSING` | Locate again so the reading includes its accuracy. This is not a cheating verdict. | 请重新定位，让读数带上精度。这不是作弊判定。 |
-| `ARRIVE_COORD_NOT_CONFIGURED` | `backendError.code.ARRIVE_COORD_NOT_CONFIGURED` | Trying again will not help. The organiser needs to fix this stop. | 重试不会成功，需要组织者修正这一站。 |
+| `ARRIVE_COORD_NOT_CONFIGURED` | `backendError.code.ARRIVE_COORD_NOT_CONFIGURED` | Trying again will not help. The organizer needs to fix this stop. | 重试不会成功，需要组织者修正这一站。 |
 | `ARRIVE_FIRST` | `backendError.code.ARRIVE_FIRST` | Record your arrival at this stop before answering. | 先记录到达这一站，再作答。 |
 | `ARRIVE_GUARD_SPEED` | `backendError.code.ARRIVE_GUARD_SPEED` | Sending again would be refused the same way. Check this on the stop again on site. | 再次发送也会被同样拒绝，请在现场重新核验。 |
 | `ARRIVE_GUARD_THROTTLE` | `backendError.code.ARRIVE_GUARD_THROTTLE` | Wait a moment, then locate again. | 请稍等片刻再重新定位。 |
 | `ARRIVE_GUARD_WINDOW_DISTANCE` | `backendError.code.ARRIVE_GUARD_WINDOW_DISTANCE` | Sending again would be refused the same way. Check this on the stop again on site. | 再次发送也会被同样拒绝，请在现场重新核验。 |
 | `ARRIVE_LOCATION_INVALID` | `backendError.code.ARRIVE_LOCATION_INVALID` | Locate again and send the new reading. | 请重新定位后再提交新的读数。 |
-| `ARRIVE_LOCATION_MISSING` | `backendError.code.ARRIVE_LOCATION_MISSING` | Allow location for Questify, then locate again. | 请允许城瘾使用定位，然后重新定位。 |
+| `ARRIVE_LOCATION_MISSING` | `backendError.code.ARRIVE_LOCATION_MISSING` | Allow location for Chein, then locate again. | 请允许城瘾使用定位，然后重新定位。 |
 | `ARRIVE_LOCATION_STALE` | `backendError.code.ARRIVE_LOCATION_STALE` | Locate again to send a fresh reading. | 请重新定位，提交新的读数。 |
 | `ARRIVE_NOT_RECORDED` | `backendError.code.ARRIVE_NOT_RECORDED` | Record your arrival here before answering. | 先记录到达这一站，再作答。 |
 | `ARRIVE_TOO_FAR` | `backendError.code.ARRIVE_TOO_FAR` | Walk closer to the stop, then locate again. | 请走近这一站后重新定位。 |
@@ -68,7 +68,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `CITY_ORDERED_RESET_REQUIRED` | `backendError.code.CITY_ORDERED_RESET_REQUIRED` | The map needs to be reloaded. | 地图需要重新加载。 |
 | `CITY_QUERY_TOO_BROAD` | `backendError.code.CITY_QUERY_TOO_BROAD` | That map area is too large. Zoom in and try again. | 地图范围太大，请放大后再试。 |
 | `CITY_SNAPSHOT_CHANGED` | `backendError.code.CITY_SNAPSHOT_CHANGED` | The map changed. Refresh and try again. | 地图已变化，请刷新后再试。 |
-| `CONFIG_INVALID` | `backendError.code.CONFIG_INVALID` | This stop isn't set up. Ask the organiser to fix it. | 这一站尚未配置，请联系组织者修正。 |
+| `CONFIG_INVALID` | `backendError.code.CONFIG_INVALID` | This stop isn't set up. Ask the organizer to fix it. | 这一站尚未配置，请联系组织者修正。 |
 | `DIRECTORY_CHANGED` | `backendError.code.DIRECTORY_CHANGED` | The friend list changed. Refresh and try again. | 好友列表已变化，请刷新后再试。 |
 | `DIRECTORY_GROUP_NOT_FOUND` | `backendError.code.DIRECTORY_GROUP_NOT_FOUND` | That friend group was not found. | 未找到该好友分组。 |
 | `EVENT_UNKNOWN` | `backendError.code.EVENT_UNKNOWN` | That event isn't supported. Choose a listed event and try again. | 事件不合法，请选择已列出的事件后再试。 |
@@ -109,7 +109,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `OFFER_EXPIRED` | `backendError.code.OFFER_EXPIRED` | This offer has expired. | 该优惠已过期。 |
 | `ORIENT_LOGIN_REQUIRED` | `backendError.code.ORIENT_LOGIN_REQUIRED` | Sign in to your own account to view this round. | 请登录本人账号查看对局 |
 | `ORIENT_RECEIPT_NOT_FOUND` | `backendError.code.ORIENT_RECEIPT_NOT_FOUND` | That receipt was not found. | 未找到该回执。 |
-| `OUTCOME_UNKNOWN` | `backendError.code.OUTCOME_UNKNOWN` | The result is still unknown. Check the original request before trying again. | 结果尚未确定，请先核对原请求再试。 |
+| `OUTCOME_UNKNOWN` | `backendError.code.OUTCOME_UNKNOWN` | We're still checking the result. Refresh to see its status before trying again. | 结果尚未确定，请先核对原请求再试。 |
 | `OUTSIDE_VALIDITY` | `backendError.code.OUTSIDE_VALIDITY` | The chosen time is outside your validity period. | 所选时间不在有效期内。 |
 | `POLICY_CHANGED` | `backendError.code.POLICY_CHANGED` | The service refused the current sharing policy. Sharing stopped and the received location was cleared. | 服务端拒绝当前共享政策。已同步停止采集并清除接收位置。 |
 | `POLICY_UNAVAILABLE` | `backendError.code.POLICY_UNAVAILABLE` | The service refused the current sharing policy. Sharing stopped and the received location was cleared. | 服务端拒绝当前共享政策。已同步停止采集并清除接收位置。 |
@@ -127,7 +127,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `PUZZLE_STATE_UNAVAILABLE` | `backendError.code.PUZZLE_STATE_UNAVAILABLE` | The puzzle couldn't be read. Try again. | 解谜状态暂时读不到，请重试。 |
 | `RELATION_UNAVAILABLE` | `backendError.code.RELATION_UNAVAILABLE` | The service refused this relationship. Sharing stopped and the received location was cleared. | 服务端拒绝当前关系授权。已同步停止采集并清除接收位置。 |
 | `REQUEST_ID_CONFLICT` | `backendError.code.REQUEST_ID_CONFLICT` | This request conflicts with an earlier one. | 此请求与先前的请求冲突。 |
-| `REQUEST_OUTCOME_UNKNOWN` | `backendError.code.REQUEST_OUTCOME_UNKNOWN` | The result is still unknown. Check the original request before trying again. | 结果尚未确定，请先核对原请求再试。 |
+| `REQUEST_OUTCOME_UNKNOWN` | `backendError.code.REQUEST_OUTCOME_UNKNOWN` | We're still checking the result. Refresh to see its status before trying again. | 结果尚未确定，请先核对原请求再试。 |
 | `REQUEST_REJECTED` | `backendError.code.REQUEST_REJECTED` | That request was not accepted. | 请求未被接受。 |
 | `RESERVATION_OFF` | `backendError.code.RESERVATION_OFF` | Reservations are temporarily unavailable. | 预约暂时不可用。 |
 | `RESERVED_ELSEWHERE` | `backendError.code.RESERVED_ELSEWHERE` | This unit is already reserved elsewhere. | 该次数已预约其他门店。 |
@@ -189,7 +189,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `仅自由探索` | `backendError.message.freeExploreOnly` | This is only available for free exploration. | 仅自由探索 |
 | `今日AI次数已用完` | `backendError.message.aiQuotaUsed` | Today's AI uses are used up. | 今日AI次数已用完 |
 | `券库存不足,核销失败` | `backendError.message.couponStock` | There isn't enough coupon stock, so redemption did not finish. | 券库存不足,核销失败 |
-| `参数错误` | `backendError.message.badParameter` | A parameter is not valid. | 参数错误 |
+| `参数错误` | `backendError.message.badParameter` | Some details weren't valid. Check them and try again. | 参数错误 |
 | `商家不存在或未开放` | `backendError.message.storeUnavailable` | This store is unavailable. | 商家不存在或未开放 |
 | `定位精度不足` | `backendError.message.locationAccuracy` | Location accuracy is too low. | 定位精度不足 |
 | `已过期` | `backendError.message.expired` | This has expired. | 已过期 |

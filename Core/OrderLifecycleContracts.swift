@@ -12,6 +12,9 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let paymentStatus: Int?
     public let verificationStatus: Int?
     public let payableAmount: Decimal?
+    /// Server `cancelRefundAmount` (`attachRefundVerdict`, same formula as the real refund — 50% inside 24 h of the
+    /// start). MP order-refund-amount.js shows it as 本次取消将原路退回 ¥X; nil unless positive, never computed here.
+    public let cancelRefundAmount: Decimal?
     public let title: String?
     public let ticketName: String?
     public let purchaseKind: String?
@@ -36,12 +39,14 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let settlement: OrderSettlementFacts?
     /// OWN-U07-02. Channel names only. A WeChat flag is not an in-app purchase approval.
     public let paymentChannels: [String]?
+    /// US r2: order `currency` (ISO 4217, e.g. `USD`). Nil on an old backend or a China order; nil stays CNY.
+    public let currency: String?
 
     enum CodingKeys: String, CodingKey {
         case id, memberId, ownerType, ownerId, registrationNo, registrationStatus, paymentStatus, verificationStatus
-        case payableAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
+        case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
         case cmsActivity, cmsTopic, refundInfo, refundApplication, manualRefundCaseStatus, entitlements
-        case delivery, settlementSummary, paymentChannels
+        case delivery, settlementSummary, paymentChannels, currency
     }
     private struct Owner: Decodable {
         let name: String?
@@ -66,6 +71,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         paymentStatus = try c.decodeIfPresent(Int.self, forKey: .paymentStatus)
         verificationStatus = try c.decodeIfPresent(Int.self, forKey: .verificationStatus)
         payableAmount = try c.lifecycleMoney(.payableAmount)
+        let refundQuote = (try? c.lifecycleMoney(.cancelRefundAmount)) ?? nil
+        cancelRefundAmount = refundQuote.flatMap { $0 > 0 ? $0 : nil }
         ticketName = try c.decodeIfPresent(String.self, forKey: .ticketName)
         if let raw = try? c.decode(Int.self, forKey: .purchaseKind) {
             purchaseKind = [1: "GUIDED_TICKET", 2: "SELF_PASS", 3: "EXPLORE_PASS"][raw]
@@ -87,6 +94,9 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         delivery = try? c.decodeIfPresent(OrderDeliveryFacts.self, forKey: .delivery)
         settlement = try? c.decodeIfPresent(OrderSettlementFacts.self, forKey: .settlementSummary)
         paymentChannels = try? c.decodeIfPresent([String].self, forKey: .paymentChannels)
+        let rawCurrency: String? = try? c.decodeIfPresent(String.self, forKey: .currency)
+        let trimmedCurrency = rawCurrency?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        currency = trimmedCurrency.isEmpty ? nil : trimmedCurrency.uppercased()
     }
 }
 
@@ -124,12 +134,15 @@ public struct OrderLifecycleTimelineRow: Equatable, Identifiable {
     public let done: Bool
 }
 
-/// Exact precedence of orders/order_timeline.dart. Never infer payout from cancellation.
+/// MP utils/order-status.js `summarizeOrderState` precedence, kept in step with the list's `ProfileOrder.historyState`
+/// for the facts a detail read carries: money returned (payout 1/4) wins over a manual case, a date-only end covers
+/// the whole day, and a free order or self-play pass is never 不可退款. Never infer payout from cancellation.
 public extension OrderLifecycleDetail {
     func summary(now: Date = Date()) -> OrderLifecycleSummary {
         func result(_ state: OrderLifecycleState, _ explanation: String, reason: String? = nil) -> OrderLifecycleSummary {
             OrderLifecycleSummary(state: state, explanationKey: "orderLifecycle.explanation." + explanation, serverReason: reason?.isEmpty == false ? reason : nil)
         }
+        if let payout = refundApplication?.payoutStatus, payout == 1 || payout == 4 { return result(.refunded, "refunded") }
         if manualRefundCaseStatus?.isEmpty == false { return result(.manualRefund, "manualRefund", reason: refundReason) }
         if let refund = refundApplication {
             switch refund.payoutStatus {
@@ -153,9 +166,10 @@ public extension OrderLifecycleDetail {
         default: return result(.unknown, "unknown")
         }
         if verificationStatus == 1 { return result(.completed, "verified") }
-        if refundable == false { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
+        let pass = purchaseKind == "SELF_PASS", free = payableAmount == .zero
+        if refundable == false, !pass, !free { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
         let start = OrderLifecycleTime.date(ownerStartDate)
-        let end = OrderLifecycleTime.date(ownerEndDate) ?? start
+        let end = ProfileOrderHistoryClock.end(ownerEndDate) ?? start
         if let end, now > end { return result(.completed, "ended") }
         if let start, now < start { return result(.notStarted, "refundPolicy", reason: refundReason) }
         return result(.inProgress, "refundPolicy", reason: refundReason)
@@ -218,6 +232,11 @@ public enum OrderLifecycleTime {
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         return formatter.string(from: date)
     }
+    /// i18n r2: `display` for the reader's locale. Chinese is byte-identical; other languages read
+    /// `Nov 27, 2026, 3:05 PM` on the same China wall clock (no zone shift).
+    public static func display(_ raw: String?, locale: Locale) -> String? {
+        display(raw).map { LocaleDisplay.civil($0, locale: locale) }
+    }
 }
 
 /// Registration acceptance and cash settlement stay independent. In Flutter the verifier
@@ -265,5 +284,22 @@ private extension KeyedDecodingContainer {
         let value = try decode(Decimal.self, forKey: key)
         guard !value.isNaN, value >= 0 else { throw APIError.malformedResponse }
         return value
+    }
+}
+
+/// G2-launch (App Store 3.1.1): an unpaid self-play pass order (`purchaseKind` 2 / `SELF_PASS`) unlocks in-app play,
+/// a digital good. The MP pays it through WeChat virtual payment (XPAY, `utils/checkout/selfplay-xpay-pay.js`); the
+/// backend refuses the app channel for XPAY-routed orders (409 `XPAY_CHANNEL_ONLY`) but still issues WeChat APP pay
+/// for a JSAPI-routed one (merchant-owned topic). Until StoreKit sells it (`ReleaseMoneyWriteSwitch.virtualGoodsEnabled`),
+/// order detail offers no in-app re-pay for it. Guided tickets, activity tickets and explore passes are unchanged.
+public enum OrderInAppRepayPolicy {
+    public static func isSelfPlayPass(_ purchaseKind: String?) -> Bool {
+        guard let kind = purchaseKind?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() else { return false }
+        return kind == "SELF_PASS" || kind == "SELF_PLAY_PASS" || kind == "2"
+    }
+
+    public static func offersInAppRepay(purchaseKind: String?,
+                                        virtualGoodsEnabled: Bool = ReleaseMoneyWriteSwitch.virtualGoodsEnabled) -> Bool {
+        !isSelfPlayPass(purchaseKind) || virtualGoodsEnabled
     }
 }

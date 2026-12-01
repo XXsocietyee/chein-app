@@ -16,12 +16,7 @@ import UIKit
         guard let owner = currentOwner() else { self.owner = nil; byTopic.removeAll(); return }
         if self.owner != owner { byTopic.removeAll(); self.owner = owner }
         guard let topicID = result.topicID, topicID > 0 else { return }
-        let server = result.themeFacts
-        byTopic[topicID] = PlayThemePresentationFacts(
-            look: server.look.flatMap { CYThemeLook(style: $0.style, palette: $0.palette, neon: $0.neon) },
-            aiGenerated: server.aiGenerated,
-            productType: server.productType,
-            coverURL: server.coverURL)
+        byTopic[topicID] = PlayThemePresentationFacts(server: result.themeFacts)
     }
 
     func facts(topicID: Int) -> PlayThemePresentationFacts? {
@@ -136,7 +131,8 @@ extension AppSession: OrientScoreEntryProviding {
                 tokenProvider: { await MainActor.run { session.token } },
                 allowsCancelActivity: { await MainActor.run {
                     let host = session.regionalConfiguration?.apiConfiguration?.baseURL.host
-                    return ReviewedAreaSwitch.moneyPayments(apiHost: host)
+                    // Owner 2026-12-01 (v1 without IAP): host cancel is a refund, not a purchase.
+                    return ReviewedAreaSwitch.hostCancelRefund(apiHost: host)
                         && !ReleaseMoneyWriteSwitch.blocks("/api/activity/cancel")
                 } }
             )
@@ -228,6 +224,7 @@ struct CloudB3RootModifier: ViewModifier {
             .environment(\.playEmergencyLocationProvider, CloudB3SessionBridge.emergency(for: session))
             .environment(\.imReviewAuditReader, CloudB3SessionBridge.reviewAudit(for: session))
             .environment(\.imReportProgressUnread, reportUnread)
+            .environment(\.imReportProgressRefresh, { await refreshReportUnread() })
             .environment(\.aigcFilingNumber, filingNumber)
             .environment(\.squareRouteMap, CloudB3SessionBridge.routeMap(for: session))
             .task(id: session.account?.id) {
@@ -241,5 +238,14 @@ struct CloudB3RootModifier: ViewModifier {
                 guard !Task.isCancelled, session.account?.id == owner else { return }
                 reportUnread = unread
             }
+    }
+
+    /// MP `subpackageB/pages/im/chat` `onShow` → `loadReportEntry`: re-read the 举报进度 unread count for the same account.
+    @MainActor private func refreshReportUnread() async {
+        let owner = session.account?.id
+        guard owner != nil else { return }
+        let unread = await CloudB3SessionBridge.reportUnread(session)
+        guard !Task.isCancelled, session.account?.id == owner else { return }
+        reportUnread = unread
     }
 }

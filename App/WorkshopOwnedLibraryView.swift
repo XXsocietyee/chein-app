@@ -33,8 +33,23 @@ private struct WorkshopOwnedUnavailableView: View {
     var body: some View {
         ContentUnavailableView {
             Label { workshopText("unavailable.title") } icon: { Image(systemName: "icloud.slash") }
-        } description: { workshopText("unavailable.detail") }
-            .accessibilityIdentifier("workshopOwned.unavailable")
+        } description: { workshopText("unavailable.detail") } actions: {
+            WorkshopUnavailableBackAction(identifier: "workshopOwned.unavailable.back")
+        }
+        .accessibilityIdentifier("workshopOwned.unavailable")
+    }
+}
+/// k60-states rows 160–162 (F11): a workshop page whose service isn't set up keeps one way out. When the page was
+/// pushed or presented it offers 返回 / Back (`action.back`); a root shows the sentence alone.
+struct WorkshopUnavailableBackAction: View {
+    let identifier: String
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    var body: some View {
+        if isPresented {
+            CYStateActionButton(style: .primary, action: { dismiss() }) { Text("action.back") }
+                .accessibilityIdentifier(identifier)
+        }
     }
 }
 @MainActor struct WorkshopOwnedLibraryView: View {
@@ -52,17 +67,15 @@ private struct WorkshopOwnedUnavailableView: View {
             WorkshopOwnedScopeSection()
             switch browser.phase {
             case .idle, .loading:
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(workshopText("loading")).accessibilityIdentifier("workshopOwned.loading")
+                CYSkeleton(variant: .row, labelText: workshopText("loading")).accessibilityIdentifier("workshopOwned.loading").listRowBackground(Color.clear)
             case .notEnabled: WorkshopOwnedUnavailableView()
             case .empty:
                 ContentUnavailableView {
                     Label { workshopText("empty") } icon: { Image(systemName: "square.stack.3d.up") }
-                }.accessibilityIdentifier("workshopOwned.empty")
+                }.accessibilityIdentifier("workshopOwned.empty").listRowBackground(Color.clear)
             case .failed, .invalidated:
-                WorkshopOwnedFailureView(issue: browser.issue)
-                if browser.phase != .invalidated {
-                    Button("action.retry") { navigation.scheduleList(presentation) }.accessibilityIdentifier("workshopOwned.retry")
-                }
+                WorkshopOwnedFailureView(issue: browser.issue, retryIdentifier: "workshopOwned.retry",
+                                         retry: browser.phase == .invalidated ? nil : { navigation.scheduleList(presentation) })
             case .ready:
                 if browser.hasMore { workshopText("hasMore").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 ForEach(browser.rows) { item in
@@ -131,7 +144,7 @@ private struct WorkshopOwnedUnavailableView: View {
           if navigation.isCurrentDetailVisit(routeID: routeID, visitID: visitID) {
             WorkshopOwnedScopeSection()
             if browser.detailLoading {
-                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(workshopText("loading")).accessibilityIdentifier("workshopOwned.detailLoading")
+                CYSkeleton(variant: .detail, labelText: workshopText("loading")).accessibilityIdentifier("workshopOwned.detailLoading").listRowBackground(Color.clear)
             } else if let response = browser.detail {
                 if response.metadata.availability == .notEnabled { WorkshopOwnedUnavailableView() }
                 else if let item = response.item, item.claimId == claimId {
@@ -154,11 +167,8 @@ private struct WorkshopOwnedUnavailableView: View {
                     Section { WorkshopLibraryNotice(text: workshopText("contentUnavailable"), systemImage: "lock") }
                 }
             } else if let issue = browser.detailIssue {
-                WorkshopOwnedFailureView(issue: issue)
-                if issue != .staleSession {
-                    Button("action.retry") { navigation.scheduleDetail(presentation, claimId: claimId) }
-                        .accessibilityIdentifier("workshopOwned.detailRetry")
-                }
+                WorkshopOwnedFailureView(issue: issue, retryIdentifier: "workshopOwned.detailRetry",
+                                         retry: { navigation.scheduleDetail(presentation, claimId: claimId) })
             }
         }
         }
@@ -215,6 +225,8 @@ private struct WorkshopOwnedValueRow: View {
 }
 private struct WorkshopOwnedFailureView: View {
     let issue: WorkshopOwnedIssue?
+    var retryIdentifier = "workshopOwned.retry"
+    var retry: (() -> Void)? = nil
     private var key: String {
         switch issue {
         case .unauthorized, .staleSession: return "error.session"
@@ -225,7 +237,37 @@ private struct WorkshopOwnedFailureView: View {
         default: return "error.unavailable"
         }
     }
-    var body: some View { workshopText(key).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("workshopOwned.error") }
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// k60-states #760 (F30 pattern): a 401 or a changed account offers 登录 (sheet over the page, else the 我的 tab)
+    /// instead of only telling the player to sign in; no button when neither host exists.
+    static func needsSignIn(_ issue: WorkshopOwnedIssue?) -> Bool { issue == .unauthorized || issue == .staleSession }
+    /// mp-states r3: MP global cy-error 加载失败 · 重试 — one `ContentUnavailableView` (title, the reason as its
+    /// description, one action inside) instead of a bare sentence row with a loose 重试 row under it.
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("mp.common.loadFailed") } icon: {
+                Image(systemName: Self.needsSignIn(issue) ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+            }
+        } description: {
+            workshopText(key).accessibilityIdentifier("workshopOwned.error")
+        } actions: {
+            CYStateActions {
+                if Self.needsSignIn(issue) {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button(action: signIn) { Text("auth.signIn") }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("workshopOwned.signIn")
+                    }
+                } else if let retry {
+                    Button(action: retry) { Text("action.retry") }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(retryIdentifier)
+                }
+            }
+        }
+        .listRowBackground(Color.clear)
+    }
 }
 private func workshopLabel(_ key: String, locale: Locale) -> String {
     String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: "workshopOwned." + key), table: "WorkshopOwned", locale: locale))

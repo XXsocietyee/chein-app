@@ -28,11 +28,11 @@ struct WorkshopPurchasedAccountLink: View {
     init(browser: WorkshopPurchasedBrowser, navigation: WorkshopPurchasedNavigationState? = nil, makeInstall: @escaping WorkshopPaidInstallControllerFactory = { _ in nil }, makeText: @escaping WorkshopPaidInstalledTextControllerFactory = { _ in nil }, makeProfessional: @escaping WorkshopPaidProfessionalControllerFactory = { _ in nil }, makeUpgrade: @escaping WorkshopPurchasedUpgradeFactory = { nil }) {
         self.browser = browser; self.makeInstall = makeInstall; self.makeText = makeText; self.makeProfessional = makeProfessional; self.makeUpgrade = makeUpgrade;         _navigation = State(initialValue: navigation ?? WorkshopPurchasedNavigationState(browser: browser))
     }
-    private var paymentsOpen: Bool { ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
+    /// Owner 2026-12-01 (v1 without IAP): owned purchases stay readable; this follows an installed host, not payment.
+    private var paymentsOpen: Bool { ReviewedAreaSwitch.ownedPurchaseReads(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
     private var closedCopy: String {
         locale.language.languageCode?.identifier == "zh"
-            ? "购买读取未开启。列表仍在，本次不请求已购接口。"
-            : "Purchase reads are off. The list stays here and does not request purchased licenses."
+            ? "已购记录暂时无法刷新，请稍后再来看看。" : "Purchased records can’t be refreshed right now. Check back later."
     }
     var body: some View {
         @Bindable var navigation = navigation
@@ -40,12 +40,22 @@ struct WorkshopPurchasedAccountLink: View {
         let rendered = displayed.permit
         List {
             switch browser.phase {
-            case .idle, .loading: ProgressView().frame(maxWidth: .infinity).accessibilityLabel(purchasedText("loading"))
+            case .idle, .loading: CYSkeleton(variant: .row, labelText: purchasedText("loading")).accessibilityIdentifier("workshopPurchased.loading").listRowBackground(Color.clear)
             case .notEnabled: PurchasedUnavailableView()
-            case .empty: purchasedText("empty")
-            case .failed, .invalidated:
-                purchasedText(browser.phase == .invalidated ? "sessionChanged" : "failed")
-                if browser.phase != .invalidated { Button { if paymentsOpen { navigation.scheduleList(rendered) } } label: { purchasedText("retry") } }
+            case .empty: ContentUnavailableView { Label { purchasedText("empty") } icon: { Image(systemName: "bag") } }.listRowBackground(Color.clear)
+            case .failed:
+                ContentUnavailableView {
+                    Label { purchasedText("failed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                } actions: {
+                    Button { if paymentsOpen { navigation.scheduleList(rendered) } } label: { purchasedText("retry") }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("workshopPurchased.retry")
+                }
+                .listRowBackground(Color.clear)
+            case .invalidated:
+                ContentUnavailableView { Label { purchasedText("sessionChanged") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") } }
+                    .listRowBackground(Color.clear)
             case .ready:
                 if browser.issue == .unavailable { purchasedText("failed") }
                 ForEach(browser.rows) { item in
@@ -97,12 +107,13 @@ struct WorkshopPurchasedAccountLink: View {
     init(browser: WorkshopPurchasedBrowser, licenseId: String, navigation: WorkshopPurchasedNavigationState, makeInstall: @escaping WorkshopPaidInstallControllerFactory = { _ in nil }, makeText: @escaping WorkshopPaidInstalledTextControllerFactory = { _ in nil }, makeProfessional: @escaping WorkshopPaidProfessionalControllerFactory = { _ in nil }, makeUpgrade: @escaping WorkshopPurchasedUpgradeFactory = { nil }) {
         self.browser = browser; self.licenseId = licenseId; self.navigation = navigation; self.makeInstall = makeInstall; self.makeText = makeText; self.makeProfessional = makeProfessional;         self.makeUpgrade = makeUpgrade
     }
-    private var paymentsOpen: Bool { ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
+    /// Owner 2026-12-01 (v1 without IAP): owned purchases stay readable; this follows an installed host, not payment.
+    private var paymentsOpen: Bool { ReviewedAreaSwitch.ownedPurchaseReads(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
     var body: some View {
         let displayed = navigation.detailAppearance
         let rendered = displayed.permit
         Form {
-            if browser.detailLoading { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(purchasedText("loading")) }
+            if browser.detailLoading { CYSkeleton(variant: .detail, labelText: purchasedText("loading")).accessibilityIdentifier("workshopPurchased.detailLoading").listRowBackground(Color.clear) }
             else if let detail = browser.detail, detail.item.id == licenseId {
                 let item = detail.item
                 Section {
@@ -128,8 +139,17 @@ struct WorkshopPurchasedAccountLink: View {
                 WorkshopPaidInstallEntry(item: item, makeController: makeInstall, makeProfessional: makeProfessional, makeText: makeText)
                 if let handlers = makeUpgrade() { WorkshopPurchasedUpgradeEntry(item: item, handlers: handlers) }
             } else if let issue = browser.detailIssue {
-                purchasedText(issue == .staleSession ? "sessionChanged" : issue == .notFound ? "notFound" : "failed")
-                if issue != .staleSession { Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") } }
+                ContentUnavailableView {
+                    Label { purchasedText(issue == .staleSession ? "sessionChanged" : issue == .notFound ? "notFound" : "failed") } icon: { Image(systemName: issue == .staleSession ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle") }
+                } actions: {
+                    if issue != .staleSession {
+                        Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("workshopPurchased.detailRetry")
+                    }
+                }
+                .listRowBackground(Color.clear)
             }
         }
         .modifier(PurchasedTitle("detail"))
@@ -207,7 +227,14 @@ private struct PurchasedLimit: View {
     }
 }
 private struct PurchasedUnavailableView: View {
-    var body: some View { ContentUnavailableView { Label { purchasedText("unavailable") } icon: { Image(systemName: "icloud.slash") } } description: { purchasedText("unavailableDetail") } }
+    var body: some View {
+        ContentUnavailableView {
+            Label { purchasedText("unavailable") } icon: { Image(systemName: "icloud.slash") }
+        } description: { purchasedText("unavailableDetail") } actions: {
+            WorkshopUnavailableBackAction(identifier: "workshopPurchased.unavailable.back")
+        }
+        .accessibilityIdentifier("workshopPurchased.unavailable")
+    }
 }
 private struct PurchasedTitle: ViewModifier {
     let key: String

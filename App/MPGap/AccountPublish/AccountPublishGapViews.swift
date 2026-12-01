@@ -5,6 +5,7 @@ import SwiftUI
 public struct AccountGapOwnProfileComposerRow: View {
     public let joinDateText: String?
     public let onTapCompose: () -> Void
+    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 20
 
     public init(joinDateText: String? = nil, onTapCompose: @escaping () -> Void) {
         self.joinDateText = joinDateText
@@ -22,10 +23,13 @@ public struct AccountGapOwnProfileComposerRow: View {
                     MPAsset.FeatureIcon.iconPen
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 20, height: 20)
+                        .frame(width: iconSide, height: iconSide)
                         .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .accessibilityHint(Text("social.editor.createPost"))
             .accessibilityIdentifier("profile.ownComposer")
             if let joinDateText, !joinDateText.isEmpty {
                 LabeledContent(AccountPublishGapCopy.joinDatePrefix, value: joinDateText)
@@ -213,19 +217,19 @@ public struct TeamDetailGapApplicantsSection: View {
         Section {
             switch state {
             case .loading:
-                ProgressView { Text("fixr8.team.applicants.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "fixr8.team.applicants.loading")
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("team.applicants.loading")
             case .error(let msg):
                 ContentUnavailableView {
                     Label("fixr8.team.applicants.loadFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     if !msg.isEmpty { Text(verbatim: msg) }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("重试", action: onRetry)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("team.applicants.retry")
-                }
+                } }
             case .ready(let items):
                 // Native r2: one list row per applicant (no card, no drawn dividers).
                 if items.isEmpty {
@@ -237,7 +241,7 @@ public struct TeamDetailGapApplicantsSection: View {
                 }
                 if let commandNotice, !commandNotice.isEmpty {
                     Text(verbatim: commandNotice)
-                        .font(.footnote).foregroundStyle(.red)
+                        .font(.footnote).foregroundStyle(CYColor.dangerText)
                         .accessibilityAddTraits(.updatesFrequently)
                 }
             }
@@ -266,8 +270,15 @@ public struct TeamDetailGapApplicantsSection: View {
             applicantAvatar(item.avatarURL)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.nickname)
-                if let message = item.message, !message.isEmpty {
-                    Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary)
+                // MP team-applicant-rows `sub`: 持本场票 · N 分钟前申请 · X 后失效, then the message in quotes.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    G1TeamApplicantSubline(parts: TeamApplicantSubPart.parts(appliedAt: item.appliedAt, expireAt: item.applyExpireAt,
+                                                                             now: context.date))
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                if let message = item.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(verbatim: "\u{201C}\(message.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
+                        .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -287,7 +298,7 @@ public struct TeamDetailGapApplicantsSection: View {
     @ViewBuilder private func applicantAvatar(_ raw: String?) -> some View {
         Group {
             if let raw, let url = URL(string: raw), url.scheme == "https" {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { MPAsset.AvatarDefault.dProfile.resizable().scaledToFill() }
                 }
@@ -356,6 +367,7 @@ public struct TeamJoinGapManualCodeSection: View {
             Button(action: onSubmitCode) {
                 Text(verbatim: TeamGapCopy.nextStep).frame(maxWidth: .infinity)
             }
+                .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))  // MP team/join aria-label 用加入码查找队伍
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -373,7 +385,7 @@ public struct TeamJoinGapManualCodeSection: View {
             // Validation in the section footer (native r2 inputs rule).
             if let errorText, !errorText.isEmpty {
                 Text(verbatim: errorText)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(CYColor.dangerText)
             }
         }
     }

@@ -238,7 +238,7 @@ import SwiftUI
             if expanded?.attachmentPreview != nil, !previewMessages.isEmpty {
                 Menu("d7.channelChat.images", systemImage: "photo.on.rectangle") {
                     ForEach(previewMessages) { message in
-                        Button { openAttachment(message) } label: { Text(verbatim: imageTitle(message)) }
+                        Button { openAttachment(message) } label: { imageTitleText(message) }
                     }
                 }.accessibilityIdentifier("channel.message.attachmentPreviewEntry")
             }
@@ -258,12 +258,14 @@ import SwiftUI
         return AnyView(Button("d7.channelChat.reportStatus", systemImage: "flag") { reportPresented = true })
     }
     private var sessionUnavailable: some View {
-        ContentUnavailableView { Label("d7.channelChat.sessionUnavailable", systemImage: "bubble.left") }
+        RouteUnavailableState(identifier: "channel.chat.sessionUnavailable", title: Text("d7.channelChat.sessionUnavailable"))
     }
-    /// Sender and time identify an image; message IDs are never shown.
-    private func imageTitle(_ message: MessagingMessage) -> String {
+    /// Sender and time identify an image; message IDs are never shown. With neither, the item reads
+    /// "Photo" / "图片" instead of a bare dash that VoiceOver speaks as "dash".
+    private func imageTitleText(_ message: MessagingMessage) -> Text {
         let parts = [message.senderName, message.createdAt].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+        if parts.isEmpty { return Text("d7.channelChat.photo") }
+        return Text(verbatim: parts.joined(separator: " · "))
     }
     private var previewMessages: [MessagingMessage] {
         guard previewScene == .active, history.isCurrent, history.loaded, !history.isLoading,

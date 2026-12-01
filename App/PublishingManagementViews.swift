@@ -3,7 +3,6 @@ import SwiftUI
 @MainActor struct PublishingProjectsView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
-    private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
     let service: PublishingService?
     let account: PublishingSession?
     var openResource: (PublishedResource) -> Void
@@ -38,43 +37,45 @@ import SwiftUI
         List {
             Section {
                 Picker("publishModes.type", selection: $type) { ForEach(Self.typeFilters, id: \.self) { Text(LocalizedStringKey("publishModes.filter." + $0)).tag($0) } }
-                    .pickerStyle(.segmented)
+                    .cyAdaptiveSegmented()
                 filterPicker("publishModes.state", selection: $state, options: Self.stateFilters)
                 filterPicker("publishModes.owner", selection: $owner, options: Self.ownerFilters)
             }.disabled(busy)
             if busy {
-                Section { ProgressView().frame(maxWidth: .infinity) }
+                // k60-states row 76: page loader = kit skeleton rows (P42), clear row background.
+                Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             }
             if failed {
                 ContentUnavailableView {
                     Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("publishModes.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                } }.listRowBackground(Color.clear)
             }
-            if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack") }
+            if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack").listRowBackground(Color.clear) }
             if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
                 Section {
                     ForEach(requests) { saved in
+                        // mp-publish (OWNER GOAL P1): player copy for a toggle / delete request whose result is still being confirmed.
+                        // MP myproject toasts 操作成功 / 操作失败 / 网络异常，请重试; no request IDs or writer/lock wording.
                         VStack(alignment: .leading, spacing: 4) {
                             Text(saved.title).font(.headline)
-                            Text(saved.action == .remove ? (chinese ? "已确认的原移除请求" : "Original confirmed removal request") : (saved.submit.command?.expectedOnline == true ? (chinese ? "已确认的原下架请求" : "Original confirmed offline request") : (chinese ? "已确认的原上架请求" : "Original confirmed online request")))
+                            Text(LocalizedStringKey(Self.requestActionKey(saved)))
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Text(saved.id).font(.footnote).foregroundStyle(.tertiary).textSelection(.enabled)
                             if let receipt = saved.receipt {
-                                Text(receipt.applied ? (chinese ? "原 writer 已执行本次操作" : "The original writer applied this request") : receipt.terminal ? (chinese ? "原请求已结束，目标操作未执行" : "The original request ended without applying the action") : (chinese ? "结果仍未知，保持原请求锁" : "Outcome remains unknown; the original request stays locked"))
+                                Text(LocalizedStringKey(receipt.applied ? "publishModes.request.done" : receipt.terminal ? "publishModes.request.notApplied" : "publishModes.request.pending"))
                                     .font(.subheadline).foregroundStyle(.secondary)
                                 if let reason = receipt.originalResult?.object?["msg"]?.text { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
-                            } else { Text((chinese ? "尚未读回原请求结果" : "The original outcome has not been read back")).font(.subheadline).foregroundStyle(.secondary) }
-                            Button((chinese ? "回读这次操作" : "Read this request’s outcome")) { Task { await readOutcome(saved) } }
+                            } else { Text("publishModes.request.pending").font(.subheadline).foregroundStyle(.secondary) }
+                            Button("publishModes.request.check") { Task { await readOutcome(saved) } }
                                 .buttonStyle(.bordered)
                                 .disabled(busy || service?.canReadStateReceipt != true)
                         }
                     }
                 } header: {
-                    Text(verbatim: chinese ? "原状态操作记录" : "Original status requests")
+                    Text("publishModes.request.header")
                 } footer: {
-                    Text((chinese ? "列表消失不代表删除成功；只读取原请求回执，不翻转重放。" : "A missing list row does not confirm deletion. Read the original receipt without replaying the request."))
+                    Text("publishModes.request.footer")
                 }
             }
             if !rows.isEmpty {
@@ -84,7 +85,7 @@ import SwiftUI
                             if readOnly { projectHeader(project) }
                             else { Button { openProject(project.resource) } label: { projectHeader(project) }.buttonStyle(.plain) }
                             if project.signupCount > 0 {
-                                Text("\(project.signupCount) " + appLocalized("publishModes.signups", locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                                Text(appLocalized("publishModes.signupCount \(project.signupCount)", locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                             }
                             if !readOnly && (project.canToggle || project.canDelete) {
                                 HStack(spacing: 8) {
@@ -104,7 +105,7 @@ import SwiftUI
             }
             if !message.isEmpty { Section { Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("publishModes.management.message") } }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(Text("publishModes.projects"))
         .task {
             if !appliedInitialType, let initialType, Self.typeFilters.contains(initialType) {
@@ -167,6 +168,10 @@ import SwiftUI
         do { requests = try service.stateRequests(session: account); requestAccount = account; let page = try PublishingContracts.decodeProjects(await service.read(query, session: account)); guard stamp == generation else { return }; rows = page.rows; total = page.total; unknown = page.unknownRows.count; busy = false }
         catch { guard stamp == generation else { return }; busy = false; failed = true }
     }
+    private static func requestActionKey(_ saved: ProjectStateRequestContract.Saved) -> String {
+        if saved.action == .remove { return "publishModes.request.remove" }
+        return saved.submit.command?.expectedOnline == true ? "publishModes.request.offline" : "publishModes.request.online"
+    }
     private func hasPendingRequest(_ resource: PublishedResource) -> Bool {
         guard let account, let service else { return true }
         return (try? service.hasUncertainOutcome(targetKey: "publishModes:\(resource.kind.rawValue):\(resource.value)", session: account)) ?? true
@@ -183,10 +188,10 @@ import SwiftUI
             _ = try await service.readStateOutcome(saved, session: account)
             guard stamp == generation, service.currentSession == account else { return }
             requests = try service.stateRequests(session: account); busy = false
-            message = (chinese ? "已回读原请求；没有重新执行状态操作。" : "The original receipt was read without replaying the action.")
+            message = appLocalized("publishModes.request.checked", locale: locale)
         } catch {
             guard stamp == generation else { return }; busy = false
-            message = (chinese ? "原请求回读暂不可用，保留原记录和未知锁。" : "Readback is unavailable. The original record and uncertainty lock remain.")
+            message = appLocalized("publishModes.request.checkFailed", locale: locale)
         }
     }
     private func submit(_ snapshot: PublishingReview) async {
@@ -206,14 +211,29 @@ import SwiftUI
     let account: PublishingSession?
     private enum Status { case unconfigured, loading, failed, registered, notRegistered }
     @State private var status: Status = .unconfigured
+    @State private var reloadToken = 0
     var body: some View {
         List {
             if account?.region == .unitedStates { Text("publishModes.identityUSUnsupported") }
             else {
                 switch status {
                 case .unconfigured: Text("publishModes.offlineNotice")
-                case .loading: ProgressView()
-                case .failed: Text("publishModes.readFailed")
+                case .loading:
+                    // mp-states-b r3: the status read says what it is reading (P10), never a silent spinner.
+                    CYSkeleton(variant: .formSection, label: "publishModes.identityLoading") // P42, same words
+                        .accessibilityIdentifier("publishModes.identity.loading").listRowBackground(Color.clear)
+                case .failed:
+                    // mp-states-b r3 (MP cy-error load-failure · 重试): one titled state with a retry, not a "list" sentence.
+                    ContentUnavailableView {
+                        Label("publishModes.identityReadFailed", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text("cy.kit.offline.body")
+                    } actions: { CYStateActions {
+                        Button("publishModes.retry") { reloadToken += 1 }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("publishModes.identity.retry")
+                    } }
+                    .accessibilityIdentifier("publishModes.identity.failed").listRowBackground(Color.clear)
                 case .registered:
                     Text("publishModes.registered")
                     Text("publishModes.identityChange").foregroundStyle(.secondary)
@@ -224,7 +244,7 @@ import SwiftUI
                 Text("publishModes.identityPrivacy").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle(Text("publishModes.identity")).navigationBarTitleDisplayMode(.inline)
-        .task(id: account?.epoch) {
+        .task(id: "\(account?.epoch.uuidString ?? "")-\(reloadToken)") {
             status = .unconfigured
             guard let account, let service, account.region == .china else { return }
             status = .loading
@@ -243,6 +263,12 @@ import SwiftUI
 struct PublishingTopicRewardsForm: View {
     @Binding var rewards: PublishingTopicRewards
     var fullEdit: Bool
+    @Environment(\.rewardCouponSource) private var couponSource
+    @State private var couponName = ""
+    private var couponText: Binding<String> {
+        Binding(get: { rewards.couponID > 0 ? String(rewards.couponID) : "" },
+                set: { rewards.couponID = Int($0) ?? 0 })
+    }
     var body: some View {
         Section("publishModes.rewards") {
             Toggle("publishModes.selfPlay", isOn: $rewards.selfPlay)
@@ -253,8 +279,14 @@ struct PublishingTopicRewardsForm: View {
             TextField("publishModes.medalName", text: $rewards.medalName)
             TextField("publishModes.medalImage", text: $rewards.medalImage).textInputAutocapitalization(.never).autocorrectionDisabled()
             Text("publishModes.uploadDisabled").font(.footnote).foregroundStyle(.secondary)
-            TextField("publishModes.coupon", value: $rewards.couponID, format: .number).keyboardType(.numberPad)
-            Text("publishModes.couponNotice").font(.footnote).foregroundStyle(.secondary)
+            if let couponSource {
+                // MP runtime-editor.wxml:28 主题通关奖励: cy-reward-selector, occasion topic, placeholder 选择优惠券.
+                RewardCouponSelectorRow(source: couponSource, couponID: couponText, couponName: $couponName,
+                                        label: "rewardCoupon.label.default", occasion: "rewardCoupon.occasion.topic")
+            } else {
+                TextField("publishModes.coupon", value: $rewards.couponID, format: .number).keyboardType(.numberPad)
+                Text("publishModes.couponNotice").font(.footnote).foregroundStyle(.secondary)
+            }
         }.disabled(!fullEdit)
     }
 }

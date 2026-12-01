@@ -16,6 +16,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
 @MainActor struct PublishingModesView: View {
     let service: PublishingService?
     let account: PublishingSession?
+    /// Kept for callers; quick setup (its only user here) left the menu with MP V3-44.
     var makeAIDraft: (() -> any PublishingAIDraftServing)? = nil
     var makeIdentityRegistration: (() -> PublisherIdentityRegistrationService?)? = nil
     var makeActivityTemplate: (() -> AnyView)? = nil
@@ -32,34 +33,30 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     var makeProjects: (() -> AnyView)? = nil
     /// Mini-program: activity publishing is for club leaders; other roles never see the entry.
     private var showsActivity: Bool { account == nil || account?.role == "club" }
-    /// Home plus AI quota for the simple page. Nil keeps the form visible and the quota as an em dash.
-    private var simplePageRead: ((PublishingRead) async throws -> ProjectEditJSON)? {
-        guard let service, let account else { return nil }
-        return { query in try await service.read(query, session: account) }
-    }
     var body: some View {
-        // Same choices and order as the mini-program publish menu (cy-publish-sheet):
-        // a topic (city orientation or free explore, quick or professional), then interaction.
+        // mp-r3-publish: the same three choices, in the same order, as the MP publish sheet (`cy-publish-sheet`) and
+        // the 发布 tab "+": 自由探索, 城市定向, 互动. MP V3-44 removed quick setup (快速配置), so a topic type opens the
+        // professional editor directly. 发布活动 / 我的项目 / 发布人登记 stay below as the native secondary section
+        // (the MP reaches them from 我的项目 and the club pages).
         List {
+            // fix/1128c-ai-showcase: AI is the visible first step of creating (owner 11-28); the MP choices follow.
             Section {
-                // One primary action: the quick publish journey ("Quick setup").
-                NavigationLink { QuickPublishingView(placeSearch: placeSearch, account: account, draftStore: draftStore, makeAIDraft: makeAIDraft, simplePageRead: simplePageRead, openProfessional: openProfessional).id(account?.epoch) } label: {
-                    Label("publishModes.quick", systemImage: "wand.and.stars")
+                NavigationLink { SessionAICreationHubView() } label: {
+                    AICreationRow(title: "aiCreation.title", detail: "aiCreation.entry.detail", symbol: "wand.and.stars")
                 }
+                .accessibilityIdentifier("publishModes.ai")
             }
             Section {
                 if let makeProfessional {
-                    NavigationLink { makeProfessional(.city) } label: { Label("publishModes.pro.city", systemImage: "map") }
-                        .accessibilityIdentifier("publishModes.pro.city")
-                    NavigationLink { makeProfessional(.freeExplore) } label: { Label("publishModes.pro.freeExplore", systemImage: "location.magnifyingglass") }
+                    NavigationLink { makeProfessional(.freeExplore) } label: { Label("projectEdit.freeExplore", systemImage: "location.magnifyingglass") }
                         .accessibilityIdentifier("publishModes.pro.freeExplore")
+                    NavigationLink { makeProfessional(.city) } label: { Label("projectEdit.city", systemImage: "map") }
+                        .accessibilityIdentifier("publishModes.pro.city")
                 }
-            } header: { Text("publishModes.section.topic") }
-            if let makeTemplateAuthoring {
-                Section {
-                    NavigationLink { makeTemplateAuthoring() } label: { Label("publishModes.interaction", systemImage: "puzzlepiece.extension") }
+                if let makeTemplateAuthoring {
+                    NavigationLink { makeTemplateAuthoring() } label: { Label("publishTab.publish.interaction", systemImage: "puzzlepiece.extension") }
                         .accessibilityIdentifier("publishModes.interaction")
-                } header: { Text("publishModes.section.interaction") }
+                }
             }
             Section {
                 if showsActivity {
@@ -88,14 +85,24 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     var draftStore: PublishingDraftStore? = nil
     var makeAIDraft: (() -> any PublishingAIDraftServing)? = nil
     var simplePageRead: ((PublishingRead) async throws -> ProjectEditJSON)? = nil
+    /// fix/1128c-ai-showcase: "Draft with AI" opens the AI draft sheet as the first step.
+    var opensAIOnAppear: Bool = false
     var openProfessional: (ProjectEditDraft) -> Void
     @StateObject private var simplePage = QuickPublishSimplePageOwner()
+    @State private var didAutoOpenAI = false
     var body: some View {
         let _ = journey.bind(account: account)
         let draft = journey.draftBinding()
         // Mini-program publish/simple order: AI draft, the draft (route type, name, story),
         // the stops to confirm on the map, then one primary action into the editor.
         Form {
+            // design-r2-play P4: where the draft stands, "n / 3" + ring (details → stops → editor), from the same
+            // QuickPublishValidation the footer and handoff use; nothing new is gated.
+            Section {
+                CYStepProgressHeader(Text("publishModes.quick"), systemImage: "wand.and.stars",
+                                     done: Self.stepsDone(draft.wrappedValue), total: 3,
+                                     identifier: "publishModes.quick.steps")
+            }
             Section {
                 QuickPublishSimplePageStatus(owner: simplePage)
             }
@@ -103,6 +110,11 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                 Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
                     Label("contextPublish.ai.title", systemImage: "sparkles")
                 }.accessibilityIdentifier("contextPublish.ai.open")
+                if journey.draftBeforeAI != nil {
+                    Button(role: .destructive, action: journey.undoAIAction()) {
+                        Label("aiCreation.undoDraft", systemImage: "arrow.uturn.backward")
+                    }.accessibilityIdentifier("aiCreation.undoDraft")
+                }
             }
             Section {
                 Picker("publishModes.product", selection: draft.product) { Text("projectEdit.city").tag(ProjectEditProduct.city); Text("projectEdit.freeExplore").tag(ProjectEditProduct.freeExplore) }
@@ -157,6 +169,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         }
         .onAppear { journey.appear(active: scenePhase == .active) }
         .task(id: account?.epoch) { await simplePage.load(read: simplePageRead, draft: journey.draft) }
+        .task { await autoOpenAIIfAsked() }
         .onChange(of: scenePhase) { _, phase in journey.setActive(phase == .active) }
         .background { QuickPublishingJourneyLifetime(owner: journey).frame(width: 0, height: 0) }
         .background {
@@ -166,14 +179,31 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         }
     }
 }
+extension QuickPublishingView {
+    /// Once per page: after the push settles, open the AI draft sheet (the journey's own fences still apply).
+    func autoOpenAIIfAsked() async {
+        guard opensAIOnAppear, !didAutoOpenAI else { return }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        guard !Task.isCancelled, !didAutoOpenAI else { return }
+        didAutoOpenAI = true
+        journey.openAIAction(makeClient: makeAIDraft)()
+    }
+    /// Details done = a name; stops done = at least one stop, every stop named and placed. The editor step is the handoff.
+    static func stepsDone(_ draft: QuickPublishDraft) -> Int {
+        let issues = QuickPublishValidation.issues(draft)
+        let detailsDone = !issues.contains(.titleMissing)
+        let stopsDone = !draft.nodes.isEmpty && issues.allSatisfy { $0 == .titleMissing }
+        return (detailsDone ? 1 : 0) + (stopsDone ? 1 : 0)
+    }
+}
 @MainActor struct ActivityPublishingView: View {
     @Environment(\.locale) private var locale
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    /// verify-r2 N-01: this page applies the topicEditor domain to itself, so its own palette is that domain's.
-    /// Reading `cyPalette` here gave the pushing NavigationStack's palette (the dark player shell).
-    private var palette: CYDomainPalette { CYDomainPalette(.topicEditor) }
+    /// a11y-dt r3: the MP 选择时间段 date icon (12 pt) grows with the row text instead of staying 12 pt at AX5.
+    @ScaledMetric(relativeTo: .body) private var dateIconSide: CGFloat = 12
+    // r11 N-32: the unused `CYDomainPalette(.topicEditor)` accessor is gone; the page uses system tint / semantic colours.
     @StateObject private var localClear = ActivityPublishingLocalClearOwner()
     @StateObject private var timeRange = ActivityPublishingTimeRangeOwner()
     @StateObject private var identityRegistration = PublisherIdentityRegistrationOwner()
@@ -194,6 +224,8 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     var makeProjects: (() -> AnyView)? = nil
     @State private var draft = ActivityPublishDraft()
     @State private var picker: String?
+    /// Nicknames of the collaborators picked in this session (the draft keeps member ids only).
+    @State private var collaboratorNames: [Int: String] = [:]
     @StateObject private var organizerRead = ActivityPublishOrganizerRead()
     @State private var review: PublishingReview?
     @State private var localReview = false
@@ -209,6 +241,13 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     @State private var message = ""
     private var acknowledged: Bool { submission.outcome == .acknowledged }
     private var uncertain: Bool { submission.outcome == .unknown || submission.lockUnavailable }
+    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml:270): the submit stopped, so the failure gets a warning haptic.
+    private var submitFailed: Bool {
+        switch submission.outcome {
+        case .some(.notSent), .some(.rejected): return true
+        default: return false
+        }
+    }
     private var coverEditable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && review == nil && !localReview && picker == nil && timeRange.presentation == nil && (service == nil || service?.currentSession == account) }
     private var editable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && !cover.isOpen }
     private var requiresIdentity: Bool {
@@ -240,10 +279,14 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
             toastMessage = MerchantCloseCopy.text("活动已发布", "Activity published", locale)
             showResultSheet = true
         }
+        // Design pass me (P7): the publish completion is a moment: a success haptic with the result sheet.
+        .sensoryFeedback(.success, trigger: showResultSheet, condition: CYHapticTransition.isOn)
+        // Next-round item 2 (motion and feedback): a stopped submit warns once, like the MP inline error appearing.
+        .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
         .sheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
-                title: MerchantCloseCopy.text("活动已提交发布", "Activity Submitted", locale),
-                message: MerchantCloseCopy.text("可在项目管理查看活动状态与审核进度。", "Track activity status in your project list.", locale),
+                title: MerchantCloseCopy.text("活动已发布", "Activity published", locale),
+                message: MerchantCloseCopy.text("发布成功，活动已进入项目列表。", "Published. The activity is now in your project list.", locale),
                 detail: nil,
                 closeIdentifier: cyAccessibilityID(id: "publishModes.activity.result.close"),
                 onClose: {
@@ -317,6 +360,9 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         // tickets (collaborators, ticket options, add ticket, publisher identity).
         // Input errors sit in red under the field they refer to.
         Form {
+            // mp-r3-publish: MP publish/activity has one step-dots row (基本信息 · 活动内容 · 票务与合作). The wizard
+            // chrome is that row (progress header, tappable visited steps, save state); a second checklist card
+            // repeating the same three steps is not shown.
             Section {
                 ActivityPublishingWizardChrome(
                     step: wizardStep,
@@ -360,7 +406,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                                 Text("publishModes.chooseTimeRange")
                             } icon: {
                                 // MP: pages/publish/activity/index.wxml:62 (icon_date3.png, .picker_group image 24rpx)
-                                MPAsset.FeatureIcon.iconDate3.resizable().scaledToFit().frame(width: 12, height: 12)
+                                MPAsset.FeatureIcon.iconDate3.resizable().scaledToFit().frame(width: dateIconSide, height: dateIconSide)
                                     .accessibilityHidden(true)
                             }
                         }
@@ -420,15 +466,23 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
             if ActivityPublishingWizard.clamp(wizardStep) == 2 {
                 // r8 C-A4 (MP activity wxml:135, js getUserData): 发起人信息未加载 + 重试 above 合作者.
                 ActivityPublishOrganizerHost(read: organizerRead)
+                // mp-r3-publish K50 (MP activity/index.wxml:136-152): 合作者 lists the organizer (主理人, no remove),
+                // then each collaborator with its own remove button, then 添加合作者 (collaborator picker).
                 Section {
-                    Button { picker = "collaborator" } label: {
-                        chooserRow("publishModes.collaborators", value: draft.collaboratorMemberIDs.isEmpty ? nil : appLocalized("publishModes.selectedCount \(draft.collaboratorMemberIDs.count)", locale: locale), icon: "person.2")
+                    if let owner = organizerRead.owner {
+                        ActivityCollaboratorRow(name: owner.nickname, avatar: URL(string: owner.avatar), isOwner: true, onRemove: nil)
                     }
+                    ForEach(draft.collaboratorMemberIDs, id: \.self) { memberID in
+                        ActivityCollaboratorRow(name: collaboratorNames[memberID], avatar: nil, isOwner: false) {
+                            draft.collaboratorMemberIDs.removeAll { $0 == memberID }
+                        }
+                    }
+                    EditorAddRow(title: Text("publishModes.collaborator.add"), accessibilityID: "publishModes.collaborators") { picker = "collaborator" }
                     Text(verbatim: CoreLoopCopy(locale: locale).tr(ActivityPublishingWizard.collaboratorSettlementNotice))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     fieldError("collaborators")
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("合作与核销", "Collaborators")) }
+                } header: { Text("publishModes.collaborators") }
                 .disabled(!editable)
                 .task { await organizerRead.load() }
                 ForEach($draft.tickets) { $ticket in
@@ -450,9 +504,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                                 clearButton(.ticketStock(ticket.id))
                             }
                             fieldError("ticketStock\(index)")
-                            TextField("publishModes.start", text: $ticket.start)
-                            fieldError("ticketStart\(index)")
-                            TextField("publishModes.end", text: $ticket.end)
+                            // r10 C-A8b: MP activity/index.wxml:158-186 tickets have no 开始 / 结束 fields; the activity span is sent.
                             fieldError("ticketEnd\(index)")
                         } header: {
                             // CF-33 / CF-58: one "⋯" per ticket (上移, 下移, 删除 last) instead of a red text link.
@@ -477,40 +529,24 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                         }
                         .disabled(!editable)
                 }
-                // Mini-program publish/activity: 添加票单 directly follows the ticket list, before publisher identity.
-                Section {
-                    EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
-                        .disabled(!editable)
-                    if wizardBlock == "ticket" { fieldError("ticket") }
-                }
-                if requiresIdentity {
-                    // Design hand-off r1 CF-58: real-name is its own pushed page, shown only when needed.
-                    Section {
-                        NavigationLink {
-                            Form {
-                                PublisherIdentityRegistrationSection(owner: identityRegistration, makeService: makeIdentityRegistration, enabled: mayClear)
-                            }
-                            .formStyle(.grouped)
-                            .navigationTitle(Text("title", tableName: "PublisherIdentityRegistration"))
-                            .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            EditorRow(
-                                label: Text("title", tableName: "PublisherIdentityRegistration"),
-                                value: identityRegistration.confirmedRegistered ? Text("status.registered", tableName: "PublisherIdentityRegistration") : nil,
-                                systemImage: "person.text.rectangle",
-                                showsDot: !identityRegistration.confirmedRegistered,
-                                accessory: .none
-                            )
-                        }
-                        .accessibilityIdentifier("publishModes.activity.identityPage")
-                    }
-                }
+                // mp-r3-publish: MP publish/activity/index.wxml step 2 order — tickets, then the 发布前摘要 box,
+                // then 添加票单, then publisher identity.
                 Section {
                     ActivityPublishingReviewSummaryCard(
                         summary: ActivityPublishingWizard.reviewSummary(draft: draft),
                         merchantHost: account?.role == "merchant"
                     )
                 } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
+                Section {
+                    EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
+                        .disabled(!editable)
+                    if wizardBlock == "ticket" { fieldError("ticket") }
+                }
+                if requiresIdentity {
+                    // r10 C-A9-r7: MP pages/publish/activity/index.wxml:203-221 shows the real-name fields inline in the
+                    // form (only when the publisher still needs them), not on a separate pushed page.
+                    PublisherIdentityRegistrationSection(owner: identityRegistration, makeService: makeIdentityRegistration, enabled: mayClear)
+                }
             }
             if account != nil && draftStore != nil {
                 Section {
@@ -523,7 +559,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                         do {
                             if let saved = try draftStore.loadActive(activity: true, session: account), let activity = saved.activity {
                                 draft = activity; draftID = saved.identity; message = "publishModes.restoredLocal"
-                                draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow())
+                                draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow(locale: locale))
                                 wizardStep = ActivityPublishingWizard.resume(savedStep: saved.wizardStep, draft: activity)
                                 wizardBlock = ActivityPublishingWizard.blockingField(wizardStep, activity)
                             } else { message = "publishModes.noSavedLocal" }
@@ -596,16 +632,20 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         do {
             try draftStore.saveActive(PublishingLocalDraft(session: account, identity: draftID, activity: draft, wizardStep: wizardStep), session: account)
             message = "publishModes.savedLocal"
-            draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow())
+            draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow(locale: locale))
         } catch {
             message = "publishModes.storageFailed"
             draftSaveState = .saveFailed(reason: appLocalized("publishModes.storageFailed", locale: locale), onRetry: { saveLocalDraft() })
         }
     }
-    private static func draftTimestampNow() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: Date())
+    private static func draftTimestampNow(locale: Locale) -> String {
+        // Chinese keeps the MP `HH:mm`; English uses the locale clock ("7:30 PM").
+        guard !LocaleDisplay.isChinese(locale) else {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm"
+            return formatter.string(from: Date())
+        }
+        return Date().formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
     }
     private var mayEditTimeRange: Bool {
         editable && review == nil && !localReview && picker == nil &&
@@ -630,6 +670,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         let action = localClear.action(field, draft: $draft, account: account, draftID: draftID, allowed: { mayClear })
         return Button(action: action) {
             Label("publishModes.clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.tertiary)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.borderless)
             .disabled(!mayClear || !localClear.canClear(field, draft: draft, account: account, draftID: draftID))
             .accessibilityIdentifier("publishModes.activity.clear." + field.id)
@@ -642,8 +683,19 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                 if picker == "category" { draft.categoryIDs = values }
                 else if picker == "collaborator" { draft.collaboratorMemberIDs = values }
                 else { draft.playTemplateID = values.first.flatMap { AuthoringPlayTemplateID(rawValue: $0) } }; picker = nil
+            } onConfirmOptions: { options in
+                for option in options { collaboratorNames[option.id] = option.name }
             }
         }
+    }
+    /// MP `cy-inline-error` above the footer (activity/index.wxml:270): title 活动尚未发布, the reason, 重试 runs submit again.
+    @ViewBuilder private func submitFailure(reason: String) -> some View {
+        Text(verbatim: PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale))
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("publishModes.activity.submitError.title")
+        CYInlineError(verbatim: reason, retryTitle: "cy.state.offline.retry", onRetry: editable ? { Task { await prepare() } } : nil)
+            .accessibilityIdentifier("publishModes.activity.submitError")
     }
     @ViewBuilder private var submissionResult: some View {
         if let outcome = submission.outcome {
@@ -653,50 +705,43 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                     Text("publishModes.acknowledged")
                 case .unknown:
                     Text("publishModes.unknown")
-                case .notSent: Text("publishModes.notSent")
+                case .notSent:
+                    submitFailure(reason: appLocalized("publishModes.notSent", locale: locale))
                 case .rejected(let reason):
-                    Text("publishModes.rejected")
-                    if !reason.isEmpty { Text(verbatim: reason) }
+                    submitFailure(reason: reason.isEmpty ? appLocalized("publishModes.rejected", locale: locale) : reason)
                 }
                 if submission.canReadReceipt {
-                    Button(chinese ? "查看本次创建结果" : "Read this creation request's outcome") { Task { await submission.readReceipt() } }
+                    Button(chinese ? "刷新发布结果" : "Check publish status") { Task { await submission.readReceipt() } }
                         .accessibilityIdentifier("publishModes.activity.result.request")
                 }
                 if submission.receipt?.terminal == true {
-                    Button(chinese ? "明确新建另一场活动" : "Explicitly create another activity") {
+                    Button(chinese ? "再发布一场活动" : "Publish another activity") {
                         guard submission.startAnotherActivity() else { return }
                         draft = ActivityPublishDraft(); draftID = UUID(); wizardStep = 0; wizardBlock = nil
                         review = nil; localReview = false; message = ""
                     }.disabled(submission.busy)
                 }
-                if submission.receiptReadUnavailable { Text(chinese ? "本次回读暂不可用，保留原结果，不重发创建请求。" : "Readback is temporarily unavailable. Retain the original outcome without resending creation.") }
+                if submission.receiptReadUnavailable { Text(chinese ? "暂时无法刷新发布结果，请稍后再试。活动不会重复创建。" : "Can't check the publish status right now. Try again later; the activity won't be created twice.") }
                 if let receipt = submission.receipt {
+                    // MP result sheet (publish/activity/index.js:695): 活动已发布 · 发布成功，活动已进入项目列表。 Internal audit task IDs,
+                    // callback flags and raw review codes stay out of the player's view.
                     if let id = receipt.activityID, receipt.committed {
-                        Text(chinese ? "原请求创建的活动：\(id)。已创建不等于审核通过或上架。" : "Activity created by the original request: \(id). Creation does not mean approval or listing.")
+                        Text(chinese ? "活动已发布，已进入我的项目。审核通过后玩家才能看到。" : "Activity published. It's in My projects, and players see it once it passes review.")
                         if let openResource, let resource = try? PublishedResource(kind: .activity, value: id) {
-                            Button(chinese ? "打开本次创建的活动" : "Open the activity created by this request") { openResource(resource) }.disabled(!submission.canReadProjects)
+                            Button(chinese ? "查看活动" : "View activity") { openResource(resource) }.disabled(!submission.canReadProjects)
                         }
                     }
                     if let processing = receipt.processing {
-                        Text((chinese ? "原抽检：" : "Original spot check: ") + processingLabel(processing.spotCheckState))
-                        ForEach(processing.audits, id: \.taskID) { audit in
-                            Text((chinese ? "原抽检任务 \(audit.taskID)：" : "Original spot-check task \(audit.taskID): ") + processingLabel(audit.state))
-                            ForEach(Array(audit.actions.enumerated()), id: \.offset) { _, action in Text(processingLabel(action)) }
-                        }
-                        ForEach(processing.media, id: \.mediaSHA256) { media in
-                            Text((chinese ? "原媒体送检：" : "Original media review: ") + processingLabel(media.state))
-                            if let risky = media.risky { Text(risky ? (chinese ? "原回调判定有风险" : "Original callback flagged risk") : (chinese ? "原回调未标记风险" : "Original callback did not flag risk")) }
-                        }
+                        Text(reviewSummary(processing)).foregroundStyle(.secondary)
                         if submission.canResumeProcessing {
-                            Button(chinese ? "继续本请求尚未完成的送检处理" : "Continue this request's unfinished review processing") { Task { await submission.readReceipt(resume: true) } }
+                            Button(chinese ? "继续内容审核" : "Continue content review") { Task { await submission.readReceipt(resume: true) } }
                                 .accessibilityIdentifier("publishModes.activity.result.resumeProcessing")
-                            Text(chinese ? "只继续原后处理，不重建活动，不重复发送结果未知的媒体。" : "Continue original post-processing only, without recreating the activity or resending media with unknown outcomes.")
+                            Text(chinese ? "上次的内容审核没有完成。继续不会重复创建活动，也不会重复上传图片。" : "The last content review didn't finish. Continuing won't create the activity again or re-upload images.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                     } else if receipt.postProcessing != nil {
-                        Text(chinese ? "原后处理关联暂不可用，已提交的活动事实仍保留。" : "The original post-processing link is temporarily unavailable. The submitted activity facts remain intact.")
+                        Text(chinese ? "审核进度暂时读不到，活动已保存。" : "Review progress isn't available right now. Your activity is saved.").foregroundStyle(.secondary)
                     }
-                    if let state = receipt.auditState { Text((chinese ? "原审核轮次：" : "Original review round: ") + state) }
-                    if let actions = receipt.auditActions, !actions.isEmpty { Text(actions.joined(separator: "、")) }
                 }
                 if resultProjectsAvailable {
                     NavigationLink {
@@ -719,35 +764,24 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         guard let account, let service, openResource != nil || makeProjects != nil else { return false }
         return submission.canReadProjects && service.currentSession == account
     }
-    private func processingLabel(_ code: String) -> String {
-        if chinese { return ProjectEditPostProcessingReceipt.label(code) }
-        switch code {
-        case "PENDING": return "Waiting for processing"
-        case "FAILED": return "Unfinished; processing can continue"
-        case "NOT_REQUIRED": return "Not required for this request"
-        case "DEFERRED_DRAFT": return "Draft markers retained without public review submission"
-        case "RECORDED": return "Original processing record saved"
-        case "STALE_SOURCE": return "Content changed; the old request was not continued"
-        case "SUPERSEDED": return "A later submission round exists"
-        case "AWAITING_NEW_RECORD": return "Waiting for the original review workflow's next record"
-        case "RECORDED_DECISION": return "Associated review decision read back"
-        case "WAITING", "PROCESSING": return "Waiting for the media review callback"
-        case "DONE": return "Media callback processed"
-        case "RETRYABLE_CALLBACK": return "Original callback queue awaits recovery"
-        case "IGNORED_STALE": return "Stale media callback ignored"
-        case "MANUAL_REVIEW": return "Manual review in the original workflow is needed"
-        case "NOT_CONFIGURED": return "Review service is not configured"
-        case "REGISTERED": return "Original review receipt registered"
-        case "WRITER_BUNDLE_SUBMISSION": return "Combined review submission for this request"
-        case "SPOT_CHECK_REUSED": return "Reused the original open spot check without a new submission"
-        case "SPOT_CHECK_CREATED": return "Created the original spot check for this request"
-        case "APPROVE": return "Approved"
-        case "REJECT": return "Rejected"
-        case "REVERT": return "Original decision reverted"
-        case "CANCEL": return "Cancelled"
-        case "ESCALATE": return "Escalated for review"
-        default: return "Status is uncertain; nothing was resent"
+    /// One player-facing line for the content review behind a created activity (no task IDs or raw codes).
+    private func reviewSummary(_ processing: ActivityCreateRequestContract.Processing) -> String {
+        reviewSummary(media: processing.media, audits: processing.audits, spotCheckState: processing.spotCheckState)
+    }
+    private func reviewSummary(_ processing: ProjectEditPostProcessingReceipt) -> String {
+        reviewSummary(media: processing.media, audits: processing.audits, spotCheckState: processing.spotCheckState)
+    }
+    private func reviewSummary(media: [ProjectEditPostProcessingReceipt.Media], audits: [ProjectEditPostProcessingReceipt.Audit],
+                               spotCheckState: String) -> String {
+        let processing = (media: media, audits: audits, spotCheckState: spotCheckState)
+        let rejected = processing.media.contains { $0.risky == true } || processing.audits.contains { $0.actions.contains("REJECT") || $0.state == "REJECT" }
+        if rejected { return chinese ? "部分内容未通过审核，请在我的项目查看并修改。" : "Some content didn't pass review. Open My projects to check and edit it." }
+        let approved = processing.audits.contains { $0.actions.contains("APPROVE") || $0.state == "APPROVE" }
+        if approved { return chinese ? "内容审核已通过。" : "Content review passed." }
+        if processing.spotCheckState == "NOT_REQUIRED" && processing.audits.isEmpty && processing.media.isEmpty {
+            return chinese ? "这次发布无需内容审核。" : "No content review is needed for this activity."
         }
+        return chinese ? "内容审核中，结果会显示在我的项目。" : "Content review in progress. The result will appear in My projects."
     }
     private func goNext() {
         if let next = ActivityPublishingWizard.advance(from: wizardStep, draft: draft) {
@@ -1056,7 +1090,7 @@ struct ActivityPublishingTimeRangeDraft {
     private func endpointRow(_ key: LocalizedStringKey, value: String, selected: Bool) -> some View {
         LabeledContent {
             Text(verbatim: value).monospacedDigit()
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                .foregroundStyle(selected ? CYColor.brand : Color.secondary)
         } label: {
             Text(key).foregroundStyle(.primary).fontWeight(selected ? .semibold : .regular)
         }
@@ -1122,22 +1156,38 @@ struct ActivityPublishingTimeRangeDraft {
     let kind: String
     @State var selected: [Int]
     var onConfirm: ([Int]) -> Void
+    /// The picked rows (names), for callers that list them (activity 合作者).
+    var onConfirmOptions: (([PublishingOption]) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var keyword = ""
     @State private var rows: [PublishingOption] = []
     @State private var busy = false
     @State private var failed = false
     @State private var generation = 0
+    /// MP `publish/components/collaborator-picker`: 选择合作者, the settlement notice, its own loading / failure / empty words and 关注：N.
+    private var isCollaborator: Bool { kind == "collaborator" }
     var body: some View {
         NavigationStack {
             List {
-                if busy { ProgressView().frame(maxWidth: .infinity) }
+                if isCollaborator {
+                    Section { Text("activityPublishing.review.collaboratorNotice").font(.footnote).foregroundStyle(.secondary) }
+                }
+                if busy {
+                    CYSkeleton(variant: .row, label: isCollaborator ? "publishModes.collaborator.loading" : "cy.state.loading")
+                        .listRowBackground(Color.clear)
+                }
                 if failed {
                     ContentUnavailableView {
-                        Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
-                    } actions: { Button("publishModes.retry") { Task { await load() } } }
+                        Label(LocalizedStringKey(isCollaborator ? "publishModes.collaborator.failed" : "publishModes.readFailed"), systemImage: "exclamationmark.triangle")
+                    } actions: { CYStateActions { Button("publishModes.retry") { Task { await load() } } } }.listRowBackground(Color.clear)
                 }
-                if !busy && !failed && rows.isEmpty { ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass") }
+                if !busy && !failed && rows.isEmpty {
+                    if isCollaborator {
+                        ContentUnavailableView("publishModes.collaborator.empty", systemImage: "person.2").listRowBackground(Color.clear)
+                    } else {
+                        ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass").listRowBackground(Color.clear)
+                    }
+                }
                 ForEach(rows) { row in
                     Button {
                         if selected.contains(row.id) { selected.removeAll { $0 == row.id } }
@@ -1146,18 +1196,24 @@ struct ActivityPublishingTimeRangeDraft {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.name).foregroundStyle(Color.primary)
-                                if !row.detail.isEmpty { Text(row.detail).font(.footnote).foregroundStyle(.secondary) }
+                                if !row.detail.isEmpty {
+                                    if isCollaborator {
+                                        Text("publishModes.collaborator.follows \(row.detail)").font(.footnote).foregroundStyle(.secondary)
+                                    } else {
+                                        Text(row.detail).font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
                             }
                             Spacer()
-                            if selected.contains(row.id) { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                            if selected.contains(row.id) { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
                         }
                     }.accessibilityValue(selected.contains(row.id) ? Text("publishModes.selected") : Text("publishModes.notSelected"))
                 }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await load() } }
             .onChange(of: keyword) { _, value in if value.isEmpty { Task { await load() } } }
-            .navigationTitle(Text(LocalizedStringKey(kind == "category" ? "publishParity.activity.type" : kind == "collaborator" ? "publishModes.collaborators" : "publishModes.template")))
+            .navigationTitle(Text(LocalizedStringKey(kind == "category" ? "publishParity.activity.type" : kind == "collaborator" ? "publishModes.collaborator.title" : "publishModes.template")))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("publishModes.cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("publishModes.done") { onConfirm(selected) } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("publishModes.cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("publishModes.done") { onConfirmOptions?(rows.filter { selected.contains($0.id) }); onConfirm(selected) } } }
             .task { await load() }.onDisappear { generation += 1 }
         }
     }
@@ -1182,13 +1238,12 @@ struct ActivityPublishingTimeRangeDraft {
     var body: some View {
         NavigationStack {
             List {
-                if busy { ProgressView().frame(maxWidth: .infinity) }
+                if busy { CYLoadingState().listRowBackground(Color.clear) }
                 if failed || provider == nil { Text("publishModes.mapUnavailable").foregroundStyle(CYColor.dangerText) }
-                if let selected {
-                    Map(initialPosition: .region(.init(center: .init(latitude: selected.latitude, longitude: selected.longitude), span: .init(latitudeDelta: 0.01, longitudeDelta: 0.01)))) {
-                        Marker(selected.name, coordinate: .init(latitude: selected.latitude, longitude: selected.longitude))
-                    }.frame(height: 240).id(selected.id).accessibilityLabel(Text(selected.name))
-                    .listRowInsets(EdgeInsets())
+                if provider != nil && !failed {
+                    // fix-1128b-social #26: tap the map to drop a pin; search results move it.
+                    PublishingPlaceMapPreview(selected: selected, onDrop: dropPin)
+                        .listRowInsets(EdgeInsets())
                 }
                 ForEach(rows) { place in
                     Button { selected = place } label: {
@@ -1198,17 +1253,29 @@ struct ActivityPublishingTimeRangeDraft {
                                 Text(place.address).font(.footnote).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true) }
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(selected?.id == place.id ? .isSelected : [])
                 }
-                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse") }
+                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse").listRowBackground(Color.clear) }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await search() } }
             .onChange(of: keyword) { _, value in if value.isEmpty { generation += 1; selected = nil; rows = []; busy = false } }
             .navigationTitle(Text("publishModes.choosePlace")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("publishModes.cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("publishModes.confirmPlace") { if let selected { onConfirm(selected) } }.disabled(selected == nil) } }
             .onDisappear { generation += 1 }
         }
+    }
+    private func dropPin(_ coordinate: CLLocationCoordinate2D) {
+        guard let pin = PublishingMapKitAdapter.droppedPin(coordinate) else { return }
+        selected = pin
+        Task { await nameDroppedPin(pin) }
+    }
+    private func nameDroppedPin(_ pin: PublishingPlace) async {
+        guard let adapter = provider as? PublishingMapKitAdapter, let named = await adapter.named(pin) else { return }
+        guard selected?.id == pin.id else { return }
+        selected = named
     }
     private func search() async {
         generation += 1; let stamp = generation; selected = nil; rows = []; failed = false
@@ -1362,5 +1429,41 @@ struct ActivityPublishingTimeRangeDraft {
         let source = ancestry
         owner?.disappeared(departing: departing || parent == nil || source.contains { $0.isMovingFromParent || $0.isBeingDismissed },
                            coveredByPresentation: source.contains { $0.presentedViewController != nil })
+    }
+}
+
+/// mp-r3-publish K50: one MP 合作者 row (activity/index.wxml:139-149): avatar · nickname, then 主理人 for the
+/// organizer or a remove button for a collaborator.
+@MainActor struct ActivityCollaboratorRow: View {
+    let name: String?
+    let avatar: URL?
+    let isOwner: Bool
+    let onRemove: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: CYSpacing.sm) {
+            CYAvatarView(url: avatar, name: name ?? "", size: .sm)
+                .accessibilityHidden(true)
+            if let name, !name.isEmpty {
+                Text(verbatim: name).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            } else {
+                Text("publishModes.collaborator.unnamed").foregroundStyle(.secondary)
+            }
+            Spacer(minLength: CYSpacing.sm)
+            if isOwner {
+                Text("publishModes.collaborator.owner").font(.footnote).foregroundStyle(.secondary)
+            } else if let onRemove {
+                Button(action: onRemove) {
+                    Label("publishModes.collaborator.remove", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("publishModes.collaborator.removeNamed \(name ?? "")"))
+            }
+        }
     }
 }

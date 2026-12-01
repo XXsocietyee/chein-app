@@ -70,7 +70,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取通知设置"
+            "value": "正在加载通知设置"
           }
         },
         "en": {
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving the original request"
+            "value": "Saving your changes…"
           }
         }
       }
@@ -108,7 +108,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original request receipt"
+            "value": "Checking whether your changes were saved…"
           }
         }
       }
@@ -124,7 +124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unconfirmed. The original request is retained; check its receipt first."
+            "value": "We couldn't confirm your changes. They're kept here; check whether they were saved before trying again."
           }
         }
       }
@@ -140,7 +140,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is still processing. Check again later."
+            "value": "Your changes are still being saved. Check again in a moment."
           }
         }
       }
@@ -156,7 +156,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was saved and current settings were reloaded."
+            "value": "Your changes were saved and your settings are up to date."
           }
         }
       }
@@ -172,7 +172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request completed. Access has changed, so its historical result is hidden."
+            "value": "Your changes were saved. Your access has changed, so the details are hidden."
           }
         }
       }
@@ -188,7 +188,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request completed, but current settings could not be loaded. Refresh to try again."
+            "value": "Your change went through, but we couldn't load the latest settings. Refresh to try again."
           }
         }
       }
@@ -204,7 +204,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request could not be stored locally. Its result is not verified; try reading it again."
+            "value": "Your changes couldn't be kept on this device, so we can't confirm them yet. Try checking again."
           }
         }
       }
@@ -246,13 +246,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取失败，请重试。"
+            "value": "设置加载失败，请重试。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the settings. Try again."
+            "value": "Couldn't load settings. Try again."
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings changed on another device. Reload current settings and check the original request first."
+            "value": "Settings changed on another device. Reload them and check whether your changes were saved."
           }
         }
       }
@@ -764,7 +764,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read permission again"
+            "value": "Check permission again"
           }
         }
       }
@@ -1132,7 +1132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Foreground unread counts could not be loaded. Refresh to try again; existing messages are not cleared."
+            "value": "Couldn't load unread counts. Refresh to try again; your messages are still here."
           }
         }
       }
@@ -1900,7 +1900,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载通知设置"
+            "value": "通知设置加载失败"
           }
         }
       }
@@ -1916,7 +1916,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载…"
+            "value": "加载中…"
           }
         }
       }
@@ -2092,7 +2092,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请重试。"
+            "value": "设置加载失败，请重试。"
           }
         }
       }
@@ -2390,7 +2390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -2422,7 +2422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {

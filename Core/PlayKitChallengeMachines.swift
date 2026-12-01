@@ -10,23 +10,39 @@ public struct PlayKitTimingRun: Equatable {
     public init() {}
     public mutating func beginAfterAcknowledgement(now: TimeInterval) {
         guard now.isFinite, now >= 0 else { return }
-        startedAt = now; elapsedMilliseconds = 0; phase = .running
+        startedAt = now; elapsedMilliseconds = 0; pausedElapsed = nil; phase = .running
+    }
+    /// MP playkit-stopwatch 暂停 / 继续 (`onPause`): the clock holds its reading while paused and resumes from it.
+    /// A paused run stays `.running` (backgrounding still interrupts it) but cannot be measured (MP: 暂停中不接受停).
+    public private(set) var pausedElapsed: Int?
+    public var isPaused: Bool { phase == .running && pausedElapsed != nil }
+    public mutating func pause(now: TimeInterval) {
+        guard phase == .running, pausedElapsed == nil, startedAt != nil, now.isFinite else { return }
+        pausedElapsed = elapsed(now: now)
+    }
+    public mutating func resume(now: TimeInterval) {
+        guard phase == .running, let held = pausedElapsed, now.isFinite, now >= 0 else { return }
+        startedAt = now - Double(held) / 1000; pausedElapsed = nil
     }
     public func elapsed(now: TimeInterval) -> Int {
+        if phase == .running, let pausedElapsed { return pausedElapsed }
         guard phase == .running, let startedAt, now.isFinite, now >= startedAt else { return elapsedMilliseconds }
         return Int(min(3_600_000, ((now - startedAt) * 1000).rounded(.down)))
     }
     public mutating func measure(now: TimeInterval) {
-        guard phase == .running, let startedAt, now.isFinite, now >= startedAt else { return }
+        guard phase == .running, pausedElapsed == nil, let startedAt, now.isFinite, now >= startedAt else { return }
         elapsedMilliseconds = elapsed(now: now); self.startedAt = nil; phase = .measured
     }
-    public mutating func interrupt() { if phase == .running { startedAt = nil; elapsedMilliseconds = 0; phase = .interrupted } }
+    public mutating func interrupt() { if phase == .running { startedAt = nil; elapsedMilliseconds = 0; pausedElapsed = nil; phase = .interrupted } }
 }
 
 public struct PlayKitReactionRun: Equatable {
     public enum Phase: String { case idle, waiting, signal, early, betweenRounds, measured, interrupted }
     public private(set) var phase = Phase.idle
     public private(set) var roundsMilliseconds: [Int] = []
+    /// MP `playkit-reaction` early copy: true when the jump was a tap under 120 ms after the cue (这个快得不像人手),
+    /// false when it came before the cue (绿了才能点).
+    public private(set) var tooFast = false
     public let rounds: Int
     private var waitUntil: TimeInterval?
     private var signalAt: TimeInterval?
@@ -44,11 +60,11 @@ public struct PlayKitReactionRun: Equatable {
         signalAt = now; self.waitUntil = nil; phase = .signal
     }
     public mutating func tap(now: TimeInterval) {
-        if phase == .waiting { waitUntil = nil; phase = .early; return }
+        if phase == .waiting { waitUntil = nil; tooFast = false; phase = .early; return }
         guard phase == .signal, let signalAt, now.isFinite, now >= signalAt else { return }
         let ms = Int(min(60_001, ((now - signalAt) * 1000).rounded(.down)))
         self.signalAt = nil
-        guard ms >= 120, ms <= 60_000 else { phase = .early; return }
+        guard ms >= 120, ms <= 60_000 else { tooFast = ms < 120; phase = .early; return }
         roundsMilliseconds.append(ms); phase = roundsMilliseconds.count >= rounds ? .measured : .betweenRounds
     }
     public mutating func interrupt() {
@@ -100,10 +116,12 @@ public struct PlayKitQuietRun: Equatable {
         if let lastSampleAt, timestamp <= lastSampleAt { return }
         let previous = lastSampleAt; lastSampleAt = timestamp; level = peak
         if phase == .calibrating {
-            if let previous, timestamp - previous > 0.25 { calibration = []; firstSampleAt = nil }
+            // MP quiethold `GAP_MS = 500`.
+            if let previous, timestamp - previous >= PlayKitSensorContinuity.audioMaximumGap { calibration = []; firstSampleAt = nil }
             if firstSampleAt == nil { firstSampleAt = timestamp }
             calibration.append(peak)
-            if let firstSampleAt, timestamp - firstSampleAt >= 2, calibration.count >= 10 {
+            // MP calibrates on whatever the two seconds produced (at least one frame).
+            if let firstSampleAt, timestamp - firstSampleAt >= 2, !calibration.isEmpty {
                 let sorted = calibration.sorted(), index = min(sorted.count - 1, Int(Double(sorted.count) * 0.8))
                 warningThreshold = min(0.5, max(0.12, sorted[index] + 0.06)); stopThreshold = min(0.72, warningThreshold + 0.09)
                 phase = .ready; calibration = []
@@ -112,7 +130,7 @@ public struct PlayKitQuietRun: Equatable {
         }
         if peak > stopThreshold { exceeded = true; phase = .measured; return }
         guard let previous else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous < PlayKitSensorContinuity.audioMaximumGap else { interrupt(); return }
         heldSeconds = min(targetSeconds, heldSeconds + min(0.1, timestamp - previous))
         if heldSeconds >= targetSeconds { phase = .measured }
     }
@@ -120,11 +138,18 @@ public struct PlayKitQuietRun: Equatable {
 }
 
 /// Physical board state. The player tilts the device; wall contacts are measured,
-/// while passed/submitted remain server-owned. Source board uses 0.05 m/s² tilt scale.
+/// while passed/submitted remain server-owned. Source board uses 0.05 px/frame² per g of tilt.
+/// MP `playkit-ballshake` embedded field: full width × 1000rpx (3 : 4), ball radius 26rpx of a 750rpx width,
+/// the ball starts at half the width and 35 % of the height (`onRun`).
 public struct PlayKitBallRun: Equatable {
     public enum Phase: String { case idle, calibrating, ready, running, measured, interrupted }
+    /// Board units: 300 wide, 400 high; the ball radius is 300 × 26 / 750.
+    public static let width = 300.0, height = 400.0, radius = 10.4
+    public static let startX = 150.0, startY = 140.0
     public private(set) var phase = Phase.idle
-    public private(set) var x = 150.0, y = 210.0
+    public private(set) var x = PlayKitBallRun.startX, y = PlayKitBallRun.startY
+    /// MP `flash`: the wall the latest contact touched (top / bottom / left / right); `hits` changes with it.
+    public private(set) var lastEdge: String?
     public private(set) var hits = 0
     public private(set) var elapsedSeconds = 0.0
     public let goal: Int; public let limitSeconds: Double
@@ -135,7 +160,7 @@ public struct PlayKitBallRun: Equatable {
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.phase == rhs.phase && lhs.x == rhs.x && lhs.y == rhs.y && lhs.hits == rhs.hits && lhs.elapsedSeconds == rhs.elapsedSeconds && lhs.goal == rhs.goal && lhs.limitSeconds == rhs.limitSeconds
     }
-    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = 150; y = 210; vx = 0; vy = 0 }
+    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = Self.startX; y = Self.startY; vx = 0; vy = 0; lastKickAt = nil; lastEdge = nil }
     public mutating func beginAfterAcknowledgement() { guard phase == .ready else { return }; phase = .running; lastAt = nil; runAt = nil; elapsedSeconds = 0 }
     public mutating func ingest(x ax: Double, y ay: Double, timestamp: TimeInterval, randomUnit: Double) {
         guard [.calibrating, .running].contains(phase), [ax, ay, timestamp, randomUnit].allSatisfy(\.isFinite), timestamp >= 0 else { return }
@@ -153,18 +178,47 @@ public struct PlayKitBallRun: Equatable {
         }
         if runAt == nil { runAt = timestamp }
         guard let previous, let runAt else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous <= PlayKitSensorContinuity.maximumGap(for: .acceleration) else { interrupt(); return }
         elapsedSeconds = timestamp - runAt
         let frames = min(3, (timestamp - previous) / 0.016)
-        vx = (vx - (ax - zeroX) * 0.05 * frames) * pow(0.999, frames)
-        vy = (vy + (ay - zeroY) * 0.05 * frames) * pow(0.999, frames)
+        // MP `GRAVITY = 0.05` px/frame² per g; the provider reports m/s², so convert back to g.
+        let gx = (ax - zeroX) / 9.80665, gy = (ay - zeroY) / 9.80665
+        vx = (vx - gx * 0.05 * frames) * pow(0.999, frames)
+        vy = (vy + gy * 0.05 * frames) * pow(0.999, frames)
         x += vx * frames; y += vy * frames
         let jitter = (min(1, max(0, randomUnit)) - 0.5) * 0.5
-        if x < 13 || x > 287 { x = min(287, max(13, x)); vx = -vx * 0.98 + jitter; hits += 1 }
-        if y < 13 || y > 407 { y = min(407, max(13, y)); vy = -vy * 0.98 - jitter; hits += 1 }
+        // MP counts at most one contact per frame, so a corner is one hit, not two.
+        var touched: String?
+        let r = Self.radius
+        if x < r || x > Self.width - r { touched = x < r ? "left" : "right"; x = min(Self.width - r, max(r, x)); vx = -vx * 0.98 + jitter }
+        if y < r || y > Self.height - r { touched = y < r ? "top" : "bottom"; y = min(Self.height - r, max(r, y)); vy = -vy * 0.98 - jitter }
+        if let touched { hits += 1; lastEdge = touched }
         if hits >= goal || (limitSeconds > 0 && elapsedSeconds >= limitSeconds) { phase = .measured }
     }
     public mutating func interrupt() { if phase != .measured { phase = .interrupted; samples = []; firstAt = nil; lastAt = nil; runAt = nil; hits = 0 } }
+
+    /// MP `onSubmitHits` (team challenge): end the run now and hand in the hits so far.
+    public mutating func finishNow() { if phase == .running { phase = .measured } }
+    /// MP `utils/play-shake.js`: a shake is |x|+|y|+|z| above 26 m/s² (26/9.80665 g).
+    public static let shakeMagnitude = 26.0
+    /// MP ballshake `KICK` px/frame and `KICK_GAP_MS`.
+    public static let kickImpulse = 9.0, kickGap: TimeInterval = 0.25
+    private var lastKickAt: TimeInterval?
+    /// MP `_kick`: while running, a shake gives the ball a push in a random direction. Only the speed changes;
+    /// hits still come from wall contacts. Returns true when a kick landed (for the medium haptic).
+    @discardableResult
+    public mutating func kickIfShaken(x ax: Double, y ay: Double, z az: Double, timestamp: TimeInterval, randomUnit: Double) -> Bool {
+        guard phase == .running, [ax, ay, az, timestamp, randomUnit].allSatisfy(\.isFinite),
+              abs(ax) + abs(ay) + abs(az) > Self.shakeMagnitude else { return false }
+        if let lastKickAt, timestamp - lastKickAt <= Self.kickGap { return false }
+        lastKickAt = timestamp
+        let angle = min(1, max(0, randomUnit)) * 2 * Double.pi
+        vx += cos(angle) * Self.kickImpulse; vy += sin(angle) * Self.kickImpulse
+        kicks += 1
+        return true
+    }
+    /// Kicks this run (drives the haptic in the view).
+    public private(set) var kicks = 0
 }
 
 /// Read model for `pages/play/poi-challenge/index` (`PlayKitTimedChallengeView`).

@@ -6,6 +6,7 @@ import SwiftUI
 struct ChannelRedeemSheet: View {
     let session: AppSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
 
     @State private var code = ""
     @State private var working = false
@@ -59,9 +60,7 @@ struct ChannelRedeemSheet: View {
                 }
             }
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("channelRedeem.loading")
+            CYLoadingState(messageIdentifier: "channelRedeem.loading")
         case .unavailable:
             Text("channelRedeem.unavailable").accessibilityIdentifier("channelRedeem.unavailable")
         case .expired:
@@ -85,10 +84,10 @@ struct ChannelRedeemSheet: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { Task { await redeem() } }
                     .buttonStyle(.bordered)
-            }
+            } }
         case .pending:
             Text("channelRedeem.pending")
         case .signedOut:
@@ -96,9 +95,15 @@ struct ChannelRedeemSheet: View {
                 Label {
                     Text("hostTip.signedOut").accessibilityIdentifier("channelRedeem.signedOut")
                 } icon: {
-                    Image(systemName: "person.crop.circle")
+                    Image(systemName: "lock")
                 }
-            }
+            } actions: { CYStateActions {
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { signInFromSheet() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("channelRedeem.signIn")
+                }
+            } }
         case .redeemed(let receipt):
             receiptView(receipt)
         }
@@ -116,6 +121,16 @@ struct ChannelRedeemSheet: View {
             .accessibilityIdentifier("channelRedeem.use")
         if usingRegistration {
             Text(verbatim: receipt.registrationNo).accessibilityIdentifier("channelRedeem.use.registration")
+        }
+    }
+
+    /// mp-states r3: signed out offers 登录 (MP `ensureLoginFor`); the sheet closes first, then the root sign-in sheet opens.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
         }
     }
 

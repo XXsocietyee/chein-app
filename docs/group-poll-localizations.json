@@ -156,7 +156,7 @@
     "zh-Hans": "重试同一投票"
   },
   "poll.failed": {
-    "en": "Could not load the poll. Refresh to try again.",
+    "en": "Couldn't load the poll. Refresh to try again.",
     "zh-Hans": "投票读取失败，请刷新重试。"
   },
   "poll.rejected": {
@@ -168,7 +168,7 @@
     "zh-Hans": "当前无法操作，请检查成员资格或尚未确定的提交。"
   },
   "poll.acknowledged": {
-    "en": "The server confirmed this action.",
+    "en": "Done. Your action was saved.",
     "zh-Hans": "服务器已确认本次操作。"
   },
   "poll.openResults": {
@@ -208,7 +208,7 @@
     "zh-Hans": "正在进入群聊…"
   },
   "club.chat.unknown": {
-    "en": "The group may already exist. Retry checks the same club’s group; it does not request a different group.",
+    "en": "The group may already exist. Retry checks the same club’s group; it doesn't request a different group.",
     "zh-Hans": "群聊可能已经创建。重试只会核对同一俱乐部群聊。"
   },
   "club.chat.rejected": {

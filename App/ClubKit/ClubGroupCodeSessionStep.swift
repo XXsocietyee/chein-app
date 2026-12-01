@@ -43,28 +43,30 @@ struct ClubGroupCodeSessionStep: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView()
-                .accessibilityLabel(Text("clubR3b.groupCode.sessionsLoading"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            CYSkeleton(variant: .row, label: "clubR3b.groupCode.sessionsLoading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .failed(let title):
-            // MP cy-error: the sentence plus 重试 (`onRetry` re-reads the sessions).
+            // MP scene-qr-group-code wxml:9 cy-error 团核销码无法打开 · sub errorText · 重试 (re-reads the sessions).
             ContentUnavailableView {
-                Label(LocalizedStringKey(title), systemImage: "exclamationmark.triangle")
-            } actions: {
+                Label("clubR3b.groupCode.openFailed", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(LocalizedStringKey(title))
+            } actions: { CYStateActions {
                 Button("clubR3b.groupCode.retry") { attempt += 1 }
                     .buttonStyle(.bordered)
-            }
+            } }
                 .accessibilityIdentifier("club.groupCode.sessions.failed")
         case .sessions(let sessions) where sessions.count == 1:
             issueForm(sessions[0])
         case .sessions(let sessions) where sessions.isEmpty:
             // MP `<cy-empty fill kind="empty" title="暂无可带队的场次" />` under the 选择场次 title.
             ClubMPEmptyState(title: Text("gap.club.groupCode.empty"), messageIdentifier: "club.groupCode.sessions.empty")
-                .cyPageTitle(verbatim: ClubRound4Copy.groupCodeSelectTitle)
+                .cyPageTitle("gap.club.groupCode.select")
         case .sessions(let sessions):
             ClubGapGroupCodeSessionPickerView(state: .selecting(sessions),
                                               onSelectSession: { pickedID = $0.id },
-                                              onOpenManage: { opensManage = true })
+                                              onOpenManage: { opensManage = true },
+                                              sessionDestination: { AnyView(issueForm($0)) })
         }
     }
 
@@ -115,7 +117,7 @@ struct ClubGroupCodeMissingLinkView: View {
     var body: some View {
         ContentUnavailableView {
             Label("gap.club.groupCode.invalid", systemImage: "exclamationmark.triangle")
-        } actions: {
+        } actions: { CYStateActions {
             NavigationLink {
                 Self.manageDestination
             } label: {
@@ -123,7 +125,7 @@ struct ClubGroupCodeMissingLinkView: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("club.groupCode.enterManage")
-        }
+        } }
         .accessibilityIdentifier("club.groupCode.invalid")
         .navigationTitle(Text("club.groupCode.pageTitle"))
         .navigationBarTitleDisplayMode(.inline)

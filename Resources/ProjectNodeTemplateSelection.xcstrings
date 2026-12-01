@@ -6,13 +6,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My saved gameplay drafts"
+            "value": "Game templates"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本人已有玩法草稿"
+            "value": "玩法模板"
           }
         }
       }
@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a saved personal gameplay draft"
+            "value": "Choose a game template"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择本人已有玩法草稿"
+            "value": "选择玩法模板"
           }
         }
       }

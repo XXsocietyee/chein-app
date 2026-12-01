@@ -8,6 +8,24 @@ final class ChapterStoryTests: XCTestCase {
                        "Ada 0 false {lost} friend {empty|} {name_too_long_123456}")
         XCTAssertEqual(ChapterStoryProjection.substitute("{object|safe}", variables: ["object": .object(["private": .string("hidden")])]), "safe")
     }
+    /// G8 tools_popups #20: MP `_openFaceDownRitual` config shapes (pages/play/index.js:4152-4166).
+    func testFaceDownRitualDecodesTheMiniProgramShapes() throws {
+        func ritual(_ json: String) throws -> PlayFaceDownRitual? {
+            try ChapterStoryDocument(raw: wire("{\"chapterId\":8,\"faceDownRitual\":" + json + "}")).faceDownRitual
+        }
+        XCTAssertNil(try ChapterStoryDocument(raw: wire(#"{"chapterId":8}"#)).faceDownRitual)
+        XCTAssertNil(try ritual("false"))
+        XCTAssertNil(try ritual("0"))
+        XCTAssertNil(try ritual(#"{"enabled":false,"seconds":20}"#))
+        XCTAssertEqual(try ritual("true")?.seconds, 30)
+        XCTAssertEqual(try ritual("3")?.seconds, 5)
+        XCTAssertEqual(try ritual("500")?.seconds, 120)
+        let custom = try ritual(#"{"durationSeconds":45,"title":"留白","hint":"听"}"#)
+        XCTAssertEqual(custom?.seconds, 45); XCTAssertEqual(custom?.title, "留白"); XCTAssertEqual(custom?.prompt, "听")
+        XCTAssertEqual(try ritual(#"{}"#)?.seconds, 30)
+        let snake = try ChapterStoryDocument(raw: wire(#"{"chapterId":8,"face_down_ritual":{"seconds":12}}"#)).faceDownRitual
+        XCTAssertEqual(snake?.seconds, 12)
+    }
     func testReaderPaintsOnlyTheRoutesOwnChapterColour() throws {
         let cases: [(String, ProjectChapterAtmosphere?)] = [
             ("\"BLUE\"", .blue), ("\" night \"", .blue), ("\"WHITE\"", .white),

@@ -27,6 +27,7 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var toastMessage: String?
     /// MP `cy_ai_npc_intro_seen`: the four-step intro shows once; ✕ / 跳过 / 知道了 all count as seen.
     @AppStorage(StoreCharacterIntroSheet.seenKey) private var introSeen = false
@@ -328,9 +329,13 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
         return c.mapPoint.hasPoint ? t("storeCharacter.mapPoint.selected") : t("storeCharacter.mapPoint.unset")
     }
 
+    /// Upload / presets side by side; stacked at accessibility text sizes so neither title truncates.
+    private var avatarButtonsLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @ViewBuilder private var avatarRows: some View {
         Section {
-            HStack(spacing: 12) {
+            avatarButtonsLayout {
                 Button { c.choosePhoto() } label: { t("storeCharacter.avatar.uploadPhoto").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.photo")
                 Button { c.openPresets() } label: { t("storeCharacter.avatar.presets").frame(maxWidth: .infinity) }
@@ -362,18 +367,34 @@ private struct StoreCharacterRow: View {
     let value: Text
     let id: String
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                title.foregroundStyle(.primary)
-                if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
-                Spacer(minLength: 12)
-                value.foregroundStyle(.secondary).lineLimit(1)
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Accessibility sizes: the value goes under the title instead of being cut to one line beside it.
+                    VStack(alignment: .leading, spacing: 4) {
+                        titleLine
+                        value.foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    Spacer(minLength: 0)
+                } else {
+                    titleLine
+                    Spacer(minLength: 12)
+                    value.foregroundStyle(.secondary).lineLimit(1)
+                }
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+    private var titleLine: some View {
+        HStack(spacing: 8) {
+            title.foregroundStyle(.primary)
+            // The red asterisk is spoken as "Required".
+            if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+        }
     }
 }
 
@@ -385,7 +406,7 @@ struct StoreCharacterPreview: View {
             if let preset = avatar.preset { MerchantNPCPresetArtwork(avatar: preset) }
             else if let url = photoURL {
                 // MC7-23-3: render the saved photo avatar (MP ai-npc/index.wxml:26) instead of a grey placeholder.
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { photoPlaceholder }
                 }
             } else { photoPlaceholder }
@@ -635,7 +656,7 @@ private struct StoreCharacterVoiceSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { t("storeCharacter.voice.heading").cyText(.cardTitle) }
+                Section { t("storeCharacter.voice.heading").cyText(.cardTitle).accessibilityAddTraits(.isHeader) }
                 if status != .pending {
                     Section {
                         Toggle(isOn: Binding(get: { c.voiceConsent }, set: { c.setVoiceConsent($0) })) { t("storeCharacter.voice.consent").cyText(.bodyCompact) }
@@ -709,13 +730,14 @@ private struct StoreCharacterVoiceSheet: View {
     }
     @ViewBuilder private var voiceMode: some View {
         Section {
-            t("storeCharacter.voice.mode").cyText(.cardTitle)
+            t("storeCharacter.voice.mode").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
             HStack(spacing: 6) {
                 ForEach(0..<StoreCharacterVoiceScript.sentenceCount, id: \.self) { index in
                     Capsule().fill(index == 0 ? Color.accentColor : Color.secondary.opacity(0.3)).frame(height: 4)
                 }
             }
             .accessibilityElement().accessibilityLabel(t("storeCharacter.voice.progress"))
+            .accessibilityValue(Text("merchant.onboarding.progress \(1) \(StoreCharacterVoiceScript.sentenceCount)"))
             t("storeCharacter.voice.sentence1")
             Button {} label: { t("storeCharacter.voice.hold").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).disabled(true).accessibilityIdentifier("aiNPC.voice.hold")
@@ -737,7 +759,7 @@ private struct StoreCharacterVoiceSheet: View {
     }
     @ViewBuilder private func recorded(_ recording: StoreCharacterRecordedSample) -> some View {
         Section {
-            t("storeCharacter.voice.recordedTitle").cyText(.cardTitle).accessibilityIdentifier("aiNPC.voice.recorded")
+            t("storeCharacter.voice.recordedTitle").cyText(.cardTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("aiNPC.voice.recorded")
             (Text(verbatim: String(recording.durationSeconds)) + t("storeCharacter.voice.recordedHint")).cyText(.bodyCompact).foregroundStyle(.secondary)
             Button { c.resetRecording() } label: { t("storeCharacter.voice.rerecord") }
                 .disabled(c.voiceBusy || c.voiceUnknown).accessibilityIdentifier("aiNPC.voice.reset")

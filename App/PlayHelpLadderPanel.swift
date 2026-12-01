@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 
 /// UG-09: saved help request ids survive a relaunch so "keep checking" resends the same id.
 /// Holds only `owner|run|node|action|level -> requestId`; no hint content, answer or balance.
@@ -36,26 +37,40 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
+    @State private var charge: PlayHintCharge?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
 
     /// Design hand-off r1 PL-15: the hint is a `fit` → `.medium` sheet titled 要点提示吗 (no longer a centred dialog).
     /// The free count is a tag; when the server did not send it, the tag reads "—" with the reason under it.
     var body: some View {
-        CYResizableSheet(kind: .hint, title: Text("hint.sheet.title", tableName: "DesignR1"), onClose: close) {
+        // MP play-help.wxml:8 titles the dialog 「提示」.
+        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), onClose: close) {
+                if model.readFailed, model.rows.isEmpty, !model.enabled {
+                    VStack(alignment: .leading, spacing: CYSpacing.md) {
+                        CYStateView.offline(locale: locale) { Task { await model.load() } }
+                            .accessibilityIdentifier("playHelp.offline")
+                        CYScreenOfflineWriteBanner(
+                            routes: ["/api/play/help/use", "/api/play/help/skip"],
+                            session: offlineWriteSession.session
+                        )
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("playHelp.panel")
+                } else {
                 VStack(alignment: .leading, spacing: CYSpacing.md) {
-                    if let left = model.freeLeft {
-                        if left > 0 {
-                            CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
-                                .accessibilityIdentifier("playHelp.freeLeft")
-                        }
-                    } else {
-                        HStack(spacing: CYSpacing.sm) {
-                            CYStatusChip(verbatim: CYUnknownValue.dash, tone: .neutral, systemImage: "gift")
-                            Text("hint.freeLeft.unknown", tableName: "DesignR1").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("playHelp.freeLeft")
+                    // MP play-help.wxml:9 / play-help-panel.js:7: 本局剩余免费 N 次 only when the server sent N > 0;
+                    // an unknown count shows nothing (unknown is not 0).
+                    if let left = model.freeLeft, left > 0 {
+                        CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
+                            .accessibilityIdentifier("playHelp.freeLeft")
+                    }
+                    if model.readFailed {
+                        Text("cy.kit.offline.title")
+                            .cyText(.meta)
+                            .foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("playHelp.offline")
                     }
                     if !model.rows.isEmpty {
                         VStack(spacing: 0) {
@@ -66,17 +81,21 @@ import SwiftUI
                         }
                         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
                     }
+                    PlayHintChargeSection(charge: $charge) { useCharged($0) }
                     if let teamPool, teamPool.isVisible { TeamPoolHintSection(model: teamPool) }
-                    if model.showsSkip { skipRow }
                     CYScreenOfflineWriteBanner(
                         routes: ["/api/play/help/use", "/api/play/help/skip"],
                         session: offlineWriteSession.session
                     )
+                    // mp-journey r3: MP play-help.wxml order — notice, 分数明细, 跳过 (F01: last of the help rows), 这一站有问题.
                     if let notice = model.notice { noticeText(notice) }
                     receiptGroup
+                    if model.showsSkip { skipRow }
+                    if PlayStageAnalyticsGate.enabled { issueRow }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("playHelp.panel")
+                }
         }
         .onAppear {
             model.markSavedRequests()
@@ -112,7 +131,8 @@ import SwiftUI
         .overlay {
             if confirmSkip {
                 CYModal(
-                    title: appLocalized("playHelp.skip", locale: locale),
+                    // MP play-help-panel.js:258: 跳过这一关 / 这一关记 0 分 / 跳过 (destructive).
+                    title: appLocalized("playHelp.skip.title", locale: locale),
                     message: appLocalized("playHelp.skip.consequence", locale: locale),
                     cancelTitle: appLocalized("playHelp.cancel", locale: locale),
                     confirmTitle: appLocalized("playHelp.skip.confirm", locale: locale),
@@ -141,7 +161,9 @@ import SwiftUI
         Button { tap(row) } label: {
             HStack(alignment: .top, spacing: CYSpacing.md) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                    // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
+                    Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
+                        .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
                     if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
                     if let charged = row.chargedPoints, charged > 0 {
                         Group {
@@ -155,7 +177,12 @@ import SwiftUI
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if model.busyLevel == row.level { ProgressView().accessibilityLabel(Text("playHelp.sending")) }
-                else { actionText(row).cyText(.label).foregroundStyle(row.tappable ? CYColor.textPrimary : CYColor.textTertiary) }
+                // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
+                // 「N 积分」 and the off states are muted.
+                else {
+                    actionText(row).cyText(.label)
+                        .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
+                }
             }
             .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
             .contentShape(Rectangle())
@@ -173,7 +200,8 @@ import SwiftUI
                 .accessibilityIdentifier("playHelp.content.\(level)")
         } else {
             Text(verbatim: content)
-                .font(type == "LETTER" || type == "DIGIT" ? CYTypography.pageTitle : CYTypography.body)
+                // MP play-help.wxml:15 / .wxss:87: every text layer at body size.
+                .font(CYTypography.body)
                 .foregroundStyle(CYColor.textPrimary).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("playHelp.content.\(level)")
@@ -195,6 +223,7 @@ import SwiftUI
         Group {
             switch problem {
             case .pending: Text("playHelp.pending")
+            case .pendingNote(let message): Text(verbatim: message)
             case .insufficient: Text("playHelp.insufficient")
             case .refused(let message):
                 if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.refused") }
@@ -221,11 +250,11 @@ import SwiftUI
                 Spacer()
                 if model.skipPending { Text("playHelp.keepChecking").cyText(.label).foregroundStyle(CYColor.textPrimary) }
             }
-            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
-            .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        // native-r3-b: system bordered button (was a plain button on a hand-drawn raised rectangle).
+        .buttonStyle(.bordered)
+        .controlSize(.large)
         .disabled(model.busy)
         .accessibilityIdentifier("playHelp.skip")
     }
@@ -234,7 +263,9 @@ import SwiftUI
         Group {
             switch notice {
             case .storageUnavailable: Text("playHelp.storageUnavailable")
+            case .saveFailed: Text("playHelp.saveFailed")
             case .pending: Text("playHelp.pending")
+            case .pendingNote(let message): Text(verbatim: message)
             case .refused(let message):
                 if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
             }
@@ -266,17 +297,41 @@ import SwiftUI
                 } else if let lines = model.receipt {
                     PlayHelpReceiptLines(lines: lines).padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.bottom, CYSpacing.md)
+                    CYSkeleton(variant: .row, label: "playHelp.receipt.loading")
+                        .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
+                        .accessibilityIdentifier("playHelp.receipt.loading")
                 }
             }
         }
         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
     }
 
+    /// MP CG-09-P2-6 这一站有问题: the last group of the hint dialog; picks one category and records it.
+    private var issueRow: some View {
+        PlayKitIssueReportMenu(nodeID: analyticsNodeID ?? model.identity.nodeID, kit: analyticsKit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
+            .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
+    }
+
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP play-help-panel.js:268 (L02-078): 「重看」 on a row that already shows its content sends nothing.
+        if row.state == .review, row.content != nil, !row.pending { return }
+        // MP wave2 play-help-panel.js:274-281: every free first unlock charges first; a paid one confirms its cost.
+        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level }
         else { Task { await model.use(row.level) } }
+    }
+    private func useCharged(_ level: Int) {
+        Task {
+            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/help/use"]
+            ) {
+                await model.use(level)
+            }
+        }
     }
 
 }
@@ -332,4 +387,93 @@ import SwiftUI
         case .detailMissing: return Text("playHelp.receipt.detailMissing")
         }
     }
+}
+
+/// MP wave2 play-help.wxml:27-36 「充能解锁提示」: tap the orb or shake the phone; light haptic per charge, medium at
+/// 100 %, then the free hint is used. 取消 stops it. Reduce Motion keeps the orb's fill but drops its pulse.
+@MainActor struct PlayHintChargeSection: View {
+    @Binding var charge: PlayHintCharge?
+    let onFull: (Int) -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shake = PlayHintShakeMonitor()
+    @State private var tick = 0
+    @State private var fullTick = 0
+    /// MP play-help.wxss:113 `rgba(229,194,122,…)`.
+    private static let gold = CYThemeLookColors.hintOrb.swiftUIColor
+    var body: some View {
+        if let current = charge {
+            VStack(spacing: CYSpacing.md) {
+                Text(verbatim: appLocalized("playHelp.charge.title \(appLocalized(String.LocalizationValue(current.typeLabelKey), locale: locale))", locale: locale))
+                    .cyText(.label).foregroundStyle(CYColor.textPrimary)
+                Button { add() } label: {
+                    // MP play-help.wxss:113-114: a 156rpx (78pt) gold orb, .12 fill with a .55 hairline ring and a
+                    // radial gold core (.72 → .18) inset 5pt, scaled 0.35 + 0.65p.
+                    ZStack {
+                        Circle().fill(Self.gold.opacity(0.12))
+                            .overlay(Circle().stroke(Self.gold.opacity(0.55), lineWidth: 1))
+                            .frame(width: 78, height: 78)
+                        Circle()
+                            .fill(RadialGradient(colors: [Self.gold.opacity(0.72), Self.gold.opacity(0.18)],
+                                                 center: .center, startRadius: 0, endRadius: 34))
+                            .frame(width: 68, height: 68)
+                            .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)
+                            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: current.progress)
+                        Text(verbatim: "\(current.progress)%").cyText(.label).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                    }
+                    .frame(minWidth: 88, minHeight: 88)
+                    .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: appLocalized("playHelp.charge.orb \(current.progress)", locale: locale)))
+                .accessibilityIdentifier("playHelp.charge.orb")
+                Text(verbatim: current.prompt ?? appLocalized("playHelp.charge.prompt \(current.targetTaps)", locale: locale))
+                    .cyText(.meta).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+                Button("playHelp.charge.cancel") { stop() }
+                    .accessibilityIdentifier("playHelp.charge.cancel")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYSpacing.md)
+            .sensoryFeedback(.impact(weight: .light), trigger: tick)
+            .sensoryFeedback(.impact(weight: .medium), trigger: fullTick)
+            .onAppear { shake.start { add() } }
+            .onDisappear { shake.stop() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("playHelp.charge")
+        }
+    }
+    private func add() {
+        guard var current = charge else { return }
+        let full = current.tap()
+        if full { fullTick += 1 } else { tick += 1 }
+        if full {
+            shake.stop(); charge = nil
+            onFull(current.level)
+        } else {
+            charge = current
+        }
+    }
+    private func stop() { shake.stop(); charge = nil }
+}
+
+/// The accelerometer half of the charge (MP `wx.onAccelerometerChange` at the UI interval): ≥ 1.85 g, ≥ 260 ms apart.
+@MainActor final class PlayHintShakeMonitor {
+    private let manager = CMMotionManager()
+    private var last: TimeInterval?
+    func start(_ onShake: @escaping @MainActor () -> Void) {
+        guard manager.isAccelerometerAvailable, !manager.isAccelerometerActive else { return }
+        manager.accelerometerUpdateInterval = 1.0 / 30
+        last = nil
+        manager.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+            guard let a = data?.acceleration else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                guard PlayHintCharge.acceptsShake(x: a.x, y: a.y, z: a.z, now: now, last: self.last) else { return }
+                self.last = now
+                onShake()
+            }
+        }
+    }
+    func stop() { if manager.isAccelerometerActive { manager.stopAccelerometerUpdates() } }
 }

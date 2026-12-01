@@ -149,7 +149,7 @@ import XCTest
         XCTAssertEqual(value.metadataReadCompletions, pending == 0 ? expected : Array(expected.dropLast()))
     }
     private func saveAndRestore(_ app: XCUIApplication) throws {
-        tap("templateAuthor.saveLocal", in: app)
+        tapEditorMenuItem("templateAuthor.saveLocal", menu: "templateEditorMenu.more", in: app)
         let status = app.staticTexts["templateAuthor.status"]
         reveal(status, in: app, hittable: false)
         XCTAssertEqual(status.label, "Saved securely on this device for this account.")
@@ -316,7 +316,7 @@ import XCTest
         XCTAssertEqual(request.title, "New owner metadata"); bytes(request.players, exactPlayers)
         XCTAssertEqual(request.duration, 45); bytes(request.activityCategoryids, "12"); XCTAssertNil(request.categoryId)
         lockedValue("players", exactPlayers, in: app, towardTop: true)
-        lockedValue("duration", "45", in: app); lockedValue("categories", "12", in: app)
+        lockedValue("duration", "45", in: app); lockedValue("categories", "Stories", in: app)
         reads(try inspect(app, requests: 1, locked: true), allReads)
         tap("templateAuthor.fixture.signOut", in: app)
         XCTAssertTrue(app.staticTexts["templateAuthor.signIn"].waitForExistence(timeout: 5))

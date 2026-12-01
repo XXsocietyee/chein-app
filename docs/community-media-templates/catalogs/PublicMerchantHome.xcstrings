@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant does not exist or is not open to the public"
+            "value": "Shop doesn't exist or isn't open public"
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant cover image"
+            "value": "Shop cover image"
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hosting and cooperation"
+            "value": "Hosting and collab"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This submission couldn't be completed. Refresh and try again"
+            "value": "This entry couldn't be completed. Refresh and try again"
           }
         },
         "zh-Hans": {

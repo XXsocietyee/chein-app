@@ -24,11 +24,15 @@ import UIKit
     var onOpenTodayClubEvent: (() -> Void)? = nil
     var onStartRoam: (() -> Void)? = nil
     var onSelectCity: ((String?, Bool) -> Void)? = nil
+    /// MP `onTapHomeCity`: locate the 首页 city from the device (signed-in hosts only).
+    var onLocateCity: (() -> Void)? = nil
     /// Mini-program `locationPrompt`: set only while the host is asking for the home-city location consent. Nil hides the card.
     var cityLocationConsent: (agree: () -> Void, decline: () -> Void)? = nil
     var onOpenUnifiedSearch: ((UnifiedSearchExperience.PresentationMode) -> Void)? = nil
     /// 我的地盘 rail (City Monopoly, round-1 Q1): sits 24 pt under 编辑精选. Nil hides it.
     var cityRail: AnyView? = nil
+    /// fix/1128c-ai-showcase: the AI guide / NPC hero card, at the head of the MP 编辑精选 block. Nil hides it.
+    var aiShowcase: AnyView? = nil
     let onDestination: (HomeFeedDestination) -> Void
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -40,6 +44,10 @@ import UIKit
     @State private var keyword = ""
     @State private var categoryID: Int?
     @State private var submittedKeyword = ""
+    /// MP wave2 首页 chips: a local filter over the loaded 主题 rows (no request).
+    @State private var topicChip: HomeTopicChip = .all
+    /// MP wave2 首页 local search (≤ 32 characters): filters the loaded 主题 rows, no request.
+    @State private var topicQuery = ""
     @State private var localSelectedCity: String? = nil
     @State private var localIsNationwide: Bool = false
     private var hasHeroHeader: Bool { showsHeroBanners || viewerNickname != nil || selectedCity != nil || onActionBanner != nil }
@@ -49,14 +57,15 @@ import UIKit
         let permit = model.permit(reader)
         Group {
             if !reader.isConfigured || unavailableMessageKey != nil {
-                // Offline state. Lookup uses the interface language, not the region locale,
+                // Configuration state (read not set up / not approved). Lookup uses the interface language, not the region locale,
                 // so zh-Hans does not keep the English kit sentences.
                 let resource = CYKitCopy(locale: locale).resourceLocale
                 ContentUnavailableView {
                     Label {
                         Text(verbatim: appLocalized("homeFeed.unavailable", locale: resource))
                     } icon: {
-                        Image(systemName: "wifi.slash")
+                        // Not a network state: the read is not set up or not approved, so no Wi-Fi glyph.
+                        Image(systemName: "exclamationmark.circle")
                     }
                 } description: {
                     Text(verbatim: appLocalized(String.LocalizationValue(stringLiteral: unavailableMessageKey ?? "auth.notConfigured"), locale: resource))
@@ -65,13 +74,14 @@ import UIKit
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("homeFeed.configurationUnavailable")
             } else if !model.matches(reader) {
-                ProgressView("homeFeed.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // k60-states → home (P42): the first read shows the page's own shapes under the live title, not a spinner.
+                HomeFeedPageSkeleton()
             } else {
                 // P-019: a system List of sections and shelves (App Store / Music browse), not a scroll view of cards.
                 // Reading order is the List order; each section owns its title, so VoiceOver's rotor lists them.
                 List {
-                    // P-020: header, then 继续游玩 first — what the player was doing comes before discovery.
+                    // mp-home r3: MP pages/index/index.wxml order — hero (action banners at the top edge, then greeting), the city
+                    // location card, 编辑精选, 附近活动, 即将上线, then the 主题 / 活动 stream. Nothing else sits between.
                     if hasHeroHeader {
                         HomeHeroHeaderSectionView(
                             nickname: viewerNickname,
@@ -83,30 +93,12 @@ import UIKit
                                 localSelectedCity = city
                                 localIsNationwide = nationwide
                                 onSelectCity?(city, nationwide)
-                            } : nil
+                            } : nil,
+                            onLocateCity: onLocateCity
                         ) { banner in
                             // R7-PC-A1-2: a host that routes banners opens the activity list; without one, show the 活动 stream.
                             if let onActionBanner { onActionBanner(banner) } else if banner.id == "activity_list" { kind = .activities }
                         }
-                    }
-                    if !continuationCards.isEmpty {
-                        PlayContinuationBannerView(
-                            cards: continuationCards,
-                            readAvailability: continuationReadAvailability,
-                            onSelectCard: { card in
-                                guard model.canOpen(reader) else { return }
-                                if let onContinuation {
-                                    onContinuation(card)
-                                } else {
-                                    onDestination(card.destination)
-                                }
-                            },
-                            onOpen: { destination in
-                                if model.canOpen(reader) { onDestination(destination) }
-                            },
-                            onRetry: onRetryContinuation
-                        )
-                        .homeFeedShelfRows()
                     }
                     Section {
                         if let consent = cityLocationConsent {
@@ -114,32 +106,29 @@ import UIKit
                         }
                         CYScreenOfflineWriteBanner(routes: ["/api/compliance/consents"])
                         if feedDown {
-                            // R1 error state (166:3280): when every rail and the feed failed, one inline error under the
-                            // header, with one retry for all of it; no section titles with nothing under them, no tabs.
-                            retry(Text("homeFeed.feedFailed"), id: "feed") {
+                            // R1 error state (166:3280): when every rail and the feed failed, one state under the header with
+                            // one retry for all of it; no section titles with nothing under them, no tabs. mp-states r3: the
+                            // system ContentUnavailableView, MP cy-empty kind `offline` (网络好像断开了) when the device is
+                            // offline, otherwise 首页加载失败.
+                            feedDownState {
                                 for section in HomeFeedSection.allCases { model.schedule(.section(section), reader: reader, permit: permit) }
                                 model.schedule(.page, reader: reader, permit: permit)
                             }
                         }
                     }
                     .homeFeedShelfRows()
-                    // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动.
+                    // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动. The AI showcase heads the
+                    // 编辑精选 (featured) block, as the owner asked on 11-28; it adds no MP section in between.
+                    if let aiShowcase, !feedDown {
+                        Section { aiShowcase }.homeFeedShelfRows()
+                    }
                     feedSection(.recommended)
                     if let cityRail {
                         Section { cityRail }.homeFeedShelfRows(insets: EdgeInsets())
                     }
                     feedSection(.nearby)
-                    if !feedDown, model.bannerFailed || !model.banners.isEmpty {
-                        Section { bannerSection }.homeFeedShelfRows()
-                    }
                     feedSection(.upcoming)
                     if !feedDown { streamSection }
-                    Section {
-                        todayCard
-                        // Mini-program store card (city pass entry): one feed card, never a paywall.
-                        MPPassExploreCard()
-                    }
-                    .homeFeedShelfRows()
                 }
                 .listStyle(.grouped)
                 .scrollContentBackground(.hidden)
@@ -152,71 +141,13 @@ import UIKit
                 .refreshable { await model.reload(reader: reader, query: query) }
             }
         }
-        // Design hand-off r1 PL-11: one root header. The large title is the tab label (首页); the greeting is its
-        // subtitle line, and the feed scrolls under the bar (the large title collapses on scroll).
+        // OWNER RULE 2 (11-27 14:25): a tab root keeps the standard large top-left title 首页; the MP content order
+        // (banner → greeting/city → location card → rails → feed) applies to the List under it.
         .appNavigationTitle("homeFeed.title")
         .navigationBarTitleDisplayMode(.large)
         .task(id: binding) { await model.resume(reader: reader, query: query, available: unavailableMessageKey == nil, expectedBinding: binding) }
         .onDisappear { model.suspend() }
         .cyDomainScreen(.player)
-    }
-    @ViewBuilder private var bannerSection: some View {
-        let permit = model.permit(reader)
-        if model.bannerFailed { retry(Text("homeFeed.bannersError"), id: "banners") { model.schedule(.banners, reader: reader, permit: permit) } }
-        if !model.banners.isEmpty {
-            // Mirrors the mini-program hero swiper: full-width covers, paged horizontally (system paging scroll view).
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: CYSpacing.md) {
-                    ForEach(model.banners) { banner in
-                        bannerSlide(banner).containerRelativeFrame(.horizontal)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-        }
-    }
-    /// One swiper slide: the cover, then the optional caption underneath in system type.
-    @ViewBuilder private func bannerSlide(_ banner: DiscoveryBanner) -> some View {
-        let caption = banner.contents.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-        let slide = VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Color.clear
-                .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                .overlay {
-                    if let url = QuestifyCardArtwork.safeURL(banner.picUrl) {
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(.fill.secondary) }
-                        }
-                    } else {
-                        MPAsset.BannerCover.recoHero.resizable().scaledToFill()
-                    }
-                }
-                .clipped()
-            if let caption {
-                Text(verbatim: caption).font(.headline).foregroundStyle(.primary).lineLimit(2)
-            }
-        }
-        if let destination = banner.destination {
-            Button {
-                guard model.canOpen(reader) else { return }
-                switch destination { case .activity(let id): onDestination(.activity(id)); case .topic(let id): onDestination(.topic(id)) }
-            } label: { slide }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("homeFeed.openFeatured"))
-        } else {
-            slide.accessibilityHidden(true)
-        }
-    }
-    /// One focal point on the first fold: ticket within 24 h > club event today > start a roam.
-    @ViewBuilder private var todayCard: some View {
-        let choice = HomeTodayChoice.resolve(ticket: todayTicket, clubEvent: todayClubEvent, now: Date(), calendar: .current)
-        // A club event that is a real activity opens the activity detail: the card is the hero source and zooms into it.
-        let activityID = choice.activityID
-        HomeTodayCard(choice: choice,
-                      onTicket: onOpenTodayTicket,
-                      onClubEvent: activityID.map { id -> () -> Void in { if model.canOpen(reader) { onDestination(.activity(id)) } } } ?? onOpenTodayClubEvent,
-                      onStartRoam: onStartRoam)
-            .cyHeroSourceInherited(HomeFeedDestination.activity(activityID ?? 0), isEnabled: activityID != nil)
     }
     /// Items that already own a hero source higher on the screen (Today card, then each earlier rail), so a namespace
     /// never holds two sources for one destination id.
@@ -252,7 +183,8 @@ import UIKit
                             .listRowInsets(EdgeInsets())
                     }
                 } else if model.loading {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 88)
+                    HomeFeedRailSkeleton()
+                        .listRowInsets(EdgeInsets())
                 }
                 // Mini-program `正在更新…` line while a loaded rail refreshes.
                 if model.loading, let items, !items.isEmpty, !failed, section != .recommended {
@@ -272,13 +204,9 @@ import UIKit
                 case .recommended:
                     VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                         Text("homeFeed.editorsPicks")
-                        // polish-d-r1: the footnote is the rail's subtitle, above the carousel, so it never sits under the tab bar.
+                        // G8-pages home-search: MP `sec-reco` head is the title alone (no footnote line); the
+                        // `正在更新编辑精选…` pill shows while a loaded rail refreshes.
                         if let items, !items.isEmpty {
-                            Text("homeFeed.editorsPicksFootnote")
-                                .font(.footnote)
-                                .fontWeight(.regular)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("homeFeed.editorsPicksFootnote")
                             if model.loading, !failed {
                                 Text("homeFeed.updating.recommended")
                                     .font(.footnote)
@@ -295,10 +223,32 @@ import UIKit
             .homeFeedShelfRows()
         }
     }
+    /// The stream rows after the 首页 chip (topics only; activities are never filtered).
+    private var visibleStreamItems: [HomeFeedItem] {
+        guard kind == .topics, topicChip != .all || !topicQuery.isEmpty else { return model.pagination.items }
+        return model.pagination.items.filter { item in
+            if case .topic(let topic) = item { return topicChip.matches(topic, query: topicQuery) }
+            return true
+        }
+    }
     /// 主题 / 活动: the system segmented picker, then one List row per card, the paging sentinel and the end line.
     @ViewBuilder private var streamSection: some View {
         let permit = model.permit(reader)
         Section {
+            // G8-pages home-search: MP `sec-feed` order is `v3-disc` (search field, then the chip rail) above the
+            // 主题 / 活动 tabs, always on the page (index.wxml:206-221). MP wave2 local search is ≤ 32 characters and
+            // the filter only narrows the loaded 主题 rows.
+            CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
+                            text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
+                            identifier: "homeFeed.localSearch")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYSpacing.sm) {
+                    ForEach(HomeTopicChip.allCases, id: \.self) { chip in
+                        CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
+                            .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
+                    }
+                }
+            }
             // Source pages/index feed tabs are 主题 / 活动: a system segmented picker.
             Picker(selection: $kind) {
                 Text("homeFeed.topics").tag(HomeFeedKind.topics)
@@ -306,37 +256,49 @@ import UIKit
             } label: {
                 Text("homeFeed.content")
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
-            ForEach(model.pagination.items) { item in
+            ForEach(visibleStreamItems) { item in
                 row(item, section: "stream")
             }
-            if model.pageFailed { retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) } }
-            if model.loadingPage {
-                ProgressView("homeFeed.loading")
-                    .frame(maxWidth: .infinity)
+            if kind == .topics, topicChip != .all || !topicQuery.isEmpty, visibleStreamItems.isEmpty, !model.pagination.items.isEmpty {
+                // MP wave2: 没有匹配的路线 when the chip filters every loaded route out.
+                ContentUnavailableView { Label { Text("homeFeed.noMatchingRoutes") } icon: { Image(systemName: "line.3.horizontal.decrease.circle") } }
+                    .accessibilityIdentifier("homeFeed.noMatchingRoutes")
             }
-            else if !model.pageFailed && model.pagination.items.isEmpty {
+            if model.pageFailed { retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) } }
+            // ADA 1128 gap 4: empty is only a settled page with no rows. Until that page arrives, say what is happening.
+            if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
+                // P42: the first page loads as the stream's own card shapes, not a centred spinner.
+                HomeFeedStreamSkeleton()
+                    .accessibilityIdentifier("homeFeed.stream.loading")
+            } else if model.streamPlaceholder == .empty {
                 // Source empty titles: 暂时没有主题 / 暂时没有活动. The keyword hint stays only after a search.
                 ContentUnavailableView {
                     Label {
                         (kind == .topics ? Text("homeFeed.topicsEmpty") : Text("homeFeed.activitiesEmpty"))
                             .accessibilityIdentifier("homeFeed.empty")
                     } icon: {
-                        Image(systemName: "magnifyingglass")
+                        // The magnifier only after a search; otherwise the symbol names what is missing (routes / events).
+                        Image(systemName: !submittedKeyword.isEmpty ? "magnifyingglass" : (kind == .topics ? "map" : "calendar"))
                     }
                 } description: {
+                    // G8-pages home-search: MP `cy-empty` is the title alone (暂时没有主题 / 暂时没有活动), no action button.
                     if !submittedKeyword.isEmpty { Text("homeFeed.emptyHint") }
                 }
+            } else if model.loadingPage {
+                ProgressView("homeFeed.loadingMore")
+                    .frame(maxWidth: .infinity)
             }
-            if model.pagination.hasMore && !model.loadingPage && !model.pageFailed {
+            if model.streamPlaceholder != .loading && model.pagination.hasMore && !model.loadingPage && !model.pageFailed {
                 // R7-PC-A1-6 (r1 PC-A-1-11): MP pages on reach-bottom. The sentinel row loads the next page when it
                 // scrolls into view; a failed page keeps its retry row above.
-                ProgressView()
+                // MP `loading-more`: 正在加载更多 in words, not a bare spinner (P10).
+                ProgressView("homeFeed.loadingMore")
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .onAppear { model.schedule(.page, reader: reader, permit: permit) }
-                    .accessibilityLabel(Text("homeFeed.loading"))
+                    .accessibilityLabel(Text("homeFeed.loadingMore"))
                     .accessibilityIdentifier("homeFeed.loadMore")
             } else if !model.pagination.hasMore && !model.loadingPage && !model.pageFailed && !model.pagination.items.isEmpty {
                 Text(verbatim: HomeIndexParityPresentation.noMoreFooterCopy(locale: locale))
@@ -363,33 +325,34 @@ import UIKit
     /// Horizontal shelf over the already-loaded section items. Open goes through the same guarded destination as the
     /// nearby cards. 即将上线 keeps the source countdown (还剩N天 / 还剩N小时 / 已开始) under each card.
     private func carouselRail(_ items: [HomeFeedItem], section: HomeFeedSection) -> some View {
-        // 编辑精选 / 即将上线 cap at 12 (MP swiper); 附近活动 shows every nearby item.
-        let capped = section == .nearby ? items : Array(items.prefix(12))
+        // MP _buildRecoHero: 编辑精选 shows at most 5 cards; 附近活动 / 即将上线 show the rows the list returned (4).
+        let capped = section == .recommended ? Array(items.prefix(5)) : items
         return ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: CYSpacing.md) {
                 ForEach(capped) { item in
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         row(item, section: section.rawValue, style: .shelf)
-                        // R7-PC-A1-3: MP index.wxml:107-120 — club label, first category and status on 编辑精选.
-                        if section == .recommended {
-                            let caption = Self.recoCaption(item)
-                            if !caption.isEmpty {
-                                Text(verbatim: caption)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .accessibilityIdentifier("homeFeed.reco.caption.\(item.accessibilityKey)")
-                            }
-                        }
+                        // R7-PC-A1-3: MP index.wxml:107-120 club / Beta / category / status are the card's featured facts
+                        // (`HomeFeedFeaturedFacts`); mp-home r3 drops the second caption line that repeated them.
                         // R7-PC-A1-5: MP 附近活动 `进行中` badge, as a tinted label under the card.
                         if section == .nearby, item.isLive(at: Date(), sourceTimeZone: sourceTimeZone) { HomeFeedLiveChip() }
-                        if section == .upcoming, let countdown = upcomingCountdown(item) {
-                            Text(verbatim: countdown)
+                        if section == .upcoming, let start = HomeFeedDate.parse(item.startDate, sourceTimeZone: sourceTimeZone),
+                           start > Date(), start.timeIntervalSinceNow < 3_600 {
+                            // Design pass explore P2: inside the last hour the MP 还剩N小时 becomes a ticking 距开始 mm:ss.
+                            ExploreStartsInLine(start: start, end: nil, style: .meta)
+                                .accessibilityIdentifier("homeFeed.upcoming.live.\(item.accessibilityKey)")
+                        } else if section == .upcoming {
+                            // MP `item.rating || item.remainingTime || '即将开始'`: no start date reads 即将开始.
+                            Group {
+                                if let countdown = upcomingCountdown(item) { Text(verbatim: countdown) } else { Text("homeFeed.startingSoon") }
+                            }
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("homeFeed.upcoming.countdown.\(item.accessibilityKey)")
                         }
                     }
+                    // OWNER RULE 3 level B quiet motion: cards ease in from 0.96 / 0.6 at the rail edges; static under Reduce Motion.
+                    .cyScrollReveal()
                 }
             }
             .scrollTargetLayout()
@@ -400,6 +363,34 @@ import UIKit
         .accessibilityElement(children: .contain)
         .accessibilityLabel(section == .recommended ? Text("carousel.editorsPicks") : (section == .nearby ? Text("homeFeed.nearbyActivities") : Text("carousel.upcoming")))
         .accessibilityIdentifier("homeFeed.carousel.\(section.rawValue)")
+    }
+    /// mp-home r3 — each rail's MP meta line (pages/index/index.wxml + index.js):
+    /// 编辑精选 `metaLine` = 「N 人已报名」 · time, else the place; 附近活动 = time (the 进行中 chip replaces it) · distance;
+    /// 即将上线 = `addressName || formattedDateTime`. MP rails show no price. Stream rows keep their own card.
+    private func railMeta(_ item: HomeFeedItem, section: String) -> String? {
+        let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone)
+        let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch section {
+        case HomeFeedSection.recommended.rawValue:
+            var parts: [String] = []
+            if let count = item.signupCount { parts.append(appLocalized("activity.pinned.going \(count)", locale: locale)) }
+            if let date { parts.append(date) }
+            if parts.isEmpty, let place, !place.isEmpty { return place }
+            return parts.joined(separator: " · ")
+        case HomeFeedSection.nearby.rawValue:
+            var parts: [String] = []
+            if !item.isLive(at: Date(), sourceTimeZone: sourceTimeZone), let date { parts.append(date) }
+            if let meters = item.distanceMeters {
+                let distance = Measurement(value: meters, unit: UnitLength.meters)
+                parts.append(distance.formatted(.measurement(width: .abbreviated, usage: .road).locale(locale)))
+            }
+            return parts.joined(separator: " · ")
+        case HomeFeedSection.upcoming.rawValue:
+            if let place, !place.isEmpty { return place }
+            return date ?? ""
+        default:
+            return nil
+        }
     }
     /// Source 即将上线 countdown (hengyin 07608d68a, j1 F23): 还剩N天 / 还剩N小时 / 已开始. Unknown start shows nothing.
     private func upcomingCountdown(_ item: HomeFeedItem) -> String? {
@@ -428,7 +419,8 @@ import UIKit
         Button { if model.canOpen(reader) { onDestination(item.id) } } label: {
             Group {
                 if let style {
-                    HomeFeedShelfCard(item: item, sourceTimeZone: sourceTimeZone, style: style, fallback: Self.fallbackCover(section), showsFeaturedFacts: section == HomeFeedSection.recommended.rawValue)
+                    HomeFeedShelfCard(item: item, sourceTimeZone: sourceTimeZone, style: style, fallback: Self.fallbackCover(section),
+                                      showsFeaturedFacts: section == HomeFeedSection.recommended.rawValue, railMeta: railMeta(item, section: section))
                 } else {
                     HomeFeedCard(item: item, sourceTimeZone: sourceTimeZone, showsPlace: placeURL == nil)
                 }
@@ -438,7 +430,7 @@ import UIKit
             .cyHeroSourceInherited(item.id, isEnabled: heroNamespace != nil && !heroOwned(by: section == "stream" ? nil : section).contains(item.id))
         }
             .buttonStyle(.plain)
-            .pageTemplateGroupedCard(label: feedCardLabel(item, includeFeaturedFacts: section == HomeFeedSection.recommended.rawValue), traits: .isButton)
+            .pageTemplateGroupedCard(label: cardLabel(item, section: section, isRail: style != nil), traits: .isButton)
             .modifier(HomeFeedOpenPlaceInMaps(url: HomeFeedMapsLink.url(for: item.place), openURL: openURL))
             .accessibilityIdentifier("homeFeed.\(section).\(item.accessibilityKey)")
             if let placeURL, let place = item.place {
@@ -447,27 +439,38 @@ import UIKit
             }
         }
     }
+    /// Rails speak what they show (name, then the rail's MP meta line); stream cards speak price, time and place.
+    private func cardLabel(_ item: HomeFeedItem, section: String, isRail: Bool) -> Text {
+        let featured = section == HomeFeedSection.recommended.rawValue
+        guard isRail, let meta = railMeta(item, section: section) else { return feedCardLabel(item, includeFeaturedFacts: featured) }
+        var label = Text(verbatim: item.name)
+        if !meta.isEmpty { label = label + Text(verbatim: ", " + meta) }
+        if featured {
+            if item.isBeta { label = label + Text(verbatim: ", ") + Text("topic.source.betaBadge") }
+            for tag in item.featuredCategoryTags { label = label + Text(verbatim: ", ") + Text(verbatim: tag) }
+            if let status = item.featuredStatusText { label = label + Text(verbatim: ", ") + Text(verbatim: status) }
+            if let club = item.featuredClubText { label = label + Text(verbatim: ", ") + Text(verbatim: club) }
+        }
+        return label
+    }
     /// One label for the grouped feed card: name, then the price, time, and place lines already on the card.
     /// 编辑精选 also speaks Beta 试玩, the category tags, the status and the club when the list row has them.
     private func feedCardLabel(_ item: HomeFeedItem, includeFeaturedFacts: Bool = false) -> Text {
-        let price: Text
-        if let amount = HomeFeedMoney.plain(item.amount) {
-            price = Text("playx.finishRoute.priceFrom \(amount)")
-        } else {
-            price = PageTemplateVoiceOver.spoken(HomeFeedSurfaceState.unknownText, locale: locale)
-        }
+        let price = Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
         let time: Text
         if let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone) {
             time = Text(verbatim: date)
         } else {
             time = Text("homeFeed.openEnded")
         }
-        let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let placeText = PageTemplateVoiceOver.spoken((place?.isEmpty == false ? place! : HomeFeedSurfaceState.unknownText), locale: locale)
+        let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var label = Text(verbatim: item.name) + Text(verbatim: ", ")
             + Text("homeFeed.status.price") + Text(verbatim: " ") + price + Text(verbatim: ", ")
-            + Text("homeFeed.status.time") + Text(verbatim: " ") + time + Text(verbatim: ", ")
-            + Text("homeFeed.place") + Text(verbatim: " ") + placeText
+            + Text("homeFeed.status.time") + Text(verbatim: " ") + time
+        // A card with no place shows no 地点 row (MP `v2-status`), so VoiceOver does not speak one either.
+        if !place.isEmpty, place != HomeFeedSurfaceState.unknownText {
+            label = label + Text(verbatim: ", ") + Text("homeFeed.place") + Text(verbatim: " ") + PageTemplateVoiceOver.spoken(place, locale: locale)
+        }
         if includeFeaturedFacts {
             if item.isBeta { label = label + Text(verbatim: ", ") + Text("topic.source.betaBadge") }
             for tag in item.featuredCategoryTags { label = label + Text(verbatim: ", ") + Text(verbatim: tag) }
@@ -482,16 +485,34 @@ import UIKit
             && model.pageFailed && model.pagination.items.isEmpty && !model.loading && !model.loadingPage
     }
 
-    private func retry(_ message: Text, id: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Label { message } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+    private func feedDownState(action: @escaping () -> Void) -> some View {
+        let offline = model.pageOffline
+        return ContentUnavailableView {
+            Label {
+                Text(LocalizedStringKey(offline ? "cy.kit.offline.title" : "homeFeed.feedFailed"))
+            } icon: {
+                Image(systemName: offline ? "wifi.slash" : "exclamationmark.circle")
+            }
+        } description: {
+            if offline { Text("cy.kit.offline.body") }
+        } actions: { CYStateActions {
+            // Sweep 15:50: the page's one action reads as the primary (.borderedProminent); size from the state (.large).
+            // Sweep 01:51 (d70797fe2): the outer .controlSize(.large) did not reach the action inside the List row
+            // (重试 still drew as a small pill); the button carries its own size.
             Button("homeFeed.retry", action: action)
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("homeFeed.retry.\(id)")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("homeFeed.retry.feed")
+        } }
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("homeFeed.feedFailed")
+    }
+
+    /// ds-consistency r3 run 68: a failed rail / stream is the kit's section error (`CYInlineError`), the same look as
+    /// every other section failure; MP cy-error copy and the `homeFeed.retry.<id>` button id unchanged.
+    private func retry(_ message: Text, id: String, action: @escaping () -> Void) -> some View {
+        CYInlineError(text: message, retryTitle: "homeFeed.retry", retryIdentifier: "homeFeed.retry.\(id)", onRetry: action)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func submitFeedSearch() {
         submittedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -545,24 +566,24 @@ struct HomeFeedShelfCard: View {
     var fallback: CYCarouselFallback = .homeRouteCityPlaceholder
     /// 编辑精选 only. Nearby and upcoming leave this off.
     var showsFeaturedFacts: Bool = false
+    /// mp-home r3: the rail's own MP meta line (`HomeFeedView.railMeta`). Nil keeps date · place · price.
+    var railMeta: String? = nil
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     var body: some View {
         let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone)
-        // Currency + 起/From come from the shared price key; unknown price shows an em dash, never 0.
-        let price = HomeFeedMoney.plain(item.amount).map { appLocalized("playx.finishRoute.priceFrom \($0)", locale: locale) } ?? "—"
-        let line = [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
+        // Currency + 起/From come from the shared price key; an unknown price is left out of the line
+        // (MP `metaParts` only pushes known parts), never 0 and never a placeholder dash.
+        let price: String? = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
+            .map { appLocalized("activity.pinned.price \($0)", locale: locale) }
+        let line = railMeta ?? [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
         // P-019: the App Store shelf lockup — cover, then title and one meta line in system type, no scrim or shadow.
-        let card = HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
-                                       fallback: fallback.image, style: style)
-        if showsFeaturedFacts, HomeFeedFeaturedFacts.hasAny(item) {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                card
-                HomeFeedFeaturedFacts(item: item)
-            }
-        } else {
-            card
-        }
+        // mp-home r3 (continue 11): MP `v3-reco-card` reads club → tag row (Beta 试玩 · category · status) → title →
+        // metaLine, so the 编辑精选 facts sit between the cover and the title, not after the meta line.
+        let facts: AnyView? = showsFeaturedFacts && HomeFeedFeaturedFacts.hasAny(item)
+            ? AnyView(HomeFeedFeaturedFacts(item: item)) : nil
+        HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
+                            fallback: fallback.image, style: style, facts: facts)
     }
 }
 
@@ -574,15 +595,19 @@ struct HomeFeedShelfLockup: View {
     let imageURL: URL?
     let fallback: Image
     let style: CYImageCard.Style
+    /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
+    var facts: AnyView? = nil
     @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Color.clear
                 .aspectRatio(style == .shelf ? 3.0 / 2.0 : 16.0 / 10.0, contentMode: .fit)
                 .overlay { cover }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
                 .accessibilityHidden(true)
+            if let facts { facts }
             Text(verbatim: title)
                 .font(.headline)
                 .foregroundStyle(.primary)
@@ -595,6 +620,7 @@ struct HomeFeedShelfLockup: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
         .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)
@@ -623,38 +649,36 @@ struct HomeFeedShelfLockup: View {
 /// Each line is omitted when that field is missing. No zero and no placeholder.
 struct HomeFeedFeaturedFacts: View {
     let item: HomeFeedItem
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     static func hasAny(_ item: HomeFeedItem) -> Bool {
         item.isBeta || !item.featuredCategoryTags.isEmpty || item.featuredStatusText != nil || item.featuredClubText != nil
     }
+    /// MP `v3-reco-tags` (index.wxml:111-118): Beta 试玩, the first category and the status share one tag row.
+    private var tagLine: Text? {
+        var parts: [Text] = []
+        if item.isBeta { parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(CYColor.brand)) }
+        for name in item.featuredCategoryTags { parts.append(Text(verbatim: name)) }
+        if let status = item.featuredStatusText { parts.append(Text(verbatim: status)) }
+        guard var line = parts.first else { return nil }
+        for part in parts.dropFirst() { line = line + Text(verbatim: " · ") + part }
+        return line
+    }
     var body: some View {
+        // mp-home r3: club (MP `v3-reco-club`) on its own line, then one tag row — two quiet lines, not four.
         VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-            if item.isBeta {
-                Text("topic.source.betaBadge")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tint)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("homeFeed.featured.beta")
-            }
-            ForEach(Array(item.featuredCategoryTags.enumerated()), id: \.offset) { index, name in
-                Text(verbatim: name)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("homeFeed.featured.category.\(index)")
-            }
-            if let status = item.featuredStatusText {
-                Text(verbatim: status)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("homeFeed.featured.status")
-            }
             if let club = item.featuredClubText {
                 Text(verbatim: club)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .accessibilityIdentifier("homeFeed.featured.club")
+            }
+            if let tagLine {
+                tagLine
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("homeFeed.featured.tags")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -678,51 +702,51 @@ struct HomeFeedCard: View {
     private var typeSymbol: String {
         switch item { case .activity: return "figure.walk"; case .topic: return "map" }
     }
-    private var eyebrow: LocalizedStringKey {
-        switch item { case .activity: return "homeFeed.activities"; case .topic: return "homeFeed.topics" }
+    /// MP utils/index/feed-card.js `feedTypeLabel`: productType 1 → 城市定向, 2 → 自由探索, otherwise no eyebrow.
+    private var eyebrow: LocalizedStringKey? {
+        switch item.productType {
+        case 1: return "homeFeed.type.orienteering"
+        case 2: return "homeFeed.type.freeExplore"
+        default: return nil
+        }
     }
     /// Mini-program `v2-fcard` + `v2-status`: cover and title, then 价格 / 时间 / 地点.
     /// A missing price or place is an em dash. A missing time is the source fallback 长期开放.
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            // R7-PC-A1-4: MP `feedTypeLabel` eyebrow above the card.
-            Text(eyebrow)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            // mp-home r3 (continue 53): MP `v2-fcard-l` (index.wxml:216-223) draws eyebrow → title → ≤2 category
+            // chips together on the cover's bottom gradient (owner 10-28 "名字一行压在底部渐变上"), then `v2-status`.
             QuestifyImageEntityCard(imageSource: safeImageSource, title: item.name, fallbackSymbol: typeSymbol,
                                     minimumHeight: dynamicTypeSize.isAccessibilitySize ? 300 : 260) {
-                EmptyView()
+                if !item.feedTags.isEmpty {
+                    Text(verbatim: item.feedTags.joined(separator: " · "))
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .accessibilityIdentifier("homeFeed.stream.tags")
+                }
             }
+            .eyebrow(eyebrow)
             // Round 4 image parity: MP stream card default (index.wxml:216/253).
             .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
             .cachingFeedImage()
-            // R7-PC-A1-3: MP stream card shows ≤2 category chips (`feedTags`, pages/index/index.wxml:216-253).
-            if !item.feedTags.isEmpty {
-                HStack(spacing: CYSpacing.xs) {
-                    ForEach(Array(item.feedTags.enumerated()), id: \.offset) { _, tag in
-                        Text(verbatim: tag)
-                            .font(.footnote)
-                            .lineLimit(1)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
+            // MP wave2 stats line under the title: {time} · {km} · {tier} · ★{rating}.
+            if case .topic(let topic) = item, let stats = topic.feedFacts.statsLine {
+                Text(verbatim: stats).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityIdentifier("homeFeed.stream.stats")
             }
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 priceRow
                 timeRow
-                if showsPlace { placeRow }
+                // MP `v2-status` 地点 is `addressName || address || ''`: no place, no value. Native hides the row then
+                // instead of printing a "—" placeholder as data (OWNER GOAL P0).
+                if showsPlace, placeValue != nil { placeRow }
             }
             .accessibilityIdentifier("homeFeed.stream.status")
         }
     }
     private var priceRow: some View {
         statusRow("homeFeed.status.price", tabular: true) {
-            if let amount = HomeFeedMoney.plain(item.amount) {
-                Text("playx.finishRoute.priceFrom \(amount)")
-            } else {
-                Text(verbatim: HomeFeedSurfaceState.unknownText)
-            }
+            Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
         }
     }
     private var timeRow: some View {
@@ -734,13 +758,14 @@ struct HomeFeedCard: View {
             }
         }
     }
+    private var placeValue: String? {
+        guard let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty,
+              place != HomeFeedSurfaceState.unknownText else { return nil }
+        return place
+    }
     private var placeRow: some View {
         statusRow("homeFeed.place") {
-            if let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty {
-                Text(verbatim: place)
-            } else {
-                Text(verbatim: HomeFeedSurfaceState.unknownText)
-            }
+            Text(verbatim: placeValue ?? "")
         }
     }
     private func statusRow<Value: View>(_ label: LocalizedStringKey, tabular: Bool = false, @ViewBuilder value: () -> Value) -> some View {
@@ -774,6 +799,8 @@ struct HomeTodayCandidate: Equatable {
     var imageURL: URL?
     /// Set when the candidate is a real activity: the Today card then opens the activity detail and zooms into it.
     var activityID: Int? = nil
+    /// Where a club event meets (P28): the card then shows a fixed map snippet under the facts.
+    var meetingPoint: HomeTodayMeetingPoint? = nil
 }
 
 extension HomeTodayCandidate {
@@ -823,10 +850,13 @@ struct HomeTodayCard: View {
     var onStartRoam: (() -> Void)?
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.homeTodayFixtureCover) private var fixtureCover
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Kept for DEBUG fixtures that still pass a model; the native card uses the system button press.
     var waveModel: CYPressWaveModel?
 
-    private var copy: CYKitCopy { CYKitCopy(locale: locale) }
+    /// k60 #787 pattern: Today card copy lives in the catalog (en + zh-Hans), not inline pairs.
+    private func t(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
 
     private struct Content {
         var eyebrow: String
@@ -837,54 +867,114 @@ struct HomeTodayCard: View {
         var imageURL: URL?
         var action: (() -> Void)?
         var id: String
+        /// Design pass explore P1/P2: the ticket / club event start, so the card can lead with the live time-to-start.
+        var start: Date? = nil
+        /// P28 fact rows: time and place as separate icon rows (nil when unknown).
+        var timeText: String? = nil
+        var placeText: String? = nil
+        var meetingPoint: HomeTodayMeetingPoint? = nil
     }
 
     private var content: Content {
         switch choice {
         case .ticket(let c):
-            return Content(eyebrow: copy("Today · Your ticket", "今天 · 你的门票"), title: c.title, meta: meta(c),
-                           pill: copy("Show ticket", "出示门票"), symbol: "ticket", imageURL: c.imageURL, action: onTicket, id: "ticket")
+            return Content(eyebrow: t("homeToday.eyebrow.ticket"), title: c.title, meta: meta(c),
+                           pill: t("homeToday.action.showTicket"), symbol: "ticket", imageURL: c.imageURL, action: onTicket, id: "ticket", start: c.start,
+                           timeText: timeText(c), placeText: placeText(c))
         case .clubEvent(let c):
-            return Content(eyebrow: copy("Today · Club event", "今天 · 俱乐部活动"), title: c.title, meta: meta(c),
-                           pill: copy("See event", "查看活动"), symbol: "person.3", imageURL: c.imageURL, action: onClubEvent, id: "clubEvent")
+            return Content(eyebrow: t("homeToday.eyebrow.clubEvent"), title: c.title, meta: meta(c),
+                           pill: t("homeToday.action.seeEvent"), symbol: "person.3", imageURL: c.imageURL, action: onClubEvent, id: "clubEvent", start: c.start,
+                           timeText: timeText(c), placeText: placeText(c), meetingPoint: c.meetingPoint)
         case .roam:
-            return Content(eyebrow: copy("Today", "今天"), title: copy("Start a roam", "开始一次漫游"),
-                           meta: copy("Walk somewhere new and light up the map.", "走去一个新地方，点亮地图"),
-                           pill: copy("Start a roam", "开始漫游"), symbol: "figure.walk", imageURL: nil, action: onStartRoam, id: "roam")
+            return Content(eyebrow: t("homeToday.eyebrow.today"), title: t("homeToday.roam.title"),
+                           meta: t("homeToday.roam.meta"),
+                           pill: t("homeToday.roam.action"), symbol: "figure.walk", imageURL: nil, action: onStartRoam, id: "roam")
         }
     }
 
-    /// time · place, em dash when the time is unknown (never a fake value).
-    private func meta(_ c: HomeTodayCandidate) -> String {
-        let time = c.start.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone)) }
-        let place = c.place?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [time ?? "—", (place?.isEmpty ?? true) ? nil : place].compactMap { $0 }.joined(separator: " · ")
+    /// time · place; an unknown time is left out (never a fake value or a placeholder dash).
+    /// mp-home r3 (sweep wave-today-club): the eyebrow already says 今天, so a same-day start shows the time only.
+    private func meta(_ c: HomeTodayCandidate) -> String? {
+        let line = [timeText(c), placeText(c)].compactMap { $0 }.joined(separator: " · ")
+        return line.isEmpty ? nil : line
+    }
+
+    private func timeText(_ c: HomeTodayCandidate) -> String? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return c.start.map { start -> String in
+            let sameDay = calendar.isDate(start, inSameDayAs: Date())
+            return start.formatted(Date.FormatStyle(date: sameDay ? .omitted : .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
+        }
+    }
+
+    private func placeText(_ c: HomeTodayCandidate) -> String? {
+        let place = c.place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return place.isEmpty ? nil : place
+    }
+
+    /// Bundled fixture cover first (offline sweep), then a safe https cover; nil keeps the card text-only.
+    @ViewBuilder
+    private func cover(_ c: Content) -> some View {
+        if let image = fixtureCover {
+            Color.clear
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .overlay { image.resizable().scaledToFill() }
+                .clipShape(.rect(cornerRadius: CYRadius.md))
+                .accessibilityHidden(true)
+        } else if let url = c.imageURL, url.scheme?.lowercased() == "https" {
+            Color.clear
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .overlay {
+                    PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { Color.clear }, failure: { Color.clear })
+                }
+                .clipShape(.rect(cornerRadius: CYRadius.md))
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// P28: one icon row per fact (time, place); the roam prompt keeps its one-line description.
+    @ViewBuilder
+    private func facts(_ c: Content) -> some View {
+        if c.timeText != nil || c.placeText != nil {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                if let time = c.timeText {
+                    Label(time, systemImage: "clock")
+                }
+                if let place = c.placeText {
+                    Label(place, systemImage: "mappin.and.ellipse")
+                }
+            }
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        } else if let meta = c.meta {
+            Text(verbatim: meta).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+        }
     }
 
     var body: some View {
         let c = content
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             // Optional cover as one plain header image.
-            if let url = c.imageURL, url.scheme?.lowercased() == "https" {
-                Color.clear
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .overlay {
-                        PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { Color.clear }, failure: { Color.clear })
-                    }
-                    .clipped()
-                    .accessibilityHidden(true)
-            }
+            cover(c)
             Label(c.eyebrow, systemImage: c.symbol)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(verbatim: c.title)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
-                .lineLimit(3)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let meta = c.meta {
-                Text(verbatim: meta).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+            // Design pass explore P1/P2: within a day of the start the card's one number is the ticking time-to-start.
+            ExploreStartsInLine(start: c.start, end: nil, tint: CYColor.textPrimary, style: .cardTitle)
+            facts(c)
+            if let point = c.meetingPoint {
+                HomeTodayMeetingPointMap(point: point, place: c.placeText)
+                    .accessibilityIdentifier("homeFeed.today.meetingPoint")
+                    .padding(.top, CYSpacing.xs)
             }
             if let action = c.action {
                 Button(action: action) {
@@ -994,10 +1084,110 @@ struct HomeFeedOpenPlaceInMaps: ViewModifier {
 }
 
 /// Owner decision 9 (11-24): money reads with two decimals through the shared `MoneyDisplay` (¥12.50). Unknown or
-/// negative stays nil (the card says "—", never 0).
+/// negative stays nil (the card leaves the price out, never 0).
 enum HomeFeedMoney {
     static func plain(_ value: Decimal?) -> String? {
         guard let value, value >= 0 else { return nil }
         return MoneyDisplay.plain(value)
+    }
+    /// US r2: the amount with its own currency symbol (`¥12.50` for CNY, `$12.50` for USD) in every locale.
+    /// The list contracts carry no currency yet, so `currencyCode` is nil and the shared default (CNY) applies.
+    static func display(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String? {
+        guard let value, value >= 0 else { return nil }
+        return LocaleDisplay.money(value, currencyCode: currencyCode, locale: locale)
+    }
+    /// MP `index.wxml:228,265` `money.amount(item.minAmout)` + 起: an empty amount prints ¥0 (owner D-119 in
+    /// `utils/wxs/money.wxs`, "金额也写 0"), never a dash, so the stream 价格 row always reads as a price.
+    static func streamPrice(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String {
+        if let shown = display(value, currencyCode: currencyCode, locale: locale) { return shown }
+        return LocaleDisplay.money(Decimal.zero, currencyCode: currencyCode, locale: locale)
+    }
+}
+
+/// mp-home r3 (k60-states → home, P42): the whole-page first read draws the MP order as redacted shapes (banner,
+/// greeting line, a rail title + two shelf cards, then the stream cards) instead of a centred spinner. One VoiceOver
+/// element reads 正在加载… / Loading…; nothing shimmers (Reduce Motion safe).
+struct HomeFeedPageSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                    .fill(.fill.tertiary)
+                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                Text(verbatim: "Placeholder greeting and city")
+                    .font(.headline)
+                Text(verbatim: "Placeholder rail title")
+                    .font(.title3.weight(.semibold))
+                HomeFeedRailSkeleton()
+                HomeFeedStreamSkeleton()
+            }
+            .padding(.horizontal, CYSpacing.lg)
+            .padding(.vertical, CYSpacing.md)
+        }
+        .scrollDisabled(true)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("homeFeed.loading")
+    }
+}
+
+/// mp-home r3 (k60-states → home, P42): a rail's first load shows two redacted shelf cards (cover, title, fact line)
+/// at the shelf width, in place of a spinner row. Labelled 正在加载… for VoiceOver.
+struct HomeFeedRailSkeleton: View {
+    @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    var body: some View {
+        HStack(alignment: .top, spacing: CYSpacing.md) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: 146)
+                    Text(verbatim: "Placeholder card title")
+                        .font(.subheadline.weight(.semibold))
+                    Text(verbatim: "Placeholder place")
+                        .font(.footnote)
+                }
+                .frame(width: shelfWidth, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, CYSpacing.lg)
+        .padding(.vertical, CYSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// mp-home r3 (P42; MP `pages/index` stream loading): two redacted stream cards (cover, title, price · time line)
+/// in place of a centred spinner. The picker above stays live; nothing shimmers (Reduce Motion safe).
+struct HomeFeedStreamSkeleton: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 300 : 260)
+                    Text(verbatim: "Placeholder topic name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder price and time line")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }

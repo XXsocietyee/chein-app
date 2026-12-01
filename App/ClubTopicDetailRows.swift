@@ -31,12 +31,11 @@ struct ClubTopicCustomerRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: CYSpacing.md) {
-            // Contacts-style monogram.
-            Text(verbatim: name.isEmpty ? "·" : String(name.prefix(1)))
-                .font(.headline)
+            // CLB-r10-nat-topic-detail-06: system person glyph, no hand-drawn circle avatar
+            // (MP topic-detail wxml customer row shows name/time/phone only).
+            Image(systemName: "person.crop.circle")
+                .font(.title2)
                 .foregroundStyle(.secondary)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(.quaternary))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Group {
@@ -58,11 +57,16 @@ struct ClubTopicCustomerRow: View {
                     Image(systemName: "phone").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text("club.topic.customer.call \(name)"))
+                .accessibilityHidden(true)
             }
             if !dynamicTypeSize.isAccessibilitySize { status }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityActions {
+            if let callURL {
+                Button { openURL(callURL) } label: { Text("club.topic.customer.call \(name)") }
+            }
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -165,15 +169,15 @@ struct ClubTopicStoryCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: CYSpacing.md) {
             if let coverURL {
-                AsyncImage(url: coverURL) { phase in
+                CYAsyncImage(url: coverURL) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(.quaternary) }
                 }
                 .frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                .clipped()
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if !structureText.isEmpty {
@@ -183,12 +187,43 @@ struct ClubTopicStoryCard: View {
                 if value["storyReady"] == .bool(true) {
                     Label("club.topic.card.storyReady", systemImage: "checkmark.circle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(CYColor.successText)
                 }
                 Text("club.topic.card.openStory").font(.subheadline).foregroundStyle(.tint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// K50 club/topic-detail wxml:594: `cy-empty` for the 报名参与者 list. No rows at all reads 还没有人报名; with a status
+/// filter on it reads 这一档还没有人 with 换个筛选试试 under it.
+struct ClubTopicCustomersEmpty: View {
+    let filtered: Bool
+    /// k60-states #638 (P41): a filtered empty list offers the way back to 全部.
+    var onClearFilter: (() -> Void)? = nil
+
+    var body: some View {
+        if filtered {
+            ContentUnavailableView {
+                Label("club.topic.customers.filteredEmpty", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("club.topic.customers.filteredEmptyHint")
+            } actions: {
+                if let onClearFilter {
+                    Button("club.topic.customers.clearFilter", action: onClearFilter)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("club.topic.customers.clearFilter")
+                }
+            }
+            .accessibilityIdentifier("club.topic.customers.empty")
+        } else {
+            ContentUnavailableView {
+                Label("club.topic.customers.empty", systemImage: "person.2")
+            }
+            .accessibilityIdentifier("club.topic.customers.empty")
+        }
     }
 }

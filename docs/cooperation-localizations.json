@@ -27,7 +27,7 @@
   {
     "key": "cooperation.loading",
     "en": "Loading cooperation…",
-    "zh-Hans": "正在读取合作信息…"
+    "zh-Hans": "正在加载合作信息…"
   },
   {
     "key": "cooperation.refresh",
@@ -366,7 +366,7 @@
   },
   {
     "key": "cooperation.candidates.merchants",
-    "en": "Merchant candidates",
+    "en": "Shop candidates",
     "zh-Hans": "商家候选"
   },
   {

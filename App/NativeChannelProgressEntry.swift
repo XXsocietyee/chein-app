@@ -98,8 +98,8 @@ struct NativeChannelProgressEntryIdentity: Hashable {
                 NativeChannelProgressLoadedView(model: model, teams: teams, close: close)
                     .id(owner.visitID)
             } else if owner.entryIdentity == inputIdentity, owner.attempted {
-                ContentUnavailableView { Label { Text("d7.channelProgress.closed", tableName: "NativeChannelProgress") } icon: { Image(systemName: "chart.bar") } }
-            } else { ProgressView() }
+                RouteUnavailableState(identifier: "channel.progress.closed", title: Text("d7.channelProgress.closed", tableName: "NativeChannelProgress"))
+            } else { CYSkeleton(variant: .row, labelText: Text("d7.channelProgress.loading", tableName: "NativeChannelProgress")) }
         }
         .task(id: inputIdentity) { reopen() }
         .onChange(of: routeIsPresented.wrappedValue) { _, presented in
@@ -147,7 +147,7 @@ struct NativeChannelProgressEntryIdentity: Hashable {
                             LabeledContent { Text(verbatim: String(members.completed)) } label: { Text("completed", tableName: "NativeChannelProgress") }
                             if let percent = members.avgPercent { LabeledContent { Text(verbatim: "\(percent)%") } label: { Text("average", tableName: "NativeChannelProgress") } }
                             ForEach(Array((overview.teams ?? []).enumerated()), id: \.offset) { index, team in
-                                LabeledContent { Text(verbatim: "\(team.done)/\(team.required)") } label: {
+                                LabeledContent { Text(verbatim: "\(team.done)/\(team.required)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(team.done)) \(Int(team.required))")) } label: {
                                     Text("d7.channelProgress.teamNumber \(index + 1)", tableName: "NativeChannelProgress")
                                 }
                             }
@@ -174,7 +174,7 @@ struct NativeChannelProgressEntryIdentity: Hashable {
                 }
             }
             .navigationTitle(Text("title", tableName: "NativeChannelProgress")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { close() } label: { Text("done", tableName: "NativeChannelProgress") } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button { close() } label: { Text("done", tableName: "NativeChannelProgress") } } }
             .refreshable { await model.loadDirectory() }
             .navigationDestination(for: String.self) { key in
                 if let board = model.definitions.first(where: { $0.boardKey == key }) { NativeChannelProgressBoardView(model: model, board: board, teamOptions: teams(board)) }

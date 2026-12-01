@@ -22,7 +22,7 @@ import MapKit
                         Label {
                             Text("im.card.signupFlag")
                         } icon: {
-                            Image(systemName: "checkmark.seal").foregroundStyle(.green)
+                            Image(systemName: "checkmark.seal").foregroundStyle(CYColor.successText)
                         }
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -31,7 +31,7 @@ import MapKit
                         .aspectRatio(16.0 / 9.0, contentMode: .fit)
                         .overlay {
                             if let url = coverURL(detail) {
-                                AsyncImage(url: url) { phase in
+                                CYAsyncImage(url: url) { phase in
                                     if let image = phase.image {
                                         image.resizable().scaledToFill()
                                     } else {
@@ -60,11 +60,11 @@ import MapKit
                     Label("im.card.routeUnavailable", systemImage: "exclamationmark.triangle")
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("im.card.route.retry")
-                }
+                } }
                 .disabled(loading)
                 .accessibilityIdentifier("im.card.route.unavailable")
             } else {

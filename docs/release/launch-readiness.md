@@ -73,11 +73,11 @@ Owner-approved (`testflight-internal.md`): API `https://www.chengyinhub.com/prod
 | Gap | Source |
 | --- | --- |
 | Roam hub UITests (17: RoamExperienceFlowTests 14, RoamFinishedHistoryFlowTests 2, RoamLiveActionAccessibilityFlowTests 1) red: pre-existing (also red at `2dd07066a`). Progress: hub row open fixed; remaining: child-screen identifiers (history.record row, recovery TextField, tiles.load) and the album row is absent from the hub AX dump; needs a real-device/hands-on look at Roam hub rows (album/badges/goals reachability from Roam: Passport has stamps/badges now). Not skipped or deleted | this file, `receipts/uitest-14.md` |
-| Blacklist: original identities and historical copy not rendered | `contract-backlog-3.md` |
-| Channel appeal: "receipt does not mean reversed" safety copy not rendered | `contract-backlog-3.md` |
-| Merchant template metadata hints removed from editor | `contract-backlog-3.md` |
+| ~~Blacklist: original identities and historical copy not rendered~~ closed (G4 KG-02) | `parity-g4/known-gaps.md` |
+| ~~Channel appeal safety copy not rendered~~ closed (G4 KG-03) | `parity-g4/known-gaps.md` |
+| ~~Merchant template metadata hints removed from editor~~ closed (G4 KG-04) | `parity-g4/known-gaps.md` |
 | Merchant coupon runtime UITests skipped for v1 (CouponRuntimeFlowTests x5, CouponRuntimeChineseFlowTests x1; merchant surface hidden in the player shell, bodies kept for re-enable) | `uitest-14.md` |
-| Shop NPC retry copy over-promises ("won't send it twice"); needs copy decision | `contract-backlog-3.md` |
+| ~~Shop NPC retry copy over-promises~~ closed (G4 KG-06) | `parity-g4/known-gaps.md` |
 | `ticketWallet.readOnly` ("Payment, refunds and completion rewards aren't in the app yet") no longer rendered | `contract-backlog-5.md` |
 | Wallet withdrawal label says "Withdrawals", not "Withdrawal request debits"; payout-wording call (a later commit message mentions a request-debit label fix; not re-verified here) | `contract-backlog-5.md` |
 | Per-row ticket notices (cancelled / expired / unknown) not rendered; anonymous growth leaderboard route marked `.missing`; shortened disclosure copy (shopNPC voice, roam history, playkit pair) | `contract-backlog-1.md` |
@@ -88,3 +88,5 @@ Owner-approved (`testflight-internal.md`): API `https://www.chengyinhub.com/prod
 | Light/glass visuals, 120 Hz, VoiceOver paging, Reduce Motion: no device pass | `receipts/ui-carousel.md` |
 | Map chrome contrast over live tiles guaranteed only by scrim | `receipts/ui-a11y-sweep.md` |
 | `ios-current-ci` ledger not refreshed (as of `LAUNCH-STATUS.md` tip `67053ccb3`) | `LAUNCH-STATUS.md` |
+
+G4 known-gaps lane (`parity/g4-known-gaps`): every row above is re-verified in `docs/parity-g4/known-gaps.md` (KG-01..KG-16). Fixed there: official event times now in China time like the MP, `walking.saved.notice` privacy sentence, `cityGame.points.existing`, merchant city-node unavailable notes. Owner to-do #7: the MP labels the tab 提现, so the zh label stays 提现.

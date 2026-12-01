@@ -58,13 +58,13 @@ import WebKit
                         Label { ConfigR4Text.text("config.games.importScan") } icon: { Image(systemName: "qrcode.viewfinder") }
                     }
                     Button { showingFileImporter = true } label: {
-                        Label(String(localized: LocalizedStringResource("playx.externalGame.importFile", defaultValue: "Import from File (.json)", locale: locale)), systemImage: "folder")
+                        Label(String(localized: LocalizedStringResource("playx.externalGame.importFile", defaultValue: "Import from file (.json)", locale: locale)), systemImage: "folder")
                     }
                 } label: {
                     headerCircle("plus")
                 }
-                .accessibilityLabel(String(localized: LocalizedStringResource("playx.externalGame.importAction", defaultValue: "Import Game", locale: locale)))
-                .accessibilityHint(String(localized: LocalizedStringResource("playx.externalGame.importUrlOrQr", defaultValue: "Link / Scan to Import", locale: locale)))
+                .accessibilityLabel(String(localized: LocalizedStringResource("playx.externalGame.importAction", defaultValue: "Import game", locale: locale)))
+                .accessibilityHint(String(localized: LocalizedStringResource("playx.externalGame.importUrlOrQr", defaultValue: "Import from a link or QR code", locale: locale)))
                 .accessibilityIdentifier("externalGameImportButton")
                 Menu {
                     Button { submitForReview = true } label: {
@@ -118,7 +118,7 @@ import WebKit
         .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: store.installedGames.map(\.manifest.id))
         .editorToast($undoCenter.toast)
         // CF-62: a confirmed install lands as a new row (slides in on `CYMotion.standard`) with one success tap.
-        .sensoryFeedback(.success, trigger: store.installedGames.count) { old, new in new > old }
+        .sensoryFeedback(.success, trigger: store.installedGames.count, condition: CYHapticTransition.increased)
         .onAppear { undoCenter.attach(undoManager) }
         .onDisappear { for id in Array(pendingRemoval.keys) { commitRemoval(id, token: pendingRemoval[id]) } }
         .cySheet(isPresented: $showingImportSheet) {
@@ -251,7 +251,7 @@ import WebKit
                     store.activeLaunchingGame = game
                 }
             }
-            .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+            .buttonStyle(.bordered)
             .accessibilityIdentifier("externalGame.run.\(game.manifest.id)")
             Menu { rowActions(game) } label: {
                 Image(systemName: "ellipsis")
@@ -278,7 +278,7 @@ import WebKit
         Button(role: .destructive) { remove(game) } label: {
             Label { ConfigR4Text.text("config.games.delete") } icon: { Image(systemName: "trash") }
         }
-        .accessibilityLabel(String(localized: LocalizedStringResource("playx.externalGame.remove", defaultValue: "Remove Game", locale: locale)))
+        .accessibilityLabel(String(localized: LocalizedStringResource("playx.externalGame.remove", defaultValue: "Remove game", locale: locale)))
     }
 
     /// C2's one delete rule: the row goes at once with 已删除「X」 撤销 (5 s, shake / ⌘Z). The package and its save
@@ -332,15 +332,15 @@ import WebKit
     var body: some View {
         NavigationStack {
             Form {
-                Picker(String(localized: LocalizedStringResource("playx.externalGame.importMethod", defaultValue: "Import Method", locale: locale)), selection: $mode) {
-                    Text(String(localized: LocalizedStringResource("playx.externalGame.byUrl", defaultValue: "HTTPS Link", locale: locale))).tag("url")
-                    Text(String(localized: LocalizedStringResource("playx.externalGame.byQr", defaultValue: "QR Code Content", locale: locale))).tag("qr")
+                Picker(String(localized: LocalizedStringResource("playx.externalGame.importMethod", defaultValue: "Import method", locale: locale)), selection: $mode) {
+                    Text(String(localized: LocalizedStringResource("playx.externalGame.byUrl", defaultValue: "HTTPS link", locale: locale))).tag("url")
+                    Text(String(localized: LocalizedStringResource("playx.externalGame.byQr", defaultValue: "QR code content", locale: locale))).tag("qr")
                 }
-                .pickerStyle(.segmented)
+                .cyAdaptiveSegmented()
 
                 Section(mode == "url"
-                    ? String(localized: LocalizedStringResource("playx.externalGame.urlSection", defaultValue: "Package HTTPS Address", locale: locale))
-                    : String(localized: LocalizedStringResource("playx.externalGame.qrSection", defaultValue: "Secure Link Found in QR Code", locale: locale))) {
+                    ? String(localized: LocalizedStringResource("playx.externalGame.urlSection", defaultValue: "Package HTTPS address", locale: locale))
+                    : String(localized: LocalizedStringResource("playx.externalGame.qrSection", defaultValue: "Secure link found in QR code", locale: locale))) {
                     TextField("https://example.com/game.json", text: $linkInput)
                         .cyText(.body)
                         .keyboardType(.URL)
@@ -360,7 +360,7 @@ import WebKit
                 }
 
                 Section {
-                    Button(String(localized: LocalizedStringResource("playx.externalGame.verifyManifest", defaultValue: "Verify Signed Manifest and Preview Permissions", locale: locale))) {
+                    Button(String(localized: LocalizedStringResource("playx.externalGame.verifyManifest", defaultValue: "Verify signed manifest and preview permissions", locale: locale))) {
                         // Honest: a link is only checked for shape. No package is fetched or staged from it.
                         check = ExternalGameLibraryPresentation.checkLink(linkInput)
                         if let check, check != .validButNotDownloadable {
@@ -371,7 +371,7 @@ import WebKit
                     .accessibilityIdentifier("externalGameLinkCheck")
                 }
             }
-            .navigationTitle(String(localized: LocalizedStringResource("playx.externalGame.importTitle", defaultValue: "Import External Game", locale: locale)))
+            .navigationTitle(String(localized: LocalizedStringResource("playx.externalGame.importTitle", defaultValue: "Import external game", locale: locale)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -397,7 +397,7 @@ import WebKit
     var body: some View {
         NavigationStack {
             List {
-                Section(String(localized: LocalizedStringResource("playx.externalGame.confirmPackage", defaultValue: "Package Source and Signature Verification", locale: locale))) {
+                Section(String(localized: LocalizedStringResource("playx.externalGame.confirmPackage", defaultValue: "Package source and signature check", locale: locale))) {
                     LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.name", defaultValue: "Name", locale: locale)), value: confirmation.archive.manifest.name)
                     LabeledContent("ID", value: confirmation.archive.manifest.id)
                     LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.version", defaultValue: "Version", locale: locale))) {
@@ -407,12 +407,12 @@ import WebKit
                             Text(confirmation.archive.manifest.version)
                         }
                     }
-                    LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.rating", defaultValue: "Content Rating", locale: locale)), value: confirmation.archive.manifest.contentRating)
-                    LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.source", defaultValue: "Import Source", locale: locale)), value: confirmation.source.displayOrigin)
+                    LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.rating", defaultValue: "Content rating", locale: locale)), value: confirmation.archive.manifest.contentRating)
+                    LabeledContent(String(localized: LocalizedStringResource("playx.externalGame.source", defaultValue: "Import source", locale: locale)), value: confirmation.source.displayOrigin)
                     LabeledContent("SHA-256", value: confirmation.sha256Fingerprint + "…")
                 }
 
-                Section(String(localized: LocalizedStringResource("playx.externalGame.permissionsSection", defaultValue: "Requested Sandbox Permissions", locale: locale))) {
+                Section(String(localized: LocalizedStringResource("playx.externalGame.permissionsSection", defaultValue: "Requested sandbox permissions", locale: locale))) {
                     if confirmation.permissionsList.isEmpty {
                         Text(String(localized: LocalizedStringResource("playx.externalGame.noPermissions", defaultValue: "No extra permissions (offline static content only)", locale: locale)))
                             .foregroundStyle(CYColor.textSecondary)
@@ -439,7 +439,7 @@ import WebKit
                     }
                 }
 
-                Section(String(localized: LocalizedStringResource("playx.externalGame.domainsSection", defaultValue: "Allowed HTTPS Domains", locale: locale))) {
+                Section(String(localized: LocalizedStringResource("playx.externalGame.domainsSection", defaultValue: "Allowed HTTPS domains", locale: locale))) {
                     if confirmation.archive.manifest.allowedDomains.isEmpty {
                         Text(String(localized: LocalizedStringResource("playx.externalGame.noExternalNetwork", defaultValue: "Fully offline (no external network requests allowed)", locale: locale)))
                             .foregroundStyle(CYColor.textSecondary)
@@ -457,8 +457,8 @@ import WebKit
                 }
             }
             .navigationTitle(confirmation.isUpdate
-                ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdateTitle", defaultValue: "Confirm External Game Update", locale: locale))
-                : String(localized: LocalizedStringResource("playx.externalGame.confirmInstallTitle", defaultValue: "Confirm Import of External Game", locale: locale))).navigationBarTitleDisplayMode(.inline)
+                ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdateTitle", defaultValue: "Update this external game?", locale: locale))
+                : String(localized: LocalizedStringResource("playx.externalGame.confirmInstallTitle", defaultValue: "Import this external game?", locale: locale))).navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("externalGame.permissions")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -470,10 +470,12 @@ import WebKit
                 CYFooterBar {
                     Button(action: onConfirm) {
                         Text(verbatim: confirmation.isUpdate
-                            ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdate", defaultValue: "Confirm Update", locale: locale))
-                            : String(localized: LocalizedStringResource("playx.externalGame.confirmInstall", defaultValue: "Confirm Install", locale: locale)))
+                            ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdate", defaultValue: "Confirm update", locale: locale))
+                            : String(localized: LocalizedStringResource("playx.externalGame.confirmInstall", defaultValue: "Confirm install", locale: locale)))
+                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .accessibilityIdentifier("externalGame.confirmInstall")
                 }
             }
@@ -557,13 +559,13 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                     HStack(spacing: CYSpacing.sm) {
                         if let outcome = resultOutcome {
                             let medalText = outcome.medalRank.map { W8Text.t(" · 勋章第\($0)名", " · Medal #\($0)") } ?? ""
-                            let nodeText = outcome.nodeCompleted ? W8Text.t(" · 节点已通关", " · Node done") : ""
+                            let nodeText = outcome.nodeCompleted ? W8Text.t(" · 节点已通关", " · Stop cleared") : ""
                             Text(verbatim: W8Text.t("结果已签名上报：+\(outcome.xpAwarded) 探索值\(medalText)\(nodeText)", "Signed result: +\(outcome.xpAwarded) XP\(medalText)\(nodeText)"))
                                 .cyText(.meta)
                                 .foregroundStyle(CYColor.textPrimary)
                                 .accessibilityIdentifier("externalGame.signedResult")
                         } else if sessionTicket != nil {
-                            Button(isSubmittingResult ? W8Text.t("正在签名提交...", "Submitting...") : W8Text.t("完成并签名上报结果", "Submit signed result")) {
+                            Button(isSubmittingResult ? W8Text.t("正在签名提交…", "Submitting…") : W8Text.t("完成并签名上报结果", "Submit signed result")) {
                                 Task {
                                     await reportSignedResult(passed: true, score: nil, digest: nil)
                                 }

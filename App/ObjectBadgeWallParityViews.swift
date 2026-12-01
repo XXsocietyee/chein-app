@@ -10,59 +10,38 @@ struct ObjectBadgeWallParityHeader: View {
     let wall: ProfileBadgeWall
     let focusBadgeCode: String?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var summaryLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.lg))
+    }
     var body: some View {
         let summary = ObjectBadgeWallSummary(wall: wall)
         Section {
             if !wall.isPartial {
                 // Album cover: the ring counts up unlocked / total (received rows only); the tiles keep the honest split.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: CYSpacing.lg) {
-                        ring(summary)
-                        CYCollectedLockedSummary(collected: summary.unlocked, locked: summary.locked)
-                            .accessibilityIdentifier("objects.badge.summary")
-                    }
-                    VStack(alignment: .leading, spacing: CYSpacing.md) {
-                        ring(summary)
-                        CYCollectedLockedSummary(collected: summary.unlocked, locked: summary.locked)
-                            .accessibilityIdentifier("objects.badge.summary")
-                    }
+                // a11y-dt r3 (sweep 7261f0bc4, a11y-badges-ax5): ViewThatFits kept the side-by-side row because the
+                // summary can always wrap, so at AX5 "Unlocked" broke mid-word beside the ring. At accessibility sizes
+                // the ring goes above the summary (same order, one place for the identifier).
+                // G8-C: MP badge-wall wxml:15-22 — the ring alone (N · 共 M); "R11 F-12" removed the side sentence,
+                // so the 已收集 / 未解锁 tiles beside it are gone too.
+                summaryLayout {
+                    ring(summary)
+                        .accessibilityIdentifier("objects.badge.summary")
                 }
                 .listRowBackground(Color.clear)
-            } else {
-                // ObjectBadgeWallPageState.unknown: the medal collection never arrived, so the
-                // unlocked / total / waiting counts are an em dash, never a measured 0.
-                let counts = ObjectBadgeWallPageState.project(wall).counts
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
-                    Text(verbatim: "\(counts.unlocked) / \(counts.total)")
-                        .cyText(.dataXL).monospacedDigit().foregroundStyle(Theme.Color.textSecondary(in: domain))
-                    Text("badgeWall.state.unknownDetail")
-                        .cyText(.body).foregroundStyle(Theme.Color.textSecondary(in: domain))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("badgeWall.state.unknownDetail"))
-                .accessibilityIdentifier(counts.accessibilityIdentifier)
             }
-            if let focus = ObjectBadgeWallFocus.resolve(code: focusBadgeCode, wall: wall) {
-                Label { focusText(focus) } icon: { Image(systemName: "scope").accessibilityHidden(true) }
-                    .cyText(.body).foregroundStyle(Theme.Color.textSecondary(in: domain))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("objects.badge.focus")
-            }
+            // G8-C: MP badge-wall wxml:48-50, 62-65 — a partial result draws no count; the error card says it.
+            // G8-C: MP badge-wall index.js:327-329 — the play-side badgeCode read-back adds no text line
+            // (「已在墙上 / 还没点亮 / 不是身份卡」 only lived in the deleted wall mode).
             // The empty wall's one 去探索 is the CYEmptyState action under this header (the MP has a single CTA).
         }
     }
     private func ring(_ summary: ObjectBadgeWallSummary) -> some View {
         CYAlbumProgressRing(value: summary.unlocked, total: summary.total, size: 84,
-                            accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) / \(summary.total) 枚徽章",
+                            accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",  // MP badge-wall wxml:16 aria-label
                                                                                 "\(summary.unlocked) of \(summary.total) badges unlocked", locale: locale)))
-    }
-    @ViewBuilder private func focusText(_ focus: ObjectBadgeWallFocus) -> some View {
-        switch focus {
-        case .unlocked(let name): Text("badgeWall.focus.onWall \(name)")
-        case .locked(let name): Text("badgeWall.focus.locked \(name)")
-        case .notOnWall: Text("badgeWall.focus.elsewhere")
-        }
     }
 }
 
@@ -84,10 +63,11 @@ struct ObjectBadgeThreeDEntry: ViewModifier {
         case .identity(let identity):
             // MP badge-wall wxml:82 / `goBadge3d`: an unlocked identity pin opens badge-3d `style=pin&glyph=&name=&rarity=`
             // (rarity = the category track). A locked one has no 3D entry.
-            guard identity.unlocked else { return nil }
-            var query = ["name": identity.badgeName, "style": "pin",
+            // G8-C: MP wxml:85 `!sheet.iconUrl && sheet.pinId && !sheet.locked` — only a badge with a pin glyph
+            // (pinIdOf needs `glyph`) can spin; a monogram badge has no 3D entry.
+            guard identity.unlocked, let glyph = ObjectBadgePinGlyph.glyph(code: identity.badgeCode) else { return nil }
+            let query = ["name": identity.badgeName, "style": "pin", "glyph": glyph,
                          "rarity": String(ObjectBadgePresentation.track(category: identity.category))]
-            if let glyph = ObjectBadgePinGlyph.glyph(code: identity.badgeCode) { query["glyph"] = glyph }
             return ObjectBadgeDetailParameters(query: query, fallbackName: "")
         }
     }
@@ -342,16 +322,14 @@ enum ObjectBadgeShowroomMode: Equatable {
     @Environment(\.locale) private var locale
     @State private var mode: ObjectBadgeShowroomMode = .loading
     @State private var scene: SCNScene?
-    @State private var force2DFallback = false
 
     private var effectiveMedia: (any ObjectCardImageLoading)? { media ?? envMedia }
 
     var body: some View {
         Group {
             if currentScope() != expectedScope {
-                CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "objects.sessionChanged")
-                    .accessibilityIdentifier("objects.badge3d.error.session")
-            } else if force2DFallback || mode == .twoDFallback {
+                ObjectSessionChangedState(systemImage: "arrow.triangle.2.circlepath", identifier: "objects.badge3d.error.session")
+            } else if mode == .twoDFallback {
                 ObjectBadgeRoutePreview(
                     parameters: parameters,
                     expectedScope: expectedScope,
@@ -366,10 +344,13 @@ enum ObjectBadgeShowroomMode: Equatable {
                         .accessibilityLabel(Text(verbatim: parameters.name))
                         .accessibilityIdentifier("objects.badge.turntable")
                     VStack(spacing: CYSpacing.xs) {
-                        // B3D-5: MP name 34rpx bold, sub 23rpx.
-                        Text(verbatim: parameters.name)
-                            .cyText(.cardTitle, weight: .bold)
-                            .foregroundStyle(CYColor.textPrimary)
+                        // B3D-5: MP name 34rpx bold, sub 23rpx. G8-C: MP badge-3d wxml:29 leaves the name out when it is
+                        // only the 徽章 placeholder (the bar title already says it).
+                        if let shownName = ObjectBadgeShowroomView.shownName(parameters.name) {
+                            Text(verbatim: shownName)
+                                .cyText(.cardTitle, weight: .bold)
+                                .foregroundStyle(CYColor.textPrimary)
+                        }
                         if !parameters.subtitle.isEmpty {
                             Text(verbatim: parameters.subtitle)
                                 .cyText(.caption)
@@ -377,11 +358,21 @@ enum ObjectBadgeShowroomMode: Equatable {
                         }
                         // B3D-4: MP stage hint; under Reduce Motion it says the spin is off.
                         // B3D-1: a pin badge reads the pin hint (Core `ObjectBadgeTurntable.hintKey`).
-                        Text(reduceMotion ? "objects.badge3d.hint.reduced"
-                             : (parameters.style == "pin" ? "objects.badge3d.hint.pin" : "objects.badge3d.hint.drag"))
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textTertiary)
-                            .accessibilityIdentifier("objects.badge3d.hint")
+                        // G1-collect (MP badge-3d wxml:31-32): 已减少动态效果 under Reduce Motion; the pin keeps its
+                        // 点一下转一圈，左右拖动 line; the enamel and glow stages carry no hint once ready.
+                        // G8-C: MP wxml:31-32 are two lines — 已减少动态效果 (Reduce Motion) and, for the pin, the spin hint.
+                        if reduceMotion {
+                            Text("objects.badge3d.hint.reduced")
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityIdentifier("objects.badge3d.hint")
+                        }
+                        if parameters.style == "pin" {
+                            Text("objects.badge3d.hint.pin")
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityIdentifier("objects.badge3d.hint.pin")
+                        }
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.bottom, CYSpacing.lg)
@@ -391,30 +382,26 @@ enum ObjectBadgeShowroomMode: Equatable {
                 .themeDomain(.player)
                 .accessibilityIdentifier("objects.badge3d.ready")
             } else {
-                ProgressView("badge3d.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // MP badge-3d wxml:32: 正在准备发光徽章… for the glow style, 正在准备 3D 徽章… otherwise.
+                CYSkeleton(variant: .detail, label: parameters.style == "glow" ? "badge3d.loading.glow" : "badge3d.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .cyDomainPageBackground()
                     .themeDomain(.player)
                     .accessibilityIdentifier("objects.badge3d.loading")
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(force2DFallback ? "badge3d.toggle.threeD" : "badge3d.toggle.static") {
-                    force2DFallback.toggle()
-                    if !force2DFallback && scene == nil {
-                        Task { await loadShowroom() }
-                    }
-                }
-                .disabled(mode == .twoDFallback && scene == nil)
-                .accessibilityIdentifier("objects.badge.toggleFallback")
-            }
-        }
+        // G1-collect: no 静态预览 / 3D 展台 toggle — the MP page falls back to the static preview on its own.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
         .cyPageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {
             await loadShowroom()
         }
+    }
+
+    /// MP badge-3d wxml:29 `name !== '徽章'`: nil for the placeholder name (or a blank one).
+    nonisolated static func shownName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == "徽章" ? nil : trimmed
     }
 
     private func loadShowroom() async {

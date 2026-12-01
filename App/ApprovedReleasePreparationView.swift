@@ -36,6 +36,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: ApprovedReleaseReadModel
     @State private var primaryPulse = 0
     let original: ApprovedReleaseAuthorPresentation.Presentation
@@ -63,7 +64,13 @@ import SwiftUI
                     case .ready(let prepared):
                         ApprovedReleaseSummarySection(coverSource: original.coverSource, coverSession: original.flow.session, coverContextCurrent: { original.flow.isCurrent && original.flow.state == .ready(prepared) }, prepared: prepared)
                     case .unauthorized:
-                        stateCopy(art: .generic, key: "approvedRelease.unauthorized", identifier: nil)
+                        stateCopy(art: .generic, key: "approvedRelease.unauthorized", identifier: "approvedRelease.unauthorized")
+                        if rootSignIn.isAvailable {
+                            Cloud02ActionButton(title: "mp.common.signIn", identifier: "approvedRelease.signIn", systemImage: "person.crop.circle", primary: true) {
+                                signInFromSheet()
+                            }
+                            .cloud02GutterRow()
+                        }
                     case .failed(_):
                         stateCopy(art: .failure, key: "approvedRelease.checkFailed", identifier: "approvedRelease.failed")
                         Cloud02ActionButton(title: "approvedRelease.retry", identifier: "approvedRelease.retry", systemImage: "arrow.clockwise", primary: cloudPrimary == .reload) {
@@ -103,6 +110,17 @@ import SwiftUI
         if case .ready(let prepared) = model.flow.state, publisher.canReview(prepared) { return .review }
         if publisher.snapshot?.current != nil { return .check }
         return .reload
+    }
+
+    /// k60-states row 417: signed out, the sheet closes first and the root sign-in sheet opens over the editor.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.close()
+        close()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
 
     private var changedContext: some View {

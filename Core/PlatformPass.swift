@@ -94,7 +94,8 @@ public struct PlatformPass: @unchecked Sendable {
     }
 
     /// GET `/api/platform-pass`. A merchant viewer returns before the request (membership page).
-    public func overview(token: String, viewerIsMerchant: Bool) async throws -> PlatformPassOverview {
+    /// MP market/membership reads it without a session too (login is asked only on 购买), so a guest passes nil.
+    public func overview(token: String?, viewerIsMerchant: Bool) async throws -> PlatformPassOverview {
         if viewerIsMerchant { return .merchantBlocked }
         let data = try await get(Self.overviewPath, query: [], token: token)
         return try PlatformPassOverview.decode(data)
@@ -163,7 +164,12 @@ public struct PlatformPass: @unchecked Sendable {
         if status == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
         let object = try PlatformPassJSON.object(bytes)
-        guard PlatformPassJSON.isBizOK(object) else { throw APIError.businessCode(PlatformPassJSON.code(object["code"]) ?? -1) }
+        guard PlatformPassJSON.isBizOK(object) else {
+            // MP market/library index.js:71 `(res && res.msg) || '主题库暂未加载'`: the server's own message comes first.
+            let message = (object["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let message, !message.isEmpty { throw PlatformPassLibraryServerMessage(message: message) }
+            throw APIError.businessCode(PlatformPassJSON.code(object["code"]) ?? -1)
+        }
         guard let page = PlatformPassJSON.dictionary(PlatformPassJSON.dataValue(object)),
               let rows = PlatformPassJSON.rows(page["rows"]) else { throw APIError.malformedResponse }
         return rows.compactMap { PlatformPassJSON.dictionary($0).flatMap(PlatformPassLibraryCard.catalog) }
@@ -484,14 +490,28 @@ public struct PlatformPassQuote: Equatable, Sendable {
     public let quoteSign: String?
     public let quoteExpiresAt: Int?
     public let availablePayModes: [Int]
+    /// `market-view.js` `checkoutRows`: 现金 row amount. Nil when the server sends none (the row is not drawn).
+    public let totalCashAmount: Double?
+    /// 积分兑换 row amount, shown only when points is an available mode.
+    public let totalPointsAmount: Double?
+    /// Server reason code written on the 现金 row while cash is off (`CASH_DISABLED`, ...). Never guessed.
+    public let cashUnavailableReason: String?
+    /// `purchaseRoute` (2 ticket checkout, 3 extra seat). Nil when absent.
+    public let purchaseRoute: Int?
 
-    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int]) {
+    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int],
+                totalCashAmount: Double? = nil, totalPointsAmount: Double? = nil, cashUnavailableReason: String? = nil,
+                purchaseRoute: Int? = nil) {
         self.productID = productID
         self.quantity = quantity
         self.fulfillmentKind = fulfillmentKind
         self.quoteSign = quoteSign
         self.quoteExpiresAt = quoteExpiresAt
         self.availablePayModes = availablePayModes
+        self.totalCashAmount = totalCashAmount
+        self.totalPointsAmount = totalPointsAmount
+        self.cashUnavailableReason = cashUnavailableReason
+        self.purchaseRoute = purchaseRoute
     }
 
     static func decode(_ row: [String: Any], productID: String, fulfillmentKind: Int) -> PlatformPassQuote {
@@ -502,7 +522,11 @@ public struct PlatformPassQuote: Equatable, Sendable {
             fulfillmentKind: PlatformPassJSON.int(row["fulfillmentKind"]) ?? fulfillmentKind,
             quoteSign: PlatformPassJSON.text(row["quoteSign"]),
             quoteExpiresAt: PlatformPassJSON.int(row["quoteExpiresAt"]),
-            availablePayModes: modes)
+            availablePayModes: modes,
+            totalCashAmount: PlatformPassJSON.number(row["totalCashAmount"]),
+            totalPointsAmount: PlatformPassJSON.number(row["totalPointsAmount"]),
+            cashUnavailableReason: PlatformPassJSON.text(row["cashUnavailableReason"]),
+            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]))
     }
 }
 
@@ -1036,6 +1060,11 @@ public struct PlatformPassGift: Equatable, Sendable {
     public let claimReachable: Bool
     /// Claim deadline as `yyyy.MM.dd`, or empty when this gift has no deadline. The sentence stays in `expires`.
     public let claimDay: String
+    /// `productId` on the gift row; MP market-view giftRow names the gift from the on-sale catalog by this id. Empty when absent.
+    public let productID: String
+
+    /// MP giftRow `name`: the catalog product name, or empty (the row then leads with its state).
+    public func name(nameByID: [String: String]) -> String { nameByID[productID] ?? "" }
 
     static func decodeList(_ data: Any, side: String) throws -> [PlatformPassGift] {
         guard let rows = PlatformPassJSON.rows(data) else { throw APIError.malformedResponse }
@@ -1059,7 +1088,8 @@ public struct PlatformPassGift: Equatable, Sendable {
         let when = PlatformPassJSON.text(row["claimedAt"]) ?? PlatformPassJSON.text(row["createdAt"])
         return PlatformPassGift(key: side + "-" + id, state: state,
                                 expires: claimDay.isEmpty ? "" : "领取截止 \(claimDay)",
-                                time: MPParityChinaClock.dotDay(when), claimReachable: false, claimDay: claimDay)
+                                time: MPParityChinaClock.dotDay(when), claimReachable: false, claimDay: claimDay,
+                                productID: PlatformPassJSON.text(row["productId"]) ?? "")
     }
 }
 
@@ -1195,4 +1225,10 @@ enum MPParityChinaClock {
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return (parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0, parts.minute ?? 0)
     }
+}
+
+/// A non-OK public catalog reply that carried a `msg` (MP shows it verbatim as the error title).
+public struct PlatformPassLibraryServerMessage: Error, Equatable {
+    public let message: String
+    public init(message: String) { self.message = message }
 }

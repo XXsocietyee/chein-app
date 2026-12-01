@@ -45,11 +45,26 @@ extension EnvironmentValues {
                 LabeledContent(target.type == "CONTENT" ? "social.targetPost" : "social.targetComment", value: String(target.id))
                 Text("squareReport.noRemoval").font(.subheadline).foregroundStyle(.secondary)
             }
-            if busy { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("squareReport.loading") }
-            if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message") }
+            if busy, snapshot == nil, receipt == nil {
+                CYSkeleton(variant: .formSection, label: "accountCollection.loading")
+                    .accessibilityIdentifier("squareReport.loading").listRowBackground(Color.clear)
+            }
+            if let message {
+                if snapshot == nil, receipt == nil, !locked, !busy {
+                    Section {
+                        CYSectionFailure {
+                            Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                        } actions: {
+                            retryButton
+                        }
+                    }
+                } else {
+                    Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                }
+            }
             if let receipt { receiptSection(receipt) }
             else if locked {
-                Label { Text("squareReport.locked") } icon: { Image(systemName: "lock").foregroundStyle(.orange) }
+                Label { Text("squareReport.locked") } icon: { Image(systemName: "lock").foregroundStyle(CYColor.warningText) }
                     .accessibilityIdentifier("squareReport.locked")
             }
             else if let snapshot {
@@ -74,7 +89,11 @@ extension EnvironmentValues {
                 Section {
                     TextEditor(text: $description).frame(minHeight: 140).focused($descriptionFocused)
                         .accessibilityLabel("squareReport.description").accessibilityIdentifier("squareReport.description")
-                    Text("\(description.utf16.count)/2000").font(.footnote).monospacedDigit().foregroundStyle(description.utf16.count > 2000 ? Color.red : Color.secondary)
+                    Text(verbatim: "\(description.utf16.count)/2000").accessibilityLabel(Text("a11y.value.characters \(Int(description.utf16.count)) \(Int(2000))")).font(.footnote).monospacedDigit().foregroundStyle(description.utf16.count > 2000 ? CYColor.dangerText : Color.secondary)
+                    if description.utf16.count > 2000 {
+                        Text("squareReport.descriptionTooLong").font(.footnote).foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("squareReport.descriptionTooLong")
+                    }
                 } header: {
                     Text("squareReport.description")
                 } footer: {
@@ -85,12 +104,8 @@ extension EnvironmentValues {
                         .disabled(busy || selectedReason == nil || !validDescription)
                         .accessibilityIdentifier("squareReport.review")
                 }
-            } else if !busy {
-                Section {
-                    Button("action.retry") { actionTask = Task { await load() } }
-                        .disabled(context?.coordinator.service.readsEnabled != true)
-                        .accessibilityIdentifier("squareReport.retry")
-                }
+            } else if !busy, message == nil {
+                Section { retryButton }
             }
         }
         .cyPageTitle("squareReport.title")
@@ -143,7 +158,7 @@ extension EnvironmentValues {
                                     Spacer(minLength: 0)
                                     if reasonCode == reason.id {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.accentColor)
+                                            .foregroundStyle(CYColor.brand)
                                             .accessibilityHidden(true)
                                     }
                                 }
@@ -175,8 +190,12 @@ extension EnvironmentValues {
                     LabeledContent("squareReport.policyVersion", value: item.snapshot.policy.version)
                     Section("squareReport.description") { Text(verbatim: item.description).textSelection(.enabled) }
                     if context?.coordinator.service.writesEnabled != true { Text("squareReport.boundary") }
-                    Button(context?.coordinator.service.synthetic == true ? "social.simulate" : "social.submit") {
+                    Button {
                         actionTask = Task { await submit(item) }
+                    } label: {
+                        CYBusyLabel(busy: busy) {
+                            Text(LocalizedStringKey(context?.coordinator.service.synthetic == true ? "social.simulate" : "social.submit"))
+                        }
                     }.disabled(busy || context?.coordinator.service.writesEnabled != true)
                         .accessibilityIdentifier("squareReport.confirm")
                 }.navigationTitle("social.review").navigationBarTitleDisplayMode(.inline)
@@ -200,6 +219,11 @@ extension EnvironmentValues {
         .accessibilityIdentifier("squareReport.editor")
         .cyDomainScreen(.player)
     }
+    private var retryButton: some View {
+        Button("action.retry") { actionTask = Task { await load() } }
+            .disabled(context?.coordinator.service.readsEnabled != true)
+            .accessibilityIdentifier("squareReport.retry")
+    }
     @ViewBuilder private func reasonLabel(_ reason: SquareReportReason) -> some View {
         // The policy's exact source label remains visible; no guessed translated
         // labels can silently replace a changed server policy.
@@ -220,7 +244,9 @@ extension EnvironmentValues {
                 .accessibilityIdentifier("squareReport.stage")
             if let summary = value.decisionSummary { Text(verbatim: summary) }
             Text("squareReport.noRemoval")
-            Button("squareReport.refresh") { actionTask = Task { await refresh(value) } }
+            Button { actionTask = Task { await refresh(value) } } label: {
+                CYBusyLabel(busy: busy) { Text("squareReport.refresh") }
+            }
                 .disabled(busy).accessibilityIdentifier("squareReport.refresh")
         }
     }
