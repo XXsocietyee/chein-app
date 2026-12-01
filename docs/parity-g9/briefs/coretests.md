@@ -1,0 +1,11 @@
+LANES G9-ct-{routes,club,misc}: fix the failing core unit tests. Branch: parity/g9-ct-<lane>, from origin/parity/g1-integration. Doc: docs/parity-g9/ct-<lane>.md.
+
+CI run 46618330220 on parity/g1-integration 7c6025a19 compiled everything; the serial core suite then failed 61 assertions. The full list with messages is docs/parity-g9/core-test-failures-7c6025a19.txt on origin/parity/g1-briefs. Scope by test class:
+- routes: ChinaReviewedRouteCapabilityTests, CB93RouteAdaptationTests, AcceptanceR2TestHostRouteTests, ActivityPublishingPageReadinessTests, K60WorkshopContractTests, ExternalGameReviewClientTests, NativeVerificationTests, PrivacyProtectionPageModelTests. (Most come from G7-routes re-marking 369 routes that no backend serves: docs/parity-g7/live-routes-missing-on-backend.txt.)
+- club: every ClubGovernance*, ClubAction*, ClubDetailPageReadyTests, K60ClubGovernanceContractTests, K60Coupon*, NearbyMerchantPageTests.
+- misc: everything else (Profile*, TeamPageSecondPassTests, Template*, JourneyContentTests, HomeTopicFeedFactsTests, TicketWalletTests).
+
+For EACH failing assertion: find the commit on parity/g1-integration that changed the behaviour (git log -S / git blame; the lane docs under docs/parity-g*/ explain the intent, and the MP source in the XXsocietyee/chengyin checkout, origin/feature/wave2-integrated-1130, is the truth). Then either
+(a) the behaviour change is intended (it matches the MP, a G7 route re-mark, or an owner decision): update the test's expectation, with a comment naming the MP file:line or lane doc. If a test method is renamed or removed, add an exact entry to tools/current_ci_retirements.json with the reason; or
+(b) the change is a regression: fix the product code, keeping the MP behaviour.
+Never weaken a safety or fail-closed check just to make it pass. If a test guards money, auth or a production gate and the code now violates it, fix the code. Swift cannot run here; read declarations carefully and keep expressions short (CI's compiler times out on long chains). Run `python3 -B tools/current_ci.py refresh --base 24bc3b297046dda6a6d0d34c3226ac9a69203ebc` and then `check` before every push. Doc table: test | cause commit | verdict (a/b) | change | commit. End with STATUS. Never merge.
