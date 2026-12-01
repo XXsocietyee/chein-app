@@ -14,6 +14,8 @@ import SwiftUI
             Text("d7.friendPicker.selected \(flow.selected.count)")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                // One selection tick per friend checked / unchecked (the count is the confirmed selection).
+                .cyHaptic(.selection, trigger: flow.selected.count)
             Picker("d7.friendPicker.section", selection: Binding(get: { flow.section }, set: { next in search = ""; Task { await flow.chooseSection(next) } })) {
                 Text("d7.friendPicker.together").tag(NativeFriendDirectorySection.together)
                 Text("d7.friendPicker.recent").tag(NativeFriendDirectorySection.recent)

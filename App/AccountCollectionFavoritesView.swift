@@ -210,7 +210,8 @@ private struct AccountCollectionFavoriteCard: View {
                 }
             }
             .frame(width: 64, height: 64)
-            .clipped()
+            .background(.fill.tertiary)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 if topic.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

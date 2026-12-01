@@ -121,6 +121,12 @@ struct PostGovernanceRow: Identifiable, Equatable {
 
     enum Phase: Equatable { case loading, signedOut, failed, ready }
 
+    /// A notice that reports a failure (not 已提交, and not the interim 正在确认 that may still resolve as sent).
+    private var showsFailureNotice: Bool {
+        guard let notice else { return false }
+        return notice != "mpd.postGov.submitted" && notice != "mpd.postGov.confirming"
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -149,6 +155,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
         }
         .cyToast(message: $toastMessage, tone: notice == "mpd.postGov.submitted" ? .success : .warning)
         .cyHaptic(.success, trigger: notice == "mpd.postGov.submitted", where: CYHapticTransition.turnedOn)
+        .cyHaptic(.warning, trigger: showsFailureNotice, where: CYHapticTransition.turnedOn)
         .accessibilityIdentifier("settings.postGov.sheet")
     }
 
@@ -209,12 +216,11 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 Text(LocalizedStringKey("mpd.postGov.state." + row.state.rawValue))
                     .font(.footnote).foregroundStyle(tone(row.state))
             }
-            HStack(spacing: 0) {
-                Text(LocalizedStringKey(row.isPost ? "mpd.postGov.target.post" : "mpd.postGov.target.account"))
-                if !row.created.isEmpty { Text(verbatim: " · " + row.created) }
-                if !row.ends.isEmpty { Text(verbatim: " · "); Text("mpd.postGov.until \(row.ends)") }
-            }
-            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            // One run of text (target · created · until): it wraps as a sentence instead of three columns that
+            // each break on their own when the two dates do not fit a line.
+            metaLine(row)
+                .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
             if row.state != .expired && row.state != .unknown {
                 Text(LocalizedStringKey("mpd.postGov.note." + row.state.rawValue)).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -234,6 +240,13 @@ struct PostGovernanceRow: Identifiable, Equatable {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings.postGov.row.\(row.id)")
+    }
+
+    private func metaLine(_ row: PostGovernanceRow) -> Text {
+        var line = Text(LocalizedStringKey(row.isPost ? "mpd.postGov.target.post" : "mpd.postGov.target.account"))
+        if !row.created.isEmpty { line = line + Text(verbatim: " · " + row.created) }
+        if !row.ends.isEmpty { line = line + Text(verbatim: " · ") + Text("mpd.postGov.until \(row.ends)") }
+        return line
     }
 
     private func pendingUnknown(_ row: PostGovernanceRow) -> Bool {

@@ -176,7 +176,7 @@ struct SquarePostVideoComposerSection: View {
     }
     @ViewBuilder private func preview(_ item: SquarePostMediaDraftItem) -> some View {
         HStack(spacing: 12) {
-            if let poster = model.poster { Image(decorative: poster, scale: 1).resizable().scaledToFill().frame(width: 96, height: 72).clipped() }
+            if let poster = model.poster { Image(decorative: poster, scale: 1).resizable().scaledToFill().frame(width: 96, height: 72).clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)) }
             else { Image(systemName: "film").font(.largeTitle).frame(width: 96, height: 72).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 2) {
                 if let ms = item.durationMilliseconds {

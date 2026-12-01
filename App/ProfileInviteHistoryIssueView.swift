@@ -81,6 +81,7 @@ struct ProfileInviteLatestEarnCard: View {
             Spacer()
             if let time = reward.createdAt, !time.isEmpty {
                 Text(verbatim: WalletPointsShortTime.text(time, locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                    .layoutPriority(1)
             }
         }
         .accessibilityElement(children: .combine)

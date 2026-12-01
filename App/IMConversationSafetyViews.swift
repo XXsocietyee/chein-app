@@ -69,6 +69,7 @@ struct IMSafetyCopy {
             .navigationTitle(Text("im.safety.title"))
             .navigationBarTitleDisplayMode(.inline)
             .cyHaptic(.success, trigger: model.state, where: Self.acknowledged)
+            .cyHaptic(.error, trigger: model.state, where: Self.rejected)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("action.close") { close() }.disabled(isInFlight).accessibilityIdentifier("im.safety.close")
@@ -257,6 +258,11 @@ struct IMSafetyCopy {
 private extension IMSafetyReviewView {
     static func acknowledged(_ old: IMSafetyState, _ new: IMSafetyState) -> Bool {
         if case .acknowledged = new { return true }
+        return false
+    }
+    /// A refused block / hide / report is a failed submit: one error haptic when the state lands on `.rejected`.
+    static func rejected(_ old: IMSafetyState, _ new: IMSafetyState) -> Bool {
+        if case .rejected = new { return true }
         return false
     }
 }

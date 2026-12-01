@@ -80,6 +80,8 @@ struct SquareCloudRouteMap: View {
                             .stroke(.orange, lineWidth: 3)
                     }
                     .frame(maxWidth: .infinity, minHeight: 160)
+                    // Same continuous corner as the loading placeholder above, so the map does not change shape when it lands.
+                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                     .accessibilityLabel(Text("square.cloud.activityRoute"))
                     .accessibilityIdentifier("square.cloud.route.map")
                     .accessibilityAction(named: Text("square.cloud.kudos")) { onDoubleTap?() }
@@ -280,6 +282,7 @@ struct SquareCloudPostActions: View {
                 .accessibilityIdentifier("square.cloud.actions.deleteTitle")
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .accessibilityIdentifier("square.cloud.actions")
     }
 
@@ -473,11 +476,9 @@ struct SquareCloudCompletedActivityPicker: View {
     @ViewBuilder private var list: some View {
         switch phase {
         case .rows(let rows) where rows.isEmpty && !started:
-            ProgressView {
-                Text("square.cloud.loadingClearedActivities")
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("square.cloud.completed.loading")
+            // First load is the list's own row skeleton, like the joined-activity list beside it (same words for VoiceOver).
+            CYSkeleton(variant: .row, labelText: Text("square.cloud.loadingClearedActivities"))
+                .accessibilityIdentifier("square.cloud.completed.loading")
         case .rows(let rows):
             if rows.isEmpty {
                 emptyState
@@ -512,9 +513,9 @@ struct SquareCloudCompletedActivityPicker: View {
     private func completedRow(_ item: SquareCompletedActivity) -> some View {
         HStack {
             if let cover = item.cover, let url = URL(string: cover), cover.hasPrefix("https://") {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
                     .frame(width: 56, height: 56)
-                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {

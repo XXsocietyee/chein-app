@@ -92,6 +92,9 @@ import SwiftUI
         .navigationTitle(Text("friendRemoval.title", tableName: "NativeFriendRemoval"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friendRemoval.home")
+        // The settled removal receipt is the result moment (confirmed outcome, never the tap).
+        .cyHaptic(.success, trigger: flow.result?.outcome == "APPLIED", where: CYHapticTransition.turnedOn)
+        .cyHaptic(.error, trigger: flow.result != nil && flow.result?.outcome != "APPLIED", where: CYHapticTransition.turnedOn)
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .task { await flow.load() }
         .onDisappear { suspend() }

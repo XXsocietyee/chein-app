@@ -272,6 +272,8 @@ import SwiftUI
                     .accessibilityIdentifier("member.media.refresh")
             }
         }
+        // Pull to refresh runs the same read as the toolbar 刷新 and waits for it.
+        .refreshable { _ = await controller.refresh()?.value }
         .onAppear { controller.appear(foreground: scenePhase == .active) }
         .onDisappear { controller.disappear() }
         .onChange(of: scenePhase) { _, phase in controller.setForeground(phase == .active) }

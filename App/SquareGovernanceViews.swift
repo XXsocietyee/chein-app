@@ -41,7 +41,19 @@ import SwiftUI
                 } else if loading {
                     ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("square.gov.loading").listRowBackground(Color.clear)
                 }
-                if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("square.gov.message") }
+                if let message {
+                    if snapshot == nil, !loading {
+                        // A failed read leaves nothing on screen: the reason and 重试 in one row.
+                        CYSectionFailure {
+                            Text(LocalizedStringKey(message)).accessibilityIdentifier("square.gov.message")
+                        } actions: {
+                            Button("action.retry") { Task { await reload() } }
+                                .accessibilityIdentifier("square.gov.retry")
+                        }
+                    } else {
+                        Text(LocalizedStringKey(message)).accessibilityIdentifier("square.gov.message")
+                    }
+                }
                 if let snapshot {
                     Button("square.gov.drafts", action: context.openDrafts)
                     preferenceSection(snapshot)
@@ -53,6 +65,7 @@ import SwiftUI
         }
         .listStyle(.insetGrouped)
         .cyPageTitle("square.gov.title")
+        .cyHaptic(.success, trigger: message == "square.gov.acknowledged", where: CYHapticTransition.turnedOn)
         .refreshable { if context.access.identity != nil, !loading { await reload() } }
         .task { await reload() }
         .onChange(of: context.access.identity) { _, _ in
@@ -75,7 +88,9 @@ import SwiftUI
                     }.disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reason.count > 1000)
                 }
                 .navigationTitle("square.gov.appeal").navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("square.gov.cancel") { appeal = nil; reason = "" } }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("square.gov.cancel") { appeal = nil; reason = "" } }
+                }
             }
         }.cySheet() }
         .cySheet(item: $review) { item in Group {

@@ -141,6 +141,8 @@ struct ProfileParticipantsView: View {
         }
         }
         .cyPageTitle("profile.participants.title") // A5-03: pushed page → inline
+        // The confirmed delete (result card) is the list's result moment; add / edit already confirm in their form.
+        .cyHaptic(.success, trigger: deletedNotice, where: CYHapticTransition.isSet)
         // Mini-program pages/address pins 新增参与人信息 as the page's primary action.
         .questifyBottomAction {
             if let coordinator, coordinator.canPrepare, reader.identity != nil {

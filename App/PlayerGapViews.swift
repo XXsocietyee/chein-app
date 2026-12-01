@@ -272,7 +272,9 @@ struct TeamInviteQRSection: View {
                                     .accessibilityIdentifier("gap.teamQR.imageRetry")
                             }
                         } else {
+                            // Same 180 pt square as the loaded code, so the rows under it do not jump.
                             ProgressView { Text("cy.state.loading") }
+                                .frame(width: 180, height: 180)
                         }
                     }
                         .id(imageAttempt)
@@ -467,6 +469,9 @@ struct LeadMemberActionsSection: View {
     @State private var busy = false
     @State private var text = ""
     @State private var message: String?
+    /// Server-confirmed results only: the located check-in / broadcast landed, or the check-in was refused.
+    @State private var confirmedCount = 0
+    @State private var arriveFailedCount = 0
 
     var body: some View {
         if service != nil, activityID > 0 {
@@ -488,6 +493,8 @@ struct LeadMemberActionsSection: View {
             .confirmationDialog("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
                 Button("playerGap.lead.arriveConfirm") { arrive() }
             } message: { Text("playerGap.lead.arriveMessage") }
+            .cyHaptic(.success, trigger: confirmedCount)
+            .cyHaptic(.error, trigger: arriveFailedCount)
         }
     }
 
@@ -498,11 +505,11 @@ struct LeadMemberActionsSection: View {
             defer { busy = false }
             let provider = RuntimeNativeLocationProvider(enabled: true)
             guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: provider) else {
-                message = appLocalized("playerGap.lead.noLocation", locale: locale); return
+                message = appLocalized("playerGap.lead.noLocation", locale: locale); arriveFailedCount += 1; return
             }
             let reply = await service.leadArrive(activityID: activityID, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
             message = reply.message ?? appLocalized(reply.data != nil ? "playerGap.lead.arrived" : "playerGap.lead.retry", locale: locale)
-            if reply.data != nil { reload() }
+            if reply.data != nil { confirmedCount += 1; reload() } else { arriveFailedCount += 1 }
         }
     }
 
@@ -514,7 +521,7 @@ struct LeadMemberActionsSection: View {
             defer { busy = false }
             let reply = await service.leadBroadcast(activityID: activityID, text: sent)
             message = reply.message ?? appLocalized(reply.data != nil ? "playerGap.lead.broadcasted" : "playerGap.lead.retry", locale: locale)
-            if reply.data != nil { text = ""; reload() }
+            if reply.data != nil { confirmedCount += 1; text = ""; reload() }
         }
     }
 }
@@ -658,6 +665,8 @@ struct CityFavoriteNodesSection: View {
     @State private var removing: Int?
     @State private var removalFailed: Int?
     @State private var removalMessage: String?
+    /// Bumped only when the server confirms `favorited == false` (the row leaves the list).
+    @State private var removedCount = 0
 
     var body: some View {
         if service != nil {
@@ -710,6 +719,7 @@ struct CityFavoriteNodesSection: View {
             }
             .task { await load() }
             .cyHaptic(.warning, trigger: removalFailed, where: CYHapticTransition.isSet)
+            .cyHaptic(.success, trigger: removedCount)
             .confirmationDialog(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible, presenting: pendingRemoval) { node in
                 Button("playerGap.cityFavorites.remove", role: .destructive) { Task { await remove(node) } }
@@ -762,7 +772,7 @@ struct CityFavoriteNodesSection: View {
         let reply = await service.postCityNodeFavorite(poiID: node.id)
         removing = nil
         if case .ok(let data, _) = reply, let favorited = data["favorited"].bool {
-            if favorited == false { nodes?.removeAll { $0.id == node.id } }
+            if favorited == false { nodes?.removeAll { $0.id == node.id }; removedCount += 1 }
             else { await load() }
         } else {
             removalFailed = node.id
@@ -780,6 +790,9 @@ struct MerchantCityNodeFavoriteRow: View {
     @State private var busy = false
     @State private var failed = false
     @State private var failureMessage: String?
+    /// Bumped by the server's answer to a tap (not by the first read), so the haptic follows the confirmed toggle.
+    @State private var toggledCount = 0
+    @State private var toggleFailedCount = 0
 
     var body: some View {
         Group {
@@ -796,6 +809,8 @@ struct MerchantCityNodeFavoriteRow: View {
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }
+                .cyHaptic(.selection, trigger: toggledCount)
+                .cyHaptic(.warning, trigger: toggleFailedCount)
                 if failed {
                     if let failureMessage, !failureMessage.isEmpty {
                         Text(verbatim: failureMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
@@ -819,9 +834,11 @@ struct MerchantCityNodeFavoriteRow: View {
             let reply = await service.postCityNodeFavorite(poiID: poiID)
             if case .ok(let data, _) = reply, let value = data["favorited"].bool {
                 favorited = value
+                toggledCount += 1
             } else {
                 failed = true
                 failureMessage = reply.message
+                toggleFailedCount += 1
             }
             busy = false
         }

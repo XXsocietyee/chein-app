@@ -135,6 +135,9 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .accessibilityIdentifier("blacklist.home")
+        // The settled unblock is the screen's one result moment (confirmed outcome, never the tap).
+        .cyHaptic(.success, trigger: flow.result?.outcome == "APPLIED", where: CYHapticTransition.turnedOn)
+        .cyHaptic(.error, trigger: flow.result != nil && flow.result?.outcome != "APPLIED", where: CYHapticTransition.turnedOn)
         .onAppear { visible = true; if scenePhase == .active { visit = UUID(); performPresented { await flow.load() } } }
         .onDisappear { visible = false; close() }
         .onChange(of: scenePhase) { _, phase in

@@ -171,7 +171,7 @@ struct SocialInformationArt: View {
     var large = false
     var body: some View {
         // A thumbnail placeholder in the system fill, like a document thumbnail in Files.
-        RoundedRectangle(cornerRadius: large ? CYRadius.card : CYRadius.sm, style: .continuous)
+        RoundedRectangle(cornerRadius: large ? 12 : 8, style: .continuous)
             .fill(.quaternary)
             .overlay(alignment: large ? .topTrailing : .center) {
                 Image(systemName: abs(id) % 2 == 0 ? "text.book.closed" : "doc.text")

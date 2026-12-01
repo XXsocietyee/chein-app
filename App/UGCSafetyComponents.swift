@@ -368,6 +368,10 @@ struct UGCReportSheet: View {
                 .padding(.vertical, CYSpacing.lg)
             }
             .background(CYColor.bgPage)
+            .scrollDismissesKeyboard(.interactively)
+            // Result moments: the report was accepted, or the submit failed / was refused.
+            .cyHaptic(.success, trigger: completedMessage != nil, where: CYHapticTransition.turnedOn)
+            .cyHaptic(.error, trigger: errorKey != nil || serverErrorMessage != nil, where: CYHapticTransition.turnedOn)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -383,6 +387,7 @@ struct UGCReportSheet: View {
                 await reloadCapabilities()
             }
         }
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder
@@ -630,6 +635,8 @@ struct UGCSafetyMenuButton: View {
     @State private var showSupport = false
     @State private var feedbackMessage: LocalizedStringKey?
     @State private var showFeedback = false
+    /// Bumped only when the block / unblock call returned without an error.
+    @State private var blockChangedCount = 0
 
     private var hasBlockTarget: Bool {
         (presentation.authorMemberID ?? 0) > 0 || (presentation.authorName?.isEmpty == false)
@@ -716,6 +723,7 @@ struct UGCSafetyMenuButton: View {
             }
         }
         .accessibilityLabel(Text("ugc.safety.menu.accessibility", tableName: "UGCSafety"))
+        .cyHaptic(.success, trigger: blockChangedCount)
         .cySheet(item: $reportPresented) { item in
             UGCReportSheet(presentation: item, onBlocked: onBlocked)
         }
@@ -723,6 +731,7 @@ struct UGCSafetyMenuButton: View {
             NavigationStack {
                 SettingsSupportSafetyView()
             }
+            .presentationDragIndicator(.visible)
         }
         .alert(Text("ugc.safety.block.confirmTitle", tableName: "UGCSafety"), isPresented: $confirmBlock) {
             Button(role: .cancel) { } label: {
@@ -774,6 +783,7 @@ struct UGCSafetyMenuButton: View {
                 feedbackMessage = "ugc.safety.block.done"
                 onBlocked?()
             }
+            blockChangedCount += 1
             showFeedback = true
         } catch UGCContentSafetyError.signedOut {
             feedbackMessage = "ugc.safety.error.signedOut"
@@ -800,6 +810,8 @@ struct UGCReviewSafetyFooter: View {
 
     @State private var reportPresented: UGCReportPresentationTarget?
     @State private var confirmBlock = false
+    /// Bumped only when the block call returned without an error (the row then leaves the list).
+    @State private var blockedCount = 0
 
     init(
         target: UGCSafetyReportTarget,
@@ -866,6 +878,7 @@ struct UGCReviewSafetyFooter: View {
                 .accessibilityIdentifier("ugc.safety.footer.block")
             }
         }
+        .cyHaptic(.success, trigger: blockedCount)
         .cySheet(item: $reportPresented) { item in
             UGCReportSheet(presentation: item)
         }
@@ -877,7 +890,11 @@ struct UGCReviewSafetyFooter: View {
             .accessibilityIdentifier("ugc.safety.block.cancel")
             Button(role: .destructive) {
                 Task {
-                    try? await safety?.blockUser(memberID: authorMemberID, authorName: authorName, clubID: clubID)
+                    guard let safety else { return }
+                    do {
+                        try await safety.blockUser(memberID: authorMemberID, authorName: authorName, clubID: clubID)
+                        blockedCount += 1
+                    } catch {}
                 }
             } label: {
                 Text("ugc.safety.block.confirmButton", tableName: "UGCSafety")
@@ -901,6 +918,9 @@ struct UGCProfileSafetyActionsSection: View {
     @State private var reportPresented: UGCReportPresentationTarget?
     @State private var confirmBlock = false
     @State private var statusMessageKey: LocalizedStringKey?
+    /// Bumped by the confirmed block / unblock, and by a failed one.
+    @State private var blockChangedCount = 0
+    @State private var blockFailedCount = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isSelf: Bool {
@@ -980,6 +1000,8 @@ struct UGCProfileSafetyActionsSection: View {
                     .foregroundStyle(CYColor.textSecondary)
             }
         }
+        .cyHaptic(.success, trigger: blockChangedCount)
+        .cyHaptic(.error, trigger: blockFailedCount)
         .cySheet(item: $reportPresented) { item in
             UGCReportSheet(presentation: item)
         }
@@ -1011,9 +1033,9 @@ struct UGCProfileSafetyActionsSection: View {
         guard let safety else { setStatus("ugc.safety.error.signedOut"); return }
         do {
             try await safety.blockUser(memberID: memberID, authorName: displayName)
-            setStatus("ugc.safety.block.done")
+            setStatus("ugc.safety.block.done"); blockChangedCount += 1
         } catch {
-            setStatus("ugc.safety.error.submitFailed")
+            setStatus("ugc.safety.error.submitFailed"); blockFailedCount += 1
         }
     }
 
@@ -1021,9 +1043,9 @@ struct UGCProfileSafetyActionsSection: View {
         guard let safety else { setStatus("ugc.safety.error.signedOut"); return }
         do {
             try await safety.unblockUser(memberID: memberID, authorName: displayName)
-            setStatus("ugc.safety.unblock.done")
+            setStatus("ugc.safety.unblock.done"); blockChangedCount += 1
         } catch {
-            setStatus("ugc.safety.error.submitFailed")
+            setStatus("ugc.safety.error.submitFailed"); blockFailedCount += 1
         }
     }
 }

@@ -180,6 +180,8 @@ import SwiftUI
         .navigationTitle(Text(LocalizedStringKey(flow.peerID == 0 ? "friendMeta.recoveryEntry" : "friendMeta.title"), tableName: "NativeFriendMetadata"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friendMeta.editor").privacySensitive()
+        // Saved is the confirmed receipt (`didApply`), not the tap on 确认.
+        .cyHaptic(.success, trigger: flow.isCurrent && flow.resolvedIdentity != nil && flow.didApply, where: CYHapticTransition.turnedOn)
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .onAppear { visible = true }
         .task {
