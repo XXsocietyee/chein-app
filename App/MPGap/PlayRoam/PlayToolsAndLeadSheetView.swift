@@ -33,6 +33,8 @@ public struct PlayToolsAndLeadSheetView: View {
     public var rewardsDestination: (() -> AnyView)? = nil
     /// MP 游玩工具 我的角色 (after 本局读数, before 本局用时). Nil hides the row.
     var characterDestination: (() -> AnyView)? = nil
+    /// MP `musicAvailable` (`hasMusic`: theme music or a chapter clip). False hides 背景音乐.
+    var showsMusic: Bool = true
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -287,8 +289,10 @@ public struct PlayToolsAndLeadSheetView: View {
                 // MP pages/play/index.wxml 游玩工具, last three rows: 背景音乐 / 旁白 / 动态效果 (on = normal motion,
                 // subtitle 已减少 / 正常播放). The MP shows no group title above them.
                 Section {
-                    Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
-                        .accessibilityIdentifier("playTools.pref.bgm")
+                    if showsMusic {
+                        Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
+                            .accessibilityIdentifier("playTools.pref.bgm")
+                    }
                     Toggle("playTools.pref.voice", isOn: $narrationAutoplay)
                         .accessibilityIdentifier("playTools.pref.narration")
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {

@@ -841,6 +841,10 @@ struct PlayThemeMusicKey: Equatable {
     /// PLAY-6a: lead actions already sit in `PlayLeadSection` on the page, so the sheet carries stats + preferences.
     private var playToolsSheet: some View {
         var sheet = playToolsSheetBase
+        // MP `hasMusic`: 背景音乐 only when the theme or a chapter has music.
+        if let result = model.snapshot?.result {
+            sheet.showsMusic = !(result.topicAudioURL ?? "").isEmpty || result.chapters.contains { !($0.audioURL ?? "").isEmpty }
+        }
         // MP 我的角色: only when the route carries visible attributes (`loadHudCharacter`, a d20 theme).
         if let destination = characterDestination, let result = model.snapshot?.result, let topicID = result.topicID, topicID > 0,
            !(model.snapshot?.route?.attributes ?? []).isEmpty {
