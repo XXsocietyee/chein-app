@@ -385208,6 +385208,40 @@
           }
         }
       }
+    },
+    "playTools.gameModule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clues this round"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本局线索"
+          }
+        }
+      }
+    },
+    "playTools.backpackTasks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backpack and tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背包与任务"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

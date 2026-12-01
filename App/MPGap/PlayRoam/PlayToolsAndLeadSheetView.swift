@@ -35,6 +35,12 @@ public struct PlayToolsAndLeadSheetView: View {
     var characterDestination: (() -> AnyView)? = nil
     /// MP `musicAvailable` (`hasMusic`: theme music or a chapter clip). False hides 背景音乐.
     var showsMusic: Bool = true
+    /// MP 游玩工具 我的游玩记录 (`themeBag.inventoryEnabled && scope !== 'TEAM'`), right after 联系主办. Nil hides it.
+    var recordsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 本局线索 (`gameModule.enabled`), after 人物表. Nil hides it.
+    var gameModuleDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 背包与任务 (`themeBag.sessionId`), after 各站奖励. Nil hides it.
+    var backpackDestination: (() -> AnyView)? = nil
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -174,6 +180,12 @@ public struct PlayToolsAndLeadSheetView: View {
             Form {
                 leadSection
                 contactSection
+                if let recordsDestination {
+                    Section {
+                        NavigationLink { recordsDestination() } label: { Label("playx.themeRecords.title", systemImage: "clock") }
+                            .accessibilityIdentifier("playTools.records")
+                    }
+                }
                 contentSection
                 if let openCastBill {
                     Section {
@@ -181,11 +193,23 @@ public struct PlayToolsAndLeadSheetView: View {
                             .accessibilityIdentifier("playTools.cast")
                     }
                 }
+                if let gameModuleDestination {
+                    Section {
+                        NavigationLink { gameModuleDestination() } label: { Label("playTools.gameModule", systemImage: "magnifyingglass") }
+                            .accessibilityIdentifier("playTools.gameModule")
+                    }
+                }
                 evidenceSection
                 if let rewardsDestination {
                     Section {
                         NavigationLink { rewardsDestination() } label: { Label("playTools.rewards", systemImage: "gift") }
                             .accessibilityIdentifier("playTools.rewards")
+                    }
+                }
+                if let backpackDestination {
+                    Section {
+                        NavigationLink { backpackDestination() } label: { Label("playTools.backpackTasks", systemImage: "bag") }
+                            .accessibilityIdentifier("playTools.backpack")
                     }
                 }
                 if !thoughts.isEmpty {

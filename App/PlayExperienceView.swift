@@ -845,6 +845,17 @@ struct PlayThemeMusicKey: Equatable {
     /// PLAY-6a: lead actions already sit in `PlayLeadSection` on the page, so the sheet carries stats + preferences.
     private var playToolsSheet: some View {
         var sheet = playToolsSheetBase
+        if let themeRecordsModel, themeRecordsModel.isAvailable {
+            let title = model.snapshot?.result.topicName
+            sheet.recordsDestination = { AnyView(PlayThemeRecordsView(model: themeRecordsModel, title: title)) }
+        }
+        if let playerModel {
+            let device = deviceModel
+            sheet.gameModuleDestination = { AnyView(PlayPlayerSessionView(model: playerModel, deviceModel: device)) }
+        }
+        if backpackModel != nil || teamBackpackModel != nil {
+            sheet.backpackDestination = { AnyView(backpackDestination) }
+        }
         // MP `hasMusic`: 背景音乐 only when the theme or a chapter has music.
         if let result = model.snapshot?.result {
             sheet.showsMusic = !(result.topicAudioURL ?? "").isEmpty || result.chapters.contains { !($0.audioURL ?? "").isEmpty }

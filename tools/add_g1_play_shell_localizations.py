@@ -108,6 +108,8 @@ S = {
     'playKitStart.station %lld': ('Stop %lld', '第%lld站'),
     'playKitStart.arrived': ('arrived', '已到'),
     'playKitStart.start': ('Start', '开始'),
+    'playTools.gameModule': ('Clues this round', '本局线索'),
+    'playTools.backpackTasks': ('Backpack and tasks', '背包与任务'),
 }
 
 
