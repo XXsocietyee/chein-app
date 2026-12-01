@@ -181,9 +181,7 @@ extension EnvironmentValues {
                                     .cyText(.meta)
                                     .foregroundStyle(CYColor.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("cooprelation.unavailable.\(row.kind.rawValue).\(row.id)")
+                            }.accessibilityIdentifier("cooprelation.unavailable.\(row.kind.rawValue).\(row.id)")
                         }
                     }
                 }
