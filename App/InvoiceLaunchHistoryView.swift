@@ -127,7 +127,7 @@ import SwiftUI
     }
     /// Source card: status, title, 单位/个人 tag + masked tax, 申请于 time, issuer · N 笔订单, 开票金额 (FIN-11-5).
     private func historyRow(_ row: InvoiceLaunchApplication) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             // K50 invoice/index card head: 发票申请 leading, the status trailing (orderbox_li_top).
             HStack(alignment: .firstTextBaseline) {
                 invoiceText("historyCardKind").font(.subheadline).foregroundStyle(.secondary)

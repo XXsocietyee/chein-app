@@ -160,7 +160,7 @@ import SwiftUI
             .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
             .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
             .padding(.horizontal)
-            .padding(.vertical, 8)
+            .padding(.vertical, CYSpacing.sm)
             .background(.bar)
         }
     }
@@ -213,10 +213,10 @@ import SwiftUI
             verificationStatus: detail.verificationStatus
         )
         return Section {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
                 OrderStatusChip(title: LocalizedStringKey("orderLifecycle.state." + state.state.rawValue), systemImage: "ticket", emphasized: true)
                     .accessibilityIdentifier("orderLifecycle.state")
-                HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .center, spacing: CYSpacing.md) {
                     if !typeSize.isAccessibilitySize { OrderCoverTile(systemImage: "ticket", size: 64, seed: detail.title ?? "", fallback: MPAsset.EmptyState.iconTicketEmpty) }
                     Group {
                         if let title = detail.title, !title.isEmpty { Text(verbatim: title) }
@@ -238,7 +238,7 @@ import SwiftUI
                 }
                 // Revolut hero: unknown amount is an em dash, never 0.
                 OrderAmountHero(label: "orderLifecycle.amount", amount: detail.payableAmount, currencyCode: detail.currency)
-            }.padding(.vertical, 4)
+            }.padding(.vertical, CYSpacing.xs)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
             OrderLifecycleField(label: "orderLifecycle.ticket", value: detail.ticketName)
@@ -365,7 +365,7 @@ struct OrderLifecycleField: View {
     var body: some View {
         if let value, !value.isEmpty {
             if size.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) { Text(label).foregroundStyle(.secondary); Text(verbatim: value) }
+                VStack(alignment: .leading, spacing: CYSpacing.xs) { Text(label).foregroundStyle(.secondary); Text(verbatim: value) }
                     .fixedSize(horizontal: false, vertical: true)
             } else { LabeledContent(label) { Text(verbatim: value).fixedSize(horizontal: false, vertical: true) } }
         }
@@ -382,7 +382,7 @@ struct OrderLifecycleField: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(spacing: 12) {
+                    VStack(spacing: CYSpacing.md) {
                         Image(systemName: review.action == .payment ? "creditcard" : review.action == .refund ? "arrow.uturn.backward.circle" : "xmark.circle")
                             .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
                         Text(LocalizedStringKey("orderLifecycle.question." + review.action.rawValue))
@@ -393,7 +393,7 @@ struct OrderLifecycleField: View {
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity).padding(.vertical, CYSpacing.sm)
                 }
                 Section {
                     OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)

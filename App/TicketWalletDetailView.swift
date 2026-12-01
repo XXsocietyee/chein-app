@@ -196,7 +196,7 @@ import SwiftUI
                 TicketPassPresentView(ticket: ticket) { presenting = false }
                     .cyHeroDestination("present", in: presentHero)
             } else {
-                Color.black.ignoresSafeArea().onAppear { presenting = false }
+                CYColor.bgPage.ignoresSafeArea().onAppear { presenting = false }
             }
         }
     }
@@ -403,8 +403,8 @@ private struct TicketWalletEntitlementRow: View {
         }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.md))
             layout {
                 Group {
                     if let name = entitlement.chapterName, !name.isEmpty { Text(verbatim: name) }

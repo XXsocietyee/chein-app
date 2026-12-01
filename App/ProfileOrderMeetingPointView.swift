@@ -41,7 +41,7 @@ import SwiftUI
     let model: ProfileOrderMeetingPointModel
     let current: @MainActor () -> ProfileOrderMeetingPointContext?
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Button { model.prepare(current: current()) } label: {
                 Label("profile.orderMap.open", systemImage: "map").frame(maxWidth: .infinity)
             }

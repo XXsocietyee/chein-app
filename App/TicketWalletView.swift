@@ -229,7 +229,7 @@ import SwiftUI
         if focusPhase == .resolving {
             // MP signup wxml:34 loading-label 正在定位原报名凭证.
             ProgressView { Text("ticketWallet.focus.resolvingLabel") }
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                 .accessibilityIdentifier("ticketWallet.focus.resolving")
         } else if focusPhase == .missing {
             CYStateView(content: .empty(glyph: "ticket", title: appLocalized("ticketWallet.focus.missing", locale: locale),
@@ -380,7 +380,7 @@ private struct TicketWalletRow: View {
     }
     var body: some View {
         let dimmed = ticket.status == .cancelled || ticket.status == .expired || ticket.isWalletLocked
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             // a11y-dt r3 run 108: only the art dims on a cancelled / expired card; the text keeps full contrast.
             Group {
                 coverBand
@@ -388,7 +388,7 @@ private struct TicketWalletRow: View {
             }
             .saturation(dimmed ? 0 : 1)
             .opacity(dimmed ? 0.5 : 1)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 // Owner rule (MP 2026-10-28): no status on the card. Only the MP tag: M月D日开始 / 退款中 / 已通关 / 未通关.
                 TicketWalletCardTag(ticket: ticket)
                 TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
@@ -477,7 +477,7 @@ private struct TicketWalletCardTag: View {
             if let soon = Self.startsSoon(ticket) {
                 // Design pass me (P2, P5): within a day of the start the tag ticks down like the event's Live Activity.
                 Label {
-                    HStack(spacing: 4) {
+                    HStack(spacing: CYSpacing.xs) {
                         Text("passme.ticket.startsIn")
                         CYCountdown(until: soon, style: nil, tint: nil)
                     }

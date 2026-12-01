@@ -144,7 +144,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                 // System bottom bar (toolbar material), as Mail/Wallet pin their one action.
                 VStack(spacing: 0) {
                     Divider()
-                    VStack(spacing: 8) {
+                    VStack(spacing: CYSpacing.sm) {
                         if overMax {
                             // Source 一次最多合并 50 笔订单 · 重新选择 (FIN-13-7).
                             InvoiceLaunchWriteNoticeView(notice: InvoiceLaunchWriteNotice(action: .apply, kind: .tooMany, code: nil), onReselect: reselect)
@@ -153,7 +153,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             InvoiceLaunchWriteNoticeView(notice: notice, onReselect: reselect)
                         }
                         // MP bmbottom: the inline notice and 提交申请 only; 总计 stays in 开票金额 above.
-                        HStack(spacing: 12) {
+                        HStack(spacing: CYSpacing.md) {
                             Button {
                                 guard let titleID, canSubmit else { return }
                                 let intent = InvoiceLaunchApplyIntent(titleID: titleID, selected: selected,
@@ -171,8 +171,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             .disabled(!canSubmit).accessibilityIdentifier("invoice.submit")
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, CYSpacing.lg)
+                    .padding(.vertical, CYSpacing.md)
                 }
                 .background(.bar)
             }
@@ -180,6 +180,10 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         .cyPushedChrome(domain: .player)
         .cyPageTitle(verbatim: invoiceString("apply"))
         .listStyle(.insetGrouped)
+        .refreshable {
+            await model.refresh()
+            if model.overview != nil { keepValidSelection() }
+        }
         .onChange(of: model.identityRevision) { _, _ in titleID = nil; selected = []; choosingTitle = false; dismiss() }
         .onChange(of: model.overview?.titles) { _, _ in preselectTitle() }
         .onAppear { preselectTitle() }
@@ -250,10 +254,10 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         // a11y-dt r3: name and amount stack under the checkbox at accessibility sizes so neither is squeezed;
         // the empty checkbox ring uses .secondary (3:1 for a control outline; .tertiary did not reach it).
         let texts = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
         return Button { toggle(order, in: all) } label: {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: CYSpacing.md) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))

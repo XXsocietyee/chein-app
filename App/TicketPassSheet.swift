@@ -103,7 +103,7 @@ enum CYPassCardPick {
         case .loaded(let snapshot):
             if let ticket = current(in: snapshot) {
                 ScrollView {
-                    VStack(spacing: 16) {
+                    VStack(spacing: CYSpacing.lg) {
                         let openable = snapshot.tickets.filter { $0.action == .detail }
                         if openable.count > 1, openable.contains(where: { $0.id == ticket.id }) {
                             // PLY-21-13 (MP signup index.js:655-708): several passes page sideways; the page in view is the
@@ -294,7 +294,7 @@ enum CYPassCardPick {
             header
             // NAT-13 (native-r2): a plain separator like Wallet's pass back; no notched tear shape.
             Divider().padding(.vertical, 11)
-            tile.padding(.horizontal).padding(.bottom, 20)
+            tile.padding(.horizontal).padding(.bottom, CYSpacing.xl)
         }
         .frame(maxWidth: .infinity)
         .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -316,9 +316,9 @@ enum CYPassCardPick {
             .frame(maxWidth: .infinity)
             .frame(height: typeSize.isAccessibilitySize ? 72 : 132)
             .clipped()
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 // PLY-21-5: MP 票夹 cards carry no status (index.wxml:57-58 「卡上不写状态」).
-                title.foregroundStyle(.primary).padding(.bottom, 4)
+                title.foregroundStyle(.primary).padding(.bottom, CYSpacing.xs)
                 Group {
                     Label { Text(verbatim: LocaleDisplay.civil(nonEmpty(ticket.participateDate), locale: locale)) } icon: { Image(systemName: "calendar") }
                     Label { Text(verbatim: nonEmpty(ticket.addressName)).lineLimit(2) } icon: { Image(systemName: "mappin.and.ellipse") }
@@ -351,7 +351,7 @@ enum CYPassCardPick {
     private func nonEmpty(_ s: String?) -> String { (s?.isEmpty == false) ? s! : "—" }
 
     @ViewBuilder private var tile: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: CYSpacing.md) {
             // MP k4 (j2 F-22): a cleared ticket or a locked (upcoming / refunding) one issues no entry code (PLY-21-4).
             if let codeFactory, ticket.status == .ready, ticket.clearedFlag != true, !ticket.isWalletLocked {
                 VerificationCodeView(model: codeFactory(.init(kind: .ticket, id: ticket.id)), embeddedQRSide: Self.qrSide)
@@ -368,7 +368,7 @@ enum CYPassCardPick {
     /// otherwise the state glyph. Never a drawn code.
     private var whiteTile: some View {
         let side = Self.qrSide
-        return VStack(spacing: 8) {
+        return VStack(spacing: CYSpacing.sm) {
             if ticket.status == .ready, let n = ticket.registrationNumber, !n.isEmpty {
                 Text(verbatim: n).font(.title2.weight(.semibold)).monospaced().foregroundStyle(.black)
                     .minimumScaleFactor(0.5).lineLimit(2).multilineTextAlignment(.center).textSelection(.enabled)
@@ -379,9 +379,9 @@ enum CYPassCardPick {
                 Text(LocalizedStringKey("ticketWallet.status." + ticket.status.rawValue)).font(.headline).foregroundStyle(.black.opacity(0.7))
             }
         }
-        .padding(12)
+        .padding(CYSpacing.md)
         .frame(width: side, height: side)
-        .padding(16)
+        .padding(CYSpacing.lg)
         .background(.white)
         .accessibilityIdentifier("ticketPass.whiteTile")
     }

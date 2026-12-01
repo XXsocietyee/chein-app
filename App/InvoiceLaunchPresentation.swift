@@ -314,7 +314,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                     ? (model.recheckMissed ? "titleSave.notFound" : "titleSave.unknown")
                     : (model.recheckMissed ? "notFound" : "unknown")
                 let subKey = savingTitle ? "titleSave.unknown.sub" : key + ".sub"
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Label { invoiceText(key) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(CYColor.warningText) }
                         .font(.body)
                     invoiceText(subKey)
@@ -378,7 +378,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
     let notice: InvoiceLaunchWriteNotice
     var onReselect: (() -> Void)? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Label { invoiceText(notice.titleKey) } icon: {
                 Image(systemName: notice.kind == .unknown ? "clock.badge.questionmark" : "exclamationmark.circle.fill")
                     .foregroundStyle(notice.kind == .unknown ? Color.secondary : CYColor.dangerText)

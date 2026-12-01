@@ -57,7 +57,7 @@ enum WalletFundsStagePhase: Equatable {
     let retry: () -> Void
     var body: some View {
         let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             switch phase {
             case .loading:
                 CYSkeleton(variant: .merchantMetric, labelText: Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))
@@ -192,7 +192,7 @@ struct WalletStatusMessage: View {
         WalletOrganizerFinanceIdentity.key(accountID: access.reader.session?.accountID, epoch: access.reader.session?.epoch)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text("wallet.earnings.finance.separate", tableName: "WalletEarningsOverview")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

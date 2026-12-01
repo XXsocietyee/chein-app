@@ -33,7 +33,7 @@ extension EnvironmentValues {
                     if model.phase == .used || model.phase == .expired || model.phase == .invalid || model.phase == .unavailable,
                        model.couponName != nil || model.couponDescription != nil {
                         Section {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 if let name = model.couponName { Text(verbatim: name).font(.headline) }
                                 if let description = model.couponDescription { Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary) }
                             }
@@ -124,7 +124,7 @@ extension EnvironmentValues {
         case .ready:
             if model.canDisplay {
                 // mp-mine r3: MP scene-qr-coupon voucher head (index.wxml:6): coupon name, then 出示给商家扫码核销.
-                VStack(spacing: 4) {
+                VStack(spacing: CYSpacing.xs) {
                     if let name = model.couponName { Text(verbatim: name).font(.headline) }
                     Text("couponCode.presentToMerchant").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -136,7 +136,7 @@ extension EnvironmentValues {
                 else if let bytes = model.imageBytes, let image = UIImage(data: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
-                        .padding(24).background(.white).accessibilityLabel("couponCode.image")
+                        .padding(CYSpacing.xxl).background(.white).accessibilityLabel("couponCode.image")
                         .frame(maxWidth: .infinity)
                 } else { CouponQRRenderFailed() }
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
@@ -196,7 +196,7 @@ extension EnvironmentValues {
             .accessibilityIdentifier("couponCode.failed")
         case .used:
             // Source used state: a large success disc, 已核销, then the redemption time.
-            VStack(spacing: 8) {
+            VStack(spacing: CYSpacing.sm) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.largeTitle)
                     .foregroundStyle(CYColor.successText)
@@ -277,7 +277,7 @@ extension CouponCodeView {
         if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                 .overlay { CouponQRLogoMark() }
-                .padding(24).background(.white).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
+                .padding(CYSpacing.xxl).background(.white).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
         } else { CouponQRRenderFailed() }
     }
 }
@@ -301,7 +301,7 @@ private struct CouponQRLogoMark: View {
 /// MP `qr__error`: `/images/no_data.svg` above 二维码未加载.
 private struct CouponQRRenderFailed: View {
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: CYSpacing.sm) {
             MPAsset.EmptyState.noData
                 .resizable()
                 .scaledToFit()

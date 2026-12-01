@@ -237,7 +237,7 @@ enum WalletPayoutCapability {
         let items = quickItems
         if !items.isEmpty {
             Section {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: CYSpacing.sm) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         item.primary(index == 0)
                     }
@@ -289,7 +289,7 @@ enum WalletPayoutCapability {
                     VStack(spacing: 0) {
                         ForEach(Array(monthRows.prefix(3).enumerated()), id: \.element.id) { index, row in
                             if index > 0 { Divider() }
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: row.changeReason ?? appLocalized("wallet.entry", locale: locale))
                                         .fixedSize(horizontal: false, vertical: true)
@@ -300,7 +300,7 @@ enum WalletPayoutCapability {
                                 Spacer(minLength: 8)
                                 Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0, locale: format.locale) } ?? ""))
                                     .monospacedDigit().privacySensitive()
-                            }.padding(.vertical, 8)
+                            }.padding(.vertical, CYSpacing.sm)
                                 .accessibilityElement(children: .combine)
                         }
                     }.accessibilityIdentifier("wallet.month.rows")
@@ -310,7 +310,7 @@ enum WalletPayoutCapability {
             } else if monthModel.pager.failed {
                 // MP earnings-overview eo-none: 没加载出来，点这里重试 (retryMonth).
                 Button("wallet.monthIncome.retry") { monthModel.reset(); Task { await loadMonth() } }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("wallet.monthIncome.retry")
             } else {
                 Text(verbatim: WalletIncomeDetailPageModel.unknownMoney).foregroundStyle(.secondary).frame(maxWidth: .infinity)
@@ -360,7 +360,7 @@ enum WalletPayoutCapability {
         } label: {
             Label(title, systemImage: icon)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, CYSpacing.sm)
     }
     /// 更多: the navigation rows that are not quick actions (destinations and gates unchanged).
     private var moreSheet: some View {
@@ -425,7 +425,7 @@ enum WalletPayoutCapability {
                     if !value.amountsKnown {
                         Text("wallet.amountsUnknown").accessibilityIdentifier("wallet.assets.unknown")
                     } else {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(verbatim: appLocalized("wallet.assets.availableBalanceLabel", locale: locale))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -433,7 +433,7 @@ enum WalletPayoutCapability {
                                 .cyText(.data2XL, monospacedDigit: true)
                                 .privacySensitive()
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, CYSpacing.xs)
                         .accessibilityIdentifier("wallet.assets.revolutCard")
                         if value.pendingSettlement.value > 0 { LabeledContent("wallet.pendingSettlement", value: format.amount(value.pendingSettlement, currency: value.currency)) }
                         ForEach(Array(value.complaintPeriod.enumerated()), id: \.offset) { _, item in
@@ -684,7 +684,7 @@ extension EnvironmentValues {
             let unit = points ? format.pointsUnit(for: value) : (first?.currency ?? "")
             let glyph: String? = points ? nil : WalletCurrencySymbol.symbol(first?.currency, locale: locale).flatMap { WalletCurrencySymbol.isGlyph($0) ? $0 : nil }
             let shown: String? = value.map { points ? WalletNumberLocalization.text($0.text, locale: locale) : WalletNumberLocalization.money($0.text, locale: locale) }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(points ? "wallet.pointsBalance" : "wallet.balanceHero") // MP 我的资产 label 账户余额; the nav title already says 余额流水
                     .font(.subheadline).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: glyph == nil ? 8 : 2) {
@@ -699,7 +699,7 @@ extension EnvironmentValues {
                 .accessibilityElement(children: .combine)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4)
+            .padding(.vertical, CYSpacing.xs)
             .accessibilityIdentifier("wallet.ledger.hero")
         }
     }
@@ -728,7 +728,7 @@ extension EnvironmentValues {
     private func ledgerRow(_ row: WalletLedgerRow) -> some View {
         let direction = income ? row.incomeDirection : row.assetDirection
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.md))
         let isIn = direction.rawValue == "income"
         return layout {
             if !stacked {
@@ -737,7 +737,7 @@ extension EnvironmentValues {
                     .foregroundStyle(isIn ? CYColor.successText : Color.secondary)
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 HStack(spacing: 6) {
                     if income, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
                         Text(LocalizedStringKey(badge))
@@ -756,8 +756,8 @@ extension EnvironmentValues {
                 }
             }
             Spacer(minLength: 8)
-            VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
-                HStack(spacing: 4) {
+            VStack(alignment: stacked ? .leading : .trailing, spacing: CYSpacing.xs) {
+                HStack(spacing: CYSpacing.xs) {
                     let signed = format.signed(row, points: points, income: income)
                     let symbolDelta: String? = (points || row.changeBalance == nil) ? nil : format.symbolMoney(signed, currency: row.currency)
                     if let symbolDelta {
@@ -770,7 +770,7 @@ extension EnvironmentValues {
                 }
                 .font(.body.weight(.medium)).monospacedDigit()
                 // FIN-18-8: MP `.is-income` uses the brand colour on 积分明细 (the system accent).
-                .foregroundStyle(isIn ? (points ? CYColor.brand : Color.green) : Color.primary)
+                .foregroundStyle(isIn ? (points ? CYColor.brand : CYColor.successText) : Color.primary)
                 if !points, let balance = row.afterBalance {
                     Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
@@ -862,7 +862,7 @@ enum WalletIncomeSegment: Hashable {
         return true
     }
     private var incomeBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             if showsRevenueTabs {
                 Picker("wallet.income", selection: $showsAllocations) {
                     Text("wallet.income.tab.income").tag(false)
@@ -900,7 +900,7 @@ enum WalletIncomeSegment: Hashable {
         }
     }
     private var incomeLedger: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             // PC-D-4-3 (MC-41): 收益明细 is drawn once, by the bar; no second in-content title.
             incomeSegments
             if financeAccess == nil, showsCooperationFinance {
@@ -1154,7 +1154,7 @@ enum WalletIncomeSegment: Hashable {
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text("wallet.withdrawal.rowTitle").font(.headline)
                         Text(format.amount(item.amount, currency: item.currency)).monospacedDigit()
                         Text(LocalizedStringKey(item.statusKey)).font(.subheadline).foregroundStyle(.secondary)
@@ -1301,7 +1301,7 @@ private struct WalletQuickAction: View {
     }
     func primary(_ on: Bool) -> Self { var copy = self; copy.isPrimary = on; return copy }
     private var label: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: CYSpacing.xs) {
             Image(systemName: icon).font(.title3).accessibilityHidden(true)
             Text(title).font(.caption)
                 .multilineTextAlignment(.center)
@@ -1355,20 +1355,20 @@ private struct WalletEarningsHero: View {
     let number: String
     let symbol: String?
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: CYSpacing.xs) {
             Text(label).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 if let symbol {
                     Text(symbol).font(.title.bold())
                 } else {
-                    Text("—").font(.subheadline).foregroundStyle(.secondary).padding(.trailing, 4)
+                    Text("—").font(.subheadline).foregroundStyle(.secondary).padding(.trailing, CYSpacing.xs)
                         .accessibilityLabel(Text(verbatim: ""))
                 }
                 Text(number).cyText(.data2XL, monospacedDigit: true)
             }
             .multilineTextAlignment(.center)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, CYSpacing.sm)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }

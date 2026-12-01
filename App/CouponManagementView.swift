@@ -104,7 +104,7 @@ import SwiftUI
                         Button {
                             detailItem = CouponManagementDetailItem(id: row.id)
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
                                     .font(.headline)
                                     .foregroundStyle(.primary)
@@ -125,7 +125,7 @@ import SwiftUI
                                         Text(LocalizedStringKey(row.state.key))
                                     } icon: {
                                         Image(systemName: row.state == .invalidated || row.state == .stopped ? "xmark.circle.fill" : "minus.circle.fill")
-                                            .foregroundStyle(row.state == .invalidated || row.state == .stopped ? Color.red : Color.secondary)
+                                            .foregroundStyle(row.state == .invalidated || row.state == .stopped ? CYColor.dangerText : Color.secondary)
                                     }
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -374,7 +374,7 @@ private struct CouponManagementDetailItem: Identifiable {
                 VStack(spacing: 0) {
                     Divider()
                     let isAX = dynamicTypeSize.isAccessibilitySize
-                    let layout = isAX ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                    let layout = isAX ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
                     layout {
                         Button {
                             if model.core.draft.dirty { discard = true } else { dismiss() }
@@ -395,8 +395,8 @@ private struct CouponManagementDetailItem: Identifiable {
                             .accessibilityIdentifier("couponManagement.publish.review")
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, CYSpacing.lg)
+                    .padding(.vertical, CYSpacing.md)
                 }
                 .background(.bar)
             }

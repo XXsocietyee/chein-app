@@ -55,6 +55,7 @@ import SwiftUI
             withAnimation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion)) { checkedIn = true }
         }
         .cyHaptic(.impactMedium, trigger: appeared)
+        .cyHaptic(.success, trigger: glowTick)
         .accessibilityIdentifier("ticketWallet.present")
         .cyDomainScreen(.player)
     }

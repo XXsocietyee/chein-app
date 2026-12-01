@@ -125,7 +125,7 @@ import Accessibility
         else if let currency {
             Section {
                 if let current = summary.months.last {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         // MP an-card__k: 「{月}收入」 / 「{月}提现」 (was the raw yyyy-MM id).
                         Group {
                             if mode == .income { Text("mp.analysis.monthIncome \(monthLabel(current.id))") }

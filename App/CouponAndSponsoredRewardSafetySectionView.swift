@@ -122,7 +122,7 @@ public struct CouponAndSponsoredRewardSafetySectionView: View {
 
     public var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 Text(verbatim: "卡券运行态与赞助奖池安全审计")
                     .cyText(.cardTitle)
                     .accessibilityIdentifier("couponSponsoredSafety.title")
@@ -148,7 +148,7 @@ public struct CouponAndSponsoredRewardSafetySectionView: View {
                     .cyText(.bodyCompact)
                     .accessibilityIdentifier("couponSponsoredSafety.capabilitiesGateStatus")
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, CYSpacing.xs)
 
             if snapshot.rows.isEmpty {
                 Text(verbatim: "暂无卡券与赞助奖池安全检查项")
@@ -200,7 +200,7 @@ private struct CouponSponsoredSafetyRowView: View {
     let row: CouponSponsoredSafetyRow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             HStack {
                 Text(verbatim: row.title)
                     .cyText(.bodyMedium)
@@ -218,7 +218,7 @@ private struct CouponSponsoredSafetyRowView: View {
                 .cyText(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, CYSpacing.xs)
         .accessibilityIdentifier("couponSponsoredSafety.row")
     }
 }

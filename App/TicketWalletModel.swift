@@ -111,7 +111,7 @@ struct TicketWalletOptionalField: View {
     var body: some View {
         if let value, !value.isEmpty {
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text(label).foregroundStyle(.secondary)
                     Text(verbatim: value).textSelection(.enabled)
                 }.fixedSize(horizontal: false, vertical: true)

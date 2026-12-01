@@ -27,7 +27,7 @@ struct ProfileOrdersView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var payButtonsTypeSize
     private var payButtonsLayout: AnyLayout {
-        payButtonsTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        payButtonsTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
     }
     @State private var orderEntry: SupportLookupEntry?
     @State private var lookedUpOrderID: Int64?
@@ -67,7 +67,7 @@ struct ProfileOrdersView: View {
     }
     /// One history row: the card link, the NIT-R11-1 visible menu, and the R7-MEM-16-1 swipe / context actions.
     @ViewBuilder private func orderListRow(_ order: ProfileOrder, now: Date) -> some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: .trailing, spacing: CYSpacing.sm) {
         HStack {
             NavigationLink { ProfileOrderDetailView(id: order.id, reader: reader, lifecycleCoordinator: lifecycleCoordinator, mediaScope: mediaScope, makeExternalMaps: makeExternalMaps, ticketReader: ticketReader, orderSupport: orderSupport, lookedUpOrderID: lookedUpOrderID, onOpenedOrder: { [owner = filterOwner] in lookupOpenedOrder($0, expectedOwner: owner) }) } label: {
                 ProfileOrderRow(order: order, historyState: order.historyState(now: now), statusKey: order.historyTagKey(now: now), showsPayButtons: showsPayButtons(order))
@@ -77,7 +77,7 @@ struct ProfileOrdersView: View {
             if hasCardAction(order), !showsPayButtons(order) {
                 Menu { cardExitButton(order) } label: {
                     Label("profile.orderExit.more", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("profile.order.cardMenu.\(order.id)")
@@ -201,7 +201,7 @@ struct ProfileOrdersView: View {
                                 Group {
                                     if historyLoading {
                                         ProgressView { Text("profile.loading") }
-                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                     } else if historyPageFailed {
                                         CYSectionFailure {
                                             Text("profile.orders.more.failed")
@@ -403,7 +403,7 @@ private struct ProfileOrderRow: View {
             Divider()
             footer
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, CYSpacing.xs)
     }
     private var stateChip: some View {
         OrderStatusChip(title: LocalizedStringKey(statusKey),
@@ -411,7 +411,7 @@ private struct ProfileOrderRow: View {
                         emphasized: historyState == .pendingPayment || historyState == .notStarted || historyState == .inProgress)
     }
     private var content: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: CYSpacing.md) {
             if !typeSize.isAccessibilitySize {
                 OrderCoverTile(systemImage: order.sourceMode == .freeExplore ? "figure.walk" : "map",
                                url: QuestifyCardArtwork.safeURL(order.coverURL), size: 60, seed: order.title ?? "")
@@ -419,8 +419,8 @@ private struct ProfileOrderRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 // Source moh-head: mode tag on the left, order state on the right.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) { modeTag; Spacer(minLength: 4); stateChip }
-                    VStack(alignment: .leading, spacing: 4) { modeTag; stateChip }
+                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) { modeTag; Spacer(minLength: 4); stateChip }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { modeTag; stateChip }
                 }
                 Group {
                     if let title = order.title, !title.isEmpty { Text(verbatim: title) }
@@ -441,7 +441,7 @@ private struct ProfileOrderRow: View {
                     if let mapURL = Self.mapURL(location) {
                         Button { openURL(mapURL) } label: { meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2) }
                             .buttonStyle(.borderless)
-                            .frame(minHeight: 44, alignment: .leading)
+                            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                             .accessibilityLabel(Text(verbatim: c.t("在地图中打开 ", "Open in Maps: ") + location))
                             .accessibilityIdentifier("profile.orderRow.address")
                     } else {
@@ -482,11 +482,11 @@ private struct ProfileOrderRow: View {
         return Text(verbatim: ProfileOrderYuan.text(amount))
     }
     private var footer: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
         return layout {
             // Source 实付款 ¥x; an unknown amount shows "—", never a currency caveat.
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
                 // Source: 待付款 while registrationStatus == 1, otherwise 实付款.
                 // MP OR-021: 待付款 reads pendingPayAmount and hides the whole line when it is missing.
                 if order.registrationStatus != 1 || order.pendingPayAmount != nil {
@@ -598,6 +598,8 @@ struct ProfileOrderDetailView: View {
         .onChange(of: ticketReader?.isConfigured) { _, _ in retireTicketEntry() }
         .onChange(of: id) { _, _ in retireTicketEntry() }
         .cyToast(message: $copyToast, tone: copyTone)
+        .cyHaptic(.success, trigger: copyToast != nil && copyTone == .success, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.warning, trigger: copyToast != nil && copyTone == .warning, where: CYHapticTransition.turnedOn)
     }
     @ViewBuilder private func orderDetailContent(_ order: ProfileOrder) -> some View {
             ProfileOrderMeetingPointHost(order: order, requestedID: id, reader: reader) { meetingPointEntry in
@@ -805,7 +807,7 @@ struct ProfileOrderTicketTimeRow: View {
             if let display = value.display(phoneTimeZone: phoneTimeZone) {
                 Text(verbatim: display).textSelection(.enabled).monospacedDigit()
             } else if case .source(let raw) = value {
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                     Text(verbatim: raw).textSelection(.enabled)
                     Text("profileTicketSchedule.unparsed").font(.footnote).foregroundStyle(.secondary)
                 }.fixedSize(horizontal: false, vertical: true)
@@ -836,9 +838,9 @@ private struct ProfileOrderHeroSection: View {
     }
     var body: some View {
         Section {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: CYSpacing.md) {
             OrderCoverTile(url: QuestifyCardArtwork.safeURL(order.coverURL), size: 72, fallback: MPAsset.EmptyState.iconTicketEmpty)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 // Unknown money is an em dash, never ¥0.
                 Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
                     .cyText(.dataXL).foregroundStyle(.primary)
@@ -854,7 +856,7 @@ private struct ProfileOrderHeroSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, CYSpacing.xs)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("profile.order.detail.hero")
         }
@@ -905,7 +907,7 @@ private struct ProfileOrderStateNoticeSection: View {
         if let notice = order.stateNotice() {
             Section {
                 // Native r2: system text styles; the state tag is secondary text, not a capsule.
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     headerLayout {
                         Text(LocalizedStringKey(notice.titleKey)).font(.headline)
                             .accessibilityAddTraits(.isHeader)
@@ -928,7 +930,7 @@ private struct ProfileOrderRefundPolicyText: View {
     @Environment(\.locale) private var locale
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
                 Text(verbatim: deadline).foregroundStyle(.primary)
             } else {

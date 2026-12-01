@@ -32,14 +32,14 @@ import UIKit
         // A concrete root activates even before the first presentation permit exists.
         ZStack(alignment: .leading) {
             if model.matches(context), let renderedPermit = model.permit {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     Button("profile.orderNumberCopy.open", systemImage: "doc.on.doc") {
                         guard scenePhase == .active,
                               let result = model.copy(renderedPermit, current: { context }, write: writeText) else { return }
                         onCopyResult?(result == .copied)
                         UIAccessibility.post(notification: .announcement,
                             argument: appLocalized(result == .copied ? "localCopy.copied" : "localCopy.failed", locale: locale))
-                    }.frame(minHeight: 44).accessibilityIdentifier("profile.orderNumberCopy.open")
+                    }.frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("profile.orderNumberCopy.open")
                     if let result = model.result {
                         Text(LocalizedStringKey(result == .copied ? "localCopy.copied" : "localCopy.failed"))
                             .cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
