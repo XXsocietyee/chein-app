@@ -21,9 +21,10 @@ sides changing the same language value in this batch.
 | integration head (lead) | ea53783ef | none (ledger re-refreshed). |
 | g1-play-story (follow-up) | e2b70ff9d | xcstrings: JSON merge. Post-merge fix: `PlayHelpLadderPanel.swift:415` untyped haptic (design lint FAIL) — superseded by the lane's own fix. |
 | g3-mp-delta | 5c94c19f9 | xcstrings: JSON merge. pbxproj registration auto-merged (generate_project.py: no diff). 1 retirement review added (21cabd60c, nearby merchant distance test). |
+| g5-journey | e46859ac3 | none (pbxproj auto-merged; generate_project.py: no diff). |
 | g1-play-story (final) | f7d0ab3d6 | PlayHelpLadderPanel.swift: took the lane's two typed sensoryFeedback modifiers over the integrator's interim fix. |
 
 Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g2-pages-ops, g3-content-render,
-g4-known-gaps, g4-wp11 (all PARTIAL); g5-kits, g5-journey (no branch yet).
+g4-known-gaps, g4-wp11 (all PARTIAL); g5-kits (not DONE yet).
 
 CI ledger: 6 retirement reviews added (tests removed by c88f0d399, e27cf126a, 376403dcb, 8c03910b4). `check` → PASS.
