@@ -39,6 +39,8 @@ import SwiftUI
     @State private var detailIssue: Error?
     @State private var commentIssue: Error?
     @State private var comments = SquareCommentPagination()
+    /// MP wave2 0701a18d: a page-1 comment re-read that fails while comments are shown keeps them, says so inline.
+    @State private var commentRefreshIssue: Error?
     @State private var detailLoading = false
     @State private var commentsLoading = false
     @State private var generation = 0
@@ -149,6 +151,11 @@ import SwiftUI
                             // Round 4 copy (MP square/detail wxml): the comment section failure reads 评论加载失败 / 重试.
                             SquareIssueView(error: commentIssue, retry: { Task { await loadComments(operation: generation, captured: key) } },
                                             title: comments.items.isEmpty ? "fixr3.square.commentsFailed" : "fixr3.square.moreCommentsFailed")
+                        }
+                        if let commentRefreshIssue, !comments.items.isEmpty {
+                            SquareIssueView(error: commentRefreshIssue, retry: { Task { await refreshAfterWrite(comments: true) } },
+                                            title: "square.comments.refreshFailed")
+                                .accessibilityIdentifier("square.comments.refreshFailed")
                         }
                         ForEach(SquareComment.threaded(comments.items)) { comment in
                             UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
@@ -724,8 +731,22 @@ import SwiftUI
     private func refreshAfterWrite(comments refreshComments: Bool) async {
         let captured = key, operation = generation
         if refreshComments {
-            comments = SquareCommentPagination()
-            await loadComments(operation: operation, captured: captured)
+            guard !comments.items.isEmpty else {
+                comments = SquareCommentPagination()
+                await loadComments(operation: operation, captured: captured)
+                return
+            }
+            // MP wave2 0701a18d: the thread stays on screen while page 1 is read again behind it.
+            commentRefreshIssue = nil
+            do {
+                let page = try await reader.squareComments(route: .init(id: id, generation: contentGeneration), pageNumber: 1)
+                guard captured == key, operation == generation else { return }
+                var fresh = SquareCommentPagination(); try fresh.accept(page)
+                comments = fresh
+            } catch is CancellationError {
+            } catch {
+                if captured == key, operation == generation { commentRefreshIssue = error }
+            }
             return
         }
         guard let value = try? await reader.squareDetail(route: .init(id: id, generation: contentGeneration)) else { return }
@@ -743,7 +764,7 @@ import SwiftUI
     private func reload() async {
         generation += 1
         let operation = generation, captured = key
-        post = nil; comments = SquareCommentPagination(); detailIssue = nil; commentIssue = nil
+        post = nil; comments = SquareCommentPagination(); detailIssue = nil; commentIssue = nil; commentRefreshIssue = nil
         legacyDeleted = false; legacyDeleteFailed = false
         detailLoading = false; commentsLoading = false; loadedKey = captured
         guard reader.isConfigured else { return }

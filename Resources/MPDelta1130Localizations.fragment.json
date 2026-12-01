@@ -416,6 +416,22 @@
           }
         }
       }
+    },
+    "square.comments.refreshFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comments didn't refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论没有刷新"
+          }
+        }
+      }
     }
   }
 }
