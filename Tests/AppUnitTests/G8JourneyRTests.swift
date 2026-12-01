@@ -62,3 +62,14 @@ import XCTest
         }
     }
 }
+
+extension G8JourneyRTests {
+    /// MP utils/roam-poi-presentation.js:5-24: the live place card meta line uses the MP category labels.
+    func testLivePlaceCardKindFollowsMiniProgramCategory() {
+        XCTAssertEqual(RoamLivePlaceCardFacts.kindKeyName(.park), "roam.cityGuide.category.park")
+        XCTAssertEqual(RoamLivePlaceCardFacts.kindKeyName(.street), "roam.cityGuide.category.street")
+        XCTAssertEqual(RoamLivePlaceCardFacts.kindKeyName(.shop), "roam.cityGuide.category.shop")
+        XCTAssertEqual(RoamLivePlaceCardFacts.kindKeyName(.landmark), "roam.cityGuide.category.landmark")
+        XCTAssertEqual(RoamLivePlaceCardFacts.kindKeyName(.merchant), "nativeR2.mapHome.kind.merchant")
+    }
+}

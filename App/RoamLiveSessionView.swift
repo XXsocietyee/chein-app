@@ -1371,8 +1371,17 @@ struct RoamLivePlaceCardFacts: View {
     let place: RoamPlace
     let showsBody: Bool
     var distanceMeters: Int? = nil
-    private var kindKey: LocalizedStringKey {
-        place.type == 2 ? "nativeR2.mapHome.kind.merchant" : "nativeR2.mapHome.kind.cityNode"
+    private var kindKey: LocalizedStringKey { LocalizedStringKey(Self.kindKeyName(RoamPinCategory(place: place))) }
+    /// MP `presentationForPoi` catLabel (utils/roam-poi-presentation.js:5-24): roam:park 公园绿地 / roam:street 宝藏街道 /
+    /// roam:shop 推荐店铺 / else 文化地标; type 2 stays 商家 (`RoamPlace` carries no merchantId to tell 合作商家 · 探店 from 商家据点).
+    static func kindKeyName(_ category: RoamPinCategory) -> String {
+        switch category {
+        case .merchant: return "nativeR2.mapHome.kind.merchant"
+        case .park: return "roam.cityGuide.category.park"
+        case .street: return "roam.cityGuide.category.street"
+        case .shop: return "roam.cityGuide.category.shop"
+        case .landmark: return "roam.cityGuide.category.landmark"
+        }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
