@@ -41,6 +41,7 @@ import SwiftUI
     @State private var countIn: Int?
     @State private var countInToken = UUID()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nativeGameSkin) private var skin
     @FocusState private var typingFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
@@ -221,7 +222,7 @@ import SwiftUI
                     Group {
                         if stopwatchOutcome == false {
                             Label { Text("playkit.stopwatch.missed") } icon: { Image(systemName: "xmark.circle.fill") }
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(CYStopwatchPalette.miss)
                         } else {
                             Text("playkit.stopwatch.round \(max(1, stopwatchRound))").foregroundStyle(.secondary)
                         }
@@ -396,7 +397,7 @@ import SwiftUI
             } icon: {
                 Image(systemName: outcome == true ? "checkmark.circle.fill" : outcome == false ? "xmark.circle.fill" : "stopwatch.fill")
             }
-            .foregroundStyle(outcome == true ? Color.green : outcome == false ? Color.orange : Color.secondary)
+            .foregroundStyle(outcome == true ? (skin?.ok.swiftUIColor ?? Color.green) : outcome == false ? CYStopwatchPalette.miss : Color.secondary)
             Text(verbatim: PlayTimedDisplayLocalization.seconds(Double(stopped) / 1000, locale: locale))
                 .cyText(.pageTitle, weight: .semibold, monospacedDigit: true)
             if outcome == false { Text(verbatim: stopwatchDeviation).font(.subheadline) }

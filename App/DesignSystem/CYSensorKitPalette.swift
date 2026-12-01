@@ -59,3 +59,8 @@ enum CYWalkPalette {
     static let statLabel = CYRGB(hex: 0x7C7C82).swiftUIColor
     static let statInk = CYRGB(hex: 0xF2F2F2).swiftUIColor
 }
+
+/// MP `playkit-stopwatch` `.sw__miss` 没停准 red #c2412d (on the light glass skin).
+enum CYStopwatchPalette {
+    static let miss = CYRGB(hex: 0xC2412D).swiftUIColor
+}
