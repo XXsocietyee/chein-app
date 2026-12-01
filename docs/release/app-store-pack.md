@@ -120,13 +120,13 @@ The description names features by what the voice table and the shipped screens c
 
 | Field | Value |
 |---|---|
-| Privacy policy URL | OWNER-TO-PROVIDE |
-| Support URL | OWNER-TO-PROVIDE |
+| Privacy policy URL | OWNER-TO-PROVIDE. PROPOSED (G2-launch): no hosted page exists in either repo; the text exists (MP `pages/privacy`, app `Core/SettingsSourceLegalCatalog.swift`). Host that same text on `www.chengyinhub.com` and enter its URL. No URL is invented here. |
+| Support URL | OWNER-TO-PROVIDE. PROPOSED: none hosted; a page on `www.chengyinhub.com` that lists the operator and the support phone below. |
 | Marketing URL | OWNER-TO-PROVIDE (optional) |
-| Support contact (email or phone, for App Review) | OWNER-TO-PROVIDE |
-| Terms of use / EULA link | OWNER-TO-PROVIDE |
-| China ICP filing number | OWNER-TO-PROVIDE |
-| Copyright line | OWNER-TO-PROVIDE |
+| Support contact (email or phone, for App Review) | OWNER-TO-PROVIDE. PROPOSED: 客服电话 15229020419, the number the MP privacy/agreement texts and the app's About page already publish (`Core/SettingsSourceLegalCatalog.swift:27`, `Core/SettingsAboutContracts.swift:36`). |
+| Terms of use / EULA link | OWNER-TO-PROVIDE. PROPOSED: Apple's standard EULA, unless the owner hosts the MP `pages/agreement` 用户服务协议 text and links it. |
+| China ICP filing number | OWNER-TO-PROVIDE. No public evidence; never invented. |
+| Copyright line | OWNER-TO-PROVIDE. PROPOSED: `2026 西安吾令文化传媒有限公司`, the operator named in the MP agreement and privacy texts (运营主体). |
 | Demo account for App Review (if the reviewer must sign in) | OWNER-TO-PROVIDE, created outside this repo; never committed |
 
 `https://www.chengyinhub.com/prod-api/` is the reviewed China API base URL (`Config/China.Production.xcconfig`). It is an API build input, not a privacy-policy or support URL.
@@ -201,11 +201,11 @@ Location. Requested after an in-app explanation card, when-in-use authorization 
 
 Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods, memberships or in-app purchases are sold. The app takes payment only for registration to real-world, in-person activities at a physical venue (Guideline 3.1.3(e)), through WeChat Pay, Alipay or Apple Pay.
 
-User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE].
+User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE; PROPOSED 客服电话 15229020419, see section 2].
 
 Account deletion. Me > Settings > Close account (注销账号). Accounts with a phone number confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple. The request is submitted in the app.
 
-Privacy policy: [OWNER-TO-PROVIDE]. Support: [OWNER-TO-PROVIDE].
+Privacy policy: [OWNER-TO-PROVIDE; no hosted URL exists, the in-app text is in Settings]. Support: [OWNER-TO-PROVIDE; PROPOSED 15229020419].
 ```
 
 Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `App/WalletCommerceViews.swift:91` (`WalletPayoutCapability.isOn = false`) gating every withdrawal entry; `docs/release/app-review-notes.md` for the unconfigured-build facts.

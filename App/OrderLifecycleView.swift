@@ -174,10 +174,20 @@ import SwiftUI
             summary(detail)
             payment(detail)
             if detail.summary().state == .pendingPayment, detail.id > 0 {
-                // Gap #9: the same "Pay with" choice as the sheet (OrderRepaySection). fix/1128-cn-pay P1-2: a
-                // server-confirmed paid read reloads this order detail.
-                OrderRepaySection(detail: detail, consented: coordinator.issue != .reconsentRequired,
-                                  onSettled: { reloadAfterPayment(detail.id) }, onPaid: { reloadAfterPayment(detail.id) })
+                if OrderInAppRepayPolicy.offersInAppRepay(purchaseKind: detail.purchaseKind) {
+                    // Gap #9: the same "Pay with" choice as the sheet (OrderRepaySection). fix/1128-cn-pay P1-2: a
+                    // server-confirmed paid read reloads this order detail.
+                    OrderRepaySection(detail: detail, consented: coordinator.issue != .reconsentRequired,
+                                      onSettled: { reloadAfterPayment(detail.id) }, onPaid: { reloadAfterPayment(detail.id) })
+                } else {
+                    // G2-launch 3.1.1: a self-play pass is a digital good; no WeChat / Alipay re-pay in the app.
+                    Section {
+                        Label("profile.orders.payElsewhere", systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("orderLifecycle.repay.unavailable")
+                    }
+                }
             }
             timeline(detail)
             refund(detail)

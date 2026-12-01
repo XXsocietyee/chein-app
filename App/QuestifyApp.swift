@@ -292,7 +292,8 @@ struct SessionRootView: View {
     @Environment(\.scenePhase) private var personalShareScenePhase
     @ObservedObject var session: AppSession
     @StateObject private var merchantRootCoordinator = MerchantRootModeCoordinator()
-    @State private var browsingAsGuest=false
+    /// G2-launch: a returning guest opens on the tabs (MP: no sign-in on open); first run shows the welcome.
+    @State private var browsingAsGuest=WelcomeGuestLaunch.startsAsGuest()
     @State private var selectedTab=RootTab.home
     /// W3-6: one-shot presentation requests from a chein:// link; the owning screen clears them when it consumes them.
     @State private var deepLinkTicketPass=false

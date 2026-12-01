@@ -286,3 +286,20 @@ private extension KeyedDecodingContainer {
         return value
     }
 }
+
+/// G2-launch (App Store 3.1.1): an unpaid self-play pass order (`purchaseKind` 2 / `SELF_PASS`) unlocks in-app play,
+/// a digital good. The MP pays it through WeChat virtual payment (XPAY, `utils/checkout/selfplay-xpay-pay.js`); the
+/// backend refuses the app channel for XPAY-routed orders (409 `XPAY_CHANNEL_ONLY`) but still issues WeChat APP pay
+/// for a JSAPI-routed one (merchant-owned topic). Until StoreKit sells it (`ReleaseMoneyWriteSwitch.virtualGoodsEnabled`),
+/// order detail offers no in-app re-pay for it. Guided tickets, activity tickets and explore passes are unchanged.
+public enum OrderInAppRepayPolicy {
+    public static func isSelfPlayPass(_ purchaseKind: String?) -> Bool {
+        guard let kind = purchaseKind?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() else { return false }
+        return kind == "SELF_PASS" || kind == "SELF_PLAY_PASS" || kind == "2"
+    }
+
+    public static func offersInAppRepay(purchaseKind: String?,
+                                        virtualGoodsEnabled: Bool = ReleaseMoneyWriteSwitch.virtualGoodsEnabled) -> Bool {
+        !isSelfPlayPass(purchaseKind) || virtualGoodsEnabled
+    }
+}

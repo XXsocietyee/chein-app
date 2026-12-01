@@ -219,10 +219,17 @@ def check_one_app_runtime_market(root: Path, failures: list[str]) -> None:
         if -1 in order or order != sorted(order):
             failures.append("Core/UserMarket.swift: resolution order must be account region, sign-in phone, device region, build")
     stripe = (root / "App/StripePayBridge.swift").read_text(encoding="utf-8")
+    # fix 11-28 P1-3 (commit 7332e1b33): Stripe is chosen per order from the quote/order currency and
+    # paymentChannels (StripePayEligibility), never from the shared deployment's market. The bridge stays behind
+    # the same payment switch as the China pay step.
     if "regionalConfiguration?.market == .unitedStates" in stripe or \
-            "RegionalLaunchConfiguration.storefrontMarket == .unitedStates" not in stripe:
-        failures.append("App/StripePayBridge.swift: Apple Pay / Stripe must key off the per-user market "
-                        "(RegionalLaunchConfiguration.storefrontMarket), not the shared deployment's market")
+            "RegistrationPayBridge.paymentsOpen(session)" not in stripe:
+        failures.append("App/StripePayBridge.swift: Apple Pay / Stripe must stay behind RegistrationPayBridge.paymentsOpen "
+                        "and must not key off the shared deployment's market")
+    eligibility = root / "Core/StripePayContracts.swift"
+    eligibility_text = eligibility.read_text(encoding="utf-8") if eligibility.exists() else ""
+    if "currency" not in eligibility_text or "paymentChannels" not in eligibility_text:
+        failures.append("StripePayEligibility must pick Stripe from the order currency and paymentChannels")
 
 
 def check_no_debug_fixtures_or_test_host_in_release(root: Path, excluded_names: set[str], failures: list[str]) -> None:

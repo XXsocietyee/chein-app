@@ -181,6 +181,7 @@
         "FreeExploreBundleReadHostTests",
         "FreeExploreBundleReservationTransportTests",
         "G1ProductionGatesEndToEndTests",
+        "G2LaunchGuestBrowseTests",
         "G6AccessibilityCopyTests",
         "G6CapabilityGrantTests",
         "GameJournalCompositionAndPlaySummarySectionViewTests",

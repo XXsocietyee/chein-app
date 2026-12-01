@@ -2,6 +2,11 @@
 
 Not submitted. Not signed. This note does not change the numbers.
 
+**G2-launch, 2026-11-30:** the pair is now `1.0.0` (`2`), set by Lane T in `177fcaf04` through `Config/Base.xcconfig`
+(`python3 tools/bump_version.py` reads `MARKETING_VERSION=1.0.0`, `CURRENT_PROJECT_VERSION=2`). Launch-readiness to-do #4
+("bump to 1.0") is therefore done. Rule 5 still applies: before the next upload the owner raises the build with
+`python3 tools/bump_version.py --apply --marketing 1.0.0 --build 3`. The table and rule 8 below describe the 11-08 state.
+
 Checked against `origin/rc/20261108` at `67053ccb33c0e1ad35a7508f8546ae9076fd82e5` (2026-11-08 PT).
 
 ## Committed pair

@@ -169,6 +169,7 @@
         "Fix1128cWeatherReleaseCompositionTests",
         "FogOverlayLayerPixelTests",
         "G1ProductionGatesEndToEndTests",
+        "G2LaunchGuestBrowseTests",
         "G5JourneyProjectionTests",
         "G6CapabilityGrantTests",
         "GameJournalCompositionAndPlaySummarySectionViewTests",
