@@ -165,6 +165,7 @@ import SwiftUI
             }.cySheet(detents: [.large]) }
             .cySheet(item: $cloudReport) { item in
                 NavigationStack { SquareReportView(target: item.target, context: reportContext) }.presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
             }
             .cySheet(isPresented: $showsWorkspace) { Group {
                 if let workspace { NavigationStack { SquareWorkspaceView(coordinator: workspace) }.id(workspace.session) }

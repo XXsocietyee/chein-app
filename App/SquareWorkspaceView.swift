@@ -118,6 +118,7 @@ import UniformTypeIdentifiers
                             .accessibilityIdentifier("squareWorkspace.activityPicker")
                             .cySheet(isPresented: $showsActivityPicker) {
                                 CYSquareActivityPicker(provider: completedActivities) { draft.reference = .init(type: "ACTIVITY", id: $0.id) }
+                                    .presentationDragIndicator(.visible)
                             }
                     }
                     Button("squareWorkspace.loadReferences") { run { options = try await coordinator.referenceOptions(type: referenceType) } }.disabled(!coordinator.grants.live)
@@ -229,6 +230,7 @@ import UniformTypeIdentifiers
                     guard let entry = coordinator.local.first(where: { $0.id == id }), !entry.pending else { return }
                     run { try coordinator.discard(entry) }
                 })
+                .presentationDragIndicator(.visible)
         }
         .task(id: initialPostID) {
             do {
@@ -253,6 +255,7 @@ import UniformTypeIdentifiers
         .onChange(of: draft) { _, _ in coordinator.cancelReview() }
         .onChange(of: lane) { _, _ in coordinator.cancelReview(); options = []; localMedia.invalidate(); coordinator.clearRevisions() }
         .cyToast(message: $toastMessage, tone: .info)
+        .cyHaptic(.error, trigger: issue, where: CYHapticTransition.turnedOn)
         .alert(Text(verbatim: appLocalized("squareWorkspace.issue", locale: locale)), isPresented: $issue) {
             Button { issue = false } label: { Text(verbatim: appLocalized("squareWorkspace.close", locale: locale)) }
         } message: {

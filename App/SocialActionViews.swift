@@ -142,6 +142,7 @@ public enum SocialEditorPurpose: String, Identifiable {
             NavigationStack {
                 SocialActionReviewView(review: item, coordinator: coordinator, onClose: { review = nil; revision += 1 })
             }
+            .cySheet(detents: [.large])
         }
         .accessibilityIdentifier("social.editor")
         .cyDomainScreen(.player)
@@ -184,6 +185,15 @@ public enum SocialEditorPurpose: String, Identifiable {
     @State private var revision = 0
     private var current: Bool { coordinator.identity == review.identity }
     private var state: SocialActionState { _ = revision; return coordinator.state(target: review.target, generation: review.command.requiredGeneration) }
+    /// Haptics follow the confirmed write result on this review only (the sheet opens in `.reviewing`).
+    private static func becameAcknowledged(_ old: SocialActionState, _ new: SocialActionState) -> Bool {
+        if case .acknowledged = old { return false }
+        if case .acknowledged = new { return true }
+        return false
+    }
+    private static func becameRejected(_ old: SocialActionState, _ new: SocialActionState) -> Bool {
+        old != .rejected && new == .rejected
+    }
     var body: some View {
         List {
             if !current { SocialIssueView(error: SocialActionBlock.changed) }
@@ -247,6 +257,8 @@ public enum SocialEditorPurpose: String, Identifiable {
 #endif
             } }
             .interactiveDismissDisabled(busy)
+            .cyHaptic(.success, trigger: state, where: Self.becameAcknowledged)
+            .cyHaptic(.error, trigger: state, where: Self.becameRejected)
             .onChange(of: coordinator.identity) { _, _ in coordinator.synchronizeSession(); revision += 1 }
             .privacySensitive().accessibilityIdentifier("social.review")
         .cyDomainScreen(.player)

@@ -305,12 +305,15 @@ import SwiftUI
             if let deletion {
                 SquareDeletionConfirmView(target: item.target, excerpt: SquareDeletionConfirmView.excerpt(post?.contents), coordinator: deletion)
             }
-        }.presentationDetents([.medium, .large]) }
+        }.presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible) }
         .onChange(of: deletion?.phase) { _, phase in
             // A confirmed comment deletion refreshes the thread; a deleted post leaves no stale body on screen.
             if case .done(let target)? = phase { if case .post = target { post = nil; comments = SquareCommentPagination() } else { Task { await reload() } } }
         }
         .cyHaptic(.success, trigger: deletionDone, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.success, trigger: legacyDeleted, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.error, trigger: legacyDeleteFailed || legacyCommentDeleteFailed, where: CYHapticTransition.turnedOn)
         .onChange(of: key) { _, _ in deletion?.retire(); legacyDeleteConfirm = false; legacyCommentTarget = nil; legacyCommentDeleteFailed = false }
         .confirmationDialog(Text("square.xcx.delete.commentTitle"), isPresented: Binding(get: { legacyCommentTarget != nil }, set: { if !$0 { legacyCommentTarget = nil } }), titleVisibility: .visible, presenting: legacyCommentTarget) { comment in
             Button("square.xcx.delete.commentConfirm", role: .destructive) {
@@ -597,7 +600,7 @@ import SwiftUI
                         commentAuthor(comment)
                     }
                     Spacer(minLength: 8)
-                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date()).font(.caption).foregroundStyle(.secondary) }
+                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date()).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
                 }
                 if let name = comment.replyName(in: comments.items) {
                     Text("square.replyingTo \(name)").font(.caption).foregroundStyle(.secondary)

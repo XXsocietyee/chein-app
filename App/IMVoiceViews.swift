@@ -47,6 +47,7 @@ import SwiftUI
         .themeDomain(.player)
         .privacySensitive()
         .sensoryFeedback(.selection, trigger: recording)
+        .cyHaptic(.success, trigger: owner.expanded.visibleState, where: IMReviewHaptic.confirmed)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }
         .onAppear {
             device = IMVoiceDevice(enabled: { available })

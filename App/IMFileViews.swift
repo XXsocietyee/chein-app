@@ -26,6 +26,7 @@ import CryptoKit
             catch { failed = true }
         }
         .onAppear { owner.onChange = { revision += 1 }; owner.expanded.onChange = { revision += 1 } }
+        .cyHaptic(.success, trigger: owner.expanded.visibleState, where: IMReviewHaptic.confirmed)
         .onDisappear { owner.invalidate(); owner.onChange = nil; owner.expanded.onChange = nil; picking = false }
         .onChange(of: available) { _, value in if !value { picking = false; owner.invalidate() } }
         .onChange(of: scenePhase) { _, value in if value != .active { picking = false; owner.invalidate() } }

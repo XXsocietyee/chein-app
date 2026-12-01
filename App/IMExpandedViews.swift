@@ -145,6 +145,25 @@ extension View {
     }
 }
 
+/// Haptic transitions for a reviewed IM action: only a result that follows this screen's own review or submit
+/// counts, so a state restored on appearance (idle to acknowledged) stays silent.
+enum IMReviewHaptic {
+    private static func wasPending(_ state: IMReviewState) -> Bool {
+        switch state {
+        case .reviewing, .submitting, .outcomeUnknown: return true
+        default: return false
+        }
+    }
+    static func confirmed(_ old: IMReviewState, _ new: IMReviewState) -> Bool {
+        if case .acknowledged = new { return wasPending(old) }
+        return false
+    }
+    static func refused(_ old: IMReviewState, _ new: IMReviewState) -> Bool {
+        if case .rejected = new { return wasPending(old) }
+        return false
+    }
+}
+
 /// Blank server text is unknown. A real value, including 0, is left unchanged by callers.
 func imShownName(_ name: String) -> String {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -240,6 +259,8 @@ func imShownName(_ name: String) -> String {
             if focus == .location, permitsReply, writerReady, !hasPendingState, latitude.isEmpty { pickingPlace = true }
         }
         .onChange(of: model.state) { _, state in if case .acknowledged(.muted(let value)) = state { acknowledgedMuted = value } }
+        .cyHaptic(.success, trigger: model.state, where: IMReviewHaptic.confirmed)
+        .cyHaptic(.error, trigger: model.state, where: IMReviewHaptic.refused)
         .onChange(of: identity) { _, _ in clearDrafts(); acknowledgedMuted = nil; model.invalidateQueued(); model.state = model.owner.visibleState }
         .onChange(of: permitsReply) { _, allowed in if !allowed { clearDrafts(); model.invalidateQueued() } }
         .onChange(of: isConversationCurrent()) { _, current in if !current { clearDrafts(); model.invalidateQueued() } }
@@ -723,6 +744,8 @@ private extension IMOutgoingPayload {
              .presentationDragIndicator(.visible)
          }
          .onAppear { if available { model.observe() } }
+         .cyHaptic(.success, trigger: model.state, where: IMReviewHaptic.confirmed)
+         .cyHaptic(.error, trigger: model.state, where: IMReviewHaptic.refused)
          .onDisappear { stopOperation();model.retire();clear() }
          .onChange(of:available) { _,valid in if !valid { stopOperation();model.retire();clear() } else if model.appearance == nil { model.observe() } }
         .cyDomainScreen(.player)
@@ -829,6 +852,8 @@ private extension IMOutgoingPayload {
             .presentationDragIndicator(.visible) }
         }
         .onAppear { if available { model.observe() } }
+        .cyHaptic(.success, trigger: model.state, where: IMReviewHaptic.confirmed)
+        .cyHaptic(.error, trigger: model.state, where: IMReviewHaptic.refused)
         .onDisappear { stopOperation();model.retire();selected=nil;picking=false }
         .onChange(of:available) { _,value in if !value { stopOperation();model.retire();selected=nil;picking=false } else if model.appearance == nil { model.observe() } }
         .cyDomainScreen(.player)

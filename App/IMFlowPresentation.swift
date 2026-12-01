@@ -32,8 +32,9 @@ struct IMFlowStateMessage: View {
     private var color: Color {
         switch tone {
         case .neutral: return .secondary
-        case .attention: return .red
-        case .success: return .green
+        // Text-safe status tokens (4.5:1 in both appearances), the same as the sibling IM voice rows.
+        case .attention: return CYColor.dangerText
+        case .success: return CYColor.successText
         }
     }
     var body: some View {
