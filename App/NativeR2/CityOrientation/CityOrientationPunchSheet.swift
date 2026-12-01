@@ -444,7 +444,7 @@ import SwiftUI
             if let title = node.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
                 HStack(alignment: .top, spacing: CYSpacing.md) {
                     if let cover = PlayStationImageResolver.first(node.storyImage) {
-                        PlayStationArtwork(image: PlayStationImage(source: cover, tier: .game), title: title, aspectRatio: 1, cornerRadius: 10)
+                        PlayStationArtwork(image: PlayStationImage(source: cover, tier: .game), title: title, aspectRatio: 1, cornerRadius: CYRadius.sm)
                             .frame(width: 64)
                             .accessibilityHidden(true)
                     }
