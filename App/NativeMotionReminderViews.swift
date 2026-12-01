@@ -127,6 +127,11 @@ extension NativeStepsHostView {
 
 @MainActor struct NativeStepsControls: View {
     @Bindable var stage: NativeStepCoordinator
+    // Split out of `body` so the type checker stays fast (CI: expression too complex).
+    private var acceptedDelta: Int? { stage.receipt?["acceptedDelta"].integer }
+    private var stepsCompleted: Bool? { stage.receipt?["completed"].bool }
+    private static func stepsAdvanced(_ old: Int?, _ next: Int?) -> Bool { (next ?? 0) > (old ?? 0) }
+    private static func stepsJustCompleted(_ old: Bool?, _ next: Bool?) -> Bool { old != true && next == true }
     @Bindable var advanced: PlayAdvancedCoordinator
     let privacyURL: URL?
     @State private var purpose = false
@@ -223,12 +228,8 @@ extension NativeStepsHostView {
         }
         .modifier(NativeStepsFailureReport(issue: stage.issue, advanced: advanced))
         .onChange(of: advanced.state?.version) { _, version in if let version { stage.observeVersion(version) } }
-        .cyHapticEvent(.sensorStepsProgress, trigger: stage.receipt?["acceptedDelta"].integer) { old, next in
-            (next ?? 0) > (old ?? 0)
-        }
-        .cyHapticEvent(.sensorStepsComplete, trigger: stage.receipt?["completed"].bool) { old, next in
-            old != true && next == true
-        }
+        .cyHapticEvent(.sensorStepsProgress, trigger: acceptedDelta, where: Self.stepsAdvanced)
+        .cyHapticEvent(.sensorStepsComplete, trigger: stepsCompleted, where: Self.stepsJustCompleted)
         .onChange(of: advanced.isCurrent) { _, current in if !current { purpose = false; stage.invalidate() } }
         .onChange(of: scenePhase) { _, next in if next == .background { purpose = false; stage.interrupt() } }
         .onDisappear { stage.interrupt() }
