@@ -107,4 +107,11 @@ final class PlayKitG5KitParityTests: XCTestCase {
         let noTable = #"{"enabled":true,"mode":"PICK","title":"t","options":[{"id":"a","label":"A","correct":true},{"id":"b","label":"B"}],"rules":[{"k":"A","t":"x"}]}"#
         XCTAssertThrowsError(try ContentContractV1.validateQA(try qa(noTable)))
     }
+
+    // playkit-compass: SUBMIT_COMPASS may carry a fresh attemptId (sensor-contract withAttempt).
+    func testCompassSubmitAcceptsAttemptID() throws {
+        XCTAssertTrue(PlayKitChallengeAttempt.kinds.contains(.compass))
+        XCTAssertEqual(PlayKitChallengeAttempt.fresh(current: .integer(7), atRunStart: 6), 7)
+        XCTAssertNil(PlayKitChallengeAttempt.fresh(current: .integer(7), atRunStart: 7))
+    }
 }

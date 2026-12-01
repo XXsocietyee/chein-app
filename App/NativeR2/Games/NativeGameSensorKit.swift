@@ -399,7 +399,11 @@ import SwiftUI
         case .idle, .interrupted:
             return NativeGameSubmit(title: Text(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")),
                                     enabled: enabled && active && stage.supported,
-                                    identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
+                                    identifier: "playkit.sensor.calibrate", action: {
+                                        // MP compass `attempt.attemptAtRun`: the id held when this run began; only a newer one is sent.
+                                        if kind == .compass { attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key]) }
+                                        onDirty(); stage.begin(active: active)
+                                    })
         default:
             return nil
         }
@@ -410,7 +414,7 @@ import SwiftUI
 
     private func submitRun() {
         guard enabled, active, var payload = stage.payload else { return }
-        // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
+        // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout / compass.
         if PlayKitChallengeAttempt.kinds.contains(kind),
            let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
             payload[PlayKitChallengeAttempt.key] = .int(id)

@@ -155,8 +155,9 @@ public struct PlayKitScreenProjection: Equatable {
 /// device-reported submit carries it only when it is new since the run began (`freshAttempt`), never an old one.
 public enum PlayKitChallengeAttempt {
     public static let key = "attemptId"
-    /// The four device-reported kits in this lane that carry it (MP `playkit-view.js:1220-1229`).
-    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch]
+    /// The device-reported kits that carry it (MP `playkit-view.js:1220-1229`). G5: compass too — MP
+    /// `playkit-compass` submits `withAttempt({bearing}, {attemptId: freshAttempt(attemptId, attemptAtRun)})`.
+    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch, .compass]
     /// MP `attemptOf`: a positive safe integer (or all-digit string); anything else is no id.
     public static func id(_ value: PlayWireValue) -> Int? {
         if let number = value.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
