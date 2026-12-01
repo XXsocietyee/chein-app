@@ -645,7 +645,10 @@ struct TopicDetailView: View {
                     // G8-journey T (MP index.wxml paywall `topic-story-paywall__title` 解锁完整体验): the MP card has no
                     // separate 部分章节参与后解锁 line; the locked count row stays (w2-07 contract).
                     LabeledContent("topic.lockedChapters", value: String(value.lockedChapterCount)).accessibilityIdentifier("topic.lockedChapters")
-                    Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
+                    // Owner 2026-12-01 (v1 without IAP): the "unlock" pitch shows only with a buy action under it.
+                    if sellsSelfPlay(value) {
+                        Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
+                    }
                     // PC-B-1-15: the price of what unlocks (MP paywall price row); unknown price → row hidden.
                     if value.selfPlay == 1, selfPlayOnSale(value), let price = value.selfPlayPrice {
                         Text(verbatim: LocaleDisplay.money(price, locale: locale))  // owner decision 9: ¥12.50
@@ -913,7 +916,11 @@ struct TopicDetailView: View {
 
     /// release-readiness r3 run 15 (3.1.1): no injected gate and no self-play destination = nothing to buy here
     /// (square related topic, message topic), so the price and 立即解锁 stay hidden instead of opening the unavailable sheet.
-    private func selfPlayOnSale(_ value: TopicDetail) -> Bool { selfPlayOffered?(value) ?? (selfPlayDestination != nil) }
+    /// Owner 2026-12-01 (v1 without IAP): every mount, with or without an injected gate, hides the sale while payment is closed.
+    private func selfPlayOnSale(_ value: TopicDetail) -> Bool {
+        guard ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
+        return selfPlayOffered?(value) ?? (selfPlayDestination != nil)
+    }
     private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
         value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
     }

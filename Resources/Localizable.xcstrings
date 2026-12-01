@@ -395684,6 +395684,23 @@
           }
         }
       }
+    },
+    "registration.noiap.chooseAvailableTicket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an available ticket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择可报名的票种"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

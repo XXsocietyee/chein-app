@@ -54,6 +54,25 @@ public enum ReleaseCommerce {
         !closes(.withdrawal, host: host) && !closes(.payout, host: host)
     }
 
+    /// True when a sign-up can complete with no payment: a ¥0 ticket, or (no ticket list) a ¥0 starting price.
+    /// An unknown price is not free.
+    public static func offersFreeSignUp(ticketPrices: [Decimal?], minimumAmount: Decimal?) -> Bool {
+        if ticketPrices.isEmpty { return minimumAmount == Decimal.zero }
+        return ticketPrices.contains { $0 == Decimal.zero }
+    }
+
+    /// The tickets a player may pick while payment is closed: the free ones. With payment open, all of them.
+    public static func selectableTickets(_ tickets: [ActivityTicket], paymentOpen: Bool) -> [ActivityTicket] {
+        if paymentOpen { return tickets }
+        return tickets.filter { $0.price == Decimal.zero }
+    }
+
+    /// True when the sign-up CTA must not be constructed: payment is closed and nothing can be signed up for free.
+    public static func hidesPaidSignUp(ticketPrices: [Decimal?], minimumAmount: Decimal?, paymentOpen: Bool) -> Bool {
+        if paymentOpen { return false }
+        return !offersFreeSignUp(ticketPrices: ticketPrices, minimumAmount: minimumAmount)
+    }
+
     static func normalizedHost(_ raw: String?) -> String? {
         guard var text = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !text.isEmpty else { return nil }
         if text.hasPrefix("http://") || text.hasPrefix("https://") {

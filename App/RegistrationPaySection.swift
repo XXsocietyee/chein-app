@@ -343,6 +343,8 @@ extension EnvironmentValues {
 
     /// A missing amount stays on screen as an em dash. A decoded zero stays off this section.
     private var showsPaySection: Bool {
+        // Owner 2026-12-01 (v1 without IAP): no pay step is built while payment is closed, not even a locked one.
+        guard ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
         guard registrationID > 0 else { return false }
         guard let payableAmount else { return true }
         return payableAmount > .zero

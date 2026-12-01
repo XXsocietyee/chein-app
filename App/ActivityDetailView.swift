@@ -591,7 +591,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         CityOrientationEventDetailList(
             detail: detail,
             priceLine: pinnedSummary(detail),
-            cta: registrationEnabled ? cityEventCTA(detail) : nil,
+            cta: cityEventCTAShown(detail) ? cityEventCTA(detail) : nil,
             onDirections: directionsAction(detail),
             onReview: canReview(detail) ? { showsReview = true } : nil,
             topicDestination: detail.summary.linkedTopicID.flatMap { topicID in topicDestination.map { AnyView($0(topicID)) } },
@@ -635,6 +635,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     }
     /// `registrationAction` rules, in the same order: host cancel, blocked sign-up, sign-up (guest sign-in first),
     /// unavailable, then wallet / continue. The registration sheet keeps the paid gate it already has.
+    private func cityEventCTAShown(_ detail: ActivityDetail) -> Bool {
+        guard registrationEnabled else { return false }
+        if primaryAction == .signUp, paidSignUpHidden(detail), !viewerIsHost(detail) { return false }
+        return true
+    }
     private func cityEventCTA(_ detail: ActivityDetail) -> CityOrientationEventCTA {
         if let access = hostCancelAccess, !detail.isCancelled,
            ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: access.accountID) {
@@ -742,8 +747,22 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     }
     /// The pill and the first tile share one action: sign up opens the registration sheet, a registered viewer opens the wallet, cancelled does nothing.
     private var signUpBlocked: Bool {
-        if let access, case .allowed(let detail) = access { return detail.signUpBlock(now: Date()) != nil }
+        if let access, case .allowed(let detail) = access {
+            if paidSignUpHidden(detail) { return true }
+            return detail.signUpBlock(now: Date()) != nil
+        }
         return false
+    }
+    /// Owner 2026-12-01 (v1 without IAP): with payment closed, an activity with no free ticket shows no sign-up CTA.
+    /// The host footer (cancel) is not a purchase and stays.
+    private func paidSignUpHidden(_ detail: ActivityDetail) -> Bool {
+        let prices: [Decimal?] = detail.tickets.map { $0.price }
+        return ReleaseCommerce.hidesPaidSignUp(ticketPrices: prices, minimumAmount: detail.summary.minimumAmount,
+                                               paymentOpen: ReleaseMoneyWriteSwitch.paymentEnabled)
+    }
+    private func viewerIsHost(_ detail: ActivityDetail) -> Bool {
+        let hostID: Int? = hostCancelAccess?.accountID ?? viewerAccountID
+        return ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: hostID)
     }
     private var primaryActionEnabled: Bool {
         if primaryAction == .unavailable || primaryAction == .cancelled { return false }
@@ -777,6 +796,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     /// host footer the bar is hidden instead of showing an empty disabled pill.
     private func showsFooter(_ detail: ActivityDetail) -> Bool {
         guard registrationEnabled else { return false }
+        if primaryAction == .signUp, paidSignUpHidden(detail), !viewerIsHost(detail) { return false }
         guard primaryAction == .unavailable else { return true }
         let hostID: Int? = hostCancelAccess?.accountID ?? viewerAccountID
         return !detail.isCancelled && ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: hostID)
