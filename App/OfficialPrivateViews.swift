@@ -347,8 +347,14 @@ private extension Decimal {
                     .accessibilityIdentifier("official.broadcast.recover")
             }
             if let recoverError {
-                Text(verbatim: recoverError).font(.caption).foregroundStyle(CYColor.dangerText)
-                    .accessibilityIdentifier("official.broadcast." + "recoverError")
+                // MP wave2 0701a18d (official-mine wxml:31): title 这次恢复没有完成, reason underneath.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("official.broadcast.recoverFailed").font(.caption.weight(.semibold))
+                    Text(verbatim: recoverError).font(.caption)
+                }
+                .foregroundStyle(CYColor.dangerText)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("official.broadcast." + "recoverError")
             }
         }
         .confirmationDialog(Text("official.broadcast.recover"), isPresented: $confirmsRecover, titleVisibility: .visible) {

@@ -208,6 +208,22 @@
           }
         }
       }
+    },
+    "official.broadcast.recoverFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This restore didn't finish"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次恢复没有完成"
+          }
+        }
+      }
     }
   }
 }

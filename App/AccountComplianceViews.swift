@@ -269,6 +269,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     @ScaledMetric(relativeTo: .body) private var merchantMarkSide: CGFloat = 36
     @State private var document: SettingsLegalDocument?
     @State private var code = ""
+    /// The cancellation lease was paused by a trip to the background (not a brief `.inactive`).
+    @State private var cancellationPaused = false
     @State private var cancelReview = false
     @State private var cancelIntent: AccountDeregistrationIntent?
     @State private var marketingChange: ComplianceMarketingReview?
@@ -370,10 +372,15 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 return
             }
             guard destination == .cancellation else { return }
+            // MP wave2 9cedea3e: a brief interruption (notification banner, Control Center, the keyboard's one-time
+            // code from Messages) keeps the typed code, the consent tick and the in-flight SMS. Only a real trip to the
+            // background pauses the lease-bound flow (fail-closed) and re-reads on return.
+            if phase == .inactive { return }
+            if phase == .active, !cancellationPaused { return }
             code = ""; agreement = false; cancelReview = false; cancelIntent = nil
-            if phase != .active { model.pauseCancellation() }
-            else if let intent = model.cancellationIntent(resume: true) { Task { await loadCancellation(intent) } }
-            else { model.coordinator.noteSignedOut() }
+            if phase == .background { cancellationPaused = true; model.pauseCancellation() }
+            else if let intent = model.cancellationIntent(resume: true) { cancellationPaused = false; Task { await loadCancellation(intent) } }
+            else { cancellationPaused = false; model.coordinator.noteSignedOut() }
         }
         .cySheet(isPresented: $cancelReview) {
             if let intent = cancelIntent {
