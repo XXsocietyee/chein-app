@@ -292,7 +292,7 @@ extension EnvironmentValues {
                 if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
             } actions: { CYStateActions {
                 Button("club.enroll.retry") { Task { await refreshVisible() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(reader.loading)
                     .accessibilityIdentifier("club.enroll.loadRetry")
             } }
@@ -355,7 +355,7 @@ extension EnvironmentValues {
                 if let message = issue.message { Text(verbatim: message) }
             } actions: { CYStateActions {
                 Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(reader.detailLoading.contains(team.id))
                     .accessibilityIdentifier("club.enroll.retry.\(team.id)")
             } }
@@ -501,14 +501,14 @@ extension EnvironmentValues {
     /// (报名与退款), the same destination as the status chip; the roster no longer opens the public profile.
     @ViewBuilder private func profileControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { attendee(registrant) }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             // G6-a11y: one VoiceOver stop per person; the check-in status chip (same destination) is read as this value.
             .accessibilityValue(Text(checkinKey(registrant)))
             .accessibilityIdentifier("club.enroll.profile.\(registrant.id)")
     }
     private func checkinControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { checkinChip(registrant) }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityHidden(true)  // G6-a11y: duplicate of the person button, which speaks this status as its value
             .accessibilityIdentifier("club.enroll.checkin.\(registrant.id)")
     }

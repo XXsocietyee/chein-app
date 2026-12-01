@@ -34,8 +34,7 @@ extension EnvironmentValues {
                 } actions: { CYStateActions {
                     if let onLogin {
                         Button("mp.common.signIn", action: onLogin)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("team.signInAction")
                     }
                 } }.listRowBackground(Color.clear)
@@ -246,7 +245,7 @@ private struct TeamHomeRow: View {
                         let action = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
                         // Borderless keeps 移出 its own tap target instead of the whole row.
                         TeamMemberRow(member: member, remove: !readOnly && action.isAllowed(detail: detail) ? { model.prepare(action) } : nil)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .disabled(model.actionLocked)
                     }
                 } header: { Text("team.members.title") }
@@ -288,13 +287,9 @@ private struct TeamHomeRow: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let invitationCode, let detail = model.coordinator.detail {
-                VStack(spacing: 0) {
-                    Divider()
-                    VStack(spacing: 8) { invitationActions(detail: detail, invitationCode: invitationCode) }
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                }
-                .background(.bar)
+                VStack(spacing: CYDS.Space.x2) { invitationActions(detail: detail, invitationCode: invitationCode) }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
             }
         }
         .appNavigationTitle(invitationCode == nil ? "team.detail" : "team.invitation")
@@ -347,7 +342,7 @@ private struct TeamHomeRow: View {
             // mp-nav r3 (30): MP join.js:229-237 goDetail — the page under this one is the team detail, so go back
             // to it (it reads again on appear) instead of stacking a second detail.
             Button { dismiss() } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .buttonStyle(.cy(.primary)).disabled(model.running || model.coordinator.busy)
                 .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.invitation.backToDetail")
         }
@@ -355,7 +350,7 @@ private struct TeamHomeRow: View {
             NavigationLink {
                 TeamDetailView(lookup: .id(teamID), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true, readOnly: true)
             } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .buttonStyle(.cy(.primary)).disabled(model.running || model.coordinator.busy)
                 .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.postJoin.openDetail")
         }
@@ -364,7 +359,7 @@ private struct TeamHomeRow: View {
             NavigationLink {
                 TeamDetailView(lookup: .id(detail.team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
             } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.actionLocked)
+                .buttonStyle(.cy(.primary)).disabled(model.actionLocked)
                 .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.invitation.openDetail")
         }
@@ -378,7 +373,7 @@ private struct TeamHomeRow: View {
                 NavigationLink {
                     MPReviewedPageScreen(page: "pages/activity/baoming/baoming", query: ["activityId": String(owner.id)])
                 } label: { Text("fixr3.team.buyTicket").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.actionLocked)
+                    .buttonStyle(.cy(.primary)).disabled(model.actionLocked)
                     .accessibilityIdentifier("teamPage.buyTicket")
             } else {
                 actionButton(.join(teamID: detail.team.id, inviteCode: invitationCode), detail: detail,
@@ -442,7 +437,7 @@ private struct TeamHomeRow: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.actionLocked)
+                    .buttonStyle(.cy(.primary)).disabled(model.actionLocked)
                     .accessibilityIdentifier(action.key)
             } else {
                 // 解散队伍 is the source's danger action; native destructive role keeps it red.

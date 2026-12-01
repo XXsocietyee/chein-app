@@ -30,13 +30,13 @@ struct ClubOpsFailureSection: View {
             } actions: { CYStateActions {
                 if copy.backTitle != nil {
                     Button { dismiss() } label: { Text("action.back") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("clubOps.failure.back")
                 } else if let key = copy.retryKey {
                     Button(action: retry) {
                         Label { Text(LocalizedStringKey(key), tableName: "ClubOpsCustomer") } icon: { Image(systemName: "arrow.clockwise") }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("clubOps.failure.retry")
                 }
             } }
@@ -146,7 +146,7 @@ struct ClubOpsFailureSection: View {
                 Button { Task { await pager.loadMore(readPage) } } label: {
                     Text("clubOps.customers.loadMoreFailed", tableName: "ClubOpsCustomer").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text))
                 .accessibilityIdentifier("clubOps.customers.loadMoreRetry")
             }
         } header: {
@@ -482,9 +482,7 @@ struct ClubOpsTagFlow: View {
                     Button { removable(index) } label: {
                         Label { Text(verbatim: tag.isEmpty ? "—" : tag) } icon: { Image(systemName: "xmark") }
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityLabel(Text("clubOps.customer.removeTag \(tag)", tableName: "ClubOpsCustomer"))
                     .accessibilityIdentifier("clubOps.customer.removeTag.\(index)")
                 } else {
@@ -533,7 +531,7 @@ struct ClubOpsCustomerTagRemarkEditor: View {
                 Label { Text("clubOps.customer.addTag", tableName: "ClubOpsCustomer") } icon: { Image(systemName: "plus") }
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
             }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
                 .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("clubOps.customer.addTag")
         }
@@ -565,7 +563,7 @@ struct ClubPhoneCallButton: View {
                 .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("club.phoneCall.label \(name ?? "—")"))
         .accessibilityIdentifier("club.phoneCall")
     }

@@ -171,7 +171,7 @@ extension EnvironmentValues {
                                         callOpened = nil
                                         openURL(url) { accepted in callOpened = accepted }
                                     } label: { Label("cooperation.nearby.call", systemImage: "phone") }
-                                        .buttonStyle(.bordered).accessibilityIdentifier("cooperation.nearby.call.\(row.id)")
+                                        .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("cooperation.nearby.call.\(row.id)")
                                 }
                             }
                         }
