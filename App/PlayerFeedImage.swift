@@ -10,9 +10,13 @@ enum PlayerFeedImages {
     @MainActor
     static func image(for url: URL, maxPixel: Int) async -> UIImage? {
         let key = "\(maxPixel)|\(url.absoluteString)"
+        if let decoded = decodedImage(for: url, maxPixel: maxPixel) {
+            store.touch(key)
+            return decoded
+        }
         if let cached = store.peek(key) {
             store.touch(key)
-            return UIImage(data: cached)
+            return await CYDecodedImageCache.shared.decode(cached, key: key, maxPixel: maxPixel)
         }
         guard let origin = ObjectCardMediaPolicy.origin(url.absoluteString) else { return nil }
         let thumb: Data
@@ -28,9 +32,15 @@ enum PlayerFeedImages {
         } catch {
             return nil
         }
-        if Task.isCancelled { return store.peek(key).flatMap { UIImage(data: $0) } }
-        guard store.insert(thumb, for: key) else { return nil }
-        return UIImage(data: thumb)
+        guard store.insert(thumb, for: key) || store.peek(key) != nil else { return nil }
+        // Decode once, off the main actor, so the first draw and later scroll-backs do not decode on main.
+        return await CYDecodedImageCache.shared.decode(thumb, key: key, maxPixel: maxPixel)
+    }
+
+    /// The display-ready thumbnail already decoded for this URL and size, read synchronously by cells
+    /// so a cell that scrolls back into a lazy stack shows its image on the first frame instead of the placeholder.
+    static func decodedImage(for url: URL, maxPixel: Int) -> UIImage? {
+        CYDecodedImageCache.shared.image(for: "\(maxPixel)|\(url.absoluteString)")
     }
 }
 
@@ -69,7 +79,11 @@ struct PlayerFeedRemoteImage<Placeholder: View, Failure: View>: View {
         Group {
             switch phase {
             case .waiting:
-                placeholder()
+                if let cached = PlayerFeedImages.decodedImage(for: url, maxPixel: maxPixel) {
+                    Image(uiImage: cached).resizable().scaledToFill().accessibilityLabel(Text("media.destination.image"))
+                } else {
+                    placeholder()
+                }
             case .failed:
                 failure()
             case .ready(let image):
@@ -77,6 +91,10 @@ struct PlayerFeedRemoteImage<Placeholder: View, Failure: View>: View {
             }
         }
         .task(id: url) {
+            if let cached = PlayerFeedImages.decodedImage(for: url, maxPixel: maxPixel) {
+                phase = .ready(cached)
+                return
+            }
             phase = .waiting
             guard let image = await PlayerFeedImages.image(for: url, maxPixel: maxPixel) else {
                 if !Task.isCancelled { phase = .failed }

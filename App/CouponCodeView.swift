@@ -22,6 +22,8 @@ extension EnvironmentValues {
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
     @State private var viewPresentation = CouponCodeViewPresentation()
+    /// G6-perf: the server QR is decoded once per payload, not on every countdown tick.
+    @State private var qrBytesMemo = CYDecodedBytesMemo()
     private struct TaskKey: Hashable { let active: Bool; let presentationID: UUID? }
     var body: some View {
         let appearance = viewPresentation
@@ -133,7 +135,7 @@ extension EnvironmentValues {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("couponCode.voucherHead")
                 if let token = model.displayToken { CouponLocalQRImage(token: token).frame(maxWidth: .infinity) }
-                else if let bytes = model.imageBytes, let image = UIImage(data: bytes) {
+                else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
                         .padding(24).background(.white).accessibilityLabel("couponCode.image")
@@ -268,10 +270,12 @@ extension CouponCodeView {
     let token: String
     private var image: UIImage? {
         // "H": the MP voucher covers the centre with the brand mark, so keep the highest error correction.
-        let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
-        guard let output = filter.outputImage,
-              let cg = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: cg)
+        // G6-perf: shared context and cache; the countdown tick no longer rebuilds a CIContext.
+        CYQRCodeImageCache.image(key: "H|" + token) { context in
+            let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
+            guard let output = filter.outputImage else { return nil }
+            return context.createCGImage(output, from: output.extent)
+        }
     }
     var body: some View {
         if let image {

@@ -67,6 +67,7 @@
         "BackgroundTaskAndScenePhaseLifecycleSectionViewTests",
         "Batches24To27ThreeDocsFullClosureAppUnitTests",
         "BeGapMerchantSwitchTests",
+        "CYDecodedImageCacheTests",
         "CityPlayerReadCompositionTests",
         "CitySwitchAndCrossCityRoamingSectionViewTests",
         "CloseW5dMerchantOperationsHomeStateTests",

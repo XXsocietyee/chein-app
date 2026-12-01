@@ -93,6 +93,14 @@ enum CYCachedAsyncImageRole: Equatable {
         case .shelf: return 280
         }
     }
+
+    /// G6-perf: decode size. A shelf is 280 pt (840 px at 3x); a cover is at most a phone width (about 1290 px at 3x).
+    var maximumPixel: Int {
+        switch self {
+        case .cover: return 1400
+        case .shelf: return 900
+        }
+    }
 }
 
 /// Placeholder until an image is known, then the cached bytes, or a failure after a load was attempted.
@@ -182,6 +190,9 @@ struct CYCachedAsyncImage: View {
     @State private var phase: CYCachedAsyncImagePhase = .placeholder
     @State private var phaseKey: String?
     @State private var attempt = 0
+    @State private var decodeFailedKey: String?
+    /// Bumped after an off-main decode lands so the body re-reads the decoded cache.
+    @State private var decodeRevision = 0
 
     init(
         _ source: String?,
@@ -205,22 +216,35 @@ struct CYCachedAsyncImage: View {
     }
 
     @ViewBuilder private var tile: some View {
+        let _ = decodeRevision // re-read the decoded cache after an off-main decode lands
         switch visiblePhase {
         case .placeholder:
             placeholder
         case .failed:
             failure
-        case .ready(let data):
-            if let image = UIImage(data: data) {
+        case .ready:
+            // G6-perf: never `UIImage(data:)` in body. The bitmap is downsampled off the main actor in `load()`
+            // and read back here from the decoded cache; until then the placeholder keeps the frame.
+            if let image = decodedImage {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
                     .accessibilityLabel(Text("cy.cachedImage.placeholder"))
                     .accessibilityIdentifier(Self.imageAccessibilityID)
-            } else {
+            } else if decodeFailedKey == decodedKey, decodedKey != nil {
                 failure
+            } else {
+                placeholder
             }
         }
+    }
+
+    private var decodedKey: String? {
+        CYCachedAsyncImageSource.key(from: source).map { CYDecodedImageCache.key($0, maxPixel: role.maximumPixel) }
+    }
+
+    private var decodedImage: UIImage? {
+        decodedKey.flatMap { CYDecodedImageCache.shared.image(for: $0) }
     }
 
     private var placeholder: some View {
@@ -282,6 +306,12 @@ struct CYCachedAsyncImage: View {
         }
         let resolved = await CYCachedAsyncImageModel.resolve(source: source, store: store, loader: loader)
         guard !Task.isCancelled else { return }
+        if case .ready(let data) = resolved, let decodeKey = decodedKey, CYDecodedImageCache.shared.image(for: decodeKey) == nil {
+            let image = await CYDecodedImageCache.shared.decode(data, key: decodeKey, maxPixel: role.maximumPixel)
+            guard !Task.isCancelled else { return }
+            decodeFailedKey = image == nil ? decodeKey : nil
+            decodeRevision &+= 1
+        }
         phaseKey = key
         phase = resolved
     }

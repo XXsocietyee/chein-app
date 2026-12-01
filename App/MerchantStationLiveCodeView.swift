@@ -164,12 +164,15 @@ private struct MerchantStationLiveCodeCleanupIdentity {
 
 @MainActor private struct MerchantStationLiveQRCode: View {
     let code: String
+    private static let context = CIContext(options: [.cacheIntermediates: false])
     private var image: UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(code.utf8); filter.correctionLevel = "M"
-        guard let output = filter.outputImage,
-              let bitmap = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: bitmap)
+        // G6-perf: one context for the station code, not one per render.
+        CYQRCodeImageCache.image(key: "station|" + code) { _ in
+            let filter = CIFilter.qrCodeGenerator()
+            filter.message = Data(code.utf8); filter.correctionLevel = "M"
+            guard let output = filter.outputImage else { return nil }
+            return Self.context.createCGImage(output, from: output.extent)
+        }
     }
     var body: some View {
         if let image {

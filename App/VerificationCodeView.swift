@@ -196,12 +196,8 @@ extension EnvironmentValues {
     var side: CGFloat? = nil
     var renderFailedKey: LocalizedStringKey = "verificationCode.renderFailed"
     private var image: UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
         // "H": the MP cy-qr-voucher centre logo covers the middle of the code; level H keeps it readable.
-        filter.message = Data(code.utf8); filter.correctionLevel = "H"
-        guard let output = filter.outputImage,
-              let bitmap = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: bitmap)
+        CYQRCodeImageCache.image(for: code, correctionLevel: "H")
     }
     var body: some View {
         if let image {
