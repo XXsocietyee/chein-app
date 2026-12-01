@@ -706,7 +706,7 @@ struct ClubGovernanceReadView: View {
                     // leaving for the 我的 tab is only the fallback when no root sign-in exists.
                     if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
                         Button { if rootSignIn.isAvailable { rootSignIn() } else { dismissPage(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
                 } }.listRowBackground(Color.clear)
@@ -723,7 +723,7 @@ struct ClubGovernanceReadView: View {
                 } actions: { CYStateActions {
                     if !loading {
                         Button("action.retry") { Task { await load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("club.gov.refresh")
                     }
                 } }.listRowBackground(Color.clear)
@@ -795,14 +795,14 @@ struct ClubGovernanceReadView: View {
                 Section {
                     HStack {
                         Button("club.gov.previous") { page -= 1; Task { await load() } }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .disabled(page <= 1 || loading)
                             .accessibilityIdentifier("club.gov.previous")
                         Spacer()
                         Text(page, format: .number).monospacedDigit()
                         Spacer()
                         Button("club.gov.next") { page += 1; Task { await load() } }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .disabled(loading || (snapshot?.value.array ?? snapshot?.value["rows"].array ?? []).count < 20)
                             .accessibilityIdentifier("club.gov.next")
                     }
@@ -2148,7 +2148,7 @@ struct ClubGovernanceReadView: View {
                 Button("club.gov.customers.showAll") {
                     clearCustomerFilters(source: snapshot, context: sourceContext,
                                          sourceGeneration: sourceGeneration, filters: sourceFilters)
-                }.buttonStyle(.borderless)
+                }.buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("club.gov.customers.clearFilters")
             }
             if operation == .topicSettings {
@@ -2255,16 +2255,15 @@ struct ClubGovernanceReadView: View {
             // CLB-r10-nat-topic-detail-03: a `.borderedProminent` primary in the safe-area inset on the system bar
             // material; no drawn Divider overlay. mp-club r3 (MP wxml:321-326 `ctd-footbar__note`): the 退出与暂停规则
             // note sits in the same bar above the primary and opens the rules as a half sheet (MP wxml:676).
-            VStack(spacing: CYSpacing.sm) {
+            VStack(spacing: CYDS.Space.x2) {
                 topicRulesNote
                 if hasPrimary {
                     topicPrimary(state: state, stats: stats, sessions: sessions)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x2)
             .cySheet(isPresented: $topicRulesVisible) { topicRulesSheet }
         }
     }
@@ -2280,7 +2279,7 @@ struct ClubGovernanceReadView: View {
             .font(.footnote)
             .frame(minHeight: 44)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .accessibilityIdentifier("club.context.openRules")
     }
@@ -2417,18 +2416,17 @@ struct ClubGovernanceReadView: View {
                         Button(LocalizedStringKey(phase.primaryKey)) {
                             if phase == .running { directorEndConfirm = true } else { sendDirector(phase == .confirmed ? .prepare : .start) }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .disabled(model.phase != "ready")
                         .accessibilityIdentifier("club.topic.primary")
                     } else if let sessionScope {
                         NavigationLink { ClubGovernanceEventView(scope: sessionScope, identity: identity, access: access, coordinator: coordinator) } label: {
                             Text(LocalizedStringKey(phase.primaryKey))
-                        }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("club.topic.primary")
+                        }.buttonStyle(.cy(.primary)).accessibilityIdentifier("club.topic.primary")
                     } else {
                         NavigationLink { ClubOpsEventView(scope: opsScope, identity: identity, access: access, coordinator: coordinator) } label: {
                             Text(LocalizedStringKey(phase.primaryKey))
-                        }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("club.topic.primary")
+                        }.buttonStyle(.cy(.primary)).accessibilityIdentifier("club.topic.primary")
                     }
                 case .selfrun:
                     if let sessionScope {
@@ -2451,8 +2449,7 @@ struct ClubGovernanceReadView: View {
                 }
             }
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary))
     }
     @ViewBuilder private func dataRows(_ rows: [ClubGovernanceValue]) -> some View {
         if rows.isEmpty {
@@ -2475,7 +2472,7 @@ struct ClubGovernanceReadView: View {
                     ClubGovernanceFactRows(value: row, fields: ClubGovernanceFactRows.summaryFields, showUnknown: true)
                     Button { selectLeaderboardMember(target) } label: {
                         Label("social.profile", systemImage: "person.crop.circle")
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(.cy(.text, fullWidth: false))
                         .accessibilityIdentifier("club.gov.leaderboard.profile.\(target.memberID)")
                 } else if operation == .series, let id = row["id"].int,
                           let item = snapshot.map({ ClubOpsEventSeriesList(value: $0.value, topicNames: seriesTopicNames.names(readContext)) })?.rows.first(where: { $0.id == id }) {
@@ -2645,7 +2642,7 @@ struct ClubGovernanceEventView: View {
                         }
                     } actions: { CYStateActions {
                         Button("action.retry") { Task { await loadGuest() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("club.story.guestRetry")
                     } }
                     .listRowBackground(Color.clear)
@@ -2666,7 +2663,7 @@ struct ClubGovernanceEventView: View {
                     Text(LocalizedStringKey(failure.localizationKey))
                 } actions: { CYStateActions {
                     Button("action.retry") { Task { await reload() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("club.story.refresh")
                 } }
                     .disabled(loading).listRowBackground(Color.clear)
@@ -2817,12 +2814,19 @@ struct ClubGovernanceEventView: View {
                         guard presentation?.chapters.contains(chapter) == true else { return }
                         selectedChapter = chapter.id; invalidateSelection()
                     } label: {
-                        ClubStoryChapterTitle(chapter: chapter)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: CYDS.Space.x1) {
+                            Image(systemName: "book.pages")
+                                .accessibilityHidden(true)
+                            ClubStoryChapterTitle(chapter: chapter)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(minHeight: CYDS.Size.chip)
+                        .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(selected ? CYColor.brand : Color.secondary)
+                    .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("club.story.chapter.\(chapter.id)")
                 }
@@ -2890,7 +2894,7 @@ struct ClubGovernanceEventView: View {
                             .accessibilityIdentifier("club.story.answer.\(play.id)")
                         }
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, fullWidth: false))
                 }.id("\(mediaScope).play.\(play.id)")
             }
         } header: {
@@ -2977,13 +2981,13 @@ private struct ClubGovActionChrome: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch role {
         case .primary:
-            content.buttonStyle(.borderedProminent).controlSize(.large)
+            content.buttonStyle(.cy(.primary))
         case .secondary, .destructive:
             content
-        case .inlineLink, .inlineDestructive:
-            // CLB-governance-02 / CLB-roles-08: row-level 解封 / 撤销 / 封禁 / 转让 stay inline borderless actions
-            // (destructive ones red through the Button role), so a row's other controls keep their own taps.
-            content.buttonStyle(.borderless)
+        case .inlineLink:
+            content.buttonStyle(.cy(.text, fullWidth: false))
+        case .inlineDestructive:
+            content.buttonStyle(.plain)
         }
     }
 }

@@ -252,7 +252,7 @@ struct ClubOperationsWorkspaceView: View {
                     // leaving for the 我的 tab is only the fallback when no root sign-in exists.
                     if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
                         Button { if rootSignIn.isAvailable { rootSignIn() } else { dismiss(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
                 } }.listRowBackground(Color.clear)
@@ -264,7 +264,7 @@ struct ClubOperationsWorkspaceView: View {
                     Label { Text("club.ops.edit.noPermission").accessibilityIdentifier("club.ops.error") } icon: { Image(systemName: "lock") }
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("club.ops.edit.backToClub") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("club.ops.edit.backToClub")
                 } }.listRowBackground(Color.clear)
             } else if let errorKey, target == .create, snapshot == nil {
@@ -278,11 +278,11 @@ struct ClubOperationsWorkspaceView: View {
                     // MP create wxml:18: primary 重新检查, secondary 返回上一页.
                     if !loading, identity != nil {
                         Button("club.ops.recheck") { Task { await load() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("club.ops.recheck")
                     }
                     Button("team.page.goBack") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("clubCreate.checkFailed.back")
                 } }.listRowBackground(Color.clear)
             } else if let errorKey, target != .create, snapshot == nil, errorKey == "club.ops.readFailed" {
@@ -296,7 +296,7 @@ struct ClubOperationsWorkspaceView: View {
                 } actions: { CYStateActions {
                     if !loading, identity != nil {
                         Button("club.ops.edit.reload") { Task { await load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("club.ops.recheck")
                     }
                 } }.listRowBackground(Color.clear)
@@ -325,10 +325,9 @@ struct ClubOperationsWorkspaceView: View {
                 // CLB-edit-01 / CLB-edit-05 (fix-r8-club): MP scene-club-edit pins 保存修改 in the bottom bar
                 // (wxml:161-170); a failed save replaces it with 保存失败 + 重新保存 / 继续编辑.
                 editSaveBar(value)
-                    .padding(.horizontal)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x3)
                     .frame(maxWidth: .infinity)
-                    .background(.bar)
             }
         }
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
@@ -595,7 +594,7 @@ struct ClubOperationsWorkspaceView: View {
         if inRow {
             button
         } else {
-            button.buttonStyle(.borderedProminent).controlSize(.large)
+            button.buttonStyle(.cy(.primary))
         }
     }
     @ViewBuilder private var status: some View {
@@ -1745,18 +1744,16 @@ struct ClubCreateStepBarView: View {
             }
             .frame(maxWidth: .infinity)
         }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .disabled(bar.checking)
     }
 
     var body: some View {
         let step = bar.step ?? 0
-        (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
+        (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))) {
             if step > 1 {
                 Button { bar.back() } label: { Text(verbatim: bar.backTitle).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("club.player.create.back")
             }
             if step == 4 {
@@ -1765,10 +1762,9 @@ struct ClubCreateStepBarView: View {
                 primary.accessibilityIdentifier("club.player.create.next")
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x3)
         .frame(maxWidth: .infinity)
-        .background(.bar)
     }
 }
 
@@ -1786,8 +1782,7 @@ struct ClubOperationsVisitClosedRow: View {
             Button(action: close) {
                 Text("club.ops.visitClosed.reopen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("clubOps.visitClosed.close")
         }
         .accessibilityIdentifier("clubOps.visitClosed")

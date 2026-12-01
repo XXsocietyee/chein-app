@@ -36,6 +36,12 @@ enum ParityShotsFixtures {
         case "shots-game-compass": return wrap(ParityShotsGameHost(kind: .compass, segment: ParityShotsData.compass))
         case "shots-game-photo": return wrap(ParityShotsGameHost(kind: .photoCheck, segment: ParityShotsData.photoCheck))
         case "shots-game-scratch": return wrap(ParityShotsGameHost(kind: .scratchCard, segment: ParityShotsData.scratchCard))
+        case "shots-club_home": return wrap(ParityShotsClubHomeHost())
+        case "shots-club_detail": return wrap(ParityShotsClubDetailHost())
+        case "shots-club_coop_list": return wrap(ParityShotsClubCoopListHost())
+        case "shots-club_coop_invite_detail": return wrap(ParityShotsClubCoopInviteDetailHost())
+        case "shots-club_team_detail": return wrap(ParityShotsClubTeamHost(invitation: nil))
+        case "shots-club_team_join": return wrap(ParityShotsClubTeamHost(invitation: "SYNTHETIC-TEAM"))
         default: return nil
         }
     }
@@ -407,6 +413,60 @@ private enum ParityShotsData {
             "playKit": .object([key: segment]),
         ])
         return (try JSONEncoder().encode(PlayWireValue.object(["code": .int(200), "data": state])), 200)
+    }
+}
+
+// MARK: - G11-club screenshot hosts (`shots-club_*`)
+
+@MainActor private struct ParityShotsClubHomeHost: View {
+    @StateObject private var reader = ClubFixtureReader(scenario: .owner)
+    var body: some View {
+        NavigationStack {
+            ClubHomeView(reader: reader, community: try? ClubCommunityFixture.context())
+        }
+    }
+}
+
+@MainActor private struct ParityShotsClubDetailHost: View {
+    @StateObject private var reader = ClubFixtureReader(scenario: .owner)
+    var body: some View {
+        NavigationStack {
+            ClubDetailView(id: 81, reader: reader, community: try? ClubCommunityFixture.context())
+        }
+    }
+}
+
+@MainActor private struct ParityShotsClubCoopListHost: View {
+    @StateObject private var reader = CooperationFixtureReader(scenario: .content)
+    var body: some View {
+        NavigationStack {
+            CooperationBrowserView(reader: reader)
+        }
+    }
+}
+
+@MainActor private struct ParityShotsClubCoopInviteDetailHost: View {
+    @StateObject private var reader = CooperationFixtureReader(scenario: .content)
+    var body: some View {
+        NavigationStack {
+            CooperationInviteDetailView(key: CooperationInviteKey(id: 71, direction: .received), reader: reader)
+        }
+    }
+}
+
+@MainActor private struct ParityShotsClubTeamHost: View {
+    let invitation: String?
+    @State private var env = try? TeamFixtureEnvironment(scenario: .content)
+    var body: some View {
+        NavigationStack {
+            if let env {
+                if let code = invitation {
+                    TeamDetailView(lookup: .invitation(code), coordinator: env.makeCoordinator(), makeCoordinator: { env.makeCoordinator() })
+                } else {
+                    TeamDetailView(lookup: .id(4101), coordinator: env.makeCoordinator(), makeCoordinator: { env.makeCoordinator() })
+                }
+            }
+        }
     }
 }
 #endif

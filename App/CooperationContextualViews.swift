@@ -748,8 +748,7 @@ import SwiftUI
                 } label: {
                     Text("coopflow.reviewAction").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .listRowBackground(Color.clear)
             } else {
                 CYListRow("coopflow.reviewAction", trailing: .value("—"))

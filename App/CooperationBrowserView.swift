@@ -278,13 +278,12 @@ import SwiftUI
                         // MP wxml:84-87: 拒绝 (secondary) then 接受合作 (the card's one solid action).
                         axStack(alignment: .center) {
                             Button("cooperation.detail.reject") { listHandle = CoopListHandle(row: row, action: .reject) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary))
                                 .accessibilityIdentifier("cooperation.invite.received.reject.\(row.id).\(index)")
                             Button("cooperation.detail.accept") { listHandle = CoopListHandle(row: row, action: .accept) }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary))
                                 .accessibilityIdentifier("cooperation.invite.received.accept.\(row.id).\(index)")
                         }
-                        .controlSize(.regular)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     if direction == .received, row.status == 1, !row.legacyReadonly {
@@ -294,14 +293,14 @@ import SwiftUI
                         } label: {
                             Text("mpr3.coop.list.viewCooperation")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .accessibilityIdentifier("cooperation.invite.received.view.\(row.id).\(index)")
                     }
                     if direction == .sent, case .withdraw = CooperationInvitePresentation(invite: row, direction: direction).footer {
                         // MP wxml:222-224: a pending sent card offers 撤回邀约 (secondary only).
                         Button("cooperation.detail.withdraw") { listHandle = CoopListHandle(row: row, action: .cancel) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .accessibilityIdentifier("cooperation.invite.sent.withdraw.\(row.id).\(index)")
                     }
@@ -370,7 +369,7 @@ import SwiftUI
                                                              topicID: row.topicId)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .trailing)
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.plain)
                                     .accessibilityIdentifier("cooperation.list.apply.replyInvite.\(row.applyId)")
                                 }
                             } else if row.withdrawAllowed, let club = row.clubId {
@@ -383,9 +382,9 @@ import SwiftUI
                         // which lands in 收到的 — one tap switches the segment there.
                         if direction == .sent, row.status == 3 {
                             Button { self.direction = .received } label: {
-                                Text("merchantCoop.list.apply.goReceived").frame(minHeight: CYSpacing.minTouchTarget)
+                                Text("merchantCoop.list.apply.goReceived")
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityLabel(Text("merchantCoop.list.apply.goReceived.a11y"))
                             .accessibilityIdentifier("cooperation.list.apply.goReceived.\(row.topicId)")
                         }
@@ -447,7 +446,7 @@ import SwiftUI
                                                      topicID: topic)
                             }
                             .frame(maxWidth: .infinity, alignment: .trailing)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("cooperation.list.registration.invite.\(row.id)")
                         }
                     }.padding(.vertical, CYSpacing.xs)
@@ -555,7 +554,7 @@ struct CoopListRowActions: View {
                     .accessibilityIdentifier(identifier + ".primary")
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

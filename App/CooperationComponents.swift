@@ -181,8 +181,8 @@ struct CooperationIssueView: View {
             Label(LocalizedStringKey(titleKey), systemImage: issue == .login ? "lock" : symbol)
                 .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("cooperation.issue")
             if let signIn {
-                Button(action: signIn) { Text("merchantCoop.coop.signIn").frame(minHeight: CYSpacing.minTouchTarget) }
-                    .buttonStyle(.borderedProminent)
+                Button(action: signIn) { Text("merchantCoop.coop.signIn") }
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("cooperation.signIn")
             }
             if case .server(let text) = issue { Text(verbatim: text).cyText(.meta).foregroundStyle(CYColor.textSecondary).textSelection(.enabled) }

@@ -279,13 +279,6 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                 .cySheet(isPresented: $showsMembers) {
                                     NavigationStack {
                                         ClubMembersView(id: club.id, reader: reader, profile: management?.governance?.enrollmentProfile, governance: management?.governance, onSignIn: onSignIn)
-                                            .toolbar {
-                                                ToolbarItem(placement: .cancellationAction) {
-                                                    Button { showsMembers = false } label: { Image(systemName: "xmark") }
-                                                        .accessibilityLabel(Text("club.ops.close"))
-                                                        .accessibilityIdentifier("club.members.close")
-                                                }
-                                            }
                                     }
                                     .presentationDetents([.medium, .large])
                                     .presentationDragIndicator(.visible)
