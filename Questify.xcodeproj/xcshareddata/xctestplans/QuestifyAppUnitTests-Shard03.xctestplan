@@ -68,6 +68,7 @@
         "Batches24To27ThreeDocsFullClosureAppUnitTests",
         "BeGapMerchantSwitchTests",
         "CYDecodedImageCacheTests",
+        "ChanceKitPaletteTests",
         "CityPlayerReadCompositionTests",
         "CitySwitchAndCrossCityRoamingSectionViewTests",
         "CloseW5dMerchantOperationsHomeStateTests",

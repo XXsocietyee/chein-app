@@ -332,6 +332,7 @@
         "NativeFriendDirectoryNavigationHostingTests",
         "NativeFriendRemovalPresentationTests",
         "NativeFriendRequestReviewHostingTests",
+        "NativeGameAnswerKitTests",
         "NativeHomeReturnCompositionTests",
         "NativeHomeReturnForegroundLocationTests",
         "NativeHomeReturnKeychainJournalTests",
