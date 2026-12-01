@@ -187,9 +187,11 @@ struct TopicDetailView: View {
                         HStack {
                             Label {
                                 VStack(alignment: .leading) {
-                                    Text(verbatim: club.name).foregroundStyle(.primary)
+                                    // G6-craft: explicit `Color` — inside a list Button `.primary` / `.secondary` resolve
+                                    // to the tint (same rule as RegistrationPickerRow), so the names read as ink.
+                                    Text(verbatim: club.name).foregroundStyle(Color.primary)
                                     if let city = club.city, !city.isEmpty {
-                                        Text(verbatim: city).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(verbatim: city).font(.subheadline).foregroundStyle(Color.secondary)
                                     }
                                 }
                             } icon: {
@@ -197,9 +199,10 @@ struct TopicDetailView: View {
                             }
                             Spacer()
                             if selectedTransferClub?.id == club.id {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                             }
                         }
+                        .accessibilityAddTraits(selectedTransferClub?.id == club.id ? .isSelected : [])
                     }
                 }
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("选择承接俱乐部", "Choose host club", locale)))
@@ -212,6 +215,7 @@ struct TopicDetailView: View {
                 }
             }
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
@@ -254,6 +258,7 @@ struct TopicDetailView: View {
                 }
             }
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .alert(
             Text(verbatim: resultSheetTitle ?? ""),
@@ -383,6 +388,8 @@ struct TopicDetailView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    // G6-craft: the club read is in flight after the tap; the dimmed button is the feedback (no dead tap).
+                    .disabled(popupBusy)
                     .accessibilityIdentifier("topic.transferClub.open")
                 }
                 if value.betaFlag == 1 {
@@ -721,6 +728,9 @@ struct TopicDetailView: View {
                     LabeledContent("discovery.templateDetail.stat.games", value: String(plays)).cyText(.meta)
                 }
             }
+            // G6-craft: a title-only chapter kept its lock glued to the title while rows with facts had it at the
+            // trailing edge; every row now puts the lock in the same trailing column.
+            .frame(maxWidth: .infinity, alignment: .leading)
             if locked {
                 Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityLabel(Text("topic.lockedNotice"))
             }

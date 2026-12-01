@@ -302,7 +302,8 @@ struct TopicXcxActionBar: View {
             case .locked, .closed:
                 EmptyView()
             case .selfPlay(let price):
-                if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(.primary) }
+                // G6-craft: the price never wraps digit by digit beside a long CTA; it stays one line and scales a little.
+                if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8) }
                 // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
                 if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
@@ -324,6 +325,8 @@ struct TopicXcxActionBar: View {
                         if lowest > 0 { Text("topicXcx.bar.from").font(.footnote) }
                     }
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 }
             }
         }
@@ -475,6 +478,7 @@ struct TopicXcxToolbarActions: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("common.done") { showsPoster = false } } }
                     }
                     .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
                 }
             }
             if let onToggleFavorite {

@@ -209,8 +209,9 @@ struct RegistrationSheetView: View {
             // selection tick; the first automatic preselect (nil → id) stays silent.
             .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
                                                    consented: flow.consented))
-            .sheet(isPresented: $showingTicketSheet) { ticketSheetContent }
-            .sheet(isPresented: $showingParticipantSheet, onDismiss: {
+            .modifier(RegistrationCreationHaptics(state: flow.creationState))
+            .cySheet(isPresented: $showingTicketSheet) { ticketSheetContent }
+            .cySheet(isPresented: $showingParticipantSheet, onDismiss: {
                 if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
             }) { participantSheetContent }
             .background { systemDialogs }
@@ -261,6 +262,7 @@ struct RegistrationSheetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     /// R10-PC-C-N8: 选择参与人信息 as a system `List` in a `.sheet`.
     /// MP baoming.wxml:283-309 order: loading / 加载失败 + 重试 → rows → 还没有参与人信息 (新增参与人信息) → footer 管理参与人信息.
@@ -318,6 +320,7 @@ struct RegistrationSheetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     private var canAddParticipant: Bool {
         guard let participantReader, let participantCoordinator, participantReader.isConfigured,
@@ -1723,6 +1726,31 @@ private struct RegistrationSelectionHaptics<T: Equatable, P: Equatable>: ViewMod
     private static func userChange<V: Equatable>(_ old: V?, _ new: V?) -> Bool {
         guard let old, let new else { return false }
         return old != new
+    }
+}
+
+/// G6-craft: the submit itself is felt. A create that comes back as a finished free sign-up (报名成功) plays success; a
+/// create whose outcome is unknown plays a warning. Only the `submitting` → result transition counts, so a result that
+/// was already there when the sheet opened stays silent. A paid create is silent here: the pay rows
+/// (`RegistrationAppPayRows` / Alipay / Stripe) play success once the server says paid, so nothing doubles.
+private struct RegistrationCreationHaptics: ViewModifier {
+    let state: RegistrationCreationState
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: state, where: Self.registeredFree)
+            .cyHaptic(.warning, trigger: state, where: Self.becameUnknown)
+    }
+    private static func wasSubmitting(_ state: RegistrationCreationState) -> Bool {
+        if case .submitting = state { return true }
+        return false
+    }
+    private static func registeredFree(_ old: RegistrationCreationState, _ new: RegistrationCreationState) -> Bool {
+        guard wasSubmitting(old), case .responseReceived(_, let result) = new else { return false }
+        return !((result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters)
+    }
+    private static func becameUnknown(_ old: RegistrationCreationState, _ new: RegistrationCreationState) -> Bool {
+        guard wasSubmitting(old), case .outcomeUnknown = new else { return false }
+        return true
     }
 }
 

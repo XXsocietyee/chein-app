@@ -72,7 +72,9 @@ private struct ActivityListDestination: Hashable { let id: Int }
                                 loads.start { await model.load(reader: reader, reset: false, keyword: query) }
                             }.accessibilityIdentifier("activity.list.loadMore")
                         }
-                        if model.isLoading { ProgressView("activity.loading") }
+                        // G6-craft: the load-more row already carries the in-flight spinner (CYLoadMoreRow isLoading), so a
+                        // second ProgressView under it doubled the indicator; only the failed-page retry row still needs one.
+                        if model.isLoading, model.failed { ProgressView("activity.loading") }
                     }
                     .listStyle(.insetGrouped)
                     .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: query) } }

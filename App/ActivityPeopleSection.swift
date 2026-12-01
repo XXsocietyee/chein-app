@@ -123,10 +123,11 @@ private struct PeopleMark: View {
             if let url {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
-                    else { Image(systemName: systemImage) }
+                    // G6-craft: the placeholder glyph fills the same circle as a loaded photo (was a body-size glyph).
+                    else { Image(systemName: systemImage).resizable().scaledToFit() }
                 }
             } else {
-                Image(systemName: systemImage)
+                Image(systemName: systemImage).resizable().scaledToFit()
             }
         }
         .frame(width: side, height: side)
