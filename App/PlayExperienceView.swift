@@ -140,7 +140,7 @@ struct PlayThemeMusicKey: Equatable {
                     FreeExplorationExperienceView(model: model, storeDestination: { AnyView(freeStoreDestination($0)) }, rewardCollectionDestination: rewardCollectionDestination, castConfig: castModel?.config, castEnding: model.castPayload)
                 }
             } else if model.gameplayMode == .cityOrientation {
-                if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent.cyThemeLook(themeFacts?.look) }
+                if NativeR2Flags.cityOrientation { cityOrientationNative.playLookTransition(themeFacts?.look, on: chapterFilter) } else { orientationContent.cyThemeLook(themeFacts?.look).playLookTransition(themeFacts?.look, on: chapterFilter) }
             } else if model.snapshot == nil {
                 if model.phase == .loading {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
