@@ -240,6 +240,22 @@
           }
         }
       }
+    },
+    "topic.reviews.ratingBar %lld %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld stars: %2$lld reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 星 %2$lld 条"
+          }
+        }
+      }
     }
   }
 }

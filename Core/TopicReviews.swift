@@ -3,6 +3,8 @@ import Foundation
 /// The display-only review preview in an allowed topic detail response.
 /// No author identifiers or review-writing capability are inferred from these rows.
 public struct TopicReview: Decodable, Equatable {
+    /// The comment id, for 举报评价 (`POST api/comment/report {id}`, MP wave2 content-report.js). Nil when absent.
+    public let id: Int?
     public let authorName: String?
     public let createTime: String?
     public let rating: Int?
@@ -17,11 +19,13 @@ public struct TopicReview: Decodable, Equatable {
     public let dimensions: [String]
     public let tags: [String]
     private enum Keys: String, CodingKey {
-        case memberNickname, createTime, rating, contents, displayContent, spoiler, verifiedPlayer, verified, verifiedCompletion, isCompleted, completed, ownerType, dimensions, tags
+        case memberNickname, createTime, rating, contents, displayContent, spoiler, verifiedPlayer, verified, verifiedCompletion, isCompleted, completed, ownerType, dimensions, tags, id
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
+        let rawID = (try? values.decode(Int.self, forKey: .id)) ?? (try? values.decode(String.self, forKey: .id)).flatMap(Int.init)
+        id = rawID.flatMap { $0 > 0 ? $0 : nil }
         authorName = Self.nonempty(try values.decodeIfPresent(String.self, forKey: .memberNickname))
         createTime = Self.nonempty(try values.decodeIfPresent(String.self, forKey: .createTime))
         contents = Self.nonempty(try values.decodeIfPresent(String.self, forKey: .contents))
@@ -96,8 +100,20 @@ public struct TopicReviews: Decodable, Equatable {
     /// The server total is separate from the bounded preview and can be unavailable.
     public let commentCount: Int?
     public let preview: [TopicReview]
+    /// MP wave2 `ratingDistribution` {"1".."5": count}; empty when the server did not send it.
+    public let ratingDistribution: [Int: Int]
     public var hasConfirmedNoReviews: Bool { commentCount == 0 && preview.isEmpty }
-    private enum Keys: String, CodingKey { case averageRating, commentCount, commentList }
+    public struct RatingBar: Equatable { public let star: Int; public let count: Int; public let percent: Int }
+    /// MP review-view.js buildRatingBars: 5…1, percent = round(count / max(sum, commentCount, 1) × 100), 0 when sum is 0.
+    public var ratingBars: [RatingBar] {
+        guard !ratingDistribution.isEmpty else { return [] }
+        let counts = (1...5).reversed().map { (star: $0, count: max(0, ratingDistribution[$0] ?? 0)) }
+        var sum = 0
+        for entry in counts { sum += entry.count }
+        let denominator = max(sum, commentCount ?? 0, 1)
+        return counts.map { RatingBar(star: $0.star, count: $0.count, percent: sum > 0 ? Int((Double($0.count) / Double(denominator) * 100).rounded()) : 0) }
+    }
+    private enum Keys: String, CodingKey { case averageRating, commentCount, commentList, ratingDistribution }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
@@ -106,6 +122,11 @@ public struct TopicReviews: Decodable, Equatable {
         let count = try? values.decode(Int.self, forKey: .commentCount)
         commentCount = count.flatMap { $0 >= 0 ? $0 : nil }
         preview = try values.decodeIfPresent([TopicReview].self, forKey: .commentList) ?? []
+        var distribution: [Int: Int] = [:]
+        if let raw = try? values.decodeIfPresent([String: Double].self, forKey: .ratingDistribution) {
+            for (key, value) in raw { if let star = Int(key), (1...5).contains(star), value.isFinite, value >= 0 { distribution[star] = Int(value) } }
+        }
+        ratingDistribution = distribution
         // The existing detail service returns at most five visible, nondeleted review rows.
         // Malformed list shapes and oversized previews must not become empty success.
         guard preview.count <= 5 else { throw APIError.malformedResponse }

@@ -97,7 +97,7 @@ final class TopicReviewsTests: XCTestCase {
         XCTAssertFalse(detail.isOwner)
         XCTAssertEqual(detail.reviews.preview[0].contents, "Public review")
         XCTAssertEqual(Set(Mirror(reflecting: detail.reviews.preview[0]).children.compactMap(\.label)),
-                       Set(["authorName", "createTime", "rating", "contents", "displayText", "isSpoiler", "verified", "dimensions", "tags"]))
+                       Set(["id", "authorName", "createTime", "rating", "contents", "displayText", "isSpoiler", "verified", "dimensions", "tags"]))
     }
 
     /// MP wave2 pages/topic/utils/review-view.js decorateComment.
@@ -117,5 +117,15 @@ final class TopicReviewsTests: XCTestCase {
         XCTAssertEqual(server.tags, ["治愈"])
         XCTAssertFalse(reviews.preview[2].isSpoiler)
         XCTAssertEqual(reviews.preview[2].displayText, "普通评价")
+    }
+
+    /// MP wave2 buildRatingBars + per-review report id.
+    func testRatingBarsAndReviewID() throws {
+        let reviews = try decode(#", "commentCount":10,"ratingDistribution":{"5":6,"4":2,"1":1,"9":3},"commentList":[{"id":"77","contents":"好"}]"#)
+        XCTAssertEqual(reviews.ratingBars.map(\.star), [5, 4, 3, 2, 1])
+        XCTAssertEqual(reviews.ratingBars.map(\.count), [6, 2, 0, 0, 1])
+        XCTAssertEqual(reviews.ratingBars.map(\.percent), [60, 20, 0, 0, 10])
+        XCTAssertEqual(reviews.preview.first?.id, 77)
+        XCTAssertTrue(try decode(#", "commentList":[]"#).ratingBars.isEmpty)
     }
 }

@@ -46,6 +46,21 @@ struct TopicReviewsContent: View {
                         }
                     }
                 }
+                // MP wave2 (index.wxml rev-dist): 5★…1★ bars from ratingDistribution; hidden when the server sent none.
+                if !reviews.ratingBars.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(reviews.ratingBars, id: \.star) { bar in
+                            HStack(spacing: 8) {
+                                Text(verbatim: "\(bar.star)★").monospacedDigit().font(.footnote)
+                                ProgressView(value: Double(bar.percent), total: 100)
+                                Text(verbatim: String(bar.count)).monospacedDigit().font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("topic.reviews.ratingBar \(bar.star) \(bar.count)"))
+                        }
+                    }
+                    .accessibilityIdentifier("topic.reviews.ratingBars")
+                }
                 // C13: no 「评价预览 · 最多显示 5 条」 small print under the list.
                 if reviews.preview.isEmpty {
                     if reviews.hasConfirmedNoReviews {
@@ -76,8 +91,11 @@ private struct TopicReviewCard: View {
     let review: TopicReview
     let index: Int
 
+    /// MP wave2 (content-report.js): 举报评价 reports the comment itself (`api/comment/report {id}`); rows without an id
+    /// keep the topic report.
     private var reviewReportTarget: UGCSafetyReportTarget {
-        .topic(id: max(1, safetySubjectID ?? 1))
+        if let id = review.id { return .comment(id: id) }
+        return .topic(id: max(1, safetySubjectID ?? 1))
     }
 
     private var headLayout: AnyLayout {
