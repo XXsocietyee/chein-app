@@ -403,6 +403,9 @@
     },
     "App/DesignSystem/CYDesignComponents.swift": {
       "all caps": "G11 owner spec (DESIGN-SYSTEM.md §2): section headers are small grey caps; one place, CYSectionHeader"
+    },
+    "App/DesignSystem/CYDSPageTemplates.swift": {
+      "hidden nav": "G11 L3 full-screen flow template (DESIGN-SYSTEM.md §2b): no navigation bar, a glass close button instead; the one place that hides it"
     }
   },
   "baseline": {
