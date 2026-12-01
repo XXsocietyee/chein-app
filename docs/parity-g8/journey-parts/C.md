@@ -103,3 +103,123 @@ App: `App/ObjectBadgeWallParityViews.swift` (`ObjectBadgeShowroomView`, `ObjectB
 | Subtitle when given (wxml:30) | `parameters.subtitle` caption (ObjectBadgeWallParityViews.swift:354-358) | SAME |
 | Hints: 已减少动态效果 under Reduce Motion, and 点一下转一圈，左右拖动 for the pin — two separate lines (wxml:31-32) | Was: one or the other. Now both lines (ObjectBadgeWallParityViews.swift:362-375) | FIX → fixed in 68dc55292 |
 | Not ready in 3 s (6 s pin) / unsupported → static image + 静态预览, aria "{name}，{sub}，静态预览" (wxml:16, 32; index.js:182-223) | `.twoDFallback` → `ObjectBadgeRoutePreview`: image, name (not 徽章), subtitle, `badge3d.toggle.static` 静态预览, same spoken label (ObjectBadgeViews.swift:354-407) | SAME |
+
+## 集邮相机 (subpackageP3/pages/stamp-camera/index/index)
+
+App: with the default `NativeR2Flags.freeExplore` on, the page is `App/NativeR2/FreeExplore/NativeStampCaptureView.swift`
+(NativeR2 lane, not editable here); the camera it presents is this lane's `RoamNativeStampCamera` →
+`RoamStampFramingCameraController` (`App/RoamStampCameraView.swift:340-348`, `App/RoamStampFramingCamera.swift`).
+`RoamStampCameraView.legacyBody` is the `-nativeR2.freeExplore NO` fallback.
+
+| MP | App | verdict |
+|---|---|---|
+| Opens straight into the viewfinder (wxml:9-15) | `onAppear` → `requestCamera()` → full-screen `RoamNativeStampCamera` (NativeStampCaptureView.swift:75-92) | SAME |
+| Page dimmed black around a rounded viewfinder card (wxss:6-8) | Black ground, 20 pt rounded preview. Was `.systemBackground` | FIX → fixed in 085e5990a (RoamStampFramingCamera.swift:33-34) |
+| ✕ round dark button top left, aria 关闭取景框 (wxml:17-20, wxss:10-12) | Was the text button 取消. Now `xmark` on a 50 % black disc, 44 pt target, spoken `g8c.stampCamera.close` 关闭取景框 (RoamStampFramingCamera.swift:56-60, 81) | FIX → fixed in 085e5990a |
+| Crop percentage `NN%` centred over the viewfinder, pinch changes it (wxml:22-24, index.js:73-104) | Was under the card. Now centred over the preview, white with a shadow; pinch adjusts (RoamStampFramingCamera.swift:41-44, 93) | FIX → fixed in 085e5990a |
+| No helper caption on the viewfinder | Was 拍摄前双指缩放或调整滑杆，中央 4:5 范围将成为邮票。 under the slider. Now only the status lines (portrait / capturing / retry) (RoamStampFramingCamera.swift:114-121) | FIX → fixed in 085e5990a (ADA bar: no helper captions) |
+| (no slider) | `UISlider` 取景范围 under the card (RoamStampFramingCamera.swift:37-40, 97) | NATIVE-EQUIVALENT (VoiceOver-adjustable, one-hand alternative to the pinch) |
+| Shutter: 62 white circle + 4 px translucent ring, centred inside the card's bottom edge, aria 拍照 (wxml:33-34, wxss:13-15) | Was a full-width filled 拍照 button. Now a 70 pt white circle with a 4 pt 45 % white ring at the card's bottom, spoken 拍照, dimmed while busy (RoamStampFramingCamera.swift:48-53, 94-95, 112) | FIX → fixed in 085e5990a |
+| Camera failed: 相机没能启动 + 去设置里开启 / 返回上一页 inside the card (wxml:26-30, index.js:109-115) | Denied: 相机未开启 + 到“设置”里允许相机… + 打开设置 + 返回; failure: `media.stamp.cameraIssue` 相机没能启动 + 返回 (NativeStampCaptureView.swift:36-50, 103-111) | FIX-BLOCKED (NativeR2 lane file: the denied title / message and 打开设置 should read 相机没能启动 / 去设置里开启) |
+| Review: shot in the card, 重拍 + 存入集邮册 (存入中…) (wxml:40-43) | Review form with the photo, status row; toolbar 重拍 / 存入集邮册 (NativeStampCaptureView.swift:116-128, 288-302) | NATIVE-EQUIVALENT (cancel / confirm toolbar actions) |
+| Footer under review: none | 照片会裁成 4:5，存入集邮册前可以先看一眼。 (NativeStampCaptureView.swift:139-145) | FIX-BLOCKED (NativeR2 lane: helper caption not in the MP) |
+| Save failed: inline error titled 照片还没上传 / 本次入册未提交 / 入册结果待确认, sub = server text or 照片上传失败，请重试 / 保存失败，请重试 / 保存结果待确认，请重试, button 重试 (wxml:36-38, index.js:340-416) | Status row shows `media.stamp.phase.p3.failed.upload/create` 照片上传失败，请重试 / 保存失败，请重试; 存入集邮册 again in the toolbar | FIX-BLOCKED (NativeR2 lane: no title line, no 待确认 wording, no 重试 button) |
+| Pending create replayed with the same idempotency key on reopen; 请先确认上次入册结果 blocks 重拍 (index.js:47-53, 329-333) | `RoamStampCaptureCoordinator.pending` + 存入集邮册 (create) retry with the same key | SAME |
+| Success: toast 已入册, then `redirectTo` the stamp album after 600 ms (index.js:396-401) | Seal bounce + 盖章成功，算你来过 island with 查看入册结果; no auto-open (NativeStampCaptureView.swift:129-137, 376-393). The legacy view does open the album after 600 ms | FIX-BLOCKED (NativeR2 lane: MP copy 已入册 and the automatic hand-off to the album) |
+
+## 收集册 · 邮票 / 集邮册 (subpackageP3/pages/stamp-album/index/index)
+
+App: the 邮票 segment of `SessionCollectionAlbumView` opens `RoamAlbumMetadataDestination` / `RoamStampAlbumView`
+(`App/RoamStampViews.swift`, sub-lane R/S), which with `NativeR2Flags.freeExplore` renders
+`App/NativeR2/FreeExplore/NativeStampAlbumView.swift` (NativeR2 lane). This lane owns only `App/StampAlbumParityViews.swift`
+(used by the legacy content). Every FIX here is therefore blocked.
+
+| MP | App | verdict |
+|---|---|---|
+| `album-head` 收集册 + 勋章 / 邮票 / 藏品 (wxml:11) | `CollectionAlbumView` head (see 勋章 section) | NATIVE-EQUIVALENT |
+| (no tabs) | 我的 / 收到的 segmented tabs (NativeStampAlbumView.swift:41-51) — the scene-roam-stamp-album page's tabs | FIX-BLOCKED (NativeR2 lane: the P3 album page has no 收到的 tab) |
+| Count: big `N` + small 枚, only after a read and when N > 0 (wxml:14-17) | `roam.album.sub %lld` 共 N 枚 small secondary line, N > 0 only (NativeStampAlbumView.swift:143-150). `StampAlbumTotalHeader` (big N + 枚) exists in StampAlbumParityViews.swift:4-29 but only the legacy content uses it | FIX-BLOCKED (NativeR2 lane: use `StampAlbumTotalHeader`) |
+| Scattered collage, deterministic jitter + tilt, tap flies the stamp to the centre (wxml:19-25, 39-42, layout.js) | Adaptive grid; tap pushes the stamp. The legacy content draws the collage when hosted | FIX-BLOCKED (NativeR2 lane) |
+| Signed out: 登录后查看自己的册子 + 去登录 (wxml:29) | `objectCards.signIn` + `action.goSignIn` (NativeStampAlbumView.swift:162-174) | SAME |
+| 403: 当前身份不能查看 (wxml:29) | `stampAlbum.denied` (NativeStampAlbumView.swift:159-161) | SAME |
+| First-page failure: 集邮册无法打开 + 重新载入 (auto-back) (wxml:30) | `stampAlbum.openFailed` + `action.retry` 重试 (NativeStampAlbumView.swift:175-183) | Copy of the button: FIX-BLOCKED (NativeR2 lane: 重新载入). No auto-back: NATIVE-EQUIVALENT (ADA bar: errors keep a retry, nothing leaves on its own) |
+| First load: card skeleton ×2 (wxml:31) | `CYSkeleton(.card, label: roam.stamps.loading)` (NativeStampAlbumView.swift:214-217) | SAME |
+| Empty: 还没有邮票 + 打开集邮相机 (wxml:32) | `roam.experience.albumEmpty` + `stampAlbum.openCamera` (NativeStampAlbumView.swift:192-202) | SAME |
+| (no line under the stamps) | 每投一张换来的那张，就落在这儿。 (`roam.album.mini`, NativeStampAlbumView.swift:205-209) | FIX-BLOCKED (NativeR2 lane: scene-roam album copy, not on the P3 page) |
+| Next page: 正在读取下一页; page failure: 这一页没读到 · 点此重试 (wxml:35-37) | `stampAlbum.loadingNext` progress; `StampAlbumContinuationRetry` (NativeStampAlbumView.swift:210-219; CloseW5dPageState.swift:129-136) | SAME |
+| Infinite scroll (onReachBottom) | `CYLoadMoreRow` 加载更多 row kept for VoiceOver (NativeStampAlbumView.swift:220-224) | NATIVE-EQUIVALENT (accessible explicit load trigger) |
+| Camera FAB `+` when N > 0, aria 打开集邮相机 (wxml:43) | Toolbar camera item 集邮相机 (NativeStampAlbumView.swift:67-74) | NATIVE-EQUIVALENT (toolbar action instead of a floating button) |
+
+## 收集册 · 藏品 (subpackageP3/pages/object-cards/index/index)
+
+App: `App/ObjectCardViews.swift` (`ObjectCardsView`, `ObjectCardDetailView`), `App/ObjectCardPileView.swift`,
+`App/ObjectCardsParityViews.swift`, `App/SessionObjectCardsView.swift`; rename sheet `ObjectCardRenameButton` lives in
+`App/PlayerGapViews.swift` and `App/MPGap/PlayRoam/ObjectCardCategoryAndRenameSheets.swift` (not this lane).
+
+| MP | App | verdict |
+|---|---|---|
+| `album-head` + filter chip (category icon + name, `is-on` when not 全部) (wxml:13-16) | Toolbar `Menu` labelled with the MP category icon + name, selected item checked (ObjectCardViews.swift:36-59) | NATIVE-EQUIVALENT (system menu) |
+| 分类 sheet: 全部 + 8 categories in a 3-column icon grid (wxml:45-52, index.js:15-22) | Same 9 options with the MP icons in the menu (ObjectCardViews.swift:39-46) | NATIVE-EQUIVALENT |
+| ✦ gather / drop, only with more than one card, aria 聚成一团 / 让它们落下来 (wxml:17-18) | `gatherButton` `sparkles`, same labels, `shown.count > 1` (ObjectCardPileView.swift:22, 43-61) | SAME |
+| Canvas heap of the latest 40, drag / fling, tap one (wxml:21-24) | `ObjectCardPileView` (40, drag + fling, spring; grid under VoiceOver / Reduce Motion) (ObjectCardViews.swift:110-133) | NATIVE-EQUIVALENT (SwiftUI heap; the grid keeps every card reachable) |
+| Signed out: 登录后查看自己的册子 + 去登录 (wxml:27) | `objectCards.signIn` + button read 登录 (`auth.signIn`) | FIX → fixed in bc88a0f2b (`action.goSignIn` 去登录, ObjectCardViews.swift:62-69) |
+| 403: 当前身份不能查看 (wxml:27) | `objectCards.denied` (ObjectCardViews.swift:79-82) | SAME |
+| First read failed: 藏品册无法打开, auto-back, no retry (wxml:28-29) | `objectCards.openFailed` + 重试 (ObjectCardViews.swift:83-97) | NATIVE-EQUIVALENT (ADA bar: an error keeps a retry; nothing navigates away on its own) |
+| Category switch failed: toast 这一类没读到，再点一次试试, old category and pile stay (index.js:167-172) | Same copy (`objects.filterFailed`) as an inline notice above the kept pile, no retry button | NATIVE-EQUIVALENT (persistent, VoiceOver-readable notice; `Tests/AppUITests/ObjectCardFlowTests.swift:35-40` pins it) |
+| Loading: card skeleton ×2 (wxml:30) | `CYSkeleton(.card, label: objectCards.loading)` (ObjectCardViews.swift:74-77) | SAME |
+| Empty: 还没有收过东西 / 这一类还没收过东西 (wxml:31-33) | `ObjectCardsEmptyTitle` (ObjectCardsParityViews.swift:5-14) | SAME |
+| Tap: item flies to the centre with name + place/category; tap it again for the detail (wxml:38-42) | Tap opens the detail (zoom hero from the grid) | NATIVE-EQUIVALENT (one tap to the detail; navigation zoom from the grid) |
+| Detail sheet title = card name or 藏品; stage: spin card (drag to turn) / cut-out / photo card (wxml:55-64) | Inline title = name or `objects.item` 藏品; artwork, drag turns frames, adjustable action, plus 上一个角度 / 下一个角度 buttons and `n / N` (ObjectCardViews.swift:181-200, 228-252) | SAME (the angle buttons: NATIVE-EQUIVALENT, VoiceOver / Switch Control access to the turn) |
+| 名称 row with edit → 改名 sheet (卡名, 给这张卡起个名字, 64 + count, 保存, server error text); 分类 row (wxml:65-76, 91-99) | `LabeledContent` 名称 + pencil `ObjectCardRenameButton` → rename sheet; 分类 (ObjectCardViews.swift:201-218) | SAME; rename fallback error reads 改名未完成，请重试 where the MP says 改名没成功，请稍后重试 (index.js:472, 482): FIX-BLOCKED (`App/PlayerGapViews.swift`, other lane) |
+| 物品信息 · 地点; 3D 生成中 (wxml:77-86) | `objects.information` / `objects.place`; `objects.generating` 3D 生成中 (ObjectCardViews.swift:219-225) | SAME |
+| 已改名 toast after rename (index.js:461) | `objects.renamed` toast (ObjectCardViews.swift:206-210, 230) | SAME |
+
+## 通行证 · 钥匙开场 (subpackagePass/reveal/index)
+
+App: `App/PassMembershipViews.swift` (`PassRevealView`, `PassKeyFrames`).
+
+| MP | App | verdict |
+|---|---|---|
+| Merchant: plain nav + `cy-empty` 商家账号没有通行证 (wxml:3-4) | `ContentUnavailableView("mp.member.merchant", systemImage: "tray")`, standard bar (PassMembershipViews.swift:712-716, 722-724) | NATIVE-EQUIVALENT (system empty state instead of the two-layer art) |
+| Full-screen dark stage, overlay nav (wxml:2-3) | `CYNight.ink0` stage, hidden bar background, dark bar scheme (PassMembershipViews.swift:722-724, 748-750) | SAME |
+| Key: baked frame sheets, intro 83 f @ 18 fps once then idle 72 f @ 12 fps; Reduce Motion / repeat visit = idle, still frame under Reduce Motion (wxml:6-15, frames.js) | `PassKeyFrames` with the MP sheets (`MPAsset.Other.keyIntro*/keyIdle*`), same counts and rates (PassMembershipViews.swift:600-685, 757-761) | SAME |
+| Full version only on first visit per account or after paying (`mode=paid`); Reduce Motion never (index.js:18-27, 75-78) | `pass_reveal_seen_v1` per account key, `full = !reduceMotion && (paid != nil || firstTime)` (PassMembershipViews.swift:693, 838-846) | SAME |
+| Timeline: 跳过 at 600 ms until the idle loop; gold gradient 3000, eyebrow 3400, title 3550, line 3750, button 4050 (index.js:13-14, 79-85) | `schedule` / `skipAt` with the same times; 跳过 toolbar item (PassMembershipViews.swift:707-709, 725-733, 846-862) | SAME (跳过 in the bar: NATIVE-EQUIVALENT) |
+| Gold wash rising behind the copy (wxml:16) | `goldWash` (`CYNight.passGold0-3`, 0.62 high, slides at step 4; static under Reduce Motion) (PassMembershipViews.swift:794-812) | SAME |
+| Copy: 通行证 · 赢取你的钥匙 · 持证期间，主题库里的城市定向随时开玩。 · 开始 (index.js:60) | `mp.reveal.eyebrow`, `mp.reveal.title`, `mp.reveal.line`, `mp.reveal.start` (PassMembershipViews.swift:814-823, 770-772) | SAME |
+| Paid copy: 通行证 · 已开通 · {count} 个主题，全部可玩 (else 已开通) · 到 {until} (left out without until) · 进入可玩主题库 (index.js:101-111) | `mp.reveal.eyebrowPaid`, `mp.reveal.titlePaid %lld` / `mp.member.active`, `mp.reveal.linePaid %@` only with `untilText`, `mp.reveal.toLibrary` (PassMembershipViews.swift:814-823) | SAME |
+| 开始 / 跳过 → `redirectTo` membership, or the library after paying (index.js:122-130) | `go()` → `.membership` / `.library(kind: .all)`; coming back closes the reveal (redirect semantics); CTA disabled when no destination is bound (PassMembershipViews.swift:741-746, 776-779, 870-876) | SAME |
+| Back: navigateBack, else the member tab (index.js:131-134) | System back | NATIVE-EQUIVALENT |
+
+## Summary
+
+| screen | SAME | NATIVE-EQUIVALENT | FIX fixed | FIX blocked |
+|---|---|---|---|---|
+| 成长中心 | 9 | 6 | 4 | 1 |
+| 完整排行榜 | 8 | 2 | 2 | 0 |
+| 收集册 · 勋章 (badge wall) | 4 | 6 | 6 | 2 |
+| 3D 徽章 | 3 | 2 | 2 | 1 |
+| 集邮相机 | 2 | 2 | 5 | 4 |
+| 收集册 · 邮票 | 5 | 3 | 0 | 6 |
+| 收集册 · 藏品 | 7 | 6 | 1 | 1 |
+| 通行证 · 钥匙开场 | 8 | 3 | 0 | 0 |
+
+FIX-BLOCKED list (reason):
+1. 成长中心 visible 新徽章已点亮 row — MP has it screen-reader-only; `Tests/AppUITests/GrowthBadgeStampParityFlowTests.swift:25-27` pins the visible element (owner decision to switch it to an `AccessibilityNotification.Announcement`).
+2. 收集册 `album-intro` opening motion from 我的 — new full-screen motion surface entered from the Account tab (other lane; owner decision).
+3. 勋章墙 play-side `badgeCode` scroll + 1.6 s highlight — `test_object_badge_wall_layout.py` forbids `.onAppear` / `.task(` in the wall source; needs an owner-approved scroll hook.
+4. 3D 徽章 missing-art state 链接已失效 + 返回 — the MP opens a dead page for an enamel medal without art; owner decision (hide the entry or show the state).
+5. 集邮相机 (NativeR2 lane, `NativeStampCaptureView.swift`): camera-denied copy (相机没能启动 / 去设置里开启), the 照片会裁成 4:5… footer, the save-error title + 待确认 wording + 重试 button, and 已入册 + automatic hand-off to the album after 600 ms.
+6. 集邮册 (NativeR2 lane, `NativeStampAlbumView.swift`; R/S lane `RoamStampViews.swift`): 我的 / 收到的 tabs, 共 N 枚 vs big N 枚 header, collage + fly, 重新载入 button copy, the 每投一张换来的那张… line.
+7. 藏品 rename fallback error copy 改名没成功，请稍后重试 — `App/PlayerGapViews.swift` (other lane).
+
+Checks run (all on this worktree): `Tests/ContractChecks/test_growth_center_index_page_ready.py`, `test_growth_normal_entry.py`,
+`test_growth_leaderboard_page_ready.py`, `test_growth_background_scope.py`, `test_growth_preflight_lifecycle.py`,
+`test_object_badge_wall_layout.py`, `test_object_badge_wall_page_state.py`, `test_object_badge_3d_preview.py`,
+`test_native_presentation_reuse.py`, `test_native_repair_batch_integration.py`, `test_native_ui_accessibility_semantics.py`,
+`test_design_system_component_contracts.py`, `test_design_token_unification_contract.py`, `test_native_app_compile_contracts.py`,
+`test_w2_04_orders.py`, `tools/check_native_navigation_completion.py` — OK. `test_accessibility_hardening_wave.py` fails 1 test
+(`PlayerGapViews.swift` plain pasteboard assignment) on the base too, unrelated to this part. Unit tests added in
+`Tests/AppUnitTests/G8JourneyCTests.swift` (not run: no Swift toolchain).
+
+PART-STATUS: PARTIAL - all 8 screens compared row by row and every in-lane FIX fixed; 7 groups of FIX-BLOCKED items remain (NativeR2 / other-lane files, UI-test pins, owner decisions).
