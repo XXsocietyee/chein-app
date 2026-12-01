@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor struct CooperationBrowserView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @QuestifyReduceMotion private var reduceMotion
     let reader: any CooperationReading
     var onClose:(()->Void)? = nil
     var peerReader: (any CoopFlowReading)? = nil
@@ -52,7 +53,10 @@ import SwiftUI
                     Picker("cooperation.direction", selection: $direction) {
                         Text("cooperation.received").tag(CooperationDirection.received)
                         Text("cooperation.sent").tag(CooperationDirection.sent)
-                    }.cyAdaptiveSegmented().accessibilityIdentifier("cooperation.direction")
+                    }
+                    .cyAdaptiveSegmented()
+                    .cyHaptic(.selection, trigger: direction)
+                    .accessibilityIdentifier("cooperation.direction")
                     NavigationLink {
                         CooperationPoolView(reader: reader)
                             .cyPushedChrome(domain: .merchant)
@@ -84,6 +88,7 @@ import SwiftUI
                                      action: { composingInvite = true })
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("cooperation.list.allEmpty")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 } else {
                 invitationSection(snapshot.invitations, direction: snapshot.direction)
@@ -104,6 +109,8 @@ import SwiftUI
                     .background(CYColor.bgPage)
             }
             .cyHeroScreen()
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: direction)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: selectedTopicID)
             .environment(\.cooperationListIssues, true)
             .cyDomainScreen(.merchant)
             .onChange(of: reader.scope) { _, _ in topicFilter = nil }
@@ -233,6 +240,7 @@ import SwiftUI
                                     // AX sizes (a11y-dt r3): status above "From X" instead of both squeezed into one line.
                                     axStack(alignment: .center) {
                                         CooperationStatus(key: row.statusKey, symbol: row.status == 0 ? "clock" : row.status == 1 ? "checkmark.circle" : row.status == 2 ? "xmark.circle" : "circle")
+                                            .cyTextSwap(value: row.statusKey)
                                         if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                                         HStack(spacing: CYSpacing.xs) {
                                             Text(LocalizedStringKey(direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
@@ -342,6 +350,7 @@ import SwiftUI
                             CYRowIcon(systemImage: "person.2")
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 CooperationStatus(key: replied?.statusKey ?? row.statusKey)
+                                    .cyTextSwap(value: replied?.statusKey ?? row.statusKey)
                                 CooperationName(name: row.topicName, fallback: "cooperation.unnamedTopic")
                                     .cyText(.cardTitle)
                                     .foregroundStyle(CYColor.textPrimary)
@@ -415,6 +424,7 @@ import SwiftUI
                             CYRowIcon(systemImage: "bag")
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 CooperationStatus(key: row.statusKey)
+                                    .cyTextSwap(value: row.statusKey)
                                 CooperationName(name: row.merchantName, fallback: "cooperation.unnamedMerchant")
                                     .cyText(.cardTitle)
                                     .foregroundStyle(CYColor.textPrimary)

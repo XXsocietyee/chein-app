@@ -76,10 +76,17 @@ import SwiftUI
             if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
             if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
             if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key { CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading").listRowBackground(Color.clear) }
+            else if loadedKey != key {
+                CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
             else {
                 // P10: the loading state says what loads (MP shows the detail skeleton here).
-                if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                if detailLoading {
+                    ProgressView { Text("mpr3.square.detail.loading").cyShimmer(active: true) }
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
                 if legacyDeleted {
                     // MP deleteDone 回执: the post is gone and the page falls to 这条帖文暂不可用 with a way back.
                     Label("square.xcx.delete.postDone", systemImage: "checkmark.circle").foregroundStyle(.secondary)
@@ -176,15 +183,18 @@ import SwiftUI
                             // MP 正在加载更多评论… under the list; the first page says what loads too (P10).
                             if comments.items.isEmpty {
                                 CYSkeleton(variant: .row, label: "club.discussion.loading")
+                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                             } else {
-                                ProgressView { Text("mpr3.square.detail.loadingMoreComments") }
+                                ProgressView { Text("mpr3.square.detail.loadingMoreComments").cyShimmer(active: true) }
                                     .frame(maxWidth: .infinity)
+                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                             }
                         }
                         else if comments.items.isEmpty && commentIssue == nil {
                             Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("square.noComments")
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
                         if !commentsLoading && comments.hasMore && commentIssue == nil {
                             // C-S9 (MP onReachBottom): reaching the end loads the next page; the button stays for VoiceOver.
@@ -198,6 +208,8 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detailLoading)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: commentsLoading)
         .cyPushedChrome(domain: .player)
         .appNavigationTitle("square.detail").navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -398,23 +410,23 @@ import SwiftUI
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
         postActionLayout {
             Button { likeTapped(post, actions: actions) } label: {
-                Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)).contentTransition(reduceMotion ? .opacity : .numericText()) } icon: {
-                    let heart = Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart")
-                    if #available(iOS 18.0, *) {
-                        heart.symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion && post.isLiked == 1)
-                    } else {
-                        heart
-                    }
+                Label {
+                    Text(verbatim: SquareCountDisplay.text(post.likeCount))
+                        .cyNumericRoll(Double(post.likeCount ?? 0))
+                } icon: {
+                    Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart")
+                        .cyIconSwap(value: post.isLiked == 1)
+                        .cySuccessBounce(trigger: post.isLiked == 1)
                 }
             }
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: post.isLiked)
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: post.isLiked)
             .tint(post.isLiked == 1 ? .red : .primary)
             .disabled(instantBusy)
             .accessibilityLabel(Text(post.isLiked == 1 ? LocalizedStringKey("square.unlike") : LocalizedStringKey("square.like")))
             .accessibilityValue(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityAddTraits(post.isLiked == 1 ? .isSelected : []).accessibilityIdentifier("square.detail.like")
             if post.viewerCanComment {
                 Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
-                    Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+                    Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)).cyNumericRoll(Double(post.commentCount ?? 0)) } icon: { Image(systemName: "bubble.right") }
                 }
                 .tint(.primary)
                 .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityIdentifier("square.detail.comment")
@@ -425,15 +437,12 @@ import SwiftUI
             }
             if post.generation == .communityV1 {
                 Button { bookmarkTapped(post, actions: actions) } label: {
-                    let star = Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
-                    if #available(iOS 18.0, *) {
-                        star.symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion && post.isBookmarked == 1)
-                    } else {
-                        star
-                    }
+                    Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
+                        .cyIconSwap(value: post.isBookmarked == 1)
+                        .cySuccessBounce(trigger: post.isBookmarked == 1)
                 }
                     .disabled(instantBusy)
-                    .tint(post.isBookmarked == 1 ? .orange : .primary).accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : []) // C-S2: saved state shows
+                    .tint(post.isBookmarked == 1 ? CYColor.warningText : .primary).accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : []) // C-S2: saved state shows
                     .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add"))).accessibilityHint(Text("social.editor.bookmark")).accessibilityIdentifier("square.detail.bookmark")
             }
             // Mini `act-share` sits right after the other actions (owner 2026-11-09, Threads-style).
@@ -450,8 +459,8 @@ import SwiftUI
         }
         .buttonStyle(.plain).font(.body).labelStyle(.titleAndIcon)
         .frame(minHeight: 44)
-        .cyHaptic(.selection, trigger: post.isLiked)
-        .cyHaptic(.selection, trigger: post.isBookmarked)
+        .cyHaptic(.impactLight, trigger: post.isLiked)
+        .cyHaptic(.impactLight, trigger: post.isBookmarked)
     }
     /// Mini `square-share.js`: a publicly shareable post links to its parsed detail URL. Anything else has no public URL.
     private func makeShareRoute(for post: SquarePost) -> ShareRoute? {
@@ -609,7 +618,14 @@ import SwiftUI
                 if let contents = comment.contents { Text(verbatim: contents).textSelection(.enabled) }
                 NativeMediaGalleryEntry(sources: comment.images, scope: reader.scope, titleKey: "media.destination.squareImages")
                 commentActionLayout {
-                    let likeLabel = Label { Text(verbatim: SquareCountDisplay.text(comment.likeCount)).monospacedDigit().contentTransition(reduceMotion ? .opacity : .numericText()) } icon: { Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill") }
+                    let likeLabel = Label {
+                        Text(verbatim: SquareCountDisplay.text(comment.likeCount))
+                            .cyNumericRoll(Double(comment.likeCount ?? 0))
+                    } icon: {
+                        Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill")
+                            .cyIconSwap(value: comment.isLiked != 0)
+                            .cySuccessBounce(trigger: comment.isLiked != 0)
+                    }
                         .font(.caption).foregroundStyle(comment.isLiked == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                     if let actions, actions.identity.accountID != nil {
                         // C-S4 (MP comment row): like and 回复 act inline; the ⋯ menu keeps block / delete.
@@ -620,7 +636,7 @@ import SwiftUI
                             .accessibilityLabel(Text(comment.isLiked == 0 ? LocalizedStringKey("square.like") : LocalizedStringKey("square.unlike")))
                             .accessibilityValue(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
                             .accessibilityIdentifier("square.comment.like.\(comment.id)")
-                            .cyHaptic(.selection, trigger: comment.isLiked)
+                            .cyHaptic(.impactLight, trigger: comment.isLiked)
                         if post?.viewerCanComment == true {
                             Button { editor = .init(purpose: .comment, target: .comment(postID: id, commentID: comment.id), text: "") } label: {
                                 Text("social.reply").font(.caption).foregroundStyle(.secondary)
@@ -635,7 +651,11 @@ import SwiftUI
                     }
                     // Mini-program comment row keeps 举报 visible beside the like count, not inside the overflow.
                     if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
-                        Button { reportComment(comment) } label: { Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")).font(.caption).foregroundStyle(.secondary) }
+                        Button { reportComment(comment) } label: {
+                            Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report"))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .cyTextSwap(value: commentReported(comment))
+                        }
                             .buttonStyle(.plain)
                             .disabled(commentReported(comment))
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) // C-S5
@@ -898,6 +918,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     let load: () async throws -> [Int]
     let remove: (Int) async throws -> [Int]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @QuestifyReduceMotion private var reduceMotion
     @State private var phase = Phase.loading
     @State private var ids: [Int] = []
     @State private var removing = false
@@ -913,9 +934,12 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 Text("cooperation.login").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 switch phase {
-                case .loading: CYSkeleton(variant: .row, label: "cy.state.loading")
+                case .loading:
+                    CYSkeleton(variant: .row, label: "cy.state.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 case .empty:
                     ContentUnavailableView("square.authorDelete.empty", systemImage: "square.and.pencil")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 case .failed:
                     Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button { Task { await reload() } } label: { Text("square.retry") }
@@ -930,6 +954,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 }
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: phase)
         .accessibilityIdentifier("square.authorDelete")
         .task { await reload() }
     }
