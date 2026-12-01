@@ -52,6 +52,8 @@ struct TopicSelfSupplyNode: Identifiable, Hashable {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .disabled(submitting)
+            // G6-craft: a refused or invalid submit is felt, not only read in the footer.
+            .cyHaptic(.error, trigger: errorText, where: CYHapticTransition.isSet)
         }
     }
 

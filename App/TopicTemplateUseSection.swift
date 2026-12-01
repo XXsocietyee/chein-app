@@ -127,6 +127,8 @@ extension AppCompositionRoot {
         .onChange(of: model.openRequest) { _, request in
             if let request { onCopied(request.topicId) }
         }
+        // G6-craft: the first server-confirmed copy answers with a success tick (a reopen of the same draft stays silent).
+        .cyHaptic(.success, trigger: model.openRequest?.sequence, where: CYHapticTransition.becameSet)
     }
 }
 

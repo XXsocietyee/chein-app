@@ -71,9 +71,20 @@ struct TopicUnlikeFlow: ViewModifier {
                         onRemoved(id)
                     }
                 }
+                // G6-craft: the unlike outcome is felt as well as read (removed → success, refused → error).
+                .cyHaptic(.success, trigger: Self.removedID(controller.phase), where: CYHapticTransition.isSet)
+                .cyHaptic(.error, trigger: Self.failedID(controller.phase), where: CYHapticTransition.isSet)
         } else {
             content
         }
+    }
+    private static func removedID(_ phase: TopicUnlikeController.Phase) -> Int? {
+        if case .removed(let id) = phase { return id }
+        return nil
+    }
+    private static func failedID(_ phase: TopicUnlikeController.Phase) -> Int? {
+        if case .failed(let id, _) = phase { return id }
+        return nil
     }
 }
 

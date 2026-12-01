@@ -133,6 +133,8 @@ import SwiftUI
             if case .ready(let detail) = state { CatalogShareCardView(content: shareContent(detail), tint: .ember, link: PublicContentShareLink.officialRoute(id: routeID)) }
         }.cySheet() }
         .task { await load() }
+        // G6-craft: pull to refresh on the loaded route (the list already has it); the content stays while it re-reads.
+        .refreshable { await load(refreshing: true) }
         .accessibilityIdentifier("officialRoute.detail")
     }
     /// Share card content: name, city (behind the composer's place toggle), duration / distance / stops and the
@@ -173,12 +175,12 @@ import SwiftUI
         c?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: name)]
         return c?.url
     }
-    private func load() async {
-        state = .loading
+    private func load(refreshing: Bool = false) async {
+        if !refreshing { state = .loading }
         do { state = .ready(try await reader.detail(routeID)) }
         catch is CancellationError { return }
         catch OfficialRouteReader.Failure.notFound { state = .notFound }
-        catch { state = .failed }
+        catch { if !refreshing { state = .failed } }
     }
 }
 

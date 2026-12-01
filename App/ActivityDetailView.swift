@@ -274,6 +274,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
         .environment(\.ugcSafetySubjectID, id)
         .cyToast(message: $signUpToast)
+        // G6-craft: a blocked 报名 tap (merchant viewer) is felt as a warning, not only read in the toast.
+        .cyHaptic(.warning, trigger: signUpToast, where: CYHapticTransition.isSet)
         .cySheet(isPresented: $showsShare) {
             if let access, case .allowed(let detail) = access {
                 CatalogShareCardView(content: shareContent(detail), tint: .sunset, link: CatalogShareCardView.activityURL(detail.summary.id))
@@ -608,6 +610,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     await load()
                 }
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
         }
     }

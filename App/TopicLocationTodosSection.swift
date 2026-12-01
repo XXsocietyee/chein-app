@@ -126,7 +126,8 @@ import QuestifyCore
                     }
                 }
             }
-            .presentationDetents([.large])
+            // G6-craft: a short stop picker opens at medium (system default pair), not a forced full-height sheet.
+            .presentationDetents([.medium, .large])
         }
         .accessibilityIdentifier("locationTodos.sheet")
     }
