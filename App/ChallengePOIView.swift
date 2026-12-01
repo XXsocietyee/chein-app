@@ -65,6 +65,11 @@ import QuestifyCore
                     if coordinator.state == .photo {
                         photoCard
                     } else {
+                        // MP onShoot (validationMethod 3): 照片已保存，接下来答一道题 before the question.
+                        if node.photoRequired, !coordinator.uploadedPhotoUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            note(G1TJ.string("g1tj.poi.photoSavedNext"), symbol: "checkmark.circle.fill", tone: .success)
+                                .accessibilityIdentifier("playx.poi.photoSavedNext")
+                        }
                         quizCard(node)
                     }
 

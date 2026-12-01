@@ -105,6 +105,8 @@ S = {
     'g1tj.team.removeUnnamed': ('Remove teammate Chengyin player', '移出队员 城瘾玩家'),
     'g1tj.team.inviteTitle': ('Come team up and head out with me', '来和我一起组队出发'),
     'g1tj.team.inviteMeta': ('Invitation · Come team up and head out with me', '邀请 · 来和我一起组队出发'),
+    # pages/play/poi-challenge
+    'g1tj.poi.photoSavedNext': ('Photo saved. Next, answer one question.', '照片已保存，接下来答一道题'),
 }
 
 

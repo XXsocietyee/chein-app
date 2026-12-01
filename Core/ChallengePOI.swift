@@ -243,6 +243,16 @@ public enum ChallengePOIRules {
         self.errorMessage = message.isEmpty ? W8Text.t("加载挑战失败，请重试", "Could not load the challenge. Please retry.") : message
     }
 
+    /// MP poi-challenge photo refusals that arrive after the answer was accepted.
+    public static let photoRejections: Set<String> = ["照片未上传成功或不属于当前账号，请重新拍摄上传", "照片校验暂不可用，请稍后重试"]
+
+    /// MP `retakePhoto`: drop the refused photo and go back to the photo step.
+    public func retakePhoto() {
+        uploadedPhotoUrl = ""
+        errorMessage = W8Text.t("请重新拍摄照片", "Please take the photo again")
+        if node?.photoRequired == true { state = .photo }
+    }
+
     public func confirmPhotoUploaded(_ url: String) {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -314,14 +324,19 @@ public enum ChallengePOIRules {
     public func applyCompletionResult(code: Int, data: PlayWireValue, message: String?) {
         if code == 200 {
             let medalRaw = data["medal"].object != nil ? data["medal"] : data
-            if let mName = medalRaw["name"].text ?? medalRaw["medalName"].text, !mName.isEmpty {
-                medal = ChallengePOIMedal(
-                    id: medalRaw["id"].text ?? medalRaw["medalId"].tolerantInteger.map(String.init),
-                    name: mName,
-                    description: medalRaw["description"].text ?? medalRaw["desc"].text ?? "",
-                    iconUrl: medalRaw["iconUrl"].text ?? medalRaw["imgUrl"].text ?? ""
-                )
+            // MP poi-challenge `_finish`: name = badgeName || templateTitle || name || '地点勋章'; sub = the place name.
+            func nonEmpty(_ text: String?) -> String? {
+                guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+                return text
             }
+            let mName = nonEmpty(data["badgeName"].text) ?? nonEmpty(medalRaw["name"].text) ?? nonEmpty(medalRaw["medalName"].text)
+                ?? nonEmpty(node?.title) ?? nonEmpty(node?.name) ?? W8Text.t("地点勋章", "Place medal")
+            medal = ChallengePOIMedal(
+                id: medalRaw["id"].text ?? medalRaw["medalId"].tolerantInteger.map(String.init),
+                name: mName,
+                description: nonEmpty(medalRaw["description"].text) ?? nonEmpty(medalRaw["desc"].text) ?? nonEmpty(node?.name) ?? "",
+                iconUrl: medalRaw["iconUrl"].text ?? medalRaw["imgUrl"].text ?? ""
+            )
             alreadyClaimed = data["alreadyClaimed"].bool == true
             unknownSubmission = false
             errorMessage = ""

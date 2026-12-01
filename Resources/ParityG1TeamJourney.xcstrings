@@ -987,6 +987,23 @@
         }
       }
     },
+    "g1tj.poi.photoSavedNext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo saved. Next, answer one question."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片已保存，接下来答一道题"
+          }
+        }
+      }
+    },
     "g1tj.rank.teamFailed": {
       "extractionState": "manual",
       "localizations": {
