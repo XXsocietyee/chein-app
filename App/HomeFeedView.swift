@@ -204,13 +204,9 @@ import UIKit
                 case .recommended:
                     VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                         Text("homeFeed.editorsPicks")
-                        // polish-d-r1: the footnote is the rail's subtitle, above the carousel, so it never sits under the tab bar.
+                        // G8-pages home-search: MP `sec-reco` head is the title alone (no footnote line); the
+                        // `正在更新编辑精选…` pill shows while a loaded rail refreshes.
                         if let items, !items.isEmpty {
-                            Text("homeFeed.editorsPicksFootnote")
-                                .font(.footnote)
-                                .fontWeight(.regular)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("homeFeed.editorsPicksFootnote")
                             if model.loading, !failed {
                                 Text("homeFeed.updating.recommended")
                                     .font(.footnote)
@@ -239,6 +235,20 @@ import UIKit
     @ViewBuilder private var streamSection: some View {
         let permit = model.permit(reader)
         Section {
+            // G8-pages home-search: MP `sec-feed` order is `v3-disc` (search field, then the chip rail) above the
+            // 主题 / 活动 tabs, always on the page (index.wxml:206-221). MP wave2 local search is ≤ 32 characters and
+            // the filter only narrows the loaded 主题 rows.
+            CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
+                            text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
+                            identifier: "homeFeed.localSearch")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYSpacing.sm) {
+                    ForEach(HomeTopicChip.allCases, id: \.self) { chip in
+                        CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
+                            .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
+                    }
+                }
+            }
             // Source pages/index feed tabs are 主题 / 活动: a system segmented picker.
             Picker(selection: $kind) {
                 Text("homeFeed.topics").tag(HomeFeedKind.topics)
@@ -249,20 +259,6 @@ import UIKit
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
-            if kind == .topics, !model.pagination.items.isEmpty || !topicQuery.isEmpty {
-                // MP wave2 首页 local search (≤ 32 characters), the kit search row.
-                CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
-                                text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
-                                identifier: "homeFeed.localSearch")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CYSpacing.sm) {
-                        ForEach(HomeTopicChip.allCases, id: \.self) { chip in
-                            CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
-                                .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
-                        }
-                    }
-                }
-            }
             ForEach(visibleStreamItems) { item in
                 row(item, section: "stream")
             }
@@ -288,15 +284,9 @@ import UIKit
                         Image(systemName: !submittedKeyword.isEmpty ? "magnifyingglass" : (kind == .topics ? "map" : "calendar"))
                     }
                 } description: {
+                    // G8-pages home-search: MP `cy-empty` is the title alone (暂时没有主题 / 暂时没有活动), no action button.
                     if !submittedKeyword.isEmpty { Text("homeFeed.emptyHint") }
-                } actions: { CYStateActions {
-                    // Next step (07:05 sweep): the other 首页 feed tab, the MP's own second tab.
-                    Button(kind == .topics ? LocalizedStringKey("homeFeed.empty.seeActivities") : LocalizedStringKey("homeFeed.empty.seeTopics")) {
-                        kind = kind == .topics ? .activities : .topics
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("homeFeed.empty.switchKind")
-                } }
+                }
             } else if model.loadingPage {
                 ProgressView("homeFeed.loadingMore")
                     .frame(maxWidth: .infinity)
