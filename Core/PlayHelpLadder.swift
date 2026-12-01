@@ -89,6 +89,44 @@ public enum PlayHelpAction: String, Sendable { case use, skip }
     }
 }
 
+/// MP wave2 play-help-panel.js:42-72, 204-266 (`hintChallenge`, 898094d2 / cc2e9485): a free hint is unlocked by a short
+/// charge ritual — shake the phone or tap the orb. `targetTaps` = min(12, floor(target ?? targetTaps)) when positive,
+/// else 6; the prompt is the author's or 摇一摇手机或轻点光球 N 次充能.
+public struct PlayHintChallenge: Equatable, Sendable {
+    public let targetTaps: Int
+    public let prompt: String?
+    public init(targetTaps: Int = 6, prompt: String? = nil) { self.targetTaps = targetTaps; self.prompt = prompt }
+    public init?(raw: PlayWireValue) {
+        guard raw.object != nil else { return nil }
+        let rawTarget = raw["target"] != .null ? raw["target"] : raw["targetTaps"]
+        let target = rawTarget.double ?? rawTarget.text.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        targetTaps = (target ?? 0) > 0 ? min(12, Int(floor(target ?? 6))) : 6
+        prompt = raw["prompt"].text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+    }
+}
+
+/// One charge in progress. Each orb tap or accepted shake adds one; at 100 % the hint is used.
+public struct PlayHintCharge: Equatable, Sendable {
+    public let level: Int
+    public let typeLabelKey: String
+    public let targetTaps: Int
+    public let prompt: String?
+    public private(set) var taps = 0
+    public init(row: PlayHelpRow, challenge: PlayHintChallenge?) {
+        level = row.level; typeLabelKey = row.typeLabelKey
+        let rule = challenge ?? PlayHintChallenge()
+        targetTaps = max(1, rule.targetTaps); prompt = rule.prompt
+    }
+    /// 0…100, rounded (MP `Math.round(taps / target * 100)`).
+    public var progress: Int { min(100, Int((Double(taps) / Double(targetTaps) * 100).rounded())) }
+    /// Adds one; true when the charge is full.
+    public mutating func tap() -> Bool { taps += 1; return progress >= 100 }
+    /// MP shake rule: accelerometer magnitude ≥ 1.85 g, at least 260 ms after the last accepted shake.
+    public static func acceptsShake(x: Double, y: Double, z: Double, now: TimeInterval, last: TimeInterval?) -> Bool {
+        (x * x + y * y + z * z).squareRoot() >= 1.85 && now - (last ?? -.infinity) >= 0.26
+    }
+}
+
 public struct PlayHelpRow: Equatable, Identifiable {
     public enum State: String, Equatable { case review, gated, free, cost, unavailable }
     public enum Problem: Equatable {
@@ -110,6 +148,8 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public internal(set) var chargedPoints: Int?
     public internal(set) var balanceAfter: Int?
     public internal(set) var problem: Problem?
+    /// The layer's own `hintChallenge`, else the view's (MP `layer.hintChallenge || rootChallenge`).
+    public internal(set) var hintChallenge: PlayHintChallenge? = nil
     public var id: Int { level }
     public var pending: Bool {
         switch problem {
@@ -132,12 +172,15 @@ public struct PlayHelpProjection: Equatable {
     public let skipLevel: Int?
     /// `remainingFreeUses` as sent. Missing or malformed stays nil and is never shown as 0.
     public let freeLeft: Int?
+    /// The view's root `hintChallenge` (MP `helpPanel.hintChallenge`).
+    public var hintChallenge: PlayHintChallenge? = nil
 
     public static let disabled = PlayHelpProjection(enabled: false, rows: [], skipLevel: nil, freeLeft: nil)
 
     /// Author order. A layer after a not-yet-unlocked (non-skip) layer is gated.
     public static func project(_ view: PlayWireValue, identity: PlayHelpIdentity? = nil, poolTrimEnabled: Bool = false) -> PlayHelpProjection {
         guard view["enabled"].bool == true, let layers = view["layers"].array else { return .disabled }
+        let rootChallenge = PlayHintChallenge(raw: view["hintChallenge"])
         if let identity {
             if let run = view["runId"].tolerantInteger, run != identity.runID { return .disabled }
             if let node = view["nodeId"].tolerantInteger, node != identity.nodeID { return .disabled }
@@ -167,11 +210,13 @@ public struct PlayHelpProjection: Equatable {
             else if usable, cost == 0 { state = .free }
             else { state = .unavailable }
             rows.append(PlayHelpRow(level: level, type: type, state: state, cost: state == .cost ? (cost ?? 0) : 0,
-                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil))
+                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil,
+                                    hintChallenge: PlayHintChallenge(raw: layer["hintChallenge"]) ?? rootChallenge))
             previousUnlocked = unlocked
         }
         let free = view["remainingFreeUses"].integer.flatMap { $0 >= 0 ? $0 : nil }
-        return PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free)
+        return PlayHelpProjection(enabled: !rows.isEmpty || skip != nil, rows: rows, skipLevel: skip, freeLeft: free,
+                                  hintChallenge: rootChallenge)
     }
 }
 
@@ -264,6 +309,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
     public var identity: PlayHelpIdentity { client.identity }
     public var enabled: Bool { projection.enabled }
     public var freeLeft: Int? { projection.freeLeft }
+    public var hintChallenge: PlayHintChallenge? { projection.hintChallenge }
     public var showsSkip: Bool { (projection.skipLevel != nil && !skipped) || skipPending }
 
     public init(client: PlayHelpClient, store: any PlayHelpRequestStore,

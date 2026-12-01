@@ -14,6 +14,8 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
+    @State private var charge: PlayHintCharge?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.locale) private var locale
@@ -30,6 +32,10 @@ import SwiftUI
                     }
                 } else {
                     Section { EmptyView() } header: { freeLeftFooter.textCase(nil) }
+                }
+                // MP wave2 play-help.wxml:27-36: the charge sits right under the layer rows.
+                if charge != nil {
+                    Section { PlayHintChargeSection(charge: $charge) { use($0) } }
                 }
                 if let teamPool, teamPool.isVisible {
                     Section { TeamPoolHintSection(model: teamPool) }
@@ -225,6 +231,8 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP wave2 play-help-panel.js:274-281: a free first unlock charges first; a paid one confirms its cost.
+        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
     }
 

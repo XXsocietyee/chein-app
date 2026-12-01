@@ -172,7 +172,16 @@ import QuestifyCore
         self.scope = scope; self.makeAudio = makeAudio
         queue = PlayStoryNarrationQueue(on: on, start: { [weak self] in self?.start($0) },
                                         halt: { [weak self] in self?.playback?.suspend() },
-                                        duck: { [weak self] in self?.setDucked($0) })
+                                        duck: { [weak self] in self?.setDucked($0) },
+                                        pausePlayer: { [weak self] in
+                                            if self?.playback?.state == .playing { self?.playback?.toggle() } else { self?.playback?.suspend() }
+                                        },
+                                        resumePlayer: { [weak self] item in
+                                            guard let self else { return false }
+                                            if let player = self.playback, player.state == .paused,
+                                               player.source?.url.absoluteString == item.url { player.toggle(); return true }
+                                            self.start(item); return true
+                                        })
     }
 
     var playbackState: PlatformAudioState? { playback?.state }
@@ -198,6 +207,16 @@ import QuestifyCore
     }
     func setOn(_ on: Bool) { queue?.setOn(on) }
     func stop() { pending = []; queue?.stop() }
+    /// MP wave2: background pauses and keeps the line and queue; `resume()` continues them.
+    @ObservationIgnored private var pausedAt: Date?
+    func pause() { pending = []; pausedAt = Date(); queue?.pause() }
+    /// MP index.js:889-893: only after a short hide (< 60 s) and while the flow is uncovered.
+    func resume(covered: Bool) {
+        guard let paused = pausedAt else { return }   // never paused (e.g. a brief inactive phase): nothing to do
+        pausedAt = nil
+        guard !covered, Date().timeIntervalSince(paused) < 60 else { queue?.stop(); return }
+        queue?.resume()
+    }
     func dispose() { stop(); playback?.dispose(); playback = nil }
 
     private func start(_ item: ChapterStoryVoice) {

@@ -44,10 +44,28 @@ final class PlayFullStoryH3Tests: XCTestCase {
     func testAddedBlocksKeepAuthorOrderAltTextAndPlaceholderForUnrendered() throws {
         let chapter = try ChapterStoryDocument(raw: wire(#"{"chapterId":8,"blocks":[{"type":"cap","cap":"open","content":"Opening"},{"type":"text","who":"Ada","content":"Hi","level":2},{"type":"divider"},{"type":"gallery","altText":"Square","images":[{"url":"https://story.test/a"},{"url":"https://story.test/b","altText":"Gate"}]},{"type":"audio","url":"https://story.test/c","altText":"Words"},{"type":"branch","question":"SECRET"},{"type":"cap","cap":"end","content":"Closing"}]}"#))
         let rows = ChapterStoryProjection.segments(chapter: chapter, snapshot: try snapshot(nodes: "[]"), variables: [:])
-        XCTAssertEqual(rows.map(\.content), [.line(.init(speaker: .named("Ada"), text: "Hi")), .divider, .image("https://story.test/a"), .image("https://story.test/b"), .audio("https://story.test/c")])
-        XCTAssertEqual(rows[0].odd, 2); XCTAssertEqual(rows[1].odd, 0)
+        // MP index.js:4282/4385 (content-render item 1): open caps lead the flow, end caps close a fully read flow.
+        XCTAssertEqual(rows.map(\.content), [.text("Opening"), .line(.init(speaker: .named("Ada"), text: "Hi")), .divider, .image("https://story.test/a"), .image("https://story.test/b"), .audio("https://story.test/c"), .text("Closing")])
+        XCTAssertEqual(rows[1].odd, 2); XCTAssertEqual(rows[2].odd, 0)
         XCTAssertEqual(rows.compactMap(\.alt), ["Square", "Gate", "Words"])
         XCTAssertEqual(chapter.openingLine, "Opening"); XCTAssertEqual(chapter.closingLine, "Closing")
+    }
+    /// MP story-font.js `handPara` and content-render item 1: 「[手写]」 never shows; a truncated flow drops end caps;
+    /// a 台词 line is not cut at 300 characters.
+    func testHandMarkerEndCapTruncationAndLongLine() throws {
+        XCTAssertNil(ChapterStoryHand.paragraph("[手写]"))
+        XCTAssertEqual(ChapterStoryHand.paragraph("[手写]　亲爱的")?.text, "亲爱的")
+        XCTAssertEqual(ChapterStoryHand.paragraph("[手写]亲爱的")?.hand, true)
+        XCTAssertEqual(ChapterStoryHand.paragraph("平常")?.hand, false)
+        let chapter = try ChapterStoryDocument(raw: wire(#"{"chapterId":8,"blocks":[{"type":"cap","cap":"open","content":"[手写]开场","voice":"https://v.test/o.m4a","key":"c1"},{"type":"text","content":"一\n[手写]\n[手写] 信"},{"type":"node","nodeId":1},{"type":"cap","cap":"end","content":"收尾"}]}"#))
+        let rows = ChapterStoryProjection.segments(chapter: chapter, snapshot: try snapshot(nodes: #"[{"nodeId":1,"chapterId":8,"done":false}]"#), variables: [:])
+        XCTAssertEqual(rows.map(\.content), [.text("开场"), .text("一"), .text("信"), .game(nodeID: 1)])
+        XCTAssertEqual(rows.map(\.hand), [true, false, true, false])
+        XCTAssertEqual(rows[0].voice?.key, "8|c1")
+        let long = String(repeating: "长", count: 400)
+        let lineChapter = try ChapterStoryDocument(raw: wire(#"{"chapterId":8,"blocks":[{"type":"line","speaker":"x","content":"LONG"}]}"#.replacingOccurrences(of: "LONG", with: long)))
+        let lineRows = ChapterStoryProjection.segments(chapter: lineChapter, snapshot: try snapshot(nodes: "[]"), variables: [:])
+        XCTAssertEqual(lineRows.first?.content, .line(.init(speaker: nil, text: long)))
     }
     func testLockedStopOnlyWhenTheFlowEndsAtALockedNode() throws {
         let chapter = try ChapterStoryDocument(raw: wire(#"{"chapterId":8,"blocks":[{"type":"node","nodeId":1},{"type":"node","nodeId":2}]}"#))
@@ -97,6 +115,22 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertNil(queue.current); XCTAssertEqual(ducks, [true, false])
         queue.finished()                                      // late end after stop: nothing
         XCTAssertEqual(started.count, 3)
+    }
+    /// MP wave2 (8234bf29): background pause keeps the line and queue; resume continues them; a new reveal clears it.
+    func testPauseKeepsQueueAndResumeContinues() {
+        var started: [String] = [], paused = 0, resumed: [String] = [], ducks: [Bool] = []
+        let queue = PlayStoryNarrationQueue(on: true, start: { started.append($0.key) }, halt: {}, duck: { ducks.append($0) },
+                                            pausePlayer: { paused += 1 }, resumePlayer: { resumed.append($0.key); return true })
+        queue.reveal([voice("a"), voice("b")])
+        queue.pause()
+        XCTAssertEqual(paused, 1); XCTAssertNil(queue.current); XCTAssertEqual(queue.pausedItem?.key, "a"); XCTAssertEqual(ducks, [true, false])
+        XCTAssertTrue(queue.resume())
+        XCTAssertEqual(resumed, ["a"]); XCTAssertEqual(queue.current?.key, "a")
+        queue.finished()
+        XCTAssertEqual(started, ["a", "b"])
+        queue.pause(); queue.reveal([voice("c")])
+        XCTAssertNil(queue.pausedItem); XCTAssertFalse(queue.resume())
+        queue.setOn(false); XCTAssertFalse(queue.resume())
     }
     func testOffStillMarksReadSoOnStartsFromTheNextLine() {
         var started: [String] = []
@@ -159,5 +193,10 @@ final class PlayThemeTransitionTests: XCTestCase {
         XCTAssertEqual(PlayThemeLookTokens(style: "CYBER", palette: nil, neon: nil, transition: "AUTO")?.transition, "SURGE")
         XCTAssertEqual(PlayThemeLookTokens(style: "SURVIVAL", palette: nil, neon: nil, transition: "curtain")?.transition, "CURTAIN")
         XCTAssertEqual(PlayThemeLookTokens(style: "STARDUST", palette: nil, neon: nil, transition: "BOGUS")?.transition, "IRIS")
+        // theme-look.js:101 / :45-47: an unknown style is STARDUST; storyFont defaults to HAND.
+        XCTAssertEqual(PlayThemeLookTokens(style: "NEON", palette: nil, neon: nil)?.style, "STARDUST")
+        XCTAssertNil(PlayThemeLookTokens(style: nil, palette: nil, neon: nil))
+        XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil)?.storyFont, "HAND")
+        XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil, storyFont: "kai")?.storyFont, "KAI")
     }
 }

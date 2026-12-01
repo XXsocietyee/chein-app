@@ -97,6 +97,20 @@ public struct ChapterStorySegment: Equatable, Identifiable {
     public var alt: String? = nil
     /// MP story-narration.js: this paragraph's narration, read once when it scrolls into view.
     public var voice: ChapterStoryVoice? = nil
+    /// MP story-font.js `handPara`: a paragraph that began with 「[手写]」 (a letter / note), set in the hand font.
+    public var hand: Bool = false
+}
+
+/// MP pages/play/utils/story-font.js:16-40 `handPara`: 「[手写]」 at the start of a paragraph (optionally followed by one
+/// ASCII or full-width space) marks a handwritten note. The marker is never shown; a marker-only paragraph is dropped.
+public enum ChapterStoryHand {
+    public static func paragraph(_ raw: String) -> (text: String, hand: Bool)? {
+        guard raw.hasPrefix("[手写]") else { return (raw, false) }
+        var rest = raw.dropFirst("[手写]".count)
+        if let first = rest.first, first == " " || first == "\u{3000}" { rest = rest.dropFirst() }
+        let text = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : (text, true)
+    }
 }
 public struct ChapterStoryDreamImage: Equatable { public let url: String; public let line: String? }
 /// One reading-column paragraph with an optional margin speaker. Never a bubble.
@@ -157,13 +171,23 @@ public enum PlatformBGMPreference {
     public private(set) var isOn: Bool
     public private(set) var current: ChapterStoryVoice?
     private var queue: [ChapterStoryVoice] = []
+    /// MP wave2 (8234bf29) `pausedItem` / `pausedQueue`: kept by `pause()` so `resume()` continues the same line.
+    public private(set) var pausedItem: ChapterStoryVoice?
+    private var pausedQueue: [ChapterStoryVoice] = []
     private var seen = Set<String>()
     private var ducked = false
     private let start: (ChapterStoryVoice) -> Void
     private let halt: () -> Void
     private let duck: (Bool) -> Void
-    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void) {
+    private let pausePlayer: () -> Void
+    private let resumePlayer: (ChapterStoryVoice) -> Bool
+    /// `pausePlayer` / `resumePlayer` keep the player's position (MP `ctx.pause()` / `ctx.play()`); by default they
+    /// fall back to `halt` / `start` (the line restarts).
+    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void,
+                pausePlayer: (() -> Void)? = nil, resumePlayer: ((ChapterStoryVoice) -> Bool)? = nil) {
         isOn = on; self.start = start; self.halt = halt; self.duck = duck
+        self.pausePlayer = pausePlayer ?? halt
+        self.resumePlayer = resumePlayer ?? { start($0); return true }
     }
     private func setDuck(_ value: Bool) {
         guard ducked != value else { return }
@@ -179,6 +203,7 @@ public enum PlatformBGMPreference {
             seen.insert(item.key); fresh.append(item)
         }
         guard isOn, let first = fresh.first else { return false }
+        pausedItem = nil; pausedQueue = []
         queue = Array(fresh.dropFirst())
         if current != nil { halt() }
         play(first)
@@ -196,11 +221,42 @@ public enum PlatformBGMPreference {
         isOn = value
         if !value { stop() }
     }
-    /// Background, leaving the flow or switching off: stop, drop the queue, lift the music. No resume.
+    /// MP wave2 `playClip`: a single clip (e.g. a line tapped to replay) outside the read-once queue.
+    @discardableResult public func playClip(_ item: ChapterStoryVoice) -> Bool {
+        guard isOn, item.url.lowercased().hasPrefix("https://") else { return false }
+        pausedItem = nil; pausedQueue = []; queue = []
+        if current != nil { halt() }
+        play(item)
+        return true
+    }
+    /// Leaving the flow or switching off: stop, drop the queue and any paused line, lift the music.
     public func stop() {
+        pausedItem = nil; pausedQueue = []
         queue = []
         if current != nil { halt() }
         current = nil
+        setDuck(false)
+    }
+    /// MP wave2 `pause()` = `halt('pause', true)`: going to the background keeps the current line and the queue.
+    public func pause() {
+        if let current { pausedItem = current; pausedQueue = queue } else { pausedItem = nil; pausedQueue = [] }
+        queue = []
+        if current != nil { pausePlayer() }
+        current = nil
+        setDuck(false)
+    }
+    /// MP wave2 `resume()`: back in the foreground, continue the paused line, then its queue. Returns true when it did.
+    @discardableResult public func resume() -> Bool {
+        guard isOn, current == nil, let item = pausedItem else { return false }
+        queue = pausedQueue
+        pausedItem = nil; pausedQueue = []
+        current = item; setDuck(true)
+        if !resumePlayer(item) { current = nil; finishedAfterFailure() ; return false }
+        return true
+    }
+    private func finishedAfterFailure() {
+        if isOn, !queue.isEmpty { play(queue.removeFirst()); return }
+        queue = []
         setDuck(false)
     }
 }
@@ -284,8 +340,8 @@ public enum ChapterStoryProjection {
         var result: [ChapterStorySegment] = []
         var mood: String?
         var odd = 0
-        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil, voice: ChapterStoryVoice? = nil) {
-            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt, voice: voice))
+        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil, voice: ChapterStoryVoice? = nil, hand: Bool = false) {
+            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt, voice: voice, hand: hand))
         }
         func fill(_ text: String) -> String {
             let value = substitute(text, variables: variables)
@@ -296,14 +352,16 @@ public enum ChapterStoryProjection {
             var named = false
             var voice = voice
             for (index, value) in raw.components(separatedBy: .newlines).enumerated() {
-                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { continue }
+                let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                // MP order: handPara first, then story vars (index.js:4248).
+                guard !raw.isEmpty, let para = ChapterStoryHand.paragraph(raw) else { continue }
+                let trimmed = para.text
                 // `who` is drawn once, in the margin beside the first paragraph; never a 「某某：」 prefix.
                 if let who, !named {
                     named = true
-                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)", voice: voice)
+                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)", voice: voice, hand: para.hand)
                 } else {
-                    append(.text(fill(trimmed)), id: "\(prefix).\(index)", voice: voice)
+                    append(.text(fill(trimmed)), id: "\(prefix).\(index)", voice: voice, hand: para.hand)
                 }
                 voice = nil
             }
@@ -329,17 +387,22 @@ public enum ChapterStoryProjection {
             }
             return result
         }
-        for (index, block) in chapter.blocks.enumerated() {
+        // MP index.js:4282: every opening cap enters the flow first, as ordinary paragraphs (voice and 「[手写]」 apply).
+        for (index, block) in chapter.blocks.enumerated() where block["type"].text == "cap" && block["cap"].text == "open" {
+            paragraphs(block["content"].text, prefix: "cap.open.\(index)", voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID))
+        }
+        var truncated = false
+        flow: for (index, block) in chapter.blocks.enumerated() {
             let id = "block.\(index)"
             switch block["type"].text {
             case "node":
                 guard let nodeID = block["nodeId"].tolerantInteger,
                       let node = snapshot.visibleNodes.first(where: { $0.id == nodeID && $0.chapterID == chapter.chapterID }),
-                      !snapshot.isLocked(node) else { return result }
+                      !snapshot.isLocked(node) else { truncated = true; break flow }
                 if !snapshot.isDone(node) {
                     append(.game(nodeID: nodeID), id: id)
                     voices(nodeID, prefix: id)
-                    return result
+                    truncated = true; break flow
                 }
                 if activeInlineNodeID == nodeID { append(.game(nodeID: nodeID), id: id + ".game") }
                 voices(nodeID, prefix: id)
@@ -361,27 +424,32 @@ public enum ChapterStoryProjection {
                 }
                 odd = previousOdd
             case "line":
-                guard let content = block["content"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !content.isEmpty else { break }
+                guard let rawContent = block["content"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !rawContent.isEmpty,
+                      let para = ChapterStoryHand.paragraph(rawContent) else { break }
+                let content = para.text
                 let speakerID = block["speaker"].text
                 let speaker: ChapterStoryLine.Speaker?
                 if speakerID == "player" { speaker = .player }
                 else if let member = cast?.config.member(speakerID) { speaker = .cast(member.id) }
                 else { speaker = nil }
                 let audio = ParticipationRecord.text(block["audioUrl"])
-                append(.line(.init(speaker: speaker, text: fill(String(content.prefix(300))), audioURL: audio,
-                                   blockKey: ParticipationRecord.text(block["key"]))), id: id)
+                // MP wave2 (8234bf29, index.js:4365): a 台词 block may carry its own `voice` narration too.
+                // MP cast-play.js:69-76: the line is not truncated.
+                append(.line(.init(speaker: speaker, text: fill(content), audioURL: audio,
+                                   blockKey: ParticipationRecord.text(block["key"]))), id: id,
+                       voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID), hand: para.hand)
             case "branch":
                 // Without cast the story branch stays hidden and the text flows on.
                 guard let cast, let choice = ChapterStoryChoice(raw: block, chapterID: chapter.chapterID, fill: fill) else { break }
                 let key = CastStoryContext.pickKey(chapterID: chapter.chapterID, blockKey: choice.blockKey)
                 guard let picked = cast.picks[key], choice.options.indices.contains(picked) else {
                     append(.choice(choice), id: id)
-                    return result
+                    truncated = true; break flow
                 }
                 let option = choice.options[picked]
                 let remembered = CastTrustDelta.remembered(option.trust, config: cast.config).map(\.id)
                 append(.line(.init(speaker: .player, text: option.text, rememberedBy: remembered)), id: id)
-                if option.endsFlow { return result }
+                if option.endsFlow { truncated = true; break flow }
             case "image": if let url = ParticipationRecord.text(block["url"]) { append(.image(url), id: id, alt: altText(block)) }
             case "audio": if let url = ParticipationRecord.text(block["url"]) { append(.audio(url), id: id, alt: altText(block)) }
             case "gallery":
@@ -415,6 +483,12 @@ public enum ChapterStoryProjection {
             case "mood": mood = block["mood"].text
             case "odd": odd = max(0, min(3, block["level"].tolerantInteger ?? 0))
             default: append(.unsupported, id: id)
+            }
+        }
+        // MP index.js:4369/4385: closing caps join the end of the flow only when it was read to the end.
+        if !truncated {
+            for (index, block) in chapter.blocks.enumerated() where block["type"].text == "cap" && block["cap"].text == "end" {
+                paragraphs(block["content"].text, prefix: "cap.end.\(index)", voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID))
             }
         }
         return result

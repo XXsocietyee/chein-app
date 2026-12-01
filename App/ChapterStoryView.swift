@@ -40,8 +40,12 @@ import UIKit
     /// MP look-transition: how much of the reader the chapter transition covers (0 = none).
     @State private var transitionCoverage: Double = 0
     @Environment(\.playThemePresentationReader) private var themeReader
+    /// MP theme-look.js `storyFont` for the story paragraphs; nil when the route has no look (legacy app font).
+    private var storyFont: String? {
+        themeLook?.storyFont
+    }
     private var lookTransition: String {
-        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look?.transition } ?? "IRIS"
+        themeLook?.transition ?? "IRIS"
     }
     /// The play page's own 减少动态效果 switch (MP motion-preference.js).
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
@@ -175,7 +179,11 @@ import UIKit
     }
     var body: some View {
         // Split so the type checker does not infer one chapter column plus its modifier chain.
-        chapterStoryWatched
+        // MP look-tokens: the route's look (STARDUST / PAPER / SURVIVAL / CYBER × palette) paints the story surface too.
+        chapterStoryWatched.cyThemeLook(themeLook)
+    }
+    private var themeLook: CYThemeLook? {
+        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look }
     }
 
     private var chapterStoryWatched: some View {
@@ -195,8 +203,10 @@ import UIKit
             .onDisappear { narrator?.dispose(); narrator = nil }
             .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
-                // MP story-narration.js pause(): going to the background stops narration; it does not resume.
-                if phase != .active { narrator?.stop() }
+                // MP wave2 story-narration.js: the background pauses narration and keeps its queue; coming back within
+                // 60 s with the flow uncovered resumes the same line (index.js:889-893).
+                if phase == .background { narrator?.pause() }
+                else if phase == .active { narrator?.resume(covered: showGate || zoomedImage != nil) }
                 // P-083: native r2 narration continues in the background (the mini player owns that rule); r1 stops it.
                 if NativeR2Flags.storyFlow { if phase != .active { zoomedImage = nil }; return }
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }
@@ -213,9 +223,7 @@ import UIKit
         let lower = viewportHeight - 40
         for (index, segment) in segments.enumerated() {
             guard let top = offsets[segment.id], top < lower, top > -viewportHeight else { continue }
-            if index == 0, let opening = chapter?.openingVoice { narrator.reveal(opening, order: -1) }
             if let voice = segment.voice { narrator.reveal(voice, order: index) }
-            if index == segments.count - 1, let closing = chapter?.closingVoice { narrator.reveal(closing, order: segments.count) }
         }
     }
 
@@ -300,7 +308,7 @@ import UIKit
         if showGate {
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
-                          title: chapter?.title ?? position?.name, subtitle: chapter?.openingLine ?? chapter?.description) {
+                          title: chapter?.title ?? position?.name, subtitle: chapter?.description) {
                 withAnimation(CYMotion.reduced) { showGate = false }
             }
             .transition(.opacity)
@@ -341,7 +349,9 @@ import UIKit
 
     @ViewBuilder private var chapterStoryBackground: some View {
         Group {
-            if NativeR2Flags.storyFlow {
+            if let themeLook {
+                themeLook.colors.bg.swiftUIColor.ignoresSafeArea()
+            } else if NativeR2Flags.storyFlow {
                 Color(uiColor: .systemBackground).ignoresSafeArea()
             } else if visible, let atmosphere = chapter?.atmosphere {
                 ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
@@ -506,7 +516,8 @@ import UIKit
         if NativeR2Flags.storyFlow {
             let position = chapterPosition
             NR2ChapterOpener(number: position?.number, total: position?.total,
-                             title: chapter.title ?? position?.name, opening: chapter.openingLine ?? chapter.description,
+                             // Content-render item 1: caps now lead the flow; the opener keeps the chapter description.
+                             title: chapter.title ?? position?.name, opening: chapter.description,
                              stats: chapterOpeningStats)
         } else if let title = chapter.title {
             CYHeroHeader(verbatim: title)
@@ -607,7 +618,8 @@ import UIKit
         if NativeR2Flags.storyFlow, let progress = chapterProgress, progress.done == progress.total {
             let position = chapterPosition
             let facts = chapterEndFacts
-            NR2ChapterFooter(closing: chapter.closingLine, done: progress.done, total: progress.total,
+            // Content-render item 1: the closing cap is now the last paragraph of the flow, not a footer line.
+            NR2ChapterFooter(closing: nil, done: progress.done, total: progress.total,
                              nextTitle: position?.next, elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
                              reward: facts.reward, onContinue: { leave() })
         } else if NativeR2Flags.storyFlow {
@@ -619,11 +631,6 @@ import UIKit
             }
         } else if let progress = chapterProgress, progress.done == progress.total {
             VStack(alignment: .leading, spacing: 28) {
-                if let closing = chapter.closingLine {
-                    Text(verbatim: closing).cyText(.body).italic().foregroundStyle(CYColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("chapterStory.closingLine")
-                }
                 // Mini-program chapter-flip end card: the chapter is complete, the next stop is named.
                 let position = chapterPosition
                 let facts = chapterEndFacts
@@ -674,8 +681,10 @@ import UIKit
 
     @ViewBuilder private func segmentBody(_ segment: ChapterStorySegment) -> some View {
         switch segment.content {
-        case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text)
-        case .text(let text): Text(verbatim: text).cyText(.body).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text, hand: segment.hand, storyFont: storyFont)
+        case .text(let text): Text(verbatim: text).cyText(.body)
+            .font(segment.hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: segment.hand) : nil)
+            .foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         case .image(let url):
             ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader) { image in zoomedImage = .init(image: image, alt: segment.alt) }
                 .id(mediaScope)
@@ -743,11 +752,12 @@ import UIKit
             let member = marginMember(line)
             VStack(alignment: .leading, spacing: 6) {
                 NR2RoleLineRow(name: marginName(line), text: line.text, member: member,
-                               openCard: member.map { picked in { castCard = ChapterStoryCastCard(memberID: picked.id, line: line) } })
+                               openCard: member.map { picked in { castCard = ChapterStoryCastCard(memberID: picked.id, line: line) } },
+                               hand: segment.hand, storyFont: storyFont)
                 if member != nil || line.audioURL != nil || line.blockKey != nil {
                     CastVoiceButton(line: line, member: member, chapterID: chapterID, cast: castModel,
                                     mediaScope: mediaScope, makeAudio: makeAudio, compact: true)
-                        .padding(.leading, member == nil ? 0 : 44)
+                        .padding(.leading, marginName(line) == nil ? 0 : 72)
                 }
                 CastRememberedLines(members: (castModel?.config).map { config in
                     line.rememberedBy.compactMap { config.member($0) }
