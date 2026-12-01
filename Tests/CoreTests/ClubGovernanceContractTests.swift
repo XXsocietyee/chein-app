@@ -252,7 +252,20 @@ final class ClubGovernanceServiceTests: XCTestCase {
             let transport = GovernanceTransport(), command = try ClubGovernanceFixtures.command(operation)
             _ = try await service(transport, writes: true, risks: [.administrative, .financial, .identity, .provider]).dispatch(command, session: session(), check: {})
             let body = try XCTUnwrap(transport.requests.first?.httpBody)
-            XCTAssertEqual(try JSONDecoder().decode([String: ClubGovernanceValue].self, from: body), command.fields)
+            guard operation.usesForm else {
+                XCTAssertEqual(try JSONDecoder().decode([String: ClubGovernanceValue].self, from: body), command.fields)
+                continue
+            }
+            // G9-ct2: issueGroupCode posts form data since accead8a1. Backend `issueGroupCode(Long activityId)`
+            // binds a request parameter (chengyin ApiVerifyController.java:77-78) and the MP posts it as a form
+            // (chengyinhub-xcx/pages/club/group-code/index.js:107). Its closed fields are the multipart parts.
+            let text = String(decoding: body, as: UTF8.self)
+            let parts = text.components(separatedBy: "Content-Disposition: form-data; name=").count - 1
+            XCTAssertEqual(parts, command.fields.count, operation.rawValue)
+            for (key, value) in command.fields {
+                let part = "name=\"" + key + "\"\r\n\r\n" + (value.text ?? "") + "\r\n"
+                XCTAssertTrue(text.contains(part), operation.rawValue + " " + key)
+            }
         }
     }
     func testProductionConstructionAlwaysBlocksBeforeTransport() async throws {
