@@ -7,6 +7,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 S = {
     'registration.noiap.chooseAvailableTicket': ('Choose an available ticket', '请选择可报名的票种'),
+    'mp.pass.tab.mine': ('My pass', '我的通行证'),
+    'mp.pass.empty.mine': ('No pass yet', '暂无通行证'),
 }
 
 

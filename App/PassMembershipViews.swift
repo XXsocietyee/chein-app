@@ -151,17 +151,24 @@ struct PassMembershipView: View {
                     .accessibilityIdentifier("membership.library")
                 }
             }
-            if !content.plans.isEmpty {
+            // Owner 2026-12-01 (v1 without IAP): plans, purchase terms and the buy label are sales surfaces. With
+            // purchases off the page is the player's own pass: status card and library only.
+            if MPCommerceGate.purchasesEnabled, !content.plans.isEmpty {
                 Section {
                     planButtons(content)
                 }
             }
             // mp-mine r3: MP membership wxml:51 shows the facts (续费, 退款规则 …) whether or not plans are on sale,
             // with no 购买须知 header and no repeated buy label under the plans.
-            termFacts(content)
+            if MPCommerceGate.purchasesEnabled { termFacts(content) }
         }
         .listStyle(.insetGrouped)
         .safeAreaInset(edge: .bottom) {
+            if MPCommerceGate.purchasesEnabled { buyFooter(content) }
+        }
+    }
+
+    private func buyFooter(_ content: PassMembershipContent) -> some View {
             VStack(spacing: 8) {
                 // MKT-4-6: membership/index.wxml:62-65 `pp__foot` is one pill for both states, labelled by
                 // platform-pass.js:138 (开通通行证 ¥X, or 续买30天 ¥X when active). 去主题库 stays on the library row.
@@ -181,7 +188,6 @@ struct PassMembershipView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
-        }
     }
 
     /// `platform-pass.js` `factRows`: 购买前须知 from server facts; a missing fact is left out, never invented.

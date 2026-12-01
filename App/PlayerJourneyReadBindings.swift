@@ -185,7 +185,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
             // MP landing `_claimSeat` / `_claimGift`: `res.msg || '领取失败'`.
             let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             content.actionError = text.isEmpty ? G1TJ.string("g1tj.landing.claimFailed") : text
-            content.primary = buyOwn ? .buyOwn : nil
+            // Owner 2026-12-01 (v1 without IAP): 自己购买 is a purchase CTA; not offered while purchases are off.
+            content.primary = (buyOwn && MPCommerceGate.purchasesEnabled) ? .buyOwn : nil
         case .giftClaimed(let canView):
             retainedGiftRequestID = nil
             retainedGiftKey = nil
@@ -856,6 +857,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// JSETTLE-r7-1: GET `/api/platform-pass` + GET `/api/marketing/product/list` (both read-only), resolved by Core
     /// `JourneyFinishOfferResolver`. A merchant viewer asks nothing; a failed read counts as "none" (MP `facts`).
     private func loadFinishOffer(topicID: String?, session: String) async {
+        // Owner 2026-12-01 (v1 without IAP): the finish offer is a sales card (price + 去看看); none while purchases are off.
+        guard MPCommerceGate.purchasesEnabled else { return }
         guard !offerAsked, !viewerIsMerchant(), let reader = passReader() else { return }
         offerAsked = true
         async let overviewRead = try? reader.overview(token: session, viewerIsMerchant: false)

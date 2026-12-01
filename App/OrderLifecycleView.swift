@@ -173,7 +173,8 @@ import SwiftUI
     @ViewBuilder private func acceptedDetail(_ detail: OrderLifecycleDetail) -> some View {
             summary(detail)
             payment(detail)
-            if detail.summary().state == .pendingPayment, detail.id > 0 {
+            // Owner 2026-12-01 (v1 without IAP): no re-pay step and no payment note while payment is closed.
+            if ReleaseMoneyWriteSwitch.paymentEnabled, detail.summary().state == .pendingPayment, detail.id > 0 {
                 if OrderInAppRepayPolicy.offersInAppRepay(purchaseKind: detail.purchaseKind) {
                     // Gap #9: the same "Pay with" choice as the sheet (OrderRepaySection). fix/1128-cn-pay P1-2: a
                     // server-confirmed paid read reloads this order detail.
@@ -324,7 +325,8 @@ import SwiftUI
     }
     /// Planning audit G-04: refunded / cancelled activity orders link back to the activity's sessions (no rebooking).
     @ViewBuilder private func reorder(_ detail: OrderLifecycleDetail) -> some View {
-        if let activityID = detail.reorderActivityID, let destination = orderActivityDestination {
+        // Owner 2026-12-01 (v1 without IAP): "buy again" is a purchase CTA; hidden while payment is closed.
+        if ReleaseMoneyWriteSwitch.paymentEnabled, let activityID = detail.reorderActivityID, let destination = orderActivityDestination {
             Section {
                 NavigationLink { destination(activityID) } label: {
                     Label("mpr3.order.reorder.open", systemImage: "calendar.badge.plus")

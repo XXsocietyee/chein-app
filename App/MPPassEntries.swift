@@ -41,7 +41,7 @@ struct PassCheckoutPass: Identifiable, Equatable {
 
     var body: some View {
         Group {
-            if let card, !bindings.isMerchant, bindings.passStoreCard != nil {
+            if let card, !bindings.isMerchant, bindings.passStoreCard != nil, MPCommerceGate.purchasesEnabled {
                 NavigationLink { MPParityDestination(route: .passes(tab: .shop)) } label: { content(card) }
                     .buttonStyle(.cyPressable)
                     .accessibilityIdentifier("homeFeed.passStoreCard")
@@ -114,7 +114,8 @@ struct PassCheckoutPass: Identifiable, Equatable {
                     .accessibilityIdentifier("contextSelfPlay.passCovered")
             }
             single
-            if let cover, !bindings.isMerchant {
+            // Owner 2026-12-01 (v1 without IAP): on-sale city passes are not offered while purchases are off.
+            if let cover, !bindings.isMerchant, MPCommerceGate.purchasesEnabled {
                 ForEach(cover.passes) { pass in
                     NavigationLink { MPParityDestination(route: .pass(productID: pass.id)) } label: {
                         HStack(alignment: .firstTextBaseline) {
