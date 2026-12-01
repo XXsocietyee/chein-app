@@ -64,4 +64,24 @@ final class PlayKitSensorStationSkipTests: XCTestCase {
         XCTAssertTrue(PlayKitScreenProjection(kind: .steps, segment: try wire(#"{"skipped":true}"#)).complete)
         XCTAssertFalse(PlayKitScreenProjection(kind: .walk, segment: try wire(#"{"skipped":true}"#)).complete)
     }
+
+    /// MP `utils/sensor-contract.js` `attemptOf` / `freshAttempt` / `withAttempt` (G1-playkit-c).
+    func testChallengeAttemptIsCarriedOnlyWhenFresh() throws {
+        XCTAssertEqual(PlayKitChallengeAttempt.id(.integer(42)), 42)
+        XCTAssertEqual(PlayKitChallengeAttempt.id(.string(" 7 ")), 7)
+        XCTAssertNil(PlayKitChallengeAttempt.id(.integer(0)))
+        XCTAssertNil(PlayKitChallengeAttempt.id(.string("7a")))
+        XCTAssertNil(PlayKitChallengeAttempt.fresh(current: .integer(5), atRunStart: 5))
+        XCTAssertEqual(PlayKitChallengeAttempt.fresh(current: .integer(6), atRunStart: 5), 6)
+        let quiet = try PlayKitActionCatalog.payload(kind: "quietHold", action: "SUBMIT_QUIET_HOLD",
+                                                     detail: ["heldSeconds": .number(2), "attemptId": .integer(9)])
+        XCTAssertEqual(quiet, ["heldMs": .integer(2000), "attemptId": .integer(9)])
+        let segment = try wire(#"{"rounds":1}"#)
+        XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "reaction", action: "SUBMIT_REACTION",
+                                                           payload: ["roundsMs": .array([.integer(300)]), "attemptId": .integer(3)], segment: segment))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "reaction", action: "SUBMIT_REACTION",
+                                                               payload: ["roundsMs": .array([.integer(300)]), "attemptId": .integer(0)], segment: segment))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "reaction", action: "START_CHALLENGE",
+                                                               payload: ["game": .string("reaction"), "attemptId": .integer(3)], segment: segment))
+    }
 }

@@ -236,7 +236,7 @@ import UIKit
             if scratchable {
                 CYScratchCard(
                     coverLabel: appLocalized("playkit.daily.lineForYou", locale: locale),
-                    threshold: 0.45,
+                    threshold: 0.55,  // MP playkit-dailysign passes no threshold → cy-scratch default 0.55
                     revealed: isRevealed,
                     onReveal: { _ in withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { stage = max(stage, 1) } }
                 ) { poem }

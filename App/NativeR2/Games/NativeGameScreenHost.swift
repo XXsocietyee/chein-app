@@ -19,6 +19,9 @@ enum NativeGameKits {
     /// Kits drawn by a child view that publishes its own bottom-bar action.
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
                                                      .jigsaw, .scratchCard, .compare]
+    /// G1-playkit-c: kits whose MP component writes straight from the tap (`nativeWriteDirect`, no confirm sheet).
+    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .quietHold, .shout,
+                                                           .scan, .random, .sort, .slowTask]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
 }
@@ -87,7 +90,15 @@ extension PlayKitScreen {
     var nativeWrongReply: String? {
         guard NativeGameKits.wrongReplyKinds.contains(kind), model.isCurrent, accusationProjection == nil else { return nil }
         if kind == .qa, raw["letterPool"] != .null { return nil }
-        return PlayKitWrongReply.text(segment: raw)
+        if let reply = PlayKitWrongReply.text(segment: raw) { return reply }
+        // MP playkit-qa: a judged wrong answer always says so — typed: 还不对，再看看题面 (`RETRY_TEXT`);
+        // multi pick: 还不对，可以再选一次。 Never while judging is off or once finished / passed.
+        guard kind == .qa, raw["judge"].bool != false, (raw["attempts"].integer ?? 0) > 0,
+              raw["passed"].bool != true, raw["finished"].bool != true else { return nil }
+        let mode = (raw["mode"].text ?? "TYPE").uppercased()
+        if mode == "TYPE", raw["authoredOutcome"].text != "FAIL" { return appLocalized("playkit.hangman.wrong", locale: .current) }
+        if mode == "PICK", raw["multi"].bool == true { return appLocalized("playkit.qa.multiRetry", locale: .current) }
+        return nil
     }
 
     /// Profile asks one question at a time: "第 n/N 题".
@@ -130,7 +141,30 @@ extension PlayKitScreen {
     /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         nativeExpectResult = true
+        if NativeGameKits.directWriteKinds.contains(kind) { nativeWriteDirect(action, payload, completion); return }
         prepare(action, payload, completion)
+    }
+
+    /// MP `playkit-*` components fire start / submit / skip / draw straight from the tap (no confirm sheet).
+    /// Same frozen review (`model.review`: version, session and input contract) and the same write outlet as the
+    /// sheet's 确认 (`performWriteOptIn` → `model.submit`); only the extra confirmation tap is gone.
+    func nativeWriteDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        guard model.pending == nil, model.phase != "submitting" else { return }
+        let frozen: PlayKitActionReview
+        do { frozen = try model.review(kind: kind.rawValue, action: action, detail: payload) }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; return }
+        issue = nil
+        let expectedLifetime = lifetime
+        Task {
+            let submitted = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"],
+                explicitKey: frozen.id.uuidString
+            ) {
+                await model.submit(frozen)
+            }
+            if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion() }
+        }
     }
 
     /// MP `readfail` / `micdenied`: the report goes straight to the server (no review, like the MP), only when
@@ -173,6 +207,9 @@ extension PlayKitScreen {
         if let gameStage = stage, !gameStage.isEmpty {
             Section { PlayGameStageHeader(stage: gameStage) }
         }
+        // MP slowtask / timewindow draw their own eyebrow + title inside the card (with the glyph / day count),
+        // so the shell header leaves both out for them instead of drawing the title twice.
+        if !nativeKitOwnsHeading {
         Section {
             if let eyebrow = raw["eyebrow"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !eyebrow.isEmpty, eyebrow != projection.title {
                 Text(verbatim: eyebrow).font(.footnote).foregroundStyle(.secondary)
@@ -185,11 +222,16 @@ extension PlayKitScreen {
                 Text(verbatim: projection.title).font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-            } else if kind == .scan, raw["kind"].text?.uppercased() != "OVERLAY" {
-                // MP scan TITLE default 扫描这一站的二维码 (the server title wins when it sends one).
+            } else if kind == .scan {
+                // MP scan TITLE default 扫描这一站的二维码 for every kind, 显形 included (`titleText`; the server title wins).
                 Text("playkit.scan.title").font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+            }
+            if kind == .scan, !projection.complete, raw["kind"].text?.uppercased() == "OVERLAY" {
+                // MP 显形 pill before the scan: 对准这一站的码, then the match note.
+                Text("playkit.scan.aim").font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.scan.aim")
             }
             if kind == .scan {
                 // MP `matchNote` right under the title: a code match, not an on-site check.
@@ -201,13 +243,25 @@ extension PlayKitScreen {
                     Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if kind == .qa, model.state?.deadlineAt != nil, !projection.complete {
+                // MP qa passes `limitSeconds` from the view deadline to the stage. No server clock on the payload, so the
+                // round says it is timed (same line as the legacy screen) instead of ticking from the phone.
+                Label("playkit.timedRound", systemImage: "timer")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.timedRound")
+            }
             if kind != .qa, let source = PlayKitReferenceImage.source(in: raw) {
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
             }
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
+        } else {
+            Section { PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue) }
+        }
     }
+
+    var nativeKitOwnsHeading: Bool { kind == .slowTask || kind == .timeWindow }
 
     /// MP default eyebrow (`properties.eyebrow.value`) for kits whose eyebrow leads the page when the server sends none.
     var nativeDefaultEyebrow: LocalizedStringKey? {
@@ -241,9 +295,16 @@ extension PlayKitScreen {
         guard model.isCurrent, raw.object != nil else { return hud }
         hud.score = raw["score"].integer ?? raw["points"].integer
         let used = raw["attempts"].integer ?? raw["tries"].integer
-        if let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer, cap > 0 {
-            hud.triesCap = cap
-            hud.triesLeft = max(0, cap - (used ?? 0))
+        // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
+        // MP stopwatch: `tries` is the cap (cy-play-stage tries / used = attempts), not a used count.
+        let stopwatchCap = kind == .stopwatch ? raw["tries"].integer : nil
+        // MP playkit-qa `cappedTries`: a pick question can be wrong at most options − 1 times; no pill while judging is off.
+        if kind == .qa, raw["judge"].bool == false || projection.complete { return hud }
+        if kind != .sort, let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer ?? stopwatchCap, cap > 0 {
+            let options = projection.options.count
+            let effective = kind == .qa && (raw["mode"].text ?? "").uppercased() == "PICK" && options > 1 ? min(cap, options - 1) : cap
+            hud.triesCap = effective
+            hud.triesLeft = max(0, effective - ((kind == .stopwatch ? raw["attempts"].integer : used) ?? 0))
         } else if let used, ![PlayKitScreenKind.typeIn, .sort, .match, .classify].contains(kind) {
             hud.attempts = used
         }
@@ -322,7 +383,9 @@ extension PlayKitScreen {
             NativeGameTimedKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: nativePrepare,
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
-                publish: { nativeChildSubmit = $0 })
+                publish: { nativeChildSubmit = $0 },
+                r5: model.state?.config["outcomeRulesVersion"].integer == 1,
+                r5Deadline: model.state?.deadlineAt != nil)
                 .id(childReset)
         case .ballShake, .quietHold, .compass, .shout:
             NativeGameSensorKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,
@@ -406,7 +469,13 @@ extension PlayKitScreen {
     }
 
     @ViewBuilder var nativeVerdictLabel: some View {
-        if PlayKitNoRightAnswer.applies(kind: kind, segment: raw) && projection.reportedPass != nil {
+        if kind == .qa, raw["judge"].bool != false, let passed = projection.reportedPass,
+           !PlayKitNoRightAnswer.applies(kind: kind, segment: raw) {
+            // MP `fbHead`: 答对了 / 再想想, and 拍好了 for a photo answer (no right or wrong).
+            let shot = (raw["mode"].text ?? "").uppercased() == "SHOT"
+            Label(passed ? (shot ? "playkit.qa.head.shot" : "playkit.qa.head.ok") : "playkit.qa.head.no",
+                  systemImage: passed ? "checkmark.circle" : "info.circle")
+        } else if PlayKitNoRightAnswer.applies(kind: kind, segment: raw) && projection.reportedPass != nil {
             Label("playkit.story.recorded", systemImage: "bookmark.circle")
         } else if let passed = projection.reportedPass {
             Label(passed ? "playkit.result.passed" : "playkit.result.notPassed", systemImage: passed ? "checkmark.circle" : "info.circle")
@@ -423,14 +492,12 @@ extension PlayKitScreen {
                 Text("playkit.qa.revealedAnswer")
             }
         }
-        if kind == .qa, projection.complete, (raw["answerId"].text ?? "").isEmpty,
+        if kind == .qa, projection.complete,
            let answerText = raw["answerText"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !answerText.isEmpty {
-            LabeledContent {
-                Text(verbatim: answerText)
-            } label: {
-                Text("playkit.qa.revealedAnswer")
-            }
-            .accessibilityIdentifier("playkit.qa.answerText")
+            // MP `qa__fb` {{answerText}} whenever the question is finished, as its own line.
+            Text(verbatim: answerText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("playkit.qa.answerText")
         }
         if kind == .qa, projection.complete || (raw["attempts"].integer ?? 0) > 0 {
             ForEach((raw["lastFeedbackImages"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }, id: \.self) { url in

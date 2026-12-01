@@ -150,6 +150,31 @@ public struct PlayKitScreenProjection: Equatable {
     }
 }
 
+/// MP `utils/sensor-contract.js` (C1): each START_CHALLENGE makes the server issue a single-use `attemptId`; the
+/// device-reported submit carries it only when it is new since the run began (`freshAttempt`), never an old one.
+public enum PlayKitChallengeAttempt {
+    public static let key = "attemptId"
+    /// The four device-reported kits in this lane that carry it (MP `playkit-view.js:1220-1229`).
+    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch]
+    /// MP `attemptOf`: a positive safe integer (or all-digit string); anything else is no id.
+    public static func id(_ value: PlayWireValue) -> Int? {
+        if let number = value.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
+        if let text = value.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text.allSatisfy(\.isASCII),
+           text.allSatisfy(\.isNumber), let number = Int(text), number > 0, number <= 9_007_199_254_740_991 { return number }
+        return nil
+    }
+    /// MP `freshAttempt(current, atRunStart)`.
+    public static func fresh(current: PlayWireValue, atRunStart: Int?) -> Int? {
+        guard let id = id(current), id != atRunStart else { return nil }
+        return id
+    }
+    /// MP `withAttempt(payload, detail)`.
+    public static func attach(_ payload: [String: PlayWireValue], detail: [String: PlayWireValue]) -> [String: PlayWireValue] {
+        guard let raw = detail[key], let id = id(raw) else { return payload }
+        var next = payload; next[key] = .integer(Int64(id)); return next
+    }
+}
+
 /// A retry verdict belongs to the submitted draft. Once that draft changes,
 /// keep the old verdict hidden until a later server attempt or terminal result.
 /// This only controls presentation; it never alters completion or submit gates.
@@ -304,8 +329,12 @@ public enum PlayKitInputContract {
         }
         guard let kind = PlayKitScreenKind(rawValue: kind) else { return } // Other existing kits keep their established boundary.
         guard segment.object != nil, !PlayKitScreenProjection(kind: kind, segment: segment).complete else { throw PlayExperienceError.invalidAction }
-        let keys = Set(payload.keys)
         func require(_ condition: Bool) throws { if !condition { throw PlayExperienceError.invalidAction } }
+        // MP sensor-contract `withAttempt`: a device-reported submit may carry the server's challenge id. Never on a start.
+        if let attempt = payload[PlayKitChallengeAttempt.key] {
+            try require(PlayKitChallengeAttempt.kinds.contains(kind) && action != "START_CHALLENGE" && PlayKitChallengeAttempt.id(attempt) != nil)
+        }
+        let keys = Set(payload.keys).subtracting([PlayKitChallengeAttempt.key])
         func text(_ key: String, max: Int = 4096) -> Bool {
             guard let value = payload[key]?.text else { return false }
             return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= max

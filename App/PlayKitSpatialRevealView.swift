@@ -112,17 +112,26 @@ import simd
                 PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 }, onFailure: fallback).ignoresSafeArea()
                 VStack(spacing: 10) {
                     if phase != .placed {
+                        // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
+                        if prepared.request.mode == .marker, let marker = prepared.marker {
+                            Image(uiImage: marker).resizable().scaledToFill()
+                                .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: CYRadius.sm))
+                                .accessibilityLabel(Text("playkitSpatial.markerImage"))
+                        }
                         Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
                     } else if !prepared.request.reply.isEmpty { Text(verbatim: prepared.request.reply) }
                 }.padding().frame(maxWidth: .infinity).background(.ultraThinMaterial).allowsHitTesting(false)
             }.navigationTitle("playkitSpatial.title").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("playkit.close", action: close) }
-                    ToolbarItem(placement: .primaryAction) { Button("playkitSpatial.fallback", action: fallback) }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("playkitSpatial.fallback", action: fallback).accessibilityLabel(Text("playkitSpatial.fallback.a11y"))
+                    }
                 }
         }
         .task {
-            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            // MP `AR_GIVE_UP_MS`: 15 s without a placement falls back to the screen overlay.
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
             if phase != .placed { fallback() }
         }
     }

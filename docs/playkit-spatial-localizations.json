@@ -16,16 +16,16 @@
     "zh-Hans": "识别真实平面或配置的图像，将返回的图片固定在相机空间中。不会保存或上传相机画面，识别也不作为到店凭证或奖励判定。"
   },
   "playkitSpatial.findMarker": {
-    "en": "Point the camera at the configured reference image",
-    "zh-Hans": "将相机对准配置的识别图"
+    "en": "Point at this picture",
+    "zh-Hans": "对准这张图"
   },
   "playkitSpatial.findPlane": {
-    "en": "Move slowly to find a horizontal surface",
-    "zh-Hans": "缓慢移动手机，寻找水平面"
+    "en": "Move the phone slowly over the floor",
+    "zh-Hans": "对着地面慢慢移动手机"
   },
   "playkitSpatial.tapPlane": {
-    "en": "Tap a detected surface to place the card",
-    "zh-Hans": "点击已识别的平面放置卡片"
+    "en": "Tap the screen to place it here",
+    "zh-Hans": "点一下屏幕，把它放在这儿"
   },
   "playkitSpatial.noEvidence": {
     "en": "Spatial display is for viewing only and doesn't affect whether the task passes",
@@ -36,8 +36,8 @@
     "zh-Hans": "空间显形"
   },
   "playkitSpatial.fallback": {
-    "en": "View regular image",
-    "zh-Hans": "查看普通图片"
+    "en": "Can't see it? Use the overlay",
+    "zh-Hans": "看不到？改成叠图"
   },
   "playkitSpatial.error.disabled": {
     "en": "Spatial rendering hasn't been enabled for this session",
@@ -74,5 +74,13 @@
   "playkitSpatial.error.interrupted": {
     "en": "Spatial viewing was interrupted. No task result was submitted.",
     "zh-Hans": "空间观看已中断，没有提交任务结果。"
+  },
+  "playkitSpatial.fallback.a11y": {
+    "en": "Can't see it, switch to the camera overlay",
+    "zh-Hans": "看不到，改成镜头叠图"
+  },
+  "playkitSpatial.markerImage": {
+    "en": "The picture to find",
+    "zh-Hans": "要找的那张图"
   }
 }

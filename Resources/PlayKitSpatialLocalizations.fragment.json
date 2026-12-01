@@ -76,13 +76,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point the camera at the configured reference image"
+            "value": "Point at this picture"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将相机对准配置的识别图"
+            "value": "对准这张图"
           }
         }
       }
@@ -93,13 +93,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Move slowly to find a horizontal surface"
+            "value": "Move the phone slowly over the floor"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缓慢移动手机，寻找水平面"
+            "value": "对着地面慢慢移动手机"
           }
         }
       }
@@ -110,13 +110,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a detected surface to place the card"
+            "value": "Tap the screen to place it here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击已识别的平面放置卡片"
+            "value": "点一下屏幕，把它放在这儿"
           }
         }
       }
@@ -161,13 +161,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View regular image"
+            "value": "Can't see it? Use the overlay"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看普通图片"
+            "value": "看不到？改成叠图"
           }
         }
       }
@@ -321,6 +321,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "空间观看已中断，没有提交任务结果。"
+          }
+        }
+      }
+    },
+    "playkitSpatial.fallback.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't see it, switch to the camera overlay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看不到，改成镜头叠图"
+          }
+        }
+      }
+    },
+    "playkitSpatial.markerImage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture to find"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要找的那张图"
           }
         }
       }

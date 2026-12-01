@@ -52,6 +52,15 @@ extension PlayKitScreen {
                 } footer: {
                     if multi { Text("playkit.qa.multiHint") }
                 }
+            } else if !multi, let table = NativeQAEvidenceTable.Spec(table: raw["table"], options: projection.options) {
+                // MP ②0 证据表 (`qa.table`): rules, then the record table; tap a row to strike it, the dot picks it.
+                NativeQAEvidenceTable(spec: table, rules: raw["rules"], lastRule: raw["lastRule"].integer ?? 0,
+                    selection: $selected, enabled: enabled,
+                    finished: projection.complete || raw["passed"].bool == true,
+                    passed: raw["passed"].bool == true,
+                    wrongID: nativeQAWrongID, tags: { nativeQATags($0) },
+                    strikeKey: "\(model.state?.sessionID ?? 0)|\(model.state?.nodeID ?? "")",
+                    onDirty: { dirty = true })
             } else {
                 Section {
                     ForEach(Array(projection.options.enumerated()), id: \.element.id) { index, option in
@@ -118,18 +127,37 @@ extension PlayKitScreen {
         return tags
     }
 
+    var nativeQAWrongID: String? {
+        projection.options.first { nativeQAWrong($0.id) }?.id
+    }
+
+    /// MP `is-wrong` while open: after a judged wrong pick, `lastOptionId` (single) / `lastOptionIds` (multi) stay red.
+    func nativeQAWrong(_ id: String) -> Bool {
+        guard !projection.complete, raw["judge"].bool != false, raw["passed"].bool != true,
+              (raw["attempts"].integer ?? 0) > 0, !id.isEmpty else { return false }
+        let last = (raw["lastOptionIds"].array ?? []).compactMap(\.text) + [raw["lastOptionId"].text ?? ""]
+        return last.contains(id)
+    }
+
     var nativeQASubmit: NativeGameSubmit? {
         guard !projection.complete else { return nil }
         let mode = (raw["mode"].text ?? "TYPE").uppercased()
         if mode == "SHOT" || (mode != "PICK" && raw["letterPool"] != .null) { return nil }
         if mode == "PICK" {
-            let payload: [String: PlayWireValue] = raw["multi"].bool == true
+            let multi = raw["multi"].bool == true
+            let payload: [String: PlayWireValue] = multi
                 ? ["optionIds": .array(selected.sorted().map(PlayWireValue.string))]
                 : ["optionId": .string(selected.first ?? "")]
-            return nativeSubmit("SUBMIT_QA", payload, valid: !selected.isEmpty)
+            // MP `ctaLabel`: single pick (or an unjudged pick) confirms with 确认选择; a judged multi pick submits.
+            let confirm = !multi || raw["judge"].bool == false
+            return nativeSubmit("SUBMIT_QA", payload, valid: !selected.isEmpty,
+                                title: Text(confirm ? "playkit.branch.confirmPick" : "playkit.review"))
         }
+        // MP: after a wrong typed answer the button reads 再试一次.
+        let retry = (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool != true
         return nativeSubmit("SUBMIT_QA", ["input": .string(text)],
-                            valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                            title: Text(retry ? "playkit.qa.tryAgain" : "playkit.review"))
     }
 
     /// Return on the keyboard opens the same review as the Submit button.
@@ -142,11 +170,17 @@ extension PlayKitScreen {
     func nativeChoiceRow(id: String, label: String, marker: String? = nil, multi: Bool = false,
                          tags: [LocalizedStringKey] = []) -> some View {
         let on = selected.contains(id)
+        let wrong = nativeQAWrong(id)
         return Button { nativeToggle(id, multi: multi) } label: {
             HStack(spacing: 12) {
                 if let marker { Text(verbatim: marker).foregroundStyle(.secondary).monospaced() }
-                Text(verbatim: label).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: label).foregroundStyle(wrong && !on ? CYColor.dangerText : Color.primary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                if wrong && !on {
+                    // MP `is-wrong`: the option just judged wrong stays marked red while the question is open.
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(CYColor.dangerText)
+                        .accessibilityLabel(Text("playkit.qa.tag.chosen"))
+                }
                 ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
                     Text(tag).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -704,5 +738,154 @@ extension PlayKitScreen {
         let answered = questions.indices.contains(step) && nativeProfileAnswered(questions[step])
         return NativeGameSubmit(title: Text("playkit.profile.next"), enabled: enabled && answered,
                                 identifier: "playkit.profile.next", action: { nativeProfileAdvance() })
+    }
+}
+
+/// MP `playkit-qa` evidence table (`qa.table` + `rules` + `lastRule`, 2026-11-24 prototype): the rules above, the record
+/// table below. Tapping a row's cells strikes it out (again to restore; a struck row cannot be picked), the dot on the
+/// right picks the row, 全部恢复 clears the strikes. A judged wrong pick marks that row and the rule it broke.
+/// Strikes are kept per session + node in memory only (MP `STRIKES`, at most 40 games), never sent.
+@MainActor struct NativeQAEvidenceTable: View {
+    struct Row: Identifiable { let id: String; let cells: [String]; let label: String }
+    struct Rule: Identifiable { let id: Int; let k: String; let t: String }
+    struct Spec {
+        let columns: [String]
+        let rows: [Row]
+        /// MP `tableSpec`: ≥ 2 columns, ≥ 2 rows, one row per option in the same order with the same ids.
+        init?(table: PlayWireValue, options: [PlayKitOption]) {
+            guard table.object != nil else { return nil }
+            let columns = (table["columns"].array ?? []).map { $0.text ?? ($0.integer.map(String.init) ?? "") }
+            let rows = table["rows"].array ?? []
+            guard columns.count >= 2, rows.count >= 2, rows.count == options.count else { return nil }
+            var built: [Row] = []
+            for (index, row) in rows.enumerated() {
+                let id = row["id"].text ?? row["id"].integer.map(String.init) ?? ""
+                guard !id.isEmpty, id == options[index].id else { return nil }
+                let cells = (0..<columns.count).map { column -> String in
+                    let cell = row["cells"].array?.indices.contains(column) == true ? row["cells"][column] : .null
+                    return cell.text ?? cell.integer.map(String.init) ?? cell.double.map { String($0) } ?? ""
+                }
+                built.append(Row(id: id, cells: cells, label: options[index].label))
+            }
+            self.columns = columns; self.rows = built
+        }
+    }
+
+    let spec: Spec
+    let rules: PlayWireValue
+    let lastRule: Int
+    @Binding var selection: Set<String>
+    let enabled: Bool
+    let finished: Bool
+    let passed: Bool
+    let wrongID: String?
+    let tags: (String) -> [LocalizedStringKey]
+    let strikeKey: String
+    let onDirty: () -> Void
+    @State private var struck: Set<String> = []
+    @State private var openRule: Int?
+
+    private static var memory: [String: Set<String>] = [:]
+    private static var order: [String] = []
+
+    var body: some View {
+        let ruleRows = (rules.array ?? []).enumerated().map { Rule(id: $0.offset, k: $0.element["k"].text ?? "", t: $0.element["t"].text ?? "") }
+        let hot = finished && passed ? 0 : lastRule
+        Group {
+            if !ruleRows.isEmpty {
+                Section {
+                    ForEach(ruleRows) { rule in
+                        let isHot = hot == rule.id + 1
+                        Button { openRule = openRule == rule.id ? nil : rule.id } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                                Text(verbatim: rule.k).font(.subheadline.weight(.bold)).monospaced()
+                                Text(verbatim: rule.t).lineLimit(openRule == rule.id ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: openRule == rule.id)
+                                Spacer(minLength: 0)
+                                if isHot { Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true) }
+                            }
+                            .foregroundStyle(isHot ? CYColor.dangerText : Color.primary)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(isHot ? Text("playkit.qa.rule.hot \(rule.k) \(rule.t)") : Text("playkit.qa.rule \(rule.k) \(rule.t)"))
+                    }
+                } header: { Text("playkit.qa.rules") }
+            }
+            Section {
+                ScrollView(.horizontal) {
+                    Grid(alignment: .leading, horizontalSpacing: CYSpacing.md, verticalSpacing: CYSpacing.sm) {
+                        GridRow {
+                            ForEach(Array(spec.columns.enumerated()), id: \.offset) { _, column in
+                                Text(verbatim: column).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        }
+                        .accessibilityHidden(true)
+                        ForEach(spec.rows) { row in
+                            Divider().gridCellColumns(spec.columns.count + 1)
+                            tableRow(row)
+                        }
+                    }
+                    .padding(.vertical, CYSpacing.xs)
+                }
+                .accessibilityIdentifier("playkit.qa.table")
+                if !finished, !struck.isEmpty {
+                    Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
+                        .accessibilityIdentifier("playkit.qa.restoreAll")
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: struck)
+        .onAppear { struck = Self.memory[strikeKey] ?? [] }
+        .onChange(of: strikeKey) { _, next in struck = Self.memory[next] ?? [] }
+    }
+
+    @ViewBuilder private func tableRow(_ row: Row) -> some View {
+        let isStruck = !finished && struck.contains(row.id)
+        let on = selection.contains(row.id) && !isStruck
+        let wrong = !finished && wrongID == row.id && !on
+        let rowTags = tags(row.id)
+        let line = zip(spec.columns, row.cells).map { "\($0)：\($1.isEmpty ? appLocalized("playkit.qa.cellEmpty", locale: .current) : $1)" }
+            .joined(separator: "，")
+        GridRow {
+            ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                Text(verbatim: cell)
+                    .strikethrough(isStruck)
+                    .foregroundStyle(isStruck ? Color.secondary : wrong ? CYColor.dangerText : Color.primary)
+                    .fixedSize()
+            }
+            .onTapGesture { toggleStrike(row.id) }
+            Button {
+                guard enabled, !finished, !isStruck else { return }
+                selection = [row.id]; onDirty()
+            } label: {
+                Image(systemName: on ? "largecircle.fill.circle" : wrong ? "xmark.circle.fill" : "circle")
+                    .foregroundStyle(wrong ? CYColor.dangerText : on ? CYColor.brand : Color.secondary)
+                    .imageScale(.large)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!enabled || finished || isStruck)
+            .accessibilityLabel(Text("playkit.qa.pickRow \(row.label)"))
+            .accessibilityAddTraits(on ? [.isSelected] : [])
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: isStruck ? Text("playkit.qa.unstrike") : Text("playkit.qa.strike")) { toggleStrike(row.id) }
+        .accessibilityLabel(Text(verbatim: line))
+        .accessibilityValue(!rowTags.isEmpty ? Text(rowTags[0]) : isStruck ? Text("playkit.qa.struck") : Text(verbatim: ""))
+    }
+
+    private func toggleStrike(_ id: String) {
+        guard enabled, !finished else { return }
+        if struck.contains(id) { struck.remove(id) } else {
+            struck.insert(id)
+            if selection.contains(id) { selection = [] }  // a struck row cannot stay picked
+        }
+        save(); onDirty()
+    }
+
+    private func save() {
+        Self.order.removeAll { $0 == strikeKey }
+        if struck.isEmpty { Self.memory[strikeKey] = nil } else { Self.memory[strikeKey] = struck; Self.order.append(strikeKey) }
+        while Self.order.count > 40 { Self.memory[Self.order.removeFirst()] = nil }
     }
 }

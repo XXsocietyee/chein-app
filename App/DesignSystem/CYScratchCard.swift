@@ -30,6 +30,21 @@ import SwiftUI
         self._tracker = State(initialValue: CYScratchProgressTracker(threshold: threshold))
     }
 
+    private var trimmedLabel: String? {
+        let value = coverLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty ? nil : value
+    }
+
+    /// MP `scr__a11y`: 擦开看看：<label> (擦开看看 without a label).
+    private var coverAccessibilityLabel: Text {
+        trimmedLabel.map { Text("playkit.scratch.peekLabel \($0)") } ?? Text("playkit.scratch.peek")
+    }
+
+    /// MP `scr__direct`: 直接揭示：<label>.
+    private var revealAccessibilityLabel: Text {
+        trimmedLabel.map { Text("playkit.scratch.revealDirectLabel \($0)") } ?? Text("playkit.scratch.revealDirect")
+    }
+
     private var isRevealed: Bool {
         externallyRevealed || tracker.revealed || reduceMotion
     }
@@ -75,24 +90,7 @@ import SwiftUI
                             }
                         }
                         .compositingGroup()
-                        .overlay {
-                            VStack(spacing: CYSpacing.xs) {
-                                Image(systemName: "hand.draw.fill")
-                                    .font(CYTypography.sectionTitle)
-                                    .foregroundStyle(CYColor.textSecondary)
-                                    .accessibilityHidden(true)
-                                Text(verbatim: (coverLabel?.isEmpty == false ? coverLabel : nil) ?? "")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYColor.textPrimary)
-                                if coverLabel?.isEmpty != false {
-                                    Text("playkit.scratch.coverPrompt")
-                                        .cyText(.bodyMedium)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                }
-                            }
-                            .allowsHitTesting(false)
-                            .opacity(tracker.progress > 0.25 ? 0.35 : 1)
-                        }
+                        // MP `cy-scratch`: the cover is a plain layer; its label is spoken only (擦开看看：<label>).
                         .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                         .contentShape(Rectangle())
                         .gesture(
@@ -107,7 +105,7 @@ import SwiftUI
                                     let p1 = CYScratchProgressTracker.Point(x: from.x * scaleX, y: from.y * scaleY)
                                     let p2 = CYScratchProgressTracker.Point(x: to.x * scaleX, y: to.y * scaleY)
                                     UIKitHapticsDriver.ensureInstalled()
-                                    if tracker.stamp(from: p1, to: p2, radius: 22) {
+                                    if tracker.stamp(from: p1, to: p2, radius: 16)  // MP `brush: 16` {
                                         HapticsService.shared.play(.scratchReveal)
                                         onReveal(max(threshold, tracker.progress))
                                     } else {
@@ -124,7 +122,7 @@ import SwiftUI
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(verbatim: (coverLabel?.isEmpty == false ? coverLabel : nil) ?? appLocalized("playkit.scratch.coverPrompt", locale: .current)))
+            .accessibilityLabel(isRevealed ? Text(verbatim: "") : coverAccessibilityLabel)
             .accessibilityIdentifier("playkit.scratchCard.surface")
 
             if !isRevealed {
@@ -136,7 +134,7 @@ import SwiftUI
                     }
                 }
                 .disabled(!enabled)
-                .accessibilityLabel(Text("playkit.scratch.revealDirect"))
+                .accessibilityLabel(revealAccessibilityLabel)
                 .accessibilityHint(Text("playkit.scratch.revealDirect.hint"))
                 .accessibilityIdentifier("playkit.scratchCard.revealDirect")
             }

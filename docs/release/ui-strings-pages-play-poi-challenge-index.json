@@ -89,8 +89,8 @@
     },
     {
       "key": "playkit.type.input",
-      "en": "Type the target text",
-      "zh-Hans": "输入目标文字"
+      "en": "Type here",
+      "zh-Hans": "在这里打"
     },
     {
       "key": "playkit.type.finish",

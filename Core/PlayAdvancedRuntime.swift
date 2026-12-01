@@ -79,10 +79,10 @@ public enum PlayKitActionCatalog {
             return detail
         case "SUBMIT_REACTION":
             guard let times = detail["times"]?.array, !times.isEmpty, times.allSatisfy({ ($0.integer ?? -1) >= 0 }) else { throw PlayExperienceError.invalidAction }
-            return ["roundsMs": .array(times)]
+            return PlayKitChallengeAttempt.attach(["roundsMs": .array(times)], detail: detail)
         case "SUBMIT_QUIET_HOLD":
             guard let seconds = detail["heldSeconds"]?.double, seconds.isFinite, seconds >= 0, seconds <= 3600 else { throw PlayExperienceError.invalidAction }
-            return ["heldMs": .int(Int((seconds * 1000).rounded()))]
+            return PlayKitChallengeAttempt.attach(["heldMs": .int(Int((seconds * 1000).rounded()))], detail: detail)
         case "SUBMIT_BALL_SHAKE":
             guard let hits = detail["hits"]?.integer, hits >= 0 else { throw PlayExperienceError.invalidAction }
             return ["hits": .int(hits)]

@@ -18,6 +18,8 @@ import SwiftUI
     /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
     let reportFailure: ((Bool) -> Void)?
     @State private var stage: PlayKitSensorStageModel
+    /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
+    @State private var attemptAtRun: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -49,6 +51,12 @@ import SwiftUI
                     if value == .background || (value != .active && stage.phase != .authorizing) { stage.interrupt(.interrupted) }
                 }
                 .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+                // MP quiethold / shout: one tap on 开始 — listen, then the run starts and submits by itself.
+                .onChange(of: stage.phase) { _, next in
+                    guard audioKit, enabled, active else { return }
+                    if next == .ready { startRun() }
+                    if next == .measured { submitRun() }
+                }
                 .onDisappear { stage.interrupt(.interrupted) }
             if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable || issue == .configurationUnavailable {
                 Section { permissionView(issue) }
@@ -58,7 +66,7 @@ import SwiftUI
                 liveSection
                 if let issue = stage.issue {
                     Section {
-                        Label(LocalizedStringKey("playkit.sensor.error." + issue.rawValue), systemImage: "exclamationmark.triangle")
+                        Label(LocalizedStringKey(issueKey(issue)), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("playkit.sensor.issue")
                     }
@@ -72,7 +80,8 @@ import SwiftUI
                     .accessibilityIdentifier("playkit.sensor.skip")
                 }
             }
-            if [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
+            // MP quiethold / shout have no stop button: 退出 on the stage ends the run.
+            if !audioKit, [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
                 Section {
                     Button("playkit.sensor.stop", role: .cancel) { stage.interrupt(.interrupted) }
                         .accessibilityIdentifier("playkit.sensor.stop")
@@ -94,12 +103,16 @@ import SwiftUI
 
     private var purposeSection: some View {
         Section {
-            Text(LocalizedStringKey("playkit.sensor.purpose." + kind.rawValue))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("playkit.sensor.purpose")
+            // MP quiethold / shout open on the kicker alone; the microphone purpose lives in the system prompt
+            // (NSMicrophoneUsageDescription), not as an extra paragraph on the play screen.
+            if !audioKit {
+                Text(LocalizedStringKey("playkit.sensor.purpose." + kind.rawValue))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("playkit.sensor.purpose")
+            }
             kicker
         } footer: {
-            if kind == .quietHold || kind == .shout { Text("playkit.sensor.audioPrivacy") }
+            EmptyView()
         }
     }
 
@@ -148,8 +161,10 @@ import SwiftUI
             }
             board
         } header: {
-            Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
-                .accessibilityIdentifier("playkit.sensor.phase")
+            if !audioKit {
+                Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
+                    .accessibilityIdentifier("playkit.sensor.phase")
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
         .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
@@ -200,6 +215,12 @@ import SwiftUI
             if let sub = serverText("sub") { Text(verbatim: sub).foregroundStyle(.secondary) }
             if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary) }
             if stage.quiet.exceeded { Label("playkit.quiet.limitReached", systemImage: "speaker.wave.3").foregroundStyle(CYColor.dangerText) }
+            else if stage.phase == .measured {
+                // MP `stage.win('安静地撑过了 N 秒')`.
+                Label("playkit.quiet.win \(plain(stage.quiet.targetSeconds))", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(CYColor.successText)
+                    .accessibilityIdentifier("playkit.quiet.win")
+            }
         case .shout:
             // MP `playkit-shout`: figure (seconds left) → one plain line → safety line before the run; no level bar.
             let running = stage.phase == .running
@@ -210,8 +231,15 @@ import SwiftUI
                     .font(.headline)
                     .foregroundStyle(loud ? CYColor.dangerText : Color.primary)
                     .frame(maxWidth: .infinity)
+            } else if stage.phase == .measured, stage.shout.heldSeconds >= stage.shout.targetSeconds {
+                // MP `stage.win('连续喊满 N 秒')`.
+                Label("playkit.shout.goal \(plain(stage.shout.targetSeconds))", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(CYColor.successText)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("playkit.shout.win")
             } else {
-                Text("playkit.shout.goal \(decimal(stage.shout.targetSeconds))")
+                // MP `'连续喊满 ' + seconds + ' 秒'`: the configured number as written.
+                Text("playkit.shout.goal \(plain(stage.shout.targetSeconds))")
                     .frame(maxWidth: .infinity)
             }
             if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary) }
@@ -316,7 +344,8 @@ import SwiftUI
                 NativeGamePermissionView(title: "nativeGames.permission.location", systemImage: "location.slash",
                                          description: "nativeGames.permission.location.detail", retry: retry)
             case .shout, .quietHold:
-                NativeGamePermissionView(title: "nativeGames.permission.mic", systemImage: "mic.slash",
+                // MP quiethold / shout inline line: 需要授权麦克风才能开始.
+                NativeGamePermissionView(title: "playkit.sensor.micDenied", systemImage: "mic.slash",
                                          description: "nativeGames.permission.mic.detail", retry: retry)
             default:
                 NativeGamePermissionView(title: "nativeGames.permission.motion", systemImage: "figure.walk.motion",
@@ -342,22 +371,31 @@ import SwiftUI
     private var primaryAction: NativeGameSubmit? {
         // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`).
         guard segment["skipped"].bool != true else { return nil }
+        if audioKit {
+            // MP buttons: 开始 → 准备中 (listening / server start) → 安静中 | 喊！ while running.
+            switch stage.phase {
+            case .idle, .interrupted:
+                return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active && stage.supported,
+                                        identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
+            case .authorizing, .calibrating, .ready:
+                return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
+                                        identifier: "playkit.sensor.preparing", action: {})
+            case .running:
+                return NativeGameSubmit(title: Text(kind == .quietHold ? "playkit.quiet.running" : "playkit.shout.running"),
+                                        enabled: false, identifier: "playkit.sensor.running", action: {})
+            case .measured:
+                // Normally already sent by itself; this stays as the resend if that write did not go out.
+                return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
+                                        identifier: "playkit.sensor.review", action: { submitRun() })
+            }
+        }
         switch stage.phase {
         case .measured:
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
-                                    identifier: "playkit.sensor.review", action: {
-                guard let payload = stage.payload else { return }
-                requestReview(stage.submitAction, payload, {})
-            })
+                                    identifier: "playkit.sensor.review", action: { submitRun() })
         case .ready:
             return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
-                                    identifier: "playkit.sensor.start", action: {
-                let token = stage.attempt
-                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
-                    // Called only after a successful, current server acknowledgement.
-                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
-                }
-            })
+                                    identifier: "playkit.sensor.start", action: { startRun() })
         case .idle, .interrupted:
             return NativeGameSubmit(title: Text(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")),
                                     enabled: enabled && active && stage.supported,
@@ -367,7 +405,39 @@ import SwiftUI
         }
     }
 
+    /// Quiet-hold and shout: the MP audio kits (one-tap flow, no purpose paragraph or stop button).
+    private var audioKit: Bool { kind == .quietHold || kind == .shout }
+
+    private func submitRun() {
+        guard enabled, active, var payload = stage.payload else { return }
+        // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
+        if PlayKitChallengeAttempt.kinds.contains(kind),
+           let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
+            payload[PlayKitChallengeAttempt.key] = .int(id)
+        }
+        requestReview(stage.submitAction, payload, {})
+    }
+
+    private func startRun() {
+        let token = stage.attempt
+        attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
+        requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+            // Called only after a successful, current server acknowledgement.
+            if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+        }
+    }
+
     private func decimal(_ number: Double) -> String { String(format: "%.1f", number) }
+    /// MP JS number text: 5 → "5", 7.5 → "7.5".
+    private func plain(_ number: Double) -> String {
+        number.isFinite ? number.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))) : "—"
+    }
+    /// MP read-failure toasts are per kit: quiethold 声音读取失败，请重试或退出; shout 声音读取中断，可重试或退出.
+    private func issueKey(_ issue: PlayKitSensorError) -> String {
+        if issue == .missingSamples, kind == .quietHold { return "playkit.quiet.readFailed" }
+        if issue == .missingSamples, kind == .shout { return "playkit.shout.readFailed" }
+        return "playkit.sensor.error." + issue.rawValue
+    }
 }
 
 /// MP `cp__dial`: the dial is the phone's facing (top = where you face). The rose turns with the heading, the white
