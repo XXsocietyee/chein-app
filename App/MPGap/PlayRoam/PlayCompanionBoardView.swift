@@ -47,8 +47,7 @@ struct PlayCompanionBoardView: View {
                     } description: {
                         EmptyView()
                     } actions: {
-                        Button { Task { await load() } } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        CYStateActionButton(style: .secondary, action: { Task { await load() } }) { Text("action.retry") }
                             .accessibilityIdentifier("playx.board.retry")
                     }
                 } else {

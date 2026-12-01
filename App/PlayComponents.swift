@@ -50,7 +50,8 @@ struct PlayConfirmSheet: ViewModifier {
     let confirmTitle: LocalizedStringKey
     let cancelTitle: LocalizedStringKey
     var isDestructive = true
-    var identifier: String? = nil
+    /// Prefix of the two button identifiers (`<identifier>.confirm` / `<identifier>.cancel`).
+    let identifier: String
     let onConfirm: () -> Void
     var onCancel: () -> Void = {}
 
@@ -66,9 +67,9 @@ struct PlayConfirmSheet: ViewModifier {
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
                 CYButton(confirmTitle, variant: isDestructive ? .destructive : .primary, size: .m, action: confirm)
-                    .accessibilityIdentifier((identifier ?? "play.confirm") + ".confirm")
+                    .accessibilityIdentifier(identifier + ".confirm")
                 CYButton(cancelTitle, variant: .secondary, size: .m, action: cancel)
-                    .accessibilityIdentifier((identifier ?? "play.confirm") + ".cancel")
+                    .accessibilityIdentifier(identifier + ".cancel")
             }
         }
     }

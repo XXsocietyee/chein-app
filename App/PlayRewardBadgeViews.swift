@@ -113,8 +113,7 @@ import SwiftUI
             Label("playBadge.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
         } actions: {
             if rootSignIn.isAvailable {
-                Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                CYStateActionButton(style: .primary, action: { rootSignIn() }) { Text("mp.common.signIn") }
                     .accessibilityIdentifier("playBadge.signIn.action")
             }
         }
