@@ -45,10 +45,11 @@ import UIKit
                                     .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
                                     .accessibilityHidden(true)
                             }
+                            .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing))
                             .rotationEffect(.degrees(tearing && !reduceMotion ? -2.5 : 0))
                             .scaleEffect(tearing && !reduceMotion ? 1.06 : 1)
                             .opacity(tearing ? 0 : 1)
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
                     .accessibilityLabel(Text("playFree.pack.open"))
                     .accessibilityIdentifier("playFree.pack.open")
                     .sensoryFeedback(.impact(weight: .heavy), trigger: tearing)

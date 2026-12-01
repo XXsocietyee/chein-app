@@ -235,3 +235,43 @@ struct CYChapterEndCard: View {
         .onAppear { from = scene.params }
     }
 }
+
+/// MP pages/play/utils/pack-detail.js (S4): the closed card pack's live details — a diagonal sheen sweeping left to
+/// right every 3 s, a ±6 pt float on a 3 s round trip, and a press squash (0.96 → 1.04 → 1). Off under Reduce Motion
+/// and once the pack is opening; the pack's own tear animation is untouched.
+struct CYPackLiveDetail: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active)) { context in
+            let t = active ? context.date.timeIntervalSinceReferenceDate : 0
+            let sweep = (t.truncatingRemainder(dividingBy: 3)) / 3          // 0…1 every 3 s
+            let float = active ? sin(t / 3 * 2 * .pi) * 6 : 0               // ±6 pt, 3 s round trip
+            content
+                .overlay {
+                    if active {
+                        GeometryReader { proxy in
+                            LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: proxy.size.width * 0.35)
+                                .rotationEffect(.degrees(18))
+                                .offset(x: -proxy.size.width * 0.4 + sweep * proxy.size.width * 1.4)
+                                .blendMode(.plusLighter)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .offset(y: float)
+        }
+    }
+}
+
+/// The pack's press squash: 0.96 while held, a 1.04 overshoot on release, then 1. Reduce Motion keeps it still.
+struct CYPackSquashButtonStyle: ButtonStyle {
+    let enabled: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(enabled && configuration.isPressed ? 0.96 : 1)
+            .animation(enabled ? .spring(response: 0.26, dampingFraction: 0.45) : nil, value: configuration.isPressed)
+    }
+}
