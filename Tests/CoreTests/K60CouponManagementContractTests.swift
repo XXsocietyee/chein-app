@@ -246,7 +246,8 @@ import FoundationNetworking
         XCTAssertEqual(staff.value(forHTTPHeaderField: "Authorization"), "synthetic-coupon-token")
         let scanned = try MerchantRedemptionContext.parse(#"{"type":"coupon","code":"C-7731"}"#)
         XCTAssertEqual(scanned.kind, .coupon)
-        XCTAssertEqual(scanned.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "C-7731"]))
+        // MP pages/merchant/index/index.js:1586-1587: a scanned coupon is redeemed with scope MERCHANT.
+        XCTAssertEqual(scanned.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "C-7731", "scope": "MERCHANT"]))
         let signed = try MerchantRedemptionContext.parse("cq1.a.b.c")
         XCTAssertEqual(signed.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "cq1.a.b.c", "scope": "MERCHANT"]))
         XCTAssertTrue(MerchantVerificationHTTPTransport.paths.contains("api/coupon/verification"))

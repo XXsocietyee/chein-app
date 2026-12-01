@@ -55,7 +55,8 @@ final class K60CouponUsabilityContractTests: XCTestCase {
             _ = try await c.usability()
             XCTFail("expected a business error")
         } catch {
-            XCTAssertEqual(error as? APIError, .businessCode(401001))
+            // dbd1766d5: a business refusal is a typed WP07CommerceRejection (MP subpackageMember/market/pass/index.js:100-104).
+            XCTAssertEqual(error as? WP07CommerceRejection, WP07CommerceRejection(code: 401001, reasonCode: nil))
         }
         XCTAssertEqual(t.requests.count, 1)
     }
