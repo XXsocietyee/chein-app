@@ -7,6 +7,7 @@ import SwiftUI
     var onSignIn: (() -> Void)? = nil
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @QuestifyReduceMotion private var reduceMotion
     @State private var filter = "all"
     @State private var withdraw = InvoiceLaunchWithdrawFlow()
     @State private var toast: String?
@@ -17,68 +18,97 @@ import SwiftUI
         InvoiceLaunchHistoryRules.rows(model.overview?.applications ?? [], filter: filter)
     }
     var body: some View {
-        List {
-            // mp-mine r3: MP invoice/index draws the chip tabs first, then the state / recovery banners
-            // (「上次的开票申请结果未确认」). Before the first load there are no tabs, so the state section still leads.
-            if let overview = model.overview, !overview.applications.isEmpty {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                // mp-mine r3: MP invoice/index draws the chip tabs first, then the state / recovery banners
+                // (「上次的开票申请结果未确认」). Before the first load there are no tabs, so the state section still leads.
+                if let overview = model.overview, !overview.applications.isEmpty {
                     // Source cy-tabs variant="chip": 全部 / 处理中 / 已开具 / 已驳回 / 已撤回 (FIN-11-8).
                     // Native r2: a segmented Picker replaces the chip tabs (same keys, same selection).
-                    Section {
-                        Picker(selection: $filter) {
-                            ForEach(InvoiceLaunchHistoryRules.filterKeys, id: \.self) { key in
-                                Text(verbatim: invoiceString(key)).tag(key)
-                            }
-                        } label: {
-                            invoiceText("history")
+                    Picker(selection: $filter) {
+                        ForEach(InvoiceLaunchHistoryRules.filterKeys, id: \.self) { key in
+                            Text(verbatim: invoiceString(key)).tag(key)
                         }
-                        .cyAdaptiveSegmented()
-                        .labelsHidden()
-                        .accessibilityIdentifier("invoice.history.filter")
+                    } label: {
+                        invoiceText("history")
                     }
-            }
-            InvoiceLaunchStateSection(model: model, onSignIn: onSignIn, loadFailedKey: "historyLoadFailed")
-            if let overview = model.overview {
-                if withdraw.succeeded != nil {
-                    Section {
-                        Label { invoiceText("withdrawn") } icon: { Image(systemName: "checkmark.circle") }
-                            .accessibilityIdentifier("invoice.history.withdrawn")
-                    }
+                    .cyAdaptiveSegmented()
+                    .labelsHidden()
+                    .sensoryFeedback(.selection, trigger: filter)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("invoice.history.filter")
                 }
-                if rows.isEmpty {
-                    ContentUnavailableView {
-                        Label {
-                            Text(LocalizedStringKey(InvoiceLaunchHistoryRules.emptyKey(total: overview.applications.count, filter: filter)),
-                                 tableName: "InvoiceLaunchUI")
-                        } icon: {
-                            Image(systemName: "tray")
+                InvoiceLaunchStateSection(model: model, onSignIn: onSignIn, loadFailedKey: "historyLoadFailed")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                if let overview = model.overview {
+                    if withdraw.succeeded != nil {
+                        CYGroupedSectionCard {
+                            Label { invoiceText("withdrawn") } icon: { Image(systemName: "checkmark.circle") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("invoice.history.withdrawn")
                         }
-                    }.listRowBackground(Color.clear)
-                }
-                ForEach(rows, id: \.id) { row in
-                    Section {
-                        NavigationLink {
-                            InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
-                        } label: { historyRow(row) }
-                        .accessibilityIdentifier("invoice.history.row.\(row.id)")
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if canWithdraw(row) {
-                                Button(role: .destructive) { withdraw.ask(row.id) } label: { invoiceText("withdraw") }
-                                    .accessibilityIdentifier("invoice.history.withdraw.\(row.id)")
+                    }
+                    if rows.isEmpty {
+                        ContentUnavailableView {
+                            Label {
+                                Text(LocalizedStringKey(InvoiceLaunchHistoryRules.emptyKey(total: overview.applications.count, filter: filter)),
+                                     tableName: "InvoiceLaunchUI")
+                            } icon: {
+                                Image(systemName: "tray")
                             }
                         }
-                        .accessibilityAction(named: Text("withdraw", tableName: "InvoiceLaunchUI")) {
-                            if canWithdraw(row) { withdraw.ask(row.id) }
+                        .padding(.top, CYDS.Space.x6)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    } else {
+                        LazyVStack(spacing: CYDS.Space.x3) {
+                            ForEach(rows, id: \.id) { row in
+                                CYGroupedSectionCard {
+                                    NavigationLink {
+                                        InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
+                                    } label: {
+                                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                                            historyRow(row)
+                                            Image(systemName: "chevron.right")
+                                                .cyText(.caption, weight: .semibold)
+                                                .foregroundStyle(CYDS.Tone.text3)
+                                                .accessibilityHidden(true)
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("invoice.history.row.\(row.id)")
+                                    .contextMenu {
+                                        if canWithdraw(row) {
+                                            Button(role: .destructive) { withdraw.ask(row.id) } label: { invoiceText("withdraw") }
+                                                .accessibilityIdentifier("invoice.history.withdraw.\(row.id)")
+                                        }
+                                    }
+                                    .accessibilityAction(named: Text("withdraw", tableName: "InvoiceLaunchUI")) {
+                                        if canWithdraw(row) { withdraw.ask(row.id) }
+                                    }
+                                    // Source orderbut1 撤回申请 on SUBMITTED cards: a visible action (FIN-11-3).
+                                    if canWithdraw(row) {
+                                        Divider().overlay(CYDS.Tone.hairline)
+                                        Button(role: .destructive) { withdraw.ask(row.id) } label: {
+                                            invoiceText("withdraw").frame(maxWidth: .infinity)
+                                        }
+                                        .buttonStyle(.cy(.destructive))
+                                        .accessibilityIdentifier("invoice.history.withdrawButton.\(row.id)")
+                                    }
+                                }
+                            }
                         }
-                        // Source orderbut1 撤回申请 on SUBMITTED cards: a visible action, swipe stays a shortcut (FIN-11-3).
-                        if canWithdraw(row) {
-                            Button(role: .destructive) { withdraw.ask(row.id) } label: { invoiceText("withdraw") }
-                                .accessibilityIdentifier("invoice.history.withdrawButton.\(row.id)")
-                        }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
             }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
+        .cyMotion(.smooth, value: filter)
+        .cyMotion(.smooth, value: rows.map(\.id))
         // Source cy-footer-bar 管理抬头 + 申请开票 stays visible above the list (FIN-11-9).
         // Native r2: the system bottom toolbar carries the two actions.
         .toolbar {
@@ -120,6 +150,7 @@ import SwiftUI
             else { Task { await model.refresh() } }
         }
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .cyDomainScreen(.player)
     }
     private func canWithdraw(_ row: InvoiceLaunchApplication) -> Bool {

@@ -22,6 +22,7 @@ import SwiftUI
     @Environment(\.orderTeamCreate) private var orderTeamCreate
     @Environment(\.orderActivityDestination) private var orderActivityDestination
     @Environment(\.dynamicTypeSize) private var typeSize
+    @QuestifyReduceMotion private var reduceMotion
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     init(id: Int, coordinator: OrderLifecycleCoordinator) {
         self.id = id; _model = StateObject(wrappedValue: OrderLifecycleScreenModel(coordinator: coordinator))
@@ -55,54 +56,55 @@ import SwiftUI
         return layout.accessibilityIdentifier("orderLifecycle.issue")
     }
     var body: some View {
-        List {
-            if coordinator.isOfflineExample { Text("orderLifecycle.offline").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("orderLifecycle.offline") }
-            if let issue = coordinator.issue, coordinator.accountID != nil, !showsLoadFailureState(issue) {
-                Section {
-                    Label {
-                        if let serverMessage = coordinator.serverMessage, !serverMessage.isEmpty { Text(verbatim: serverMessage) }
-                        else if issue == .reconsentRequired { Text("orderLifecycle.reconsent.message") }
-                        else { Text(LocalizedStringKey("orderLifecycle.issue." + issue.rawValue)) }
-                    } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("orderLifecycle.issue")
-                    if issue == .reconsentRequired {
-                        Button("orderLifecycle.reconsent.agree") { Task { await model.agreeToSignupNotice(orderID: id) } }
-                            .accessibilityIdentifier("orderLifecycle.reconsent")
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                if coordinator.isOfflineExample {
+                    CYGroupedSectionCard {
+                        Text("orderLifecycle.offline").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("orderLifecycle.offline")
                     }
-                    if let row = RequestReferenceRow(pathFragment: "/api/registration/") { row }
                 }
+                if let issue = coordinator.issue, coordinator.accountID != nil, !showsLoadFailureState(issue) {
+                    CYGroupedSectionCard {
+                        Label {
+                            if let serverMessage = coordinator.serverMessage, !serverMessage.isEmpty { Text(verbatim: serverMessage) }
+                            else if issue == .reconsentRequired { Text("orderLifecycle.reconsent.message") }
+                            else { Text(LocalizedStringKey("orderLifecycle.issue." + issue.rawValue)) }
+                        } icon: { Image(systemName: "exclamationmark.triangle") }
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("orderLifecycle.issue")
+                        if issue == .reconsentRequired {
+                            Button("orderLifecycle.reconsent.agree") { Task { await model.agreeToSignupNotice(orderID: id) } }
+                                .buttonStyle(.cy(.primary))
+                                .accessibilityIdentifier("orderLifecycle.reconsent")
+                        }
+                        if let row = RequestReferenceRow(pathFragment: "/api/registration/") { row }
+                    }
+                }
+                lifecyclePhaseContent
+                CYGroupedSectionCard {
+                    OrderDeliverySection(delivery: coordinator.detail?.id == id ? coordinator.detail?.delivery : nil)
+                    OrderPaymentReturnSection(loading: coordinator.isLoading,
+                                               payment: coordinator.detail?.id == id ? coordinator.detail?.paymentStatus : nil,
+                                               registration: coordinator.detail?.id == id ? coordinator.detail?.registrationStatus : nil,
+                                               channels: coordinator.detail?.id == id ? coordinator.detail?.paymentChannels : nil)
+                    OrderPartialRefundSection(settlement: coordinator.detail?.id == id ? coordinator.detail?.settlement : nil)
+                }
+                Text("orderLifecycle.production.caution")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CYDS.Space.pageX)
             }
-            if coordinator.accountID == nil {
-                // mp-states r3 (MP scene-member-order-detail wxml:12-13): 订单暂不可查看 · why · 登录.
-                signedOutState.listRowBackground(Color.clear)
-            } else if coordinator.isLoading {
-                CYSkeleton(variant: .detail, label: "orderLifecycle.loading")
-                    .accessibilityIdentifier("orderLifecycle.loading").listRowBackground(Color.clear)
-            }
-            else if let detail = coordinator.detail, detail.id == id {
-                acceptedDetail(detail)
-            } else if let issue = coordinator.issue, showsLoadFailureState(issue) {
-                // mp-states r3 (MP scene-member-order-detail wxml:11): cy-empty title = load error · 重试 inside.
-                loadFailureState(issue).listRowBackground(Color.clear)
-            } else if coordinator.issue == nil {
-                // No accepted detail and no issue: unknown, never an empty order or a zero amount.
-                Text(verbatim: OrderInfoPageModel.unknownMark).font(.title3).foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("orderLifecycle.amount"))
-                    .accessibilityValue(Text("activity.priceUnknown"))
-                    .accessibilityIdentifier(OrderInfoPageModel.unknownIdentifier)
-            }
-            Section {
-                OrderDeliverySection(delivery: coordinator.detail?.id == id ? coordinator.detail?.delivery : nil)
-                OrderPaymentReturnSection(loading: coordinator.isLoading,
-                                           payment: coordinator.detail?.id == id ? coordinator.detail?.paymentStatus : nil,
-                                           registration: coordinator.detail?.id == id ? coordinator.detail?.registrationStatus : nil,
-                                           channels: coordinator.detail?.id == id ? coordinator.detail?.paymentChannels : nil)
-                OrderPartialRefundSection(settlement: coordinator.detail?.id == id ? coordinator.detail?.settlement : nil)
-            }
-            Section {} footer: { Text("orderLifecycle.production.caution") } // native restyle r1: explanatory copy in a footer
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
+        .cyMotion(.smooth, value: coordinator.isLoading)
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
         .cyHideTabBar(true)
         .safeAreaInset(edge: .bottom, spacing: 0) { pinnedPrimary }
         .appNavigationTitle("orderLifecycle.title")
@@ -146,6 +148,37 @@ import SwiftUI
         }
         .accessibilityIdentifier("orderLifecycle.detail")
     }
+
+    @ViewBuilder private var lifecyclePhaseContent: some View {
+        if coordinator.accountID == nil {
+            // mp-states r3 (MP scene-member-order-detail wxml:12-13): 订单暂不可查看 · why · 登录.
+            signedOutState
+                .padding(.top, CYDS.Space.x6)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        } else if coordinator.isLoading {
+            CYSkeleton(variant: .detail, label: "orderLifecycle.loading")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("orderLifecycle.loading")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        } else if let detail = coordinator.detail, detail.id == id {
+            acceptedDetail(detail)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        } else if let issue = coordinator.issue, showsLoadFailureState(issue) {
+            // mp-states r3 (MP scene-member-order-detail wxml:11): cy-empty title = load error · 重试 inside.
+            loadFailureState(issue)
+                .padding(.top, CYDS.Space.x6)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        } else if coordinator.issue == nil {
+            // No accepted detail and no issue: unknown, never an empty order or a zero amount.
+            CYGroupedSectionCard {
+                Text(verbatim: OrderInfoPageModel.unknownMark).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityLabel(Text("orderLifecycle.amount"))
+                    .accessibilityValue(Text("activity.priceUnknown"))
+                    .accessibilityIdentifier(OrderInfoPageModel.unknownIdentifier)
+            }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        }
+    }
     /// The first working detail action (cancel / refund) is pinned above the home indicator. fix/1128-cn-pay P1-4: the
     /// dead 审核支付 is gone; while the order awaits payment, Pay (in the pay step) is the prominent button, so the
     /// pinned cancel is the secondary style.
@@ -180,10 +213,10 @@ import SwiftUI
                                       onSettled: { reloadAfterPayment(detail.id) }, onPaid: { reloadAfterPayment(detail.id) })
                 } else {
                     // G2-launch 3.1.1: a self-play pass is a digital good; no WeChat / Alipay re-pay in the app.
-                    Section {
+                    CYGroupedSectionCard {
                         Label("profile.orders.payElsewhere", systemImage: "info.circle")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("orderLifecycle.repay.unavailable")
                     }
                 }
@@ -192,23 +225,42 @@ import SwiftUI
             refund(detail)
             reorder(detail)
             actions(detail)
-            Section {
+            CYGroupedSectionCard {
                 NavigationLink { OrderPassPreviewView(orderID: id, coordinator: coordinator) } label: {
-                    Label("orderLifecycle.pass.title", systemImage: "ticket")
-                }.accessibilityIdentifier("orderLifecycle.pass.open")
+                    HStack {
+                        Label("orderLifecycle.pass.title", systemImage: "ticket")
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("orderLifecycle.pass.open")
             }
             if detail.teamOpen, let ownerID = detail.ownerID, let makeTeam = orderTeamCreate {
-                Section {
+                CYGroupedSectionCard {
                     if detail.teamStartedNow {
                         Text("orderDetail.team.started")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("orderLifecycle.teamStarted")
                     }
                     NavigationLink { makeTeam(ownerID, detail.id, detail.teamStartedNow) } label: {
-                        Label("orderLifecycle.teamOpen", systemImage: "person.3")
+                        HStack {
+                            Label("orderLifecycle.teamOpen", systemImage: "person.3")
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("orderLifecycle.teamOpen")
                 }
             }
@@ -221,7 +273,7 @@ import SwiftUI
             paymentStatus: detail.paymentStatus,
             verificationStatus: detail.verificationStatus
         )
-        return Section {
+        return CYGroupedSectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 OrderStatusChip(title: LocalizedStringKey("orderLifecycle.state." + state.state.rawValue), systemImage: "ticket", emphasized: true)
                     .accessibilityIdentifier("orderLifecycle.state")
@@ -231,7 +283,8 @@ import SwiftUI
                         if let title = detail.title, !title.isEmpty { Text(verbatim: title) }
                         else { Text("orderLifecycle.untitled") }
                     }
-                    .font(.title3.weight(.semibold))
+                    .cyText(.sectionTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 }
@@ -239,29 +292,32 @@ import SwiftUI
                     if let reason = state.serverReason { Text(verbatim: reason) }
                     else { Text(LocalizedStringKey(state.explanationKey)) }
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 if let notice = fulfillment.fulfillmentNotice {
-                    Text(verbatim: c.tr(notice)).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: c.tr(notice)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Revolut hero: unknown amount is an em dash, never 0.
                 OrderAmountHero(label: "orderLifecycle.amount", amount: detail.payableAmount, currencyCode: detail.currency)
-            }.padding(.vertical, 4)
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            }
+            Divider().overlay(CYDS.Tone.hairline)
             OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
             OrderLifecycleField(label: "orderLifecycle.ticket", value: detail.ticketName)
         }
     }
     private func payment(_ detail: OrderLifecycleDetail) -> some View {
         let observation = OrderPaymentObservation(payment: detail.paymentStatus, registration: detail.registrationStatus)
-        return Section("orderLifecycle.payment.title") {
+        return CYGroupedSectionCard("orderLifecycle.payment.title") {
             Text(LocalizedStringKey("orderLifecycle.payment." + observation.rawValue))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
                 .accessibilityIdentifier("orderLifecycle.payment.observation")
             if let explanation = UnknownPaymentState.explanation(payment: detail.paymentStatus, registration: detail.registrationStatus) {
-                Text(verbatim: explanation).accessibilityIdentifier("orderLifecycle.payment.unknown")
+                Text(verbatim: explanation).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("orderLifecycle.payment.unknown")
             }
-            Text("orderLifecycle.payment.caution").font(.footnote).foregroundStyle(.secondary)
+            Text("orderLifecycle.payment.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
             OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: detail.payExpireTime)
         }
     }
@@ -270,39 +326,41 @@ import SwiftUI
     private static let stepPendingKey: LocalizedStringKey = "comp.steps.state.todo"
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
         let rows = detail.timeline()
-        return Section("orderLifecycle.timeline.title") {
-            // Native r2: one list row per step, a tinted SF Symbol for done / pending (no drawn rail).
-            ForEach(rows, id: \.id) { row in
+        return CYGroupedSectionCard("orderLifecycle.timeline.title") {
+            // Native r2: one row per step, a tinted SF Symbol for done / pending (no drawn rail).
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(LocalizedStringKey(row.labelKey))
-                            .foregroundStyle(row.done ? Color.primary : Color.secondary)
+                            .cyText(.body)
+                            .foregroundStyle(row.done ? CYDS.Tone.text : CYDS.Tone.text2)
                         // A completed step with no server time is an em dash (OrderInfoPageModel.snapshot rule).
                         if let time = row.time {
                             Text(verbatim: LocaleDisplay.civil(time, locale: locale))
-                                .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                         } else if row.done {
                             Text(verbatim: OrderInfoPageModel.unknownMark)
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityLabel(Text("topic.countUnknown"))
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(row.done ? CYColor.brand : Color.secondary)
+                        .foregroundStyle(row.done ? CYColor.brand : CYDS.Tone.text2)
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(Text(row.done ? Self.stepDoneKey : Self.stepPendingKey))
                 .accessibilityIdentifier("orderLifecycle.timeline." + row.id)
             }
-            Text("orderLifecycle.timeline.zone").font(.footnote).foregroundStyle(.secondary)
+            Text("orderLifecycle.timeline.zone").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
         }
     }
     @ViewBuilder private func refund(_ detail: OrderLifecycleDetail) -> some View {
         if detail.refundApplication != nil || detail.refundReason != nil || detail.refundDeadline != nil {
-            Section("orderLifecycle.refund.title") {
+            CYGroupedSectionCard("orderLifecycle.refund.title") {
                 if let payout = TicketExpiryAndOrderStatusRules.payoutSummary(
                     status: detail.refundApplication?.applicationStatus,
                     payoutStatus: detail.refundApplication?.payoutStatus,
@@ -312,12 +370,12 @@ import SwiftUI
                     LabeledContent("orderLifecycle.refund.status") {
                         Text(verbatim: c.tr(payout.label))
                     }
-                    Text(verbatim: c.tr(payout.hint)).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: c.tr(payout.hint)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }
                 OrderLifecycleField(label: "orderLifecycle.refund.reason", value: detail.refundReason)
                 OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: detail.refundDeadline)
                 if let amount = detail.refundApplication?.amount { LabeledContent("orderLifecycle.refund.amount") { AmountLabel(amount: amount) } }
-                Text("orderLifecycle.refund.caution").font(.footnote).foregroundStyle(.secondary)
+                Text("orderLifecycle.refund.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
             }
         }
     }
@@ -325,22 +383,37 @@ import SwiftUI
     @ViewBuilder private func reorder(_ detail: OrderLifecycleDetail) -> some View {
         // Owner 2026-12-01 (v1 without IAP): "buy again" is a purchase CTA; hidden while payment is closed.
         if ReleaseMoneyWriteSwitch.paymentEnabled, let activityID = detail.reorderActivityID, let destination = orderActivityDestination {
-            Section {
+            CYGroupedSectionCard {
                 NavigationLink { destination(activityID) } label: {
-                    Label("mpr3.order.reorder.open", systemImage: "calendar.badge.plus")
+                    HStack {
+                        Label("mpr3.order.reorder.open", systemImage: "calendar.badge.plus")
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("orderLifecycle.reorder")
-            } footer: { Text("mpr3.order.reorder.footer") }
+                Text("mpr3.order.reorder.footer")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
         }
     }
     private func actions(_ detail: OrderLifecycleDetail) -> some View {
-        Section("orderLifecycle.actions") {
+        CYGroupedSectionCard("orderLifecycle.actions") {
             let reviewable = OrderLifecycleCoordinator.detailActions(detail: detail)
             ForEach(reviewable, id: \.self) { action in
                 if action != reviewable.first {
-                    Button { model.prepare(action, orderID: id) } label: { Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)) }
-                        .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
-                        .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
+                    Button { model.prepare(action, orderID: id) } label: {
+                        Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
+                    .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
                 }
             }
             if let attempt = coordinator.attempt(orderID: detail.id) {
@@ -390,64 +463,68 @@ struct OrderLifecycleField: View {
     let close: () -> Void
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    VStack(spacing: 12) {
-                        Image(systemName: review.action == .payment ? "creditcard" : review.action == .refund ? "arrow.uturn.backward.circle" : "xmark.circle")
-                            .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
-                        Text(LocalizedStringKey("orderLifecycle.question." + review.action.rawValue))
-                            .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                        if review.action != .payment {
-                            Text("orderLifecycle.refund.caution").font(.footnote).foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
-                }
-                Section {
-                    OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
-                    LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
-                    if review.action != .payment, let refund = review.detail.cancelRefundAmount {
-                        // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
-                        LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
-                            .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
-                    }
-                    OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
-                    OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
-                }
-                Section {
-                    if canDispatch {
-                        if review.action == .payment {
-                            Button(action: confirm) {
-                                Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
+            ScrollView {
+                VStack(spacing: CYDS.Space.x4) {
+                    CYGroupedSectionCard {
+                        VStack(spacing: 12) {
+                            Image(systemName: review.action == .payment ? "creditcard" : review.action == .refund ? "arrow.uturn.backward.circle" : "xmark.circle")
+                                .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                            Text(LocalizedStringKey("orderLifecycle.question." + review.action.rawValue))
+                                .cyText(.sectionTitle, weight: .semibold).multilineTextAlignment(.center)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                            if review.action != .payment {
+                                Text("orderLifecycle.refund.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             }
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+                    CYGroupedSectionCard {
+                        OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
+                        LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
+                        if review.action != .payment, let refund = review.detail.cancelRefundAmount {
+                            // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
+                            LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
+                                .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
+                        }
+                        OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
+                        OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
+                    }
+                    VStack(spacing: CYDS.Space.x3) {
+                        if canDispatch {
+                            if review.action == .payment {
+                                Button(action: confirm) {
+                                    Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
+                                }
                                 .buttonStyle(.cy(.primary))
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
-                        } else {
-                            Button(role: .destructive, action: confirm) {
-                                Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
-                            }
+                            } else {
+                                Button(role: .destructive, action: confirm) {
+                                    Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
+                                }
                                 .buttonStyle(.cy(.destructive))
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
+                            }
+                        } else if canSimulate && review.action != .payment {
+                            Button(role: .destructive, action: confirm) {
+                                Text("orderLifecycle.review.simulate").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.cy(.destructive))
+                            .accessibilityIdentifier("orderLifecycle.review.confirmFixture")
+                        } else {
+                            Button("orderLifecycle.review.disabled", action: {})
+                                .buttonStyle(.cy(.secondary))
+                                .disabled(true)
+                                .accessibilityIdentifier("orderLifecycle.review.disabled")
                         }
-                    } else if canSimulate && review.action != .payment {
-                        Button(role: .destructive, action: confirm) {
-                            Text("orderLifecycle.review.simulate").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.cy(.destructive))
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("orderLifecycle.review.confirmFixture")
-                    } else {
-                        Button("orderLifecycle.review.disabled", action: {}).disabled(true).accessibilityIdentifier("orderLifecycle.review.disabled")
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .background(CYDS.Tone.bg)
+            .cyPlainPlayer()
             .appNavigationTitle(key: "orderLifecycle.question." + review.action.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("orderLifecycle.review.close", action: close).accessibilityIdentifier("orderLifecycle.review.close") } }

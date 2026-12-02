@@ -74,6 +74,7 @@ struct ProfileOrdersView: View {
             NavigationLink { ProfileOrderDetailView(id: order.id, reader: reader, lifecycleCoordinator: lifecycleCoordinator, mediaScope: mediaScope, makeExternalMaps: makeExternalMaps, ticketReader: ticketReader, orderSupport: orderSupport, lookedUpOrderID: lookedUpOrderID, onOpenedOrder: { [owner = filterOwner] in lookupOpenedOrder($0, expectedOwner: owner) }) } label: {
                 ProfileOrderRow(order: order, historyState: order.historyState(now: now), statusKey: order.historyTagKey(now: now), showsPayButtons: showsPayButtons(order))
             }
+            .buttonStyle(.plain)
             // G6-a11y: the card's address button sits inside the link label, which VoiceOver reads as one element;
             // the map hand-off stays reachable as a named action on the card.
             .accessibilityActions { orderRowMapAction(order) }
@@ -108,9 +109,8 @@ struct ProfileOrdersView: View {
             }
         }
         }
-        // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the native
-        // swipe action and context menu; it opens the reviewed cancel flow (MP confirm + 处理中).
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) { cardExitButton(order) }
+        // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the context menu
+        // alongside the visible ⋯ menu and card buttons; it opens the reviewed cancel flow (MP confirm + 处理中).
         .contextMenu { cardExitButton(order) }
     }
     /// G6-a11y: names the order on its per-row ⋯ menu ("More for X"), since every row has one.
@@ -166,32 +166,38 @@ struct ProfileOrdersView: View {
     @ViewBuilder private func ordersContent(_ loaded: [ProfileOrder]) -> some View {
             let orders = displayedOrders(loaded)
             if orders.isEmpty {
-                // G-052: an empty List keeps ProfileReadScreen's pull-to-refresh on the empty state too.
+                // G-052: ScrollView keeps ProfileReadScreen's pull-to-refresh on the empty state too.
                 // mp-mine r3: MP scene-member-order-history keeps the filter tabs above the body, so they show here too.
                 let owner = filterOwner
-                List {
-                ProfileOrderFilterSection(selection: Binding(
-                    get: { filterSelection.value(for: filterOwner) },
-                    set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
-                    isEmpty: false)
-                Section {
-                ContentUnavailableView {
-                    Label("profile.orders.sourceEmpty", systemImage: "tray")
-                } actions: { CYStateActions {
-                    if let discoverRoutes {
-                        Button("profile.orderParity.discover") { discoverRoutes() }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("profile.orders.discover")
-                    } else if rootTabSwitch.isAvailable {
-                        Button("profile.orderParity.discover") { rootTabSwitch(.home) }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("profile.orders.discover")
+                ScrollView {
+                    VStack(spacing: CYDS.Space.x4) {
+                        CYGroupedSectionCard {
+                            ProfileOrderFilterSection(selection: Binding(
+                                get: { filterSelection.value(for: filterOwner) },
+                                set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
+                                isEmpty: false)
+                        }
+                        ContentUnavailableView {
+                            Label("profile.orders.sourceEmpty", systemImage: "tray")
+                        } actions: { CYStateActions {
+                            if let discoverRoutes {
+                                Button("profile.orderParity.discover") { discoverRoutes() }
+                                    .buttonStyle(.cy(.primary))
+                                    .accessibilityIdentifier("profile.orders.discover")
+                            } else if rootTabSwitch.isAvailable {
+                                Button("profile.orderParity.discover") { rootTabSwitch(.home) }
+                                    .buttonStyle(.cy(.primary))
+                                    .accessibilityIdentifier("profile.orders.discover")
+                            }
+                        } }
+                        .padding(.top, CYDS.Space.x6)
+                        .accessibilityIdentifier("profile.orders.empty")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                } }
-                .accessibilityIdentifier("profile.orders.empty")
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
                 }
-                }
-                .listStyle(.insetGrouped)
+                .background(CYDS.Tone.bg)
             } else {
                 // Local time may move an already-loaded order between categories.
                 // No timer-triggered read or financial action is performed here.
@@ -201,30 +207,40 @@ struct ProfileOrdersView: View {
                     let visible = filter.orders(in: orders, now: clock.date)
                     // G-052: local search over the rows already on screen (no request); filter first, then search.
                     let matches = ProfileOrderSearch.matches(visible, query: orderQuery)
-                    List {
-                        ProfileOrderFilterSection(selection: Binding(
-                            get: { filterSelection.value(for: filterOwner) },
-                            set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
-                            isEmpty: visible.isEmpty)
-                        if !visible.isEmpty, matches.isEmpty {
-                            ContentUnavailableView.search(text: orderQuery)
-                                .accessibilityIdentifier("profile.orders.search.empty")
-                        }
-                        Section {
+                    ScrollView {
+                        LazyVStack(spacing: CYDS.Space.x3) {
+                            CYGroupedSectionCard {
+                                ProfileOrderFilterSection(selection: Binding(
+                                    get: { filterSelection.value(for: filterOwner) },
+                                    set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
+                                    isEmpty: visible.isEmpty)
+                            }
+                            if !visible.isEmpty, matches.isEmpty {
+                                ContentUnavailableView.search(text: orderQuery)
+                                    .padding(.top, CYDS.Space.x6)
+                                    .accessibilityIdentifier("profile.orders.search.empty")
+                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                            }
                             ForEach(matches) { order in
-                                orderListRow(order, now: clock.date)
+                                CYGroupedSectionCard {
+                                    orderListRow(order, now: clock.date)
+                                }
                             }
                             if historyMore, ProfileOrderSearch.isIdle(orderQuery) {
                                 Group {
                                     if historyLoading {
-                                        ProgressView { Text("profile.loading") }
-                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                        CYGroupedSectionCard {
+                                            ProgressView { Text("profile.loading") }
+                                                .frame(maxWidth: .infinity, minHeight: 44)
+                                        }
                                     } else if historyPageFailed {
-                                        CYSectionFailure {
-                                            Text("profile.orders.more.failed")
-                                        } actions: {
-                                            Button("action.retry") { loadNextHistoryPage() }
-                                                .accessibilityIdentifier("profile.orders.more.retry")
+                                        CYGroupedSectionCard {
+                                            CYSectionFailure {
+                                                Text("profile.orders.more.failed")
+                                            } actions: {
+                                                Button("action.retry") { loadNextHistoryPage() }
+                                                    .accessibilityIdentifier("profile.orders.more.retry")
+                                            }
                                         }
                                     } else {
                                         Color.clear.frame(height: 1).onAppear { loadNextHistoryPage() }
@@ -233,9 +249,11 @@ struct ProfileOrdersView: View {
                                 .accessibilityIdentifier("profile.orders.more")
                             }
                         }
+                        .padding(.top, CYDS.Space.x3)
+                        .padding(.bottom, CYDS.Space.x8)
                     }
-                    .listStyle(.insetGrouped)
-                    .animation(reduceMotion ? nil : .default, value: matches.map(\.id))
+                    .background(CYDS.Tone.bg)
+                    .cyMotion(.smooth, value: matches.map(\.id))
                     .searchable(text: $orderQuery, placement: .navigationBarDrawer(displayMode: .automatic),
                                 prompt: Text("profile.orders.search.prompt"))
                     .accessibilityIdentifier("profile.orders.list")
@@ -625,117 +643,173 @@ struct ProfileOrderDetailView: View {
     }
     @ViewBuilder private func orderDetailContent(_ order: ProfileOrder) -> some View {
             ProfileOrderMeetingPointHost(order: order, requestedID: id, reader: reader) { meetingPointEntry in
-            List {
-                ProfileOrderHeroSection(order: order)
-                ProfileOrderStateNoticeSection(order: order)
-                // G8 wallet-orders: MP 订单明细 is four rows (scene-member-order-detail wxml:66-87): 订单号 / 票种 × 数量 /
-                // 日期与时间 / 集合点 · 查看. Title and status are on the hero, the hint is on the state card, the amount is 合计
-                // under 支付明细, the organizer is in 退款与客服, and 复制订单号 sits with 联系客服 at the foot.
-                Section(LocalizedStringKey("profile.orderParity.section.order")) {
-                    ProfileOptionalRow(key: "profile.orders.number", value: order.registrationNo)
-                    ProfileOptionalRow(key: "profile.orders.ticket", value: order.sourceTicketQuantityText)
-                    if !order.isSelfPlayPass { ProfileOrderTicketScheduleRows(order: order) }
-                    if let makeExternalMaps {
-                        PlatformExternalMapHost(destination: .init(name: order.meetingPoint ?? "", address: order.meetingPoint, latitude: order.gatherLatitude, longitude: order.gatherLongitude), scope: mediaScope, makeModel: makeExternalMaps)
-                    } else {
-                        meetingPointEntry
-                    }
-                    // Keep status dimensions distinct; never infer settlement/refund from registration.
-                    if let explanation = UnknownPaymentState.explanation(payment: order.paymentStatus, registration: order.registrationStatus) {
-                        Text(verbatim: explanation).accessibilityIdentifier("profile.order.detail.unknownPayment")
-                    }
+            ScrollView {
+                VStack(spacing: CYDS.Space.x4) {
+                    ProfileOrderHeroSection(order: order)
+                    ProfileOrderStateNoticeSection(order: order)
+                    orderDetailsCard(order, meetingPointEntry: meetingPointEntry)
+                    orderPaymentCard(order)
+                    orderSettlementCard(order)
+                    // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
+                    ProfileOrderSourceDetailSections(order: order)
+                        .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
+                                 beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
+                                 beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    orderActionCards(order)
+                    ExploreCompletionEntry(order: order, requestedID: id, origin: reader)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    ProfileOrderRecordSection(order: order)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    FreeExploreBundleReadEntry(order: order, requestedID: id, origin: reader)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    BundleCommerceOrderEntry(order: order, requestedID: id, origin: reader)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    orderSupportCard(order)
                 }
-                // G8 wallet-orders: MP 支付明细 / 费用明细 (wxml:92-117): 积分抵扣（N 积分）, 微信实付 / 微信待付, 合计, and 退款
-                // only while no 退款进度 block carries the amount. 票价 needs the ticket price snapshot (not in ProfileOrder).
-                Section(LocalizedStringKey(order.paymentSectionTitleKey)) {
-                    if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
-                        LabeledContent {
-                            Text(verbatim: "-" + ProfileOrderYuan.text(amount)).monospacedDigit()
-                        } label: {
-                            if let used = order.pointUsed, used > 0 { Text("g8.wo.order.pointDeduction.count \(used)") }
-                            else { Text("g8.wo.order.pointDeduction") }
-                        }
-                    }
-                    if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
-                        LabeledContent(LocalizedStringKey(order.paymentStatus == 2 || order.isRefundStateForPaidLabel ? "profile.orderParity.wechatPaid" : "g8.wo.order.wechatPending")) {
-                            ProfileOrderAmountLabel(amount: amount)
-                        }
-                    }
-                    LabeledContent("g8.wo.order.total") { ProfileOrderAmountLabel(amount: order.payableAmount) }
-                        .font(.body.weight(.semibold))
-                        .accessibilityIdentifier("profile.order.detail.total")
-                    if let amount = order.refundAmount, amount > .zero, !order.settlementView.show {
-                        LabeledContent("g8.wo.order.refund") { ProfileOrderAmountLabel(amount: amount) }
-                    }
-                }
-                // G8 wallet-orders: MP 退款进度 (wxml:120-133) follows 支付明细 directly, before team and the timeline.
-                if order.settlementView.show {
-                    Section("profile.order.settlement") {
-                        if !order.settlementView.stage.isEmpty {
-                            ProfileOrderSettlementCopy.stage(order.settlementView.stage)
-                                .accessibilityIdentifier("profile.order.settlement.stage")
-                        }
-                        ForEach(Array(order.settlementView.rows.enumerated()), id: \.offset) { _, row in
-                            LabeledContent { ProfileOrderSettlementCopy.value(row) } label: { ProfileOrderSettlementCopy.label(row) }
-                        }
-                    }
-                    .accessibilityIdentifier("profile.order.settlement")
-                }
-                // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
-                ProfileOrderSourceDetailSections(order: order)
-                    .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
-                             beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
-                             beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
-                // FIN-16-1 / FIN-17-1: the MP's only self-service money exit. The lifecycle screen (fresh read +
-                // reviewed confirm sheet) opens when a reviewed writer is mounted for this reader; payment stays gated
-                // inside it. Without a writer the support section says where to go instead of staying silent.
-                if let lifecycleCoordinator, lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate {
-                    Section {
-                        NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope) } label: {
-                            if let key = order.selfServiceExitKey {
-                                Label(LocalizedStringKey(key), systemImage: "xmark.circle").foregroundStyle(CYColor.dangerText)
-                            } else {
-                                Label("orderLifecycle.title", systemImage: "list.bullet.rectangle")
-                            }
-                        }.accessibilityIdentifier("profile.order.lifecycle")
-                    }
-                }
-                if let ticketReader {
-                    Section { ticketEntry(order: order, tickets: ticketReader) }
-                }
-                ExploreCompletionEntry(order: order, requestedID: id, origin: reader)
-                ProfileOrderRecordSection(order: order)
-                FreeExploreBundleReadEntry(order: order, requestedID: id, origin: reader)
-                BundleCommerceOrderEntry(order: order, requestedID: id, origin: reader)
-                // Source 退款与客服 (报名与客服 when free): 联系客服 opens the read-only support page.
-                Section(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
-                    // R7-MEM-17-2: MP refund-main / refund-sub text (D:328-329) instead of a bare 退款截止 row.
-                    ProfileOrderRefundPolicyText(order: order)
-                    NavigationLink { ParticipationSupportView() } label: {
-                        Label("profile.orderP2.contactSupport", systemImage: "message")
-                    }.accessibilityIdentifier("profile.order.detail.support")
-                    // G8 wallet-orders: MP sec-pair (wxml:339-343) 联系客服 · 复制订单号 at the foot, not inside 订单明细.
-                    ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
-                        copyTone = ok ? .success : .warning
-                        copyToast = ok ? "localCopy.copied" : "localCopy.failed"
-                    }
-                    if order.selfServiceExitKey != nil, lifecycleCoordinator?.hasReviewedWriter != true {
-                        Text("profile.orderExit.viaSupport").font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("profile.order.detail.exitViaSupport")
-                    }
-                }
-                if orderSupport != nil, order.id == id {
-                    Section {
-                        LabeledContent("profile.orders.number") {
-                            if let lookedUpOrderID, lookedUpOrderID == Int64(id) {
-                                Text(verbatim: String(lookedUpOrderID))
-                            } else { Text("profile.orders.unknown") }
-                        }.accessibilityIdentifier("profile.orders.supportLookup")
-                    }
-                }
+                .padding(.bottom, CYDS.Space.x8)
+            }
+            .ignoresSafeArea(edges: .top)
+            .background(CYDS.Tone.bg)
             }
             }
+
+    /// G8 wallet-orders: MP 订单明细 is four rows (scene-member-order-detail wxml:66-87): 订单号 / 票种 × 数量 /
+    /// 日期与时间 / 集合点 · 查看. Title and status are on the hero, the hint is on the state card, the amount is 合计
+    /// under 支付明细, the organizer is in 退款与客服, and 复制订单号 sits with 联系客服 at the foot.
+    private func orderDetailsCard<MeetingEntry: View>(_ order: ProfileOrder, meetingPointEntry: MeetingEntry) -> some View {
+        CYGroupedSectionCard(LocalizedStringKey("profile.orderParity.section.order")) {
+            ProfileOptionalRow(key: "profile.orders.number", value: order.registrationNo)
+            ProfileOptionalRow(key: "profile.orders.ticket", value: order.sourceTicketQuantityText)
+            if !order.isSelfPlayPass { ProfileOrderTicketScheduleRows(order: order) }
+            if let makeExternalMaps {
+                PlatformExternalMapHost(destination: .init(name: order.meetingPoint ?? "", address: order.meetingPoint, latitude: order.gatherLatitude, longitude: order.gatherLongitude), scope: mediaScope, makeModel: makeExternalMaps)
+            } else {
+                meetingPointEntry
             }
+            // Keep status dimensions distinct; never infer settlement/refund from registration.
+            if let explanation = UnknownPaymentState.explanation(payment: order.paymentStatus, registration: order.registrationStatus) {
+                Text(verbatim: explanation).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("profile.order.detail.unknownPayment")
+            }
+        }
+    }
+
+    /// G8 wallet-orders: MP 支付明细 / 费用明细 (wxml:92-117): 积分抵扣（N 积分）, 微信实付 / 微信待付, 合计, and 退款
+    /// only while no 退款进度 block carries the amount.
+    private func orderPaymentCard(_ order: ProfileOrder) -> some View {
+        CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey)) {
+            if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
+                LabeledContent {
+                    Text(verbatim: "-" + ProfileOrderYuan.text(amount)).monospacedDigit()
+                } label: {
+                    if let used = order.pointUsed, used > 0 { Text("g8.wo.order.pointDeduction.count \(used)") }
+                    else { Text("g8.wo.order.pointDeduction") }
+                }
+                Divider().overlay(CYDS.Tone.hairline)
+            }
+            if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
+                LabeledContent(LocalizedStringKey(order.paymentStatus == 2 || order.isRefundStateForPaidLabel ? "profile.orderParity.wechatPaid" : "g8.wo.order.wechatPending")) {
+                    ProfileOrderAmountLabel(amount: amount)
+                }
+                Divider().overlay(CYDS.Tone.hairline)
+            }
+            LabeledContent("g8.wo.order.total") { ProfileOrderAmountLabel(amount: order.payableAmount) }
+                .cyText(.cardTitle, weight: .semibold)
+                .accessibilityIdentifier("profile.order.detail.total")
+            if let amount = order.refundAmount, amount > .zero, !order.settlementView.show {
+                Divider().overlay(CYDS.Tone.hairline)
+                LabeledContent("g8.wo.order.refund") { ProfileOrderAmountLabel(amount: amount) }
+            }
+        }
+    }
+
+    /// G8 wallet-orders: MP 退款进度 (wxml:120-133) follows 支付明细 directly, before team and the timeline.
+    @ViewBuilder private func orderSettlementCard(_ order: ProfileOrder) -> some View {
+        if order.settlementView.show {
+            CYGroupedSectionCard("profile.order.settlement") {
+                if !order.settlementView.stage.isEmpty {
+                    ProfileOrderSettlementCopy.stage(order.settlementView.stage)
+                        .accessibilityIdentifier("profile.order.settlement.stage")
+                }
+                ForEach(Array(order.settlementView.rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 || !order.settlementView.stage.isEmpty { Divider().overlay(CYDS.Tone.hairline) }
+                    LabeledContent { ProfileOrderSettlementCopy.value(row) } label: { ProfileOrderSettlementCopy.label(row) }
+                }
+            }
+            .accessibilityIdentifier("profile.order.settlement")
+        }
+    }
+
+    @ViewBuilder private func orderActionCards(_ order: ProfileOrder) -> some View {
+        // FIN-16-1 / FIN-17-1: the MP's only self-service money exit. The lifecycle screen (fresh read +
+        // reviewed confirm sheet) opens when a reviewed writer is mounted for this reader; payment stays gated
+        // inside it. Without a writer the support section says where to go instead of staying silent.
+        if let lifecycleCoordinator, lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate {
+            CYGroupedSectionCard {
+                NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope) } label: {
+                    HStack {
+                        if let key = order.selfServiceExitKey {
+                            Label(LocalizedStringKey(key), systemImage: "xmark.circle").foregroundStyle(CYColor.dangerText)
+                        } else {
+                            Label("orderLifecycle.title", systemImage: "list.bullet.rectangle").foregroundStyle(CYDS.Tone.text)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile.order.lifecycle")
+            }
+        }
+        if let ticketReader {
+            CYGroupedSectionCard { ticketEntry(order: order, tickets: ticketReader) }
+        }
+    }
+
+    @ViewBuilder private func orderSupportCard(_ order: ProfileOrder) -> some View {
+        // Source 退款与客服 (报名与客服 when free): 联系客服 opens the read-only support page.
+        CYGroupedSectionCard(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
+            // R7-MEM-17-2: MP refund-main / refund-sub text (D:328-329) instead of a bare 退款截止 row.
+            ProfileOrderRefundPolicyText(order: order)
+            Divider().overlay(CYDS.Tone.hairline)
+            NavigationLink { ParticipationSupportView() } label: {
+                HStack {
+                    Label("profile.orderP2.contactSupport", systemImage: "message")
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("profile.order.detail.support")
+            Divider().overlay(CYDS.Tone.hairline)
+            // G8 wallet-orders: MP sec-pair (wxml:339-343) 联系客服 · 复制订单号 at the foot, not inside 订单明细.
+            ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
+                copyTone = ok ? .success : .warning
+                copyToast = ok ? "localCopy.copied" : "localCopy.failed"
+            }
+            if order.selfServiceExitKey != nil, lifecycleCoordinator?.hasReviewedWriter != true {
+                Text("profile.orderExit.viaSupport").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("profile.order.detail.exitViaSupport")
+            }
+        }
+        if orderSupport != nil, order.id == id {
+            CYGroupedSectionCard {
+                LabeledContent("profile.orders.number") {
+                    if let lookedUpOrderID, lookedUpOrderID == Int64(id) {
+                        Text(verbatim: String(lookedUpOrderID))
+                    } else { Text("profile.orders.unknown") }
+                }.accessibilityIdentifier("profile.orders.supportLookup")
+            }
+        }
+    }
 
     /// One locateByOrderId for the id this page already holds. The returned first
     /// ORDER id must equal that id. A different id is not opened.
@@ -846,29 +920,41 @@ private struct ProfileOrderHeroSection: View {
         }
     }
     var body: some View {
-        Section {
-            HStack(alignment: .top, spacing: 12) {
-            OrderCoverTile(url: QuestifyCardArtwork.safeURL(order.coverURL), size: 72, fallback: MPAsset.EmptyState.iconTicketEmpty)
-            VStack(alignment: .leading, spacing: 4) {
+        CYFullBleedHero(height: typeSize.isAccessibilitySize ? 310 : 250, blurStart: 0.36) {
+            heroCover
+        } caption: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 // Unknown money is an em dash, never ¥0.
                 Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
-                    .cyText(.dataXL).foregroundStyle(.primary)
+                    .cyText(.dataXL).foregroundStyle(Color.white)
                     .accessibilityLabel(order.actualPaidAmount.map { Text(verbatim: ProfileOrderYuan.text($0)) } ?? Text("activity.priceUnknown"))
                 if let title {
-                    Text(verbatim: title).font(.headline).foregroundStyle(.primary)
+                    Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(Color.white)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
                 // G8 wallet-orders: MP hero pill is `info.statusText = summary.text` (index.js:1019), the same
                 // utils/order-status word as the list card (待支付 / 未开始 / 正在退款 / 退款成功 …), not the raw registration state.
                 Text(LocalizedStringKey(order.historyTagKey()))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(Color.white.opacity(0.86))
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
                     .accessibilityIdentifier("profile.order.detail.statusPill")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 4)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("profile.order.detail.hero")
+        }
+    }
+
+    @ViewBuilder private var heroCover: some View {
+        if let url = QuestifyCardArtwork.safeURL(order.coverURL) {
+            CYCachedAsyncImage(url.absoluteString, role: .cover)
+        } else {
+            MPAsset.BannerCover.routeCityCover
+                .resizable()
+                .scaledToFill()
         }
     }
 }
@@ -915,18 +1001,18 @@ private struct ProfileOrderStateNoticeSection: View {
     var body: some View {
         // Evaluated on render like the source detail; the card never triggers a read.
         if let notice = order.stateNotice() {
-            Section {
+            CYGroupedSectionCard {
                 // Native r2: system text styles; the state tag is secondary text, not a capsule.
                 VStack(alignment: .leading, spacing: 4) {
                     headerLayout {
-                        Text(LocalizedStringKey(notice.titleKey)).font(.headline)
+                        Text(LocalizedStringKey(notice.titleKey)).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("profile.order.detail.stateTitle")
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        Text(LocalizedStringKey(notice.tagKey)).font(.footnote).foregroundStyle(.secondary)
+                        Text(LocalizedStringKey(notice.tagKey)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("profile.order.detail.stateTag")
                     }
-                    if let hint = notice.hint { Text(verbatim: hint).font(.subheadline).foregroundStyle(.secondary) }
+                    if let hint = notice.hint { Text(verbatim: hint).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
                 }.accessibilityElement(children: .contain)
             }
         }
@@ -1061,23 +1147,53 @@ extension EnvironmentValues {
 
     var body: some View {
         if let state = order.invoiceState, !order.isSourceFreeOrder {
-            Section("profile.orderInvoice.section") {
-                LabeledContent("profile.orderInvoice.state") { Text(stateKey(state)) }
-                    .accessibilityIdentifier("profile.order.invoice.state")
-                if state == .issued, let number = order.invoiceNo {
-                    LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
-                }
-                if let makeInvoice, let model = makeInvoice() {
-                    if state == .notApplied {
-                        NavigationLink { InvoiceLaunchApplyView(model: model) } label: { Text("profile.orderInvoice.apply") }
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text("profile.orderInvoice.section")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x1)
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    LabeledContent("profile.orderInvoice.state") { Text(stateKey(state)) }
+                        .accessibilityIdentifier("profile.order.invoice.state")
+                    if state == .issued, let number = order.invoiceNo {
+                        Divider().overlay(CYDS.Tone.hairline)
+                        LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
+                    }
+                    if let makeInvoice, let model = makeInvoice() {
+                        if state == .notApplied {
+                            Divider().overlay(CYDS.Tone.hairline)
+                            NavigationLink { InvoiceLaunchApplyView(model: model) } label: {
+                                HStack {
+                                    Text("profile.orderInvoice.apply").foregroundStyle(CYDS.Tone.link)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                                        .accessibilityHidden(true)
+                                }
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("profile.order.invoice.apply")
-                    } else if state != .paused, let application = order.invoiceApplicationID {
-                        NavigationLink { InvoiceLaunchDetailView(model: model, applicationID: application) } label: {
-                            Text("profile.orderInvoice.application")
+                        } else if state != .paused, let application = order.invoiceApplicationID {
+                            Divider().overlay(CYDS.Tone.hairline)
+                            NavigationLink { InvoiceLaunchDetailView(model: model, applicationID: application) } label: {
+                                HStack {
+                                    Text("profile.orderInvoice.application").foregroundStyle(CYDS.Tone.link)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                                        .accessibilityHidden(true)
+                                }
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("profile.order.invoice.detail")
                         }
-                        .accessibilityIdentifier("profile.order.invoice.detail")
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             }
         }
     }

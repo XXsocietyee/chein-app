@@ -219,9 +219,23 @@ struct PassMarketView: View {
     @State private var didSetTab = false
 
     var body: some View {
-        List {
-            if let balance = state.pointBalance { Section { balanceRow(balance) } }
-            Section {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                CYFullBleedHero(height: state.pointBalance != nil ? 250 : 210, blurStart: 0.34) {
+                    marketHeroBackdrop
+                } caption: {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        HStack(spacing: CYDS.Space.x3) {
+                            PassSealMark()
+                            Text("mp.pass.title")
+                                .cyText(.pageTitle, weight: .bold)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        if let balance = state.pointBalance {
+                            balanceRow(balance)
+                        }
+                    }
+                }
                 Picker(selection: $tab) {
                     ForEach(PassMarketTab.allCases) { item in
                         Text(item.title).tag(item).accessibilityIdentifier("passMarket.tab.\(item.rawValue)")
@@ -229,47 +243,69 @@ struct PassMarketView: View {
                 } label: { EmptyView() }
                 .cyAdaptiveSegmented()
                 .sensoryFeedback(.selection, trigger: tab)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-            if state.refreshFailed {
-                Section { CYOfflineStrip() }
-            }
-            switch state.content {
-            case .loading:
-                Section {
-                    CYSkeleton(variant: .card, label: "cy.state.loading")
-                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
+                .padding(.horizontal, CYDS.Space.pageX)
+                if state.refreshFailed {
+                    CYGroupedSectionCard { CYOfflineStrip() }
                 }
-                .listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: { CYStateActions {
-                    Button { onReload(false) } label: { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("passMarket.retry")
-                } }
-                .accessibilityIdentifier("passMarket.error").listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .ready(let content):
-                switch tab {
-                case .shop: shop(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .orders where !state.signedIn, .gifts where !state.signedIn: signInPrompt.transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .orders: orders(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .gifts: gifts(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
+                marketPhaseContent
             }
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .ignoresSafeArea(edges: .top)
+        .background(CYDS.Tone.bg)
         .cyMotion(.smooth, value: tab)
         .cyMotion(.smooth, value: state.content)
-        .listStyle(.insetGrouped)
         .refreshable { onReload(true) }
         .cyPushedChrome(domain: .player)
         .cyPlainPlayer()
         .cyPageTitle("mp.pass.title")
         .onAppear { if !didSetTab { tab = initialTab; didSetTab = true } }
+    }
+
+    private var marketHeroBackdrop: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: CYDS.Tone.raised, location: 0),
+                    .init(color: CYDS.Tone.card, location: 0.55),
+                    .init(color: CYDS.Tone.bg, location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            MPAsset.BannerCover.routeCityCover
+                .resizable()
+                .scaledToFill()
+                .opacity(0.22)
+        }
+    }
+
+    @ViewBuilder private var marketPhaseContent: some View {
+        switch state.content {
+        case .loading:
+            CYSkeleton(variant: .card, label: "cy.state.loading")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("passMarket.loading")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .failed(let message):
+            ContentUnavailableView {
+                Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+            } actions: { CYStateActions {
+                Button { onReload(false) } label: { Text("action.retry") }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("passMarket.retry")
+            } }
+            .padding(.top, CYDS.Space.x6)
+            .accessibilityIdentifier("passMarket.error")
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .ready(let content):
+            switch tab {
+            case .shop: shop(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            case .orders where !state.signedIn, .gifts where !state.signedIn: signInPrompt.transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            case .orders: orders(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            case .gifts: gifts(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
+        }
     }
 
     private var signInPrompt: some View {
@@ -311,17 +347,19 @@ struct PassMarketView: View {
             HStack {
                 title()
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
+            .frame(minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
         }
-        .foregroundStyle(.primary)
+        .buttonStyle(.plain)
+        .foregroundStyle(CYDS.Tone.text)
     }
 
     @ViewBuilder private func shop(_ content: PassMarketContent) -> some View {
         if let member = state.member {
-            Section {
+            CYGroupedSectionCard {
                 actionRow(onOpenMembership) { memberLabel(member) }
                     .accessibilityIdentifier("passMarket.member")
             }
@@ -336,10 +374,12 @@ struct PassMarketView: View {
                     Label { Text("mp.pass.empty.mine").accessibilityIdentifier("passMarket.mine.empty") } icon: { Image(systemName: "key") }
                 }
             }
+            .padding(.top, CYDS.Space.x6)
         }
         if listsProducts {
-            Section {
-                ForEach(content.products) { product in
+            CYGroupedSectionCard {
+                ForEach(Array(content.products.enumerated()), id: \.element.id) { index, product in
+                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                     Group {
                         if let onOpenProduct {
                             actionRow({ onOpenProduct(product.id) }) { PassProductCardView(product: product) }
@@ -353,14 +393,17 @@ struct PassMarketView: View {
         }
         let openRedeem = (state.platformCodeEnabled ? onOpenPlatformCode : nil) ?? onOpenRedeem
         if (state.member != nil && onOpenLibrary != nil) || openRedeem != nil {
-            Section {
+            CYGroupedSectionCard {
                 if state.member != nil, let onOpenLibrary {
-                    actionRow(onOpenLibrary) { Text("mp.pass.library") }
+                    actionRow(onOpenLibrary) { Text("mp.pass.library").cyText(.cardTitle) }
                         .accessibilityIdentifier("passMarket.library")
+                }
+                if state.member != nil && onOpenLibrary != nil && openRedeem != nil {
+                    Divider().overlay(CYDS.Tone.hairline)
                 }
                 // One 兑换码 row: the session state's flag (tip) or the host's status read (member-a), never both.
                 if let openRedeem {
-                    actionRow(openRedeem) { Text("mp.pass.redeem") }
+                    actionRow(openRedeem) { Text("mp.pass.redeem").cyText(.cardTitle) }
                         .accessibilityIdentifier("passMarket.redeem")
                 }
             }
@@ -390,9 +433,10 @@ struct PassMarketView: View {
             ContentUnavailableView {
                 Label { Text("mp.pass.empty.orders").accessibilityIdentifier("passMarket.orders.empty") } icon: { Image(systemName: "tray") }
             }
+            .padding(.top, CYDS.Space.x6)
         } else {
-            if !content.passOrders.isEmpty { Section { passOrders(content.passOrders) } }
-            if !rows.isEmpty { Section { catalogOrders(rows) } }
+            if !content.passOrders.isEmpty { CYGroupedSectionCard { passOrders(content.passOrders) } }
+            if !rows.isEmpty { CYGroupedSectionCard { catalogOrders(rows) } }
         }
     }
 
@@ -405,22 +449,24 @@ struct PassMarketView: View {
 
     /// `market/passes` 通行证订单 group: name + sub, status (and refund progress), amount, then `time` under it. Tap opens the order.
     private func passOrders(_ rows: [PlatformPassSubscriptionOrder]) -> some View {
-        ForEach(rows) { row in
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
             // a11y-dt r3: at accessibility sizes amount + time go under the name (same order) instead of squeezing it;
             // a missing amount is spoken "Unknown" / "未知", not "dash".
             let line = orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: row.name)
+                    Text(verbatim: row.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
                     Text(verbatim: [row.sub, row.refundText.isEmpty ? row.stateText : row.refundText]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                    Text(verbatim: row.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)).monospacedDigit()
+                    Text(verbatim: row.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale))
+                        .cyText(.numericBody).foregroundStyle(CYDS.Tone.text)
                         .accessibilityLabel(row.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)))
                     if !row.time.isEmpty {
-                        Text(verbatim: LocaleDisplay.civil(row.time, locale: locale)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        Text(verbatim: LocaleDisplay.civil(row.time, locale: locale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                     }
                 }
             }
@@ -437,16 +483,18 @@ struct PassMarketView: View {
     }
 
     private func catalogOrders(_ rows: [PassOrderRow]) -> some View {
-        ForEach(rows) { row in
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
             orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
                     (row.name.map { Text(verbatim: $0) } ?? Text("mp.pass.order.fallbackName"))
-                    row.state.text.font(.subheadline).foregroundStyle(.secondary)
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    row.state.text.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                    if let amount = row.amountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: amount, locale: locale)).monospacedDigit() }
-                    if let time = row.timeText { Text(verbatim: time).font(.subheadline).foregroundStyle(.secondary) }
+                    if let amount = row.amountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: amount, locale: locale)).cyText(.numericBody).foregroundStyle(CYDS.Tone.text) }
+                    if let time = row.timeText { Text(verbatim: time).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -459,16 +507,23 @@ struct PassMarketView: View {
             ContentUnavailableView {
                 Label { Text("mp.pass.empty.gifts").accessibilityIdentifier("passMarket.gifts.empty") } icon: { Image(systemName: "tray") }
             }
+            .padding(.top, CYDS.Space.x6)
         } else {
             if !content.giftsBought.isEmpty {
-                Section {
-                    ForEach(content.giftsBought) { giftRow($0, bought: true) }
-                } header: { Text("mp.pass.gift.sent") }
+                CYGroupedSectionCard("mp.pass.gift.sent") {
+                    ForEach(Array(content.giftsBought.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        giftRow(row, bought: true)
+                    }
+                }
             }
             if !content.giftsReceived.isEmpty {
-                Section {
-                    ForEach(content.giftsReceived) { giftRow($0, bought: false) }
-                } header: { Text("mp.pass.gift.received") }
+                CYGroupedSectionCard("mp.pass.gift.received") {
+                    ForEach(Array(content.giftsReceived.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        giftRow(row, bought: false)
+                    }
+                }
             }
         }
     }
@@ -744,31 +799,49 @@ struct PassDetailView: View {
     }
 
     private func content(_ product: PassProductCard) -> some View {
-        List {
-            Section {
-                CYFlipBadge(cornerRadius: CYDS.Radius.card) {
-                    PassTicketHero(face: product.faceText ?? product.name)
-                        .frame(maxWidth: .infinity)
-                } back: {
-                    passTicketBack(product)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            Section {
-                let rows = facts(product)
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    LabeledContent { row.1 } label: { row.0 }
-                }
-            }
-            if !product.topics.isEmpty {
-                Section {
-                    ForEach(Array(product.topics.enumerated()), id: \.offset) { _, topic in
-                        Text(verbatim: topic)
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                CYFullBleedHero(height: 290, blurStart: 0.34) {
+                    passDetailHeroBackdrop
+                } caption: {
+                    CYFlipBadge(cornerRadius: CYDS.Radius.card) {
+                        PassTicketHero(face: product.faceText ?? product.name)
+                            .frame(maxWidth: .infinity)
+                            .padding(CYDS.Space.x4)
+                            .background(CYDS.Tone.card.opacity(0.84), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+                            }
+                    } back: {
+                        passTicketBack(product)
                     }
-                } header: { Text("mp.pass.detail.topics") }
-            }
-            if product.giftAllowed {
-                Section {
+                    .frame(maxWidth: .infinity)
+                }
+                let rows = facts(product)
+                if !rows.isEmpty {
+                    CYGroupedSectionCard {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            LabeledContent {
+                                row.1.cyText(.meta).foregroundStyle(CYDS.Tone.text)
+                            } label: {
+                                row.0.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            }
+                        }
+                    }
+                }
+                if !product.topics.isEmpty {
+                    CYGroupedSectionCard("mp.pass.detail.topics") {
+                        ForEach(Array(product.topics.enumerated()), id: \.offset) { index, topic in
+                            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            Text(verbatim: topic)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                    }
+                }
+                if product.giftAllowed {
                     Picker(selection: Binding(get: { state.forGift ? ForWhom.gift : ForWhom.me }, set: { onSetForGift($0 == .gift) })) {
                         ForEach(ForWhom.allCases) { whom in
                             (whom == .me ? Text("mp.pass.detail.forMe") : Text("mp.pass.detail.forGift"))
@@ -778,37 +851,58 @@ struct PassDetailView: View {
                     } label: { EmptyView() }
                     .cyAdaptiveSegmented()
                     .sensoryFeedback(.selection, trigger: state.forGift)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
-            }
-            // Owner 2026-12-01 (v1 without IAP): no checkout summary, group quote or buy bar while purchases are off.
-            if !MPCommerceGate.purchasesEnabled {
-                EmptyView()
-            } else if let groupQuote = state.groupQuote {
-                Section {
-                    GroupCheckoutPanel(phase: groupQuote, onRetry: onRetry)
-                }
-            } else if !state.checkout.isEmpty {
-                Section {
-                    ForEach(state.checkout) { row in
-                        LabeledContent {
-                            Text(verbatim: row.valueText).font(.headline).monospacedDigit()
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                (row.kind == .price ? Text("mp.pass.detail.price") : row.kind == .cash ? Text("mp.pass.detail.cash") : Text("mp.pass.detail.points"))
-                                if let note = row.note { Text(verbatim: note).font(.subheadline).foregroundStyle(.secondary) }
-                            }
-                        }
-                        .foregroundStyle(row.off ? Color.secondary : Color.primary)
+                // Owner 2026-12-01 (v1 without IAP): no checkout summary, group quote or buy bar while purchases are off.
+                if !MPCommerceGate.purchasesEnabled {
+                    EmptyView()
+                } else if let groupQuote = state.groupQuote {
+                    CYGroupedSectionCard {
+                        GroupCheckoutPanel(phase: groupQuote, onRetry: onRetry)
                     }
-                } header: { Text("mp.pass.detail.checkout") }
+                } else if !state.checkout.isEmpty {
+                    CYGroupedSectionCard("mp.pass.detail.checkout") {
+                        ForEach(Array(state.checkout.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            LabeledContent {
+                                Text(verbatim: row.valueText).cyText(.numericTitle)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    (row.kind == .price ? Text("mp.pass.detail.price") : row.kind == .cash ? Text("mp.pass.detail.cash") : Text("mp.pass.detail.points"))
+                                        .cyText(.meta)
+                                    if let note = row.note { Text(verbatim: note).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                                }
+                            }
+                            .foregroundStyle(row.off ? CYDS.Tone.text2 : CYDS.Tone.text)
+                        }
+                    }
+                }
+                // mp-mine r3: MP market/pass has no 首次使用时激活 block (wxml:10-48), so none is drawn here.
             }
-            // mp-mine r3: MP market/pass has no 首次使用时激活 block (wxml:10-48), so none is drawn here.
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .ignoresSafeArea(edges: .top)
+        .background(CYDS.Tone.bg)
         .safeAreaInset(edge: .bottom) {
             if MPCommerceGate.purchasesEnabled { bar }
+        }
+    }
+
+    private var passDetailHeroBackdrop: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: CYNight.passGold2.opacity(0.5), location: 0),
+                    .init(color: CYDS.Tone.card, location: 0.55),
+                    .init(color: CYDS.Tone.bg, location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            MPAsset.BannerCover.routeCityCover
+                .resizable()
+                .scaledToFill()
+                .opacity(0.24)
         }
     }
 
@@ -1151,35 +1245,38 @@ struct PassOrderDetailView: View {
     @State private var openAssistant = false
 
     var body: some View {
-        List {
-            switch phase {
-            case .loading:
-                Section {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                switch phase {
+                case .loading:
                     CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("passOrder.loading")
-                }
-                .listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .failed(let message):
-                // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
-                ContentUnavailableView {
-                    Label { Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } description: {
-                    if let message, !message.isEmpty { Text(verbatim: message) }
-                } actions: { CYStateActions {
-                    Button(action: onRetry) { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("passOrder.retry")
-                } }
-                .accessibilityIdentifier("passOrder.error").listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .ready(let order):
-                content(order)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .failed(let message):
+                    // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
+                    ContentUnavailableView {
+                        Label { Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } description: {
+                        if let message, !message.isEmpty { Text(verbatim: message) }
+                    } actions: { CYStateActions {
+                        Button(action: onRetry) { Text("action.retry") }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("passOrder.retry")
+                    } }
+                    .padding(.top, CYDS.Space.x6)
+                    .accessibilityIdentifier("passOrder.error")
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .ready(let order):
+                    content(order)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
             }
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
         .cyMotion(.smooth, value: phase)
-        .listStyle(.insetGrouped)
         .refreshable { onRetry() }
         .cyPushedChrome(domain: .player)
         .cyPlainPlayer()
@@ -1188,70 +1285,89 @@ struct PassOrderDetailView: View {
     }
 
     private func fact(_ title: Text, _ value: Text) -> some View {
-        LabeledContent { value } label: { title }
+        LabeledContent {
+            value.cyText(.meta).foregroundStyle(CYDS.Tone.text)
+        } label: {
+            title.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
     }
 
     @ViewBuilder private func content(_ order: PlatformPassSubscriptionOrder) -> some View {
-        Section {
+        CYGroupedSectionCard {
             LabeledContent {
                 Text(verbatim: order.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale))
-                    .font(.headline).monospacedDigit().foregroundStyle(.primary)
+                    .cyText(.numericTitle).foregroundStyle(CYDS.Tone.text)
                     .accessibilityLabel(order.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale)))
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: order.name)
-                    if !order.sub.isEmpty { Text(verbatim: order.sub).font(.subheadline).foregroundStyle(.secondary) }
+                    Text(verbatim: order.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    if !order.sub.isEmpty { Text(verbatim: order.sub).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
                 }
             }
             // The order facts group (was the MP card id); on the head row so row ids below stay their own.
             .accessibilityIdentifier("passOrder.rows")
+            Divider().overlay(CYDS.Tone.hairline)
             fact(Text("mp.passOrder.state"), Text(verbatim: order.stateText))
             if !order.refundText.isEmpty {
+                Divider().overlay(CYDS.Tone.hairline)
                 fact(Text("mp.passOrder.refund"), Text(verbatim: order.refundText))
             }
             switch order.refundDetail {
             case .refunded(let amount, let time):
+                Divider().overlay(CYDS.Tone.hairline)
                 fact(Text("mp.passOrder.refundAmount"), Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(amount), locale: locale)))
                 if !time.isEmpty {
+                    Divider().overlay(CYDS.Tone.hairline)
                     fact(Text("mp.passOrder.refundTime"), Text(verbatim: time))
                 }
             case .rejected(let reason, _):
                 if !reason.isEmpty {
+                    Divider().overlay(CYDS.Tone.hairline)
                     fact(Text("mp.passOrder.rejectReason"), Text(verbatim: reason))
                 }
+                Divider().overlay(CYDS.Tone.hairline)
                 Button { openAssistant = true } label: {
                     HStack {
-                        LabeledContent { Text("mp.passOrder.review.assistant") } label: { Text("mp.passOrder.review") }
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        LabeledContent { Text("mp.passOrder.review.assistant").cyText(.meta).foregroundStyle(CYDS.Tone.text2) } label: { Text("mp.passOrder.review").cyText(.meta).foregroundStyle(CYDS.Tone.text) }
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
                             .accessibilityHidden(true)
                     }
+                    .frame(minHeight: CYDS.Size.touch)
                     .contentShape(Rectangle())
                 }
-                .foregroundStyle(.primary)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("passOrder.review")
             case nil:
                 EmptyView()
             }
             if !order.validTo.isEmpty {
+                Divider().overlay(CYDS.Tone.hairline)
                 fact(Text("mp.passOrder.validTo"), Text(verbatim: order.validTo))
             }
             if !order.time.isEmpty {
+                Divider().overlay(CYDS.Tone.hairline)
                 fact(Text("mp.passOrder.paidTime"), Text(verbatim: LocaleDisplay.civil(order.time, locale: locale)))
             }
+            Divider().overlay(CYDS.Tone.hairline)
             Button {
                 LocalPasteboard.copy(order.orderNo)
                 copied = true
             } label: {
                 LabeledContent {
-                    copied ? Text("mp.passOrder.copied") : Text("mp.passOrder.copy")
-                } label: { Text("mp.passOrder.number").foregroundStyle(.primary) }
+                    (copied ? Text("mp.passOrder.copied") : Text("mp.passOrder.copy"))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.link)
+                } label: { Text("mp.passOrder.number").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .sensoryFeedback(.success, trigger: copied)
             .accessibilityIdentifier("passOrder.copy")
         }
         // Owner 2026-12-01 (v1 without IAP): a write is drawn only when the app can send it; Release sends none.
         if PassOrderRefusedWrites.offersAny(order) {
-            Section {
+            CYGroupedSectionCard {
                 PassOrderRefusedWrites(order: order, onWritten: onRetry)
             }
         }
@@ -1316,44 +1432,52 @@ private struct PassOrderRefusedWrites: View {
         }
         .cySheet(isPresented: $refunding) {
             NavigationStack {
-                Form {
-                    // R8-MEM-5-2: MP OR-024 refund terms above the reason (fixed MP defaults until server terms are wired).
-                    Section {
-                        LabeledContent { Text("mp.member.fact.renewal.value") } label: { Text("mp.member.fact.renewal") }
-                        LabeledContent { Text("mp.member.fact.refund.value") } label: { Text("mp.member.fact.refund") }
-                    }
-                    .accessibilityIdentifier("passOrder.refund.terms")
-                    Section {
-                        TextField(text: $reason, axis: .vertical) { Text("mp.passOrder.refundApply.placeholder") }
-                            .lineLimit(3...6)
-                            .onChange(of: reason) { _, newValue in
-                                if newValue.count > 200 { reason = String(newValue.prefix(200)) }
-                                if reasonMissing, !newValue.isEmpty { reasonMissing = false }
-                            }
-                    } header: {
-                        Text("mp.passOrder.refundApply.reason")
-                    } footer: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            if reasonMissing {
-                                Label { Text("mp.passOrder.refundApply.placeholder") } icon: { Image(systemName: "exclamationmark.circle") }
-                                    .foregroundStyle(CYColor.dangerText)
-                                    .accessibilityIdentifier("passOrder.refund.reasonMissing")
-                            }
-                            Text(verbatim: "\(reason.count)/200").monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(200))"))
+                ScrollView {
+                    VStack(spacing: CYDS.Space.x4) {
+                        // R8-MEM-5-2: MP OR-024 refund terms above the reason (fixed MP defaults until server terms are wired).
+                        CYGroupedSectionCard {
+                            LabeledContent { Text("mp.member.fact.renewal.value").cyText(.meta).foregroundStyle(CYDS.Tone.text) } label: { Text("mp.member.fact.renewal").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                            Divider().overlay(CYDS.Tone.hairline)
+                            LabeledContent { Text("mp.member.fact.refund.value").cyText(.meta).foregroundStyle(CYDS.Tone.text) } label: { Text("mp.member.fact.refund").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
                         }
-                    }
-                    Section {
+                        .accessibilityIdentifier("passOrder.refund.terms")
+                        CYGroupedSectionCard("mp.passOrder.refundApply.reason") {
+                            TextField(text: $reason, axis: .vertical) { Text("mp.passOrder.refundApply.placeholder") }
+                                .lineLimit(3...6)
+                                .onChange(of: reason) { _, newValue in
+                                    if newValue.count > 200 { reason = String(newValue.prefix(200)) }
+                                    if reasonMissing, !newValue.isEmpty { reasonMissing = false }
+                                }
+                            VStack(alignment: .leading, spacing: 4) {
+                                if reasonMissing {
+                                    Label { Text("mp.passOrder.refundApply.placeholder") } icon: { Image(systemName: "exclamationmark.circle") }
+                                        .cyText(.caption)
+                                        .foregroundStyle(CYColor.dangerText)
+                                        .accessibilityIdentifier("passOrder.refund.reasonMissing")
+                                }
+                                Text(verbatim: "\(reason.count)/200")
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .monospacedDigit()
+                                    .accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(200))"))
+                            }
+                        }
                         Button(role: .destructive) {
                             let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !trimmed.isEmpty else { reasonMissing = true; return }
                             refunding = false
                             refuse(.refund, reason: trimmed)
                         } label: {
-                            Text("mp.passOrder.refundApply.submit")
+                            Text("mp.passOrder.refundApply.submit").frame(maxWidth: .infinity)
                         }
+                        .buttonStyle(.cy(.destructive))
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("passOrder.refund.submit")
                     }
+                    .padding(.vertical, CYDS.Space.x4)
                 }
+                .background(CYDS.Tone.bg)
+                .cyPlainPlayer()
                 .navigationTitle(Text("mp.passOrder.refundApply"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -1450,42 +1574,43 @@ extension EnvironmentValues {
     @State private var openingTopic = false
 
     var body: some View {
-        Form {
-            // MP gf-hero: gift icon (check once claimed), dimmed on an error, with `codeTitle` under it when there is one.
-            Section {
-                VStack(spacing: CYSpacing.sm) {
-                    Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
-                        .font(.largeTitle)
-                        .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : CYColor.brand))
-                        .cyIconSwap(value: claimed)
-                        .cySuccessBounce(trigger: claimed)
-                        .accessibilityHidden(true)
-                    if !titleKey.isEmpty {
-                        Text(LocalizedStringKey(titleKey))
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                            .accessibilityAddTraits(.updatesFrequently)
-                            .accessibilityIdentifier("platformCode.title")
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CYSpacing.sm)
-            }
-            if statusReady, codeOn, !claimed {
-                Section {
-                    TextField("platformCode.placeholder", text: $code)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onChange(of: code) { _, value in
-                            if value.count > 64 { code = String(value.prefix(64)) }
-                            // MP onCodeInput clears codeTitle / codeErr while typing, and a new code drops `_reqId`.
-                            if !working { titleKey = "" }
-                            if !working, value.trimmingCharacters(in: .whitespacesAndNewlines) != lastSubmittedCode { requestID = nil }
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                // MP gf-hero: gift icon (check once claimed), dimmed on an error, with `codeTitle` under it when there is one.
+                CYGroupedSectionCard {
+                    VStack(spacing: CYSpacing.sm) {
+                        Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : CYColor.brand))
+                            .cyIconSwap(value: claimed)
+                            .cySuccessBounce(trigger: claimed)
+                            .accessibilityHidden(true)
+                        if !titleKey.isEmpty {
+                            Text(LocalizedStringKey(titleKey))
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .multilineTextAlignment(.center)
+                                .accessibilityAddTraits(.updatesFrequently)
+                                .accessibilityIdentifier("platformCode.title")
                         }
-                        .accessibilityIdentifier("platformCode.input")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYSpacing.sm)
                 }
-                Section {
+                if statusReady, codeOn, !claimed {
+                    CYGroupedSectionCard {
+                        TextField("platformCode.placeholder", text: $code)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .onChange(of: code) { _, value in
+                                if value.count > 64 { code = String(value.prefix(64)) }
+                                // MP onCodeInput clears codeTitle / codeErr while typing, and a new code drops `_reqId`.
+                                if !working { titleKey = "" }
+                                if !working, value.trimmingCharacters(in: .whitespacesAndNewlines) != lastSubmittedCode { requestID = nil }
+                            }
+                            .accessibilityIdentifier("platformCode.input")
+                    }
                     Button {
                         guard !working else { return }
                         Task { await redeem() }
@@ -1497,23 +1622,24 @@ extension EnvironmentValues {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.primary))
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(Text("platformCode.submit"))
                     .accessibilityIdentifier("platformCode.submit")
                 }
-            }
-            if claimed {
-                Section {
+                if claimed {
                     Button { play() } label: { Text("platformCode.play").frame(maxWidth: .infinity) }
                         .buttonStyle(.cy(.primary))
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("platformCode.play")
                 }
             }
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
+        .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .navigationTitle(Text("platformCode.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadStatus() }
