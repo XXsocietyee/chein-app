@@ -198,45 +198,57 @@ struct MessagingHistoryView: View {
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // System assistant (type 2): 「我的举报」 above the transcript, as in the mini-program chat page.
             if replyPolicy.isSystemNotice, currentHistoryReady { IMReportProgressEntry() }
         }
-        .safeAreaInset(edge:.bottom) {
+        .safeAreaInset(edge:.bottom, spacing: 0) {
             if replyPolicy.isSystemNotice, currentHistoryReady {
-                Label("im.reply.systemNotice", systemImage: "info.circle")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.bar)
-                    .accessibilityIdentifier("im.reply.systemNotice")
+                VStack(spacing: 0) {
+                    Divider()
+                    Label("im.reply.systemNotice", systemImage: "info.circle")
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x3)
+                        .background(CYDS.Tone.card)
+                }
+                .accessibilityIdentifier("im.reply.systemNotice")
             } else if let block = replyBlock, block != .systemNotice, currentHistoryReady {
-                Label {
-                    Text(LocalizedStringKey(block == .blockedByMe ? "im.chat.blockedByMe" : "im.chat.peerUnavailable"))
-                        .cyTextSwap(value: block)
-                } icon: {
-                    Image(systemName: block == .blockedByMe ? "hand.raised.fill" : "hand.raised")
-                        .cyIconSwap(value: block)
-                }
-                    .font(.footnote).foregroundStyle(.secondary)
+                VStack(spacing: 0) {
+                    Divider()
+                    Label {
+                        Text(LocalizedStringKey(block == .blockedByMe ? "im.chat.blockedByMe" : "im.chat.peerUnavailable"))
+                            .cyTextSwap(value: block)
+                    } icon: {
+                        Image(systemName: block == .blockedByMe ? "hand.raised.fill" : "hand.raised")
+                            .cyIconSwap(value: block)
+                    }
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.bar)
-                    .accessibilityIdentifier("im.chat.replyBlocked")
-            } else if replyPolicy.permitsReply, let sender {
-                MessageActionComposer(coordinator: sender, identity: reader.identity,
-                    conversationReady: currentHistoryReady,
-                    blockedReasonKey: sendBlockedReasonKey,
-                    canReply: { authority.permitsReply(lease) },
-                    createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
-                    flight: sendFlight,
-                    attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil) { receipt in
-                    // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
-                    if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
-                    else { sendFlight.land(on: receipt.id) }
-                    Task { await refreshInPlace() }
+                    .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x3)
+                    .background(CYDS.Tone.card)
                 }
+                .accessibilityIdentifier("im.chat.replyBlocked")
+            } else if replyPolicy.permitsReply, let sender {
+                VStack(spacing: 0) {
+                    Divider()
+                    MessageActionComposer(coordinator: sender, identity: reader.identity,
+                        conversationReady: currentHistoryReady,
+                        blockedReasonKey: sendBlockedReasonKey,
+                        canReply: { authority.permitsReply(lease) },
+                        createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
+                        flight: sendFlight,
+                        attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil) { receipt in
+                        // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
+                        if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
+                        else { sendFlight.land(on: receipt.id) }
+                        Task { await refreshInPlace() }
+                    }
+                }
+                .background(CYDS.Tone.bg)
             }
         }
         .cySheet(isPresented: $showingPollComposer) { Group {
@@ -464,6 +476,7 @@ struct MessagingHistoryView: View {
         .defaultScrollAnchor(.bottom)
         .scrollPosition(id: $visibleMessageID, anchor: .top)
         .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg)
     }
     private func reload() async {
         // Revoke old callbacks before state changes and before the next render.
@@ -764,10 +777,10 @@ private struct MessagingBubble: View {
                 IMRecipientPreviewRow(message: message, input: recipientPreview)
             }
         }
-        .padding(12)
+        .padding(CYDS.Space.x3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Messages-style notice: system grouped fill in the system bubble shape (no tinted card).
-        .background(.quaternary, in: .rect(cornerRadius: CYRadius.bubble, style: .continuous))
+        // Discord dark notice surface on OLED black.
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
@@ -1166,6 +1179,8 @@ private struct ChatHistoryStatus: View {
     private var statusForm: some View {
         NavigationStack {
             Form { statusContent }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
                 .navigationTitle(Text("im.safety.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

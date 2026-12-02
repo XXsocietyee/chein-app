@@ -42,39 +42,28 @@ struct MessagingHomeView: View {
         .cyHideTabBar()
     }
     private var signedInBody: some View {
-        VStack(spacing: 0) {
-            let inboxItem: CYTabBarItem<MessagingBox> = inboxUnread > 0
-                ? CYTabBarItem(MessagingBox.inbox, "im.list.box.inboxBadge \(inboxUnread)")
-                : CYTabBarItem(MessagingBox.inbox, "im.list.box.inbox")
-            CYTextTabBar(
-                [inboxItem, CYTabBarItem(MessagingBox.outbox, "im.list.box.outbox")],
-                selection: $box
-            )
-            .padding(.horizontal, CYDS.Space.pageX)
-            .accessibilityLabel(Text("messaging.scope"))
-            .accessibilityIdentifier("messaging.list.scope")
-            if let predictionEntry { predictionEntry().padding(.horizontal) }
-            switch box {
-            case .inbox:
-                if let coopInviteStrip { coopInviteStrip().environment(\.imCoopInviteDirection, .received).padding(.horizontal) }
-                MessagingConversationListView(reader:reader,mediaReader:mediaReader,senderForConversation:senderForConversation,expanded:expanded,squareDestination:squareDestination,emptyFeedAction:emptyFeedAction).id(identity)
-            case .outbox:
-                // R10-PC-D-N16: outbox is a system List (MP subpackageB/pages/im/list/index.wxml:78-91, 103-108).
-                List {
-                    if let coopInviteStrip {
-                        coopInviteStrip().environment(\.imCoopInviteDirection, .sent)
-                    } else {
-                        ContentUnavailableView("im.list.box.outboxEmpty", systemImage: "tray")
-                            .accessibilityIdentifier("messaging.list.outboxEmpty").listRowBackground(Color.clear)
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
-            }
-        }
+        MessagingConversationListView(
+            reader: reader,
+            mediaReader: mediaReader,
+            senderForConversation: senderForConversation,
+            expanded: expanded,
+            squareDestination: squareDestination,
+            emptyFeedAction: emptyFeedAction,
+            predictionEntry: predictionEntry,
+            box: $box,
+            inboxUnread: inboxUnread
+        )
+        .id(identity)
         .background(CYDS.Tone.bg)
     }
+}
+
+private enum MessagingRailHub: Hashable {
+    case messages
+    case official
+    case activity
+    case community
+    case space(String)
 }
 
 @MainActor
@@ -85,69 +74,48 @@ private struct MessagingConversationListView: View {
     var expanded: IMExpandedNavigationContext? = nil
     var squareDestination: ((@escaping () -> Void) -> AnyView)? = nil
     var emptyFeedAction: (() -> Void)? = nil
+    var predictionEntry: (() -> AnyView)? = nil
+    @Binding var box: MessagingBox
+    let inboxUnread: Int
     @State private var showsSquare = false
     @State private var newConversation: Int?
     @State private var rowAction: IMConversationRowActionPresentation?
     @State private var readAll: IMConversationReadAllPresentation?
     @StateObject private var listModel = MessagingReadScreenModel<[MessagingConversation]>()
     @Environment(\.locale) private var locale
+    @Environment(\.imCoopInviteStrip) private var coopInviteStrip
+    @QuestifyReduceMotion private var reduceMotion
     @State private var query = ""
     /// nil until the reader picks a segment; the list opens on All.
     @State private var selectedTab: MessagingSegment?
+    @State private var selectedHub: MessagingRailHub = .messages
     @State private var safety: IMSafetyPresentation?
     @State private var displayLimit = 30
+
+    private var loadedConversations: [MessagingConversation] {
+        listModel.value ?? []
+    }
+
+    private var channelSpaces: [NativeChannelSpace] {
+        NativeChannelSpace.project(loadedConversations)
+    }
+
     var body: some View {
-        MessagingReadScreen(reader: reader, accessibilityPrefix: "messaging.list", failureTitleKey: "messaging.list.loadFailed", model: listModel, load: {
-            try await reader.messagingConversations()
-        }) { conversations in
-            let summary = IMInboxSummary(conversations: conversations)
-            let tab = currentTab
-            List {
-                // R7-PC-D8-1: the 全部/频道/私信 picker is gone; the MP 收件箱 lists every conversation (`MessagingHomeView.box`).
-                let rows = filtered(conversations, tab: tab)
-                if tab.rows(conversations).isEmpty {
-                    emptyState(tab: tab, conversations: conversations)
-                } else if rows.isEmpty {
-                    emptyState(title: "messaging.noMatches", identifier: "messaging.list.noMatches")
-                } else {
-                    let visible = Array(rows.prefix(displayLimit))
-                    if tab == .channels {
-                        // Channels grouped by the space the server names in bizKey.
-                        ForEach(channelSections(visible), id: \.id) { section in
-                            Section {
-                                ForEach(section.rows) { conversation in conversationRow(conversation) }
-                            } header: {
-                                if let title = section.title { Text(title).accessibilityAddTraits(.isHeader) }
-                            }
-                        }
-                    } else {
-                        // G8 messages-square (MP im/list/index.wxml:111-158): one flat list, newest first as the server
-                        // orders it; the MP has no 今天 / 昨天 / 更早 headers (each row carries its own time).
-                        Section {
-                            ForEach(visible) { conversation in conversationRow(conversation) }
-                        }
+        HStack(spacing: 0) {
+            discordServerRail
+            discordRightPanel
+        }
+        .background(CYDS.Tone.bg)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if expanded != nil {
+                    let conversations = loadedConversations
+                    let summary = IMInboxSummary(conversations: conversations)
+                    Button("im.readAll.title", systemImage: "envelope.open") {
+                        presentReadAll(conversations)
                     }
-                    if displayLimit < rows.count {
-                        Section {
-                            CYLoadMoreRow("messaging.moreConversations") { displayLimit += 30 }
-                                .accessibilityIdentifier("messaging.list.more")
-                        }
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
-            .toolbar {
-                // Leading on the tab root (no Back button here) so the trailing side keeps two actions.
-                ToolbarItem(placement: .topBarLeading) {
-                    if expanded != nil {
-                        Button("im.readAll.title", systemImage: "envelope.open") {
-                            presentReadAll(conversations)
-                        }
-                        .disabled(rowAction != nil || readAll != nil || !summary.hasUnread || !canPresentReadAll(conversations))
-                        .accessibilityIdentifier("im.readAll.entryButton")
-                    }
+                    .disabled(rowAction != nil || readAll != nil || !summary.hasUnread || !canPresentReadAll(conversations))
+                    .accessibilityIdentifier("im.readAll.entryButton")
                 }
             }
         }
@@ -186,30 +154,440 @@ private struct MessagingConversationListView: View {
             }
         }
         .onChange(of: reader.identity) { _, _ in rowAction = nil }
-        .onChange(of: reader.identity) { _, _ in showsSquare = false; safety = nil; selectedTab = nil }
+        .onChange(of: reader.identity) { _, _ in showsSquare = false; safety = nil; selectedTab = nil; selectedHub = .messages }
         .onChange(of: MessagingReadScreenInput(reader: reader, refreshRevision: 0)) { _, _ in retireReviews() }
         .onDisappear { readAll?.batch.stop() }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("messaging.searchPrompt"))
         .onChange(of: query) { _, _ in displayLimit = 30 }
         .onChange(of: selectedTab) { _, _ in displayLimit = 30 }
+        .onChange(of: selectedHub) { _, _ in displayLimit = 30 }
         .themeDomain(.player)
     }
-    @ViewBuilder private func conversationRow(_ conversation: MessagingConversation) -> some View {
+
+    // MARK: - Discord Left Server / DM Rail
+
+    private var discordServerRail: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: CYDS.Space.x3) {
+                railButton(
+                    hub: .messages,
+                    systemImage: "bubble.left.and.bubble.right.fill",
+                    monogram: nil,
+                    label: "私信与消息",
+                    hasUnread: inboxUnread > 0
+                )
+
+                Divider()
+                    .frame(width: 28)
+
+                ForEach(channelSpaces) { space in
+                    let unread = unreadCount(in: space.channels)
+                    railButton(
+                        hub: .space(space.id),
+                        systemImage: spaceSymbol(for: space.kind),
+                        monogram: String(space.name.prefix(1)),
+                        label: space.name,
+                        hasUnread: unread > 0
+                    )
+                }
+
+                railButton(
+                    hub: .official,
+                    systemImage: "megaphone.fill",
+                    monogram: nil,
+                    label: "官方频道",
+                    hasUnread: unreadCount(in: hubConversations(loadedConversations, hub: .official)) > 0
+                )
+
+                railButton(
+                    hub: .activity,
+                    systemImage: "bell.badge.fill",
+                    monogram: nil,
+                    label: "活动通知",
+                    hasUnread: unreadCount(in: hubConversations(loadedConversations, hub: .activity)) > 0
+                )
+
+                railButton(
+                    hub: .community,
+                    systemImage: "number",
+                    monogram: nil,
+                    label: "同城闲聊",
+                    hasUnread: unreadCount(in: hubConversations(loadedConversations, hub: .community)) > 0
+                )
+            }
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x6)
+        }
+        .frame(width: 60)
+        .background(CYDS.Tone.bg)
+    }
+
+    private func railButton(
+        hub: MessagingRailHub,
+        systemImage: String,
+        monogram: String?,
+        label: String,
+        hasUnread: Bool
+    ) -> some View {
+        let isActive = selectedHub == hub
+        return Button {
+            withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                selectedHub = hub
+                if box != .inbox { box = .inbox }
+            }
+        } label: {
+            ZStack(alignment: .leading) {
+                if isActive {
+                    Capsule()
+                        .fill(CYDS.Tone.accent)
+                        .frame(width: 4, height: 32)
+                        .offset(x: -2)
+                } else if hasUnread {
+                    Capsule()
+                        .fill(CYDS.Tone.text2)
+                        .frame(width: 4, height: 8)
+                        .offset(x: -2)
+                }
+
+                ZStack(alignment: .bottomTrailing) {
+                    RoundedRectangle(cornerRadius: isActive ? CYDS.Radius.card : 22, style: .continuous)
+                        .fill(isActive ? CYDS.Tone.accent : CYDS.Tone.card)
+                        .frame(width: 44, height: 44)
+                        .overlay {
+                            if let monogram, !monogram.isEmpty {
+                                Text(verbatim: monogram)
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                            } else {
+                                Image(systemName: systemImage)
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text2)
+                            }
+                        }
+
+                    if hasUnread && !isActive {
+                        Circle()
+                            .fill(CYDS.Tone.danger)
+                            .frame(width: 10, height: 10)
+                            .overlay(
+                                Circle()
+                                    .stroke(CYDS.Tone.bg, lineWidth: 2)
+                            )
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(width: 60, height: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isActive)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    // MARK: - Discord Right Dark Panel
+
+    private var discordRightPanel: some View {
+        let panelShape = UnevenRoundedRectangle(
+            topLeadingRadius: 20,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+        return VStack(spacing: 0) {
+            panelHeader
+            darkSearchBar
+            boxTabBar
+            if let predictionEntry {
+                predictionEntry()
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.bottom, CYDS.Space.x2)
+            }
+            Divider()
+            switch box {
+            case .inbox:
+                if let coopInviteStrip {
+                    coopInviteStrip()
+                        .environment(\.imCoopInviteDirection, .received)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.top, CYDS.Space.x2)
+                }
+                MessagingReadScreen(
+                    reader: reader,
+                    accessibilityPrefix: "messaging.list",
+                    failureTitleKey: "messaging.list.loadFailed",
+                    model: listModel,
+                    load: { try await reader.messagingConversations() }
+                ) { conversations in
+                    flatConversationList(conversations)
+                }
+            case .outbox:
+                outboxPanel
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.card, in: panelShape)
+        .clipShape(panelShape)
+    }
+
+    private var panelHeader: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Text(verbatim: activeHubTitle)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if inboxUnread > 0, selectedHub == .messages {
+                Text(verbatim: "\(inboxUnread)")
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, 2)
+                    .background(CYDS.Tone.danger, in: Capsule())
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.top, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Space.x2)
+    }
+
+    private var darkSearchBar: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "magnifyingglass")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            TextField("messaging.searchPrompt", text: $query)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
+                .textFieldStyle(.plain)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: "清空"))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(height: 36)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Space.x2)
+    }
+
+    private var boxTabBar: some View {
+        let inboxItem: CYTabBarItem<MessagingBox> = inboxUnread > 0
+            ? CYTabBarItem(MessagingBox.inbox, "im.list.box.inboxBadge \(inboxUnread)")
+            : CYTabBarItem(MessagingBox.inbox, "im.list.box.inbox")
+        return CYTextTabBar(
+            [inboxItem, CYTabBarItem(MessagingBox.outbox, "im.list.box.outbox")],
+            selection: $box
+        )
+        .padding(.horizontal, CYDS.Space.x4)
+        .accessibilityLabel(Text("messaging.scope"))
+        .accessibilityIdentifier("messaging.list.scope")
+    }
+
+    private func flatConversationList(_ conversations: [MessagingConversation]) -> some View {
+        let tab = currentTab
+        let scoped = hubConversations(conversations, hub: selectedHub)
+        let rows = filtered(scoped, tab: tab)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if tab.rows(scoped).isEmpty {
+                    emptyState(tab: tab, conversations: scoped)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CYDS.Space.x8)
+                } else if rows.isEmpty {
+                    emptyState(title: "messaging.noMatches", identifier: "messaging.list.noMatches")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CYDS.Space.x8)
+                } else {
+                    let visible = Array(rows.prefix(displayLimit))
+                    let isChannelHub = isChannelStyleHub(selectedHub)
+                    if tab == .channels {
+                        ForEach(channelSections(visible), id: \.id) { section in
+                            if let title = section.title {
+                                Text(title)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .padding(.horizontal, CYDS.Space.x4)
+                                    .padding(.top, CYDS.Space.x4)
+                                    .padding(.bottom, CYDS.Space.x1)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            ForEach(section.rows) { conversation in
+                                flatConversationRow(conversation, channelStyle: true)
+                            }
+                        }
+                    } else {
+                        ForEach(visible) { conversation in
+                            flatConversationRow(conversation, channelStyle: isChannelHub && conversation.kind == .group)
+                        }
+                    }
+                    if displayLimit < rows.count {
+                        CYLoadMoreRow("messaging.moreConversations") { displayLimit += 30 }
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .padding(.vertical, CYDS.Space.x3)
+                            .accessibilityIdentifier("messaging.list.more")
+                    }
+                }
+            }
+            .padding(.bottom, CYDS.Space.x6)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.card)
+    }
+
+    private var outboxPanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                if let coopInviteStrip {
+                    coopInviteStrip()
+                        .environment(\.imCoopInviteDirection, .sent)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.top, CYDS.Space.x3)
+                } else {
+                    ContentUnavailableView("im.list.box.outboxEmpty", systemImage: "tray")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CYDS.Space.x8)
+                        .accessibilityIdentifier("messaging.list.outboxEmpty")
+                }
+            }
+        }
+        .background(CYDS.Tone.card)
+    }
+
+    @ViewBuilder
+    private func flatConversationRow(_ conversation: MessagingConversation, channelStyle: Bool) -> some View {
         UGCBlockedFilterContainer(
             memberID: conversation.kind == .direct ? conversation.counterparty?.id : nil,
             authorName: conversation.kind == .direct ? conversation.counterparty?.nickname : nil
         ) {
-            NavigationLink {
-                MessagingHistoryView(conversationID:conversation.id,conversation:conversation,reader:reader,sender:senderForConversation?(conversation.id),mediaReader:mediaReader,expanded:expanded,
-                    directory: messagingHistoryDirectoryRequest(reader: reader, conversation: conversation),
-                    onConversationMutationAccepted: conversationInvalidation(for: conversation.id))
-            } label: { IMInboxRow(conversation: conversation) }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("messaging.conversation.\(conversation.id)")
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                rowActions(for: conversation)
+            VStack(spacing: 0) {
+                NavigationLink {
+                    MessagingHistoryView(
+                        conversationID: conversation.id,
+                        conversation: conversation,
+                        reader: reader,
+                        sender: senderForConversation?(conversation.id),
+                        mediaReader: mediaReader,
+                        expanded: expanded,
+                        directory: messagingHistoryDirectoryRequest(reader: reader, conversation: conversation),
+                        onConversationMutationAccepted: conversationInvalidation(for: conversation.id)
+                    )
+                } label: {
+                    if channelStyle {
+                        discordChannelRow(conversation)
+                    } else {
+                        IMInboxRow(conversation: conversation)
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .padding(.vertical, CYDS.Space.x3)
+                            .contentShape(Rectangle())
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("messaging.conversation.\(conversation.id)")
+                .contextMenu { rowActions(for: conversation) }
+
+                Divider()
+                    .padding(.leading, channelStyle ? 44 : 84)
             }
-            .contextMenu { rowActions(for: conversation) }
+        }
+    }
+
+    private func discordChannelRow(_ conversation: MessagingConversation) -> some View {
+        let hasUnread = (conversation.unread ?? 0) > 0 && conversation.muted != true
+        return HStack(spacing: CYDS.Space.x3) {
+            Text(verbatim: "#")
+                .cyText(.sectionTitle)
+                .foregroundStyle(hasUnread ? CYDS.Tone.text : CYDS.Tone.text3)
+                .frame(width: 20, alignment: .center)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    MessagingConversationName(conversation: conversation)
+                        .cyText(hasUnread ? .cardTitle : .bodyMedium)
+                        .foregroundStyle(hasUnread ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    IMInboxTimeLabel(raw: conversation.lastMessageAt)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .fixedSize()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    MessagingPreview(conversation: conversation)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    CYUnreadBadge(count: conversation.unread, style: conversation.muted == true ? .muted : .danger)
+                }
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .contentShape(Rectangle())
+    }
+
+    private var activeHubTitle: String {
+        switch selectedHub {
+        case .messages: return appLocalized("messaging.title", locale: locale)
+        case .official: return "官方频道"
+        case .activity: return "活动通知"
+        case .community: return "同城闲聊"
+        case .space(let id):
+            return channelSpaces.first(where: { $0.id == id })?.name ?? appLocalized("messaging.segment.channels", locale: locale)
+        }
+    }
+
+    private func isChannelStyleHub(_ hub: MessagingRailHub) -> Bool {
+        switch hub {
+        case .community, .space: return true
+        default: return false
+        }
+    }
+
+    private func spaceSymbol(for kind: NativeChannelSpace.Kind) -> String {
+        switch kind {
+        case .club: return "person.3.fill"
+        case .team: return "flag.fill"
+        case .hangout: return "sparkles"
+        }
+    }
+
+    private func unreadCount(in conversations: [MessagingConversation]) -> Int {
+        conversations.reduce(0) { sum, row in
+            row.muted == true ? sum : sum + max(0, row.unread ?? 0)
+        }
+    }
+
+    private func hubConversations(_ conversations: [MessagingConversation], hub: MessagingRailHub) -> [MessagingConversation] {
+        switch hub {
+        case .messages:
+            return conversations
+        case .official:
+            return conversations.filter { $0.kind == .merchant || $0.kind == .system }
+        case .activity:
+            return conversations.filter { $0.kind == .system }
+        case .community:
+            return conversations.filter { $0.kind == .group }
+        case .space(let id):
+            if let match = NativeChannelSpace.project(conversations).first(where: { $0.id == id }) {
+                return match.channels
+            }
+            return []
         }
     }
     private struct ChannelSection { let id: String; let title: LocalizedStringKey?; let rows: [MessagingConversation] }

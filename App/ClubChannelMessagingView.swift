@@ -38,6 +38,7 @@ public struct ClubChannelMessagingView: View {
     @State private var unreadByChannelID: [Int64: Int] = [:]
     @State private var mentionByChannelID: [Int64: Int] = [:]
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var composerTypeSize
@@ -201,8 +202,8 @@ public struct ClubChannelMessagingView: View {
                 )
                 .frame(maxHeight: .infinity)
             } else if isCompact && showChannelList {
-                // iPhone: the channel list is its own screen; the conversation is full width.
-                channelCategorySidebar
+                // iPhone: Discord 2-pane rail + dark channel tree.
+                discordCompactChannelWorkspace
             } else {
                 conversationColumn
                     .toolbar { channelTopBar }
@@ -210,6 +211,9 @@ public struct ClubChannelMessagingView: View {
                     .onAppear { markOpenChannelRead() }
             }
         }
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .cyDialogSheet(
             copy("举报频道「#\(reportDialogChannelName)」", "Report channel #\(reportDialogChannelName)"),
             isPresented: $showReportChannelDialog,
@@ -236,8 +240,13 @@ public struct ClubChannelMessagingView: View {
                 List {
                     Section {
                         Text(verbatim: rulesFullText)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
                 .navigationTitle(copy("俱乐部频道公约与安全守则", "Club channel rules & safety EULA"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -254,6 +263,7 @@ public struct ClubChannelMessagingView: View {
                     }
                 }
             }
+            .themeDomain(.player)
             .presentationDetents([.medium, .large])
         }
         .cySheet(isPresented: $showMemberRosterSheet) {
@@ -297,7 +307,7 @@ public struct ClubChannelMessagingView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, CYSpacing.sm)
-        .background(.bar)
+        .background(CYDS.Tone.card)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.channel.moderation.banner")
     }
@@ -340,7 +350,7 @@ public struct ClubChannelMessagingView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, CYSpacing.sm)
-        .background(.bar)
+        .background(CYDS.Tone.card)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.channel.rulesGate")
     }
@@ -382,6 +392,7 @@ public struct ClubChannelMessagingView: View {
                 channelTranscriptColumn
             } else {
                 HStack(spacing: 0) {
+                    discordServerRail
                     channelCategorySidebar
                         .frame(width: 260)
                     Divider()
@@ -389,6 +400,81 @@ public struct ClubChannelMessagingView: View {
                 }
             }
         }
+        .background(CYDS.Tone.bg)
+    }
+
+    // MARK: - Discord Compact 2-Pane Rail + Channel Tree
+
+    private var discordCompactChannelWorkspace: some View {
+        let panelShape = UnevenRoundedRectangle(
+            topLeadingRadius: CYDS.Radius.sheet,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+        return HStack(spacing: 0) {
+            discordServerRail
+            channelCategorySidebar
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CYDS.Tone.card, in: panelShape)
+                .clipShape(panelShape)
+        }
+        .background(CYDS.Tone.bg)
+    }
+
+    private var discordServerRail: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: CYDS.Space.x3) {
+                Button {
+                    dismiss()
+                } label: {
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous)
+                            .fill(CYDS.Tone.card)
+                            .frame(width: 44, height: 44)
+                            .overlay {
+                                Image(systemName: "bubble.left.and.bubble.right.fill")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .frame(width: 60, height: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: copy("返回消息列表", "Back to messages")))
+
+                Divider()
+                    .frame(width: 28)
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(CYDS.Tone.accent)
+                        .frame(width: 4, height: 32)
+                        .offset(x: -2)
+
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .fill(CYDS.Tone.accent)
+                        .frame(width: 44, height: 44)
+                        .overlay {
+                            Image(systemName: "person.3.fill")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.onAccent)
+                        }
+                        .frame(maxWidth: .infinity)
+                }
+                .frame(width: 60, height: 46)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: club.name))
+                .accessibilityAddTraits(.isSelected)
+            }
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x6)
+        }
+        .frame(width: 60)
+        .background(CYDS.Tone.bg)
     }
 
     // MARK: - Top Header Bar
@@ -489,26 +575,68 @@ public struct ClubChannelMessagingView: View {
     // MARK: - Category-Grouped Sidebar
 
     private var channelCategorySidebar: some View {
-        List {
-            ForEach(directoryProjection.groups) { group in
-                Section {
-                    ForEach(group.channels) { channel in
-                        channelSidebarRow(channel)
+        VStack(spacing: 0) {
+            HStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: club.name)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button {
+                    showMemberRosterSheet = true
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "person.2")
+                            .cyText(.caption)
+                        Text(verbatim: "\(effectiveMemberRoster.count)")
+                            .cyText(.caption)
+                            .monospacedDigit()
                     }
-                } header: {
-                    HStack {
-                        Text(group.title)
-                        Spacer()
-                        if group.totalMentionCount > 0 {
-                            Text(verbatim: "@\(group.totalMentionCount)")
-                                .monospacedDigit()
-                                .foregroundStyle(CYColor.dangerText)
-                                .accessibilityLabel(Text(verbatim: mentionSpoken(group.totalMentionCount)))
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .frame(minHeight: CYDS.Size.chip)
+                    .background(CYDS.Tone.raised, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: copy("频道成员与身份组 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)")))
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+
+            Divider()
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    ForEach(directoryProjection.groups) { group in
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            HStack(spacing: CYDS.Space.x2) {
+                                Text(group.title)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                Spacer(minLength: 0)
+                                if group.totalMentionCount > 0 {
+                                    Text(verbatim: "@\(group.totalMentionCount)")
+                                        .cyText(.caption)
+                                        .monospacedDigit()
+                                        .foregroundStyle(CYDS.Tone.danger)
+                                        .accessibilityLabel(Text(verbatim: mentionSpoken(group.totalMentionCount)))
+                                }
+                            }
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.top, CYDS.Space.x2)
+                            .accessibilityAddTraits(.isHeader)
+
+                            ForEach(group.channels) { channel in
+                                channelSidebarRow(channel)
+                            }
                         }
                     }
                 }
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x3)
             }
         }
+        .background(CYDS.Tone.card)
     }
 
     private func channelSidebarRow(_ channel: ChannelDiscordItemProjection) -> some View {
@@ -516,32 +644,58 @@ public struct ClubChannelMessagingView: View {
         let isUnread = (channel.unreadCount ?? 0) > 0 && !channel.isMuted
         let badgeText = channel.mentionBadgeText ?? channel.unreadBadgeText
         return Button {
-            selectChannel(channel.id)
+            withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                selectChannel(channel.id)
+            }
         } label: {
-            HStack {
-                Label {
-                    Text(channel.name)
-                        .fontWeight(isUnread ? .semibold : .regular)
-                        .cyWrapText()
-                } icon: {
-                    Image(systemName: channel.symbolName)
-                        .foregroundStyle(isSelected ? CYColor.brand : Color.secondary)
+            HStack(spacing: CYDS.Space.x2) {
+                if channel.isReadOnlyAnnouncement {
+                    Image(systemName: "megaphone.fill")
+                        .cyText(.meta)
+                        .foregroundStyle(isSelected || isUnread ? CYDS.Tone.text : CYDS.Tone.text3)
+                        .frame(width: 20, alignment: .center)
+                        .accessibilityHidden(true)
+                } else {
+                    Text(verbatim: "#")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(isSelected || isUnread ? CYDS.Tone.text : CYDS.Tone.text3)
+                        .frame(width: 20, alignment: .center)
+                        .accessibilityHidden(true)
                 }
-                // Discord: unread channels in full ink and semibold, read or muted ones dimmed; never link-blue.
-                .foregroundStyle(isUnread || (isSelected && !isCompact) ? Color.primary : Color.secondary)
-                Spacer()
-                if badgeText == nil && channel.isMuted {
+
+                Text(channel.name)
+                    .cyText(isUnread || isSelected ? .bodyMedium : .bodyCompact)
+                    .foregroundStyle(isUnread || isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                    .cyWrapText()
+
+                Spacer(minLength: 4)
+
+                if let badgeText {
+                    Text(verbatim: badgeText)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 2)
+                        .background(CYDS.Tone.danger, in: Capsule())
+                } else if channel.isMuted {
                     Image(systemName: "bell.slash")
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .accessibilityLabel(Text("messaging.muted"))
                 }
             }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Size.touch)
+            .background(
+                isSelected ? CYDS.Tone.raised : Color.clear,
+                in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+            )
             .contentShape(Rectangle())
         }
-        .tint(Color.primary)
-        .badge(badgeText.map { Text(verbatim: $0) })
-        // The selected-row fill only means something beside an open conversation (iPad); on iPhone the list is its own screen.
-        .listRowBackground(isSelected && !isCompact ? Color(uiColor: .tertiarySystemFill) : nil)
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
         .contextMenu {
@@ -660,8 +814,9 @@ public struct ClubChannelMessagingView: View {
             Divider()
             channelComposerBar
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.bar)
+                .background(CYDS.Tone.bg)
         }
+        .background(CYDS.Tone.bg)
         .modifier(messageModerationPrompts)
     }
 
@@ -776,25 +931,32 @@ public struct ClubChannelMessagingView: View {
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)
             } else {
-                HStack(alignment: .bottom, spacing: 8) {
+                let isEmptyDraft = composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
                     TextField(composerPlaceholder, text: $composerText, axis: .vertical)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .padding(.vertical, 10)
+                        .padding(.leading, CYDS.Space.x4)
 
                     Button {
                         sendOptimisticChannelMessage()
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.title)
-                            .frame(minWidth: 44, minHeight: 44)
+                            .cyText(.sectionTitle)
+                            .foregroundStyle(isEmptyDraft ? CYDS.Tone.text3 : CYDS.Tone.accent)
+                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                     }
                     .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                     .accessibilityLabel(copy("发送", "Send"))
-                    .disabled(composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isEmptyDraft)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x2)
             }
         }
     }
@@ -1318,6 +1480,8 @@ public struct ClubChannelMemberRosterSheet: View {
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
             .navigationTitle(copy("\(clubName) · 成员与身份组", "\(clubName) · Members & Roles"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1337,6 +1501,7 @@ public struct ClubChannelMemberRosterSheet: View {
                 )
             )
         }
+        .themeDomain(.player)
     }
 }
 
@@ -1531,9 +1696,12 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                 .accessibilityIdentifier("club.channels.ready")
             }
         }
+        .background(CYDS.Tone.bg)
         .navigationTitle(copy("\(club.name) · 频道", "\(club.name) · Channels"))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyPushedChrome()
+        .themeDomain(.player)
         .task(id: reloadRevision) {
             await loadChannelContext()
         }
