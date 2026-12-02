@@ -221,7 +221,6 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
             }
-            PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
             header
             CYScreenOfflineWriteBanner(
                 routes: ["/api/play/advanced/action"],
@@ -233,6 +232,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             else if segment.object == nil { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             else { content; cooldownNotice; authoritativeResult }
             recovery
+            PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue, subtle: true)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
     @ViewBuilder private var header: some View {

@@ -251,18 +251,22 @@ private enum ParityShotsData {
             CYMapScaffold(detent: .medium, map: { CYMapPlaceholder() }, controls: {
                 EmptyView()
             }, floating: {
-                VStack(spacing: CYSpacing.md) {
+                VStack(spacing: CYDS.Space.x2) {
                     PlayHUDNextStopCard(stop: PlayHUDNextStop(
                         name: "灯笼庭院",
                         distanceText: "180 m",
                         arrowDegrees: 45,
                         elapsedText: "23:10",
                         clues: (3, 6)))
-                    CYPillButton("playx.run.pause", systemImage: "pause.fill") {}
-                    PlayHUDBar(onHint: {}, onBackpack: {}, team: {
-                        Button {} label: { Image(systemName: "bubble.left.and.bubble.right") }
-                            .accessibilityLabel(Text("ingame.channel.team"))
-                    })
+                    HStack(spacing: CYDS.Space.x2) {
+                        PlayHUDCompactAction("playx.run.pause", systemImage: "pause.fill") {}
+                            .accessibilityIdentifier("playx.run.pause")
+                        Spacer(minLength: 0)
+                        PlayHUDBar(onHint: {}, onBackpack: {}, team: {
+                            Button {} label: { Image(systemName: "bubble.left.and.bubble.right") }
+                                .accessibilityLabel(Text("ingame.channel.team"))
+                        })
+                    }
                 }
                 .padding(.horizontal, CYSpacing.lg)
             }, panel: {

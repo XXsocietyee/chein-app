@@ -167,19 +167,38 @@ extension EnvironmentValues {
 @MainActor struct PlayKitIssueReportMenu: View {
     var nodeID: Int? = nil
     var kit: String? = nil
+    var subtle: Bool = false
     @Environment(\.analyticsEventClient) private var analytics
+    @Environment(\.locale) private var locale
     /// PLAY-r11-3: MP toast 已记录 after a report (pages/play/utils/stage-events.js:36-50).
     @State private var recorded: LocalizedStringKey?
+    private var subtleLabel: String {
+        locale.language.languageCode?.identifier == "en" ? "Having trouble? Report issue" : "遇到问题？反馈异常"
+    }
     var body: some View {
         if PlayStageAnalyticsGate.enabled {
-            Menu("playkit.issue.open") {
+            Menu {
                 ForEach(PlayStageIssueKind.allCases, id: \.self) { kind in
                     Button(LocalizedStringKey(kind.labelKey)) {
                         PlayStageAnalytics.track(analytics, .stageIssueReport, nodeID: nodeID, kit: kit, issueKind: kind)
                         recorded = "playkit.issue.recorded"
                     }
                 }
+            } label: {
+                if subtle {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "exclamationmark.circle")
+                            .accessibilityHidden(true)
+                        Text(verbatim: subtleLabel)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .frame(minHeight: CYDS.Size.touch)
+                } else {
+                    Text("playkit.issue.open")
+                }
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("playkit.issue.open")
             .cyToast(message: $recorded)
         }
