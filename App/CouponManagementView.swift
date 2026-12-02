@@ -34,6 +34,7 @@ import SwiftUI
     @State private var openingWallet = false
     @State private var detailItem: CouponManagementDetailItem?
     @Environment(\.dismiss) private var dismiss
+    @QuestifyReduceMotion private var reduceMotion
     init(coordinator: CouponManagementCoordinator, sessionKey: CouponManagementSession?, isSourceVisible: Bool = false,
          scope: CouponPublishListScope = .merchant, isMerchantMember: Bool? = nil,
          loadSummary: (@MainActor () async -> MerchantCouponSummary?)? = nil) {
@@ -71,74 +72,101 @@ import SwiftUI
                 .accessibilityIdentifier("couponManagement.denied")
             }
             else {
-                List {
-                    CouponManagementNotice(model: model, surface: .list)
-                    if model.core.canRecoverCommands {
-                        Button("couponManagement.checkPendingResults") { model.run { await model.core.recoverPendingCommands() } }
-                            .disabled(model.working).accessibilityIdentifier("couponManagement.recover")
-                    }
-                    Text("couponManagement.chinaTime").font(.footnote).foregroundStyle(.secondary)
-                    // MKT-10-1 (BL-77): 累计领取 / 累计核销, merchant scope only; hidden with no coupons or a failed read.
-                    if let summary {
-                        MerchantCouponSummaryTilesView(summary: summary)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("couponManagement.summary")
-                    }
-                    // k60 #131 (P42): first read is the coupon-card skeleton; a re-read over kept rows stays the inline busy row (P10).
-                    if (model.working || model.core.loading) && model.core.rows.isEmpty {
-                        CYSkeleton(variant: .card, label: "couponManagement.loading")
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("couponManagement.loading")
-                    } else if model.working || model.core.loading {
-                        ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                    }
-                    // A failed read is an error notice above, not an empty list.
-                    else if model.core.rows.isEmpty, model.core.issue == nil {
-                        ContentUnavailableView("couponManagement.empty", systemImage: "tray").listRowBackground(Color.clear)
-                    }
-                    ForEach(model.core.rows) { row in
-                        // MKT-10-3: MP coupon/coupon.wxml:46 opens 优惠券详情 in a `cy-sheet`, not a page.
-                        Button {
-                            detailItem = CouponManagementDetailItem(id: row.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Text(LocalizedStringKey(row.typeKey))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                // Mini-program coupon list row: description (fallback copy) and remaining stock.
-                                if let text = row.description, !text.isEmpty {
-                                    Text(verbatim: text).font(.subheadline).foregroundStyle(.primary)
-                                } else {
-                                    Text("couponManagement.noDescription").font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                // Unknown remaining stock is an em dash; a literal 0 stays 0.
-                                LabeledContent("couponManagement.remaining", value: CouponInfoCount.display(row.remaining))
-                                    .font(.subheadline).monospacedDigit()
-                                if row.state != .active {
-                                    Label {
-                                        Text(LocalizedStringKey(row.state.key))
-                                    } icon: {
-                                        Image(systemName: row.state == .invalidated || row.state == .stopped ? "xmark.circle.fill" : "minus.circle.fill")
-                                            .foregroundStyle(row.state == .invalidated || row.state == .stopped ? Color.red : Color.secondary)
-                                    }
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                                }
-                                Text("\(CouponValidityTime.display(row.startTime) ?? "—") – \(CouponValidityTime.display(row.endTime) ?? "—")")
-                                    .font(.footnote)
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(spacing: CYDS.Space.x4) {
+                        CouponManagementNotice(model: model, surface: .list)
+                        if model.core.canRecoverCommands {
+                            CYGroupedSectionCard {
+                                Button("couponManagement.checkPendingResults") { model.run { await model.core.recoverPendingCommands() } }
+                                    .buttonStyle(.cy(.secondary))
+                                    .disabled(model.working).accessibilityIdentifier("couponManagement.recover")
                             }
                         }
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier("couponManagement.definition.\(row.id.value)")
+                        Text("couponManagement.chinaTime")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                        // MKT-10-1 (BL-77): 累计领取 / 累计核销, merchant scope only; hidden with no coupons or a failed read.
+                        if let summary {
+                            MerchantCouponSummaryTilesView(summary: summary)
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("couponManagement.summary")
+                        }
+                        // k60 #131 (P42): first read is the coupon-card skeleton; a re-read over kept rows stays the inline busy row (P10).
+                        if (model.working || model.core.loading) && model.core.rows.isEmpty {
+                            CYSkeleton(variant: .card, label: "couponManagement.loading")
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .accessibilityIdentifier("couponManagement.loading")
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if model.working || model.core.loading {
+                            ProgressView { Text("couponManagement.loading") }
+                                .frame(maxWidth: .infinity)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        // A failed read is an error notice above, not an empty list.
+                        else if model.core.rows.isEmpty, model.core.issue == nil {
+                            ContentUnavailableView("couponManagement.empty", systemImage: "tray")
+                                .padding(.top, CYDS.Space.x6)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        if !model.core.rows.isEmpty {
+                            LazyVStack(spacing: CYDS.Space.x3) {
+                                ForEach(model.core.rows) { row in
+                                    // MKT-10-3: MP coupon/coupon.wxml:46 opens 优惠券详情 in a `cy-sheet`, not a page.
+                                    CYGroupedSectionCard {
+                                        Button {
+                                            detailItem = CouponManagementDetailItem(id: row.id)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
+                                                    .cyText(.cardTitle)
+                                                    .foregroundStyle(CYDS.Tone.text)
+                                                Text(LocalizedStringKey(row.typeKey))
+                                                    .cyText(.meta)
+                                                    .foregroundStyle(CYDS.Tone.text2)
+                                                // Mini-program coupon list row: description (fallback copy) and remaining stock.
+                                                if let text = row.description, !text.isEmpty {
+                                                    Text(verbatim: text).cyText(.meta).foregroundStyle(CYDS.Tone.text)
+                                                } else {
+                                                    Text("couponManagement.noDescription").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                                }
+                                                // Unknown remaining stock is an em dash; a literal 0 stays 0.
+                                                LabeledContent("couponManagement.remaining", value: CouponInfoCount.display(row.remaining))
+                                                    .cyText(.meta).monospacedDigit()
+                                                if row.state != .active {
+                                                    Label {
+                                                        Text(LocalizedStringKey(row.state.key))
+                                                    } icon: {
+                                                        Image(systemName: row.state == .invalidated || row.state == .stopped ? "xmark.circle.fill" : "minus.circle.fill")
+                                                            .foregroundStyle(row.state == .invalidated || row.state == .stopped ? Color.red : Color.secondary)
+                                                    }
+                                                    .cyText(.caption)
+                                                    .foregroundStyle(CYDS.Tone.text2)
+                                                }
+                                                Text("\(CouponValidityTime.display(row.startTime) ?? "—") – \(CouponValidityTime.display(row.endTime) ?? "—")")
+                                                    .cyText(.caption)
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(CYDS.Tone.text2)
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("couponManagement.definition.\(row.id.value)")
+                                    }
+                                }
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
                     }
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
                 }
+                .background(CYDS.Tone.bg)
+                .cyMotion(.smooth, value: model.core.loading)
+                .cyMotion(.smooth, value: model.core.rows.count)
                 .refreshable {
                     model.core.publishListScope = scope; await model.core.load(); model.revision += 1
                     await refreshSummary()
@@ -213,17 +241,24 @@ private enum CouponManagementNoticeSurface: String { case list, detail, editor }
 @MainActor private struct CouponManagementNotice: View {
     @ObservedObject var model: CouponManagementScreenModel
     let surface: CouponManagementNoticeSurface
+    private var hasNotice: Bool {
+        model.core.canSimulate || model.core.recoveryFinished || model.core.issue != nil ||
+        model.core.serverMessage != nil || model.core.simulated || model.core.acknowledged
+    }
     var body: some View {
-        Section {
-            if model.core.canSimulate { Text("couponManagement.synthetic").font(.subheadline).foregroundStyle(.secondary) }
-            if model.core.recoveryFinished { Text("couponManagement.recoveryFinished") }
-            if let issue = model.core.issue { Text(LocalizedStringKey(issue.messageKey)).accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).issue") }
-            if let issue = model.core.issue, case .server(let message) = issue { Text(message) }
-            if let message = model.core.serverMessage { Text(message).accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).serverMessage") }
-            if model.core.simulated { Text("couponManagement.simulated") }
-            if model.core.acknowledged {
-                Text(LocalizedStringKey(model.core.verifiedRecord == nil ? "couponManagement.readbackPending" : "couponManagement.readbackVerified"))
-                    .accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).readback")
+        if hasNotice {
+            CYGroupedSectionCard {
+                if model.core.canSimulate { Text("couponManagement.synthetic").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                if model.core.recoveryFinished { Text("couponManagement.recoveryFinished").cyText(.body) }
+                if let issue = model.core.issue { Text(LocalizedStringKey(issue.messageKey)).cyText(.body).accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).issue") }
+                if let issue = model.core.issue, case .server(let message) = issue { Text(message).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                if let message = model.core.serverMessage { Text(message).cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).serverMessage") }
+                if model.core.simulated { Text("couponManagement.simulated").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                if model.core.acknowledged {
+                    Text(LocalizedStringKey(model.core.verifiedRecord == nil ? "couponManagement.readbackPending" : "couponManagement.readbackVerified"))
+                        .cyText(.meta)
+                        .accessibilityIdentifier("couponManagement.notice.\(surface.rawValue).readback")
+                }
             }
         }
     }
@@ -235,53 +270,72 @@ private struct CouponManagementDetailItem: Identifiable {
 
 @MainActor private struct CouponManagementDetailView: View {
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     @ObservedObject var model: CouponManagementScreenModel
     let id: CouponDefinitionID
     let scope: CouponPublishListScope
     var body: some View {
-        List {
-            CouponManagementNotice(model: model, surface: .detail)
-            if let row = model.core.rows.first(where: { $0.id == id }) {
-                Section {
-                    Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale)).font(.title3.weight(.semibold))
-                    Text(row.description.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("couponManagement.noDescription", locale: locale))
-                    LabeledContent("couponManagement.status") { Text(LocalizedStringKey(row.state.key)) }
-                    LabeledContent("couponManagement.type") { Text(LocalizedStringKey(row.typeKey)) }
-                    LabeledContent("couponManagement.start", value: CouponValidityTime.display(row.startTime) ?? "—")
-                    LabeledContent("couponManagement.end", value: CouponValidityTime.display(row.endTime) ?? "—")
-                    Text("couponManagement.chinaTime").font(.footnote).foregroundStyle(.secondary)
-                }
-                if let code = row.publishedBatchCode {
-                    Section("couponManagement.batchCode.title") {
-                        Text(verbatim: code).monospaced().privacySensitive()
-                            .accessibilityIdentifier("couponManagement.batchCode.value")
-                    }.accessibilityIdentifier("couponManagement.batchCode.section")
-                }
-                Section("couponManagement.counts") {
-                    count("couponManagement.published", row.publishCount)
-                    count("couponManagement.received", row.receiveCount)
-                    count("couponManagement.used", row.useCount)
-                    count("couponManagement.remaining", row.remaining)
-                    count("couponManagement.perLimit", row.perLimit)
-                    // Owner decision 9: two decimals through `MoneyDisplay`; unknown stays the em dash.
-                    LabeledContent("couponManagement.amount", value: CouponInfoAmount.from(row.amount).literal.map { MoneyDisplay.plain($0) } ?? CouponInfoAmount.unknownDisplay)
-                    LabeledContent("couponManagement.currency", value: row.currency ?? "—")
-                }
-                Section {
-                    Text("couponManagement.stopPolicy").font(.subheadline).foregroundStyle(.secondary)
-                    if row.state.canStop {
-                        Button("couponManagement.reviewStop", role: .destructive) { model.run { await model.core.prepareStop(id) } }
-                            .disabled(model.working || !model.core.canReviewStop).accessibilityIdentifier("couponManagement.stop.review")
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                CouponManagementNotice(model: model, surface: .detail)
+                if let row = model.core.rows.first(where: { $0.id == id }) {
+                    CYGroupedSectionCard {
+                        Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(row.description.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("couponManagement.noDescription", locale: locale))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Divider().overlay(CYDS.Tone.hairline)
+                        LabeledContent("couponManagement.status") { Text(LocalizedStringKey(row.state.key)) }
+                        LabeledContent("couponManagement.type") { Text(LocalizedStringKey(row.typeKey)) }
+                        LabeledContent("couponManagement.start", value: CouponValidityTime.display(row.startTime) ?? "—")
+                        LabeledContent("couponManagement.end", value: CouponValidityTime.display(row.endTime) ?? "—")
+                        Text("couponManagement.chinaTime").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if let code = row.publishedBatchCode {
+                        CYGroupedSectionCard("couponManagement.batchCode.title") {
+                            Text(verbatim: code).monospaced().privacySensitive()
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("couponManagement.batchCode.value")
+                        }.accessibilityIdentifier("couponManagement.batchCode.section")
+                    }
+                    CYGroupedSectionCard("couponManagement.counts") {
+                        count("couponManagement.published", row.publishCount)
+                        count("couponManagement.received", row.receiveCount)
+                        count("couponManagement.used", row.useCount)
+                        count("couponManagement.remaining", row.remaining)
+                        count("couponManagement.perLimit", row.perLimit)
+                        // Owner decision 9: two decimals through `MoneyDisplay`; unknown stays the em dash.
+                        LabeledContent("couponManagement.amount", value: CouponInfoAmount.from(row.amount).literal.map { MoneyDisplay.plain($0) } ?? CouponInfoAmount.unknownDisplay)
+                        LabeledContent("couponManagement.currency", value: row.currency ?? "—")
+                    }
+                    CYGroupedSectionCard {
+                        Text("couponManagement.stopPolicy").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        if row.state.canStop {
+                            Button("couponManagement.reviewStop", role: .destructive) { model.run { await model.core.prepareStop(id) } }
+                                .buttonStyle(.cy(.destructive))
+                                .disabled(model.working || !model.core.canReviewStop).accessibilityIdentifier("couponManagement.stop.review")
+                        }
+                    }
+                    if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
+                } else if model.working {
+                    CYSkeleton(variant: .detail, label: "couponManagement.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityIdentifier("couponManagement.detail.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    CYGroupedSectionCard {
+                        Text("couponManagement.unavailable").cyText(.body).foregroundStyle(CYDS.Tone.text2)
                     }
                 }
-                if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
-            } else if model.working {
-                CYSkeleton(variant: .detail, label: "couponManagement.loading")
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("couponManagement.detail.loading")
             }
-            else { Text("couponManagement.unavailable") }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
+        .cyMotion(.smooth, value: model.working)
         .merchantM02Page()
         .cyPageTitle("couponManagement.detail")
         .toolbar {
@@ -325,39 +379,44 @@ private struct CouponManagementDetailItem: Identifiable {
     private var rangeDates: [Date?] { [model.core.draft.startTime, model.core.draft.endTime] }
     var body: some View {
         let page = self.page
-        Form {
-            CouponManagementNotice(model: model, surface: .editor)
-            switch page.phase {
-            case .ready:
-                fields(page)
-            case .unknown:
-                // Unknown publish outcome: show the dash-filled form read-only and offer recovery, never a resend.
-                CouponInfoSettingsStateSection(page: page)
-                if model.core.canRecoverCommands, let key = page.recoveryKey {
-                    Section {
-                        Button(LocalizedStringKey(key)) { model.run { await model.core.recoverPendingCommands() } }
-                            .disabled(model.working).accessibilityIdentifier("couponManagement.editor.recover")
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                CouponManagementNotice(model: model, surface: .editor)
+                switch page.phase {
+                case .ready:
+                    fields(page)
+                case .unknown:
+                    // Unknown publish outcome: show the dash-filled form read-only and offer recovery, never a resend.
+                    CouponInfoSettingsStateSection(page: page)
+                    if model.core.canRecoverCommands, let key = page.recoveryKey {
+                        CYGroupedSectionCard {
+                            Button(LocalizedStringKey(key)) { model.run { await model.core.recoverPendingCommands() } }
+                                .buttonStyle(.cy(.secondary))
+                                .disabled(model.working).accessibilityIdentifier("couponManagement.editor.recover")
+                        }
                     }
-                }
-                if let form = page.form { CouponInfoSettingsReadOnlySection(form: form) }
-            case .error, .empty, .loading:
-                CouponInfoSettingsStateSection(page: page)
-                if let key = page.retryKey {
-                    Section {
-                        Button(LocalizedStringKey(key)) { model.run { await model.core.load() } }
-                            .disabled(model.working).accessibilityIdentifier("couponManagement.editor.retry")
+                    if let form = page.form { CouponInfoSettingsReadOnlySection(form: form) }
+                case .error, .empty, .loading:
+                    CouponInfoSettingsStateSection(page: page)
+                    if let key = page.retryKey {
+                        CYGroupedSectionCard {
+                            Button(LocalizedStringKey(key)) { model.run { await model.core.load() } }
+                                .buttonStyle(.cy(.secondary))
+                                .disabled(model.working).accessibilityIdentifier("couponManagement.editor.retry")
+                        }
                     }
-                }
-            case nil:
-                Section {
+                case nil:
                     ContentUnavailableView("couponManagement.unavailable", systemImage: "ticket")
+                        .padding(.top, CYDS.Space.x6)
                         .accessibilityIdentifier("couponManagement.editor.hidden")
                 }
             }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
         .environment(\.timeZone, CouponValidityTime.timeZone)
         .environment(\.calendar, CouponValidityTime.calendar)
-        .formStyle(.grouped)
         .themeDomain(.topicEditor)
         .scrollDismissesKeyboard(.interactively)
         .cyPageTitle("couponManagement.create")
@@ -423,15 +482,15 @@ private struct CouponManagementDetailItem: Identifiable {
     }
     @ViewBuilder private func fields(_ page: CouponInfoSettingsPage) -> some View {
         // Mini-program couponInfo order: Name -> Date range -> Quantity + Type -> Description.
-        Section("couponManagement.details") {
+        CYGroupedSectionCard("couponManagement.details") {
             TextField("couponManagement.name", text: binding(\.name))
                 .submitLabel(.next)
                 .accessibilityIdentifier("couponManagement.name")
         }.disabled(model.working)
-        Section("couponManagement.dates") {
+        CYGroupedSectionCard("couponManagement.dates") {
             Text("couponManagement.chinaTime")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
             if let start = model.core.draft.startTime {
                 LabeledContent("couponManagement.start") {
                     Text(verbatim: CouponValidityTime.display(start))
@@ -454,31 +513,35 @@ private struct CouponManagementDetailItem: Identifiable {
                 } icon: {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
                 }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("couponManagement.range.completed")
             }
             Button("couponManagement.range.edit") {
                 closeRangeEditor(); rangeCompleted = false; rangeBaseline = rangeDates
                 rangeEditor = CouponValidityRangeEditorModel.make(screen: model)
-            }.disabled(model.core.session == nil).accessibilityIdentifier("couponManagement.range.open")
+            }
+            .buttonStyle(.cy(.link))
+            .disabled(model.core.session == nil).accessibilityIdentifier("couponManagement.range.open")
         }.disabled(model.working)
-        Section {
+        CYGroupedSectionCard {
             TextField("couponManagement.quantity", text: binding(\.quantity))
                 .keyboardType(.numberPad)
                 .monospacedDigit()
                 .accessibilityIdentifier("couponManagement.quantity")
+            Divider().overlay(CYDS.Tone.hairline)
             Picker("couponManagement.type", selection: binding(\.couponType)) {
                 Text("couponManagement.chooseType").tag(Int?.none)
                 ForEach(0..<4) { type in Text(LocalizedStringKey(CouponManagementDraft.typeKey(type))).tag(Optional(type)) }
             }.accessibilityIdentifier("couponManagement.type")
+            Divider().overlay(CYDS.Tone.hairline)
             TextField("couponManagement.description", text: binding(\.description), axis: .vertical)
                 .lineLimit(2...6)
         }.disabled(model.working)
         if let blocker = model.core.draft.blocker {
-            Section {
+            CYGroupedSectionCard {
                 Label(LocalizedStringKey(blocker), systemImage: "exclamationmark.circle")
-                    .font(.footnote)
+                    .cyText(.caption)
                     .foregroundStyle(CYColor.dangerText)
             }
         }
@@ -490,15 +553,17 @@ private struct CouponInfoSettingsStateSection: View {
     let page: CouponInfoSettingsPage
     var body: some View {
         if let key = page.stateKey {
-            Section {
+            Group {
                 if case .loading = page.phase {
                     CYSkeleton(variant: .formSection, label: LocalizedStringKey(key))
-                        .listRowBackground(Color.clear)
+                        .padding(.horizontal, CYDS.Space.pageX)
                 } else {
-                    Text(LocalizedStringKey(key))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    CYGroupedSectionCard {
+                        Text(LocalizedStringKey(key))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }.accessibilityIdentifier("couponManagement.editor.state")
         }
@@ -508,7 +573,7 @@ private struct CouponInfoSettingsStateSection: View {
 private struct CouponInfoSettingsReadOnlySection: View {
     let form: CouponInfoSettingsForm
     var body: some View {
-        Section("couponManagement.details") {
+        CYGroupedSectionCard("couponManagement.details") {
             LabeledContent("couponManagement.name", value: form.nameText)
             LabeledContent("couponManagement.type") { typeText }
             LabeledContent("couponManagement.quantity", value: form.quantityText)
@@ -528,7 +593,7 @@ private struct CouponInfoSettingsReadOnlySection: View {
     @ObservedObject var model: CouponManagementScreenModel
     let review: CouponManagementReview
     var body: some View {
-        Section {
+        CYGroupedSectionCard("couponManagement.review") {
             switch review.intent {
             case .publish(let draft):
                 LabeledContent("couponManagement.name", value: draft.name)
@@ -553,16 +618,20 @@ private struct CouponInfoSettingsReadOnlySection: View {
                             bizID: MiniProgramAnalytics.bizID(id.value), pagePath: "/subpackageMember/couponInfo/couponInfo", properties: properties)
                     }
                 }
-                    .fontWeight(.semibold)
-                    .disabled(model.working || !model.core.canConfirm(review)).accessibilityIdentifier("couponManagement.confirm")
+                .buttonStyle(.cy(.primary))
+                .disabled(model.working || !model.core.canConfirm(review)).accessibilityIdentifier("couponManagement.confirm")
             case .stop(let row):
-                Text("couponManagement.stopQuestion \(row.name ?? appLocalized("couponManagement.coupon", locale: locale))").font(.headline)
+                Text("couponManagement.stopQuestion \(row.name ?? appLocalized("couponManagement.coupon", locale: locale))")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                 Button(LocalizedStringKey(model.core.canSimulate ? "couponManagement.simulate" : "couponManagement.stopConfirm"), role: .destructive) { model.run { await model.core.confirm(review) } }
+                    .buttonStyle(.cy(.destructive))
                     .disabled(model.working || !model.core.canConfirm(review)).accessibilityIdentifier("couponManagement.confirm")
             }
-            Button("couponManagement.cancel") { model.cancelReview() }.disabled(model.working)
-        } header: {
-            Text("couponManagement.review").accessibilityIdentifier("couponManagement.review")
+            Button("couponManagement.cancel") { model.cancelReview() }
+                .buttonStyle(.cy(.secondary))
+                .disabled(model.working)
         }
+        .accessibilityIdentifier("couponManagement.review")
     }
 }

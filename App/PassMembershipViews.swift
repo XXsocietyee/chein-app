@@ -135,46 +135,88 @@ struct PassMembershipView: View {
             }
         }
         .cyMotion(.smooth, value: phase)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPushedChrome(domain: .player)
         .cyPlainPlayer()
         .cyPageTitle("mp.member.title")
     }
 
-    /// Native r2: an inset-grouped List (Settings / Wallet style). Section order follows the MP page:
-    /// pass card, library row, plans (+ renewal note), 购买前须知 facts; the gated buy label stays pinned at the bottom.
+    /// G11 mp-7: ScrollView + CYFullBleedHero (0pt edge-to-edge dark pass hero melting into CYDS.Tone.bg with CYFlipBadge)
+    /// + CYGroupedSectionCard sections matching MP section order: pass card, library row, plans, 购买前须知 facts.
     private func ready(_ content: PassMembershipContent) -> some View {
-        List {
-            Section { card(content) }
-            if let onOpenLibrary {
-                Section {
-                    Button(action: onOpenLibrary) {
-                        LabeledContent {
-                            if let count = content.themeCount {
-                                Text("mp.member.library.count \(count)").cyNumericRoll(Double(count))
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                CYFullBleedHero(height: typeSize.isAccessibilitySize ? 390 : 320, blurStart: 0.34) {
+                    membershipHeroBackdrop(active: content.active)
+                } caption: {
+                    card(content)
+                }
+                if let onOpenLibrary {
+                    CYGroupedSectionCard {
+                        Button(action: onOpenLibrary) {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Label {
+                                    Text("mp.member.library")
+                                        .cyText(.cardTitle)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                } icon: {
+                                    Image(systemName: "seal.fill")
+                                        .foregroundStyle(CYDS.Tone.text)
+                                }
+                                Spacer(minLength: CYDS.Space.x2)
+                                if let count = content.themeCount {
+                                    Text("mp.member.library.count \(count)")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .cyNumericRoll(Double(count))
+                                }
+                                Image(systemName: "chevron.right")
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
                             }
-                        } label: {
-                            Label("mp.member.library", systemImage: "seal.fill")
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("membership.library")
                     }
-                    .tint(.primary)
-                    .accessibilityIdentifier("membership.library")
                 }
-            }
-            // Owner 2026-12-01 (v1 without IAP): plans, purchase terms and the buy label are sales surfaces. With
-            // purchases off the page is the player's own pass: status card and library only.
-            if MPCommerceGate.purchasesEnabled, !content.plans.isEmpty {
-                Section {
-                    planButtons(content)
+                // Owner 2026-12-01 (v1 without IAP): plans, purchase terms and the buy label are sales surfaces. With
+                // purchases off the page is the player's own pass: status card and library only.
+                if MPCommerceGate.purchasesEnabled, !content.plans.isEmpty {
+                    CYGroupedSectionCard {
+                        planButtons(content)
+                    }
                 }
+                // mp-mine r3: MP membership wxml:51 shows the facts (续费, 退款规则 …) whether or not plans are on sale,
+                // with no 购买须知 header and no repeated buy label under the plans.
+                if MPCommerceGate.purchasesEnabled { termFacts(content) }
             }
-            // mp-mine r3: MP membership wxml:51 shows the facts (续费, 退款规则 …) whether or not plans are on sale,
-            // with no 购买须知 header and no repeated buy label under the plans.
-            if MPCommerceGate.purchasesEnabled { termFacts(content) }
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .ignoresSafeArea(edges: .top)
+        .background(CYDS.Tone.bg)
         .safeAreaInset(edge: .bottom) {
             if MPCommerceGate.purchasesEnabled { buyFooter(content) }
+        }
+    }
+
+    private func membershipHeroBackdrop(active: Bool) -> some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: active ? CYNight.passGold2.opacity(0.65) : CYDS.Tone.raised, location: 0),
+                    .init(color: active ? CYNight.passGold0.opacity(0.45) : CYDS.Tone.card, location: 0.55),
+                    .init(color: CYDS.Tone.bg, location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            MPAsset.BannerCover.routeCityCover
+                .resizable()
+                .scaledToFill()
+                .opacity(0.24)
         }
     }
 
@@ -220,9 +262,14 @@ struct PassMembershipView: View {
         }
         rows.append((Text("mp.member.fact.renewal"), server(terms.renewal).map { Text(verbatim: $0) } ?? Text("mp.member.fact.renewal.value")))
         rows.append((Text("mp.member.fact.refund"), server(terms.refund).map { Text(verbatim: $0) } ?? Text("mp.member.fact.refund.value")))
-        return Section {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                LabeledContent { row.1 } label: { row.0 }
+        return CYGroupedSectionCard {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                LabeledContent {
+                    row.1.cyText(.meta).foregroundStyle(CYDS.Tone.text)
+                } label: {
+                    row.0.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
             }
         }
         .accessibilityIdentifier("membership.terms")
@@ -290,7 +337,13 @@ struct PassMembershipView: View {
                 .accessibilityIdentifier("membership.card.progress")
             }
         }
-        .padding(.vertical, 4)
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card.opacity(0.82), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+        }
     }
 
     private func cardBack(_ content: PassMembershipContent) -> some View {
@@ -318,30 +371,37 @@ struct PassMembershipView: View {
         }
     }
 
-    /// Plans as a Settings-style single choice: one row per plan, a checkmark on the selected one.
+    /// Plans as a Revolut dark single-choice group: one row per plan, a checkmark on the selected one.
     @ViewBuilder private func planButtons(_ content: PassMembershipContent) -> some View {
-        ForEach(content.plans) { plan in
+        ForEach(Array(content.plans.enumerated()), id: \.element.id) { index, plan in
             let on = plan.code == content.selectedPlan
+            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
             Button { onSelectPlan(plan.code) } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: LocaleDisplay.yuanAmounts(in: plan.priceText, locale: locale)).cyText(.numericTitle)
-                        plan.lineText.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: LocaleDisplay.yuanAmounts(in: plan.priceText, locale: locale))
+                            .cyText(.numericTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        plan.lineText
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                         if plan.best && typeSize.isAccessibilitySize {
-                            Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                            Text("mp.member.best").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.link)
                         }
                     }
                     Spacer(minLength: 8)
                     if plan.best && !typeSize.isAccessibilitySize {
-                        Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                        Text("mp.member.best").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.link)
                     }
                     if on {
-                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                        Image(systemName: "checkmark").foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
                     }
                 }
+                .frame(minHeight: CYDS.Size.touch)
                 .contentShape(Rectangle())
             }
-            .tint(.primary)
+            .buttonStyle(.plain)
             .accessibilityAddTraits(on ? [.isSelected] : [])
             .accessibilityIdentifier("membership.plan.\(plan.code)")
             .sensoryFeedback(.selection, trigger: on)
@@ -479,10 +539,10 @@ struct PassLibraryView: View {
     }
 
     var body: some View {
-        List {
-            if showsKinds {
-                // Native r2: a segmented Picker replaces the MP chip tabs (same kinds, same selection).
-                Section {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                if showsKinds {
+                    // Native r2: a segmented Picker replaces the MP chip tabs (same kinds, same selection).
                     Picker(selection: $kind) {
                         ForEach(PassLibraryKind.allCases) { option in
                             Text(option.title).tag(option)
@@ -493,70 +553,83 @@ struct PassLibraryView: View {
                     }
                     .cyAdaptiveSegmented()
                     .labelsHidden()
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("passLibrary.kinds")
                 }
+                libraryPhaseContent
             }
-            switch phase {
-            case .loading:
-                CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
-                    .accessibilityIdentifier("passLibrary.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label {
-                        if message == PassLibraryPhase.networkFailureKey { Text("passLibrary.network") }
-                        else if let message { Text(verbatim: message) } else { Text("mp.library.error") }
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                    }
-                } description: {
-                    EmptyView()
-                } actions: { CYStateActions {
-                    Button("action.retry") { onLoad(kind) }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("passLibrary.retry")
-                } }
-                .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .merchant:
-                ContentUnavailableView("mp.member.merchant", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.merchant").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .off:
-                ContentUnavailableView("mp.member.off", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.off").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .ready(let cards) where cards.isEmpty:
-                ContentUnavailableView("mp.library.empty", systemImage: "tray")
-                    .accessibilityIdentifier("passLibrary.empty").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            case .ready(let cards):
-                Section {
-                    ForEach(cards) { card in
-                        Group {
-                            if let onOpenTopic {
-                                Button { onOpenTopic(card.id) } label: { PassLibraryCardView(card: card) }
-                                    .tint(.primary)
-                            } else {
-                                PassLibraryCardView(card: card)
-                            }
-                        }
-                        .accessibilityIdentifier("passLibrary.card.\(card.id)")
-                    }
-                }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
         .cyMotion(.smooth, value: phase)
         .cyMotion(.smooth, value: kind)
         .cyHaptic(.selection, trigger: kind)
-        .listStyle(.insetGrouped)
         .refreshable { onLoad(kind) }
         .cyPushedChrome(domain: .player)
         .cyPlainPlayer()
         .cyPageTitle("mp.library.title")
         .onAppear { if !started { kind = initialKind; loadedKind = initialKind; started = true; onLoad(initialKind) } }
         .onChange(of: kind) { _, new in if started && new != loadedKind { loadedKind = new; onLoad(new) } }
+    }
+
+    @ViewBuilder private var libraryPhaseContent: some View {
+        switch phase {
+        case .loading:
+            CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("passLibrary.loading")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .failed(let message):
+            ContentUnavailableView {
+                Label {
+                    if message == PassLibraryPhase.networkFailureKey { Text("passLibrary.network") }
+                    else if let message { Text(verbatim: message) } else { Text("mp.library.error") }
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+            } description: {
+                EmptyView()
+            } actions: { CYStateActions {
+                Button("action.retry") { onLoad(kind) }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("passLibrary.retry")
+            } }
+            .padding(.top, CYDS.Space.x6)
+            .accessibilityIdentifier("passLibrary.error")
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .merchant:
+            ContentUnavailableView("mp.member.merchant", systemImage: "key")
+                .padding(.top, CYDS.Space.x6)
+                .accessibilityIdentifier("passLibrary.merchant")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .off:
+            ContentUnavailableView("mp.member.off", systemImage: "key")
+                .padding(.top, CYDS.Space.x6)
+                .accessibilityIdentifier("passLibrary.off")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .ready(let cards) where cards.isEmpty:
+            ContentUnavailableView("mp.library.empty", systemImage: "tray")
+                .padding(.top, CYDS.Space.x6)
+                .accessibilityIdentifier("passLibrary.empty")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        case .ready(let cards):
+            CYGroupedSectionCard {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                    Group {
+                        if let onOpenTopic {
+                            Button { onOpenTopic(card.id) } label: { PassLibraryCardView(card: card) }
+                                .buttonStyle(.plain)
+                        } else {
+                            PassLibraryCardView(card: card)
+                        }
+                    }
+                    .accessibilityIdentifier("passLibrary.card.\(card.id)")
+                }
+            }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        }
     }
 }
 
