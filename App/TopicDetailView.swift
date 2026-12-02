@@ -392,7 +392,7 @@ struct TopicDetailView: View {
         }
         .background(CYDS.Tone.bg)
         .ignoresSafeArea(edges: .top)
-        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .cyTransparentEdgeNav()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
         .cyTracksHeroScroll($heroScrolledAway, threshold: 280)
         .modifier(G6TopicCharactersLoader(chapters: value.chapters))
@@ -455,7 +455,6 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.story")
             }
         }
-        TopicDepartSection(items: TopicDepartNotes.items(for: value))
         if let records = reader as? any TopicThemeRecordsReading {
             CYGroupedSectionCard {
                 NavigationLink {
@@ -696,40 +695,77 @@ struct TopicDetailView: View {
     }
 
     private func reviewsSectionCard(_ value: TopicDetail) -> some View {
-        CYGroupedSectionCard("topic.comments") {
-            if !(value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty) {
-                Button("context.review.title") { asSignedIn { showsReview = true } }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .accessibilityIdentifier("topic.openReview")
+        let reviews = value.reviews
+        return CYGroupedSectionCard("topic.comments") {
+            topicReviewSummaryHeader(reviews)
+            if !reviews.ratingBars.isEmpty {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    ForEach(reviews.ratingBars, id: \.star) { bar in
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(verbatim: "\(bar.star)★").monospacedDigit().cyText(.meta)
+                            ProgressView(value: Double(bar.percent), total: 100)
+                            Text(verbatim: String(bar.count)).monospacedDigit().cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("topic.reviews.ratingBar \(bar.star) \(bar.count)"))
+                    }
+                }
+                .accessibilityIdentifier("topic.reviews.ratingBars")
             }
-            if value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty {
-                Button { asSignedIn { showsReview = true } } label: { TopicReviewsContent(reviews: value.reviews) }
+            if reviews.preview.isEmpty {
+                if reviews.hasConfirmedNoReviews {
+                    Button { asSignedIn { showsReview = true } } label: {
+                        Text("topic.reviews.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("topic.reviews.empty")
                     .accessibilityHint(Text("context.review.title"))
+                } else {
+                    Text("topic.reviews.previewUnavailable")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("topic.reviews.previewUnavailable")
+                }
             } else {
-                TopicReviewsContent(reviews: value.reviews)
-            }
-            if allReviewsExpanded, let rows = allReviewRows {
-                ForEach(Array(rows.dropFirst(value.reviews.preview.count).enumerated()), id: \.offset) { offset, review in
+                ForEach(Array(reviews.preview.enumerated()), id: \.offset) { index, review in
+                    Divider().overlay(CYDS.Tone.hairline)
                     UGCBlockedFilterContainer(authorName: review.authorName) {
-                        TopicReviewCard(review: review, index: value.reviews.preview.count + offset)
+                        TopicReviewCard(review: review, index: index)
                     }
                 }
             }
-            if let total = value.reviews.commentCount, total > 5, allReviews != nil {
+            if allReviewsExpanded, let rows = allReviewRows {
+                ForEach(Array(rows.dropFirst(reviews.preview.count).enumerated()), id: \.offset) { offset, review in
+                    Divider().overlay(CYDS.Tone.hairline)
+                    UGCBlockedFilterContainer(authorName: review.authorName) {
+                        TopicReviewCard(review: review, index: reviews.preview.count + offset)
+                    }
+                }
+            }
+            if let total = reviews.commentCount, total > 5, allReviews != nil {
                 Button { toggleAllReviews(topicID: value.id) } label: {
                     if allReviewsLoading {
                         Text("topic.reviews.loadingAll")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
                             .cyShimmer(active: true)
                             .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else if allReviewsExpanded {
                         Text("topic.reviews.collapse")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
                             .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else {
                         Text("topic.reviews.showAll \(total)")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
                             .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     }
                 }
+                .buttonStyle(.plain)
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: allReviewsLoading)
                 .disabled(allReviewsLoading)
                 .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
@@ -737,6 +773,62 @@ struct TopicDetailView: View {
             }
         }
         .environment(\.ugcSafetySubjectID, value.id)
+    }
+
+    private func topicReviewSummaryHeader(_ reviews: TopicReviews) -> some View {
+        let filledStars = reviews.averageRating.map { max(0, min(5, Int($0.rounded()))) } ?? 0
+        return HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            if let average = reviews.averageRating {
+                Text(average, format: .number.precision(.fractionLength(0...1)))
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("topic.reviews.average")
+            } else if reviews.hasConfirmedNoReviews {
+                Text(verbatim: "0")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text2)
+            } else {
+                Text("topic.reviews.ratingUnknown")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("topic.reviews.averageUnknown")
+            }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { idx in
+                        Image(systemName: idx < filledStars ? "star.fill" : "star")
+                            .cyText(.caption)
+                            .foregroundStyle(idx < filledStars ? CYDS.Tone.text : CYDS.Tone.text3)
+                    }
+                }
+                .accessibilityHidden(true)
+                if let count = reviews.commentCount, count > 0 {
+                    Text("topic.reviews.basedOn \(count)")
+                        .cyText(.meta)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("topic.reviews.count")
+                } else if reviews.commentCount == nil {
+                    Text("topic.reviews.countUnknown")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("topic.reviews.countUnknown")
+                }
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            Button { asSignedIn { showsReview = true } } label: {
+                Label("context.review.title", systemImage: "square.and.pencil")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x2)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("topic.openReview")
+        }
     }
 
     private func chaptersSectionCard(_ value: TopicDetail) -> some View {

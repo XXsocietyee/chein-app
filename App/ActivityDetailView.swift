@@ -482,6 +482,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 if let text = ActivityPresentation.nonempty(detail.summary.description) {
                     CYGroupedSectionCard("activity.about") {
                         Text(verbatim: text)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -504,9 +506,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 CYGroupedSectionCard("activity.tickets") {
                     if detail.tickets.isEmpty {
                         Text("activity.source.noTickets")
-                            .foregroundStyle(.secondary)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
-                    ForEach(detail.tickets) { ticket in
+                    ForEach(Array(detail.tickets.enumerated()), id: \.element.id) { idx, ticket in
+                        if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
                         ActivityTicketRow(ticket: ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
                     }
                 }
@@ -575,7 +579,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
         .background(CYDS.Tone.bg)
         .ignoresSafeArea(edges: .top)
-        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .cyTransparentEdgeNav()
         .refreshable { await loads.run { await load() } }
         .accessibilityIdentifier("activity.detail.content")
         .cyTracksHeroScroll($heroScrolledAway)
@@ -974,12 +978,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     }
 }
 
-/// Source detail meta rows. Unknown values are never zero or a dash: no category hides 分类, no place reads 位置待确认. System text styles only.
+/// MP-aligned activity facts: compact horizontal fact strip directly below the hero + standalone rounded map card + optional topic link.
 @MainActor private struct ActivityDetailMetaSection: View {
     let facts: ActivityDetailHeaderFacts
-    /// MP `openLocation`: the 集合点 row opens Maps when the activity has coordinates.
+    /// MP `openLocation`: tapping the meeting-point chip or map card opens Maps when the activity has coordinates.
     var onOpenLocation: (() -> Void)? = nil
-    /// Level B map snippet under 集合点 (static, one marker; a tap opens Maps like the row).
+    /// Standalone rounded map card with floating meeting-point label & navigate tap.
     var mapPoint: HomeTodayMeetingPoint? = nil
     /// MP 主题路线 row (`goTopic`): the topic page, or nil when the activity has no topic.
     var topicRoute: (() -> AnyView)? = nil
@@ -987,62 +991,128 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         if case .named(let place) = facts.meetingPoint { return place }
         return nil
     }
+
     var body: some View {
-        CYGroupedSectionCard {
-            // OWNER GOAL P0 (no placeholder as data): MP prints 分类 「—」 when there is no category; native hides the row.
-            if let categoryText = facts.categoryText {
-                LabeledContent {
-                    Text(verbatim: categoryText)
-                } label: { factLabel("activityParity.header.category", systemImage: "tag") }
-                .font(.body)
-                .accessibilityIdentifier("activity.detail.category")
-            }
-            if let onOpenLocation {
-                Button(action: onOpenLocation) { meetingPointRow(linksPlace: true).contentShape(.rect) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("activity.meetingPoint.openMaps"))
-                    .accessibilityIdentifier("activity.detail.meetingPoint")
-            } else {
-                meetingPointRow(linksPlace: false)
-                    .accessibilityIdentifier("activity.detail.meetingPoint")
-            }
-            if let mapPoint {
-                HomeTodayMeetingPointMap(point: mapPoint, place: mapPlace)
-                    .accessibilityIdentifier("activity.detail.meetingPointMap")
-            }
-            LabeledContent {
-                let count = facts.registrationCount ?? 0
-                Text("activityParity.header.registeredCount \(count)")
-            } label: { factLabel("activityParity.header.registered", systemImage: "person.2") }
-            .font(.body)
-            .accessibilityIdentifier("activity.detail.registeredCount")
-            if let topicRoute {
-                NavigationLink { topicRoute() } label: {
-                    HStack(spacing: CYDS.Space.x2) {
-                        LabeledContent {
-                            Text("activity.topicRoute.view")
-                                .foregroundStyle(CYDS.Tone.link)
-                        } label: { factLabel("activity.viewTopic", systemImage: "map") }
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(CYDS.Tone.text3)
-                            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x2) {
+                    if let categoryText = facts.categoryText {
+                        factChip(systemImage: "tag", tint: CYDS.Tone.text2) {
+                            Text(verbatim: categoryText)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .accessibilityIdentifier("activity.detail.category")
                     }
-                    .contentShape(Rectangle())
+                    factChip(systemImage: "person.2", tint: CYDS.Tone.text2) {
+                        let count = facts.registrationCount ?? 0
+                        Text("activityParity.header.registeredCount \(count)")
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .accessibilityIdentifier("activity.detail.registeredCount")
+                    meetingPointChip
                 }
-                .buttonStyle(.plain)
-                .font(.body)
-                .accessibilityIdentifier("activity.openTopic")
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+
+            if let mapPoint {
+                standaloneMapCard(mapPoint)
+                    .padding(.horizontal, CYDS.Space.pageX)
+            }
+
+            if let topicRoute {
+                CYGroupedSectionCard {
+                    NavigationLink { topicRoute() } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Label {
+                                Text("activity.viewTopic")
+                                    .cyText(.bodyMedium)
+                                    .foregroundStyle(CYDS.Tone.text)
+                            } icon: {
+                                Image(systemName: "map")
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityHidden(true)
+                            }
+                            Spacer(minLength: CYDS.Space.x2)
+                            Text("activity.topicRoute.view")
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.link)
+                            Image(systemName: "chevron.right")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("activity.openTopic")
+                }
             }
         }
     }
 
-    private func meetingPointRow(linksPlace: Bool) -> some View {
-        LabeledContent {
-            meetingPointValue
-                .foregroundStyle(linksPlace ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-        } label: { factLabel("activityParity.header.meetingPoint", systemImage: "mappin.and.ellipse") }
-        .font(.body)
+    @ViewBuilder private var meetingPointChip: some View {
+        if let onOpenLocation {
+            Button(action: onOpenLocation) {
+                factChip(systemImage: "mappin.and.ellipse", tint: CYDS.Tone.link) {
+                    meetingPointValue
+                        .foregroundStyle(CYDS.Tone.link)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("activity.meetingPoint.openMaps"))
+            .accessibilityIdentifier("activity.detail.meetingPoint")
+        } else {
+            factChip(systemImage: "mappin.and.ellipse", tint: CYDS.Tone.text2) {
+                meetingPointValue
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .accessibilityIdentifier("activity.detail.meetingPoint")
+        }
+    }
+
+    private func standaloneMapCard(_ point: HomeTodayMeetingPoint) -> some View {
+        ZStack(alignment: .bottom) {
+            HomeTodayMeetingPointMap(point: point, place: mapPlace)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "mappin.and.ellipse")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                meetingPointValue
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Spacer(minLength: CYDS.Space.x2)
+                Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .padding(CYDS.Space.x2)
+            .allowsHitTesting(false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityIdentifier("activity.detail.meetingPointMap")
+    }
+
+    private func factChip<LabelContent: View>(systemImage: String, tint: Color, @ViewBuilder content: () -> LabelContent) -> some View {
+        HStack(spacing: CYDS.Space.x1) {
+            Image(systemName: systemImage)
+                .cyText(.caption)
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            content()
+                .cyText(.meta, weight: .medium)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x2)
+        .background(CYDS.Tone.card, in: Capsule())
     }
 
     @ViewBuilder private var meetingPointValue: some View {
@@ -1050,17 +1120,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         case .named(let place): Text(verbatim: place)
         case .mapOnly: Text("activityParity.header.meetingPointOnMap")
         case .unconfirmed: Text("activityParity.header.meetingPointUnconfirmed")
-        }
-    }
-
-    /// P28: each MP fact reads as a leading SF Symbol + label, the system `Label` row style.
-    private func factLabel(_ key: LocalizedStringKey, systemImage: String) -> some View {
-        Label {
-            Text(key)
-        } icon: {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
         }
     }
 }
