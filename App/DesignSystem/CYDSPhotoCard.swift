@@ -219,7 +219,7 @@ struct CYGroupedSectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             if let title {
                 Text(title)
-                    .cyText(.section)
+                    .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
                     .padding(.horizontal, CYDS.Space.x1)
             }

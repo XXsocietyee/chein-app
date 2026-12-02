@@ -489,7 +489,7 @@ struct DiscoveryTemplateBrowserView: View {
                 Text(title)
             }
         }
-        .cyText(.section)
+        .cyText(.meta, weight: .semibold)
         .foregroundStyle(CYDS.Tone.text2)
         .padding(.horizontal, CYDS.Space.pageX)
         .accessibilityAddTraits(.isHeader)
