@@ -8,53 +8,73 @@ import SwiftUI
     @State private var content = ""
     @State private var submitTick = 0
     @ScaledMetric(relativeTo: .body) private var editorMin: CGFloat = 120
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let table = "BundleCommerce"
+    private func phrase(_ key: String) -> String {
+        String(localized: String.LocalizationValue(stringLiteral: key), table: table)
+    }
     private func text(_ key: LocalizedStringKey) -> Text { Text(key, tableName: table) }
 
     private var inputValid: Bool { BundleReviewComposeModel.isValidInput(rating: rating, content: content) }
+    private var showsComposeControls: Bool {
+        switch model.state {
+        case .ready, .submitting, .rejected: return true
+        default: return false
+        }
+    }
+    private var rejectedErrorMessage: String? {
+        if case .rejected = model.state { return phrase("bundle.review.rejected") }
+        return nil
+    }
 
     var body: some View {
-        // Native r2: an inset-grouped Form under the system inline title.
-        Form {
-            switch model.state {
-            case .idle, .loading:
-                Section {
-                    CYSkeleton(variant: .formSection)
-                        .accessibilityLabel(text("bundle.review.loading"))
-                        .accessibilityIdentifier("bundleReview.loading")
-                }
-                .listRowBackground(Color.clear)
-            case .unavailable:
-                Section {
-                    ContentUnavailableView {
-                        Label { text("bundle.review.unavailable") } icon: { Image(systemName: "star.bubble") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                switch model.state {
+                case .idle, .loading:
+                    CYGroupedSectionCard {
+                        CYSkeleton(variant: .formSection)
+                            .accessibilityLabel(text("bundle.review.loading"))
+                            .accessibilityIdentifier("bundleReview.loading")
                     }
-                    .accessibilityIdentifier("bundleReview.unavailable")
+                case .unavailable:
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { text("bundle.review.unavailable") } icon: { Image(systemName: "star.bubble") }
+                        }
+                        .accessibilityIdentifier("bundleReview.unavailable")
+                    }
+                case .failed:
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { text("bundle.review.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                        } actions: { CYStateActions {
+                            Button { Task { await model.load() } } label: { Text("action.retry") }
+                                .buttonStyle(.cy(.primary, fullWidth: false))
+                        } }
+                        .accessibilityIdentifier("bundleReview.failed")
+                    }
+                case .blocked(let reason):
+                    blocked(reason)
+                case .alreadyReviewed(let review):
+                    reviewSummary(review)
+                case .submitted(let review):
+                    reviewSummary(review)
+                        .accessibilityIdentifier("bundleReview.submitted")
+                case .ready, .submitting, .rejected:
+                    composeSection
+                case .outcomeUnknown:
+                    outcomeUnknown
                 }
-                .listRowBackground(Color.clear)
-            case .failed:
-                Section {
-                    ContentUnavailableView {
-                        Label { text("bundle.review.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: { CYStateActions {
-                        Button { Task { await model.load() } } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.primary, fullWidth: false))
-                    } }
-                    .accessibilityIdentifier("bundleReview.failed")
-                }
-                .listRowBackground(Color.clear)
-            case .blocked(let reason):
-                blocked(reason)
-            case .alreadyReviewed(let review):
-                reviewSummary(review)
-            case .submitted(let review):
-                reviewSummary(review)
-                    .accessibilityIdentifier("bundleReview.submitted")
-            case .ready, .submitting, .rejected:
-                composeSection
-            case .outcomeUnknown:
-                outcomeUnknown
+            }
+            .padding(.vertical, CYDS.Space.x4)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg)
+        .cyFloatingPrimary {
+            if showsComposeControls {
+                submitButton
             }
         }
         .themeDomain(.player)
@@ -66,74 +86,117 @@ import SwiftUI
     }
 
     @ViewBuilder private var composeSection: some View {
-        Section {
-            Picker(selection: $rating) {
-                ForEach(Array(BundleReviewCommand.ratingRange), id: \.self) { value in
-                    Text(verbatim: String(value)).monospacedDigit().tag(value)
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                HStack {
+                    text("bundle.review.rating")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Spacer(minLength: 0)
+                    Text(verbatim: "\(rating)/\(BundleReviewCommand.ratingRange.upperBound)")
+                        .cyText(.meta, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
                 }
-            } label: { text("bundle.review.rating") }
-            .pickerStyle(.menu)
-            TextEditor(text: $content)
-                .frame(minHeight: editorMin)
-                .accessibilityLabel(text("bundle.review.text"))
-        } footer: {
-            Text(verbatim: "\(content.count)/\(BundleReviewCommand.maxContentLength)")
-                .monospacedDigit()
-                .accessibilityLabel(text("bundle.review.count \(content.count) \(BundleReviewCommand.maxContentLength)"))
+                HStack(spacing: CYDS.Space.x3) {
+                    ForEach(Array(BundleReviewCommand.ratingRange), id: \.self) { value in
+                        let isSelected = value <= rating
+                        Button { rating = value } label: {
+                            Image(systemName: isSelected ? "star.fill" : "star")
+                                .cyText(.sectionTitle, weight: .semibold)
+                                .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text3)
+                                .scaleEffect(isSelected ? 1.0 : 0.92)
+                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: String(value)))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .animation(reduceMotion ? nil : CYMotion.snappy, value: rating)
+                .sensoryFeedback(.selection, trigger: rating)
+            }
         }
+        .disabled(model.state == .submitting)
+
+        CYRevolutTextArea(
+            label: phrase("bundle.review.text"),
+            text: $content,
+            placeholder: phrase("bundle.review.text"),
+            errorMessage: rejectedErrorMessage,
+            maxLength: BundleReviewCommand.maxContentLength,
+            minHeight: editorMin
+        )
+        .accessibilityLabel(text("bundle.review.text"))
+        .disabled(model.state == .submitting)
+        .padding(.horizontal, CYDS.Space.pageX)
+
         if case .rejected(let code) = model.state {
-            Section {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            CYGroupedSectionCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     Cloud03Note(text: text("bundle.review.rejected"), symbol: "exclamationmark.triangle", tone: .danger)
                     if let code, !code.isEmpty {
                         Text(verbatim: code)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityIdentifier("bundleReview.rejected")
             }
         }
-        Section {
-            Button {
-                submitTick += 1
-                Task { await model.submit(rating: rating, content: content) }
-            } label: {
-                HStack(spacing: CYSpacing.sm) {
-                    Label { text("bundle.review.submit") } icon: { Image(systemName: "paperplane.fill") }
-                    if model.state == .submitting {
-                        Spacer(minLength: 0)
-                        ProgressView()
-                    }
-                }
+    }
+
+    private var submitButton: some View {
+        Button {
+            submitTick += 1
+            Task { await model.submit(rating: rating, content: content) }
+        } label: {
+            CYBusyLabel(busy: model.state == .submitting) {
+                Label { text("bundle.review.submit") } icon: { Image(systemName: "paperplane.fill") }
+                    .frame(maxWidth: .infinity)
             }
-            .disabled(!inputValid || model.state != .ready)
-            .accessibilityLabel(text("bundle.review.submit"))
-            .cyHaptic(.impactMedium, trigger: submitTick)
         }
+        .buttonStyle(.cy(.primary, fullWidth: true))
+        .disabled(!inputValid || model.state != .ready)
+        .accessibilityLabel(text("bundle.review.submit"))
+        .cyHaptic(.impactMedium, trigger: submitTick)
     }
 
     @ViewBuilder private var outcomeUnknown: some View {
-        Section {
+        CYGroupedSectionCard {
             text("bundle.review.outcomeUnknown")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
-            Button { Task { await model.recover() } } label: { text("bundle.review.checkStatus") }
+        }
+        VStack(spacing: CYDS.Space.x3) {
+            Button { Task { await model.recover() } } label: {
+                text("bundle.review.checkStatus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.secondary, fullWidth: true))
             if model.canRetryOriginal {
-                Button { Task { await model.retryOriginal() } } label: { text("bundle.review.submitAgain") }
+                Button { Task { await model.retryOriginal() } } label: {
+                    text("bundle.review.submitAgain").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: true))
             }
         }
+        .padding(.horizontal, CYDS.Space.pageX)
     }
 
     @ViewBuilder private func blocked(_ reason: String?) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 text("bundle.review.blocked")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let reason, !reason.isEmpty {
                     Text(verbatim: reason)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -143,13 +206,20 @@ import SwiftUI
     }
 
     @ViewBuilder private func reviewSummary(_ review: BundleReview) -> some View {
-        Section {
+        CYGroupedSectionCard {
             LabeledContent {
-                Text(verbatim: String(review.rating)).monospacedDigit()
+                Text(verbatim: String(review.rating))
+                    .cyText(.body, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
             } label: {
                 text("bundle.review.rating")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
             Text(verbatim: review.content)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
             Label {
                 Text(verbatim: review.statusKind.label)
@@ -157,6 +227,8 @@ import SwiftUI
                 Image(systemName: reviewSymbol(review.statusKind))
                     .foregroundStyle(Cloud03Note.tint(reviewTone(review.statusKind)))
             }
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
             .accessibilityIdentifier("bundleReview.status")
         }
     }

@@ -14,8 +14,10 @@ import SwiftUI
 
     @State private var category: PostGameFeedbackCategory = .place
     @State private var nodeID: String?
+    @State private var showsNodePicker = false
     @State private var text = ""
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.locale) private var locale
 
     private var locked: Bool {
         switch state {
@@ -23,17 +25,50 @@ import SwiftUI
         default: false
         }
     }
+    private var isReceived: Bool {
+        if case .received = state { return true }
+        return false
+    }
+    private var selectedNodeTitle: String {
+        guard let nodeID, let found = nodes.first(where: { $0.id == nodeID }) else {
+            return appLocalized("mp.feedback.node.none", locale: locale)
+        }
+        return found.name ?? appLocalized("mp.report.node", locale: locale)
+    }
+    private var nodeOptions: [CYRevolutPickerOption<String?>] {
+        var list: [CYRevolutPickerOption<String?>] = [
+            CYRevolutPickerOption(id: nil, title: appLocalized("mp.feedback.node.none", locale: locale))
+        ]
+        for node in nodes {
+            list.append(CYRevolutPickerOption(id: node.id, title: node.name ?? appLocalized("mp.report.node", locale: locale)))
+        }
+        return list
+    }
+    private var inlineTextError: String? {
+        guard case .editing(let problem?) = state else { return nil }
+        switch problem {
+        case .empty: return appLocalized("mp.feedback.problem.empty", locale: locale)
+        case .tooLong: return appLocalized("mp.feedback.problem.tooLong", locale: locale)
+        case .noRun, .badNode: return nil
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                    if case .received = state { received } else { form }
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    if isReceived { received } else { form }
                 }
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.vertical, CYSpacing.lg)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
-            .background(CYNight.ink0)
+            .scrollDismissesKeyboard(.interactively)
+            .background(CYDS.Tone.bg)
+            .cyFloatingPrimary {
+                if !isReceived {
+                    footer
+                }
+            }
             .navigationTitle(Text("mp.feedback.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -41,68 +76,79 @@ import SwiftUI
                     Button("action.close", action: onClose).accessibilityIdentifier("journeyFeedback.close")
                 }
             }
+            .cySheet(isPresented: $showsNodePicker) {
+                CYRevolutPickerSheet(
+                    searchPrompt: appLocalized("mp.feedback.node", locale: locale),
+                    options: nodeOptions,
+                    selectedID: nodeID
+                ) { picked in
+                    nodeID = picked.id
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
         }
+        .themeDomain(.player)
         .cySheet(detents: [.large])
     }
 
     @ViewBuilder private var form: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text("mp.feedback.category").cyText(.label).foregroundStyle(CYColor.textSecondary)
-            Picker(selection: $category) {
-                Text("mp.feedback.category.place").tag(PostGameFeedbackCategory.place)
-                Text("mp.feedback.category.question").tag(PostGameFeedbackCategory.question)
-                Text("mp.feedback.category.other").tag(PostGameFeedbackCategory.other)
-            } label: { Text("mp.feedback.category") }
-            .cyAdaptiveSegmented()
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("mp.feedback.category")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            CYSegmented([
+                CYSegment(PostGameFeedbackCategory.place, "mp.feedback.category.place"),
+                CYSegment(PostGameFeedbackCategory.question, "mp.feedback.category.question"),
+                CYSegment(PostGameFeedbackCategory.other, "mp.feedback.category.other")
+            ], selection: $category)
             .disabled(locked)
             .accessibilityIdentifier("journeyFeedback.category")
         }
+
         if !nodes.isEmpty {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text("mp.feedback.node").cyText(.label).foregroundStyle(CYColor.textSecondary)
-                Picker(selection: $nodeID) {
-                    Text("mp.feedback.node.none").tag(String?.none)
-                    ForEach(nodes) { node in
-                        (node.name.map { Text(verbatim: $0) } ?? Text("mp.report.node")).tag(Optional(node.id))
-                    }
-                } label: { Text("mp.feedback.node") }
-                .pickerStyle(.menu)
-                .tint(CYColor.textPrimary)
-                .frame(minHeight: CYSpacing.minTouchTarget)
-                .disabled(locked)
-                .accessibilityIdentifier("journeyFeedback.node")
+            CYRevolutPickerRow(
+                label: appLocalized("mp.feedback.node", locale: locale),
+                value: selectedNodeTitle
+            ) {
+                showsNodePicker = true
+            }
+            .disabled(locked)
+            .accessibilityIdentifier("journeyFeedback.node")
+        }
+
+        CYRevolutTextArea(
+            label: appLocalized("mp.feedback.text", locale: locale),
+            text: $text,
+            placeholder: appLocalized("mp.feedback.placeholder", locale: locale),
+            errorMessage: inlineTextError,
+            maxLength: PostGameFeedbackDraft.maxContent,
+            minHeight: 132
+        )
+        .disabled(locked)
+        .onChange(of: text) { _, value in
+            let scalars = value.unicodeScalars
+            if scalars.count > PostGameFeedbackDraft.maxContent {
+                text = String(String.UnicodeScalarView(scalars.prefix(PostGameFeedbackDraft.maxContent)))
             }
         }
-        VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-            TextField(text: $text, axis: .vertical) { Text("mp.feedback.placeholder") }
-                .lineLimit(4...8)
-                .padding(CYSpacing.lg)
-                .background(CYNight.ink1, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-                .disabled(locked)
-                .onChange(of: text) { _, value in
-                    let scalars = value.unicodeScalars
-                    if scalars.count > PostGameFeedbackDraft.maxContent {
-                        text = String(String.UnicodeScalarView(scalars.prefix(PostGameFeedbackDraft.maxContent)))
-                    }
-                }
-                .accessibilityLabel(Text("mp.feedback.text"))
-                .accessibilityIdentifier("journeyFeedback.text")
-            Text("mp.feedback.count \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)")
-                .cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
-                .accessibilityLabel(Text("mp.feedback.count.a11y \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)"))
-        }
+        .accessibilityLabel(Text("mp.feedback.text"))
+        .accessibilityIdentifier("journeyFeedback.text")
+
         status
+
         CYScreenOfflineWriteBanner(
             routes: ["/api/play/feedback/submit"],
             session: offlineWriteSession.session
         )
-        footer
     }
 
     @ViewBuilder private var status: some View {
         switch state {
         case .editing(let problem?):
-            MPInlineError(text: problemText(problem)).accessibilityIdentifier("journeyFeedback.problem")
+            if problem == .noRun || problem == .badNode {
+                MPInlineError(text: problemText(problem)).accessibilityIdentifier("journeyFeedback.problem")
+            }
         case .unconfirmed:
             MPInlineError(text: Text("mp.feedback.unconfirmed")).accessibilityIdentifier("journeyFeedback.unconfirmed")
         case .refused(let message):
@@ -116,38 +162,61 @@ import SwiftUI
     @ViewBuilder private var footer: some View {
         switch state {
         case .sending:
-            HStack(spacing: CYSpacing.sm) {
-                ProgressView()
-                Text("mp.feedback.sending").cyText(.label)
+            Button {} label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    ProgressView()
+                    Text("mp.feedback.sending")
+                }
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("journeyFeedback.sending")
         case .unconfirmed:
-            CYPillButton("mp.feedback.recheck", action: onRecheck).accessibilityIdentifier("journeyFeedback.recheck")
+            Button(action: onRecheck) {
+                Text("mp.feedback.recheck").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .accessibilityIdentifier("journeyFeedback.recheck")
         default:
-            CYPillButton("mp.feedback.submit") { onSubmit(category, nodeID, text) }
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("journeyFeedback.submit")
+            Button { onSubmit(category, nodeID, text) } label: {
+                Text("mp.feedback.submit").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityIdentifier("journeyFeedback.submit")
         }
     }
 
     private var received: some View {
-        VStack(spacing: CYSpacing.lg) {
-            Image(systemName: "checkmark.circle").font(CYTypography.dataXL).foregroundStyle(CYNight.lantern)
+        VStack(spacing: CYDS.Space.x5) {
+            Image(systemName: "checkmark.circle.fill")
+                .cyText(.dataXL)
+                .foregroundStyle(CYDS.Tone.success)
                 .accessibilityHidden(true)
-            Text("mp.feedback.received").cyText(.bodyMedium).multilineTextAlignment(.center)
+            Text("mp.feedback.received")
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
                 .accessibilityIdentifier("journeyFeedback.received")
-            HStack(spacing: CYSpacing.md) {
-                CYPillButton("mp.feedback.another", style: .secondary) {
-                    text = ""; nodeID = nil; onReset()
+            VStack(spacing: CYDS.Space.x3) {
+                Button(action: onClose) {
+                    Text("action.done").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .accessibilityIdentifier("journeyFeedback.done")
+                Button {
+                    text = ""; nodeID = nil; onReset()
+                } label: {
+                    Text("mp.feedback.another").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: true))
                 .accessibilityIdentifier("journeyFeedback.another")
-                CYPillButton("action.done", action: onClose).accessibilityIdentifier("journeyFeedback.done")
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CYSpacing.xl)
+        .padding(.top, CYDS.Space.x6)
     }
 
     private func problemText(_ problem: PostGameFeedbackDraft.Problem) -> Text {
