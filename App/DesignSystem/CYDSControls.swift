@@ -116,59 +116,152 @@ struct CYTabBarItem<ID: Hashable>: Identifiable {
     }
 }
 
-/// Tier 1 — Apple Games / Moonly iOS 26 tall native Liquid Glass floating bottom tab bar (60 pt).
-/// Used for primary section switching on rich detail pages (e.g. Topic Detail: 详情 / 故事 / 路线).
+/// Tier 1 — Apple Games / Moonly iOS 26 tall native Liquid Glass floating bottom tab bar (60 pt, compacts to 46 pt on scroll).
+/// Supports iOS 26 `GlassEffectContainer` + `.glassEffect(.regular.interactive(), in: Capsule())` + `.glassEffectID` fluid morphing,
+/// scroll-driven minimize/expand (`isMinimized`), and finger-scrubbing `DragGesture` across tab items with haptic feedback.
 struct CYFloatingGlassTabBar<ID: Hashable>: View {
     private let items: [CYTabBarItem<ID>]
     @Binding private var selection: ID
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var glassThumb
+    private let isMinimized: Bool
 
-    init(_ items: [CYTabBarItem<ID>], selection: Binding<ID>) {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Namespace private var glassThumb
+    @State private var barWidth: CGFloat = 0
+    @State private var isPressed = false
+
+    init(_ items: [CYTabBarItem<ID>], selection: Binding<ID>, isMinimized: Bool = false) {
         self.items = items
         self._selection = selection
+        self.isMinimized = isMinimized
+    }
+
+    private var barHeight: CGFloat { isMinimized ? 46 : 60 }
+    private var itemHeight: CGFloat { isMinimized ? 38 : 52 }
+    private var combinedScale: CGFloat {
+        let minimizeScale: CGFloat = isMinimized ? 0.86 : 1.0
+        let pressScale: CGFloat = (isPressed && !reduceMotion) ? 0.96 : 1.0
+        return minimizeScale * pressScale
     }
 
     var body: some View {
-        HStack(spacing: CYDS.Space.x1) {
-            ForEach(items) { item in
-                let isSelected = item.id == selection
-                Button {
-                    selection = item.id
-                } label: {
-                    VStack(spacing: 3) {
-                        if let systemImage = item.systemImage {
-                            Image(systemName: systemImage)
-                                .cyText(.cardTitle, weight: isSelected ? .semibold : .regular)
-                                .accessibilityHidden(true)
-                        }
-                        labelText(item)
-                            .cyText(.caption, weight: isSelected ? .semibold : .medium)
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.66))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .fill(Color.white.opacity(0.18))
-                                .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        glassContainer {
+            barRow
+                .padding(4)
+                .frame(height: barHeight)
+                .modifier(CYFloatingGlassBarSurface(reduceTransparency: reduceTransparency))
+        }
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { barWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in barWidth = width }
             }
         }
-        .padding(4)
-        .frame(height: 60)
-        .cyGlass(in: Capsule())
+        .scaleEffect(combinedScale)
+        .simultaneousGesture(scrubGesture)
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.bottom, CYDS.Space.x2)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: isMinimized)
+        .animation(reduceMotion ? nil : CYMotion.press, value: isPressed)
         .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    @ViewBuilder
+    private func glassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), !reduceTransparency {
+            GlassEffectContainer(spacing: CYDS.Space.x2) {
+                content()
+            }
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+
+    private var barRow: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            ForEach(items) { item in
+                tabCell(item)
+            }
+        }
+    }
+
+    private func tabCell(_ item: CYTabBarItem<ID>) -> some View {
+        let isSelected = item.id == selection
+        let showsLabel = !isMinimized || item.systemImage == nil
+        return Button {
+            selection = item.id
+        } label: {
+            VStack(spacing: isMinimized ? 0 : 3) {
+                if let systemImage = item.systemImage {
+                    Image(systemName: systemImage)
+                        .cyText(.cardTitle, weight: isSelected ? .semibold : .regular)
+                        .accessibilityHidden(true)
+                }
+                if showsLabel {
+                    labelText(item)
+                        .cyText(.caption, weight: isSelected ? .semibold : .medium)
+                        .lineLimit(1)
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                }
+            }
+            .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.66))
+            .frame(maxWidth: .infinity)
+            .frame(height: itemHeight)
+            .background {
+                if isSelected {
+                    selectedIndicator
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var selectedIndicator: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), !reduceTransparency {
+            Capsule()
+                .fill(Color.white.opacity(0.18))
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .glassEffectID("glassTabThumb", in: glassThumb)
+                .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
+        } else {
+            Capsule()
+                .fill(Color.white.opacity(0.18))
+                .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
+        }
+        #else
+        Capsule()
+            .fill(Color.white.opacity(0.18))
+            .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
+        #endif
+    }
+
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if !isPressed { isPressed = true }
+                guard barWidth > 0, !items.isEmpty else { return }
+                let fraction = min(max(value.location.x / barWidth, 0), 0.9999)
+                let index = Int(fraction * CGFloat(items.count))
+                if items.indices.contains(index) {
+                    let target = items[index].id
+                    if target != selection {
+                        selection = target
+                    }
+                }
+            }
+            .onEnded { _ in
+                isPressed = false
+            }
     }
 
     @ViewBuilder
@@ -177,6 +270,27 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
             Text(verbatim: verbatim)
         } else if let key = item.title {
             Text(key)
+        }
+    }
+}
+
+private struct CYFloatingGlassBarSurface: ViewModifier {
+    let reduceTransparency: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(CYDS.Tone.raised, in: Capsule())
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content.background(.ultraThinMaterial, in: Capsule())
+            }
+            #else
+            content.background(.ultraThinMaterial, in: Capsule())
+            #endif
         }
     }
 }
@@ -657,5 +771,249 @@ struct CYRevolutPickerSheet<ID: Hashable>: View {
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .sensoryFeedback(.selection, trigger: pickTick)
+    }
+}
+
+// MARK: - Tactile Avatar-Bubble Participant / Invite Picker (@trymarked)
+
+/// One selectable participant or friend candidate for `CYParticipantInvitePicker`.
+struct CYInviteCandidate: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let subtitle: String?
+    let avatarURL: URL?
+    let accentIndex: Int
+
+    init(
+        id: String,
+        name: String,
+        subtitle: String? = nil,
+        avatarURL: URL? = nil,
+        accentIndex: Int = 0
+    ) {
+        self.id = id
+        self.name = name
+        self.subtitle = subtitle
+        self.avatarURL = avatarURL
+        self.accentIndex = accentIndex
+    }
+}
+
+/// Tactile avatar-bubble participant / invite picker (`@trymarked`):
+/// - Animated horizontal Selected Avatar Tray at top (`.scale.combined(with: .opacity)` spring, tap to remove)
+/// - Dark `CYRevolutField` search bar filtering candidates
+/// - Selectable dark candidate rows (`CYDS.Tone.card`) with animated checkmark circle
+/// - Floating bottom 52 pt solid white pill CTA (`发送邀请 (N)` / `确认选择`)
+struct CYParticipantInvitePicker: View {
+    let candidates: [CYInviteCandidate]
+    @Binding var selectedIDs: Set<String>
+    var searchLabel: String = "搜索参与者"
+    var searchPlaceholder: String = "输入姓名或角色"
+    var confirmTitle: String = "发送邀请"
+    var emptyConfirmTitle: String = "确认选择"
+    let onConfirm: ([CYInviteCandidate]) -> Void
+
+    @State private var query = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var selectedCandidates: [CYInviteCandidate] {
+        candidates.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var filteredCandidates: [CYInviteCandidate] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return candidates }
+        return candidates.filter { candidate in
+            candidate.name.localizedCaseInsensitiveContains(trimmed)
+                || (candidate.subtitle?.localizedCaseInsensitiveContains(trimmed) ?? false)
+        }
+    }
+
+    private var ctaTitle: String {
+        selectedIDs.isEmpty ? emptyConfirmTitle : "\(confirmTitle) (\(selectedIDs.count))"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !selectedCandidates.isEmpty {
+                selectedAvatarTray
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            CYRevolutField(
+                label: searchLabel,
+                text: $query,
+                placeholder: searchPlaceholder
+            )
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x3)
+
+            ScrollView {
+                LazyVStack(spacing: CYDS.Space.x2) {
+                    ForEach(filteredCandidates) { candidate in
+                        candidateRow(candidate)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
+            }
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                onConfirm(selectedCandidates)
+            } label: {
+                Text(verbatim: ctaTitle)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(selectedIDs.isEmpty)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x3)
+        }
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: selectedIDs)
+        .sensoryFeedback(.selection, trigger: selectedIDs.count)
+    }
+
+    private var selectedAvatarTray: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x3) {
+                ForEach(selectedCandidates) { candidate in
+                    selectedBubble(candidate)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
+        }
+    }
+
+    private func selectedBubble(_ candidate: CYInviteCandidate) -> some View {
+        Button {
+            toggle(candidate.id)
+        } label: {
+            VStack(spacing: CYDS.Space.x1) {
+                ZStack(alignment: .topTrailing) {
+                    avatarCircle(candidate, size: 48)
+                    Image(systemName: "xmark")
+                        .cyText(.micro, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: 18, height: 18)
+                        .background(CYDS.Tone.accent, in: Circle())
+                        .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 1.5))
+                        .offset(x: 3, y: -3)
+                        .accessibilityHidden(true)
+                }
+                Text(verbatim: candidate.name)
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+                    .frame(maxWidth: 56)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(candidate.name)"))
+    }
+
+    private func candidateRow(_ candidate: CYInviteCandidate) -> some View {
+        let isSelected = selectedIDs.contains(candidate.id)
+        return Button {
+            toggle(candidate.id)
+        } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                avatarCircle(candidate, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: candidate.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    if let subtitle = candidate.subtitle, !subtitle.isEmpty {
+                        Text(verbatim: subtitle)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                checkmarkCircle(isSelected: isSelected)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .background(
+                isSelected ? CYDS.Tone.raised : CYDS.Tone.card,
+                in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CYListRowButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func checkmarkCircle(isSelected: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(isSelected ? CYDS.Tone.accent : Color.clear)
+                .frame(width: 24, height: 24)
+            Circle()
+                .strokeBorder(isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline, lineWidth: 1.5)
+                .frame(width: 24, height: 24)
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .cyText(.caption, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func avatarCircle(_ candidate: CYInviteCandidate, size: CGFloat) -> some View {
+        let accent = CYCollectiblePalette.accent(at: candidate.accentIndex)
+        let initial = String(candidate.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+        return Group {
+            if let url = candidate.avatarURL {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        avatarPlaceholder(initial: initial, accent: accent)
+                    }
+                }
+            } else {
+                avatarPlaceholder(initial: initial, accent: accent)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+
+    private func avatarPlaceholder(initial: String, accent: Color) -> some View {
+        ZStack {
+            Circle().fill(accent.opacity(0.24))
+            if initial.isEmpty {
+                Image(systemName: "person.fill")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            } else {
+                Text(verbatim: initial)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+        }
+    }
+
+    private func toggle(_ id: String) {
+        withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+            if selectedIDs.contains(id) {
+                selectedIDs.remove(id)
+            } else {
+                selectedIDs.insert(id)
+            }
+        }
     }
 }

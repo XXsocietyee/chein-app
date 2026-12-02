@@ -488,3 +488,331 @@ struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
         .sensoryFeedback(.selection, trigger: toggleTick)
     }
 }
+
+// MARK: - Interactive 3D Badge / Stamp Detail Modal (@CollectUI Photo Stamp)
+
+/// Model for `CYBadgeStampModal` representing an unlocked or locked collectible stamp / badge.
+struct CYBadgeStampItem: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let story: String
+    let isUnlocked: Bool
+    let unlockedDate: String?
+    let symbolName: String
+    let imageURL: URL?
+    let accentIndex: Int
+    /// 0.0...1.0 progress shown when locked; nil hides the bar.
+    let progress: Double?
+    let progressLabel: String?
+
+    init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        story: String = "",
+        isUnlocked: Bool,
+        unlockedDate: String? = nil,
+        symbolName: String = "seal.fill",
+        imageURL: URL? = nil,
+        accentIndex: Int = 0,
+        progress: Double? = nil,
+        progressLabel: String? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.story = story
+        self.isUnlocked = isUnlocked
+        self.unlockedDate = unlockedDate
+        self.symbolName = symbolName
+        self.imageURL = imageURL
+        self.accentIndex = accentIndex
+        self.progress = progress
+        self.progressLabel = progressLabel
+    }
+}
+
+/// Tactile dark 3D badge / stamp detail sheet (`@CollectUI` Photo Stamp):
+/// - NO `✕` close button: native drag-to-dismiss + bottom 52 pt solid white `完成` pill
+/// - 160×160 sculpted metallic medallion with radial ambient glow (`CYCollectiblePalette`)
+/// - Dual-axis finger-drag 3D tilt (`rotation3DEffect`) + live moving specular highlight sheen + spring snap-back (`CYMotion.snappy`)
+/// - Soft tactile haptic pulse via `.sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: tiltPulse)`
+struct CYBadgeStampModal: View {
+    let item: CYBadgeStampItem
+    var doneTitle: String = "完成"
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragOffset: CGSize = .zero
+    @State private var isDragging = false
+    @State private var tiltPulse = 0
+
+    private var accent: Color {
+        CYCollectiblePalette.accent(at: item.accentIndex)
+    }
+
+    private var tiltX: Double {
+        guard !reduceMotion else { return 0 }
+        return min(max(Double(-dragOffset.height / 7), -24), 24)
+    }
+
+    private var tiltY: Double {
+        guard !reduceMotion else { return 0 }
+        return min(max(Double(dragOffset.width / 7), -24), 24)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x5) {
+                medallionStage
+                    .padding(.top, CYDS.Space.x4)
+
+                VStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: item.title)
+                        .cyText(.pageTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+
+                    statusPillRow
+                }
+
+                if item.isUnlocked, let date = item.unlockedDate, !date.isEmpty {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "calendar")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                        Text(verbatim: date)
+                            .cyText(.meta)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+
+                if !item.story.isEmpty {
+                    Text(verbatim: item.story)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.x2)
+                }
+
+                if !item.isUnlocked, let progress = item.progress {
+                    lockedProgressBar(progress)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CYDS.Space.x5)
+            .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.card.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                dismiss()
+            } label: {
+                Text(verbatim: doneTitle)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x4)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CYDS.Tone.card)
+        .cyPlainPlayer()
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: tiltPulse)
+    }
+
+    private var medallionStage: some View {
+        ZStack {
+            if item.isUnlocked {
+                CYAmbientGlow(color: accent, radius: 118, opacity: 0.34)
+                    .frame(width: 224, height: 224)
+            }
+            medallionDisc
+                .frame(width: 160, height: 160)
+                .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+                .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .scaleEffect((isDragging && !reduceMotion) ? 1.03 : 1.0)
+                .gesture(tiltDragGesture)
+        }
+        .frame(height: 196)
+    }
+
+    private var medallionDisc: some View {
+        ZStack {
+            Circle()
+                .fill(discFill)
+
+            medallionArtwork
+
+            if item.isUnlocked {
+                specularSheen
+            }
+
+            Circle()
+                .strokeBorder(outerRim, lineWidth: item.isUnlocked ? 3 : 1.5)
+
+            Circle()
+                .inset(by: 8)
+                .strokeBorder(
+                    item.isUnlocked ? accent.opacity(0.36) : CYDS.Tone.hairline.opacity(0.6),
+                    style: item.isUnlocked
+                        ? StrokeStyle(lineWidth: 1)
+                        : StrokeStyle(lineWidth: 1, dash: [4, 4])
+                )
+        }
+        .clipShape(Circle())
+    }
+
+    private var discFill: LinearGradient {
+        LinearGradient(
+            colors: item.isUnlocked
+                ? [accent.opacity(0.34), CYCollectiblePalette.obsidianSurface, accent.opacity(0.16)]
+                : [CYDS.Tone.raised, CYDS.Tone.bg],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var outerRim: AngularGradient {
+        AngularGradient(
+            colors: item.isUnlocked
+                ? [accent, Color.white.opacity(0.85), accent.opacity(0.55), CYCollectiblePalette.champagneDeep, accent]
+                : [CYDS.Tone.hairline, CYDS.Tone.raised, CYDS.Tone.hairline],
+            center: .center
+        )
+    }
+
+    @ViewBuilder
+    private var medallionArtwork: some View {
+        if let url = item.imageURL {
+            CYAsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                        .cyLockedArt(!item.isUnlocked)
+                } else {
+                    medallionSymbol
+                }
+            }
+            .frame(width: 124, height: 124)
+            .clipShape(Circle())
+        } else {
+            medallionSymbol
+        }
+    }
+
+    private var medallionSymbol: some View {
+        Image(systemName: item.isUnlocked ? item.symbolName : "lock.fill")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 66, height: 66)
+            .foregroundStyle(
+                LinearGradient(
+                    colors: item.isUnlocked
+                        ? [Color.white, accent]
+                        : [CYDS.Tone.text3, CYDS.Tone.text3.opacity(0.55)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .accessibilityHidden(true)
+    }
+
+    /// Live moving specular highlight sheen tracking finger tilt across the metallic surface.
+    private var specularSheen: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.22),
+                .init(color: Color.white.opacity(0.38), location: 0.48),
+                .init(color: CYCollectiblePalette.champagneLight.opacity(0.24), location: 0.56),
+                .init(color: .clear, location: 0.78)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .frame(width: 240, height: 240)
+        .offset(x: dragOffset.width * 0.75, y: dragOffset.height * 0.75)
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var statusPillRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: item.isUnlocked ? "checkmark.seal.fill" : "lock.fill")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(item.isUnlocked ? CYDS.Tone.success : CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+                Text(verbatim: item.isUnlocked ? "已点亮" : "未解锁")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(item.isUnlocked ? CYDS.Tone.text : CYDS.Tone.text2)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x1)
+            .background(CYDS.Tone.raised, in: Capsule())
+
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+                Text(verbatim: subtitle)
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            }
+        }
+    }
+
+    private func lockedProgressBar(_ rawProgress: Double) -> some View {
+        let clamped = min(max(rawProgress, 0), 1)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack {
+                Text(verbatim: item.progressLabel ?? "解锁进度")
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: 0)
+                Text(verbatim: "\(Int((clamped * 100).rounded()))%")
+                    .cyText(.caption, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(CYDS.Tone.raised)
+                    Capsule()
+                        .fill(accent)
+                        .frame(width: max(6, proxy.size.width * clamped))
+                }
+            }
+            .frame(height: 6)
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var tiltDragGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if !isDragging {
+                    isDragging = true
+                    tiltPulse += 1
+                }
+                dragOffset = value.translation
+            }
+            .onEnded { _ in
+                tiltPulse += 1
+                withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+                    isDragging = false
+                    dragOffset = .zero
+                }
+            }
+    }
+}

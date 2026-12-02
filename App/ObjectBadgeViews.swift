@@ -45,9 +45,11 @@ private enum ObjectBadgeWallColumns {
     @CYAlbumSeen private var seen
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
-    /// Opened grid cell (slot identifier). Cells are plain buttons, not `NavigationLink`s: inside a List row the system
-    /// draws a disclosure chevron next to every link, which put stray chevrons between the grid's badges.
+    @Environment(\.locale) private var locale
+    /// Opened grid cell (slot identifier). Kept for compatibility with deep-link routes.
     @State private var openSlot: String?
+    @State private var selectedBadgeModal: CYBadgeStampItem?
+    @State private var badgeTapTick = 0
     /// Bumped by the partial-result 重试; `ProfileReadScreen` reads again and keeps the identity cards on screen.
     @State private var partialReloadToken = 0
     /// BWALL-3: two columns at the default text size, one column when Dynamic Type is an accessibility size.
@@ -118,6 +120,11 @@ private enum ObjectBadgeWallColumns {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
                 }
             }
+            .sheet(item: $selectedBadgeModal) { item in
+                CYBadgeStampModal(item: item)
+                    .accessibilityIdentifier("objects.badge.detail")
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: badgeTapTick)
         }.cyPlainPlayer().modifier(ObjectBadgeWallTitleModifier(key: "profile.badges.title"))
             .cyHideTabBar()
             // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
@@ -136,11 +143,57 @@ private enum ObjectBadgeWallColumns {
     private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall, accentIndex: Int = 0) -> some View {
         let isNew = ObjectBadgeAlbumItem.isNew(badge) && !seen.contains(ObjectBadgeAlbumItem.seenKey(badge))
         return Button {
-            openSlot = albumID
+            badgeTapTick += 1
+            selectedBadgeModal = makeBadgeModalItem(badge, identifier: identifier, wall: wall, accentIndex: accentIndex)
         } label: {
             ObjectBadgeWallBadgeLabel(badge: badge, isNew: isNew, accentIndex: accentIndex)
                 .cyHeroSource(albumID, in: hero)
         }.accessibilityIdentifier(identifier)
+    }
+
+    private func makeBadgeModalItem(_ badge: ProfileBadgeSelection, identifier: String, wall: ProfileBadgeWall, accentIndex: Int) -> CYBadgeStampItem {
+        let summary = ObjectBadgeWallSummary(wall: wall)
+        let title = badge.name.isEmpty ? ChannelCopy.text("徽章", "Badge", locale: locale) : badge.name
+        let subtitle: String
+        let story: String
+        let unlockedDate: String?
+        let symbolName: String
+        switch badge {
+        case .identity(let value):
+            let names: [(String, String)] = [("探索", "Explore"), ("创造", "Create"), ("组织", "Organize"), ("连接", "Connect"), ("共创", "Co-create")]
+            let track = ObjectBadgePresentation.track(category: value.category)
+            let pair = names[names.indices.contains(track) ? track : 0]
+            subtitle = ChannelCopy.text(pair.0, pair.1, locale: locale)
+            let desc = value.statement.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hint = value.unlockHint.trimmingCharacters(in: .whitespacesAndNewlines)
+            story = value.unlocked ? (desc.isEmpty ? hint : desc) : (hint.isEmpty ? desc : hint)
+            unlockedDate = value.unlocked ? ObjectBadgePresentation.date(value.unlockTime) : nil
+            symbolName = "rosette"
+        case .medal(let value):
+            subtitle = value.isAchievement
+                ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
+                : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
+            let cond = value.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
+            story = cond.isEmpty ? ChannelCopy.text("城市节点点亮奖励", "Reward for lighting a city node", locale: locale) : cond
+            unlockedDate = ObjectBadgePresentation.date(value.getTime)
+            symbolName = value.isAchievement ? "crown.fill" : "medal.fill"
+        }
+        let progress: Double? = badge.isLocked && summary.total > 0
+            ? Double(summary.unlocked) / Double(summary.total)
+            : nil
+        return CYBadgeStampItem(
+            id: identifier,
+            title: title,
+            subtitle: subtitle,
+            story: story,
+            isUnlocked: !badge.isLocked,
+            unlockedDate: unlockedDate,
+            symbolName: symbolName,
+            imageURL: QuestifyCardArtwork.safeURL(badge.image),
+            accentIndex: accentIndex,
+            progress: progress,
+            progressLabel: badge.isLocked ? ChannelCopy.text("徽章墙进度", "Badge wall progress", locale: locale) : nil
+        )
     }
     private func destination(_ badge: ProfileBadgeSelection, albumID: String, wall: ProfileBadgeWall) -> some View {
         let capturedIdentity = reader.identity

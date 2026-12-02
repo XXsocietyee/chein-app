@@ -409,7 +409,8 @@ struct TopicDetailView: View {
                         systemImage: "map.fill"
                     )
                 ],
-                selection: $tab
+                selection: $tab,
+                isMinimized: heroScrolledAway
             )
             .accessibilityIdentifier("topic.tabs")
         }

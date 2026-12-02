@@ -149,15 +149,38 @@ extension View {
 
     /// Apple iOS 26 native transparent gradient top edge — NEVER a solid dark top bar box.
     /// Content and full-bleed photos scroll smoothly underneath with a soft edge fade.
+    /// Set `progressiveBlur: true` to layer a variable-mask progressive blur veil under the status bar / nav chrome.
     @ViewBuilder
-    func cyTransparentEdgeNav() -> some View {
+    func cyTransparentEdgeNav(progressiveBlur: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
-            self
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .scrollEdgeEffectStyle(.soft, for: .top)
+            if progressiveBlur {
+                self
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .scrollEdgeEffectStyle(.soft, for: .top)
+                    .cyProgressiveEdgeBlur(edge: .top)
+            } else {
+                self
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .scrollEdgeEffectStyle(.soft, for: .top)
+            }
         } else {
-            self
-                .toolbarBackground(.hidden, for: .navigationBar)
+            if progressiveBlur {
+                self
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .cyProgressiveEdgeBlur(edge: .top)
+            } else {
+                self
+                    .toolbarBackground(.hidden, for: .navigationBar)
+            }
+        }
+    }
+
+    /// Multi-stop variable-mask progressive blur feathering along the top or bottom viewport edge.
+    /// Non-interactive (`.allowsHitTesting(false)`) so underlying scroll views and controls remain responsive.
+    func cyProgressiveEdgeBlur(edge: VerticalEdge = .top, height: CGFloat = 76) -> some View {
+        overlay(alignment: edge == .top ? .top : .bottom) {
+            CYProgressiveEdgeBlur(edge: edge, height: height)
+                .ignoresSafeArea(edges: edge == .top ? .top : .bottom)
         }
     }
 
@@ -188,6 +211,64 @@ private struct CYRootHeaderModifier: ViewModifier {
             .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: titleKey ?? tab.titleKey), locale: locale))
             .navigationBarTitleDisplayMode(.large)
             .cyTransparentEdgeNav()
+    }
+}
+
+/// True multi-stop variable-mask progressive edge blur (`@davidmokos_` + Apple HIG 2026):
+/// stacks three `.ultraThinMaterial` passes with progressively tighter gradient masks plus a subtle dark vignette feather.
+/// Falls back to a clean dark ramp under Reduce Transparency and never intercepts touches.
+struct CYProgressiveEdgeBlur: View {
+    var edge: VerticalEdge = .top
+    var height: CGFloat = 76
+    var tint: Color = CYDS.Tone.bg
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var startPoint: UnitPoint { edge == .top ? .top : .bottom }
+    private var endPoint: UnitPoint { edge == .top ? .bottom : .top }
+
+    var body: some View {
+        ZStack {
+            if !reduceTransparency {
+                blurPass(midStop: 0.65, endStop: 1.0, opacity: 0.45)
+                blurPass(midStop: 0.42, endStop: 0.78, opacity: 0.72)
+                blurPass(midStop: 0.22, endStop: 0.52, opacity: 1.0)
+            }
+            vignetteFeather
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func blurPass(midStop: CGFloat, endStop: CGFloat, opacity: Double) -> some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .opacity(opacity)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.62), location: midStop),
+                        .init(color: .clear, location: endStop)
+                    ],
+                    startPoint: startPoint,
+                    endPoint: endPoint
+                )
+            }
+    }
+
+    private var vignetteFeather: some View {
+        LinearGradient(
+            stops: [
+                .init(color: tint.opacity(reduceTransparency ? 0.88 : 0.44), location: 0),
+                .init(color: tint.opacity(reduceTransparency ? 0.52 : 0.16), location: 0.48),
+                .init(color: .clear, location: 1.0)
+            ],
+            startPoint: startPoint,
+            endPoint: endPoint
+        )
     }
 }
 
