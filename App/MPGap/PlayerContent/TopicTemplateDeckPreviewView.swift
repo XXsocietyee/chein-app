@@ -10,6 +10,7 @@ public struct TopicTemplateDeckPreviewView: View {
     public var introChapters: [TopicTemplateIntroChapter] = []
 
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @QuestifyReduceMotion private var reduceMotion
     /// R9-PC-A-N1: MP check / clock icons follow Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var checkIconSide: CGFloat = 18
@@ -31,65 +32,84 @@ public struct TopicTemplateDeckPreviewView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                if !preview.cards.isEmpty {
-                    TabView(selection: $selectedIndex) {
-                        ForEach(Array(preview.cards.enumerated()), id: \.element.id) { index, card in
-                            deckCard(card, isSelected: index == selectedIndex)
-                                .padding(.horizontal, CYSpacing.md)
-                                .tag(index)
-                        }
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                ZStack(alignment: .bottom) {
+                    CYFullBleedHero(height: 410, blurStart: 0.2) {
+                        frontArtwork
+                            .blur(radius: reduceTransparency ? 0 : 24)
+                            .saturation(1.3)
+                            .scaleEffect(1.16)
+                    } caption: {
+                        EmptyView()
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .automatic))
-                    .frame(height: 300)
-                    .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: selectedIndex)
-                    .cyHaptic(.selection, trigger: selectedIndex)
-                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .clipped()
 
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text(preview.name)
-                        .font(.title2.bold())
-
-                    ForEach(Array(checkLines.enumerated()), id: \.offset) { _, check in
-                        // Round 4 image parity: MP `art/tab/check.svg` (topic-preview/index.wxml:40).
-                        Label {
-                            Text(verbatim: check)
-                        } icon: {
-                            MPAsset.FeatureIcon.pagesTemplatedetailArtTabCheck.resizable().scaledToFit()
-                                .accessibilityHidden(true)
-                                .frame(width: checkIconSide, height: checkIconSide)
-                        }
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if let desc = preview.description, !desc.isEmpty {
-                        Text(desc)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, CYSpacing.xs)
-                    }
-
-                    // mp-r3-publish: MP `tp-intro__ch` — each chapter's heading (第一章 · name / 终章) and its guide.
-                    ForEach(Array(introChapters.enumerated()), id: \.element.id) { index, chapter in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: chapterHeading(index, count: introChapters.count, name: chapter.name))
-                                .font(.subheadline.weight(.semibold))
-                            if !chapter.guide.isEmpty {
-                                Text(verbatim: chapter.guide)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                    if !preview.cards.isEmpty {
+                        TabView(selection: $selectedIndex) {
+                            ForEach(Array(preview.cards.enumerated()), id: \.element.id) { index, card in
+                                deckCard(card, isSelected: index == selectedIndex)
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                                    .tag(index)
                             }
                         }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .padding(.top, index == 0 ? CYSpacing.xs : 0)
+                        .tabViewStyle(.page(indexDisplayMode: .automatic))
+                        .frame(height: 310)
+                        .padding(.top, 100)
+                        .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: selectedIndex)
+                        .cyHaptic(.selection, trigger: selectedIndex)
                     }
                 }
-                .padding(.horizontal, CYSpacing.md)
+
+                CYGroupedSectionCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text(preview.name)
+                            .cyText(.pageTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+
+                        ForEach(Array(checkLines.enumerated()), id: \.offset) { _, check in
+                            // Round 4 image parity: MP `art/tab/check.svg` (topic-preview/index.wxml:40).
+                            Label {
+                                Text(verbatim: check)
+                            } icon: {
+                                MPAsset.FeatureIcon.pagesTemplatedetailArtTabCheck.resizable().scaledToFit()
+                                    .accessibilityHidden(true)
+                                    .frame(width: checkIconSide, height: checkIconSide)
+                            }
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        }
+
+                        if let desc = preview.description, !desc.isEmpty {
+                            Text(desc)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .padding(.top, CYDS.Space.x1)
+                        }
+
+                        // mp-r3-publish: MP `tp-intro__ch` — each chapter's heading (第一章 · name / 终章) and its guide.
+                        ForEach(Array(introChapters.enumerated()), id: \.element.id) { index, chapter in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: chapterHeading(index, count: introChapters.count, name: chapter.name))
+                                    .cyText(.label, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                if !chapter.guide.isEmpty {
+                                    Text(verbatim: chapter.guide)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityElement(children: .combine)
+                            .padding(.top, index == 0 ? CYDS.Space.x1 : 0)
+                        }
+                    }
+                }
             }
-            .padding(.vertical, CYSpacing.md)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .ignoresSafeArea(edges: .top)
+        .cyPageBackground()
         .cyPageTitle("topicPreview.title")
         // G11 v2 (§6.3): the page actions float over the content with no bar behind them.
         .cyFloatingPrimary {
