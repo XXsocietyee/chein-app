@@ -89,9 +89,18 @@ private struct ProfileComplaintPresentationKey: Hashable {
     @State private var sending: ProfileComplaintSubmissionController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Field?
     private enum Field: Hashable { case reason, contact }
     private let onSignIn: (() -> Void)?
+    private var complaintSubmitPhase: CYSubmitPhase {
+        switch sending.state {
+        case .sending: return .working
+        case .succeeded: return .done
+        case .failed: return .failed
+        default: return .idle
+        }
+    }
     init(reader: any CoopFlowReading, isCurrent: @escaping @MainActor () -> Bool, submitter: (any ProfileComplaintSubmitting)?,
          onSignIn: (() -> Void)? = nil) {
         self.reader = reader
@@ -101,70 +110,91 @@ private struct ProfileComplaintPresentationKey: Hashable {
         _progress = State(initialValue: .init(reader: reader, isCurrent: isCurrent))
     }
     var body: some View {
-        Form {
-            // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
-            // cy-page-title, no subtitle line, so the content starts with the form.
-            if !model.contextMatches {
-                Text("profile.complaint.retired").accessibilityIdentifier("profile.complaint.retired")
-            } else if let review = model.review {
-                reviewSection(review)
-            } else {
-                if model.isLoading && model.topics == nil {
-                    // Source copy: 正在加载可投诉的活动. k60 #128 (P42): the first read is the form's own skeleton.
-                    CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics")
-                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
-                } else if model.isLoading {
-                    // Re-read above the kept topics: inline busy row (P10).
-                    ProgressView { Text("profile.complaint.loadingTopics") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
-                }
-                if let issue = model.issue {
-                    Section {
-                        // mp-states r3 (MP complaint wxml:19-31): 登录后发起投诉与查看进展 · 登录, or 可投诉活动加载失败 with the
-                        // reason under it and 重试 — the one state pattern (ContentUnavailableView, one system button).
-                        ContentUnavailableView {
-                            Label { Text(LocalizedStringKey(complaintStateTitleKey(issue))).accessibilityIdentifier("profile.complaint.issueTitle") } icon: {
-                                Image(systemName: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : issue == .denied ? "lock" : "exclamationmark.triangle")
-                            }
-                        } description: {
-                            if issue == .failed {
-                                Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : issue.titleKey))
-                                    .accessibilityIdentifier("profile.complaint.issue")
-                            }
-                        } actions: { CYStateActions {
-                            if issue == .failed || issue == .denied {
-                                Button("action.retry") { Task { await model.load() } }
-                                    .buttonStyle(.cy(.secondary))
-                                    .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
-                            } else if issue == .signIn, let onSignIn {
-                                Button("auth.signIn", action: onSignIn)
-                                    .buttonStyle(.cy(.primary))
-                                    .accessibilityIdentifier("profile.complaint.signIn")
-                            }
-                        } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
+                // cy-page-title, no subtitle line, so the content starts with the form.
+                if !model.contextMatches {
+                    CYGroupedSectionCard {
+                        Text("profile.complaint.retired").cyText(.body).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("profile.complaint.retired")
                     }
-                }
-                if let topics = model.topics {
-                    if topics.isEmpty && model.issue == nil && !model.isLoading {
-                        Section {
-                            // Native restyle r1 (spec §3.5): empty source list as a ContentUnavailableView.
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let review = model.review {
+                    reviewSection(review)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    if model.isLoading && model.topics == nil {
+                        // Source copy: 正在加载可投诉的活动. k60 #128 (P42): the first read is the form's own skeleton.
+                        CYGroupedSectionCard { CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics").accessibilityIdentifier("profile.complaint.loading") }
+                    } else if model.isLoading {
+                        // Re-read above the kept topics: inline busy row (P10).
+                        CYGroupedSectionCard {
+                            ProgressView { Text("profile.complaint.loadingTopics").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                                .frame(maxWidth: .infinity).accessibilityIdentifier("profile.complaint.loading")
+                        }
+                    }
+                    if let issue = model.issue {
+                        CYGroupedSectionCard {
+                            // mp-states r3 (MP complaint wxml:19-31): 登录后发起投诉与查看进展 · 登录, or 可投诉活动加载失败 with the
+                            // reason under it and 重试 — the one state pattern (ContentUnavailableView, one system button).
                             ContentUnavailableView {
-                                Label { Text("profile.complaint.sourceEmpty").accessibilityIdentifier("profile.complaint.empty") } icon: {
-                                    Image(systemName: "tray")
+                                Label { Text(LocalizedStringKey(complaintStateTitleKey(issue))).accessibilityIdentifier("profile.complaint.issueTitle") } icon: {
+                                    Image(systemName: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : issue == .denied ? "lock" : "exclamationmark.triangle")
+                                }
+                            } description: {
+                                if issue == .failed {
+                                    Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : issue.titleKey))
+                                        .accessibilityIdentifier("profile.complaint.issue")
+                                }
+                            } actions: { CYStateActions {
+                                if issue == .failed || issue == .denied {
+                                    Button("action.retry") { Task { await model.load() } }
+                                        .buttonStyle(.cy(.secondary))
+                                        .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
+                                } else if issue == .signIn, let onSignIn {
+                                    Button("auth.signIn", action: onSignIn)
+                                        .buttonStyle(.cy(.primary))
+                                        .accessibilityIdentifier("profile.complaint.signIn")
+                                }
+                            } }
+                        }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    if let topics = model.topics {
+                        if topics.isEmpty && model.issue == nil && !model.isLoading {
+                            CYGroupedSectionCard {
+                                // Native restyle r1 (spec §3.5): empty source list as a ContentUnavailableView.
+                                ContentUnavailableView {
+                                    Label { Text("profile.complaint.sourceEmpty").accessibilityIdentifier("profile.complaint.empty") } icon: {
+                                        Image(systemName: "tray")
+                                    }
                                 }
                             }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if !topics.isEmpty {
+                            editor(topics).disabled(!model.canEdit)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
-                    } else if !topics.isEmpty {
-                        editor(topics).disabled(!model.canEdit)
+                    }
+                    // K50 (MP complaint wxml:85 `cp-history wx:if="{{!readAccess}}"`): 我的处理进展 is hidden while the page
+                    // asks to sign in or the identity is denied; a topics read failure still shows it.
+                    if model.contextMatches && model.issue != .signIn && model.issue != .denied {
+                        CYGroupedSectionCard {
+                            ProfileComplaintProgressSection(model: progress)
+                        }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
-                // K50 (MP complaint wxml:85 `cp-history wx:if="{{!readAccess}}"`): 我的处理进展 is hidden while the page
-                // asks to sign in or the identity is denied; a topics read failure still shows it.
-                if model.contextMatches && model.issue != .signIn && model.issue != .denied {
-                    ProfileComplaintProgressSection(model: progress)
-                }
             }
+            .padding(.vertical, CYDS.Space.x3)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.review != nil)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.topics?.count ?? -1)
+        }
+        .background(CYDS.Tone.bg)
+        .cyFloatingPrimary {
+            floatingComplaintAction
         }
         .cyPushedChrome(domain: .player)
         .cyPageTitle("profile.complaint.pageTitle")
@@ -214,60 +244,32 @@ private struct ProfileComplaintPresentationKey: Hashable {
         case .denied: return "profile.complaint.state.denied"
         }
     }
-    private func editor(_ topics: [ProfileComplaintTopic]) -> some View {
-        Group {
-            Section("profile.complaint.topic") {
-                Picker("profile.complaint.topic", selection: Binding<Int?>(
-                    get: { model.draft.topicID }, set: { value in model.change { $0.topicID = value } })) {
-                    Text("profile.complaint.chooseTopicPrompt").tag(Optional<Int>.none)
-                    ForEach(topics) { topic in
-                        topicLabel(topic).tag(Optional(topic.id))
+    @ViewBuilder private var floatingComplaintAction: some View {
+        if model.contextMatches {
+            if model.review != nil {
+                if sending.state != .succeeded, sending.isConfigured {
+                    CYSubmitButton(
+                        LocalizedStringKey(sending.state == .sending ? "profile.complaint.submit.sending" : "profile.complaint.submit.action"),
+                        doneTitle: "profile.complaint.submit.done",
+                        phase: complaintSubmitPhase,
+                        kind: .primary,
+                        fullWidth: true
+                    ) {
+                        confirmingSend = true
                     }
-                }.accessibilityIdentifier("profile.complaint.topic")
-                Picker("profile.complaint.kind", selection: Binding<ProfileComplaintKind?>(
-                    get: { model.draft.kind }, set: { value in model.change { $0.kind = value } })) {
-                    Text("profile.complaint.chooseKindPrompt").tag(Optional<ProfileComplaintKind>.none)
-                    ForEach(ProfileComplaintKind.allCases) { kind in
-                        Text(LocalizedStringKey(kind.titleKey)).tag(Optional(kind))
-                    }
-                }.accessibilityIdentifier("profile.complaint.kind")
-            }
-            Section {
-                // Source placeholder: 请详细描述遇到的问题… (the system prompt of a multi-line TextField).
-                TextField("profile.complaint.reason", text: Binding(get: { model.draft.reason }, set: { value in model.change { $0.reason = value } }),
-                          prompt: Text("profile.complaint.reasonPlaceholder"), axis: .vertical)
-                    .lineLimit(6...12)
-                    .focused($focused, equals: .reason)
-                    .accessibilityLabel(Text("profile.complaint.reason"))
-                    .accessibilityIdentifier("profile.complaint.reason")
-            } header: {
-                Text("profile.complaint.reason")
-            } footer: {
-                // Counter mirrors the 500 UTF-16 unit rule enforced by the draft validation.
-                let used = model.draft.reason.utf16.count
-                Text(verbatim: "\(used)/500").monospacedDigit()
-                    .foregroundStyle(used > 500 ? CYColor.dangerText : Color.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    // "12/500" was read as "12 slash 500".
-                    .accessibilityLabel(Text("a11y.value.characters \(used) \(500)"))
-                    .accessibilityIdentifier("profile.complaint.reasonCount")
-            }
-            Section("profile.complaint.contact") {
-                TextField("profile.complaint.optional", text: Binding(get: { model.draft.contact },
-                    set: { value in model.change { $0.contact = value } }), prompt: Text("profile.complaint.contactPlaceholder"))
-                    .focused($focused, equals: .contact).textInputAutocapitalization(.never)
-                    .submitLabel(.done)
-                    .accessibilityLabel(Text("profile.complaint.contact"))
-                    .accessibilityIdentifier("profile.complaint.contact")
-            }
-            Section {
-                if let validation = model.validation {
-                    Text(LocalizedStringKey(validation.titleKey)).font(.subheadline).foregroundStyle(CYColor.dangerText)
-                        .accessibilityIdentifier("profile.complaint.validation")
+                    .disabled(!sending.canSend(review: model.review))
+                    .accessibilityIdentifier("profile.complaint.submit.action")
                 }
+            } else if let topics = model.topics, !topics.isEmpty {
                 // PLY-27-3: one primary 提交投诉 (complaint/index.wxml:75-76). A valid draft goes straight to the
                 // confirm sheet; the review section below only remains as the fallback after a cancel or failure.
-                Button {
+                CYSubmitButton(
+                    LocalizedStringKey(sending.isConfigured ? "profile.complaint.submit.action" : "profile.complaint.review"),
+                    doneTitle: "profile.complaint.submit.done",
+                    phase: complaintSubmitPhase,
+                    kind: .primary,
+                    fullWidth: true
+                ) {
                     focused = nil
                     if !model.beginReview() {
                         switch model.validation {
@@ -278,68 +280,134 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     } else if sending.isConfigured, sending.canSend(review: model.review) {
                         confirmingSend = true
                     }
-                } label: {
-                    Text(LocalizedStringKey(sending.isConfigured ? "profile.complaint.submit.action" : "profile.complaint.review"))
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary))
                 // PLY-27-6: MP complaint/index.js:283-287 keeps 提交投诉 disabled until a topic is chosen and the reason
                 // has 5 characters; over-limit text still reaches the inline message on tap.
-                .disabled({
-                    let blocking = model.draft.validation(topics: model.topics ?? [])
+                .disabled(!model.canEdit || {
+                    let blocking = model.draft.validation(topics: topics)
                     return blocking == .topic || blocking == .reasonShort
                 }())
                 .accessibilityIdentifier("profile.complaint.review")
             }
         }
     }
+
+    private func editor(_ topics: [ProfileComplaintTopic]) -> some View {
+        Group {
+            CYGroupedSectionCard("profile.complaint.topic") {
+                HStack(spacing: CYDS.Space.x2) {
+                    Text("profile.complaint.topic").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Picker("profile.complaint.topic", selection: Binding<Int?>(
+                        get: { model.draft.topicID }, set: { value in model.change { $0.topicID = value } })) {
+                        Text("profile.complaint.chooseTopicPrompt").tag(Optional<Int>.none)
+                        ForEach(topics) { topic in
+                            topicLabel(topic).tag(Optional(topic.id))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(CYDS.Tone.text2)
+                    .accessibilityIdentifier("profile.complaint.topic")
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                Divider().overlay(CYDS.Tone.hairline)
+                HStack(spacing: CYDS.Space.x2) {
+                    Text("profile.complaint.kind").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Picker("profile.complaint.kind", selection: Binding<ProfileComplaintKind?>(
+                        get: { model.draft.kind }, set: { value in model.change { $0.kind = value } })) {
+                        Text("profile.complaint.chooseKindPrompt").tag(Optional<ProfileComplaintKind>.none)
+                        ForEach(ProfileComplaintKind.allCases) { kind in
+                            Text(LocalizedStringKey(kind.titleKey)).tag(Optional(kind))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(CYDS.Tone.text2)
+                    .accessibilityIdentifier("profile.complaint.kind")
+                }
+                .frame(minHeight: CYDS.Size.touch)
+            }
+            CYGroupedSectionCard("profile.complaint.reason") {
+                // Source placeholder: 请详细描述遇到的问题… (the system prompt of a multi-line TextField).
+                TextField("profile.complaint.reason", text: Binding(get: { model.draft.reason }, set: { value in model.change { $0.reason = value } }),
+                          prompt: Text("profile.complaint.reasonPlaceholder"), axis: .vertical)
+                    .lineLimit(6...12)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .focused($focused, equals: .reason)
+                    .accessibilityLabel(Text("profile.complaint.reason"))
+                    .accessibilityIdentifier("profile.complaint.reason")
+                // Counter mirrors the 500 UTF-16 unit rule enforced by the draft validation.
+                let used = model.draft.reason.utf16.count
+                Text(verbatim: "\(used)/500").monospacedDigit()
+                    .cyText(.meta)
+                    .foregroundStyle(used > 500 ? CYColor.dangerText : CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    // "12/500" was read as "12 slash 500".
+                    .accessibilityLabel(Text("a11y.value.characters \(used) \(500)"))
+                    .accessibilityIdentifier("profile.complaint.reasonCount")
+            }
+            CYGroupedSectionCard("profile.complaint.contact") {
+                TextField("profile.complaint.optional", text: Binding(get: { model.draft.contact },
+                    set: { value in model.change { $0.contact = value } }), prompt: Text("profile.complaint.contactPlaceholder"))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .focused($focused, equals: .contact).textInputAutocapitalization(.never)
+                    .submitLabel(.done)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .accessibilityLabel(Text("profile.complaint.contact"))
+                    .accessibilityIdentifier("profile.complaint.contact")
+            }
+            if let validation = model.validation {
+                Text(LocalizedStringKey(validation.titleKey))
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.dangerText)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("profile.complaint.validation")
+            }
+        }
+    }
     private func reviewSection(_ review: ProfileComplaintReview) -> some View {
         Group {
-            Section("profile.complaint.reviewTitle") {
-                topicLabel(review.topic).font(.headline)
-                Text(verbatim: review.reason).accessibilityIdentifier("profile.complaint.reviewText")
+            CYGroupedSectionCard("profile.complaint.reviewTitle") {
+                topicLabel(review.topic).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: review.reason).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("profile.complaint.reviewText")
                 if sending.state == .succeeded {
                     Label("profile.complaint.submit.done", systemImage: "checkmark.circle.fill")
+                        .cyText(.body)
                         .foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("profile.complaint.submit.done")
                 } else if !sending.isConfigured {
-                    Text("profile.complaint.notSubmitted").font(.subheadline).foregroundStyle(.secondary)
+                    Text("profile.complaint.notSubmitted").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("profile.complaint.notSubmitted")
                 }
             }
             if case .failed(let failure) = sending.state {
-                Section {
-                    Text(LocalizedStringKey(failure.titleKey)).foregroundStyle(CYColor.dangerText)
+                CYGroupedSectionCard {
+                    Text(LocalizedStringKey(failure.titleKey)).cyText(.body).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("profile.complaint.submit.failure")
                     if case .rejected(let message?) = failure {
-                        Text(verbatim: message).font(.subheadline).accessibilityIdentifier("profile.complaint.submit.serverMessage")
+                        Text(verbatim: message).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("profile.complaint.submit.serverMessage")
                     }
                 }
             }
-            Section {
+            VStack(spacing: CYDS.Space.x3) {
                 if sending.state == .succeeded {
                     Button("action.close") { model.retire(); sending.reset(); dismiss() }
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("profile.complaint.submit.close")
                 } else {
-                    if sending.isConfigured {
-                        Button {
-                            confirmingSend = true
-                        } label: {
-                            Text(LocalizedStringKey(sending.state == .sending ? "profile.complaint.submit.sending" : "profile.complaint.submit.action"))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.cy(.primary))
-                        .disabled(!sending.canSend(review: model.review))
-                        .accessibilityIdentifier("profile.complaint.submit.action")
-                    }
                     Button { model.continueEditing() } label: {
                         Text("profile.complaint.continueEditing").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.secondary))
-                        .disabled(sending.state == .sending)
-                        .accessibilityIdentifier("profile.complaint.continueEditing")
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(sending.state == .sending)
+                    .accessibilityIdentifier("profile.complaint.continueEditing")
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
     }
     private func topicLabel(_ topic: ProfileComplaintTopic) -> Text {

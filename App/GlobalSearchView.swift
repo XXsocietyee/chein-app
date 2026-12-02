@@ -5,6 +5,7 @@ import SwiftUI
     @Environment(\.themeDomain) private var themeDomain
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// R7-PC-A3-1 MP-first: MP search2 searches 主题、活动、俱乐部、商家 for every viewer (pages/search2/index.wxml:13;
     /// utils/discover-search.js:199-210 always requests the merchant lane), so players keep the merchant lane and copy.
     private var hidesMerchants: Bool { false }
@@ -81,57 +82,63 @@ import SwiftUI
     /// Mini-program `pages/search2`: search field with 筛选, then 搜索历史, 推荐搜索 and 类别, then the map entry.
     /// Results replace the suggestions in place (the mini-program pushes `search2/result`).
     var body: some View {
-        List {
-            Section {
-                // P-022: the keyword lives in the system search field (`.searchable`, drawn by `globalSearchField`);
-                // 筛选 is the first row, as Mail and Files put their filter under the field.
-                Button { openFilters() } label: {
-                    Label("searchMap.filters", systemImage: "line.3.horizontal.decrease.circle")
-                }
-                .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
-                .accessibilityIdentifier("searchMap.filters")
-                // PC-A-3-3: an empty Search submit shows the prompt inline, as form validation does; no request starts.
-                if let emptySearchNotice {
-                    Label(emptySearchNotice, systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("searchMap.emptySearchNotice")
-                }
-                if historyFailure { Text("searchMap.historyUnavailable").font(.footnote).foregroundStyle(.secondary) }
-                if showsOfflineExampleNote { Label("searchMap.offline", systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary) }
-            }
-            // The primary action appears once a keyword or category can search. An empty Search key
-            // shows the prompt and does not start a request. MP `search2/result` has no search button:
-            // once this query's results (or its request) are on screen, the button steps away.
-            if filter.canSearch && !loading && retainedResults.snapshot(in: resultContext) == nil {
-                Section {
+        let hasSnapshot = retainedResults.snapshot(in: resultContext) != nil
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                filterControlCard
+                // The primary action appears once a keyword or category can search. An empty Search key
+                // shows the prompt and does not start a request. MP `search2/result` has no search button:
+                // once this query's results (or its request) are on screen, the button steps away.
+                if filter.canSearch && !loading && !hasSnapshot {
                     Button { submitSearch() } label: {
                         Text("searchMap.search").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.primary)).disabled(!reader.isConfigured)
-                        .accessibilityIdentifier("searchMap.submit")
+                    .buttonStyle(.cy(.primary)).disabled(!reader.isConfigured)
+                    .accessibilityIdentifier("searchMap.submit")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            }
-            if !reader.isConfigured {
-                Section { SearchMapIssue(key: "searchMap.notConfigured").questifyCardListRow() }
-            } else {
-                if loading, retainedResults.snapshot(in: resultContext)?.results.rows.isEmpty ?? true {
-                    Section {
-                        // MP search2/result wxml:20 `showSearchSkeleton && !visibleResults.length`; P42: the first load draws the result rows' own shape (name · meta, P18 text rows);
-                        // VoiceOver reads the P10 loading words once.
-                        GlobalSearchLoadingSkeleton()
+                Group {
+                    if !reader.isConfigured {
+                        CYGroupedSectionCard { SearchMapIssue(key: "searchMap.notConfigured") }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    } else {
+                        if loading, retainedResults.snapshot(in: resultContext)?.results.rows.isEmpty ?? true {
+                            CYGroupedSectionCard {
+                                // MP search2/result wxml:20 `showSearchSkeleton && !visibleResults.length`; P42: the first load draws the result rows' own shape (name · meta, P18 text rows);
+                                // VoiceOver reads the P10 loading words once.
+                                GlobalSearchLoadingSkeleton()
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        // mp-states r3 (MP search2/result wxml:23 cy-error): a failed search reads 没能完成搜索 with 重试.
+                        if let issue {
+                            CYGroupedSectionCard {
+                                SearchMapIssue(key: issue == "searchMap.failed" ? "globalSearch.failed" : issue) { Task { await search() } }
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        if let snapshot = retainedResults.snapshot(in: resultContext) {
+                            results(snapshot.results, retainedKinds: snapshot.retainedKinds)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if !loading && issue == nil {
+                            suggestions
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
                     }
                 }
-                // mp-states r3 (MP search2/result wxml:23 cy-error): a failed search reads 没能完成搜索 with 重试.
-                if let issue { Section { SearchMapIssue(key: issue == "searchMap.failed" ? "globalSearch.failed" : issue) { Task { await search() } }.questifyCardListRow() } }
-                if let snapshot = retainedResults.snapshot(in: resultContext) {
-                    results(snapshot.results, retainedKinds: snapshot.retainedKinds)
-                } else if !loading && issue == nil { suggestions }
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: loading)
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: hasSnapshot)
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: issue)
+                // MP order: `search-actions__map` (在地图上找) is the last block of search2; `search2/result` has no map entry.
+                if showsSuggestions {
+                    mapSection
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
             }
-            // MP order: `search-actions__map` (在地图上找) is the last block of search2; `search2/result` has no map entry.
-            if showsSuggestions { mapSection }
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
         .globalSearchPageChrome(hostsField ? ownSearchSession : nil)
         .navigationDestination(item: $mapRoute) { route in
             let _ = recordRoute(route)
@@ -255,26 +262,52 @@ import SwiftUI
             categoryRecovery.loadIfNeeded(in: context)
         }
     }
+    private var filterControlCard: some View {
+        CYGroupedSectionCard {
+            // P-022: the keyword lives in the system search field (`.searchable`, drawn by `globalSearchField`);
+            // 筛选 is the first row, as Mail and Files put their filter under the field.
+            Button { openFilters() } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Label("searchMap.filters", systemImage: "line.3.horizontal.decrease.circle")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
+            .accessibilityIdentifier("searchMap.filters")
+            // PC-A-3-3: an empty Search submit shows the prompt inline, as form validation does; no request starts.
+            if let emptySearchNotice {
+                Label(emptySearchNotice, systemImage: "info.circle")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("searchMap.emptySearchNotice")
+            }
+            if historyFailure {
+                Text("searchMap.historyUnavailable")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            if showsOfflineExampleNote {
+                Label("searchMap.offline", systemImage: "wifi.slash")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+    }
+
     @ViewBuilder private var suggestions: some View {
         let context = categoryRecovery.context(for: categoryOwner)
-        // Mini-program 搜索历史: recent keywords as system rows with 清空 on the header line (App Store "Recent" pattern).
-        // Additive to MP: a trailing swipe removes one keyword, so one wrong search never forces Clear all.
+        // Mini-program 搜索历史: recent keywords with 清空 on the header line.
         if !history.isEmpty {
-            Section {
-                ForEach(history, id: \.self) { keyword in
-                    Button { setKeyword(keyword); Task { await search() } } label: {
-                        Label { Text(verbatim: keyword).foregroundStyle(.primary) } icon: { Image(systemName: "clock.arrow.circlepath") }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityAction(named: Text("search.r3.history.remove.a11y \(keyword)")) { removeHistory(keyword) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) { removeHistory(keyword) } label: {
-                            Label("search.r3.history.remove", systemImage: "trash")
-                        }
-                    }
-                }
-            } header: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 HStack {
                     sectionTitle("search.r3.recent")
                     Spacer()
@@ -283,11 +316,39 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
+                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                CYGroupedSectionCard {
+                    ForEach(Array(history.enumerated()), id: \.element) { index, keyword in
+                        if index > 0 {
+                            Divider().overlay(CYDS.Tone.hairline)
+                        }
+                        HStack(spacing: CYDS.Space.x2) {
+                            Button { setKeyword(keyword); Task { await search() } } label: {
+                                Label { Text(verbatim: keyword).cyText(.body).foregroundStyle(CYDS.Tone.text) } icon: {
+                                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(CYDS.Tone.text2)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAction(named: Text("search.r3.history.remove.a11y \(keyword)")) { removeHistory(keyword) }
+                            Button { removeHistory(keyword) } label: {
+                                Image(systemName: "xmark")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("search.r3.history.remove.a11y \(keyword)"))
+                        }
+                    }
+                }
             }
         }
         if !recommendedKeywords.isEmpty {
-            Section {
-                // MP `hot-keys .li` chips: one wrapping row of capsules (a column at accessibility sizes).
+            CYGroupedSectionCard("searchMap.recommended") {
+                // MP `hot-keys .li` chips: one wrapping row of icon-bearing capsules (a column at accessibility sizes).
                 capsuleLayout {
                     ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
                         CYFilterChip(verbatim: keyword, systemImage: "magnifyingglass", isSelected: false) {
@@ -297,12 +358,11 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
                 }
-                .padding(.vertical, 4)
-            } header: { sectionTitle("searchMap.recommended") }
+            }
         }
         // 类别 hides once the directory is known to be empty; loading and failure still show.
         if categoryPending || categoryFailed || !categories.isEmpty {
-            Section {
+            CYGroupedSectionCard("searchMap.categories") {
                 if categoryPending {
                     // MP search2 §3.12: the 类别 first load draws the capsules' own shape (skeleton), not loading text.
                     categorySkeleton
@@ -311,7 +371,6 @@ import SwiftUI
                         guard !showsFilters, let context else { return }
                         _ = categoryRecovery.retry(in: context)
                     }
-                    .questifyCardListRow()
                 }
                 if !categories.isEmpty {
                     // P18: category shortcuts as system capsules in one wrapping row (no cover art or scrim).
@@ -330,9 +389,8 @@ import SwiftUI
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
                     }
-                    .padding(.vertical, 4)
                 }
-            } header: { sectionTitle("searchMap.categories") }
+            }
         }
     }
     private enum MapRoute: String, Hashable, Identifiable { case city, nearby, shops
@@ -346,12 +404,25 @@ import SwiftUI
     /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby and
     /// shop entries are demoted into a single menu row and stay reachable.
     private var mapSection: some View {
-        Section {
+        CYGroupedSectionCard {
             Button { mapRoute = .city } label: {
-                Label("searchMap.citySearch", systemImage: "location.north.line")
+                HStack(spacing: CYDS.Space.x2) {
+                    Label("searchMap.citySearch", systemImage: "location.north.line")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .pageTemplateControl(label: Text("searchMap.citySearch"), traits: .isButton)
             .accessibilityIdentifier("searchMap.citySearch")
+            Divider().overlay(CYDS.Tone.hairline)
             moreWaysMenu(includesNearby: true)
         }
     }
@@ -365,11 +436,22 @@ import SwiftUI
                     .accessibilityIdentifier("merchant.discover.entry")
             }
         } label: {
-            Label {
-                Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find"))
-            } icon: {
-                Image(systemName: "ellipsis.circle")
+            HStack(spacing: CYDS.Space.x2) {
+                Label {
+                    Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find"))
+                } icon: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .pageTemplateControl(
             label: Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find")),
@@ -412,7 +494,10 @@ import SwiftUI
         historyFailure = historyStore.failed
     }
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
-        Text(key).accessibilityAddTraits(.isHeader)
+        Text(key)
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityAddTraits(.isHeader)
     }
     @ViewBuilder private func results(_ value: GlobalSearchResults, retainedKinds: [GlobalSearchKind]) -> some View {
         // Mini-program `pages/search2/result` tabs are the system scope bar (`.searchScopes` in `globalSearchField`);
@@ -420,34 +505,33 @@ import SwiftUI
         // field is active, and the MP result tabs are always on the page, so the same scopes sit above the results as
         // filter chips whenever the field is not presented (one selection, `searchModel.scope`).
         if !searchModel.isPresented, searchModel.kinds.count > 1 {
-            // mp-home r3 (sweep 23:19 en-d2-search-results): the chip strip has no card, so the default inset-grouped
-            // gaps left it floating between 筛选 and the rows; compact spacing keeps the MP tabs right above the results.
-            Section { resultScopeChips }
-                .listRowInsets(EdgeInsets(top: 0, leading: CYSpacing.md, bottom: 0, trailing: CYSpacing.md))
-                .listRowBackground(Color.clear)
-                .listSectionSpacing(.compact)
+            resultScopeChips
+                .padding(.horizontal, CYDS.Space.pageX)
         }
         if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.deniedKinds.isEmpty || !value.failedKinds.isEmpty {
-            Section {
+            CYGroupedSectionCard {
                 if loading && !value.rows.isEmpty {
-                    Text("globalSearchRetention.refreshing").font(.footnote).foregroundStyle(.secondary)
+                    Text("globalSearchRetention.refreshing").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("globalSearchRetention.refreshing")
                 }
                 if !retainedKinds.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                         Text("globalSearchRetention.stale")
                         ForEach(retainedKinds, id: \.self) { kind in Label(kind.titleKey, systemImage: "clock.arrow.circlepath") }
-                    }.font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("globalSearchRetention.stale")
+                    }.cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("globalSearchRetention.stale")
                 }
                 if !value.gatedKinds.isEmpty {
-                    Label("searchMap.partialSignIn", systemImage: "lock").font(.footnote)
+                    Label("searchMap.partialSignIn", systemImage: "lock").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("searchMap.guestGate")
-                    if let onSignIn { Button("searchMap.signIn", action: onSignIn) }
+                    if let onSignIn {
+                        Button("searchMap.signIn", action: onSignIn)
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                    }
                 }
                 if value.deniedKinds.contains(.club) {
                     // MP search2/result cy-inline-error 当前身份不能搜索俱乐部 (club/list 403); the other lanes stay listed.
-                    Label("globalSearch.clubDenied", systemImage: "person.crop.circle.badge.xmark").font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Label("globalSearch.clubDenied", systemImage: "person.crop.circle.badge.xmark").cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("globalSearch.clubDenied")
                 }
                 if !value.failedKinds.isEmpty {
@@ -456,9 +540,10 @@ import SwiftUI
                         if dynamicTypeSize >= .xxLarge {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                                 HStack(alignment: .top, spacing: CYSpacing.md) {
-                                    Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                                    Image(systemName: "info.circle").foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
                                     Text(LocalizedStringKey(Self.failureKey(value)))
-                                        .foregroundStyle(.primary)
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Button("searchMap.retryPage") { Task { await search() } }
@@ -466,9 +551,10 @@ import SwiftUI
                             }
                         } else {
                             HStack(spacing: CYSpacing.md) {
-                                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                                Image(systemName: "info.circle").foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
                                 Text(LocalizedStringKey(Self.failureKey(value)))
-                                    .foregroundStyle(.primary)
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CYSpacing.sm)
                                 Button("searchMap.retryPage") { Task { await search() } }
@@ -481,78 +567,101 @@ import SwiftUI
             }
         }
         let visible = value.rows.filter(showsRow)
-        Section {
+        Group {
             // pages/search2/index readiness: a failed/gated player lane beside empty lanes is unknown, not "no results".
             if !loading, GlobalSearchEntryReadiness.phase(configured: reader.isConfigured, loading: loading, issueKey: nil,
                                                           results: value) == .unknown {
-                Label("searchMap.unknownResults", systemImage: "questionmark.circle")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("searchMap.unknown")
+                CYGroupedSectionCard {
+                    Label("searchMap.unknownResults", systemImage: "questionmark.circle")
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("searchMap.unknown")
+                }
             }
             if value.showsEmptyState(for: selectedKind, isLoading: loading) {
-                ContentUnavailableView {
-                    Label {
-                        Text("globalSearch.empty").accessibilityIdentifier("searchMap.empty")
-                    } icon: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                } description: {
-                    // G8-pages home-search: MP search2/result cy-empty is 没有找到 with `sub=""` (no tip line).
-                    EmptyView()
-                } actions: { CYStateActions {
-                    // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
-                    Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("searchMap.refreshResults")
-                } }
+                CYGroupedSectionCard {
+                    ContentUnavailableView {
+                        Label {
+                            Text("globalSearch.empty").accessibilityIdentifier("searchMap.empty")
+                        } icon: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                    } description: {
+                        // G8-pages home-search: MP search2/result cy-empty is 没有找到 with `sub=""` (no tip line).
+                        EmptyView()
+                    } actions: { CYStateActions {
+                        // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
+                        Button("searchMap.refreshResults") { Task { await search() } }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                            .accessibilityIdentifier("searchMap.refreshResults")
+                    } }
+                }
             }
-            ForEach(visible) { row in
-                NavigationLink { destination(row.destination) } label: { SearchMapCard(row: row, offline: reader.isOfflineExample) }
-                    .accessibilityIdentifier("searchMap.result.\(row.id)")
+            if !visible.isEmpty {
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(visible) { row in
+                        NavigationLink { destination(row.destination) } label: {
+                            GlobalSearchResultCard(row: row, offline: reader.isOfflineExample)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("searchMap.result.\(row.id)")
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: selectedKind)
         // MP wave2 a13a2980 (discover-search.js PLAYER_TAB_KEY): for players a topic template is a 主题, so it also
         // lists under the 主题 tab. Merchants keep templates on the all-results page only.
         if selectedKind == .topic, themeDomain != .merchant, let templateResults {
             let topicTemplates = templateResults.rows.filter { $0.kind == .topicTemplate }
             if !topicTemplates.isEmpty {
-                Section {
+                VStack(spacing: CYDS.Space.x3) {
                     ForEach(topicTemplates) { row in
-                        NavigationLink { templateLanes?.destination(row) } label: { GlobalTemplateResultRow(row: row) }
-                            .disabled(row.previewOnly)
-                            .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
+                        NavigationLink { templateLanes?.destination(row) } label: {
+                            GlobalSearchTemplateCard(row: row)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(row.previewOnly)
+                        .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
         }
         if selectedKind == nil, let templateResults, !templateResults.rows.isEmpty {
-            Section {
-                ForEach(templateResults.rows) { row in
-                    NavigationLink { templateLanes?.destination(row) } label: { GlobalTemplateResultRow(row: row) }
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                sectionTitle("searchMap.templates")
+                    .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(templateResults.rows) { row in
+                        NavigationLink { templateLanes?.destination(row) } label: {
+                            GlobalSearchTemplateCard(row: row)
+                        }
+                        .buttonStyle(.plain)
                         .disabled(row.previewOnly)
                         .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
+                    }
                 }
-            } header: {
-                sectionTitle("searchMap.templates")
+                .padding(.horizontal, CYDS.Space.pageX)
             }
         }
         if !loading, selectedKind == nil {
             UnifiedSearchEntry(keyword: filter.keyword, keywordOnly: unifiedKeywordOnly,
                                onRows: { unifiedReplacesLanes = $0 }, destination: destination)
+                .padding(.horizontal, CYDS.Space.pageX)
         }
         // Mini-program result footer: "内容已加载完" under results; "刷新搜索结果" also stays on an empty or failed page.
         if !loading, !value.showsEmptyState(for: selectedKind, isLoading: loading) {
-            Section {
-                VStack(spacing: CYSpacing.xs) {
-                    if !visible.isEmpty {
-                        Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.cy(.text, fullWidth: false))
-                        .accessibilityIdentifier("searchMap.refreshResults")
+            VStack(spacing: CYSpacing.xs) {
+                if !visible.isEmpty {
+                    Text("searchMap.endOfResults").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
-                .frame(maxWidth: .infinity)
+                Button("searchMap.refreshResults") { Task { await search() } }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityIdentifier("searchMap.refreshResults")
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CYDS.Space.pageX)
         }
     }
     /// Player lanes read the page model (em dash when failed or gated); merchant keeps its own count.
@@ -718,5 +827,131 @@ struct GlobalSearchLoadingSkeleton: View {
         .accessibilityLabel(Text("search.r3.loading.results"))
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("searchMap.loading")
+    }
+}
+
+/// Progressive-blur photo card for topic/activity search results with covers (`CYPhotoCard`),
+/// falling back to a dark Revolut grouped card wrapping `SearchMapCard` for row-style items.
+private struct GlobalSearchResultCard: View {
+    let row: GlobalSearchRow
+    let offline: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var coverURL: URL? { offline ? nil : QuestifyCardArtwork.safeURL(row.imageURL) }
+    private var usesPhotoCard: Bool {
+        (row.kind == .topic || row.kind == .activity) && !typeSize.isAccessibilitySize && coverURL != nil
+    }
+
+    var body: some View {
+        if usesPhotoCard, let url = coverURL {
+            CYPhotoCard(aspectRatio: 16 / 10) {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        CYDS.Tone.raised
+                            .overlay {
+                                Image(systemName: row.kind.symbol)
+                                    .cyText(.pageTitle)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityHidden(true)
+                            }
+                    }
+                }
+            } caption: {
+                Text(row.kind.titleKey)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(Color.white.opacity(0.85))
+                Group {
+                    if row.title.isEmpty { Text("searchMap.untitled") } else { Text(verbatim: row.title) }
+                }
+                .cyText(.cardTitle)
+                .lineLimit(2)
+                if let detail = row.detail, !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .cyText(.meta)
+                        .foregroundStyle(Color.white.opacity(0.82))
+                        .lineLimit(1)
+                }
+                if !row.tags.isEmpty {
+                    Text(verbatim: row.tags.prefix(3).joined(separator: " · "))
+                        .cyText(.caption)
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(spacing: CYDS.Space.x2) {
+                SearchMapCard(row: row, offline: offline)
+                Image(systemName: "chevron.right")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+    }
+}
+
+/// Progressive-blur photo card for template search results with covers (`CYPhotoCard`),
+/// falling back to a dark Revolut grouped card wrapping `GlobalTemplateResultRow`.
+private struct GlobalSearchTemplateCard: View {
+    let row: GlobalTemplateSearchRow
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.themeDomain) private var themeDomain
+
+    private var coverURL: URL? { QuestifyCardArtwork.safeURL(row.imageURL) }
+    private var kindKey: LocalizedStringKey {
+        if themeDomain == .merchant { return row.kind == .topicTemplate ? "searchMap.kind.topicTemplate" : "searchMap.kind.playTemplate" }
+        return row.kind == .topicTemplate ? "searchMap.kind.topic" : "discovery.games"
+    }
+
+    var body: some View {
+        if !typeSize.isAccessibilitySize, let url = coverURL {
+            CYPhotoCard(aspectRatio: 16 / 10) {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        CYDS.Tone.raised
+                    }
+                }
+            } caption: {
+                Text(kindKey)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(Color.white.opacity(0.85))
+                Text(verbatim: row.title)
+                    .cyText(.cardTitle)
+                    .lineLimit(2)
+                if let detail = row.detail, !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .cyText(.meta)
+                        .foregroundStyle(Color.white.opacity(0.82))
+                        .lineLimit(2)
+                }
+                if row.previewOnly {
+                    Text("searchMap.template.previewOnly")
+                        .cyText(.caption)
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(spacing: CYDS.Space.x2) {
+                GlobalTemplateResultRow(row: row)
+                if !row.previewOnly {
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
     }
 }

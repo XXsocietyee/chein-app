@@ -31,6 +31,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     @ObservedObject var session: AppSession
     @Environment(\.scenePhase) private var scene
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flow: MemberScoreAppealReadCoordinator?
     @State private var owner: MemberScoreReadPresentation?
     @State private var filter: MemberScoreAppealFilter = .all
@@ -40,75 +41,109 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     @State private var showsReputation = false
     var body: some View {
         let rendered = readIntent()
-        List {
-            if let flow, flow.isCurrent {
-                // mp-mine r3: MP appeal-mine keeps 账号信誉 above every list state (loading, error, empty) with an arrow.
-                if let reputation = flow.reputation {
-                    Button { showsReputation = true } label: {
-                        HStack {
-                            MemberScoreReputationRow(reputation: reputation)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary).accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("score.mine.reputation")
-                }
-                if flow.failure != nil {
-                    // The read did not return rows. Do not keep or invent any.
-                    failedState { load(rendered) }
-                } else if !flow.loaded {
-                    listSkeleton
-                } else if flow.rows.isEmpty {
-                    emptyState("score.mine.empty.all")
-                } else {
-                    // Chips narrow the rows this read already returned. They do not ask again.
-                    Picker(selection: $filter) {
-                        memberScoreText("score.filter.all").tag(MemberScoreAppealFilter.all)
-                        memberScoreText("score.filter.active").tag(MemberScoreAppealFilter.active)
-                        memberScoreText("score.filter.decided").tag(MemberScoreAppealFilter.decided)
-                    } label: {
-                        memberScoreText("score.mine.title")
-                    }
-                    .cyAdaptiveSegmented()
-                    .accessibilityIdentifier("score.mine.filter")
-                    let shown = visibleRows(flow.rows)
-                    if shown.isEmpty {
-                        emptyState(filter == .decided ? "score.mine.empty.decided" : "score.mine.empty.active")
-                    } else {
-                        ForEach(shown) { row in
-                            if let layer = MemberScorePlayLayer.opening(row) {
-                                Button { playLayer = layer } label: {
-                                    MemberScoreAppealMineRow(row: row, showsChevron: true)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if let flow, flow.isCurrent {
+                    // mp-mine r3: MP appeal-mine keeps 账号信誉 above every list state (loading, error, empty) with an arrow.
+                    if let reputation = flow.reputation {
+                        CYGroupedSectionCard {
+                            Button { showsReputation = true } label: {
+                                HStack(spacing: CYDS.Space.x2) {
+                                    MemberScoreReputationRow(reputation: reputation)
+                                    Image(systemName: "chevron.right").cyText(.meta, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
                                 }
-                                .accessibilityIdentifier("score.mine.row.\(row.id)")
-                            } else {
-                                MemberScoreAppealMineRow(row: row, showsChevron: false)
-                                    .accessibilityIdentifier("score.mine.row.\(row.id)")
+                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                        }
-                        if !flow.busy {
-                            Text("u9cde.report.end").font(.footnote).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("score.mine.end")
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("score.mine.reputation")
                         }
                     }
+                    Group {
+                        if flow.failure != nil {
+                            // The read did not return rows. Do not keep or invent any.
+                            CYGroupedSectionCard { failedState { load(rendered) } }
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if !flow.loaded {
+                            CYGroupedSectionCard { listSkeleton }
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if flow.rows.isEmpty {
+                            CYGroupedSectionCard { emptyState("score.mine.empty.all") }
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                                // Chips narrow the rows this read already returned. They do not ask again.
+                                Picker(selection: $filter) {
+                                    memberScoreText("score.filter.all").tag(MemberScoreAppealFilter.all)
+                                    memberScoreText("score.filter.active").tag(MemberScoreAppealFilter.active)
+                                    memberScoreText("score.filter.decided").tag(MemberScoreAppealFilter.decided)
+                                } label: {
+                                    memberScoreText("score.mine.title")
+                                }
+                                .cyAdaptiveSegmented()
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .sensoryFeedback(.selection, trigger: filter)
+                                .accessibilityIdentifier("score.mine.filter")
+                                let shown = visibleRows(flow.rows)
+                                Group {
+                                    if shown.isEmpty {
+                                        CYGroupedSectionCard {
+                                            emptyState(filter == .decided ? "score.mine.empty.decided" : "score.mine.empty.active")
+                                        }
+                                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                                    } else {
+                                        CYGroupedSectionCard {
+                                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in
+                                                if index > 0 {
+                                                    Divider().overlay(CYDS.Tone.hairline)
+                                                }
+                                                if let layer = MemberScorePlayLayer.opening(row) {
+                                                    Button { playLayer = layer } label: {
+                                                        MemberScoreAppealMineRow(row: row, showsChevron: true)
+                                                    }
+                                                    .buttonStyle(.plain)
+                                                    .accessibilityIdentifier("score.mine.row.\(row.id)")
+                                                } else {
+                                                    MemberScoreAppealMineRow(row: row, showsChevron: false)
+                                                        .accessibilityIdentifier("score.mine.row.\(row.id)")
+                                                }
+                                            }
+                                        }
+                                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                                        if !flow.busy {
+                                            Text("u9cde.report.end").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                                .frame(maxWidth: .infinity)
+                                                .padding(.horizontal, CYDS.Space.pageX)
+                                                .accessibilityIdentifier("score.mine.end")
+                                        }
+                                    }
+                                }
+                                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: filter)
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                    }
+                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: flow.loaded)
+                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: flow.failure != nil)
+                } else if session.account == nil {
+                    // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
+                        } actions: { CYStateActions {
+                            Button { showsSignIn = true } label: { Text("mp.common.signIn") }
+                                .buttonStyle(.cy(.primary))
+                                .accessibilityIdentifier("score.mine.signIn")
+                        } }
+                    }
+                } else {
+                    CYGroupedSectionCard { failedState { start() } }
                 }
-            } else if session.account == nil {
-                // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
-                ContentUnavailableView {
-                    Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: { CYStateActions {
-                    Button { showsSignIn = true } label: { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("score.mine.signIn")
-                } }.listRowBackground(Color.clear)
-            } else {
-                failedState { start() }
             }
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberScoreText("score.mine.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -129,7 +164,6 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     private var listSkeleton: some View {
         CYSkeleton(variant: .row, label: "cy.state.loading")
             .accessibilityIdentifier("score.mine.loading")
-            .listRowBackground(Color.clear)
     }
 
     private func emptyState(_ key: String) -> some View {
@@ -185,19 +219,29 @@ private struct MemberScoreReputationSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach([MemberScoreReputation.normal, .restricted], id: \.rawValue) { value in
-                    VStack(alignment: .leading, spacing: 2) {
-                        memberScoreText("score.reputation.sheet.\(value.rawValue)")
-                        memberScoreText("score.reputation.sheet.\(value.rawValue).detail")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    CYGroupedSectionCard {
+                        ForEach(Array([MemberScoreReputation.normal, .restricted].enumerated()), id: \.element.rawValue) { index, value in
+                            if index > 0 {
+                                Divider().overlay(CYDS.Tone.hairline)
+                            }
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                memberScoreText("score.reputation.sheet.\(value.rawValue)")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                memberScoreText("score.reputation.sheet.\(value.rawValue).detail")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                     }
-                    .accessibilityElement(children: .combine)
                 }
+                .padding(.vertical, CYDS.Space.x3)
             }
-            .listStyle(.insetGrouped)
+            .background(CYDS.Tone.bg)
             .navigationTitle(memberScoreText("score.reputation.sheet.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }

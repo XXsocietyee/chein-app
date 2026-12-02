@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var favoritesOwner = ProfileSettingsFavoritesOwner()
     @AppStorage(AppLanguage.storageKey) private var storedLanguage = RegionalLaunchConfiguration.language(nil).rawValue
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var showsSignIn = false
     /// Fresh `POST /api/user/info`. Nil until that read returns. The page does not paint a role from the cached session.
@@ -55,20 +56,30 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var accountHeader: some View {
-        Section {
+        CYGroupedSectionCard {
             if showsAccountCard, let info = accountInfo {
                 if let route = profileOwner.route(.current(session)) {
                     // MP shezhi.wxml:14: the merchant row (品牌中心) carries icon_lc_store; players show their avatar (Me card photo / MP default).
                     if !isPushed {
-                        NavigationLink(value: route) { SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true,
-                                                                           brandMark: route.access.target == .brand) }
-                            .accessibilityIdentifier("settingsNative.openProfile")
+                        NavigationLink(value: route) {
+                            HStack(spacing: CYDS.Space.x2) {
+                                SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true,
+                                                    brandMark: route.access.target == .brand)
+                                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("settingsNative.openProfile")
                     } else {
                         NavigationLink {
                             ProfileSettingsProfileSessionDestination(session: session, route: route, owner: profileOwner)
                         } label: {
-                            SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true, brandMark: route.access.target == .brand)
+                            HStack(spacing: CYDS.Space.x2) {
+                                SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true, brandMark: route.access.target == .brand)
+                                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            }
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("settingsNative.openProfile")
                     }
                 } else {
@@ -77,8 +88,15 @@ struct SettingsView: View {
             } else if showsSignedOut {
                 // B-SZ-04: the MP signed-out row starts sign-in.
                 Button { showsSignIn = true } label: {
-                    Label { Text("member.settings.signedOut", tableName: "MemberProfile") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconQaPerson) }
+                    HStack(spacing: CYDS.Space.x2) {
+                        Label { Text("member.settings.signedOut", tableName: "MemberProfile").cyText(.body).foregroundStyle(CYDS.Tone.text) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconQaPerson) }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("settingsNative.profileSignedOut")
             }
             // pages/shezhi: `SettingsHomePage` phases beyond signed-in/out. Loading and error say so; an unknown
@@ -89,17 +107,24 @@ struct SettingsView: View {
             case .error:
                 if homeFacts.retriesProfileOnTap {
                     Button { Task { await refreshAccountProfile() } } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("settings.home.denied")
-                                    .foregroundStyle(.primary)
-                                Text("settings.home.deniedRetry")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                        HStack(spacing: CYDS.Space.x2) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("settings.home.denied")
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Text("settings.home.deniedRetry")
+                                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                }
+                            } icon: {
+                                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconQaPerson).accessibilityHidden(true)
                             }
-                        } icon: {
-                            AccountPublishMPGlyph(MPAsset.FeatureIcon.iconQaPerson).accessibilityHidden(true)
+                            Spacer(minLength: 0)
                         }
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     // B-SZ-09: a second tap while the read is in flight is dropped; the system list row is 44 pt.
                     .disabled(accountProfileLoading)
                     .accessibilityIdentifier(homeFacts.accessibilityIdentifier)
@@ -211,117 +236,18 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        let isSearching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         SettingsPageStack(embedded: !isPushed) {
             Group {
-            if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                SettingsSearchResults(query: query, session: session, language: language)
-            } else {
-            Form {
-                // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
-                accountHeader
-                SettingsIdentityApplicationEntries(session: session, profile: readyAccountProfile).environment(\.settingsTileTint, SettingsTint.orange)
-                // mp-mine r3 (ADA e4-settings): 城瘾玩法, 我的收藏, 邀请与收益 read as one iOS Settings group.
-                Section {
-                    NavigationLink {
-                        ProfileGuideHost(reader: session.makeProfileGuideReader(),
-                            makeArticleReader: { session.makeProfileGuideArticleReader($0) },
-                            onOpenDestination: onOpenGuideDestination, templateReader: session)
-                            .id(session.socialAccountReader.identity)
-                    } label: { Label { Text("social.guide.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcCompass) } }
-                        .accessibilityIdentifier("settings.playGuide")
-                        .environment(\.settingsTileTint, SettingsTint.teal)
-                    ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner).environment(\.settingsTileTint, SettingsTint.pink)
-                    // B-SZ-15-r7: MP shezhi 邀请与收益 (players only) right after 我的收藏; same promo binding as 我的.
-                    SettingsInvitePromoEntry().environment(\.settingsTileTint, SettingsTint.orange)
+                if isSearching {
+                    SettingsSearchResults(query: query, session: session, language: language)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    settingsScrollBody
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-                .environment(\.settingsGroupedRows, true)
-                // r11 B-SZ-10: MP pages/shezhi/shezhi.wxml:20-35 — 隐私与定位, AI 对话记录, 营销消息与优惠券, 帖文处置与申诉,
-                // 投诉建议, 我的申诉, 发票, 用户服务协议, 账号注销, 关于 (legal → 注销 → 关于 inside SettingsSupportSections).
-                // App-only rows (notifications, usage consent, region, language, safety, merchant tools) follow 关于; 退出 last (:42-47).
-                // mp-mine r3 (ADA e4-settings): one iOS Settings group for privacy and data, the MP sz-menu rows in MP order.
-                Section {
-                    SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
-                    // mp-mine r3: personal location sharing sits with 隐私与定位 (moved here from 我的).
-                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
-                        .environment(\.settingsTileTint, SettingsTint.green)
-                    NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                    AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
-                    SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
-                }
-                .environment(\.settingsGroupedRows, true)
-                // mp-mine r3 (ADA e4-settings): one group for feedback, appeals, reports and invoices.
-                Section {
-                    // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
-                    ProfileComplaintPreparationLink(session: session)
-                        .environment(\.settingsTileTint, SettingsTint.teal)
-                    MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                    // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows 我的申诉; moved here from 我的.
-                    NavigationLink { SquareReportProgressView(session: session) } label: {
-                        Label { Text("report.history.title", tableName: "MemberReportProgress") } icon: { Image(systemName: "flag") }
-                    }
-                    .accessibilityIdentifier("settings.reportMine")
-                    .environment(\.settingsTileTint, SettingsTint.red)
-                    SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                }
-                .environment(\.settingsGroupedRows, true)
-                SettingsSupportSections(market: session.operationalMarket, complianceCoordinator: session.accountComplianceCoordinator)
-                    .hidingNPCChatDataEntry() // B-SZ-03: 「AI 对话记录」 above is the one NPC chat data row.
-                    .hidingMarketingEntry() // r11 B-SZ-10: 营销消息与优惠券 sits after AI 对话记录 above.
-                    .followingMPShezhiOrder() // mp-settings r3: 用户服务协议 → 账号注销 → 关于, nothing between them.
-                // mp-mine r3: app-only rows moved from 我的 (no MP 我的 row): teams, then support tickets.
-                Section {
-                    NavigationLink { SessionTeamHomeView() } label: {
-                        Label("team.title", systemImage: "person.3")
-                    }
-                    .accessibilityIdentifier("settings.teams")
-                }
-                .environment(\.settingsTileTint, SettingsTint.blue)
-                SupportTicketReadEntry(session: session).environment(\.settingsTileTint, SettingsTint.teal)
-                // mp-settings r3: app-only creator rows (no MP shezhi row) follow the MP list instead of splitting
-                // 成为商家 from 城瘾玩法 (shezhi.wxml:19-20).
-                AccountRoleSections(gatesCreatorByCapability: true).environment(\.settingsTileTint, SettingsTint.orange)
-                Section {
-                    NativeNotificationPermissionEntry()
-                    NativeChannelNotificationSettingsEntry(session: session)
-                } header: {
-                    Text("notification.global.title", tableName: "NativeChannelNotification")
-                }
-                .environment(\.settingsTileTint, SettingsTint.red)
-                // Backend contract 20:40: no 同意记录 row. The MP shezhi list has none and /api/compliance/usage-records is not
-                // served; the agreement on record is read through /api/compliance/consents/latest (registration, deregistration and checkout checks).
-                Section {
-                    LabeledContent { Text(verbatim: SettingsHomePage.marketText(RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket)).accessibilityIdentifier("region.market.value") } label: { Text("region.market") }
-                }
-                Section {
-                    Picker("settings.language", selection: language) {
-                        Text("language.system").tag(AppLanguage.system)
-                        Text(verbatim: "English").tag(AppLanguage.english)
-                        Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
-                    }
-                    .pickerStyle(.navigationLink)
-                } footer: {
-                    Text("settings.languageNotice")
-                }
-                .environment(\.settingsTileTint, SettingsTint.blue)
-                SettingsSupportSafetyEntry().environment(\.settingsTileTint, SettingsTint.teal)
-                // B-SZ-13 MP-first: MP shezhi.wxml has no 商家工具 row for players (only 成为商家, :19); merchants keep it.
-                if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" { Section { // Lane G
-                    NavigationLink {
-                        BeGapMerchantHubView()
-                    } label: {
-                        Label { Text("beGap.hub.title", tableName: "BeGapMerchant") } icon: { Image(systemName: "storefront") }
-                    }
-                    .accessibilityIdentifier("settings.beGapMerchant")
-                }
-                .environment(\.settingsTileTint, SettingsTint.teal) }
-                SettingsSignOutEntry(session: session) { dismiss() }
             }
-            .labelStyle(SettingsTileLabelStyle())
-            // mp-mine r3 (ADA e4-settings): MP shezhi is one continuous `sz-menu`; most native entries own a one-row
-            // Section, so the system compact spacing keeps them reading as one Settings list instead of separate cards.
-            .listSectionSpacing(.compact)
-            }
-            }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: isSearching)
             .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("settings.search.prompt"))
             .modifier(ProfileSettingsProfileNavigation(session: session, owner: profileOwner))
@@ -353,6 +279,198 @@ struct SettingsView: View {
         .modifier(ProfileSettingsFavoritesLifecycle(session: session, owner: favoritesOwner))
         // Explicitly update sheets as well as the app root when preference changes.
         .modifier(AppLanguageEnvironment(stored: storedLanguage))
+    }
+
+    private var settingsScrollBody: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
+                accountHeader
+                if let profile = readyAccountProfile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
+                    CYGroupedSectionCard {
+                        SettingsIdentityApplicationEntries(session: session, profile: profile)
+                            .environment(\.settingsTileTint, SettingsTint.orange)
+                    }
+                    .buttonStyle(.plain)
+                    .tint(CYDS.Tone.text)
+                }
+                // mp-mine r3 (ADA e4-settings): 城瘾玩法, 我的收藏, 邀请与收益 read as one dark Settings group.
+                CYGroupedSectionCard {
+                    NavigationLink {
+                        ProfileGuideHost(reader: session.makeProfileGuideReader(),
+                            makeArticleReader: { session.makeProfileGuideArticleReader($0) },
+                            onOpenDestination: onOpenGuideDestination, templateReader: session)
+                            .id(session.socialAccountReader.identity)
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Label { Text("social.guide.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcCompass) }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.playGuide")
+                    .environment(\.settingsTileTint, SettingsTint.teal)
+                    ProfileSettingsFavoritesEntry(session: session, owner: favoritesOwner).environment(\.settingsTileTint, SettingsTint.pink)
+                    // B-SZ-15-r7: MP shezhi 邀请与收益 (players only) right after 我的收藏; same promo binding as 我的.
+                    SettingsInvitePromoEntry().environment(\.settingsTileTint, SettingsTint.orange)
+                }
+                .environment(\.settingsGroupedRows, true)
+                .buttonStyle(.plain)
+                .tint(CYDS.Tone.text)
+                // r11 B-SZ-10: MP pages/shezhi/shezhi.wxml:20-35 — 隐私与定位, AI 对话记录, 营销消息与优惠券, 帖文处置与申诉,
+                // 投诉建议, 我的申诉, 发票, 用户服务协议, 账号注销, 关于 (legal → 注销 → 关于 inside SettingsSupportSections).
+                CYGroupedSectionCard {
+                    SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
+                    // mp-mine r3: personal location sharing sits with 隐私与定位 (moved here from 我的).
+                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
+                        .environment(\.settingsTileTint, SettingsTint.green)
+                    NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                    AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
+                    SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
+                }
+                .environment(\.settingsGroupedRows, true)
+                .buttonStyle(.plain)
+                .tint(CYDS.Tone.text)
+                // mp-mine r3 (ADA e4-settings): one group for feedback, appeals, reports and invoices.
+                CYGroupedSectionCard {
+                    // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
+                    ProfileComplaintPreparationLink(session: session)
+                        .environment(\.settingsTileTint, SettingsTint.teal)
+                    MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                    // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows 我的申诉; moved here from 我的.
+                    NavigationLink { SquareReportProgressView(session: session) } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Label { Text("report.history.title", tableName: "MemberReportProgress") } icon: { Image(systemName: "flag") }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.reportMine")
+                    .environment(\.settingsTileTint, SettingsTint.red)
+                    SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                }
+                .environment(\.settingsGroupedRows, true)
+                .buttonStyle(.plain)
+                .tint(CYDS.Tone.text)
+                CYGroupedSectionCard {
+                    SettingsSupportSections(market: session.operationalMarket, complianceCoordinator: session.accountComplianceCoordinator)
+                        .hidingNPCChatDataEntry() // B-SZ-03: 「AI 对话记录」 above is the one NPC chat data row.
+                        .hidingMarketingEntry() // r11 B-SZ-10: 营销消息与优惠券 sits after AI 对话记录 above.
+                        .followingMPShezhiOrder() // mp-settings r3: 用户服务协议 → 账号注销 → 关于, nothing between them.
+                }
+                .buttonStyle(.plain)
+                .tint(CYDS.Tone.text)
+                appOnlySettingsSections
+                if session.account != nil {
+                    CYGroupedSectionCard {
+                        SettingsSignOutEntry(session: session) { dismiss() }
+                    }
+                    .buttonStyle(.plain)
+                    .tint(CYDS.Tone.text)
+                }
+            }
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .background(CYDS.Tone.bg)
+        .labelStyle(SettingsTileLabelStyle())
+    }
+
+    @ViewBuilder private var appOnlySettingsSections: some View {
+        // mp-mine r3: app-only rows moved from 我的 (no MP 我的 row): teams, then support tickets.
+        CYGroupedSectionCard {
+            NavigationLink { SessionTeamHomeView() } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Label("team.title", systemImage: "person.3")
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("settings.teams")
+            .environment(\.settingsTileTint, SettingsTint.blue)
+            SupportTicketReadEntry(session: session).environment(\.settingsTileTint, SettingsTint.teal)
+        }
+        .environment(\.settingsGroupedRows, true)
+        .buttonStyle(.plain)
+        .tint(CYDS.Tone.text)
+        // mp-settings r3: app-only creator rows (no MP shezhi row) follow the MP list instead of splitting
+        // 成为商家 from 城瘾玩法 (shezhi.wxml:19-20).
+        AccountRoleSections(gatesCreatorByCapability: true)
+            .environment(\.settingsTileTint, SettingsTint.orange)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .buttonStyle(.plain)
+            .tint(CYDS.Tone.text)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("notification.global.title", tableName: "NativeChannelNotification")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+            CYGroupedSectionCard {
+                NativeNotificationPermissionEntry()
+                NativeChannelNotificationSettingsEntry(session: session)
+            }
+            .environment(\.settingsTileTint, SettingsTint.red)
+            .buttonStyle(.plain)
+            .tint(CYDS.Tone.text)
+        }
+        // Backend contract 20:40: no 同意记录 row. The MP shezhi list has none and /api/compliance/usage-records is not
+        // served; the agreement on record is read through /api/compliance/consents/latest (registration, deregistration and checkout checks).
+        CYGroupedSectionCard {
+            LabeledContent {
+                Text(verbatim: SettingsHomePage.marketText(RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("region.market.value")
+            } label: {
+                Text("region.market").cyText(.body).foregroundStyle(CYDS.Tone.text)
+            }
+            Divider().overlay(CYDS.Tone.hairline)
+            HStack {
+                Text("settings.language").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Picker("settings.language", selection: language) {
+                    Text("language.system").tag(AppLanguage.system)
+                    Text(verbatim: "English").tag(AppLanguage.english)
+                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                }
+                .pickerStyle(.menu)
+                .tint(CYDS.Tone.text2)
+            }
+            .environment(\.settingsTileTint, SettingsTint.blue)
+            Text("settings.languageNotice")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+        CYGroupedSectionCard {
+            SettingsSupportSafetyEntry().environment(\.settingsTileTint, SettingsTint.teal)
+        }
+        .buttonStyle(.plain)
+        .tint(CYDS.Tone.text)
+        // B-SZ-13 MP-first: MP shezhi.wxml has no 商家工具 row for players (only 成为商家, :19); merchants keep it.
+        if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" {
+            CYGroupedSectionCard { // Lane G
+                NavigationLink {
+                    BeGapMerchantHubView()
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Label { Text("beGap.hub.title", tableName: "BeGapMerchant") } icon: { Image(systemName: "storefront") }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("settings.beGapMerchant")
+            }
+            .environment(\.settingsTileTint, SettingsTint.teal)
+            .buttonStyle(.plain)
+            .tint(CYDS.Tone.text)
+        }
     }
 }
 
@@ -519,15 +637,28 @@ private struct SettingsSearchResults: View {
         return entries.filter { title($0).lowercased().contains(q) || $0.words.lowercased().contains(q) }
     }
     var body: some View {
-        Form {
-            if matches.isEmpty {
-                ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(matches) { e in row(e) }
-                } header: { Text("settings.search.results") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if matches.isEmpty {
+                    CYGroupedSectionCard {
+                        ContentUnavailableView.search(text: query)
+                    }
+                } else {
+                    CYGroupedSectionCard("settings.search.results") {
+                        ForEach(Array(matches.enumerated()), id: \.element.id) { index, e in
+                            if index > 0 {
+                                Divider().overlay(CYDS.Tone.hairline)
+                            }
+                            row(e)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .tint(CYDS.Tone.text)
+                }
             }
+            .padding(.vertical, CYDS.Space.x3)
         }
+        .background(CYDS.Tone.bg)
         .labelStyle(SettingsTileLabelStyle())
         .cySheet(item: $sheetDestination) { destination in Group {
             if let c = session.accountComplianceCoordinator {
@@ -541,38 +672,53 @@ private struct SettingsSearchResults: View {
     @ViewBuilder private func row(_ e: Entry) -> some View {
         let label = Label(LocalizedStringKey(e.key), systemImage: e.symbol).environment(\.settingsTileTint, e.tint)
         switch e.id {
-        case "sound": NavigationLink { SettingsSoundPreferencesView(store: SettingsLocalSoundStore()) } label: { label }
-        case "agreement": NavigationLink { SettingsLegalDocumentView(type: .userAgreement, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { label }
-        case "privacy": NavigationLink { SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { label }
-        case "about": NavigationLink { SettingsAboutView(market: session.operationalMarket, appInformation: .current(), legalReader: session.legalReader) } label: { label }
+        case "sound":
+            NavigationLink { SettingsSoundPreferencesView(store: SettingsLocalSoundStore()) } label: { searchRowChrome(label) }
+        case "agreement":
+            NavigationLink { SettingsLegalDocumentView(type: .userAgreement, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { searchRowChrome(label) }
+        case "privacy":
+            NavigationLink { SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket), reader: session.legalReader) } label: { searchRowChrome(label) }
+        case "about":
+            NavigationLink { SettingsAboutView(market: session.operationalMarket, appInformation: .current(), legalReader: session.legalReader) } label: { searchRowChrome(label) }
         case "marketing":
             if let c = session.accountComplianceCoordinator {
                 NavigationLink {
                     AccountComplianceSheet(coordinator: c, destination: .marketing,
                                            market: session.operationalMarket, legalReader: session.legalReader, showsCloseButton: false)
-                } label: { label }
+                } label: { searchRowChrome(label) }
             } else { label }
         case "roam", "close":
             // B-DR-07: the search result opens the same sheet as the Settings row (AccountComplianceSettingsSection), not a push.
             if session.accountComplianceCoordinator != nil {
                 Button { sheetDestination = e.id == "roam" ? .roam : .cancellation } label: {
-                    HStack {
-                        label
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-                    }
+                    searchRowChrome(label)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(CYDS.Tone.text)
                 .accessibilityIdentifier("settings.search.\(e.id)")
             } else { label }
         default:
-            Picker(selection: language) {
-                Text("language.system").tag(AppLanguage.system)
-                Text(verbatim: "English").tag(AppLanguage.english)
-                Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
-            } label: { label }
-            .pickerStyle(.menu)
+            HStack {
+                label
+                Spacer(minLength: 0)
+                Picker(selection: language) {
+                    Text("language.system").tag(AppLanguage.system)
+                    Text(verbatim: "English").tag(AppLanguage.english)
+                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                } label: { EmptyView() }
+                .pickerStyle(.menu)
+                .tint(CYDS.Tone.text2)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
         }
+    }
+    private func searchRowChrome<L: View>(_ label: L) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            label
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
