@@ -628,11 +628,22 @@ struct JourneyReportView: View {
         }
     }
 
+    /// Strips debug/fixture suffixes so raw uppercase `FIXTURE` never leaks into user-facing metadata.
+    private var sanitizedTopicName: String? {
+        guard let raw = topicName?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        let cleaned = raw
+            .replacingOccurrences(of: " · FIXTURE", with: "")
+            .replacingOccurrences(of: "· FIXTURE", with: "")
+            .replacingOccurrences(of: "FIXTURE", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
     private func reportCoverHero(report: JourneyReport, coverURL: String) -> some View {
         CYFullBleedHero(height: 240, blurStart: 0.36) {
             CYCachedAsyncImage(coverURL, role: .cover)
         } caption: {
-            let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
+            let eyebrow = [report.dateLabel, sanitizedTopicName].compactMap { $0 }.joined(separator: " · ")
             if !eyebrow.isEmpty {
                 Text(verbatim: eyebrow)
                     .cyText(.meta)
@@ -657,7 +668,7 @@ struct JourneyReportView: View {
                     .frame(height: 150)
                 VStack(spacing: CYDS.Space.x3) {
                     if showsHeader {
-                        let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
+                        let eyebrow = [report.dateLabel, sanitizedTopicName].compactMap { $0 }.joined(separator: " · ")
                         if !eyebrow.isEmpty {
                             Text(verbatim: eyebrow)
                                 .cyText(.meta)
@@ -1239,15 +1250,19 @@ struct JourneySettleView: View {
             // N-JOURNEY-3 (r10): an SF Symbol seal instead of the drawn moment art (MP subpackageJourney/pages/settle).
             // wave2 (MP settle wxml:18): the 3D finish medal replaces the trophy; no image or a failed load keeps the seal.
             Group {
-                if let medalImage { Image(uiImage: medalImage).resizable().scaledToFit() }
-                else { Image(systemName: "checkmark.seal.fill").resizable().scaledToFit() }
+                if let medalImage {
+                    Image(uiImage: medalImage)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(minHeight: min(sealSize, 200) * 0.75, maxHeight: 300)
+                } else {
+                    CYCollectibleSeal(size: min(max(sealSize, 136), 176))
+                }
             }
-                .frame(minHeight: min(sealSize, 200) * 0.75, maxHeight: 300)
                 .padding(CYSpacing.xl)
-                .foregroundStyle(CYColor.brand)
                 // Any Distance + Moonly ambient radial glow behind the settle trophy / finish medal.
                 .background {
-                    CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 170, opacity: 0.34)
+                    CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 170, opacity: 0.36)
                         .frame(width: 280, height: 280)
                         .opacity(overviewOn ? 1 : 0)
                         .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)

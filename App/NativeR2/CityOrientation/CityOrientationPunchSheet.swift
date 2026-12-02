@@ -210,6 +210,15 @@ import SwiftUI
             PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
                                title: node.name ?? "",
                                cornerRadius: CYDS.Radius.card)
+                .overlay {
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.0), Color.black.opacity(0.16), Color.black.opacity(0.56)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .allowsHitTesting(false)
+                }
                 .overlay(alignment: .topLeading) {
                     coverTag(snapshot: snapshot, node: node)
                         .cyText(.caption, weight: .semibold)
@@ -233,16 +242,10 @@ import SwiftUI
                 .overlay(alignment: .bottomLeading) {
                     // MP `cover-open` (index.wxml:1147-1150, utils/play-open-state.js): 营业中 / 即将打烊 / 已打烊.
                     if let open = PlayOpenState.resolve(openStatus: node.openStatus, businessTime: node.businessTime) {
-                        Group {
-                            switch open {
-                            case .open(let text): CYStatusChip(verbatim: text, tone: .success, systemImage: "clock")
-                            case .soon(let text): CYStatusChip(verbatim: text, tone: .warning, systemImage: "clock.badge.exclamationmark")
-                            case .off(let text): CYStatusChip(verbatim: text, tone: .neutral, systemImage: "moon.zzz")
-                            }
-                        }
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        .padding(CYDS.Space.x3)
-                        .accessibilityIdentifier("nativeR2.city.punch.openState")
+                        coverOpenBadge(open)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .padding(CYDS.Space.x3)
+                            .accessibilityIdentifier("nativeR2.city.punch.openState")
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -313,32 +316,68 @@ import SwiftUI
         return place + Text(verbatim: " · " + hours)
     }
 
+    private func coverOpenBadge(_ open: PlayOpenState) -> some View {
+        let (text, dotColor): (String, Color) = switch open {
+        case .open(let value): (value, CYDS.Tone.success)
+        case .soon(let value): (value, CYCollectiblePalette.amber)
+        case .off(let value): (value, CYDS.Tone.text3)
+        }
+        return HStack(spacing: CYDS.Space.x1) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+            Text(verbatim: text)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(Color.white)
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(Color.black.opacity(0.55), in: Capsule())
+    }
+
     /// MP `sheetFacts` (utils/play-stage-pops.js:59-88): only the numbers it can read. Distance from the live fix, else
     /// from the last done station; walk minutes at 80 m/min up to an hour; compact opening hours.
     @ViewBuilder private func placeFacts(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         let meters = distance ?? lastDoneDistance(snapshot: snapshot, node: node)
         let walk = CityOrientationPlaceFacts.walkMinutes(meters)
         let hours = CityOrientationPlaceFacts.compactHours(node.businessTime)
-        if meters != nil || hours != nil {
-            HStack(alignment: .top, spacing: CYSpacing.xl) {
-                if let meters {
-                    factColumn(PlayHUDGeometry.distanceText(meters, chinese: locale.language.languageCode?.identifier == "zh"),
-                               label: "nativeR2.city.metric.distance")
+        let items: [(id: String, value: String, label: LocalizedStringKey)] = [
+            meters.map { ("distance", PlayHUDGeometry.distanceText($0, chinese: locale.language.languageCode?.identifier == "zh"), "nativeR2.city.metric.distance") },
+            walk.map { ("walk", String($0), "nativeR2.city.punch.walk") },
+            hours.map { ("open", $0, "nativeR2.city.punch.open") },
+        ].compactMap { $0 }
+        if !items.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 {
+                        Divider()
+                            .frame(height: 28)
+                            .overlay(CYDS.Tone.hairline)
+                    }
+                    factColumn(item.value, label: item.label)
+                        .frame(maxWidth: .infinity)
                 }
-                if let walk { factColumn(String(walk), label: "nativeR2.city.punch.walk") }
-                if let hours { factColumn(hours, label: "nativeR2.city.punch.open") }
-                Spacer(minLength: 0)
             }
+            .padding(.vertical, CYDS.Space.x3)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("nativeR2.city.punch.facts")
         }
     }
 
     private func factColumn(_ value: String, label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: value).font(.title3.weight(.semibold)).monospacedDigit()
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.numericTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(label)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(1)
         }
+        .padding(.horizontal, CYDS.Space.x2)
     }
 
     /// MP `_distText` (index.js:5717-5729): without a fix, the distance from the last done station.

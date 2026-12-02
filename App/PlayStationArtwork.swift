@@ -18,10 +18,14 @@ struct PlayStationArtwork: View {
     }
 
     var body: some View {
-        // MP `cy-cover-fb`: no station photo → the route cover illustration (`images/cover-route.svg`) on the cover surface.
-        CYCoverArt(seed: title.isEmpty ? "station" : title, showsDebugLabel: false, showsGlyph: false, cornerRadius: 0)
-            .overlay { MPAsset.BannerCover.coverRoute.resizable().scaledToFit().padding(CYSpacing.lg) }
+        // Real bundled venue photography fallback when remote station photo URL is empty/unavailable.
+        Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
+            .overlay {
+                MPAsset.BannerCover.feNight
+                    .resizable()
+                    .scaledToFill()
+            }
             .overlay {
                 if let url {
                     CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : CYMotion.fade)) { phase in

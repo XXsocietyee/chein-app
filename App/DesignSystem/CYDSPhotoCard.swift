@@ -240,6 +240,10 @@ struct CYGroupedSectionCard<Content: View>: View {
 /// Semantic metallic palette for Any Distance / Moonly collectible medals, stamps, and trophy glows.
 enum CYCollectiblePalette {
     static let gold = Color(red: 0.96, green: 0.74, blue: 0.30)
+    static let champagneLight = Color(red: 1.00, green: 0.93, blue: 0.72)
+    static let champagneDeep = Color(red: 0.74, green: 0.50, blue: 0.16)
+    static let bronzeSurface = Color(red: 0.17, green: 0.13, blue: 0.08)
+    static let obsidianSurface = Color(red: 0.07, green: 0.06, blue: 0.05)
     static let indigo = Color(red: 0.54, green: 0.54, blue: 0.96)
     static let teal = Color(red: 0.24, green: 0.82, blue: 0.76)
     static let coral = Color(red: 0.96, green: 0.50, blue: 0.44)
@@ -247,6 +251,21 @@ enum CYCollectiblePalette {
     static let amber = Color(red: 0.90, green: 0.62, blue: 0.34)
     static let all: [Color] = [gold, sky, indigo, teal, coral, amber]
     static func accent(at index: Int) -> Color { all[abs(index) % all.count] }
+
+    static var champagneMetallic: LinearGradient {
+        LinearGradient(
+            colors: [champagneLight, gold, amber, champagneDeep, gold],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    static var champagneRim: AngularGradient {
+        AngularGradient(
+            colors: [gold, champagneLight, amber, champagneDeep, gold, champagneLight, gold],
+            center: .center
+        )
+    }
 }
 
 /// Subtle Any Distance / Moonly ambient radial glow behind trophies, medals, or focal cards.
@@ -263,6 +282,52 @@ struct CYAmbientGlow: View {
             endRadius: radius
         )
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Gleaming champagne-gold metallic collectible seal for completion / settle ceremonies.
+struct CYCollectibleSeal: View {
+    var size: CGFloat = 152
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [CYCollectiblePalette.bronzeSurface, CYCollectiblePalette.obsidianSurface],
+                        center: .topLeading,
+                        startRadius: size * 0.08,
+                        endRadius: size * 0.62
+                    )
+                )
+                .overlay {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [CYCollectiblePalette.champagneLight.opacity(0.22), .clear, CYCollectiblePalette.gold.opacity(0.10)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(CYCollectiblePalette.champagneRim, lineWidth: 2.5)
+                }
+                .overlay {
+                    Circle()
+                        .inset(by: 7)
+                        .strokeBorder(CYCollectiblePalette.gold.opacity(0.32), lineWidth: 1)
+                }
+
+            Image(systemName: "checkmark.seal.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.56, height: size * 0.56)
+                .foregroundStyle(CYCollectiblePalette.champagneMetallic)
+        }
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

@@ -73,7 +73,7 @@ private struct R4ReportFixture: View {
                 legacy: false, result: .legitimate, dateLabel: "2026-11-21", nodesText: "6/6", elapsedText: nil, score: nil,
                 rank: nil, rankBasisCount: nil, penaltyText: nil, rewardItems: 2, runID: "run-r4", topicID: "88",
                 activityID: nil, coverURL: nil, nodes: [], finished: true, inProgress: false)),
-            memory: .loading, rank: JourneyRankState(), shareURL: nil, topicName: "老洋房的门牌 · FIXTURE", hasSeats: false,
+            memory: .loading, rank: JourneyRankState(), shareURL: nil, topicName: "老洋房的门牌", hasSeats: false,
             onRetry: {}, onSignIn: {}, onLoadMemory: {}, onLoadRank: {}, onRankScope: { _ in }, onRankPeriod: { _ in },
             onOpenSettle: {}, onOpenSeats: {})
     }
