@@ -324,6 +324,7 @@ import SwiftUI
     @State private var replacingPlace: ProjectEditPlaceTarget?
     @State private var topicDetailRequest: ProjectEditTopicDetailRequest?
     @State private var ticketSettingsRequest: ProjectEditTicketSettingsRequest?
+    @State private var showsThemeLookSheet = false
     /// MP `_locateStructureIssue('endings')`: the 运行结局 sheet, opened from its 发布前需要修改 row.
     @State private var runtimeEndingsOpen = false
     @StateObject private var undoCenter = ProjectEditUndoCenter()
@@ -357,9 +358,53 @@ import SwiftUI
                                           realName: "", idCard: "", consented: true)
     }
     private var ticketGapTotal: Int { ticketGap.total }
+
+    private var activeThemeLook: CYThemeLook {
+        let neon = ProjectEditLook.styleDefinition(model.draft.preserved).params.first { $0.key == "neon" }
+        return CYThemeLook(
+            style: ProjectEditLook.style(model.draft.preserved),
+            palette: ProjectEditLook.palette(model.draft.preserved),
+            neon: neon.map { ProjectEditLook.param(model.draft.preserved, $0) }
+        ) ?? CYThemeLook(style: .stardust)
+    }
+
+    private var authoringPalette: CYGlassAuthoringPalette {
+        CYGlassAuthoringPalette.forLook(activeThemeLook)
+    }
+
+    private var totalStopsCount: Int {
+        model.draft.chapters.reduce(0) { $0 + $1.nodes.count }
+    }
+
+    private var overviewSummaryText: String {
+        let mode = model.draft.product == .city
+            ? (isChinese ? "城市路线" : "City")
+            : (isChinese ? "自由探索" : "Explore")
+        let chapters = model.draft.chapters.count
+        let stops = totalStopsCount
+        return isChinese
+            ? "\(mode) · \(chapters) 章 · \(stops) 站点"
+            : "\(mode) · \(chapters) ch · \(stops) stops"
+    }
+
+    private var activeLookName: String {
+        switch activeThemeLook.style {
+        case .stardust: return isChinese ? "星尘微光" : "Stardust"
+        case .paper: return isChinese ? "旧纸手账" : "Paper"
+        case .survival: return isChinese ? "荒野求生" : "Survival"
+        case .cyber: return isChinese ? "赛博霓虹" : "Cyber"
+        }
+    }
+
     var body: some View {
-        pageBody.themeDomain(.topicEditor)
+        pageBody
+            .preferredColorScheme(.dark)
             .cySheet(isPresented: $showsSignIn) { LoginView(intent: .player) }
+            .cySheet(isPresented: $showsThemeLookSheet) {
+                themeLookSheet
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
     }
     @ViewBuilder private var pageBody: some View {
         let opening = model.captureStarterLease()
@@ -371,264 +416,77 @@ import SwiftUI
         let presentedSubmission = submission
         let submissionIncarnation = model.editorIncarnation
         let copiedTarget = copiedCoordinator
-        ScrollViewReader { scrollProxy in
-        Form {
-            // verify-r1 3.4 / Figma 237:31646: no in-content title. The nav says 编辑主题; under it the save chip and
-            // 列表 / 地图, then the 主题详情 card, 设置, and the chapter cards.
-            if model.coordinator.snapshot != nil {
-                Section {
-                    // MP fabu wxml:98-117: the name comes first on page 1 (required, ≤30, placeholder 未命名主题), the save state under it.
-                    TextField(text: $model.draft.name, prompt: OpsR3Text.text("editor.topic.untitled"), axis: .vertical) { Text("projectEdit.name") }
-                        .font(.title2.bold())
-                        .focused($focusedField, equals: "name")
-                        .disabled(!model.canEdit)
-                        .accessibilityIdentifier("projectEdit.name").id("project-issue-anchor-name")
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    ProjectEditOverviewBar(saveState: overviewSaveState, saveDetail: overviewSaveDetail, canvas: $canvas)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
-                }
-                .listSectionSpacing(.compact)
-                Section {
-                    // MP fabu wxml:126 openTopicDetail: one entry → the 主题详情 sheet (topic-detail-sheet.wxml).
-                    ProjectEditTopicCard(name: model.draft.name, cover: model.draft.imgUrl,
-                                         missing: ProjectEditTopicCard.missingCount(model.draft)) {
-                        topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil)
-                    }
-                }
-                .listSectionSpacing(.compact)
-                Section {
-                    LabeledContent {
-                        Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
-                            .accessibilityIdentifier("projectRemote.mode")
-                    } label: { Label("projectEdit.mode", systemImage: "flag") }
-                    // MP fabu wxml:163 票务 card → page 2 票务设置 (step3.wxml), pushed with an inline title.
-                    Button {
-                        ticketSettingsRequest = ProjectEditTicketSettingsRequest(anchor: nil)
-                    } label: {
-                        LabeledContent {
-                            // C-F14b (r9): MP fabu/index.wxml:163-165 swaps 编辑 for the red `* 还有 N 项未填` (index.js:6540 _ticketMissing).
-                            if ticketGapTotal > 0 {
-                                Text("fixr9.ap.tickets.missing \(ticketGapTotal)").foregroundStyle(CYColor.dangerText)
-                                    .accessibilityIdentifier("projectEdit.tickets.missing")
-                            } else {
-                                ProjectEditTicketSummaryLabel(summary: EditorTicketSummary(prices: model.draft.tickets.map { Int($0.price) }))
+        ZStack {
+            CYGlassAuthoringBackdrop(look: activeThemeLook)
+            ScrollViewReader { _ in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        if model.coordinator.snapshot != nil {
+                            overviewHeaderSection
+                            ProjectEditTopicCard(
+                                name: model.draft.name,
+                                cover: model.draft.imgUrl,
+                                missing: ProjectEditTopicCard.missingCount(model.draft),
+                                tint: authoringPalette.glassTint
+                            ) {
+                                topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil)
                             }
-                        } label: { Label("projectEdit.tickets", systemImage: "ticket") }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("projectEdit.settings.tickets")
-                } header: { OpsR3Text.text("editor.settings") }
-                // r8 C-F5 (MP fabu wxml:172): 角色 card, city themes only, never in the whitelist scope.
-                if model.draft.product == .city, model.coordinator.snapshot?.scope != .whitelist {
-                    ProjectEditCastHost(preserved: $model.draft.preserved, readOnly: model.coordinator.isReadOnly, chapters: model.draft.chapters,
+                            quickModulesGrid
+                            if model.draft.product == .city, model.coordinator.snapshot?.scope != .whitelist {
+                                CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                    ProjectEditCastHost(
+                                        preserved: $model.draft.preserved,
+                                        readOnly: model.coordinator.isReadOnly,
+                                        chapters: model.draft.chapters,
                                         avatarUpload: ProjectEditCastAvatarUpload.make(model),
-                                        voiceUpload: ProjectEditCastVoiceUpload.make(model))
-                }
-                // U02-03 place to-dos (MP fabu wxml:187: page 1, right above 章节) for an adopted template copy. Hidden while gated or without a place contract.
-                if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
-                    TopicLocationTodosSection(topicID: topicID, scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
-                                              nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
-                                                  TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
-                                              }, replace: { nodeID in replacingPlace = model.placeTarget(nodeID: nodeID) })
-                        .id(topicID)
-                } else if let topicID = model.coordinator.snapshot?.topicID {
-                    // One place to-do section: the G4/G5 mount only when the H1 binding client is not installed.
-                    TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
-                }
-                if canvas == .list {
-                    chapterStructure(opening: opening).id("project-issue-anchor-chapters")
-                } else {
-                    Section {
-                        ProjectEditNodeMap(chapters: model.draft.chapters) { chapterID, nodeID in
-                            ProjectEditNodeView(model: model, chapterID: chapterID, nodeID: nodeID)
-                        }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    }
-                    .id("project-issue-anchor-chapters")
-                }
-            }
-            if model.coordinator.isReadOnly {
-                Section {
-                    Label("projectEdit.viewOnly", systemImage: "lock.fill")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("projectRemote.readOnly")
-                }
-            }
-            if model.coordinator.session == nil {
-                Section {
-                    // C-F9: MP 登录后创建主题 + 去登录.
-                    ContentUnavailableView {
-                        Label { Text("projectEdit.signIn").accessibilityIdentifier("projectEdit.signIn") }
-                            icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                    } actions: { CYStateActions {
-                        Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.cy(.primary, .l))
-                            .accessibilityIdentifier("projectEdit.goSignIn")
-                    } }
-                }
-            } else if model.coordinator.snapshot == nil, !model.busy, !model.coordinator.isLocked,
-                      model.coordinator.state != .blocked, model.coordinator.messageKey == nil,
-                      model.coordinator.acknowledgedContinuation == nil {
-                Section { ProjectEditNotLoadedState { Task { await model.load(force: true) } } }
-                    .listRowBackground(Color.clear)
-            }
-            if let topicID = model.coordinator.snapshot?.topicID, let publisherClient {
-                PublisherXPBudgetSection(topicID: topicID, client: publisherClient)
-            }
-            if model.coordinator.snapshot != nil {
-                ProjectSubmissionEvidenceSection(model: model)
-                TopicPublicationStatusSection(model: model)
-                OwnedTopicCoverEntrySection(model: model, controller: ownedCover)
-                ApprovedReleaseAuthorReadSection(model: model, controller: approvedRelease)
-                ApprovedTopicReviewEntrySection(model: model, controller: reviewRequest)
-                // Merchant route mode is fixed, so its entry is hidden rather than shown disabled.
-                if model.draft.owner != .merchant || modeCopyFailed {
-                    Section {
-                        if model.draft.owner != .merchant {
-                            Button("contextPublish.mode.choose") { modeReview.open() }
-                                .disabled(!model.fullEdit || model.coordinator.session == nil || model.draft.owner == .merchant).accessibilityIdentifier("contextPublish.mode.open")
-                        }
-                        if modeCopyFailed { Text("contextPublish.mode.failed").foregroundStyle(CYColor.dangerText) }
-                    }
-                }
-                if model.hasRestore {
-                    Section("projectEdit.restoreTitle") {
-                        Text(LocalizedStringKey(model.restoreKey)).accessibilityIdentifier("projectEdit.restoreStatus")
-                        if model.canRestore { Button("projectEdit.restore") { model.restore() }.accessibilityIdentifier("projectEdit.restore") }
-                        Button("projectEdit.discardLocal", role: .destructive) { discardConfirmation = true }
-                            .disabled(model.coordinator.isLocked || model.coordinator.isReadOnly).accessibilityIdentifier("projectEdit.discardLocal")
-                    }
-                }
-                NativeAttributeAuthorProjectEntrySection(model: model)
-                if model.coordinator.snapshot?.scope == .whitelist {
-                    Section { Text("projectEdit.whitelistHint").accessibilityIdentifier("projectEdit.whitelistHint") }
-                }
-                if model.incomingSeed != nil {
-                    Section {
-                        Text("publishModes.seedPending")
-                        Button("publishModes.applySeed") { model.applyIncomingSeed() }
-                            .disabled(!model.fullEdit).accessibilityIdentifier("publishModes.applySeed")
-                    }
-                }
-                // Mini-program publish/fabu order: the topic details live in the 主题详情 sheet (topicDetailSheet) and
-                // 档期 · 俱乐部承接 · 玩家组队 · 票务 on the pushed 票务设置 page (ticketSettingsPage); here the pending area,
-                // then the optional topic systems.
-                ProjectEditPendingSection(model: model, controller: pending)
-                ProjectDraftStoryPreviewEntry(model: model)
-                CollectSetAuthorEntry(model: model)
-                NativeSharedRecoveryAuthorEntry(model: model)
-                NativeRpgConditionAuthorEntry(model: model)
-                NativeRpgEnvironmentAuthorEntry(model: model)
-                NativeRpgGrowthAuthorEntrySection(model: model)
-                NativeRpgPassiveRulesAuthorEntry(model: model)
-                Section { NativeStoryWalkingAuthorEntry(model: model) }
-                TopicPublishCheckSection(model: model)
-                AISafetyPrecheckStatusSection(gate: aiPrecheck)
-                if !model.coordinator.issues.isEmpty {
-                    Section("projectEdit.fixBeforeReview") {
-                        ForEach(issueRows) { row in
-                            if let capture = row.capture {
-                                Button { focusedField = nil; issueNavigation.open(capture) } label: {
-                                    Label(LocalizedStringKey(row.issue.key), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
-                                }.accessibilityIdentifier("projectEdit.issue." + row.issue.id)
+                                        voiceUpload: ProjectEditCastVoiceUpload.make(model)
+                                    )
+                                }
+                            }
+                            if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
+                                CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                    TopicLocationTodosSection(
+                                        topicID: topicID,
+                                        scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
+                                        nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
+                                            TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
+                                        },
+                                        replace: { nodeID in replacingPlace = model.placeTarget(nodeID: nodeID) }
+                                    )
+                                    .id(topicID)
+                                }
+                            } else if let topicID = model.coordinator.snapshot?.topicID {
+                                CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                    TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
+                                }
+                            }
+                            if canvas == .list {
+                                chapterStructure(opening: opening).id("project-issue-anchor-chapters")
                             } else {
-                                Label(LocalizedStringKey(row.issue.key), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
-                                    .accessibilityIdentifier("projectEdit.issue." + row.issue.id)
+                                CYGlassModuleCard(tint: authoringPalette.glassTint, padding: 0, clipsContent: true) {
+                                    ProjectEditNodeMap(chapters: model.draft.chapters) { chapterID, nodeID in
+                                        ProjectEditNodeView(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    }
+                                }
+                                .id("project-issue-anchor-chapters")
                             }
                         }
-                        if issueNavigation.stale { Text("projectStarter.stale").accessibilityIdentifier("projectEdit.issueLocation.stale") }
+                        overviewStatusAndAuxiliaryModules(issueRows: issueRows)
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
                 }
             }
-            // Original request recovery remains reachable when the independent detail preflight fails.
-            if model.coordinator.isLocked {
-                Section("projectEdit.unknownTitle") {
-                    Text("projectEdit.unknown")
-                    if model.coordinator.canCheckOutcome {
-                        Button("projectEdit.checkOutcome") { Task { await model.check() } }
-                            .disabled(model.busy).accessibilityIdentifier("projectEdit.checkOutcome")
-                    } else { Text("projectRemote.unknownNoReceipt") }
-                    // Reading the current status never sends the original request again.
-                    if let topicID = model.coordinator.snapshot?.topicID, model.coordinator.supportsPublicationStatus {
-                        TopicPublicationStatusPanel(topicID: topicID) { try await model.coordinator.readPublicationStatus(topicID: topicID) }
-                    }
-                }
-            }
-            if let completed = model.coordinator.acknowledgedContinuation {
-                Section {
-                    if !model.coordinator.isReadOnly { Text("projectRemote.completedExplanation") }
-                    Button(LocalizedStringKey(model.coordinator.isReadOnly ? "projectEdit.reload" : "projectRemote.continue")) { Task { await model.continueAcknowledged(completed) } }
-                        .accessibilityIdentifier("projectRemote.continue")
-                }
-            }
-            if model.coordinator.savedCloudDraft {
-                Section {
-                    Text("cloud.savedFact", tableName: "ProjectCloudDraftReceipt").fixedSize(horizontal: false, vertical: true)
-                    if let id = model.coordinator.pending?.completedTopicID {
-                        LabeledContent { Text(verbatim: String(id)).monospacedDigit().textSelection(.enabled) }
-                            label: { Text("cloud.projectID", tableName: "ProjectCloudDraftReceipt") }
-                    }
-                    if let cloudDraftProjectsHost {
-                        NavigationLink { cloudDraftProjectsHost() } label: { Text("cloud.openProjects", tableName: "ProjectCloudDraftReceipt") }
-                            .accessibilityIdentifier("projectEdit.cloudDraft.myProjects")
-                    } else { Text("cloud.returnHint", tableName: "ProjectCloudDraftReceipt").font(.footnote).foregroundStyle(.secondary) }
-                } header: { Text("cloud.title", tableName: "ProjectCloudDraftReceipt") }
-            }
-            if model.coordinator.hasCommittedRequestReceipt {
-                Section {
-                    Text("processing.savedFact", tableName: "ProjectCloudDraftReceipt").fixedSize(horizontal: false, vertical: true)
-                    ProjectCloudDraftProcessingFacts(receipt: model.coordinator.pending?.postProcessing)
-                    if model.coordinator.canCheckOutcome {
-                        Button("projectEdit.checkOutcome") { Task { await model.check() } }.disabled(model.busy)
-                    }
-                    if model.coordinator.canResumePostProcessing {
-                        Button { Task { await model.resumeOriginalProcessing() } } label: {
-                            Text("projectOriginal.resume", tableName: "ProjectOriginalRecovery")
-                        }.disabled(model.busy).accessibilityIdentifier("projectOriginal.resume")
-                    }
-                }
-            }
-            if let key = model.coordinator.messageKey {
-                Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("projectEdit.status") }
-            }
-            if model.coordinator.state == .blocked || (model.coordinator.isReadOnly && model.coordinator.acknowledgedContinuation == nil) {
-                Section {
-                    ContentUnavailableView {
-                        // MP fabu/index.wxml:35: title 这份主题加载失败, single bottom action 重新加载.
-                        Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    }
-                    Button("action.reload") { Task { await model.load(force: true) } }
-                        .accessibilityIdentifier("projectEdit.reload")
-                }
-            }
-            if model.busy && !model.loadedSnapshot {
-                Section {
-                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectEdit.loading")
-                }
-                .listRowBackground(Color.clear)
-            } else if model.busy {
-                Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("projectEdit.loading")
-                }
-            }
-        }
         }
         .disabled(model.busy)
-        // Continuity (owner, xrefs-1): a new chapter or ticket appears in its place while the others make room, a
-        // deleted one collapses, and undo puts it back the same way — the system default animation.
-        // Drag-to-reorder is the list's own drag (follows the finger, settles with the release).
-        // a11y-dt r3: the editor move spring, which cross-fades under Reduce Motion.
         .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.chapters.map(\.id))
         .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: model.draft.tickets.map(\.id))
         .animation(EditorKitMotion.move(reduceMotion: reduceMotion), value: canvas)
         .editorToast($undoCenter.toast)
         .navigationTitle(OpsR3Text.string("editor.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .topicEditor)
+        .cyTransparentEdgeNav()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: CYSpacing.xs) {
@@ -658,31 +516,8 @@ import SwiftUI
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        // G11 §6.3: 保存草稿 + the one primary 下一步 / 提交草稿 float over the content as an equal-width pair.
-        .cyPinnedPrimary {
-            HStack(spacing: CYDS.Space.x3) {
-                if model.coordinator.canSaveCloudDraft {
-                    Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
-                        Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
-                    }
-                        .buttonStyle(.cy(.secondary, .l))
-                        .disabled(!model.canReview)
-                        .accessibilityIdentifier("projectEdit.saveCloudDraft")
-                }
-                if model.coordinator.canSubmitServerDraft {
-                    Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
-                        Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
-                    }
-                        .buttonStyle(.cy(.primary, .l))
-                        .disabled(!model.canReview || aiPrecheck.isRunning)
-                        .accessibilityIdentifier("projectEdit.submitServerDraft")
-                } else {
-                    // Figma 237:31646: the bar is 保存草稿 + 下一步 (`projectEdit.review` now reads 下一步); it opens the
-                    // publish preview, which holds the one confirmation.
-                    Button("projectEdit.review") { focusedField = nil; precheckThenReview(.ordinary) }
-                        .buttonStyle(.cy(.primary, .l)).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
-                }
-            }
+        .safeAreaInset(edge: .bottom) {
+            bottomAuthoringDock(opening: opening)
         }
         .task(id: sessionRevision) { await model.load() }
         .modifier(AISafetyPrecheckPresenter(gate: aiPrecheck))
@@ -891,72 +726,653 @@ import SwiftUI
         guard let topicID = receipt.bundleAcknowledgment?.topicID, model.coordinator.supportsPublicationStatus else { return nil }
         return { [model] in try await model.coordinator.readPublicationStatus(topicID: topicID) }
     }
+
+    private var overviewHeaderSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            TextField(text: $model.draft.name, prompt: OpsR3Text.text("editor.topic.untitled"), axis: .vertical) {
+                Text("projectEdit.name")
+            }
+            .cyText(.pageTitle, weight: .bold)
+            .foregroundStyle(CYDS.Tone.text)
+            .focused($focusedField, equals: "name")
+            .disabled(!model.canEdit)
+            .accessibilityIdentifier("projectEdit.name")
+            .id("project-issue-anchor-name")
+
+            ProjectEditOverviewBar(
+                saveState: overviewSaveState,
+                saveDetail: overviewSaveDetail,
+                canvas: $canvas,
+                summaryText: overviewSummaryText,
+                tint: authoringPalette.glassTint
+            )
+        }
+    }
+
+    private var quickModulesGrid: some View {
+        let columns = [
+            GridItem(.flexible(), spacing: CYDS.Space.x3),
+            GridItem(.flexible(), spacing: CYDS.Space.x3)
+        ]
+        return LazyVGrid(columns: columns, spacing: CYDS.Space.x3) {
+            Button {
+                showsThemeLookSheet = true
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "sparkles")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "故事风格与配色" : "Look & Palette")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: activeLookName)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("projectEdit.module.themeLook")
+
+            Button {
+                ticketSettingsRequest = ProjectEditTicketSettingsRequest(anchor: nil)
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "ticket")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "票务与排期" : "Tickets & Dates")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        if ticketGapTotal > 0 {
+                            Text("fixr9.ap.tickets.missing \(ticketGapTotal)")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .lineLimit(1)
+                                .accessibilityIdentifier("projectEdit.tickets.missing")
+                        } else {
+                            ProjectEditTicketSummaryLabel(summary: EditorTicketSummary(prices: model.draft.tickets.map { Int($0.price) }))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("projectEdit.settings.tickets")
+
+            Button {
+                topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil)
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "person.2")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "角色与阵容" : "Cast & Mode")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("projectRemote.mode")
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("projectEdit.module.cast")
+
+            Button {
+                topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-completionRules")
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "flag.checkered")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "通关与规则" : "Rules & Clear")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: isChinese ? "\(totalStopsCount) 个站点规则" : "\(totalStopsCount) stop rules")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("projectEdit.module.rules")
+        }
+    }
+
+    @ViewBuilder
+    private func overviewStatusAndAuxiliaryModules(issueRows: [ProjectEditIssueNavigation.Row]) -> some View {
+        if model.coordinator.isReadOnly {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                Label("projectEdit.viewOnly", systemImage: "lock.fill")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("projectRemote.readOnly")
+            }
+        }
+        if model.coordinator.session == nil {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                ContentUnavailableView {
+                    Label { Text("projectEdit.signIn").accessibilityIdentifier("projectEdit.signIn") }
+                        icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
+                } actions: { CYStateActions {
+                    Button { showsSignIn = true } label: { Text("action.goSignIn") }
+                        .buttonStyle(.cy(.primary))
+                        .accessibilityIdentifier("projectEdit.goSignIn")
+                } }
+            }
+        } else if model.coordinator.snapshot == nil, !model.busy, !model.coordinator.isLocked,
+                  model.coordinator.state != .blocked, model.coordinator.messageKey == nil,
+                  model.coordinator.acknowledgedContinuation == nil {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                ProjectEditNotLoadedState { Task { await model.load(force: true) } }
+            }
+        }
+        if let topicID = model.coordinator.snapshot?.topicID, let publisherClient {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                PublisherXPBudgetSection(topicID: topicID, client: publisherClient)
+            }
+        }
+        if model.coordinator.snapshot != nil {
+            overviewSnapshotAuxModules(issueRows: issueRows)
+        }
+        overviewRecoveryAndLoadingModules
+    }
+
+    @ViewBuilder
+    private func overviewSnapshotAuxModules(issueRows: [ProjectEditIssueNavigation.Row]) -> some View {
+        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ProjectSubmissionEvidenceSection(model: model)
+                TopicPublicationStatusSection(model: model)
+                OwnedTopicCoverEntrySection(model: model, controller: ownedCover)
+                ApprovedReleaseAuthorReadSection(model: model, controller: approvedRelease)
+                ApprovedTopicReviewEntrySection(model: model, controller: reviewRequest)
+                if model.draft.owner != .merchant || modeCopyFailed {
+                    if model.draft.owner != .merchant {
+                        Button("contextPublish.mode.choose") { modeReview.open() }
+                            .disabled(!model.fullEdit || model.coordinator.session == nil || model.draft.owner == .merchant)
+                            .accessibilityIdentifier("contextPublish.mode.open")
+                    }
+                    if modeCopyFailed {
+                        Text("contextPublish.mode.failed")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.danger)
+                    }
+                }
+                if model.hasRestore {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("projectEdit.restoreTitle").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        Text(LocalizedStringKey(model.restoreKey)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("projectEdit.restoreStatus")
+                        HStack(spacing: CYDS.Space.x3) {
+                            if model.canRestore {
+                                Button("projectEdit.restore") { model.restore() }
+                                    .accessibilityIdentifier("projectEdit.restore")
+                            }
+                            Button("projectEdit.discardLocal", role: .destructive) { discardConfirmation = true }
+                                .disabled(model.coordinator.isLocked || model.coordinator.isReadOnly)
+                                .accessibilityIdentifier("projectEdit.discardLocal")
+                        }
+                    }
+                }
+                NativeAttributeAuthorProjectEntrySection(model: model)
+                if model.coordinator.snapshot?.scope == .whitelist {
+                    Text("projectEdit.whitelistHint").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectEdit.whitelistHint")
+                }
+                if model.incomingSeed != nil {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("publishModes.seedPending").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        Button("publishModes.applySeed") { model.applyIncomingSeed() }
+                            .disabled(!model.fullEdit)
+                            .accessibilityIdentifier("publishModes.applySeed")
+                    }
+                }
+            }
+        }
+        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ProjectEditPendingSection(model: model, controller: pending)
+                ProjectDraftStoryPreviewEntry(model: model)
+                CollectSetAuthorEntry(model: model)
+                NativeSharedRecoveryAuthorEntry(model: model)
+                NativeRpgConditionAuthorEntry(model: model)
+                NativeRpgEnvironmentAuthorEntry(model: model)
+                NativeRpgGrowthAuthorEntrySection(model: model)
+                NativeRpgPassiveRulesAuthorEntry(model: model)
+                NativeStoryWalkingAuthorEntry(model: model)
+                TopicPublishCheckSection(model: model)
+                AISafetyPrecheckStatusSection(gate: aiPrecheck)
+            }
+        }
+        if !model.coordinator.issues.isEmpty {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("projectEdit.fixBeforeReview")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.danger)
+                    ForEach(issueRows) { row in
+                        if let capture = row.capture {
+                            Button { focusedField = nil; issueNavigation.open(capture) } label: {
+                                Label(LocalizedStringKey(row.issue.key), systemImage: "exclamationmark.circle")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.danger)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("projectEdit.issue." + row.issue.id)
+                        } else {
+                            Label(LocalizedStringKey(row.issue.key), systemImage: "exclamationmark.circle")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .accessibilityIdentifier("projectEdit.issue." + row.issue.id)
+                        }
+                    }
+                    if issueNavigation.stale {
+                        Text("projectStarter.stale")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("projectEdit.issueLocation.stale")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var overviewRecoveryAndLoadingModules: some View {
+        if model.coordinator.isLocked {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("projectEdit.unknownTitle").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    Text("projectEdit.unknown").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    if model.coordinator.canCheckOutcome {
+                        Button("projectEdit.checkOutcome") { Task { await model.check() } }
+                            .disabled(model.busy)
+                            .accessibilityIdentifier("projectEdit.checkOutcome")
+                    } else {
+                        Text("projectRemote.unknownNoReceipt").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if let topicID = model.coordinator.snapshot?.topicID, model.coordinator.supportsPublicationStatus {
+                        TopicPublicationStatusPanel(topicID: topicID) { try await model.coordinator.readPublicationStatus(topicID: topicID) }
+                    }
+                }
+            }
+        }
+        if let completed = model.coordinator.acknowledgedContinuation {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if !model.coordinator.isReadOnly { Text("projectRemote.completedExplanation").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                    Button(LocalizedStringKey(model.coordinator.isReadOnly ? "projectEdit.reload" : "projectRemote.continue")) {
+                        Task { await model.continueAcknowledged(completed) }
+                    }
+                    .accessibilityIdentifier("projectRemote.continue")
+                }
+            }
+        }
+        if model.coordinator.savedCloudDraft {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("cloud.title", tableName: "ProjectCloudDraftReceipt").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    Text("cloud.savedFact", tableName: "ProjectCloudDraftReceipt").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let id = model.coordinator.pending?.completedTopicID {
+                        LabeledContent { Text(verbatim: String(id)).monospacedDigit().textSelection(.enabled) }
+                            label: { Text("cloud.projectID", tableName: "ProjectCloudDraftReceipt") }
+                    }
+                    if let cloudDraftProjectsHost {
+                        NavigationLink { cloudDraftProjectsHost() } label: { Text("cloud.openProjects", tableName: "ProjectCloudDraftReceipt") }
+                            .accessibilityIdentifier("projectEdit.cloudDraft.myProjects")
+                    } else {
+                        Text("cloud.returnHint", tableName: "ProjectCloudDraftReceipt").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+            }
+        }
+        if model.coordinator.hasCommittedRequestReceipt {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("processing.savedFact", tableName: "ProjectCloudDraftReceipt").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ProjectCloudDraftProcessingFacts(receipt: model.coordinator.pending?.postProcessing)
+                    if model.coordinator.canCheckOutcome {
+                        Button("projectEdit.checkOutcome") { Task { await model.check() } }.disabled(model.busy)
+                    }
+                    if model.coordinator.canResumePostProcessing {
+                        Button { Task { await model.resumeOriginalProcessing() } } label: {
+                            Text("projectOriginal.resume", tableName: "ProjectOriginalRecovery")
+                        }.disabled(model.busy).accessibilityIdentifier("projectOriginal.resume")
+                    }
+                }
+            }
+        }
+        if let key = model.coordinator.messageKey {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                Text(LocalizedStringKey(key))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("projectEdit.status")
+            }
+        }
+        if model.coordinator.state == .blocked || (model.coordinator.isReadOnly && model.coordinator.acknowledgedContinuation == nil) {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(spacing: CYDS.Space.x3) {
+                    ContentUnavailableView {
+                        Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    }
+                    Button("action.reload") { Task { await model.load(force: true) } }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("projectEdit.reload")
+                }
+            }
+        }
+        if model.busy && !model.loadedSnapshot {
+            CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                .accessibilityIdentifier("projectEdit.loading")
+        } else if model.busy {
+            ProgressView { Text("cy.state.loading") }
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("projectEdit.loading")
+        }
+    }
+
+    private func bottomAuthoringDock(opening: ProjectEditStarterController.Lease?) -> some View {
+        VStack(spacing: CYDS.Space.x2) {
+            if model.coordinator.snapshot != nil {
+                CYGlassAuthoringDock(
+                    segments: [
+                        CYSegment(.list, verbatim: isChinese ? "清单" : "List"),
+                        CYSegment(.map, verbatim: isChinese ? "地图" : "Map")
+                    ],
+                    selection: $canvas,
+                    look: activeThemeLook,
+                    addTitle: isChinese ? "新建章节" : "Chapter",
+                    addEnabled: model.fullEdit,
+                    onThemeLook: { showsThemeLookSheet = true },
+                    onAdd: { createDefaultChapter(opening: opening) }
+                )
+            }
+            HStack(spacing: CYDS.Space.x3) {
+                if model.coordinator.canSaveCloudDraft {
+                    Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
+                        Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
+                    }
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(!model.canReview)
+                    .accessibilityIdentifier("projectEdit.saveCloudDraft")
+                }
+                if model.coordinator.canSubmitServerDraft {
+                    Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
+                        Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .disabled(!model.canReview || aiPrecheck.isRunning)
+                    .accessibilityIdentifier("projectEdit.submitServerDraft")
+                } else {
+                    Button("projectEdit.review") { focusedField = nil; precheckThenReview(.ordinary) }
+                        .buttonStyle(.cy(.primary))
+                        .disabled(!model.canReview || aiPrecheck.isRunning)
+                        .accessibilityIdentifier("projectEdit.review")
+                }
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x2)
+        .padding(.bottom, CYDS.Space.x3)
+    }
+
+    private var themeLookSheet: some View {
+        NavigationStack {
+            ZStack {
+                CYGlassAuthoringBackdrop(look: activeThemeLook)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        Text(verbatim: isChinese ? "选择主题氛围" : "Choose Topic Look")
+                            .cyText(.sectionTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: CYDS.Space.x3), GridItem(.flexible(), spacing: CYDS.Space.x3)],
+                            spacing: CYDS.Space.x3
+                        ) {
+                            ForEach(CYThemeLook.Style.allCases, id: \.rawValue) { style in
+                                let sampleLook = CYThemeLook(style: style)
+                                let samplePalette = CYGlassAuthoringPalette.forLook(sampleLook)
+                                let isSelected = activeThemeLook.style == style
+                                Button {
+                                    guard !model.coordinator.isReadOnly else { return }
+                                    ProjectEditLook.update(&model.draft.preserved, style: style.rawValue)
+                                } label: {
+                                    CYGlassModuleCard(
+                                        tint: samplePalette.glassTint,
+                                        minHeight: 96,
+                                        borderColor: isSelected ? samplePalette.accent : nil
+                                    ) {
+                                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                            HStack {
+                                                Circle()
+                                                    .fill(samplePalette.accent)
+                                                    .frame(width: 14, height: 14)
+                                                Spacer()
+                                                if isSelected {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .foregroundStyle(samplePalette.accent)
+                                                }
+                                            }
+                                            Spacer(minLength: 0)
+                                            Text(sampleLook.styleTitleKey)
+                                                .cyText(.cardTitle)
+                                                .foregroundStyle(CYDS.Tone.text)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(model.coordinator.isReadOnly)
+                                .accessibilityIdentifier("projectEdit.themeLook." + style.rawValue.lowercased())
+                            }
+                        }
+                        if model.coordinator.snapshot?.scope != .whitelist {
+                            NavigationLink {
+                                ProjectEditLookPage(
+                                    preserved: $model.draft.preserved,
+                                    readOnly: model.coordinator.isReadOnly,
+                                    chapterNames: model.draft.chapters.map(\.name)
+                                )
+                            } label: {
+                                CYGlassConfigRow(
+                                    systemImage: "slider.horizontal.3",
+                                    verbatimTitle: isChinese ? "更多配色与字体设置" : "Advanced Palette & Fonts",
+                                    tint: authoringPalette.glassTint
+                                ) {
+                                    CYGlassActionPill(verbatim: isChinese ? "自定义" : "Customize", tint: authoringPalette.glassTint)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+            }
+            .navigationTitle(Text(verbatim: isChinese ? "故事风格与配色" : "Look & Palette"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("action.done") { showsThemeLookSheet = false }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func createDefaultChapter(opening: ProjectEditStarterController.Lease?) {
+        let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
+        let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
+        starter.createChapter(lease: opening, name: name)
+    }
+
+    private func quickAddStop(chapterID: String) {
+        guard model.fullEdit, let idx = model.draft.chapters.firstIndex(where: { $0.id == chapterID }) else { return }
+        var chapter = model.draft.chapters[idx]
+        do {
+            try chapter.addNode(product: model.draft.product)
+            model.draft.chapters[idx] = chapter
+        } catch {
+            /* Existing chapter validation explains when story is required first. */
+        }
+    }
+
     private func chapterStructure(opening: ProjectEditStarterController.Lease?) -> some View {
         let removalCapture = chapterRemoval.capture()
-        return Section("projectEdit.structure") {
-            ProjectDraftNodeOverviewEntry(model: model).id(ObjectIdentifier(model))
-            if chapterRemoval.saveUnconfirmed {
-                ProjectChapterRemovalStatus(controller: chapterRemoval)
-            }
-            if model.draft.chapters.isEmpty {
-                // Figma 237:32682: no chapters yet is one quiet line above 创建章节, not an illustration.
-                OpsR3Text.text("editor.chapters.empty")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("projectEdit.chapters.empty")
-            }
-            ForEach(model.draft.chapters) { chapter in
-                // Figma 237:31646 Topic/Chapter Card: the whole card opens the chapter; ⋯ (上移 · 下移 · 删除) and the
-                // trailing handle sit beside it. Long-press anywhere on the card to drag it (`.onMove`).
-                HStack(spacing: CYSpacing.xs) {
-                    NavigationLink {
-                        ProjectEditChapterView(model: model, chapterID: chapter.id)
-                    } label: {
-                        chapterLabel(chapter)
-                    }
-                    .accessibilityIdentifier("projectEdit.chapter." + chapter.id)
+        let chapters = model.draft.chapters
+        return CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                HStack {
+                    Text("projectEdit.structure")
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer()
+                    ProjectDraftNodeOverviewEntry(model: model).id(ObjectIdentifier(model))
+                }
+                if chapterRemoval.saveUnconfirmed {
+                    ProjectChapterRemovalStatus(controller: chapterRemoval)
+                }
+                if chapters.isEmpty {
+                    OpsR3Text.text("editor.chapters.empty")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectEdit.chapters.empty")
+                }
+                ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
+                    let isLast = index == chapters.count - 1
+                    let isPrologue = chapter.preserved["opening"] == .bool(true)
+                    let title = chapter.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? appLocalized("projectEdit.untitledChapter", locale: locale)
+                        : chapter.name
+                    let canQuickAddStop = model.fullEdit && !isPrologue && chapter.preserved["ending"]?.object == nil &&
+                        (model.draft.product != .city || chapter.hasRealStory) && (chapter.blocks?.count ?? 0) < 200
+                    CYGlassTimelineNode(
+                        ordinal: index + 1,
+                        title: title,
+                        subtitle: isChinese ? "\(chapter.nodes.count) 个站点" : "\(chapter.nodes.count) stops",
+                        isLast: isLast,
+                        tint: authoringPalette.glassTint,
+                        actionTitle: canQuickAddStop ? (isChinese ? "添加站点" : "Add Stop") : nil,
+                        actionID: canQuickAddStop ? "projectEdit.chapter.quickAddNode." + chapter.id : nil,
+                        onAction: canQuickAddStop ? { quickAddStop(chapterID: chapter.id) } : nil
+                    ) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            HStack(spacing: CYDS.Space.x2) {
+                                NavigationLink {
+                                    ProjectEditChapterView(model: model, chapterID: chapter.id)
+                                } label: {
+                                    chapterLabel(chapter)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("projectEdit.chapter." + chapter.id)
 
-                    if model.fullEdit {
-                        EditorRowActionsMenu(
-                            index: chapterIndex(chapter.id), count: model.draft.chapters.count,
-                            actions: removalCapture == nil ? [.moveUp, .moveDown] : [.moveUp, .moveDown, .delete],
-                            menuID: "projectEdit.chapter.menu." + chapter.id
-                        ) { chapterAction($0, chapterID: chapter.id, captured: removalCapture) }
-                        EditorDragHandle()
+                                if model.fullEdit {
+                                    EditorRowActionsMenu(
+                                        index: chapterIndex(chapter.id), count: chapters.count,
+                                        actions: removalCapture == nil ? [.moveUp, .moveDown] : [.moveUp, .moveDown, .delete],
+                                        menuID: "projectEdit.chapter.menu." + chapter.id
+                                    ) { chapterAction($0, chapterID: chapter.id, captured: removalCapture) }
+                                }
+                            }
+                            .editorReorderAccessibility(index: chapterIndex(chapter.id), count: chapters.count) {
+                                chapterAction($0, chapterID: chapter.id, captured: removalCapture)
+                            }
+
+                            if !chapter.nodes.isEmpty {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    ForEach(chapter.nodes) { node in
+                                        NavigationLink {
+                                            ProjectEditNodeView(model: model, chapterID: chapter.id, nodeID: node.id)
+                                        } label: {
+                                            HStack(spacing: CYDS.Space.x2) {
+                                                Image(systemName: "mappin.circle.fill")
+                                                    .cyText(.caption)
+                                                    .foregroundStyle(authoringPalette.accent)
+                                                ProjectEditName(value: node.name, fallback: "projectEdit.untitledNode")
+                                                    .cyText(.meta)
+                                                    .foregroundStyle(CYDS.Tone.text)
+                                                    .lineLimit(1)
+                                                Spacer(minLength: 0)
+                                                if !node.address.isEmpty {
+                                                    Text(verbatim: node.address)
+                                                        .cyText(.caption)
+                                                        .foregroundStyle(CYDS.Tone.text3)
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            .padding(.horizontal, CYDS.Space.x3)
+                                            .padding(.vertical, CYDS.Space.x2)
+                                            .background(authoringPalette.glassTint, in: Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                .padding(.vertical, CYSpacing.xs)
-                .deleteDisabled(removalCapture == nil)
-                .editorReorderAccessibility(index: chapterIndex(chapter.id), count: model.draft.chapters.count) {
-                    chapterAction($0, chapterID: chapter.id, captured: removalCapture)
-                }
-            }
-            .onDelete { chapterRemoval.open(offsets: $0, captured: removalCapture) }
-            .onMove { if model.fullEdit { model.draft.chapters.move(fromOffsets: $0, toOffset: $1) } }
-            Button("projectStarter.createChapter", systemImage: "plus") {
-                let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
-                let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
-                starter.createChapter(lease: opening, name: name)
-            }.buttonStyle(.plain)
-                .disabled(!model.fullEdit).accessibilityIdentifier("projectEdit.addChapter")
-            // r8 C-F7 (MP fabu wxml:441, js openTopicOpening): city themes get 添加序章 / 编辑序章 next to 添加章节.
-            if model.draft.product == .city {
-                if let prologue = model.draft.chapters.first(where: { $0.preserved["opening"] == .bool(true) }) {
-                    NavigationLink { ProjectEditChapterView(model: model, chapterID: prologue.id) } label: {
-                        Label("fixr8.fabu.editPrologue", systemImage: "book.pages")
-                    }
-                    .accessibilityIdentifier("projectEdit.editPrologue")
-                } else if model.coordinator.snapshot?.scope != .whitelist {
-                    Button("fixr8.fabu.addPrologue", systemImage: "book.pages") {
-                        var chapter = ProjectEditChapter()
-                        chapter.name = appLocalized("fixr8.fabu.prologueName", locale: locale)
-                        chapter.preserved["opening"] = .bool(true)
-                        chapter.blocks = []
-                        model.draft.chapters.insert(chapter, at: 0)
+
+                Divider()
+
+                HStack(spacing: CYDS.Space.x2) {
+                    Button {
+                        createDefaultChapter(opening: opening)
+                    } label: {
+                        CYGlassActionPill("projectStarter.createChapter", systemImage: "plus", tint: authoringPalette.glassTint)
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.fullEdit)
-                    .accessibilityIdentifier("projectEdit.addPrologue")
+                    .accessibilityIdentifier("projectEdit.addChapter")
+
+                    if model.draft.product == .city {
+                        if let prologue = chapters.first(where: { $0.preserved["opening"] == .bool(true) }) {
+                            NavigationLink { ProjectEditChapterView(model: model, chapterID: prologue.id) } label: {
+                                CYGlassActionPill("fixr8.fabu.editPrologue", systemImage: "book.pages", tint: authoringPalette.glassTint)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("projectEdit.editPrologue")
+                        } else if model.coordinator.snapshot?.scope != .whitelist {
+                            Button {
+                                var chapter = ProjectEditChapter()
+                                chapter.name = appLocalized("fixr8.fabu.prologueName", locale: locale)
+                                chapter.preserved["opening"] = .bool(true)
+                                chapter.blocks = []
+                                model.draft.chapters.insert(chapter, at: 0)
+                            } label: {
+                                CYGlassActionPill("fixr8.fabu.addPrologue", systemImage: "book.pages", tint: authoringPalette.glassTint)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!model.fullEdit)
+                            .accessibilityIdentifier("projectEdit.addPrologue")
+                        }
+                    }
                 }
             }
         }

@@ -21,67 +21,81 @@ enum ProjectEditCanvas: String, CaseIterable, Identifiable {
     var key: String { "editor.canvas." + rawValue }
 }
 
-/// The row under the nav bar: the save chip leading, the 列表 / 地图 control trailing (150 pt).
+/// The row under the topic title: frosted glass save chip leading + compact summary metadata trailing.
 struct ProjectEditOverviewBar: View {
     let saveState: EditorSaveState
     var saveDetail: Text? = nil
     @Binding var canvas: ProjectEditCanvas
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var summaryText: String? = nil
+    var tint: Color = CYDS.Tone.card.opacity(0.5)
 
     var body: some View {
-        HStack(spacing: CYSpacing.sm) {
+        HStack(spacing: CYDS.Space.x2) {
             EditorSaveChip(state: saveState, detail: saveDetail)
-            Spacer(minLength: CYSpacing.sm)
-            Picker(selection: $canvas) {
-                ForEach(ProjectEditCanvas.allCases) { item in
-                    OpsR3Text.text(item.key).tag(item)
-                }
-            } label: { OpsR3Text.text("editor.canvas.label") }
-            .cyAdaptiveSegmented()
-            .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 150)
-            .accessibilityIdentifier("projectEdit.canvas")
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(tint, in: Capsule())
+                .cyGlass(in: Capsule())
+                .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: 1))
+            if let summaryText, !summaryText.isEmpty {
+                Text(verbatim: summaryText)
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(tint, in: Capsule())
+                    .cyGlass(in: Capsule())
+                    .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: 1))
+            }
+            Spacer(minLength: 0)
         }
         .sensoryFeedback(.selection, trigger: canvas)
     }
 }
 
-/// `主题详情` entry (MP fabu wxml:126-133): title 主题详情 and one summary line (还有 N 项未填 in red, or 已填完),
-/// with the cover thumbnail as the native touch. The name is edited above it on page 1, as on the MP.
+/// `主题详情` entry (MP fabu wxml:126-133): frosted glass module card with cover thumbnail and status line.
 struct ProjectEditTopicCard: View {
     let name: String
     let cover: String
     let missing: Int
+    var tint: Color = CYDS.Tone.card.opacity(0.5)
     let action: () -> Void
     @ScaledMetric(relativeTo: .body) private var coverWidth: CGFloat = 44
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                CYCachedAsyncImage(cover.isEmpty ? nil : cover, role: .cover)
-                    .frame(width: coverWidth, height: coverWidth * 58 / 44)
-                    .clipped()
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("主题详情")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    if missing > 0 {
-                        Label { Text("mpPublish.topicDetail.missing \(missing)") }
-                            icon: { Image(systemName: "exclamationmark.circle.fill") }
-                            .font(.subheadline)
-                            .foregroundStyle(CYColor.dangerText)
-                    } else {
-                        Text("mpPublish.topicDetail.complete").font(.subheadline).foregroundStyle(.secondary)
+            CYGlassModuleCard(tint: tint, padding: CYDS.Space.x4) {
+                HStack(spacing: CYDS.Space.x3) {
+                    CYCachedAsyncImage(cover.isEmpty ? nil : cover, role: .cover)
+                        .frame(width: coverWidth, height: coverWidth * 58 / 44)
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: "主题详情")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if missing > 0 {
+                            Label { Text("mpPublish.topicDetail.missing \(missing)") }
+                                icon: { Image(systemName: "exclamationmark.circle.fill") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.danger)
+                        } else {
+                            Text("mpPublish.topicDetail.complete")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("projectEdit.topicCard")

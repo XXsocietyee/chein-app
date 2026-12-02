@@ -55,6 +55,18 @@ import SwiftUI
         if let starterLease { return model.isCurrentStarterChapter(starterLease) }
         return model.draft.chapters.contains { $0.id == chapterID }
     }
+    private var activeThemeLook: CYThemeLook {
+        let neon = ProjectEditLook.styleDefinition(model.draft.preserved).params.first { $0.key == "neon" }
+        return CYThemeLook(
+            style: ProjectEditLook.style(model.draft.preserved),
+            palette: ProjectEditLook.palette(model.draft.preserved),
+            neon: neon.map { ProjectEditLook.param(model.draft.preserved, $0) }
+        ) ?? CYThemeLook(style: .stardust)
+    }
+    private var authoringPalette: CYGlassAuthoringPalette {
+        CYGlassAuthoringPalette.forLook(activeThemeLook)
+    }
+    private var isChinese: Bool { storyImageLocale.language.languageCode?.identifier == "zh" }
     private var usesPendingNodeRemoval: Bool {
         model.draft.product == .freeExplore && chapterOverride == nil && mediaScope == nil &&
         starterLease == nil && chapter.wrappedValue.blocks == nil
@@ -71,288 +83,147 @@ import SwiftUI
         let handlesCityNodeRemoval = model.draft.product == .city && chapterOverride == nil && mediaScope == nil && starterLease == nil
         ProjectCityStoryNodeRemovalHost(model: model, chapterID: chapterID) { cityRemoval in
         let cityRemovalCapture = handlesCityNodeRemoval ? cityRemoval.capture() : nil
-        Form {
-            if exists {
-                if let pendingMaterialName { Section { Text("projectPending.storyPlacementScope"); Text(verbatim: pendingMaterialName) } }
-                Section("projectEdit.chapterDetails") {
-                    TextField("projectEdit.chapterName", text: chapter.name).accessibilityIdentifier("projectEdit.chapterName")
-                    if chapter.wrappedValue.blocks == nil {
-                        TextField("projectEdit.story", text: chapter.description, axis: .vertical).lineLimit(4...12)
-                            .accessibilityIdentifier("projectEdit.story").id("project-issue-anchor-story")
-                        if ProjectEditStarterPolicy.usesStoryEditor(product: model.draft.product, chapter: chapter.wrappedValue) || ProjectEditStoryContract.usesV2(model.draft) {
-                            Button("projectEdit.enableStoryFlow") {
-                                var c = chapter.wrappedValue
-                                c.blocks = [.init(kind: .text, content: c.description)] + c.nodes.map { .init(kind: .node, nodeID: $0.id) }
-                                chapter.wrappedValue = c
-                            }.buttonStyle(.plain).accessibilityIdentifier("projectEdit.enableStoryFlow")
-                        }
-                    }
-                }
-                ProjectEditChapterStorySettings(chapter: chapter, isFirst: model.draft.chapters.first?.id == chapterID, model: chapterOverride == nil && mediaScope == nil && starterLease == nil ? model : nil).id("project-issue-anchor-chapterSettings")
-                if model.draft.product == .city && chapterOverride == nil && mediaScope == nil && starterLease == nil &&
-                    model.draft.chapters.first?.id.utf8.elementsEqual(chapterID.utf8) == true {
-                    ProjectInitialStateEntry(model: model, chapterID: chapterID).id(Data(chapterID.utf8))
-                }
-                // r10 C-F7d: MP fabu wxml:1324-1334 由工作人员开幕 row (not on the 序章 / prologue).
-                if chapterOverride == nil && mediaScope == nil && starterLease == nil &&
-                    chapter.wrappedValue.preserved["opening"] != .bool(true) {
-                    ProjectEditChapterHostUnlockSection(model: model, chapterID: chapterID)
-                }
-                if chapterOverride == nil && mediaScope == nil && starterLease == nil {
-                    ProjectChapterAudioField(model: model, chapterID: chapterID, preview: audioPreview).id(Data(chapterID.utf8))
-                }
-                // The mini chapter palette is city-only. Pending new chapters keep
-                // their temporary binding until the existing placement flow commits.
-                if model.draft.product == .city && chapterOverride == nil {
-                    ProjectChapterAtmosphereFields(model: model, chapterID: chapterID)
-                } else if chapterOverride == nil && !ProjectChapterAtmosphere.canSubmit(chapter.wrappedValue) {
-                    Section { ProjectChapterAtmosphereUnsupportedNotice(chapter: chapter.wrappedValue, supportsSelection: false) }
-                }
-                if let blocks = chapter.wrappedValue.blocks {
-                    Section("projectEdit.storyFlow") {
-                        ForEach(blocks) { block in
-                            if let pendingGap { pendingGap(block.id) }
-                            if usesRealMediaChapter { mediaGap(before: block.id) }
-                            switch block.kind {
-                            case .text:
-                                if chapterOverride == nil && mediaScope == nil && starterLease == nil && ProjectEmptyStoryTextRemoval.supports(block) {
-                                    ProjectStoryTextField(model: model, chapterID: chapterID, blockID: block.id)
-                                        .id(ProjectStoryTextHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), block: Data(block.id.utf8)))
-                                } else {
-                                    TextField("projectEdit.story", text: blockBinding(block.id).content, axis: .vertical).lineLimit(3...12)
-                                        .accessibilityIdentifier("projectEdit.block." + block.id)
+        ZStack {
+            CYGlassAuthoringBackdrop(look: activeThemeLook)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    if exists {
+                        if let pendingMaterialName {
+                            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    Text("projectPending.storyPlacementScope").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    Text(verbatim: pendingMaterialName).cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text)
                                 }
-                                if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.isNarrative {
-                                    ProjectStoryVariablePicker(model: model, chapterID: chapterID, blockID: block.id)
-                                        .id(ProjectStoryVariableHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), block: Data(block.id.utf8)))
-                                }
-                                NavigationLink("projectEdit.rich.editDetails") { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter) }
-                            case .node:
-                                NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter) } label: {
-                                    Label { Text(verbatim: chapter.wrappedValue.nodes.first { $0.id == block.nodeID }?.name ?? "") } icon: { Image(systemName: "mappin.circle") }
-                                }.deleteDisabled(handlesCityNodeRemoval && !cityRemoval.canRemove(block.nodeID, captured: cityRemovalCapture))
-                            case .image, .audio:
-                                ProjectEditReferenceField(title: LocalizedStringKey(block.kind == .image ? "projectEdit.imageReference" : "projectEdit.audioReference"), value: blockBinding(block.id).url, identifier: "projectEdit.block." + block.id, showsDeferredHint: false)
-                                if block.kind == .image {
-                                    let replacement = usesRealMediaChapter ? storyImages.capture(chapterID: chapterID, replacing: block.id) : nil
-                                    Button(imageText("projectStoryImage.replace", "Choose a replacement image")) {
-                                        guard let replacement, exists else { return }; openImage(replacement)
-                                    }.buttonStyle(.cy(.text, fullWidth: false)).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
-                                }
-                                if block.kind == .audio {
-                                    if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.url.isEmpty {
-                                        ProjectEditorAudioPreviewEntry(controller: audioPreview, destination: .storyBlock(Data(block.id.utf8)))
-                                    }
-                                    let opening = usesRealMediaChapter ? storyAudios.capture(chapterID: chapterID, blockID: block.id) : nil
-                                    let local = usesRealMediaChapter ? storyAudios.captureBlock(chapterID: chapterID, blockID: block.id) : nil
-                                    if let name = block.localAudio, name.reference.utf8.elementsEqual(block.url.utf8) {
-                                        Text(verbatim: name.filename).accessibilityIdentifier("projectStoryAudio.blockName." + block.id)
-                                    }
-                                    if block.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                        Text(imageText("projectStoryAudio.emptyBlock", "This empty audio block stays in the local draft. It is omitted from the submitted story until an audio reference is applied."))
-                                            .cyText(.meta).accessibilityIdentifier("projectStoryAudio.empty." + block.id)
-                                    }
-                                    Button(imageText("projectStoryAudio.open", "Choose or replace an audio file")) {
-                                        guard let opening, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
-                                        audioPreview.retire(); storyAudios.open(opening)
-                                    }.buttonStyle(.cy(.text, fullWidth: false)).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
-                                    Button(imageText("projectStoryAudio.remove", "Remove this audio block"), role: .destructive) {
-                                        guard let local, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
-                                        audioPreview.retire(); storyAudios.remove(local)
-                                    }.buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
-                                    if opening == nil && audioPresentation == nil {
-                                        Text(imageText("projectStoryAudio.unavailable", "Audio upload is not configured for this account or this chapter has not yet been saved in the editor. The existing block and reference remain editable locally."))
-                                            .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
-                                    }
-                                }
-                            case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .branch, .line, .divider:
-                                NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
-                                    allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
-                                    allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: { ProjectEditRichBlockSummary(block: block, nodes: chapter.wrappedValue.nodes) }
-                                    .accessibilityIdentifier("projectEdit.rich.block." + block.id)
                             }
-                        }.onMove { from, to in
-                            var c = chapter.wrappedValue; c.blocks?.move(fromOffsets: from, toOffset: to); chapter.wrappedValue = c
-                        }.onDelete { offsets in
-                            // Route from rendered kinds. A stale city-node callback
-                            // never falls through into the original direct delete.
-                            if handlesCityNodeRemoval && offsets.contains(where: { blocks.indices.contains($0) && blocks[$0].kind == .node }) {
-                                _ = cityRemoval.interceptStory(offsets: offsets, captured: cityRemovalCapture)
-                                return
-                            }
-                            var c = chapter.wrappedValue
-                            let deleted = offsets.compactMap { c.blocks?.indices.contains($0) == true ? c.blocks?[$0] : nil }
-                            let removedIDs = Set(deleted.map(\.id))
-                            for block in deleted where block.kind == .node { c.removeNode(id: block.nodeID) }
-                            c.blocks?.removeAll { removedIDs.contains($0.id) }; chapter.wrappedValue = c
                         }
-                        if let pendingGap { pendingGap(nil) }
-                        // parity/g1-template — MP fabu index.js:115-118 + theme-cast.js:68-74: one 「添加」 bar in MP order:
-                        // 段落 / [对白 while the cast switch is on] / 图片 (layout first) / 音频 / 玩法 / 分支 / 分割线.
-                        let isOpening = chapter.wrappedValue.preserved["opening"] == .bool(true)
-                        let full = blocks.count >= 200
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack {
-                                ForEach(ProjectEditStoryAddBar.items(castOn: ProjectEditStoryAddBar.castOn(model.draft)), id: \.self) { item in
-                                    Button(LocalizedStringKey(item.labelKey)) {
-                                        addFromBar(item, isOpening: isOpening, imageOpening: imageOpening, audioInsertion: audioInsertion)
-                                    }
-                                    .disabled(full || (item == .play && !isOpening && (pendingGap != nil || chapter.wrappedValue.preserved["ending"]?.object != nil)))
-                                    .accessibilityLabel(Text("projectEdit.add.a11y \(appLocalized(String.LocalizationValue(item.labelKey), locale: storyImageLocale))"))
-                                    .accessibilityIdentifier(Self.barIdentifier(item))
-                                }
-                            }.buttonStyle(.cy(.secondary, .l))
+
+                        // Centered Trip Way glass sheet title header
+                        VStack(spacing: CYDS.Space.x1) {
+                            Text(verbatim: isChinese ? "章节名称" : "Chapter Title")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            TextField("projectEdit.chapterName", text: chapter.name, axis: .vertical)
+                                .cyText(.pageTitle, weight: .bold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("projectEdit.chapterName")
                         }
-                        .confirmationDialog(Text("projectEdit.add.playChoice"), isPresented: $showsPlayChoice, titleVisibility: .visible) {
-                            Button("projectEdit.add.playPick") {
-                                guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
-                                _ = storyTemplates.open(templateInsertion)
-                            }
-                            .disabled(templateInsertion == nil)
-                            .accessibilityIdentifier("projectStoryTemplate.add")
-                            Button("projectEdit.add.playCreate") { storyGameCreateRequest = true }
-                                .accessibilityIdentifier("projectEdit.add.playCreate")
-                        }
-                        .cySheet(isPresented: $showsGalleryLayouts, onDismiss: {
-                            // The single-image upload opens only after the layout sheet has gone.
-                            guard pendingSingleImage else { return }
-                            pendingSingleImage = false
-                            if let imageOpening { openImage(imageOpening) }
-                        }) {
-                            NavigationStack {
-                                List(ProjectEditStoryAddBar.galleryLayouts, id: \.cells) { option in
-                                    Button {
-                                        showsGalleryLayouts = false
-                                        // 单图 keeps the reviewed single-image upload (crop / recovery); 双图–四图 drop an image
-                                        // group whose cells each pick a photo (MP onStoryGalleryLayout → fillStoryGalleryCell).
-                                        if option.cells == 1, imageOpening != nil {
-                                            pendingSingleImage = true
-                                        } else {
-                                            appendRawBlock(ProjectEditStoryAddBar.galleryBlock(layout: option.cells))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CYDS.Space.x2)
+
+                        if chapter.wrappedValue.blocks == nil {
+                            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                    Text("projectEdit.chapterDetails")
+                                        .cyText(.cardTitle)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    TextField("projectEdit.story", text: chapter.description, axis: .vertical)
+                                        .lineLimit(4...12)
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityIdentifier("projectEdit.story")
+                                        .id("project-issue-anchor-story")
+                                    if ProjectEditStarterPolicy.usesStoryEditor(product: model.draft.product, chapter: chapter.wrappedValue) || ProjectEditStoryContract.usesV2(model.draft) {
+                                        Button {
+                                            var c = chapter.wrappedValue
+                                            c.blocks = [.init(kind: .text, content: c.description)] + c.nodes.map { .init(kind: .node, nodeID: $0.id) }
+                                            chapter.wrappedValue = c
+                                        } label: {
+                                            CYGlassActionPill("projectEdit.enableStoryFlow", systemImage: "sparkles", tint: authoringPalette.glassTint)
                                         }
-                                    } label: {
-                                        Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)) } icon: {
-                                            Image(systemName: option.cells == 1 ? "photo" : "rectangle.grid.2x2")
-                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("projectEdit.enableStoryFlow")
                                     }
-                                    .accessibilityIdentifier("projectEdit.add.galleryLayout.\(option.cells)")
                                 }
-                                .navigationTitle(Text("projectEdit.add.gallery")).navigationBarTitleDisplayMode(.inline)
-                                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsGalleryLayouts = false } } }
                             }
-                            .presentationDetents([.medium])
                         }
-                        .cySheet(isPresented: $showsSpeakers) {
-                            NavigationStack {
-                                List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
-                                    Button(storyImageLocale.pick(speaker.zh, speaker.en)) {
-                                        showsSpeakers = false
-                                        // MP onStorySpeakerPick: 旁白 is a plain paragraph; anyone else is a 对白 block.
-                                        if speaker.isNarrator { appendBlock(.text) }
-                                        else { appendRawBlock(ProjectEditStoryAddBar.lineBlock(speaker: speaker.value)) }
-                                    }
-                                    .accessibilityIdentifier("projectEdit.add.speaker.\(speaker.value)")
+
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                ProjectEditChapterStorySettings(chapter: chapter, isFirst: model.draft.chapters.first?.id == chapterID, model: chapterOverride == nil && mediaScope == nil && starterLease == nil ? model : nil)
+                                    .id("project-issue-anchor-chapterSettings")
+                                if model.draft.product == .city && chapterOverride == nil && mediaScope == nil && starterLease == nil &&
+                                    model.draft.chapters.first?.id.utf8.elementsEqual(chapterID.utf8) == true {
+                                    ProjectInitialStateEntry(model: model, chapterID: chapterID).id(Data(chapterID.utf8))
                                 }
-                                .navigationTitle(Text("projectEdit.add.speakerTitle")).navigationBarTitleDisplayMode(.inline)
-                                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsSpeakers = false } } }
-                            }
-                            .presentationDetents([.medium, .large])
-                        }
-                        if isOpening {
-                            ProjectStoryGameCreationHost(model: model, chapterID: chapterID, request: $storyGameCreateRequest)
-                        }
-                        if imageOpening == nil && imagePresentation == nil {
-                            Text(imageText("projectStoryImage.unavailable", "Image upload is not configured for this account or this chapter has not yet been saved in the editor. Existing references are preserved."))
-                                .cyText(.meta).accessibilityIdentifier("projectStoryImage.unavailable")
-                        }
-                        if storyTemplates.state == .saveRequired {
-                            Text("projectStoryTemplate.saveRequired").cyText(.meta)
-                                .accessibilityIdentifier("projectStoryTemplate.saveRequired")
-                        }
-                        if templateInsertion == nil && templateOpening == nil {
-                            Text("projectStoryTemplate.unavailable").cyText(.meta).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("projectStoryTemplate.unavailable")
-                        }
-                        // Block kinds the MP inserts from elsewhere (思维阁 念头, 氛围, 内心声音, 梦境相册 …) stay reachable
-                        // without duplicating the bar.
-                        Menu("projectEdit.rich.addBlock") {
-                            ForEach(ProjectEditRichStoryContract.richKinds.filter { ![.gallery, .branch, .line, .divider].contains($0) }, id: \.self) { kind in
-                                Button(LocalizedStringKey("projectEdit.rich.kind." + kind.rawValue)) { appendBlock(kind) }
-                            }
-                            // Outside an opening chapter the existing story-template pick (play or album drafts) stays here.
-                            if !isOpening {
-                                Button("projectStoryTemplate.add") {
-                                    guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
-                                    _ = storyTemplates.open(templateInsertion)
+                                if chapterOverride == nil && mediaScope == nil && starterLease == nil &&
+                                    chapter.wrappedValue.preserved["opening"] != .bool(true) {
+                                    ProjectEditChapterHostUnlockSection(model: model, chapterID: chapterID)
                                 }
-                                .disabled(templateInsertion == nil).accessibilityIdentifier("projectStoryTemplate.add")
+                                if chapterOverride == nil && mediaScope == nil && starterLease == nil {
+                                    ProjectChapterAudioField(model: model, chapterID: chapterID, preview: audioPreview).id(Data(chapterID.utf8))
+                                }
+                                if model.draft.product == .city && chapterOverride == nil {
+                                    ProjectChapterAtmosphereFields(model: model, chapterID: chapterID)
+                                } else if chapterOverride == nil && !ProjectChapterAtmosphere.canSubmit(chapter.wrappedValue) {
+                                    ProjectChapterAtmosphereUnsupportedNotice(chapter: chapter.wrappedValue, supportsSelection: false)
+                                }
                             }
-                            Button("projectEdit.rich.addNarrative") {
-                                guard let node = chapter.wrappedValue.nodes.last else { return }
-                                var block = ProjectEditBlock(kind: .text); block.selectBeat(.outcome); block.setField("field", .string("line")); block.nodeID = node.id
-                                var c = chapter.wrappedValue; c.blocks?.append(block); chapter.wrappedValue = c
-                            }.disabled(chapter.wrappedValue.nodes.isEmpty)
-                        }.disabled(full).accessibilityIdentifier("projectEdit.rich.addBlock")
-                    }.id("project-issue-anchor-storyFlow")
-                }
-                if handlesPendingRemoval {
-                    Section { ProjectPendingNodeRemovalStatus(controller: pendingNodeRemoval) }
-                }
-                if handlesCityNodeRemoval {
-                    Section {
-                        ProjectCityStoryNodeRemovalStatus(controller: cityRemoval)
-                    }
-                }
-                Section("projectEdit.nodes") {
-                    if chapter.wrappedValue.nodes.isEmpty {
-                        Label("projectEdit.nodes.empty", systemImage: "mappin.slash")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("projectEdit.nodes.empty")
-                    }
-                    ForEach(chapter.wrappedValue.nodes) { node in
-                        NavigationLink { ProjectEditNodeView(model: model, chapterID: chapterID, nodeID: node.id, starterLease: starterLease, chapterOverride: chapter,
-                            allowsGameplayRemoval: chapterOverride == nil && mediaScope == nil && starterLease == nil,
-                            allowsRouteMapping: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: {
-                            Label { ProjectEditName(value: node.name, fallback: "projectEdit.untitledNode") } icon: { Image(systemName: "mappin.circle") }
-                        }.accessibilityIdentifier("projectEdit.node." + node.id)
-                            .deleteDisabled((handlesPendingRemoval && removalCapture == nil) || (handlesCityNodeRemoval && !cityRemoval.canRemove(node.id, captured: cityRemovalCapture)))
-                    }.onDelete { offsets in
-                        if handlesCityNodeRemoval {
-                            cityRemoval.openNodes(offsets: offsets, captured: cityRemovalCapture)
-                            return
                         }
+
+                        if let blocks = chapter.wrappedValue.blocks {
+                            chapterStoryBlocksCard(
+                                blocks: blocks,
+                                imagePresentation: imagePresentation,
+                                audioPresentation: audioPresentation,
+                                templateOpening: templateOpening,
+                                templateInsertion: templateInsertion,
+                                audioInsertion: audioInsertion,
+                                imageOpening: imageOpening,
+                                handlesCityNodeRemoval: handlesCityNodeRemoval,
+                                cityRemoval: cityRemoval,
+                                cityRemovalCapture: cityRemovalCapture
+                            )
+                        }
+
                         if handlesPendingRemoval {
-                            pendingNodeRemoval.open(offsets: offsets, captured: removalCapture)
-                            return
+                            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                ProjectPendingNodeRemovalStatus(controller: pendingNodeRemoval)
+                            }
                         }
-                        var c = chapter.wrappedValue; let ids = offsets.map { c.nodes[$0].id }
-                        for id in ids { c.removeNode(id: id) }; chapter.wrappedValue = c
-                    }.onMove { from, to in
-                        guard chapter.wrappedValue.blocks == nil else { return }
-                        var c = chapter.wrappedValue; c.nodes.move(fromOffsets: from, toOffset: to); chapter.wrappedValue = c
+                        if handlesCityNodeRemoval {
+                            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                ProjectCityStoryNodeRemovalStatus(controller: cityRemoval)
+                            }
+                        }
+
+                        chapterNodesTimelineCard(
+                            handlesPendingRemoval: handlesPendingRemoval,
+                            removalCapture: removalCapture,
+                            handlesCityNodeRemoval: handlesCityNodeRemoval,
+                            cityRemoval: cityRemoval,
+                            cityRemovalCapture: cityRemovalCapture
+                        )
+
+                        if let key = model.coordinator.messageKey {
+                            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                                Text(LocalizedStringKey(key))
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityIdentifier("projectStoryAudio.localStatus")
+                            }
+                        }
+                    } else if model.coordinator.session == nil {
+                        CYSignInRequiredState(identifier: "projectEditChapter.signIn", title: Text("projectEdit.signIn"))
+                    } else {
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            ContentUnavailableView {
+                                Label { Text("projectEdit.chapterGone") } icon: { Image(systemName: "doc.questionmark") }
+                            } description: {
+                                Text("projectEdit.chapterGoneDetail")
+                            }
+                            .accessibilityIdentifier("projectEditChapter.gone")
+                        }
                     }
-                    Button("projectEdit.addNode", systemImage: "plus", action: addNode).disabled(pendingGap != nil || chapter.wrappedValue.preserved["opening"] == .bool(true) || chapter.wrappedValue.preserved["ending"]?.object != nil || (model.draft.product == .city && !chapter.wrappedValue.hasRealStory) || (chapter.wrappedValue.blocks?.count ?? 0) >= 200)
-                        .accessibilityIdentifier("projectEdit.addNode")
-                    if model.draft.product == .city && !chapter.wrappedValue.hasRealStory { Text("projectEdit.validation.story").font(.footnote).foregroundStyle(CYColor.dangerText) }
-                }.id("project-issue-anchor-nodes")
-                if let key = model.coordinator.messageKey {
-                    Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("projectStoryAudio.localStatus") }
                 }
-            } else if model.coordinator.session == nil {
-                CYSignInRequiredState(identifier: "projectEditChapter.signIn", title: Text("projectEdit.signIn"))
-                    .listRowBackground(Color.clear)
-            } else {
-                ContentUnavailableView {
-                    Label { Text("projectEdit.chapterGone") } icon: { Image(systemName: "doc.questionmark") }
-                } description: {
-                    Text("projectEdit.chapterGoneDetail")
-                }
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("projectEditChapter.gone")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
-        }.modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
+        }
+        .preferredColorScheme(.dark)
+        .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
             .appNavigationTitle(key: starterLease == nil && chapterOverride == nil ? "projectEdit.chapterDetails" : "projectEdit.storyFlow").navigationBarTitleDisplayMode(.inline)
-            .toolbar { EditButton().disabled(!model.fullEdit) }
+            .cyTransparentEdgeNav()
             .scrollDismissesKeyboard(.interactively)
             .cySheet(item: storyImages.binding(imagePresentation)) { original in
                 ProjectStoryImageAuthorView(original: original, picker: model.storyImagePicker?(), apply: { storyImages.apply($0) }, close: { storyImages.close(original) })
@@ -383,6 +254,319 @@ import SwiftUI
                 if let audioPresentation { storyAudios.close(audioPresentation) }
             }
         }.id(ProjectCityStoryNodeRemovalHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8)))
+    }
+
+    @ViewBuilder
+    private func chapterStoryBlocksCard(
+        blocks: [ProjectEditBlock],
+        imagePresentation: ProjectStoryImagePresentation.Opening?,
+        audioPresentation: ProjectStoryAudioPresentation.Opening?,
+        templateOpening: ProjectStoryTemplatePresentation.Opening?,
+        templateInsertion: ProjectStoryTemplatePresentation.Insertion?,
+        audioInsertion: ProjectStoryAudioPresentation.Insertion?,
+        imageOpening: ProjectStoryImagePresentation.Opening?,
+        handlesCityNodeRemoval: Bool,
+        cityRemoval: ProjectCityStoryNodeRemovalController,
+        cityRemovalCapture: ProjectCityStoryNodeRemovalController.Capture?
+    ) -> some View {
+        let isOpening = chapter.wrappedValue.preserved["opening"] == .bool(true)
+        let full = blocks.count >= 200
+        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("projectEdit.storyFlow")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+
+                ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        if let pendingGap { pendingGap(block.id) }
+                        if usesRealMediaChapter { mediaGap(before: block.id) }
+                        chapterBlockRow(
+                            block: block,
+                            index: index,
+                            total: blocks.count,
+                            audioPresentation: audioPresentation,
+                            handlesCityNodeRemoval: handlesCityNodeRemoval,
+                            cityRemoval: cityRemoval,
+                            cityRemovalCapture: cityRemovalCapture
+                        )
+                    }
+                    if index < blocks.count - 1 {
+                        Divider()
+                    }
+                }
+
+                if let pendingGap { pendingGap(nil) }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(ProjectEditStoryAddBar.items(castOn: ProjectEditStoryAddBar.castOn(model.draft)), id: \.self) { item in
+                            Button {
+                                addFromBar(item, isOpening: isOpening, imageOpening: imageOpening, audioInsertion: audioInsertion)
+                            } label: {
+                                CYGlassActionPill(LocalizedStringKey(item.labelKey), systemImage: "plus", tint: authoringPalette.glassTint)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(full || (item == .play && !isOpening && (pendingGap != nil || chapter.wrappedValue.preserved["ending"]?.object != nil)))
+                            .accessibilityLabel(Text("projectEdit.add.a11y \(appLocalized(String.LocalizationValue(item.labelKey), locale: storyImageLocale))"))
+                            .accessibilityIdentifier(Self.barIdentifier(item))
+                        }
+                    }
+                }
+                .confirmationDialog(Text("projectEdit.add.playChoice"), isPresented: $showsPlayChoice, titleVisibility: .visible) {
+                    Button("projectEdit.add.playPick") {
+                        guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
+                        _ = storyTemplates.open(templateInsertion)
+                    }
+                    .disabled(templateInsertion == nil)
+                    .accessibilityIdentifier("projectStoryTemplate.add")
+                    Button("projectEdit.add.playCreate") { storyGameCreateRequest = true }
+                        .accessibilityIdentifier("projectEdit.add.playCreate")
+                }
+                .cySheet(isPresented: $showsGalleryLayouts, onDismiss: {
+                    guard pendingSingleImage else { return }
+                    pendingSingleImage = false
+                    if let imageOpening { openImage(imageOpening) }
+                }) {
+                    NavigationStack {
+                        List(ProjectEditStoryAddBar.galleryLayouts, id: \.cells) { option in
+                            Button {
+                                showsGalleryLayouts = false
+                                if option.cells == 1, imageOpening != nil {
+                                    pendingSingleImage = true
+                                } else {
+                                    appendRawBlock(ProjectEditStoryAddBar.galleryBlock(layout: option.cells))
+                                }
+                            } label: {
+                                Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)) } icon: {
+                                    Image(systemName: option.cells == 1 ? "photo" : "rectangle.grid.2x2")
+                                }
+                            }
+                            .accessibilityIdentifier("projectEdit.add.galleryLayout.\(option.cells)")
+                        }
+                        .navigationTitle(Text("projectEdit.add.gallery")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsGalleryLayouts = false } } }
+                    }
+                    .presentationDetents([.medium])
+                }
+                .cySheet(isPresented: $showsSpeakers) {
+                    NavigationStack {
+                        List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
+                            Button(storyImageLocale.pick(speaker.zh, speaker.en)) {
+                                showsSpeakers = false
+                                if speaker.isNarrator { appendBlock(.text) }
+                                else { appendRawBlock(ProjectEditStoryAddBar.lineBlock(speaker: speaker.value)) }
+                            }
+                            .accessibilityIdentifier("projectEdit.add.speaker.\(speaker.value)")
+                        }
+                        .navigationTitle(Text("projectEdit.add.speakerTitle")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsSpeakers = false } } }
+                    }
+                    .presentationDetents([.medium, .large])
+                }
+
+                if isOpening {
+                    ProjectStoryGameCreationHost(model: model, chapterID: chapterID, request: $storyGameCreateRequest)
+                }
+                if imageOpening == nil && imagePresentation == nil {
+                    Text(imageText("projectStoryImage.unavailable", "Image upload is not configured for this account or this chapter has not yet been saved in the editor. Existing references are preserved."))
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("projectStoryImage.unavailable")
+                }
+                if storyTemplates.state == .saveRequired {
+                    Text("projectStoryTemplate.saveRequired").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectStoryTemplate.saveRequired")
+                }
+                if templateInsertion == nil && templateOpening == nil {
+                    Text("projectStoryTemplate.unavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectStoryTemplate.unavailable")
+                }
+                Menu("projectEdit.rich.addBlock") {
+                    ForEach(ProjectEditRichStoryContract.richKinds.filter { ![.gallery, .branch, .line, .divider].contains($0) }, id: \.self) { kind in
+                        Button(LocalizedStringKey("projectEdit.rich.kind." + kind.rawValue)) { appendBlock(kind) }
+                    }
+                    if !isOpening {
+                        Button("projectStoryTemplate.add") {
+                            guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
+                            _ = storyTemplates.open(templateInsertion)
+                        }
+                        .disabled(templateInsertion == nil).accessibilityIdentifier("projectStoryTemplate.add")
+                    }
+                    Button("projectEdit.rich.addNarrative") {
+                        guard let node = chapter.wrappedValue.nodes.last else { return }
+                        var block = ProjectEditBlock(kind: .text); block.selectBeat(.outcome); block.setField("field", .string("line")); block.nodeID = node.id
+                        var c = chapter.wrappedValue; c.blocks?.append(block); chapter.wrappedValue = c
+                    }.disabled(chapter.wrappedValue.nodes.isEmpty)
+                }.disabled(full).accessibilityIdentifier("projectEdit.rich.addBlock")
+            }
+        }
+        .id("project-issue-anchor-storyFlow")
+    }
+
+    @ViewBuilder
+    private func chapterBlockRow(
+        block: ProjectEditBlock,
+        index: Int,
+        total: Int,
+        audioPresentation: ProjectStoryAudioPresentation.Opening?,
+        handlesCityNodeRemoval: Bool,
+        cityRemoval: ProjectCityStoryNodeRemovalController,
+        cityRemovalCapture: ProjectCityStoryNodeRemovalController.Capture?
+    ) -> some View {
+        switch block.kind {
+        case .text:
+            if chapterOverride == nil && mediaScope == nil && starterLease == nil && ProjectEmptyStoryTextRemoval.supports(block) {
+                ProjectStoryTextField(model: model, chapterID: chapterID, blockID: block.id)
+                    .id(ProjectStoryTextHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), block: Data(block.id.utf8)))
+            } else {
+                TextField("projectEdit.story", text: blockBinding(block.id).content, axis: .vertical).lineLimit(3...12)
+                    .accessibilityIdentifier("projectEdit.block." + block.id)
+            }
+            if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.isNarrative {
+                ProjectStoryVariablePicker(model: model, chapterID: chapterID, blockID: block.id)
+                    .id(ProjectStoryVariableHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), block: Data(block.id.utf8)))
+            }
+            NavigationLink("projectEdit.rich.editDetails") { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter) }
+        case .node:
+            NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter) } label: {
+                Label { Text(verbatim: chapter.wrappedValue.nodes.first { $0.id == block.nodeID }?.name ?? "") } icon: { Image(systemName: "mappin.circle") }
+            }
+        case .image, .audio:
+            ProjectEditReferenceField(title: LocalizedStringKey(block.kind == .image ? "projectEdit.imageReference" : "projectEdit.audioReference"), value: blockBinding(block.id).url, identifier: "projectEdit.block." + block.id, showsDeferredHint: false)
+            if block.kind == .image {
+                let replacement = usesRealMediaChapter ? storyImages.capture(chapterID: chapterID, replacing: block.id) : nil
+                Button(imageText("projectStoryImage.replace", "Choose a replacement image")) {
+                    guard let replacement, exists else { return }; openImage(replacement)
+                }.buttonStyle(.cy(.text, fullWidth: false)).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
+            }
+            if block.kind == .audio {
+                if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.url.isEmpty {
+                    ProjectEditorAudioPreviewEntry(controller: audioPreview, destination: .storyBlock(Data(block.id.utf8)))
+                }
+                let opening = usesRealMediaChapter ? storyAudios.capture(chapterID: chapterID, blockID: block.id) : nil
+                let local = usesRealMediaChapter ? storyAudios.captureBlock(chapterID: chapterID, blockID: block.id) : nil
+                if let name = block.localAudio, name.reference.utf8.elementsEqual(block.url.utf8) {
+                    Text(verbatim: name.filename).accessibilityIdentifier("projectStoryAudio.blockName." + block.id)
+                }
+                if block.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(imageText("projectStoryAudio.emptyBlock", "This empty audio block stays in the local draft. It is omitted from the submitted story until an audio reference is applied."))
+                        .cyText(.meta).accessibilityIdentifier("projectStoryAudio.empty." + block.id)
+                }
+                Button(imageText("projectStoryAudio.open", "Choose or replace an audio file")) {
+                    guard let opening, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
+                    audioPreview.retire(); storyAudios.open(opening)
+                }.buttonStyle(.cy(.text, fullWidth: false)).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
+                Button(imageText("projectStoryAudio.remove", "Remove this audio block"), role: .destructive) {
+                    guard let local, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
+                    audioPreview.retire(); storyAudios.remove(local)
+                }.buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
+                if opening == nil && audioPresentation == nil {
+                    Text(imageText("projectStoryAudio.unavailable", "Audio upload is not configured for this account or this chapter has not yet been saved in the editor. The existing block and reference remain editable locally."))
+                        .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
+                }
+            }
+        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .branch, .line, .divider:
+            NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
+                allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
+                allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: { ProjectEditRichBlockSummary(block: block, nodes: chapter.wrappedValue.nodes) }
+                .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+        }
+    }
+
+    private func chapterNodesTimelineCard(
+        handlesPendingRemoval: Bool,
+        removalCapture: ProjectPendingNodeRemovalController.Capture?,
+        handlesCityNodeRemoval: Bool,
+        cityRemoval: ProjectCityStoryNodeRemovalController,
+        cityRemovalCapture: ProjectCityStoryNodeRemovalController.Capture?
+    ) -> some View {
+        let nodes = chapter.wrappedValue.nodes
+        return CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                HStack {
+                    Text("projectEdit.nodes")
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer()
+                    Button(action: addNode) {
+                        CYGlassActionPill("projectEdit.addNode", systemImage: "plus", tint: authoringPalette.glassTint)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(pendingGap != nil || chapter.wrappedValue.preserved["opening"] == .bool(true) || chapter.wrappedValue.preserved["ending"]?.object != nil || (model.draft.product == .city && !chapter.wrappedValue.hasRealStory) || (chapter.wrappedValue.blocks?.count ?? 0) >= 200)
+                    .accessibilityIdentifier("projectEdit.addNode")
+                }
+
+                if nodes.isEmpty {
+                    Label("projectEdit.nodes.empty", systemImage: "mappin.slash")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectEdit.nodes.empty")
+                }
+
+                ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
+                    let isLast = index == nodes.count - 1
+                    let title = node.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? appLocalized("projectEdit.untitledNode", locale: storyImageLocale)
+                        : node.name
+                    CYGlassTimelineNode(
+                        ordinal: index + 1,
+                        title: title,
+                        subtitle: node.address.isEmpty ? nil : node.address,
+                        isLast: isLast,
+                        tint: authoringPalette.glassTint
+                    ) {
+                        HStack(spacing: CYDS.Space.x2) {
+                            NavigationLink {
+                                ProjectEditNodeView(
+                                    model: model,
+                                    chapterID: chapterID,
+                                    nodeID: node.id,
+                                    starterLease: starterLease,
+                                    chapterOverride: chapter,
+                                    allowsGameplayRemoval: chapterOverride == nil && mediaScope == nil && starterLease == nil,
+                                    allowsRouteMapping: chapterOverride == nil && mediaScope == nil && starterLease == nil
+                                )
+                            } label: {
+                                CYGlassActionPill(verbatim: isChinese ? "编辑站点" : "Edit Stop", systemImage: "pencil", tint: authoringPalette.glassTint)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("projectEdit.node." + node.id)
+
+                            Spacer(minLength: 0)
+
+                            if model.fullEdit {
+                                let canDelete = !((handlesPendingRemoval && removalCapture == nil) || (handlesCityNodeRemoval && !cityRemoval.canRemove(node.id, captured: cityRemovalCapture)))
+                                if canDelete {
+                                    Button(role: .destructive) {
+                                        let offsets = IndexSet(integer: index)
+                                        if handlesCityNodeRemoval {
+                                            cityRemoval.openNodes(offsets: offsets, captured: cityRemovalCapture)
+                                        } else if handlesPendingRemoval {
+                                            pendingNodeRemoval.open(offsets: offsets, captured: removalCapture)
+                                        } else {
+                                            var c = chapter.wrappedValue
+                                            c.removeNode(id: node.id)
+                                            chapter.wrappedValue = c
+                                        }
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.danger)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if model.draft.product == .city && !chapter.wrappedValue.hasRealStory {
+                    Text("projectEdit.validation.story")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.danger)
+                }
+            }
+        }
+        .id("project-issue-anchor-nodes")
     }
     @ViewBuilder private func mediaGap(before blockID: String) -> some View {
         let image = storyImages.capture(chapterID: chapterID, insertingBefore: blockID)
@@ -474,6 +658,19 @@ import SwiftUI
     var initialIssueAnchor: String? = nil
     var allowsGameplayRemoval: Bool? = nil
     var allowsRouteMapping: Bool? = nil
+    @Environment(\.locale) private var locale
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
+    private var activeThemeLook: CYThemeLook {
+        let neon = ProjectEditLook.styleDefinition(model.draft.preserved).params.first { $0.key == "neon" }
+        return CYThemeLook(
+            style: ProjectEditLook.style(model.draft.preserved),
+            palette: ProjectEditLook.palette(model.draft.preserved),
+            neon: neon.map { ProjectEditLook.param(model.draft.preserved, $0) }
+        ) ?? CYThemeLook(style: .stardust)
+    }
+    private var authoringPalette: CYGlassAuthoringPalette {
+        CYGlassAuthoringPalette.forLook(activeThemeLook)
+    }
     private var targetChapter: Binding<ProjectEditChapter> { chapterOverride ?? starterLease.map { model.starterChapter($0) } ?? model.chapter(chapterID) }
     private var node: Binding<ProjectEditNode> {
         Binding(get: { targetChapter.wrappedValue.nodes.first { $0.id == nodeID } ?? .init() }, set: { value in
@@ -485,56 +682,218 @@ import SwiftUI
     var body: some View {
         let lease = model.currentReviewLease()
         let exists = targetChapter.wrappedValue.nodes.contains { $0.id == nodeID }
-        Form {
-            ProjectEditNodeFields(node: node)
-                .descriptionEditing(.init(model: model, sourceID: "saved:\(chapterID):\(nodeID)",
-                    isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }))
-                .merchantDraftSelection(.init(model: model, node: node,
-                sourceID: "saved:\(chapterID):\(nodeID)", nodeRevision: { model.draftMutationRevision },
-                isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }))
-            if (allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil)) && model.draft.owner == .personal {
-                ProjectNodeTemplateSelectionField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-                ProjectNodeTemplateCreationField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-            }
-            if (allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil)) && (node.wrappedValue.templateID ?? 0) > 0 {
-                ProjectNodeGameplayRemovalField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-            }
-            if (allowsRouteMapping ?? (chapterOverride == nil && starterLease == nil)) && model.draft.preserved["routeMode"] == .string("BRANCH_GRAPH") {
-                ProjectNodeRouteMappingEntry(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-            }
-            if allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil) {
-                ProjectNodeBusinessHoursField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id(ProjectNodeBusinessHoursHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
-            }
-            if allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil) {
-                ProjectNodePlacePickerEntry(model: model, chapterID: chapterID, nodeID: nodeID)
-                ProjectNodeDurationField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-            }
-            if allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil) {
-                ProjectNodePhotoRemovalField(model: model, chapterID: chapterID, nodeID: nodeID)
-                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-                if chapterOverride == nil && starterLease == nil {
-                    ProjectNodeImageAuthorField(model: model, chapterID: chapterID, nodeID: nodeID)
-                        .id(ProjectNodeImageHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
+        let allowExtensions = allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil)
+        let allowRouting = allowsRouteMapping ?? (chapterOverride == nil && starterLease == nil)
+        let currentNode = node.wrappedValue
+        let hasCoordinates = !currentNode.longitude.isEmpty && !currentNode.latitude.isEmpty
+        ZStack {
+            CYGlassAuthoringBackdrop(look: activeThemeLook)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    // Centered Trip Way Create Activity header
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: isChinese ? "站点名称" : "Stop Title")
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        TextField("projectEdit.nodeName", text: node.name, axis: .vertical)
+                            .cyText(.pageTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("projectEdit.nodeName")
+                            .id("project-issue-anchor-nodeName")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYDS.Space.x2)
+
+                    // Stacked CYGlassConfigRow capsule rows
+                    CYGlassConfigRow(
+                        systemImage: "mappin.and.ellipse",
+                        verbatimTitle: isChinese ? "地点位置" : "Location",
+                        subtitle: currentNode.address.isEmpty
+                            ? (hasCoordinates ? appLocalized("projectEdit.nodePlace.set", locale: locale) : appLocalized("projectEdit.nodePlace.unset", locale: locale))
+                            : currentNode.address,
+                        tint: authoringPalette.glassTint
+                    ) {
+                        if allowExtensions {
+                            ProjectNodePlacePickerEntry(model: model, chapterID: chapterID, nodeID: nodeID)
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(authoringPalette.accent)
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .padding(.vertical, CYDS.Space.x2)
+                                .background(authoringPalette.glassTint, in: Capsule())
+                                .cyGlass(in: Capsule())
+                        } else {
+                            Text(LocalizedStringKey(hasCoordinates ? "projectEdit.nodePlace.set" : "projectEdit.nodePlace.unset"))
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(hasCoordinates ? CYDS.Tone.text2 : CYDS.Tone.danger)
+                        }
+                    }
+                    .accessibilityIdentifier("projectEdit.nodePlace")
+                    .id("project-issue-anchor-coordinates")
+
+                    if allowExtensions {
+                        CYGlassConfigRow(
+                            systemImage: "photo.on.rectangle",
+                            verbatimTitle: isChinese ? "站点封面" : "Stop Cover",
+                            subtitle: currentNode.imgUrl.isEmpty ? nil : (isChinese ? "已设置封面" : "Cover set"),
+                            tint: authoringPalette.glassTint
+                        ) {
+                            HStack(spacing: CYDS.Space.x2) {
+                                if chapterOverride == nil && starterLease == nil {
+                                    ProjectNodeImageAuthorField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                        .id(ProjectNodeImageHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
+                                        .cyText(.caption, weight: .semibold)
+                                        .foregroundStyle(authoringPalette.accent)
+                                }
+                                ProjectNodePhotoRemovalField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                                    .cyText(.caption)
+                            }
+                        }
+                    }
+
+                    CYGlassConfigRow(
+                        systemImage: "gamecontroller",
+                        verbatimTitle: isChinese ? "玩法模板" : "Gameplay",
+                        subtitle: (currentNode.templateID ?? 0) > 0 ? appLocalized("projectEdit.gameplayLinked", locale: locale) : nil,
+                        tint: authoringPalette.glassTint
+                    ) {
+                        VStack(alignment: .trailing, spacing: CYDS.Space.x1) {
+                            if allowExtensions && model.draft.owner == .personal {
+                                ProjectNodeTemplateSelectionField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(authoringPalette.accent)
+                                ProjectNodeTemplateCreationField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                                    .cyText(.caption)
+                            } else {
+                                ProjectMerchantDraftField(context: .init(
+                                    model: model,
+                                    node: node,
+                                    sourceID: "saved:\(chapterID):\(nodeID)",
+                                    nodeRevision: { model.draftMutationRevision },
+                                    isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }
+                                ))
+                                .cyText(.caption, weight: .semibold)
+                            }
+                            if allowExtensions && (currentNode.templateID ?? 0) > 0 {
+                                ProjectNodeGameplayRemovalField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                                    .cyText(.caption)
+                            }
+                        }
+                    }
+                    .id("project-issue-anchor-gameplay")
+
+                    if allowExtensions {
+                        CYGlassConfigRow(
+                            systemImage: "clock",
+                            verbatimTitle: isChinese ? "营业时间" : "Open Hours",
+                            tint: authoringPalette.glassTint
+                        ) {
+                            ProjectNodeBusinessHoursField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                .id(ProjectNodeBusinessHoursHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(authoringPalette.accent)
+                        }
+
+                        CYGlassConfigRow(
+                            systemImage: "timer",
+                            verbatimTitle: isChinese ? "参考停留" : "Duration",
+                            subtitle: isChinese ? "\(currentNode.nodeTime) 分钟" : "\(currentNode.nodeTime) min",
+                            tint: authoringPalette.glassTint
+                        ) {
+                            ProjectNodeDurationField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(authoringPalette.accent)
+                        }
+                        .id("project-issue-anchor-nodeTime")
+                    }
+
+                    // Rounded CYGlassModuleCard for description, address & narrative
+                    CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            Text("projectEdit.nodeDetails")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+
+                            let descriptionSource = ProjectEditNodeDescriptionSource(
+                                node: node,
+                                context: .init(
+                                    model: model,
+                                    sourceID: "saved:\(chapterID):\(nodeID)",
+                                    isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }
+                                )
+                            )
+                            ProjectEditNodeDescriptionField(source: descriptionSource)
+                                .id(descriptionSource.target)
+
+                            Divider()
+
+                            TextField("projectEdit.address", text: node.address)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("projectEdit.address")
+
+                            Divider()
+
+                            Stepper {
+                                LabeledContent("projectEdit.nodeMinutes", value: String(currentNode.nodeTime))
+                                    .cyText(.meta)
+                            } onIncrement: {
+                                if let next = ProjectNodeDuration.adjusted(node.wrappedValue.nodeTime, by: 1) { node.wrappedValue.nodeTime = next }
+                            } onDecrement: {
+                                if let next = ProjectNodeDuration.adjusted(node.wrappedValue.nodeTime, by: -1) { node.wrappedValue.nodeTime = next }
+                            }
+                            .disabled(!(0...ProjectNodeDuration.maximumMinutes).contains(currentNode.nodeTime))
+
+                            Divider()
+
+                            ProjectEditReferenceField(title: "projectEdit.nodeImages", value: node.imgUrl, identifier: "projectEdit.nodeImages")
+                        }
+                    }
+
+                    CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            ProjectNodeNarrativeEntry(model: model, chapterID: chapterID, nodeID: nodeID)
+                            if allowRouting && model.draft.preserved["routeMode"] == .string("BRANCH_GRAPH") {
+                                Divider()
+                                ProjectNodeRouteMappingEntry(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id([Data(chapterID.utf8), Data(nodeID.utf8)])
+                            }
+                            if chapterOverride == nil && starterLease == nil && exists {
+                                Divider()
+                                ProjectNodeArrivalEntry(
+                                    model: model,
+                                    nodeID: currentNode.localMetadata["id"]?.integer ?? 0,
+                                    alternative: arrivalAlternative(currentNode)
+                                )
+                                Divider()
+                                ProjectNodeNPCEntry(chapterID: chapterID, nodeID: nodeID, nodeName: currentNode.name, editable: model.fullEdit)
+                            }
+                        }
+                    }
+
+                    if let key = model.coordinator.messageKey {
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            Text(LocalizedStringKey(key))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("projectPrepared.nodeSaveStatus")
+                        }
+                    }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
-            ProjectNodeNarrativeEntry(model: model, chapterID: chapterID, nodeID: nodeID)
-            // fabu 到达与引导 (index.wxml:1022): 到达地点 · 工作人员引导答题 → 找不到时换个方式 → 备用节点 on one page.
-            if chapterOverride == nil && starterLease == nil && exists {
-                ProjectNodeArrivalEntry(model: model, nodeID: node.wrappedValue.localMetadata["id"]?.integer ?? 0,
-                                        alternative: arrivalAlternative(node.wrappedValue))
-            }
-            if chapterOverride == nil && starterLease == nil && exists {
-                ProjectNodeNPCEntry(chapterID: chapterID, nodeID: nodeID, nodeName: node.wrappedValue.name, editable: model.fullEdit)
-            }
-            if let key = model.coordinator.messageKey { Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("projectPrepared.nodeSaveStatus") } }
-        }.modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.nodeDetails")
-            .navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }
+        .preferredColorScheme(.dark)
+        .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.nodeDetails")
+            .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
+            .scrollDismissesKeyboard(.interactively)
             .toolbar { ToolbarItem(placement: .confirmationAction) {
                 Button("projectEdit.saveLocal") {
                     guard let lease, model.currentReviewLease() == lease, model.fullEdit,

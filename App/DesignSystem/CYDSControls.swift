@@ -1017,3 +1017,494 @@ struct CYParticipantInvitePicker: View {
         }
     }
 }
+
+// MARK: - Trip Way iOS 26 Liquid Glass Authoring Primitives
+
+/// Live ambient color tokens for Trip Way Liquid Glass authoring surfaces, driven by the topic's 4-theme look.
+struct CYGlassAuthoringPalette: Equatable {
+    let base: Color
+    let topGlow: Color
+    let bottomGlow: Color
+    let glassTint: Color
+    let accent: Color
+    let onAccent: Color
+
+    static func forLook(_ look: CYThemeLook) -> CYGlassAuthoringPalette {
+        switch look.style {
+        case .stardust:
+            return CYGlassAuthoringPalette(
+                base: CYRGB(hex: 0x0A0B14).swiftUIColor,
+                topGlow: CYRGB(hex: 0x4F46E5).swiftUIColor.opacity(0.42),
+                bottomGlow: CYRGB(hex: 0x312E81).swiftUIColor.opacity(0.32),
+                glassTint: CYRGB(hex: 0x6366F1).swiftUIColor.opacity(0.14),
+                accent: CYRGB(hex: 0xE9E2D0).swiftUIColor,
+                onAccent: CYRGB(hex: 0x0A0B14).swiftUIColor
+            )
+        case .paper:
+            return CYGlassAuthoringPalette(
+                base: CYRGB(hex: 0x16120E).swiftUIColor,
+                topGlow: CYRGB(hex: 0xB46A3C).swiftUIColor.opacity(0.40),
+                bottomGlow: CYRGB(hex: 0x784421).swiftUIColor.opacity(0.30),
+                glassTint: CYRGB(hex: 0xD99B66).swiftUIColor.opacity(0.14),
+                accent: CYRGB(hex: 0xE8C66A).swiftUIColor,
+                onAccent: CYRGB(hex: 0x1D1B18).swiftUIColor
+            )
+        case .survival:
+            return CYGlassAuthoringPalette(
+                base: CYRGB(hex: 0x0B1210).swiftUIColor,
+                topGlow: CYRGB(hex: 0x1F5C44).swiftUIColor.opacity(0.44),
+                bottomGlow: CYRGB(hex: 0x7C431C).swiftUIColor.opacity(0.28),
+                glassTint: CYRGB(hex: 0x347D5E).swiftUIColor.opacity(0.15),
+                accent: CYRGB(hex: 0xFF8A3D).swiftUIColor,
+                onAccent: CYRGB(hex: 0x0E1012).swiftUIColor
+            )
+        case .cyber:
+            return CYGlassAuthoringPalette(
+                base: CYRGB(hex: 0x090A14).swiftUIColor,
+                topGlow: CYRGB(hex: 0x06B6D4).swiftUIColor.opacity(0.34),
+                bottomGlow: CYRGB(hex: 0xEC4899).swiftUIColor.opacity(0.30),
+                glassTint: CYRGB(hex: 0x22D3EE).swiftUIColor.opacity(0.13),
+                accent: CYRGB(hex: 0x2DE2E6).swiftUIColor,
+                onAccent: CYRGB(hex: 0x090A14).swiftUIColor
+            )
+        }
+    }
+}
+
+/// Full-screen tinted atmospheric ambient backdrop driven by the topic's active `CYThemeLook`.
+struct CYGlassAuthoringBackdrop: View {
+    let look: CYThemeLook
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let palette = CYGlassAuthoringPalette.forLook(look)
+        ZStack {
+            palette.base
+            RadialGradient(
+                colors: [palette.topGlow, Color.clear],
+                center: .topLeading,
+                startRadius: 24,
+                endRadius: 420
+            )
+            RadialGradient(
+                colors: [palette.bottomGlow, Color.clear],
+                center: .bottomTrailing,
+                startRadius: 24,
+                endRadius: 440
+            )
+        }
+        .ignoresSafeArea()
+        .animation(reduceMotion ? nil : CYMotion.standard, value: look.style)
+    }
+}
+
+/// Trip Way Liquid Glass rounded 24pt module card with subtle tinted fill and crisp 1pt luminous rim.
+struct CYGlassModuleCard<Content: View>: View {
+    var tint: Color = Color.white.opacity(0.08)
+    var padding: CGFloat = CYDS.Space.x4
+    var minHeight: CGFloat? = nil
+    var borderColor: Color? = nil
+    var clipsContent: Bool = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let card = content()
+            .padding(padding)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+            .background(tint, in: shape)
+            .cyGlass(in: shape)
+        Group {
+            if clipsContent {
+                card.clipShape(shape)
+            } else {
+                card
+            }
+        }
+        .overlay(
+            shape.strokeBorder(borderColor ?? Color.white.opacity(0.18), lineWidth: borderColor == nil ? 1 : 1.5)
+        )
+    }
+}
+
+/// Tinted glass capsule action pill used inside `CYGlassConfigRow` and `CYGlassTimelineNode`.
+struct CYGlassActionPill: View {
+    let title: LocalizedStringKey?
+    let verbatim: String?
+    var systemImage: String? = nil
+    var tint: Color = Color.white.opacity(0.16)
+    var foreground: Color = CYDS.Tone.text
+
+    init(_ title: LocalizedStringKey, systemImage: String? = nil, tint: Color = Color.white.opacity(0.16), foreground: Color = CYDS.Tone.text) {
+        self.title = title
+        self.verbatim = nil
+        self.systemImage = systemImage
+        self.tint = tint
+        self.foreground = foreground
+    }
+
+    init(verbatim: String, systemImage: String? = nil, tint: Color = Color.white.opacity(0.16), foreground: Color = CYDS.Tone.text) {
+        self.title = nil
+        self.verbatim = verbatim
+        self.systemImage = systemImage
+        self.tint = tint
+        self.foreground = foreground
+    }
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .cyText(.caption, weight: .semibold)
+                    .accessibilityHidden(true)
+            }
+            if let verbatim {
+                Text(verbatim: verbatim)
+                    .cyText(.caption, weight: .semibold)
+                    .lineLimit(1)
+            } else if let title {
+                Text(title)
+                    .cyText(.caption, weight: .semibold)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x2)
+        .background(tint, in: Capsule())
+        .cyGlass(in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+        )
+    }
+}
+
+/// Trip Way pill-capsule configuration row (`[Icon + Label | Tinted Action Pill]`, `minHeight: 54`).
+struct CYGlassConfigRow<Trailing: View>: View {
+    let systemImage: String
+    let title: LocalizedStringKey?
+    let verbatimTitle: String?
+    var subtitle: String? = nil
+    var tint: Color = Color.white.opacity(0.08)
+    @ViewBuilder let trailing: () -> Trailing
+
+    init(
+        systemImage: String,
+        title: LocalizedStringKey,
+        subtitle: String? = nil,
+        tint: Color = Color.white.opacity(0.08),
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
+        self.systemImage = systemImage
+        self.title = title
+        self.verbatimTitle = nil
+        self.subtitle = subtitle
+        self.tint = tint
+        self.trailing = trailing
+    }
+
+    init(
+        systemImage: String,
+        verbatimTitle: String,
+        subtitle: String? = nil,
+        tint: Color = Color.white.opacity(0.08),
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
+        self.systemImage = systemImage
+        self.title = nil
+        self.verbatimTitle = verbatimTitle
+        self.subtitle = subtitle
+        self.tint = tint
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            Image(systemName: systemImage)
+                .cyText(.bodyMedium, weight: .medium)
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(width: 24, alignment: .center)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                if let verbatimTitle {
+                    Text(verbatim: verbatimTitle)
+                        .cyText(.bodyMedium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                } else if let title {
+                    Text(title)
+                        .cyText(.bodyMedium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                }
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            trailing()
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x2)
+        .frame(minHeight: 54)
+        .background(tint, in: Capsule())
+        .cyGlass(in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+        )
+    }
+}
+
+/// Vertical glass pin timeline node with circular frosted glass badge, connecting line, and inline action slot.
+struct CYGlassTimelineNode<Content: View>: View {
+    let badgeText: String?
+    let badgeIcon: String?
+    let title: String
+    var subtitle: String? = nil
+    var isLast: Bool = false
+    var tint: Color = Color.white.opacity(0.10)
+    var actionTitle: String? = nil
+    var actionID: String? = nil
+    var onAction: (() -> Void)? = nil
+    @ViewBuilder let content: () -> Content
+
+    init(
+        ordinal: Int,
+        title: String,
+        subtitle: String? = nil,
+        isLast: Bool = false,
+        tint: Color = Color.white.opacity(0.10),
+        actionTitle: String? = nil,
+        actionID: String? = nil,
+        onAction: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content = { EmptyView() }
+    ) {
+        self.badgeText = "\(ordinal)"
+        self.badgeIcon = nil
+        self.title = title
+        self.subtitle = subtitle
+        self.isLast = isLast
+        self.tint = tint
+        self.actionTitle = actionTitle
+        self.actionID = actionID
+        self.onAction = onAction
+        self.content = content
+    }
+
+    init(
+        icon: String,
+        title: String,
+        subtitle: String? = nil,
+        isLast: Bool = false,
+        tint: Color = Color.white.opacity(0.10),
+        actionTitle: String? = nil,
+        actionID: String? = nil,
+        onAction: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content = { EmptyView() }
+    ) {
+        self.badgeText = nil
+        self.badgeIcon = icon
+        self.title = title
+        self.subtitle = subtitle
+        self.isLast = isLast
+        self.tint = tint
+        self.actionTitle = actionTitle
+        self.actionID = actionID
+        self.onAction = onAction
+        self.content = content
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(spacing: CYDS.Space.x1) {
+                badgeView
+                if !isLast {
+                    Capsule()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: 1.5)
+                        .frame(maxHeight: .infinity)
+                        .padding(.vertical, CYDS.Space.x1)
+                }
+            }
+            .frame(width: 36)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: title)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(2)
+                        if let subtitle, !subtitle.isEmpty {
+                            Text(verbatim: subtitle)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let actionTitle, let onAction {
+                        Button(action: onAction) {
+                            CYGlassActionPill(verbatim: actionTitle, systemImage: "plus", tint: tint)
+                        }
+                        .buttonStyle(.plain)
+                        .modifier(OptionalAccessibilityID(id: actionID))
+                    }
+                }
+
+                content()
+            }
+            .padding(.bottom, isLast ? CYDS.Space.x1 : CYDS.Space.x4)
+        }
+    }
+
+    private var badgeView: some View {
+        ZStack {
+            if let badgeIcon {
+                Image(systemName: badgeIcon)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            } else if let badgeText {
+                Text(verbatim: badgeText)
+                    .cyText(.caption, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .background(tint, in: Circle())
+        .cyGlass(in: Circle())
+        .overlay(
+            Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+/// Trip Way floating bottom glass dock: `[清单/地图]` segmented frosted glass pill + `[✨ 风格]` circular glass button + solid accent `[+]` pill.
+struct CYGlassAuthoringDock<ID: Hashable>: View {
+    let segments: [CYSegment<ID>]
+    @Binding var selection: ID
+    let look: CYThemeLook
+    let addTitle: String
+    var addEnabled: Bool = true
+    var canvasAccessibilityID: String = "projectEdit.canvas"
+    var themeAccessibilityID: String = "projectEdit.dock.themeLook"
+    var addAccessibilityID: String = "projectEdit.dock.add"
+    let onThemeLook: () -> Void
+    let onAdd: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var dockThumb
+    @State private var themeTapTick = 0
+    @State private var addTapTick = 0
+
+    var body: some View {
+        let palette = CYGlassAuthoringPalette.forLook(look)
+        CYGlassMorphContainer {
+            HStack(spacing: CYDS.Space.x2) {
+                segmentedPill(palette: palette)
+                Spacer(minLength: CYDS.Space.x1)
+                themeButton(palette: palette)
+                addButton(palette: palette)
+            }
+        }
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
+        .animation(reduceMotion ? nil : CYMotion.standard, value: look.style)
+        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: themeTapTick)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: addTapTick)
+    }
+
+    private func segmentedPill(palette: CYGlassAuthoringPalette) -> some View {
+        HStack(spacing: CYDS.Space.x1) {
+            ForEach(segments) { segment in
+                let isSelected = segment.id == selection
+                Button {
+                    selection = segment.id
+                } label: {
+                    segmentLabel(segment)
+                        .cyText(.label, weight: isSelected ? .semibold : .medium)
+                        .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(height: 40)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.20))
+                                    .matchedGeometryEffect(id: "dockSegmentThumb", in: dockThumb)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(palette.glassTint, in: Capsule())
+        .cyGlass(in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(canvasAccessibilityID)
+    }
+
+    private func themeButton(palette: CYGlassAuthoringPalette) -> some View {
+        Button {
+            themeTapTick += 1
+            onThemeLook()
+        } label: {
+            Image(systemName: "sparkles")
+                .cyText(.bodyMedium, weight: .semibold)
+                .foregroundStyle(palette.accent)
+                .frame(width: 48, height: 48)
+                .background(palette.glassTint, in: Circle())
+                .cyGlass(in: Circle())
+                .overlay(
+                    Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(themeAccessibilityID)
+    }
+
+    private func addButton(palette: CYGlassAuthoringPalette) -> some View {
+        Button {
+            addTapTick += 1
+            onAdd()
+        } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "plus")
+                    .cyText(.bodyMedium, weight: .bold)
+                Text(verbatim: addTitle)
+                    .cyText(.label, weight: .semibold)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(palette.onAccent)
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(height: 48)
+            .background(palette.accent, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!addEnabled)
+        .opacity(addEnabled ? 1 : 0.45)
+        .accessibilityIdentifier(addAccessibilityID)
+    }
+
+    @ViewBuilder
+    private func segmentLabel(_ segment: CYSegment<ID>) -> some View {
+        if let verbatim = segment.verbatim {
+            Text(verbatim: verbatim)
+        } else if let title = segment.title {
+            Text(title)
+        }
+    }
+}
