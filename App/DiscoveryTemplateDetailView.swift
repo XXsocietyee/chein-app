@@ -120,8 +120,9 @@ struct DiscoveryTemplateDetailView: View {
             }
         }
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detail.isLoading)
-        .appNavigationTitle("discovery.playDetails")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyToast(verbatimMessage: $toastMessage)
         .cySheet(isPresented: $showsAdoptLogin, onDismiss: {
             // Resume once signed in. Signing in changes the read scope, so wait for the re-read of this template if needed.
@@ -793,8 +794,9 @@ struct DiscoveryTopicTemplatePreview: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .appNavigationTitle("discovery.topicPreview")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .toolbar {
             if let item = detail.value {
                 ToolbarItem(placement: .topBarTrailing) {

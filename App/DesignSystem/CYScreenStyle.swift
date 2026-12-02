@@ -96,12 +96,12 @@ extension View {
     /// Do not draw a second page-type title in the content; an object's own name (a club, an activity) may stay
     /// in the content as `.cyText(.pageTitle)`.
     func cyPageTitle(_ key: String.LocalizationValue) -> some View {
-        appNavigationTitle(key).navigationBarTitleDisplayMode(.inline)
+        appNavigationTitle(key).navigationBarTitleDisplayMode(.inline).cyTransparentEdgeNav()
     }
 
     /// Pushed page title from server text (an object's name).
     func cyPageTitle(verbatim title: String) -> some View {
-        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline).cyTransparentEdgeNav()
     }
 
     /// The one way to intercept back for an unsaved-edit guard. While `isGuarded` is false the page keeps the system

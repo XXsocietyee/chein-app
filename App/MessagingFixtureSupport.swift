@@ -150,9 +150,11 @@ struct MessagingFixtureHostView: View {
                 })
             })
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("messaging.fixture.switch") { reader.switchAccount(); revision = reader.epoch }
-                            .accessibilityIdentifier("messaging.fixture.switch")
+                    if ProcessInfo.processInfo.arguments.contains("--uitesting-im-switch-account") {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("messaging.fixture.switch") { reader.switchAccount(); revision = reader.epoch }
+                                .accessibilityIdentifier("messaging.fixture.switch")
+                        }
                     }
                 }
         }.id(revision)

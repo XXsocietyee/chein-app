@@ -626,17 +626,12 @@ import UIKit
                 }
                 .accessibilityHidden(true)
             } else {
-                LinearGradient(
-                    stops: [
-                        .init(color: (themeLook?.colors.a.swiftUIColor ?? storyGround).opacity(0.28), location: 0),
-                        .init(color: storyGround, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(maxWidth: .infinity)
-                .frame(height: 176)
-                .accessibilityHidden(true)
+                // Transparent top clearance below the status bar + mini-map radar so the full-screen
+                // CYStoryAtmosphereBackground (Stardust snow / Paper fibres / Survival / Cyber grid) flows unbroken from y=0.
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 176)
+                    .accessibilityHidden(true)
             }
         }
     }

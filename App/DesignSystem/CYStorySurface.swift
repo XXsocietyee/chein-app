@@ -149,11 +149,11 @@ struct CYStoryLookBar: ViewModifier {
     func body(content: Content) -> some View {
         if let look {
             content
-                .toolbarBackground(look.colors.bg.swiftUIColor, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
+                .cyTransparentEdgeNav()
                 .toolbarColorScheme(look.colorScheme, for: .navigationBar)
         } else {
             content
+                .cyTransparentEdgeNav()
         }
     }
 }
