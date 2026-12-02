@@ -36,25 +36,11 @@ import SwiftUI
     /// R7-PC-C3-1: no own NavigationStack. The deep link pushes this into the caller's stack; the 首页 sheet wraps it.
     var body: some View {
         Group {
-            VStack(spacing: 12) {
-                VStack(spacing: 8) {
-                    // Source order: search (hidden on "mine"), chip tabs, then the summary row.
-                    // R10-PC-C-N10: the search is the system `.searchable` bar (applied below only while
-                    // `bucket.isSearchable`), hidden on 我的 like the MP cy-search (pages/activity/list/index.wxml).
-                    // Source `cy-tabs variant="chip"` filter tabs: the Apple control is a segmented Picker.
-                    Picker(selection: $bucket) {
-                        ForEach(OfficialEventBucket.allCases) { value in
-                            Text(LocalizedStringKey(value.tabTitleKey)).tag(value)
-                        }
-                    } label: {
-                        Text("official.filter")
-                    }
-                    .cyAdaptiveSegmented()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(Text("official.filter"))
-                    .accessibilityIdentifier("official.filter")
-                    .cyHaptic(.selection, trigger: bucket)
-                }.padding(.horizontal)
+            VStack(spacing: CYDS.Space.x2) {
+                // Source order: search (hidden on "mine"), icon-bearing filter chips, then the summary row.
+                // R10-PC-C-N10: the search is the system `.searchable` bar (applied below only while
+                // `bucket.isSearchable`), hidden on 我的 like the MP cy-search (pages/activity/list/index.wxml).
+                filterChipRail
                 OfficialReadScreen(reader: reader, isPrivate: privateList, requestID: privateList ? "mine" : "public", onLogin: onLogin,
                                    issueLabel: mineIssueLabelIfPrivate, retriesForbidden: privateList,
                                    load: { if privateList { return try await reader.myEvents() }; return try await reader.events(city: nil) }) { rows in
@@ -63,6 +49,7 @@ import SwiftUI
                         .onDisappear { listLoaded = false }
                 }
             }
+            .background(CYDS.Tone.bg)
             .modifier(OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword))
             .cyPageTitle("official.title") // X2: pushed page, inline title
             .cyHideTabBar()
@@ -86,6 +73,38 @@ import SwiftUI
             // propagate to those controls and hide their individual identifiers.
         }
     }
+
+    /// MP `cy-tabs variant="chip"` filter rail: icon-bearing `CYChip`s in a horizontal rail.
+    private var filterChipRail: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(OfficialEventBucket.allCases) { value in
+                    CYChip(
+                        LocalizedStringKey(value.tabTitleKey),
+                        systemImage: Self.bucketIcon(value),
+                        isSelected: bucket == value
+                    ) {
+                        bucket = value
+                    }
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("official.filter"))
+        .accessibilityIdentifier("official.filter")
+        .cyHaptic(.selection, trigger: bucket)
+    }
+
+    private static func bucketIcon(_ value: OfficialEventBucket) -> String {
+        switch value {
+        case .live: return "flame.fill"
+        case .upcoming: return "calendar"
+        case .ended: return "checkmark.circle"
+        case .mine: return "person"
+        }
+    }
+
     /// The mini-program puts these at the end of its summary row only because the WeChat capsule
     /// owns the top-right corner; here they are the page's two toolbar entries.
     @ViewBuilder private var summaryLinks: some View {
@@ -105,44 +124,64 @@ import SwiftUI
         let page = OfficialActivityListCoordinator.project(query: query, list: .success(rows),
                                                           canPublish: canPublish && publisherScope == reader.scope)
         let visible = page.visible
-        return List {
-            Section {
-                Group {
-                    // fix/1130-ui-b B5 (activity/list wxml:23 `events.length ? summary : ''`): no summary over an empty list.
-                    if let count = page.summaryCount, !visible.isEmpty {
-                        if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
-                        else {
-                            switch bucket {
-                            case .live: Text("official.summary.live \(count)")
-                            case .upcoming: Text("official.summary.upcoming \(count)")
-                            case .ended: Text("official.summary.ended \(count)")
-                            case .mine: Text("official.summary.mine \(count)")
-                            }
-                        }
-                    } else {
-                        Text(verbatim: page.summaryCountText)
-                    }
-                }.font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("officialList.summary")
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                summaryHeader(page: page, visible: visible)
                 if page.phase == .empty {
-                    // R7-PC-C3-3 (MP list/index.js EMPTY_COPY): one title line per tab, no second line; the search keeps its hint.
-                    emptyState(LocalizedStringKey(query.emptyTitleKey),
-                               systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
-                               detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
-                        .modifier(OfficialEmptyClearSearch(enabled: query.isSearching, keyword: $keyword))
+                    CYGroupedSectionCard {
+                        // R7-PC-C3-3 (MP list/index.js EMPTY_COPY): one title line per tab, no second line; the search keeps its hint.
+                        emptyState(LocalizedStringKey(query.emptyTitleKey),
+                                   systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
+                                   detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
+                            .modifier(OfficialEmptyClearSearch(enabled: query.isSearching, keyword: $keyword))
+                    }
                 }
-            }
-            ForEach(visible) { event in
-                NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks) } label: { OfficialEventCard(event: event, showsPaused: false) }
-                    // The card draws its own surface (QuestifyImageEntityCard); no cell behind it.
-                    .buttonStyle(QuestifyCardButtonStyle()).questifyCardListRow()
+                ForEach(visible) { event in
+                    NavigationLink {
+                        OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks)
+                    } label: {
+                        OfficialEventPhotoCard(event: event)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("official.event.\(event.id)")
+                }
+                if reader.isOfflineExample {
+                    CYGroupedSectionCard {
+                        OfficialReadOnlyNotice(offline: true)
+                    }
+                }
             }
-            Section { OfficialReadOnlyNotice(offline: reader.isOfflineExample) }
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
         .cyDomainScreen(.player)
+    }
+
+    private func summaryHeader(page: OfficialActivityListPage, visible: [OfficialEvent]) -> some View {
+        Group {
+            // fix/1130-ui-b B5 (activity/list wxml:23 `events.length ? summary : ''`): no summary over an empty list.
+            if let count = page.summaryCount, !visible.isEmpty {
+                if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
+                else {
+                    switch bucket {
+                    case .live: Text("official.summary.live \(count)")
+                    case .upcoming: Text("official.summary.upcoming \(count)")
+                    case .ended: Text("official.summary.ended \(count)")
+                    case .mine: Text("official.summary.mine \(count)")
+                    }
+                }
+            } else {
+                Text(verbatim: page.summaryCountText)
+            }
+        }
+        .cyText(.meta)
+        .foregroundStyle(CYDS.Tone.text2)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .accessibilityIdentifier("officialList.summary")
     }
     /// P41: a search with no results offers one next step, 清除搜索, which returns to the tab's full list.
     private func emptyState(_ title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey?) -> some View {
@@ -191,6 +230,118 @@ private struct OfficialEventsSearchModifier: ViewModifier {
                 .autocorrectionDisabled()
         } else {
             content
+        }
+    }
+}
+
+/// Progressive-blur `CYPhotoCard` for official event feed rows (MP `pages/activity/list/index.wxml` `oe-card`).
+private struct OfficialEventPhotoCard: View {
+    let event: OfficialEvent
+
+    var body: some View {
+        CYPhotoCard(aspectRatio: 4.0 / 3.0) {
+            coverArtwork
+        } caption: {
+            titleRow
+            if let subtitle = event.subtitle, !subtitle.isEmpty {
+                Text(verbatim: subtitle)
+                    .cyText(.meta)
+                    .opacity(0.85)
+                    .lineLimit(2)
+            }
+            if event.recruitmentBlocked == true {
+                recruitmentGapRow
+            }
+            metaRow
+            if event.collectivePercentShown {
+                collectiveRow
+            }
+        }
+    }
+
+    @ViewBuilder private var coverArtwork: some View {
+        if let cover = event.coverImage, !cover.isEmpty {
+            CYCachedAsyncImage(cover, role: .cover)
+        } else {
+            MPAsset.BannerCover.coverRoute
+                .resizable()
+                .scaledToFill()
+        }
+    }
+
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            if event.title.isEmpty {
+                Text("official.untitled")
+                    .cyText(.cardTitle)
+                    .lineLimit(2)
+            } else {
+                Text(verbatim: event.title)
+                    .cyText(.cardTitle)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            if event.status != 0 {
+                OfficialEventStatusLabel(status: event.status, key: event.statusKey)
+                    .cyText(.caption)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+            }
+        }
+    }
+
+    private var recruitmentGapRow: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")
+                .cyText(.caption, weight: .semibold)
+            if let reason = event.recruitmentWarningReason {
+                Text(verbatim: reason).cyText(.caption)
+            } else {
+                Text("official.informationReasonUnknown").cyText(.caption)
+            }
+        }
+        .foregroundStyle(CYColor.warningText)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var metaRow: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            if let countdown = event.countdown(now: Date()) {
+                OfficialCountdownText(value: countdown, target: event.countdownTarget)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYColor.warningText)
+            }
+            HStack(spacing: CYDS.Space.x2) {
+                if let city = event.city, !city.isEmpty {
+                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin").accessibilityHidden(true) }
+                }
+                if let participants = event.participants {
+                    Text("official.card.participants \(participants)")
+                } else {
+                    Text("official.card.participantsUnknown")
+                }
+            }
+            .cyText(.meta)
+            .opacity(0.85)
+        }
+    }
+
+    @ViewBuilder private var collectiveRow: some View {
+        if let percent = event.collective?.percent {
+            let clamped = min(100, max(0, percent))
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                ProgressView(value: Double(clamped), total: 100)
+                    .tint(Color.white)
+                    .accessibilityHidden(true)
+                Text("official.card.collective \(clamped)")
+                    .cyText(.caption)
+                    .opacity(0.85)
+            }
+        } else {
+            Text("official.card.collectiveUnknown")
+                .cyText(.caption)
+                .opacity(0.85)
         }
     }
 }
