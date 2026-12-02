@@ -60,59 +60,65 @@ private enum ObjectBadgeWallColumns {
         ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.badges", issueCopy: .badgeWall, onSignIn: rootSignIn.signedOutAction(fallback: rootTabSwitch),
                           load: { try await reader.profileBadges() }) { wall in
             let groups = ObjectBadgeWallColumns.split(wall)
-            List {
-                ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
-                if wall.isPartial {
-                    // MP badge-wall cy-error partialFail: 部分勋章数据未到达，当前结果不完整 · 重试 (retryWall). Identity cards stay below.
-                    ContentUnavailableView {
-                        Label { Text("profile.badges.partial") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } description: {
-                        // G8-C: MP badge-wall wxml:62-65 draws the title and 重试 only (no 已显示身份卡… hint).
-                        if let message = wall.medalFailureMessage, !message.isEmpty {
-                            Text(verbatim: message)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    if wall.isPartial {
+                        // MP badge-wall cy-error partialFail: 部分勋章数据未到达，当前结果不完整 · 重试 (retryWall). Identity cards stay below.
+                        CYGroupedSectionCard {
+                            ContentUnavailableView {
+                                Label { Text("profile.badges.partial") } icon: { Image(systemName: "exclamationmark.triangle") }
+                            } description: {
+                                // G8-C: MP badge-wall wxml:62-65 draws the title and 重试 only (no 已显示身份卡… hint).
+                                if let message = wall.medalFailureMessage, !message.isEmpty {
+                                    Text(verbatim: message)
+                                }
+                            } actions: { CYStateActions {
+                                Button("action.retry") { partialReloadToken += 1 }
+                                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                                    .accessibilityIdentifier("profile.badges.partial.retry")
+                            } }
+                            .accessibilityIdentifier("profile.badges.partial")
                         }
-                    } actions: { CYStateActions {
-                        Button("action.retry") { partialReloadToken += 1 }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("profile.badges.partial.retry")
-                    } }
-                    .accessibilityIdentifier("profile.badges.partial")
-                    .listRowBackground(palette.bgElevated)
-                }
-                if wall.isEmpty {
-                    // Mini-program badge-wall empty: 还没有点亮勋章 with 去探索 when a home route is supplied.
-                    // BWALL flows (MP goExplore → switchTab index): without an injected action the root tab switch (首页) is the fallback.
-                    let explore = rootTabSwitch.growthExploreFallback(onExploreHome)
-                    CYEmptyState(systemImage: "medal", "badgeWall.empty",
-                                 actionTitle: explore == nil ? nil : "badgeWall.explore",
-                                 actionIdentifier: "badgeWall.empty.explore", action: explore)
-                        .accessibilityIdentifier("profile.badges.emptyState")
-                        .listRowBackground(palette.bgElevated)
-                }
-                // BWALL-3: the wall is 已点亮 then 未解锁. Each group is a system grid, not a family list.
-                // G8-C: MP badge-wall wxml:13, 48-50 — a partial result shows the album head and the error only, no list.
-                if !wall.isPartial, !groups.lit.isEmpty {
-                    Section("profile.badges.unlocked") {
-                        badgeGrid(groups.lit, wall: wall)
                     }
-                    .listRowBackground(palette.bgElevated)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-                if !wall.isPartial, !groups.locked.isEmpty {
-                    Section("profile.badges.notUnlocked") {
-                        badgeGrid(groups.locked, wall: wall)
+                    if wall.isEmpty {
+                        // Mini-program badge-wall empty: 还没有点亮勋章 with 去探索 when a home route is supplied.
+                        // BWALL flows (MP goExplore → switchTab index): without an injected action the root tab switch (首页) is the fallback.
+                        let explore = rootTabSwitch.growthExploreFallback(onExploreHome)
+                        CYGroupedSectionCard {
+                            CYEmptyState(systemImage: "medal", "badgeWall.empty",
+                                         actionTitle: explore == nil ? nil : "badgeWall.explore",
+                                         actionIdentifier: "badgeWall.empty.explore", action: explore)
+                                .accessibilityIdentifier("profile.badges.emptyState")
+                        }
                     }
-                    .listRowBackground(palette.bgElevated)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    // BWALL-3: the wall is 已点亮 then 未解锁. Each group is a system grid, not a family list.
+                    // G8-C: MP badge-wall wxml:13, 48-50 — a partial result shows the album head and the error only, no list.
+                    if !wall.isPartial, !groups.lit.isEmpty {
+                        CYGroupedSectionCard("profile.badges.unlocked") {
+                            badgeGrid(groups.lit, wall: wall)
+                        }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    if !wall.isPartial, !groups.locked.isEmpty {
+                        CYGroupedSectionCard("profile.badges.notUnlocked") {
+                            badgeGrid(groups.locked, wall: wall)
+                        }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
                 }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyMotion(.smooth, value: wall.isPartial)
             .navigationDestination(item: $openSlot) { id in
                 if let slot = (groups.lit + groups.locked).first(where: { $0.identifier == id }) {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
                 }
             }
-        }.scrollContentBackground(.hidden).cyDomainPageBackground().cyPlainPlayer().cyAlbumChildTitle("profile.badges.title")
+        }.cyPlainPlayer().cyAlbumChildTitle("profile.badges.title")
             .cyHideTabBar()
             // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
             .environment(\.profileReadShowsRefreshButton, false)
@@ -298,55 +304,76 @@ struct ObjectBadgeWallBadgeLabel: View {
     /// N-r11-5 (MP subpackageP3/pages/badge-3d 2D fallback): an inset-grouped List with the badge image row and
     /// `LabeledContent` facts; no flip card, foil medal or bloom cover. The quiet success haptic stays.
     var body: some View {
-        List {
-            if !valid { ObjectSessionChangedState() }
-            else {
-                Section {
-                    Group {
-                        if badge.isLocked {
-                            badgeFrontArtwork
-                                .cyLockedArt(true)
-                        } else {
-                            CYFlipBadge(cornerRadius: CYRadius.card) {
-                                badgeFrontArtwork
-                            } back: {
-                                badgeBackCard
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if !valid {
+                    CYGroupedSectionCard { ObjectSessionChangedState() }
+                } else {
+                    CYGroupedSectionCard {
+                        VStack(spacing: CYDS.Space.x3) {
+                            Group {
+                                if badge.isLocked {
+                                    badgeFrontArtwork
+                                        .cyLockedArt(true)
+                                } else {
+                                    CYFlipBadge(cornerRadius: CYRadius.card) {
+                                        badgeFrontArtwork
+                                    } back: {
+                                        badgeBackCard
+                                    }
+                                    .frame(width: 120, height: 120)
+                                }
                             }
-                            .frame(width: 120, height: 120)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: displayName))
+                            Text(verbatim: displayName)
+                                .cyText(.pageTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(maxWidth: .infinity)
+                                .multilineTextAlignment(.center)
+                                .accessibilityAddTraits(.isHeader)
+                            // G1-collect: MP bw-sh-rar — the category pill under the name, then the statement (bw-sh-desc).
+                            Text(verbatim: categoryLabel)
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("objects.badge.category")
+                            if !sheetDescription.isEmpty {
+                                Text(verbatim: sheetDescription)
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .frame(maxWidth: .infinity)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
+                        .padding(.vertical, CYDS.Space.x2)
                     }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: displayName))
-                    Text(verbatim: displayName).font(.title2.bold())
-                        .frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                    // G1-collect: MP bw-sh-rar — the category pill under the name, then the statement (bw-sh-desc).
-                    Text(verbatim: categoryLabel)
-                        .cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("objects.badge.category")
-                    if !sheetDescription.isEmpty {
-                        Text(verbatim: sheetDescription).cyText(.body)
-                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                // MP bw-sh-meta: 获得时间 (未点亮 when locked, — when the day is missing), then 如何点亮 / 获得条件 only
-                // when the badge has a condition. No collection card or share action (the MP sheet has neither).
-                Section {
-                    LabeledContent(ChannelCopy.text("获得时间", "Earned on", locale: locale)) {
-                        Text(verbatim: badge.isLocked ? ChannelCopy.text("未点亮", "Not lit", locale: locale) : (obtained ?? "—"))
-                    }
-                    if !sheetCondition.isEmpty {
-                        LabeledContent(conditionLabel) {
-                            Text(verbatim: sheetCondition).multilineTextAlignment(.trailing)
+                    // MP bw-sh-meta: 获得时间 (未点亮 when locked, — when the day is missing), then 如何点亮 / 获得条件 only
+                    // when the badge has a condition. No collection card or share action (the MP sheet has neither).
+                    CYGroupedSectionCard {
+                        LabeledContent(ChannelCopy.text("获得时间", "Earned on", locale: locale)) {
+                            Text(verbatim: badge.isLocked ? ChannelCopy.text("未点亮", "Not lit", locale: locale) : (obtained ?? "—"))
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .cyText(.body)
+                        if !sheetCondition.isEmpty {
+                            Divider().overlay(CYDS.Tone.hairline)
+                            LabeledContent(conditionLabel) {
+                                Text(verbatim: sheetCondition)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            .cyText(.body)
                         }
                     }
                 }
             }
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPlainPlayer()
         // MP bw-sh-name: the sheet is titled with the badge's own name.
         .cyPageTitle(verbatim: displayName).privacySensitive().cyHideTabBar()
@@ -416,32 +443,49 @@ struct ObjectBadgeWallBadgeLabel: View {
         return parts.dropFirst().reduce(parts[0]) { appJoinedPair($0, $1, locale: locale) }
     }
     var body: some View {
-        List {
-            if currentScope() == expectedScope {
-                Section {
-                    ObjectCardArtwork(url: parameters.image, label: parameters.name, media: media,
-                        expectedScope: expectedScope, currentScope: currentScope)
-                        .frame(height: 200).frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        // MP aria-label "{name}，{sub}，静态预览".
-                        .accessibilityLabel(Text(verbatim: previewSpokenLabel))
-                        .accessibilityIdentifier("objects.badge.turntable")
-                    if let shownName {
-                        Text(verbatim: shownName).cyText(.cardTitle, weight: .bold)
-                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if currentScope() == expectedScope {
+                    CYGroupedSectionCard {
+                        VStack(spacing: CYDS.Space.x3) {
+                            ObjectCardArtwork(url: parameters.image, label: parameters.name, media: media,
+                                expectedScope: expectedScope, currentScope: currentScope)
+                                .frame(height: 200).frame(maxWidth: .infinity)
+                                .accessibilityElement(children: .ignore)
+                                // MP aria-label "{name}，{sub}，静态预览".
+                                .accessibilityLabel(Text(verbatim: previewSpokenLabel))
+                                .accessibilityIdentifier("objects.badge.turntable")
+                            if let shownName {
+                                Text(verbatim: shownName)
+                                    .cyText(.cardTitle, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .frame(maxWidth: .infinity)
+                                    .multilineTextAlignment(.center)
+                            }
+                            if !parameters.subtitle.isEmpty {
+                                Text(verbatim: parameters.subtitle)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .frame(maxWidth: .infinity)
+                                    .multilineTextAlignment(.center)
+                            }
+                            Text("badge3d.toggle.static")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityHidden(true)
+                                .accessibilityIdentifier("objects.badge3d.hint")
+                        }
+                        .padding(.vertical, CYDS.Space.x2)
                     }
-                    if !parameters.subtitle.isEmpty {
-                        Text(verbatim: parameters.subtitle).cyText(.caption).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                    }
-                    Text("badge3d.toggle.static").cyText(.meta).foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityHidden(true)
-                        .accessibilityIdentifier("objects.badge3d.hint")
+                } else {
+                    CYGroupedSectionCard { ObjectSessionChangedState() }
                 }
-            } else { ObjectSessionChangedState() }
+            }
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .themeDomain(.player)
         .cyPlainPlayer()
         .cyPageTitle("badge3d.title")

@@ -22,97 +22,100 @@ import SwiftUI
             .accessibilityIdentifier("growth.board.metric")
     }
     var body: some View {
-        List {
-            if reader.isOfflineExample { Text("growth.offlineExample").cyText(.caption).foregroundStyle(palette.textSecondary) }
-            // Mini-program order: 周榜 / 总榜 chips first; 积分榜 / 成长榜 chips sit between the podium and the rows.
-            Section {
-                GrowthBoardChips(title: "growth.board.period", selection: $query.period, options: GrowthBoardPeriod.allCases) { "growth.period." + $0.rawValue }
-                    .accessibilityIdentifier("growth.board.period")
-                if model.value(key: key)?.isAbsentGrowthBoard != false { metricChips }
-            }
-            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            if !reader.isAuthenticated { GrowthCenterIssueView(issue: .login) }
-            else if !reader.isConfigured { GrowthCenterIssueView(issue: .notConfigured) }
-            else if model.isLoading || model.loadedKey != key {
-                // P10: MP cy-skeleton list ×3, with words saying what loads.
-                CYSkeleton(variant: .row, label: "growth.board.loading")
-                    .accessibilityIdentifier("growth.board.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            else if let issue = model.issue(key: key) {
-                Group {
-                    if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
-                    // MP leaderboard wxml cy-error: 当前内容无法查看 (denied) / 排行榜加载失败, 重新加载.
-                    else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed", deniedTitle: "mp.growth.boardDenied") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if reader.isOfflineExample {
+                    Text("growth.offlineExample")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
                 }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            else if let board = model.value(key: key) {
-                if board.isAbsentGrowthBoard {
-                    // MP wxml: !loading && !top3[0] && !rest.length && !me. Text scales with Dynamic Type;
-                    // the cy-empty figure is not drawn.
-                    VStack(spacing: CYSpacing.md) {
-                        Text("growth.board.empty")
-                            .cyText(.sectionTitle)
-                            .foregroundStyle(palette.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                        // LEADER-4: MP 完成一次城市探索即可累计{{unit}} — the unit follows the selected board.
-                        Text("growth.board.emptyHint \(appLocalized(String.LocalizationValue(stringLiteral: "growth.unit." + board.metric.rawValue), locale: locale))")
-                            .cyText(.body)
-                            .foregroundStyle(palette.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                        if let onExploreHome {
-                            let selection = GrowthLeaderboardExploreSelection(readerID: ObjectIdentifier(reader), key: key,
-                                board: board, presentationID: explorePresentationID)
-                            CYPillButton("growthExplore.openHome") {
-                                guard !exploreConsumed, scenePhase == .active,
-                                      selection.accepts(readerID: latestReaderID, key: key, board: model.value(key: key),
-                                          presentationID: explorePresentationID, visible: exploreVisible,
-                                          authenticated: reader.isAuthenticated, configured: reader.isConfigured,
-                                          loading: model.isLoading, hasIssue: model.issue(key: key) != nil) else { return }
-                                exploreConsumed = true; explorePresentationID = UUID()
-                                onExploreHome()
+                // Mini-program order: 周榜 / 总榜 chips first; 积分榜 / 成长榜 chips sit between the podium and the rows.
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    GrowthBoardChips(title: "growth.board.period", selection: $query.period, options: GrowthBoardPeriod.allCases) { "growth.period." + $0.rawValue }
+                        .accessibilityIdentifier("growth.board.period")
+                    if model.value(key: key)?.isAbsentGrowthBoard != false { metricChips }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                Divider()
+                    .overlay(CYDS.Tone.hairline)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                if !reader.isAuthenticated {
+                    CYGroupedSectionCard { GrowthCenterIssueView(issue: .login) }
+                } else if !reader.isConfigured {
+                    CYGroupedSectionCard { GrowthCenterIssueView(issue: .notConfigured) }
+                } else if model.isLoading || model.loadedKey != key {
+                    // P10: MP cy-skeleton list ×3, with words saying what loads.
+                    CYGroupedSectionCard {
+                        CYSkeleton(variant: .row, label: "growth.board.loading")
+                            .accessibilityIdentifier("growth.board.loading")
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let issue = model.issue(key: key) {
+                    CYGroupedSectionCard {
+                        if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
+                        // MP leaderboard wxml cy-error: 当前内容无法查看 (denied) / 排行榜加载失败, 重新加载.
+                        else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed", deniedTitle: "mp.growth.boardDenied") }
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let board = model.value(key: key) {
+                    if board.isAbsentGrowthBoard {
+                        // MP wxml: !loading && !top3[0] && !rest.length && !me. Text scales with Dynamic Type;
+                        // the cy-empty figure is not drawn.
+                        CYGroupedSectionCard {
+                            VStack(spacing: CYDS.Space.x3) {
+                                Text("growth.board.empty")
+                                    .cyText(.sectionTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                // LEADER-4: MP 完成一次城市探索即可累计{{unit}} — the unit follows the selected board.
+                                Text("growth.board.emptyHint \(appLocalized(String.LocalizationValue(stringLiteral: "growth.unit." + board.metric.rawValue), locale: locale))")
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                if let onExploreHome {
+                                    let selection = GrowthLeaderboardExploreSelection(readerID: ObjectIdentifier(reader), key: key,
+                                        board: board, presentationID: explorePresentationID)
+                                    CYPillButton("growthExplore.openHome") {
+                                        guard !exploreConsumed, scenePhase == .active,
+                                              selection.accepts(readerID: latestReaderID, key: key, board: model.value(key: key),
+                                                  presentationID: explorePresentationID, visible: exploreVisible,
+                                                  authenticated: reader.isAuthenticated, configured: reader.isConfigured,
+                                                  loading: model.isLoading, hasIssue: model.issue(key: key) != nil) else { return }
+                                        exploreConsumed = true; explorePresentationID = UUID()
+                                        onExploreHome()
+                                    }
+                                    .disabled(exploreConsumed || !exploreVisible || scenePhase != .active)
+                                    .accessibilityIdentifier("growthExplore.openHome")
+                                }
                             }
-                            .disabled(exploreConsumed || !exploreVisible || scenePhase != .active)
-                            .accessibilityIdentifier("growthExplore.openHome")
+                            .accessibilityIdentifier("growth.board.empty")
                         }
-                    }
-                    .accessibilityIdentifier("growth.board.empty")
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                } else {
-                    Section {
-                        GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
-                        metricChips.frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                    Section {
-                        // LEADER-1: the viewer's own row in the list is highlighted, and the closing 我 row is added only
-                        // when the viewer is not already listed (matched by memberId).
-                        let meID = board.me.memberID
-                        let listed = meID != nil && board.list.contains { $0.memberID == meID }
-                        ForEach(Array(board.list.enumerated()), id: \.offset) { index, row in
-                            if index >= 3 {
-                                GrowthLeaderboardRow(entry: row, fallback: "growth.explorer", metric: board.metric,
-                                                     isMe: meID != nil && row.memberID == meID, listIndex: index)
-                                    .accessibilityIdentifier("growth.board.row.\(index)")
-                            }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    } else {
+                        CYGroupedSectionCard {
+                            GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
                         }
-                        if !listed, let rank = board.me.rank {
-                            GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
-                                .accessibilityIdentifier("growth.board.me.\(rank)")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        HStack {
+                            Spacer(minLength: 0)
+                            metricChips
                         }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        leaderboardRows(board)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyMotion(.smooth, value: model.isLoading)
         .cyMotion(.smooth, value: query)
-        .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
         .refreshable { CYHaptics.impactLight.play(); await load() }
@@ -131,6 +134,31 @@ import SwiftUI
         .onDisappear { exploreVisible = false; explorePresentationID = UUID() }
         .onChange(of: scenePhase) { _, _ in explorePresentationID = UUID() }
         .onChange(of: ObjectIdentifier(reader)) { _, value in latestReaderID = value; explorePresentationID = UUID() }
+    }
+    @ViewBuilder private func leaderboardRows(_ board: GrowthLeaderboard) -> some View {
+        // LEADER-1: the viewer's own row in the list is highlighted, and the closing 我 row is added only
+        // when the viewer is not already listed (matched by memberId).
+        let meID = board.me.memberID
+        let listed = meID != nil && board.list.contains { $0.memberID == meID }
+        let restEntries = Array(board.list.enumerated().dropFirst(3))
+        let hasPinnedMe = !listed && board.me.rank != nil
+        if !restEntries.isEmpty || hasPinnedMe {
+            CYGroupedSectionCard {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    ForEach(restEntries, id: \.offset) { item in
+                        if item.offset > 3 { Divider().overlay(CYDS.Tone.hairline) }
+                        GrowthLeaderboardRow(entry: item.element, fallback: "growth.explorer", metric: board.metric,
+                                             isMe: meID != nil && item.element.memberID == meID, listIndex: item.offset)
+                            .accessibilityIdentifier("growth.board.row.\(item.offset)")
+                    }
+                    if !listed, let rank = board.me.rank {
+                        if !restEntries.isEmpty { Divider().overlay(CYDS.Tone.hairline) }
+                        GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
+                            .accessibilityIdentifier("growth.board.me.\(rank)")
+                    }
+                }
+            }
+        }
     }
     private func reload() { reads.start { await readLeaderboard() } }
     private func load() async { await reads.run { await readLeaderboard() } }
@@ -192,8 +220,8 @@ private struct GrowthLeaderboardRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
-                    GrowthCenterName(name: entry.nickname, fallback: fallback).cyText(.bodyMedium)
-                        .foregroundStyle(palette.textPrimary).lineLimit(stacked ? nil : 2)
+                    GrowthCenterName(name: entry.nickname, fallback: fallback).cyText(.body, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text).lineLimit(stacked ? nil : 2)
                     if isMe { CYStatusChip("growth.board.meTag") }
                 }
                 // G8-C: MP leaderboard wxml:130-158 rows carry no rank-percentage line.
@@ -203,8 +231,11 @@ private struct GrowthLeaderboardRow: View {
                 Spacer(minLength: 8)
                 score(alignment: .trailing)
             }
-        }.accessibilityElement(children: .combine).padding(.vertical, CYSpacing.xs)
-            .cyDomainCard(padding: CYSpacing.md)
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.vertical, CYDS.Space.x2)
+        .padding(.horizontal, isMe ? CYDS.Space.x2 : 0)
+        .background(isMe ? CYDS.Tone.raised : Color.clear, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
     private func score(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 2) {
@@ -346,10 +377,10 @@ private struct GrowthLeaderboardPodiumView: View {
                 .foregroundStyle(palette.textPrimary).cyWrapText(alignment: .center)
             HStack(spacing: 4) {
                 // LEADER-5: `dataXL` overflowed a ⅓ column; MP `.gc-num` is label-sized.
-                GrowthCenterInteger(value: entry.score).cyText(.numericBody)
+                GrowthCenterInteger(value: entry.score).cyText(.label, weight: .semibold, monospacedDigit: true)
                     .cyNumericRoll(Double(entry.score ?? 0))
-                    .foregroundStyle(palette.textPrimary)
-                Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(palette.textSecondary)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
