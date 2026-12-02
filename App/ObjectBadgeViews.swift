@@ -118,7 +118,7 @@ private enum ObjectBadgeWallColumns {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
                 }
             }
-        }.cyPlainPlayer().cyAlbumChildTitle("profile.badges.title")
+        }.cyPlainPlayer().modifier(ObjectBadgeWallTitleModifier(key: "profile.badges.title"))
             .cyHideTabBar()
             // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
             .environment(\.profileReadShowsRefreshButton, false)
@@ -495,8 +495,17 @@ struct ObjectBadgeWallBadgeLabel: View {
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .themeDomain(.player)
         .cyPlainPlayer()
-        .cyPageTitle("badge3d.title")
+        .cyLargePageTitle("badge3d.title")
         .cyHideTabBar()
         .privacySensitive()
+    }
+}
+
+/// Standalone 徽章墙 uses Apple native top-left Large Title; inside 收集册, the album owns the title.
+private struct ObjectBadgeWallTitleModifier: ViewModifier {
+    let key: String.LocalizationValue
+    @Environment(\.collectionAlbumHosted) private var hosted
+    func body(content: Content) -> some View {
+        if hosted { content } else { content.cyLargePageTitle(key) }
     }
 }

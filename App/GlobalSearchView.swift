@@ -768,13 +768,14 @@ private let globalSearchRecentRoutesKey = "globalSearch.recentRoutes.v1"
 // MARK: - Page chrome (P-022)
 
 extension View {
-    /// A page that owns its search model draws the system field and its own inline title without the redundant
+    /// A page that owns its search model draws the system field and its own native large title without the redundant
     /// segmented `.searchScopes` bar (scopes live in the Tier-3 `CYFilterChip` rail); a hosted page (首页) leaves
     /// the field, title and tab bar to the host.
     @MainActor @ViewBuilder fileprivate func globalSearchPageChrome(_ ownSession: GlobalSearchSession?) -> some View {
         if let ownSession {
-            modifier(GlobalSearchOwnFieldModifier(session: ownSession))
+            self
                 .cyLargePageTitle("searchMap.title")
+                .modifier(GlobalSearchOwnFieldModifier(session: ownSession))
                 .cyHideTabBar()
         } else {
             self

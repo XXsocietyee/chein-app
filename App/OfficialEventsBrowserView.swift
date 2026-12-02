@@ -50,8 +50,8 @@ import SwiftUI
                 }
             }
             .background(CYDS.Tone.bg)
-            .modifier(OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword))
             .cyLargePageTitle("official.title")
+            .modifier(OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword))
             .cyHideTabBar()
             .toolbar {
                 if let onClose { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) } }
@@ -136,11 +136,11 @@ import SwiftUI
                             .modifier(OfficialEmptyClearSearch(enabled: query.isSearching, keyword: $keyword))
                     }
                 }
-                ForEach(visible) { event in
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
                     NavigationLink {
                         OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks)
                     } label: {
-                        OfficialEventPhotoCard(event: event)
+                        OfficialEventPhotoCard(event: event, index: index, offline: reader.isOfflineExample)
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CYDS.Space.pageX)
@@ -237,6 +237,8 @@ private struct OfficialEventsSearchModifier: ViewModifier {
 /// Progressive-blur `CYPhotoCard` for official event feed rows (MP `pages/activity/list/index.wxml` `oe-card`).
 private struct OfficialEventPhotoCard: View {
     let event: OfficialEvent
+    var index: Int = 0
+    var offline: Bool = false
 
     var body: some View {
         CYPhotoCard(aspectRatio: 4.0 / 3.0) {
@@ -260,10 +262,10 @@ private struct OfficialEventPhotoCard: View {
     }
 
     @ViewBuilder private var coverArtwork: some View {
-        if let cover = event.coverImage, !cover.isEmpty {
+        if !offline, let cover = event.coverImage, !cover.isEmpty {
             CYCachedAsyncImage(cover, role: .cover)
         } else {
-            MPAsset.BannerCover.coverRoute
+            (index.isMultiple(of: 2) ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
                 .resizable()
                 .scaledToFill()
         }

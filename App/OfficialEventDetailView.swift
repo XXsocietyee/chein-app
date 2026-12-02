@@ -51,6 +51,7 @@ enum OfficialDetailID {
     @State private var readback = UUID()
     @State private var visible = false
     @State private var heroScrolledAway = false
+    @State private var loadedEventTitle = ""
     /// PC-C-4-3: MP share button in the CTA bar opens the share card for the loaded event.
     @State private var shareEvent: OfficialEvent?
     /// K50-P03: one SIGNUP command flow per page; its recovery card is the first row (MP od-root `recoveryShown`).
@@ -176,12 +177,16 @@ enum OfficialDetailID {
                                 .accessibilityIdentifier(OfficialDetailID.share)
                         }
                     }
+                    .onAppear { loadedEventTitle = event.title }
+                    .onChange(of: event.title) { _, next in loadedEventTitle = next }
                     .task(id: namesKey) {
                         await loadTopicNames(namesKey, detailVisit: namesVisit)
                     }
             }
         }
-        .appNavigationTitle("official.detail").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(heroScrolledAway ? loadedEventTitle : "")
+        .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyPushedChrome(domain: viewerDomain)
         .cySheet(item: $shareEvent) { event in
             CatalogShareCardView(content: shareContent(event), tint: .sunset, link: PublicContentShareLink.officialEvent(id: event.id))
@@ -240,31 +245,57 @@ struct OfficialTopicLinks {
     let reader: any TopicReading
     let destination: (Int) -> AnyView
 }
-/// Source facts: label, value and sub line per fact, as system label/value rows (the MP horizontal strip has no
-/// Apple control; `LabeledContent` is the closest).
+/// Source facts: horizontal scrolling big-number `od-facts` stat strip (MP `official-detail/index.wxml:24-57`).
+/// Each cell stacks label (`.caption`) + value (`.numericTitle`) + sub (`.micro`), separated by subtle vertical dividers.
 struct OfficialDetailFactsStrip: View {
     let facts: [OfficialDetailFact]
     var countdownTarget: Date? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(facts) { fact in
-                LabeledContent {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let count = fact.count {
-                            // G6-a11y: "N/M" is spoken "N of M", not "N slash M".
-                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
-                                .accessibilityLabel(Text("a11y.value.ofTotal \(count.done) \(count.total)"))
-                        } else {
-                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
-                        }
-                        sub(fact.sub).font(.footnote).foregroundStyle(.secondary)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .center, spacing: 0) {
+                ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
+                    if index > 0 {
+                        Divider()
+                            .overlay(CYDS.Tone.hairline)
+                            .frame(height: 44)
                     }
-                } label: {
-                    Text(LocalizedStringKey(fact.labelKey))
+                    factCell(fact)
                 }
-                .accessibilityElement(children: .combine)
             }
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.vertical, CYDS.Space.x3)
         }
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+    private func factCell(_ fact: OfficialDetailFact) -> some View {
+        VStack(alignment: .center, spacing: CYDS.Space.x1) {
+            Text(LocalizedStringKey(fact.labelKey))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(1)
+            if let count = fact.count {
+                // G6-a11y: "N/M" is spoken "N of M", not "N slash M".
+                value(fact.value)
+                    .cyText(.numericTitle)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .accessibilityLabel(Text("a11y.value.ofTotal \(count.done) \(count.total)"))
+            } else {
+                value(fact.value)
+                    .cyText(.numericTitle)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+            }
+            sub(fact.sub)
+                .cyText(.micro)
+                .foregroundStyle(CYDS.Tone.text3)
+                .lineLimit(1)
+        }
+        .frame(minWidth: 96)
+        .padding(.horizontal, CYDS.Space.x3)
+        .accessibilityElement(children: .combine)
     }
     @ViewBuilder private func value(_ value: OfficialDetailFactValue) -> some View {
         switch value {
@@ -377,12 +408,10 @@ extension OfficialEventDetailView {
                             .accessibilityIdentifier(OfficialDetailID.unknown)
                     }
                 }
-                CYGroupedSectionCard("official.facts") {
-                    OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget)
-                        .accessibilityIdentifier(OfficialDetailID.facts)
-                    // R7-PC-C4-3: MP official-detail has no 价格 row (index.wxml:155-156), so no 暂无价格信息 placeholder either.
-                }
-                overviewSection(event: event, presentation: presentation)
+                // MP `od-facts`: horizontal scrolling big-number stat strip directly beneath the hero (no duplicate title card).
+                OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier(OfficialDetailID.facts)
                 // MP cy-event-attendance sits right after the overview and only for v2 events.
                 if event.isV2 && reader.isAuthenticated {
                     CYGroupedSectionCard {
@@ -441,7 +470,6 @@ extension OfficialEventDetailView {
         }
         .background(CYDS.Tone.bg)
         .ignoresSafeArea(edges: .top)
-        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
         .cyTracksHeroScroll($heroScrolledAway)
         .themeDomain(viewerDomain)
         .accessibilityIdentifier("official.detail.content")
@@ -455,10 +483,10 @@ extension OfficialEventDetailView {
 
     private func officialFullBleedHero(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
         CYFullBleedHero(height: dynamicTypeSize.isAccessibilitySize ? 440 : 380, blurStart: 0.42) {
-            if let cover = event.coverImage, !cover.isEmpty {
+            if !reader.isOfflineExample, let cover = event.coverImage, !cover.isEmpty {
                 CYCachedAsyncImage(cover, role: .cover)
             } else {
-                MPAsset.BannerCover.coverRoute
+                MPAsset.BannerCover.feNight
                     .resizable()
                     .scaledToFill()
             }
@@ -485,6 +513,13 @@ extension OfficialEventDetailView {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .cyHeroTitleRise()
+            if let intro = presentation.intro {
+                Text(verbatim: intro)
+                    .cyText(.bodyCompact)
+                    .opacity(0.88)
+                    .lineLimit(2)
+                    .accessibilityIdentifier(OfficialDetailID.overview)
+            }
             HStack(spacing: CYDS.Space.x2) {
                 Text(LocalizedStringKey(presentation.categoryKey))
                     .cyText(.meta)
@@ -497,6 +532,11 @@ extension OfficialEventDetailView {
                 Text("official.detailParity.organizer")
                     .cyText(.meta)
                     .opacity(0.85)
+                if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse").accessibilityHidden(true) }
+                        .cyText(.meta)
+                        .opacity(0.85)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(OfficialDetailID.organizer)
@@ -505,30 +545,6 @@ extension OfficialEventDetailView {
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYColor.warningText)
             }
-        }
-    }
-
-    private func overviewSection(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
-        CYGroupedSectionCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                Text(verbatim: event.title)
-                    .cyText(.pageTitle)
-                    .accessibilityAddTraits(.isHeader)
-                if let intro = presentation.intro {
-                    Text(verbatim: intro)
-                        .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .textSelection(.enabled)
-                }
-                // MP od-location: the event city with a map pin.
-                if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse") }
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier(OfficialDetailID.overview)
         }
     }
 
