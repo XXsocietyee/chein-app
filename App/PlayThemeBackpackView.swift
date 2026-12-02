@@ -16,6 +16,8 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var zeroSyncPhase: CYSubmitPhase = .idle
     @State private var selection: ActionSelection?
     @State private var discardQuantities: [String: Int] = [:]
     @State private var actionError: String?
@@ -47,12 +49,15 @@ import SwiftUI
             case .unavailable:
                 CYEmptyStateView(systemImage: "backpack", title: "playx.backpack.unavailable")
                     .listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("playx.backpack.unavailable")
             case .failed(let message):
                 failureState(message)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .loading where model.backpack == nil:
                 CYSkeleton(variant: .row, label: "playx.loading")
                     .listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("playx.backpack.loading")
             default: EmptyView()
             }
@@ -60,6 +65,9 @@ import SwiftUI
             if !teamActive, let bag = model.displayedBackpack { content(bag) }
             PlayTeamBackpackSections(active: $teamActive)
         }.cyGroupedSurface()
+        .cyMotion(.smooth, value: model.phase)
+        .cyMotion(.smooth, value: tab)
+        .cyHaptic(.selection, trigger: tab)
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
         .cyPageTitle("playx.backpack.title")
@@ -115,12 +123,18 @@ import SwiftUI
 
     @ViewBuilder private func content(_ bag: PlayThemeBackpack) -> some View {
         Section {
-            LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody).accessibilityLabel(Text("playx.backpack.slots.a11y \(bag.used) \(bag.capacity)")) } label: { Text("playx.backpack.load") }
+            LabeledContent {
+                Text("playx.backpack.slots \(bag.used) \(bag.capacity)")
+                    .cyText(.numericBody)
+                    .cyNumericRoll(Double(bag.used))
+                    .accessibilityLabel(Text("playx.backpack.slots.a11y \(bag.used) \(bag.capacity)"))
+            } label: { Text("playx.backpack.load") }
                 .accessibilityIdentifier("playx.backpack.load")
             ForEach(bag.values, id: \.key) { row in
                 LabeledContent {
                     Text(verbatim: row.max.map { "\(row.value) / \($0)" } ?? row.value)
                         .cyText(.numericBody)
+                        .cyNumericRoll(Double(row.value) ?? 0)
                         .accessibilityLabel(row.max.map { Text("a11y.value.ofTotalText \(row.value) \($0)") } ?? Text(verbatim: row.value))
                 } label: {
                     HStack { name(row.name); if row.zero { Text("playx.backpack.zero").foregroundStyle(CYColor.dangerText) } }
@@ -453,7 +467,10 @@ import SwiftUI
                     if choice.operation == .discard {
                         Text(copy("将丢弃 1 件持有物资，请确认后继续。", "This discards one held item. Confirm to continue."))
                     }
-                    if let error = actionError { Text(verbatim: error).foregroundStyle(CYColor.dangerText) }
+                    if let error = actionError {
+                        Text(verbatim: error).foregroundStyle(CYColor.dangerText)
+                            .cyErrorShake(trigger: error)
+                    }
                 }
                 if let actions = model.actions, actions.isCurrent {
                     if actions.facts?.status == "COMPLETED", choice.operation == .receive,
@@ -468,6 +485,7 @@ import SwiftUI
                                 if let quantity = item.quantity, quantity > 0 {
                                     Stepper(value: Binding(get: { discardQuantities[item.id] ?? 0 }, set: { discardQuantities[item.id] = $0 }), in: 0...quantity) {
                                         Text(verbatim: itemName(item.name) + " · " + String(discardQuantities[item.id] ?? 0) + " / " + String(quantity))
+                                            .cyNumericRoll(Double(discardQuantities[item.id] ?? 0))
                                     }
                                     .disabled(actions.facts?.canDiscardOwned != true || !reviewIsCurrent(choice, actions: actions))
                                     .accessibilityLabel(Text(verbatim: itemName(item.name)))
@@ -524,7 +542,8 @@ import SwiftUI
                 // MP theme-backpack.wxml:20: 完整挑战次数 (CHALLENGE) or 恢复步数, then N / M and the meter.
                 ProgressView(value: Double(min(progress, required)), total: Double(required)) {
                     LabeledContent {
-                        Text(verbatim: "\(progress) / \(required)").monospacedDigit()
+                        Text(verbatim: "\(progress) / \(required)")
+                            .cyNumericRoll(Double(progress))
                             .accessibilityLabel(Text("a11y.value.ofTotal \(progress) \(required)"))
                     } label: {
                         Text(LocalizedStringKey(zero.policy == "CHALLENGE" ? "playx.backpack.zero.challengeCount" : "playx.backpack.zero.steps"))
@@ -562,17 +581,15 @@ import SwiftUI
                     if left > 0 { Text("playx.backpack.zeroCountdown \(left / 60) \(left % 60)") }
                     else { Text("playx.backpack.zeroDue") }
                 }
-                .monospacedDigit()
+                .cyNumericRoll(Double(left))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.updatesFrequently)
             }
             .accessibilityIdentifier("playx.backpack.zeroCountdown")
         }
         if zero.canSync {
-            Button {
+            CYSubmitButton("playx.backpack.zeroSync", doneTitle: "playx.backpack.zeroSync", phase: zeroSyncPhase) {
                 Task { await syncZeroHP() }
-            } label: {
-                CYBusyLabel(busy: zeroSyncBusy) { Text("playx.backpack.zeroSync") }
             }
             .disabled(zeroSyncBusy)
             .accessibilityLabel(Text("playx.backpack.zeroSync"))
@@ -594,22 +611,27 @@ import SwiftUI
         guard let command else { return }
         zeroSyncCommand = command
         zeroSyncBusy = true
+        zeroSyncPhase = .working
         zeroSyncError = nil
         let outcome = await PlayThemeGameplayExchange.action(client: client, command: command)
         zeroSyncBusy = false
         switch outcome {
         case .applied(let receipt):
             zeroSyncCommand = nil
+            zeroSyncPhase = .done
             (gameplay ?? liveGameplay)?.applyView(receipt)
             await model.refresh()
             await syncLiveGameplay()
         case .rejected(let message):
             zeroSyncCommand = nil
+            zeroSyncPhase = .failed
             zeroSyncError = message
             await model.refresh()
         case .notedUnknown(let message):
+            zeroSyncPhase = .failed
             zeroSyncError = message
         case .unknown:
+            zeroSyncPhase = .failed
             zeroSyncError = appLocalized("playx.backpack.zeroUnknown", locale: locale)
         }
     }

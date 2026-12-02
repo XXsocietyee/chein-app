@@ -50,6 +50,7 @@ enum PlayEmergencyHelp {
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @Environment(\.playEmergencyLocationProvider) private var locationProvider
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copying = false
     @State private var notice: LocalizedStringKey?
     private var market: RegionalMarket? { RegionalLaunchConfiguration.market }
@@ -60,6 +61,7 @@ enum PlayEmergencyHelp {
                 Section {
                     ForEach(PlayEmergencyHelp.numbers(for: market), id: \.self) { number in
                         Button {
+                            CYHaptic.primaryPress()
                             if let url = URL(string: "tel:" + number) { openURL(url) }
                             dismiss()
                         } label: {
@@ -72,22 +74,40 @@ enum PlayEmergencyHelp {
                     if locationProvider != nil {
                         Button { Task { await copyLocation() } } label: {
                             HStack {
-                                Label("mpd.sos.copyLocation", systemImage: "location.fill")
-                                    .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                                Label {
+                                    Text("mpd.sos.copyLocation")
+                                        .cyShimmer(active: copying)
+                                } icon: {
+                                    Image(systemName: notice == "mpd.sos.copied" ? "checkmark.circle.fill" : "location.fill")
+                                        .cyIconSwap(value: notice == "mpd.sos.copied")
+                                        .cySuccessBounce(trigger: notice == "mpd.sos.copied")
+                                }
+                                .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                                 Spacer()
-                                if copying { ProgressView() }
-                            }.frame(minHeight: CYSpacing.minTouchTarget)
+                                if copying {
+                                    ProgressView()
+                                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                                }
+                            }
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .cyMotion(.smooth, value: copying)
                         }
                         .disabled(copying)
                         .accessibilityIdentifier("play.sos.copyLocation")
                     }
                 } footer: {
-                    if let notice {
-                        Text(notice).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                            .accessibilityIdentifier("play.sos.notice")
-                    } else {
-                        Text("mpd.sos.footer").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    Group {
+                        if let notice {
+                            Text(notice).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                .cyTextSwap(value: notice == "mpd.sos.copied")
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                                .accessibilityIdentifier("play.sos.notice")
+                        } else {
+                            Text("mpd.sos.footer").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
                     }
+                    .cyMotion(.smooth, value: notice != nil)
                 }
             }
             .navigationTitle(Text("mpd.sos.title"))
@@ -159,12 +179,18 @@ struct PlayChapterPickRow: Identifiable, Equatable {
         NavigationStack {
             List {
                 Section {
-                    Button { onPick(nil); dismiss() } label: {
+                    Button {
+                        CYHaptic.select()
+                        onPick(nil); dismiss()
+                    } label: {
                         row(title: Text("mpd.chapters.all"), subtitle: Text("mpd.chapters.allSub \(rows.reduce(0) { $0 + $1.nodeCount })"), selected: current == nil)
                     }
                     .accessibilityIdentifier("play.chapterPick.all")
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                        Button { onPick(item.id); dismiss() } label: {
+                        Button {
+                            CYHaptic.select()
+                            onPick(item.id); dismiss()
+                        } label: {
                             row(title: item.title.map { Text(verbatim: $0) } ?? Text("mpd.chapters.number \(index + 1)"),
                                 subtitle: subtitle(item), selected: current == item.id, locked: item.state == .locked || item.awaitsVisit,
                                 meta: item.hasMeta ? Text("mpd.chapters.number \(index + 1)") : nil, cover: item.cover)
@@ -205,7 +231,11 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                 subtitle.cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit()
             }
             Spacer(minLength: CYSpacing.sm)
-            if selected { Image(systemName: "checkmark").font(CYTypography.label).foregroundStyle(CYColor.brand).accessibilityHidden(true) }
+            if selected {
+                Image(systemName: "checkmark").font(CYTypography.label).foregroundStyle(CYColor.brand)
+                    .cySuccessBounce(trigger: selected)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(minHeight: CYSpacing.minTouchTarget)
         .contentShape(Rectangle())
@@ -500,6 +530,7 @@ extension EnvironmentValues {
     @State private var showBackpack = false
     @State private var toast: LocalizedStringKey?
     @State private var ritual: PlayFaceDownRitualTarget?
+    @State private var dockTapTick = 0
 
     /// MP `onDockHint`: the chapter's current playable stop with a hint, else nil (当前关卡暂无提示).
     private var hintNodeID: Int? {
@@ -517,6 +548,8 @@ extension EnvironmentValues {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !hidden && !drawer && ritual == nil { dock }
             }
+            .cyMotion(.smooth, value: hidden || drawer || ritual != nil)
+            .cyHaptic(.selection, trigger: dockTapTick)
             .sheet(isPresented: $drawer) {
                 PlayClueDrawer(model: model, backpack: backpack, openBackpack: backpack == nil ? nil : {
                     drawer = false
@@ -589,7 +622,10 @@ extension EnvironmentValues {
     static let groundFade: CGFloat = CYSpacing.lg
 
     private func dockButton(_ title: LocalizedStringKey, symbol: String, id: String, titled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            dockTapTick += 1
+            action()
+        } label: {
             Label(title, systemImage: symbol)
                 .labelStyle(.titleAndIcon)
                 .cyText(.label, weight: .semibold)
@@ -598,7 +634,7 @@ extension EnvironmentValues {
                 .frame(minHeight: CYSpacing.minTouchTarget)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .accessibilityIdentifier(id)
     }
 
@@ -636,6 +672,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let backpack: PlayThemeBackpackCoordinator?
     let openBackpack: (() -> Void)?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// G11 §6.12: clue detail bodies sit under spoiler dust until tapped to blow away.
     @State private var revealedClues: Set<PlayThemeBackpack.Clue.ID> = []
 
@@ -655,6 +692,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 if clues.isEmpty && evidence.isEmpty {
                     ContentUnavailableView("play.clues.empty", systemImage: "doc.text.magnifyingglass")
                     .listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.clues.empty")
                 }
                 if !clues.isEmpty {
@@ -676,6 +714,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                             .accessibilityIdentifier("play.clues.clue")
                         }
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 if !evidence.isEmpty {
                     Section("playTools.evidence") {
@@ -687,8 +726,10 @@ struct PlayFaceDownRitualTarget: Identifiable {
                             .accessibilityIdentifier("play.clues.evidence.\(card.id)")
                         }
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
+            .cyMotion(.smooth, value: clues.isEmpty && evidence.isEmpty)
             .navigationTitle(Text("play.clues.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -752,11 +793,12 @@ struct PlayFaceDownRitualTarget: Identifiable {
                         .trim(from: 0, to: CGFloat(ritual.seconds - left) / CGFloat(max(ritual.seconds, 1)))
                         .stroke(Color.white, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
+                        .cyMotion(.smooth, value: left)
                     Group {
-                        if done { Text("play.ritual.complete") } else { Text(verbatim: "\(left)s") }
+                        if done { Text("play.ritual.complete") }
+                        else { Text(verbatim: "\(left)s").cyNumericRoll(Double(left)) }
                     }
                     .font(.largeTitle.weight(.semibold))
-                    .monospacedDigit()
                     .foregroundStyle(.white)
                 }
                 .frame(width: 168, height: 168)
@@ -768,16 +810,19 @@ struct PlayFaceDownRitualTarget: Identifiable {
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.82))
+                    .cyTextSwap(value: done ? 3 : fallback ? 2 : faceDown ? 1 : 0)
                     .padding(.horizontal, CYSpacing.lg)
                 VStack(spacing: CYSpacing.sm) {
                     if done {
                         Button(action: onClose) { Text("play.ritual.continue").frame(maxWidth: .infinity) }
                             .buttonStyle(.cy(.primary))
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                             .accessibilityIdentifier("play.ritual.continue")
                     } else {
                         if !active {
                             Button { fallback = true } label: { Text("play.ritual.fallback").frame(maxWidth: .infinity) }
                                 .buttonStyle(.cy(.primary))
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                                 .accessibilityIdentifier("play.ritual.fallback")
                         }
                         Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
@@ -785,6 +830,8 @@ struct PlayFaceDownRitualTarget: Identifiable {
                             .accessibilityIdentifier("play.ritual.skip")
                     }
                 }
+                .cyMotion(.smooth, value: done)
+                .cyMotion(.smooth, value: active)
                 .padding(.horizontal, CYSpacing.xl)
             }
         }
@@ -918,6 +965,15 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
     }
 
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var roleActionStateKey: String {
+        if confirmed { return "confirmed" }
+        if player.phase == "unknown" { return "unknown" }
+        if player.phase == "submitting" { return "submitting" }
+        if role["code"].text?.isEmpty == false { return "ready" }
+        return "notReady"
+    }
 
     private var roleBody: some View {
         let surface = CYDSSurface(look: look)
@@ -925,6 +981,7 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
             Image(systemName: Self.symbol(role["code"].text))
                 .cyText(.display, weight: .semibold)
                 .foregroundStyle(surface.text)
+                .cySuccessBounce(trigger: confirmed)
                 .frame(width: 88, height: 88)
                 .background(Circle().fill(surface.raised))
                 .accessibilityHidden(true)
@@ -952,28 +1009,32 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
             if confirmed {
                 Button(action: close) { Text("play.roleCard.accept").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.primary))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.roleCard.accept")
             } else if player.phase == "unknown" {
                 Button { Task { await player.recover() } } label: { Text("play.roleCard.checkResult").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.primary))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.roleCard.checkResult")
                 Button { Task { await player.retryExact() } } label: { Text("play.roleCard.retryExact").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.secondary))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.roleCard.retryExact")
-            } else if player.phase == "submitting" {
-                Button {} label: { Text("play.roleCard.confirming").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(true)
-            } else if role["code"].text?.isEmpty == false {
-                Button(action: openConfirm) { Text("play.roleCard.confirm").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
+            } else if player.phase == "submitting" || role["code"].text?.isEmpty == false {
+                CYSubmitButton("play.roleCard.confirm", doneTitle: "play.roleCard.accept",
+                               phase: player.phase == "submitting" ? .working : .idle,
+                               action: openConfirm)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.roleCard.confirm")
             } else {
                 Text("play.roleCard.notReady").cyText(.meta).foregroundStyle(CYDSSurface(look: look).text2)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 Button { Task { await player.load() } } label: { Text("action.reload").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.secondary))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.roleCard.reload")
             }
         }
+        .cyMotion(.smooth, value: roleActionStateKey)
     }
 }

@@ -53,6 +53,7 @@ struct CastTrustTicks: View {
                     .frame(width: 14, height: 4)
             }
         }
+        .cyMotion(.smooth, value: filled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("cast.trust.accessibility \(filled) \(CastTrust.tickCount)"))
     }
@@ -147,12 +148,22 @@ struct CastRememberedLines: View {
     var body: some View {
         if possible {
             Button { Task { await play() } } label: {
-                if compact { Label("cast.voice.play", systemImage: "play.fill").labelStyle(.iconOnly).font(.caption) }
-                else if audio?.state == .playing { Label("cast.voice.pause", systemImage: "pause.fill") }
-                else { Label("cast.voice.play", systemImage: "play.fill") }
+                if compact {
+                    Label("cast.voice.play", systemImage: audio?.state == .playing ? "pause.fill" : "play.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.caption)
+                        .cyIconSwap(value: audio?.state == .playing)
+                } else {
+                    Label(audio?.state == .playing ? "cast.voice.pause" : "cast.voice.play",
+                          systemImage: audio?.state == .playing ? "pause.fill" : "play.fill")
+                        .cyIconSwap(value: audio?.state == .playing)
+                        .cyTextSwap(value: audio?.state == .playing)
+                }
             }
             .modifier(CastVoiceButtonStyle(compact: compact))
             .foregroundStyle(compact ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+            .cyShimmer(active: loading)
+            .cyHaptic(.selection, trigger: audio?.state == .playing)
             .disabled(loading)
             .accessibilityLabel(Text("cast.voice.play"))
             .accessibilityIdentifier(compact ? "cast.voice.inline" : "cast.voice.card")
@@ -239,7 +250,8 @@ struct CastRememberedLines: View {
                         Text(verbatim: clue.text).font(CYStoryFont.font(storyFont: themeLook?.storyFont, hand: false))
                     }
                     if remaining > 0 {
-                        Text("cast.card.locked \(remaining)").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                        Text("cast.card.locked \(remaining)").font(.footnote).foregroundStyle(.secondary)
+                            .cyNumericRoll(Double(remaining))
                     }
                 }
                 }
@@ -266,15 +278,20 @@ struct CastRememberedLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             Spacer()
-            if askingIdentity || !config.playerName { identityStep }
-            else { nameStep }
+            if askingIdentity || !config.playerName {
+                identityStep
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+            } else {
+                nameStep
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+            }
             Spacer()
         }
         .padding(28)
         .frame(maxWidth: 560).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
-        .animation(reduceMotion ? nil : CYMotion.smooth, value: askingIdentity)
+        .cyMotion(.smooth, value: askingIdentity)
         .onAppear { if name.isEmpty { name = suggestedName } }
         .accessibilityIdentifier("cast.start")
     }
@@ -308,20 +325,27 @@ struct CastRememberedLines: View {
                     // G11 §6.7: a theme play card without an outline; the picked card carries a checkmark.
                     .overlay(alignment: .topTrailing) {
                         if identityKey == identity.key {
-                            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                            Image(systemName: "checkmark.circle.fill")
+                                .cySuccessBounce(trigger: identityKey == identity.key)
+                                .accessibilityHidden(true)
                         }
                     }
                     .cyCard()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
+                .cyMotion(.snappy, value: identityKey)
                 .accessibilityAddTraits(identityKey == identity.key ? .isSelected : [])
                 .accessibilityIdentifier("cast.start.identity." + identity.key)
             }
-            Button { finish(name, identityKey) } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
+            Button {
+                CYHaptic.primaryPress()
+                finish(name, identityKey)
+            } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
                 // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
                 .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("cast.start.confirmIdentity")
         }
+        .cyHaptic(.selection, trigger: identityKey)
     }
     private func advance() {
         if config.asksIdentity { askingIdentity = true; nameFocused = false }
@@ -405,6 +429,7 @@ struct CastRememberedLines: View {
     public let save: (_ name: String, _ identityKey: String?) -> Void
     public let finish: () -> Void
     @State private var showingPlaybill: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public init(config: CastConfig, profile: CastPlayerProfile?, routeName: String? = nil, suggestedName: String = "",
                 initial: Step = .start, save: @escaping (_ name: String, _ identityKey: String?) -> Void, finish: @escaping () -> Void) {
         self.config = config
@@ -416,14 +441,19 @@ struct CastRememberedLines: View {
         _showingPlaybill = State(initialValue: initial == .playbill)
     }
     public var body: some View {
-        if showingPlaybill || !config.playerName && !config.asksIdentity {
-            CastPlaybillView(config: config, profile: profile, routeName: routeName, start: finish)
-        } else {
-            CastStartView(config: config, suggestedName: suggestedName) { name, identityKey in
-                save(name, identityKey)
-                if config.cast.isEmpty { finish() } else { showingPlaybill = true }
+        Group {
+            if showingPlaybill || !config.playerName && !config.asksIdentity {
+                CastPlaybillView(config: config, profile: profile, routeName: routeName, start: finish)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            } else {
+                CastStartView(config: config, suggestedName: suggestedName) { name, identityKey in
+                    save(name, identityKey)
+                    if config.cast.isEmpty { finish() } else { showingPlaybill = true }
+                }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: showingPlaybill)
     }
 }
 

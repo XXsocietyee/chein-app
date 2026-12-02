@@ -550,7 +550,9 @@ import UIKit
                     Image(systemName: "flag").foregroundStyle(CYColor.brand).accessibilityHidden(true)
                     Text("storyTasks.title").cyText(.bodyMedium)
                     Spacer()
-                    Text(verbatim: String(tasks.count)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(verbatim: String(tasks.count))
+                        .cyNumericRoll(Double(tasks.count))
+                        .foregroundStyle(.secondary)
                     Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget)
@@ -582,6 +584,7 @@ import UIKit
                     }
                 }
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
         }
     }
@@ -590,7 +593,9 @@ import UIKit
     /// (still under Reduce Motion) and 返回地图. When the release lands the chapter opens in place.
     private var chapterLeadHold: some View {
         VStack(spacing: CYSpacing.lg) {
-            Text("chapterHold.title").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+            Text("chapterHold.title").cyText(.sectionTitle)
+                .cyShimmer(active: true)
+                .accessibilityAddTraits(.isHeader)
             Image(systemName: "ellipsis")
                 .font(.title)
                 .foregroundStyle(.secondary)
@@ -694,6 +699,8 @@ import UIKit
                 }
             }
             .font(.footnote.monospacedDigit())
+            .cyTextSwap(value: progress?.done ?? -1)
+            .cyNumericRoll(Double(progress?.done ?? 0))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier("chapterStory.footer")
@@ -701,11 +708,17 @@ import UIKit
     }
 
     @ViewBuilder private var chapterThoughtSyncing: some View {
-        if model.thoughtSyncPhase == .syncing { ProgressView("chapterStory.thought.syncing") }
+        if model.thoughtSyncPhase == .syncing {
+            ProgressView { Text("chapterStory.thought.syncing").cyShimmer(active: true) }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        }
     }
 
     @ViewBuilder private var chapterThoughtDisabled: some View {
-        if model.thoughtSyncPhase == .disabled { Text("chapterStory.thought.disabled").cyText(.bodyCompact).foregroundStyle(.secondary) }
+        if model.thoughtSyncPhase == .disabled {
+            Text("chapterStory.thought.disabled").cyText(.bodyCompact).foregroundStyle(.secondary)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        }
     }
 
     @ViewBuilder private var chapterThoughtReadback: some View {
@@ -713,7 +726,9 @@ import UIKit
             VStack(alignment: .leading, spacing: 8) {
                 Text("chapterStory.thought.readback")
                 Button("playx.refresh") { Task { await model.load() } }
-            }.accessibilityIdentifier("chapterStory.thought.readback")
+            }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            .accessibilityIdentifier("chapterStory.thought.readback")
         }
     }
 
@@ -777,31 +792,39 @@ import UIKit
     }
 
     @ViewBuilder private var chapterMissing: some View {
-        if NativeR2Flags.storyFlow && model.phase == .loading && model.snapshot == nil {
-            CYSkeleton(variant: .detail, label: "homeFeed.loading")
-                .accessibilityIdentifier("chapterStory.loading")
-        } else if NativeR2Flags.storyFlow && model.phase == .failed {
-            ContentUnavailableView {
-                Label("chapterStory.unavailable", systemImage: "book.closed")
-            } description: {
-                Text("chapterStory.unavailable.detail")
-            } actions: { CYStateActions {
-                Button("homeFeed.retry") { Task { await model.load() } }
-                    .buttonStyle(.cy(.secondary))
-            } }
-            .accessibilityIdentifier("chapterStory.error")
-        } else if model.phase == .loading && model.snapshot == nil {
-            // Loading is not "locked": the lock state only shows once the read has settled.
-            CYLoadingStateView(rows: 3)
-                .accessibilityLabel(Text("homeFeed.loading"))
-                .accessibilityIdentifier("chapterStory.loading")
-        } else if model.phase == .failed {
-            CYErrorStateView(title: "chapterStory.unavailable", message: "chapterStory.unavailable.detail",
-                             retryTitle: "homeFeed.retry") { Task { await model.load() } }
+        Group {
+            if NativeR2Flags.storyFlow && model.phase == .loading && model.snapshot == nil {
+                CYSkeleton(variant: .detail, label: "homeFeed.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityIdentifier("chapterStory.loading")
+            } else if NativeR2Flags.storyFlow && model.phase == .failed {
+                ContentUnavailableView {
+                    Label("chapterStory.unavailable", systemImage: "book.closed")
+                } description: {
+                    Text("chapterStory.unavailable.detail")
+                } actions: { CYStateActions {
+                    Button("homeFeed.retry") { Task { await model.load() } }
+                        .buttonStyle(.cy(.secondary))
+                } }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 .accessibilityIdentifier("chapterStory.error")
-        } else {
-            ChapterGate()
+            } else if model.phase == .loading && model.snapshot == nil {
+                // Loading is not "locked": the lock state only shows once the read has settled.
+                CYLoadingStateView(rows: 3)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityLabel(Text("homeFeed.loading"))
+                    .accessibilityIdentifier("chapterStory.loading")
+            } else if model.phase == .failed {
+                CYErrorStateView(title: "chapterStory.unavailable", message: "chapterStory.unavailable.detail",
+                                 retryTitle: "homeFeed.retry") { Task { await model.load() } }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityIdentifier("chapterStory.error")
+            } else {
+                ChapterGate()
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
         }
+        .cyMotion(.smooth, value: model.phase)
     }
 
     /// r1 paragraph. G10-looks: with a look or a 「[手写]」 mark the story face sits on the Text itself; before, the outer
@@ -825,10 +848,19 @@ import UIKit
                 .id(mediaScope)
         case .audio(let url):
             let selectAudio = scopedAudioSelection()
+            let active = audioURL == url
             VStack(alignment: .leading, spacing: 8) {
                 // MP index.wxml:291 「播放这段音频」; pause lives in the mini player (r2) / audio host (r1).
-                Button("chapterStory.playAudio", systemImage: "speaker.wave.2") { selectAudio(url) }
-                    .disabled(makeAudio == nil)
+                Button { selectAudio(url) } label: {
+                    Label {
+                        Text("chapterStory.playAudio")
+                    } icon: {
+                        Image(systemName: active ? "pause.fill" : "speaker.wave.2")
+                            .cyIconSwap(value: active)
+                    }
+                }
+                .cyHaptic(.selection, trigger: active)
+                .disabled(makeAudio == nil)
                 if let transcript = segment.alt {
                     // MP index.wxml:293 (#18): the transcript 「文字稿：…」 stays visible under the button.
                     (Text("chapterStory.transcript", tableName: "PlayFullStory") + Text(verbatim: "：" + transcript))
@@ -943,6 +975,7 @@ import UIKit
                 }
                 ForEach(Array(choice.options.enumerated()), id: \.offset) { index, option in
                     Button {
+                        CYHaptic.select()
                         Task { await castModel?.pick(choice, optionIndex: index) }
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -979,9 +1012,29 @@ import UIKit
         if let selection = PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: visible) {
             let selectAudio = scopedAudioSelection()
             VStack(alignment: .leading, spacing: 12) {
-                if let url = selection.narrationURL { Button("chapterStory.narration", systemImage: "headphones") { selectAudio(url) } }
-                if let url = selection.guideURL { Button("chapterStory.guide", systemImage: "location.circle") { selectAudio(url) } }
-            }.disabled(makeAudio == nil)
+                if let url = selection.narrationURL {
+                    Button { selectAudio(url) } label: {
+                        Label {
+                            Text("chapterStory.narration")
+                        } icon: {
+                            Image(systemName: audioURL == url ? "pause.fill" : "headphones")
+                                .cyIconSwap(value: audioURL == url)
+                        }
+                    }
+                }
+                if let url = selection.guideURL {
+                    Button { selectAudio(url) } label: {
+                        Label {
+                            Text("chapterStory.guide")
+                        } icon: {
+                            Image(systemName: audioURL == url ? "pause.fill" : "location.circle")
+                                .cyIconSwap(value: audioURL == url)
+                        }
+                    }
+                }
+            }
+            .cyHaptic(.selection, trigger: audioURL)
+            .disabled(makeAudio == nil)
         }
         if visible { NarrationAutoplayToggle() }
     }
@@ -1036,6 +1089,7 @@ import UIKit
     @State private var hasDraft = false
     @State private var requestedKind: PlayKitScreenKind?
     @State private var confirmSwitch = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let state = advanced.state, advanced.isCurrent {
@@ -1048,6 +1102,7 @@ import UIKit
                             hasDraft = value; dirty(value)
                         }, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval)
                         .id("\(state.sessionID):\(kind.rawValue)")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else {
                     if state.inline && !state.isMultiplayer && state.config["leaderboard"]["enabled"].bool != true {
                         CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
@@ -1057,12 +1112,16 @@ import UIKit
                 if state.inline && (state.isMultiplayer || state.config["leaderboard"]["enabled"].bool == true) {
                     PlayAdvancedInlineTeamHost(model: advanced)
                 }
-            } else if advanced.phase == "loading" { ProgressView("chapterStory.loadingGame") }
-            else {
+            } else if advanced.phase == "loading" {
+                ProgressView { Text("chapterStory.loadingGame").cyShimmer(active: true) }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            } else {
                 if let issue = advanced.issue { PlayExperienceIssueView(issue: issue) }
                 Button("chapterStory.loadGame") { Task { await advanced.start() } }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: advanced.phase)
         .task { await advanced.start(); publish() }
         .onChange(of: advanced.state) { _, _ in publish() }
         // G11: the switch confirm is a sheet with pinned buttons (was a system action sheet); same copy.
@@ -1198,6 +1257,7 @@ struct ChapterStoryZoomedImage: Identifiable {
     @State private var imageRequestID = UUID()
     @State private var loadedURL: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private struct RequestKey: Hashable {
         let url: String
         let attempt: Int
@@ -1222,7 +1282,7 @@ struct ChapterStoryZoomedImage: Identifiable {
                     .accessibilityHint(Text("chapterStory.zoom.hint", tableName: "PlayFullStory"))
                     .accessibilityIdentifier("chapterStory.image")
             }
-            else if loading { ProgressView("chapterStory.loadingImage") }
+            else if loading { ProgressView("chapterStory.loadingImage").cyShimmer(active: true).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion)) }
             else if failed {
                 // Slow or failed media: the alt text still carries the evidence, and the reader can retry.
                 VStack(alignment: .leading, spacing: 8) {

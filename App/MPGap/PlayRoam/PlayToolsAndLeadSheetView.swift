@@ -84,6 +84,16 @@ public struct PlayToolsAndLeadSheetView: View {
     @State private var broadcastNote: String?
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var sessionStatsPhaseKey: Int {
+        switch sessionStats {
+        case .ready?: return 1
+        case .loading?: return 2
+        case .failed?: return 3
+        case nil: return 0
+        }
+    }
 
     public init(
         lead: PlayLeadToolsState = PlayLeadToolsState(),
@@ -195,7 +205,8 @@ public struct PlayToolsAndLeadSheetView: View {
                     Section {
                         Label {
                             Text("playTools.stats.section")
-                            Text("playTools.stats.line \(chapterCount) \(completedCount) \(remainingGamesCount)").monospacedDigit()
+                            Text("playTools.stats.line \(chapterCount) \(completedCount) \(remainingGamesCount)")
+                                .cyNumericRoll(Double(completedCount))
                         } icon: { Image(systemName: "info.circle") }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("playTools.stats")
@@ -217,7 +228,10 @@ public struct PlayToolsAndLeadSheetView: View {
                                 boardDestination()
                             } label: {
                                 LabeledContent {
-                                    if let rank = boardRank { Text("playTools.boardRank \(rank)").monospacedDigit() }
+                                    if let rank = boardRank {
+                                        Text("playTools.boardRank \(rank)")
+                                            .cyNumericRoll(Double(rank))
+                                    }
                                 } label: {
                                     Label("playx.leaderboard", systemImage: "person.3")
                                 }
@@ -246,7 +260,8 @@ public struct PlayToolsAndLeadSheetView: View {
                         if let rights {
                             Button(action: onRights) {
                                 LabeledContent {
-                                    Text("playTools.rights.value \(rights.total) \(rights.redeemed)").monospacedDigit()
+                                    Text("playTools.rights.value \(rights.total) \(rights.redeemed)")
+                                        .cyNumericRoll(Double(rights.redeemed))
                                 } label: {
                                     Label("playTools.rights", systemImage: "gift")
                                 }
@@ -287,18 +302,22 @@ public struct PlayToolsAndLeadSheetView: View {
                     if showsMusic {
                         Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
                             .tint(CYDS.Tone.success)
+                            .cyHaptic(.selection, trigger: bgmEnabled)
                             .accessibilityIdentifier("playTools.pref.bgm")
                     }
                     if showsNarration {
                         Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
                             .tint(CYDS.Tone.success)
+                            .cyHaptic(.selection, trigger: narrationAutoplay)
                             .accessibilityIdentifier("playTools.pref.narration")
                     }
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
                         Text("playTools.pref.motion")
                         Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
+                            .cyTextSwap(value: reduceMotionOverride)
                     }
                     .tint(CYDS.Tone.success)
+                    .cyHaptic(.selection, trigger: reduceMotionOverride)
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
@@ -311,6 +330,7 @@ public struct PlayToolsAndLeadSheetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .accessibilityIdentifier("playTools.sheet")
     }
 
@@ -321,6 +341,7 @@ public struct PlayToolsAndLeadSheetView: View {
         Button { onLocationRow() } label: {
             LabeledContent {
                 Text(on ? "playTools.loc.state.on" : "playTools.loc.state.off")
+                    .cyTextSwap(value: on)
             } label: {
                 Label { Text(title); Text(detail) } icon: { Image(systemName: symbol) }
             }
@@ -337,48 +358,59 @@ public struct PlayToolsAndLeadSheetView: View {
 
     /// MP `pages/play/index.wxml:349-356`: 本局用时 / 当前得分 both open 本局成绩.
     @ViewBuilder private func sessionStatsRows(_ destination: @escaping () -> AnyView) -> some View {
-        switch sessionStats {
-        case .ready(let elapsed, let score, _, _)?:
-            if let elapsed {
+        Group {
+            switch sessionStats {
+            case .ready(let elapsed, let score, _, _)?:
+                if let elapsed {
+                    NavigationLink { destination() } label: {
+                        LabeledContent {
+                            Text(verbatim: elapsed).monospacedDigit()
+                                .cyTextSwap(value: elapsed)
+                        } label: {
+                            Label("playTools.sessionElapsed", systemImage: "clock")
+                        }
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityIdentifier("playTools.sessionElapsed")
+                }
                 NavigationLink { destination() } label: {
                     LabeledContent {
-                        Text(verbatim: elapsed).monospacedDigit()
+                        Text(verbatim: score).monospacedDigit()
+                            .cyTextSwap(value: score)
                     } label: {
-                        Label("playTools.sessionElapsed", systemImage: "clock")
+                        Label("playTools.currentScore", systemImage: "star.circle")
                     }
                 }
-                .accessibilityIdentifier("playTools.sessionElapsed")
-            }
-            NavigationLink { destination() } label: {
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                .accessibilityIdentifier("playTools.currentScore")
+            case .loading?:
                 LabeledContent {
-                    Text(verbatim: score).monospacedDigit()
+                    ProgressView()
                 } label: {
-                    Label("playTools.currentScore", systemImage: "star.circle")
+                    Label("playTools.sessionScore", systemImage: "clock")
+                        .cyShimmer(active: true)
                 }
-            }
-            .accessibilityIdentifier("playTools.currentScore")
-        case .loading?:
-            LabeledContent {
-                ProgressView()
-            } label: {
-                Label("playTools.sessionScore", systemImage: "clock")
-            }
-            .accessibilityIdentifier("playTools.sessionScore.loading")
-        case .failed?:
-            Button(action: onRetrySessionStats) {
-                LabeledContent {
-                    Text("playTools.sessionStatsRetry")
-                } label: {
-                    Label("playTools.sessionStatsFailed", systemImage: "arrow.clockwise")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                .accessibilityIdentifier("playTools.sessionScore.loading")
+            case .failed?:
+                Button(action: onRetrySessionStats) {
+                    LabeledContent {
+                        Text("playTools.sessionStatsRetry")
+                    } label: {
+                        Label("playTools.sessionStatsFailed", systemImage: "arrow.clockwise")
+                    }
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                .accessibilityIdentifier("playTools.sessionScore.retry")
+            case nil:
+                NavigationLink { destination() } label: {
+                    Label("playTools.sessionScore", systemImage: "clock")
+                }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                .accessibilityIdentifier("playTools.sessionScore")
             }
-            .accessibilityIdentifier("playTools.sessionScore.retry")
-        case nil:
-            NavigationLink { destination() } label: {
-                Label("playTools.sessionScore", systemImage: "clock")
-            }
-            .accessibilityIdentifier("playTools.sessionScore")
         }
+        .cyMotion(.smooth, value: sessionStatsPhaseKey)
     }
 
     /// MP 队伍位置 (`lead.exists && !lead.freeEntry`): value `lead.arrived/lead.total`; the tap opens 队长广播
@@ -406,8 +438,11 @@ public struct PlayToolsAndLeadSheetView: View {
                 }
                 if let broadcastNote {
                     Text(verbatim: broadcastNote).font(.footnote).foregroundStyle(.secondary)
+                        .cyTextSwap(value: broadcastNote)
+                        .cyFeedback(.success, trigger: broadcastNote)
                 }
             }
+            .cyShimmer(active: broadcastBusy)
             .alert("playTools.team.broadcastTitle", isPresented: $broadcastAsk) {
                 TextField("playTools.team.broadcastPlaceholder", text: $broadcastText)
                 Button("playTools.team.broadcastSend") { sendTeamBroadcast() }
@@ -418,7 +453,8 @@ public struct PlayToolsAndLeadSheetView: View {
 
     private func teamPositionLabel(arrived: Int, total: Int) -> some View {
         LabeledContent {
-            Text(verbatim: "\(arrived)/\(total)").monospacedDigit()
+            Text(verbatim: "\(arrived)/\(total)")
+                .cyNumericRoll(Double(arrived))
                 .accessibilityLabel(Text("a11y.value.ofTotal \(Int(arrived)) \(Int(total))"))
         } label: {
             Label("playTools.team", systemImage: "person.3")
@@ -487,12 +523,17 @@ public struct PlayToolsAndLeadSheetView: View {
                     Button("playTools.lead.showGroupCode", action: onShowGroupCode)
                 }
                 if !lead.isDirectorRun {
-                    Button("playTools.lead.unlockNext", action: onUnlockNextChapter)
+                    Button("playTools.lead.unlockNext") {
+                        CYHaptic.primaryPress()
+                        onUnlockNextChapter()
+                    }
+                        .cyShimmer(active: leadBusy)
                         .disabled(leadBusy || !leadUnlockReady)
                         .accessibilityIdentifier("playTools.lead.unlockNext")
                 }
                 ForEach(lead.skipRequests) { req in
                     Button {
+                        CYHaptic.primaryPress()
                         onReleaseStation(req)
                     } label: {
                         VStack(alignment: .leading) {
@@ -502,10 +543,15 @@ public struct PlayToolsAndLeadSheetView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .cyShimmer(active: leadBusy)
                     .disabled(leadBusy)
                     .accessibilityIdentifier("playTools.lead.release.\(req.id)")
                 }
-                Button("playTools.lead.settle", action: onLeadSettle)
+                Button("playTools.lead.settle") {
+                    CYHaptic.primaryPress()
+                    onLeadSettle()
+                }
+                    .cyShimmer(active: leadBusy)
                     .disabled(leadBusy)
                     .accessibilityIdentifier("playTools.lead.settle")
             }

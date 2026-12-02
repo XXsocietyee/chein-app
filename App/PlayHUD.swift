@@ -106,6 +106,8 @@ struct PlayHUDNextStop: Equatable {
     var name: String
     /// `180 m`; nil hides the distance (no fix yet, or the stop has no coordinates).
     var distanceText: String?
+    /// Raw distance in metres for smooth `.cyNumericRoll`; nil when unknown.
+    var distanceMeters: Double? = nil
     /// Arrow rotation in degrees (already stepped); nil hides the arrow (no compass or no distance).
     var arrowDegrees: Double?
     /// `用时 23:10`; nil leaves it out.
@@ -114,8 +116,9 @@ struct PlayHUDNextStop: Equatable {
     var clues: (done: Int, total: Int)?
 
     static func == (lhs: PlayHUDNextStop, rhs: PlayHUDNextStop) -> Bool {
-        lhs.name == rhs.name && lhs.distanceText == rhs.distanceText && lhs.arrowDegrees == rhs.arrowDegrees
-            && lhs.elapsedText == rhs.elapsedText && lhs.clues?.done == rhs.clues?.done && lhs.clues?.total == rhs.clues?.total
+        lhs.name == rhs.name && lhs.distanceText == rhs.distanceText && lhs.distanceMeters == rhs.distanceMeters
+            && lhs.arrowDegrees == rhs.arrowDegrees && lhs.elapsedText == rhs.elapsedText
+            && lhs.clues?.done == rhs.clues?.done && lhs.clues?.total == rhs.clues?.total
     }
 }
 
@@ -141,11 +144,13 @@ struct PlayHUDNextStopCard: View {
                     .cyText(.cardTitle)
                     .foregroundStyle(surface.text)
                     .lineLimit(2)
+                    .cyTextSwap(value: stop.name)
                     .accessibilityAddTraits(.isHeader)
                 if let caption {
                     Text(verbatim: caption)
                         .cyText(.meta, monospacedDigit: true)
                         .foregroundStyle(surface.text2)
+                        .cyNumericRoll(Double(stop.clues?.done ?? 0))
                         .accessibilityIdentifier("playHUD.caption")
                 }
             }
@@ -162,10 +167,10 @@ struct PlayHUDNextStopCard: View {
                             .accessibilityHidden(true)
                     }
                     if let distance = stop.distanceText {
-                        // A live counter: plain tabular digits, no roll (xrefs-1 §3 row 14).
                         Text(verbatim: distance)
                             .cyText(.sheetTitle, monospacedDigit: true)
                             .foregroundStyle(surface.text)
+                            .cyNumericRoll(stop.distanceMeters ?? 0)
                             .accessibilityIdentifier("playHUD.distance")
                     }
                 }
@@ -220,21 +225,29 @@ struct PlayHUDBar<Team: View>: View {
     let onHint: () -> Void
     let onBackpack: (() -> Void)?
     @ViewBuilder var team: () -> Team
+    @State private var barTapTick = 0
 
     /// G11: one dock on the design system. 提示 is the secondary L button; 队伍 and 背包 are round glass icon buttons
     /// (the look's ink inside theme play).
     var body: some View {
         HStack(spacing: CYDS.Space.x3) {
-            Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
+            Button {
+                barTapTick += 1
+                onHint()
+            } label: { Label("playHUD.hint", systemImage: "lightbulb") }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playHUD.hint")
             team()
                 .buttonStyle(.cyGlassIcon)
             if let onBackpack {
-                CYGlassIconButton(systemImage: "bag", label: "playHUD.backpack", action: onBackpack)
-                    .accessibilityIdentifier("playHUD.backpack")
+                CYGlassIconButton(systemImage: "bag", label: "playHUD.backpack") {
+                    barTapTick += 1
+                    onBackpack()
+                }
+                .accessibilityIdentifier("playHUD.backpack")
             }
         }
+        .cyHaptic(.selection, trigger: barTapTick)
     }
 }
 
@@ -257,6 +270,7 @@ struct PlayHUDBar<Team: View>: View {
         return PlayHUDNextStop(
             name: (name?.isEmpty == false ? name : nil) ?? unnamed,
             distanceText: distance.map { PlayHUDGeometry.distanceText($0, chinese: chinese) },
+            distanceMeters: distance,
             arrowDegrees: zip2(bearing, heading).map { pair in PlayHUDGeometry.steppedRotation(bearing: pair.0, heading: pair.1) },
             // PLAY-5: the run header already shows the dataXL clock; one timer on screen.
             elapsedText: nil,
@@ -377,7 +391,7 @@ extension EnvironmentValues {
                     } icon: {
                         Image(systemName: "heart.fill").foregroundStyle(CYColor.dangerText)
                     }
-                    .monospacedDigit()
+                    .cyNumericRoll(Double(hp.value) ?? 0)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("playReaderHUD.hp")
                 }
@@ -393,7 +407,8 @@ extension EnvironmentValues {
                     NavigationLink { destination() } label: {
                         Label {
                             if let bag, bag.capacity > 0, bag.used > 0 || !bag.items.isEmpty || !bag.clues.isEmpty {
-                                Text(verbatim: "\(bag.used)/\(bag.capacity)").monospacedDigit()
+                                Text(verbatim: "\(bag.used)/\(bag.capacity)")
+                                    .cyNumericRoll(Double(bag.used))
                             }
                         } icon: { Image(systemName: "bag") }
                         .frame(minWidth: 44, minHeight: 44)
@@ -404,9 +419,11 @@ extension EnvironmentValues {
                 Spacer(minLength: 0)
                 if let progress {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: "\(progress.done)/\(progress.total)").monospacedDigit()
+                        Text(verbatim: "\(progress.done)/\(progress.total)")
+                            .cyNumericRoll(Double(progress.done))
                         ProgressView(value: Double(progress.done), total: Double(progress.total))
                             .frame(width: 48)
+                            .cyMotion(.smooth, value: progress.done)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("a11y.value.ofTotal \(progress.done) \(progress.total)"))
@@ -466,10 +483,12 @@ extension EnvironmentValues {
                 if let distance = stop.distanceText {
                     HStack(spacing: 4) {
                         Image(systemName: stop.arrowDegrees == nil ? "location.north.circle" : "location.north.fill")
+                            .cyIconSwap(value: stop.arrowDegrees != nil)
                             .rotationEffect(.degrees(stop.arrowDegrees ?? 0))
                             .animation(reduceMotion ? nil : CYMotion.smooth, value: stop.arrowDegrees)
                             .accessibilityHidden(true)
-                        Text(verbatim: distance).monospacedDigit()
+                        Text(verbatim: distance)
+                            .cyNumericRoll(stop.distanceMeters ?? 0)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("playReaderHUD.compass")
@@ -518,7 +537,7 @@ struct PlayCorridorCueOverlay: ViewModifier {
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)
                     .padding(.top, 150)
-                    .transition(.opacity)
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("play.corridorCue")
                 }

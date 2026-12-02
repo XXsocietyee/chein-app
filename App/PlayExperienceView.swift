@@ -121,6 +121,13 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.mpParity) private var mpParity
     @Environment(\.externalGameSession) private var externalGameSession
     @Environment(\.playerGapService) private var playToolsGapService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var playModeTransitionKey: String {
+        let mode = model.gameplayMode?.rawValue ?? presentedMode?.rawValue ?? "none"
+        let hasSnap = model.snapshot != nil ? "snap" : "nil"
+        return "\(mode):\(hasSnap):\(model.phase.rawValue)"
+    }
     private func chapterTitle(_ name: String?) -> String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed
@@ -153,6 +160,7 @@ struct PlayThemeMusicKey: Equatable {
                 Group {
                     if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent }
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 .cyThemePlay(themeFacts?.look)
                 .cyEdgeGlow(trigger: arrivalGlowTrigger, look: themeFacts?.look)
                 .onChange(of: cityDoneCount, initial: true) { _, next in
@@ -169,6 +177,7 @@ struct PlayThemeMusicKey: Equatable {
                     CYSkeleton(label: "topic.loading")
                         .padding(CYSpacing.lg)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         .accessibilityIdentifier("playMode.loading")
                 } else {
                     VStack(spacing: CYSpacing.md) {
@@ -185,10 +194,17 @@ struct PlayThemeMusicKey: Equatable {
                             Text("playx.disabled").font(CYTypography.bodyCompact).foregroundStyle(CYColor.textSecondary)
                                 .accessibilityIdentifier("playx.disabled")
                         }
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-            } else { CYEmptyState(systemImage: "questionmark.circle", "playMode.unavailable") }
+            } else {
+                CYEmptyState(systemImage: "questionmark.circle", "playMode.unavailable")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
         }
+        .cyMotion(.smooth, value: playModeTransitionKey)
+        .cyHaptic(.selection, trigger: chapterFilter)
         .environment(\.questifyCast, castModel?.context)
         .privacySensitive()
         // N-PLAY-DARK: system Light/Dark and the system accent (player domain) for every play mode.
@@ -519,7 +535,10 @@ struct PlayThemeMusicKey: Equatable {
                 Text("playx.nodes")
                 if let chapterFilter, let chapter = snapshot.result.chapters.first(where: { $0.id == chapterFilter }) {
                     let title = chapterTitle(chapter.name)
-                    if !title.isEmpty { Text(verbatim: "· " + title).cyWrapText() }
+                    if !title.isEmpty {
+                        Text(verbatim: "· " + title).cyWrapText()
+                            .cyTextSwap(value: chapterFilter)
+                    }
                     Spacer()
                     Button("mpd.chapters.all") { withAnimation(CYMotion.smooth) { self.chapterFilter = nil } }
                         .font(CYTypography.meta).textCase(nil)
@@ -610,7 +629,9 @@ struct PlayThemeMusicKey: Equatable {
                 if !model.available { Text("playx.disabled").accessibilityIdentifier("playx.disabled") }
                 if model.phase == .loading {
                     // design-r2-play P10 + P42: one indicator carrying the page's words; the leaf keeps its identifier.
-                    CYSkeleton(label: "designR2Play.run.loading").accessibilityIdentifier("playx.loading")
+                    CYSkeleton(label: "designR2Play.run.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        .accessibilityIdentifier("playx.loading")
                 }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if native, model.snapshot == nil, model.available, model.issue != nil, model.phase != .loading {
@@ -752,6 +773,7 @@ struct PlayThemeMusicKey: Equatable {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("playx.finish.banner.lit \(lit)").font(.footnote).foregroundStyle(.secondary)
+                                        .cyNumericRoll(Double(lit))
                                     Text("playx.finish.banner.claim").font(.headline)
                                 }
                             } icon: { Image(systemName: "rosette") }
@@ -1182,6 +1204,7 @@ struct PlayThemeMusicKey: Equatable {
             if model.clock.phase == .running {
                 Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
                     Label("playx.run.pause", systemImage: "pause.fill")
+                        .cyIconSwap(value: model.clock.phase == .running)
                 }
                 .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!model.canManageRun)
@@ -1189,6 +1212,7 @@ struct PlayThemeMusicKey: Equatable {
             } else if model.clock.phase != .ended {
                 Button { model.startRun(now: ProcessInfo.processInfo.systemUptime) } label: {
                     Label(model.clock.elapsedSeconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill")
+                        .cyIconSwap(value: model.clock.phase == .running)
                 }
                 .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(!model.canManageRun)
@@ -1304,7 +1328,8 @@ struct PlayThemeMusicKey: Equatable {
                 // N-PLAY-MAP (r10): system clock label on a regular material capsule (MP pages/play/index.wxml run timer).
                 Label {
                     Text(verbatim: PlayRunElapsedText.format(seconds))
-                        .font(.title3.weight(.semibold)).monospacedDigit()
+                        .font(.title3.weight(.semibold))
+                        .cyNumericRoll(Double(seconds))
                         .accessibilityAddTraits(.updatesFrequently)
                         .accessibilityIdentifier("playx.run.clock")
                 } icon: { Image(systemName: "timer").accessibilityHidden(true) }
@@ -1332,14 +1357,18 @@ struct PlayThemeMusicKey: Equatable {
             Group {
                 if model.clock.phase == .running {
                     Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
-                        Label("playx.run.pause", systemImage: "pause.fill").frame(maxWidth: .infinity)
+                        Label("playx.run.pause", systemImage: "pause.fill")
+                            .cyIconSwap(value: model.clock.phase == .running)
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cyPrimary).disabled(!model.canManageRun)
                     .pageTemplateControl(label: Text("playx.run.pause"), traits: .isButton)
                     .accessibilityIdentifier("playx.run.pause")
                 } else if model.clock.phase != .ended {
                     Button { model.startRun(now: ProcessInfo.processInfo.systemUptime) } label: {
-                        Label(seconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill").frame(maxWidth: .infinity)
+                        Label(seconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill")
+                            .cyIconSwap(value: model.clock.phase == .running)
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cyPrimary).disabled(!model.canManageRun)
                     .pageTemplateControl(label: Text(seconds == 0 ? "playx.run.start" : "playx.run.resume"), traits: .isButton)
@@ -1934,12 +1963,15 @@ struct PlayThemeMusicKey: Equatable {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                                 if on {
-                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true)
+                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand)
+                                        .cySuccessBounce(trigger: on)
+                                        .accessibilityHidden(true)
                                 }
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .cyHaptic(.selection, trigger: on, where: CYHapticTransition.turnedOn)
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
@@ -1957,6 +1989,7 @@ struct PlayThemeMusicKey: Equatable {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(palette.danger).accessibilityHidden(true)
                     }
                     .font(CYTypography.bodyCompact).foregroundStyle(palette.textPrimary)
+                    .cyErrorShake(trigger: wrongCount)
                     .accessibilityIdentifier("playx.answer.rejected")
                 }
                 // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
@@ -2448,7 +2481,13 @@ struct PlayExperienceIssueView: View {
                 // whole team (`lead.total`, members are capped at eight); member avatars under 已到集合点.
                 let gathering = lead.isGathering
                 if gathering { PlayLeadGatherBlock(lead: lead) }
-                if !gathering, let arrived = lead.arrived, !lead.members.isEmpty { LabeledContent("playx.lead.arrived") { Text(verbatim: "\(arrived) / \(lead.members.count)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(arrived)) \(Int(lead.members.count))")) } }
+                if !gathering, let arrived = lead.arrived, !lead.members.isEmpty {
+                    LabeledContent("playx.lead.arrived") {
+                        Text(verbatim: "\(arrived) / \(lead.members.count)")
+                            .cyNumericRoll(Double(arrived))
+                            .accessibilityLabel(Text("a11y.value.ofTotal \(Int(arrived)) \(Int(lead.members.count))"))
+                    }
+                }
                 ForEach(lead.members) { member in
                     Label { if let name = member.name, !name.isEmpty { Text(verbatim: name) } else { Text("playx.player.unnamed") } }
                         icon: { Image(systemName: member.arrived ? "checkmark.circle.fill" : "circle").foregroundStyle(member.arrived ? CYColor.successText : CYColor.textTertiary) }
@@ -2534,8 +2573,7 @@ struct PlayLeadGatherBlock: View {
             Text("playx.lead.gathering").font(.subheadline).foregroundStyle(.secondary)
             (Text(verbatim: "\(lead.arrived ?? 0)").cyText(.dataXL)
                 + Text(verbatim: "/\(lead.total ?? lead.members.count)").font(.title3).foregroundStyle(.secondary))
-                .monospacedDigit()
-                .contentTransition(.numericText())
+                .cyNumericRoll(Double(lead.arrived ?? 0))
             Text("playerGap.lead.arrived").font(.footnote).foregroundStyle(.secondary)
             PlayLeadGatherAvatars(members: lead.members)
             if lead.meArrived {
@@ -2789,7 +2827,7 @@ private struct PlayNightHintOverlay: ViewModifier {
                         .padding(.vertical, 8)
                         .cyGlass(in: Capsule())
                         .padding(.top, 12)
-                        .transition(.opacity)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("playx.nightHint")
                 }
@@ -2931,7 +2969,7 @@ private struct PlayTaskRightSection: View {
             Label {
                 if let passText, !passText.isEmpty { Text(verbatim: passText) } else { Text("playx.right.default") }
             } icon: {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                CYSuccessCheck()
             }
             .font(.headline)
             if let reveal = reveal?.trimmingCharacters(in: .whitespacesAndNewlines), !reveal.isEmpty {

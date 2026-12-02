@@ -43,12 +43,26 @@ import CoreMotion
     @State private var revealedLevels: Set<Int> = []
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var sheetStateKey: Int {
+        if model.readFailed, model.rows.isEmpty, !model.enabled { return 0 }
+        return 1
+    }
+
+    private var receiptStateKey: Int {
+        if !model.receiptOpen { return 0 }
+        if model.receiptUnavailable { return 1 }
+        if model.receipt != nil { return 2 }
+        return 3
+    }
 
     /// Design hand-off r1 PL-15: the hint is a `fit` → `.medium` sheet titled 要点提示吗 (no longer a centred dialog).
     /// The free count is a tag; when the server did not send it, the tag reads "—" with the reason under it.
     var body: some View {
         // MP play-help.wxml:8 titles the dialog 「提示」; native half-sheet dismisses by swipe down (no ✕).
         CYResizableSheet(kind: .hint, title: Text("playHelp.title"), showsCloseButton: false, onClose: close) {
+            Group {
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         CYStateView.offline(locale: locale) { Task { await model.load() } }
@@ -58,6 +72,7 @@ import CoreMotion
                             session: offlineWriteSession.session
                         )
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("playHelp.panel")
                 } else {
@@ -66,6 +81,7 @@ import CoreMotion
                     // an unknown count shows nothing (unknown is not 0).
                     if let left = model.freeLeft, left > 0 {
                         CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
+                            .cyNumericRoll(Double(left))
                             .accessibilityIdentifier("playHelp.freeLeft")
                     }
                     if model.readFailed {
@@ -84,6 +100,7 @@ import CoreMotion
                         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
                     }
                     PlayHintChargeSection(charge: $charge) { useCharged($0) }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     if let teamPool, teamPool.isVisible { TeamPoolHintSection(model: teamPool) }
                     CYScreenOfflineWriteBanner(
                         routes: ["/api/play/help/use", "/api/play/help/skip"],
@@ -95,9 +112,13 @@ import CoreMotion
                     if model.showsSkip { skipRow }
                     if PlayStageAnalyticsGate.enabled { issueRow }
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("playHelp.panel")
                 }
+            }
+            .cyMotion(.smooth, value: sheetStateKey)
+            .cyMotion(.smooth, value: charge?.level)
         }
         .onAppear {
             model.markSavedRequests()
@@ -185,13 +206,21 @@ import CoreMotion
                         if let problem = row.problem { problemText(problem).accessibilityIdentifier("playHelp.problem.\(row.level)") }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if model.busyLevel == row.level { ProgressView().accessibilityLabel(Text("playHelp.sending")) }
-                    // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
-                    // 「N 积分」 and the off states are muted.
-                    else {
-                        actionText(row).cyText(.label)
-                            .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
+                    Group {
+                        if model.busyLevel == row.level {
+                            ProgressView()
+                                .accessibilityLabel(Text("playHelp.sending"))
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else {
+                            // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
+                            // 「N 积分」 and the off states are muted.
+                            actionText(row).cyText(.label)
+                                .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
+                                .cyTextSwap(value: row.state)
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
                     }
+                    .cyMotion(.smooth, value: model.busyLevel == row.level)
                 }
                 .contentShape(Rectangle())
             }
@@ -200,8 +229,10 @@ import CoreMotion
             .accessibilityIdentifier("playHelp.row.\(row.level)")
             if let content = row.content {
                 contentView(content, type: row.contentType ?? row.type, level: row.level)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: row.content != nil)
         .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
     }
 
@@ -294,28 +325,37 @@ import CoreMotion
                     Text("playHelp.receipt").cyText(.body).foregroundStyle(CYColor.textPrimary)
                     Spacer()
                     Image(systemName: "chevron.down").rotationEffect(.degrees(model.receiptOpen ? 180 : 0))
+                        .cyMotion(.smooth, value: model.receiptOpen)
                         .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
                 }
                 .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .cyHaptic(.selection, trigger: model.receiptOpen)
             .accessibilityValue(Text(model.receiptOpen ? "playHelp.expanded" : "playHelp.collapsed"))
             .accessibilityIdentifier("playHelp.receipt")
             if model.receiptOpen {
-                if model.receiptUnavailable {
-                    Text("playHelp.receipt.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
-                        .accessibilityIdentifier("playHelp.receipt.unavailable")
-                } else if let lines = model.receipt {
-                    PlayHelpReceiptLines(lines: lines).padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
-                } else {
-                    CYSkeleton(variant: .row, label: "playHelp.receipt.loading")
-                        .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
-                        .accessibilityIdentifier("playHelp.receipt.loading")
+                Group {
+                    if model.receiptUnavailable {
+                        Text("playHelp.receipt.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                            .accessibilityIdentifier("playHelp.receipt.unavailable")
+                    } else if let lines = model.receipt {
+                        PlayHelpReceiptLines(lines: lines).padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    } else {
+                        CYSkeleton(variant: .row, label: "playHelp.receipt.loading")
+                            .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                            .accessibilityIdentifier("playHelp.receipt.loading")
+                    }
                 }
+                .cyMotion(.smooth, value: receiptStateKey)
             }
         }
+        .cyMotion(.smooth, value: model.receiptOpen)
         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
     }
 
@@ -432,7 +472,8 @@ import CoreMotion
                             .frame(width: 68, height: 68)
                             .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)
                             .animation(reduceMotion ? nil : CYMotion.smooth, value: current.progress)
-                        Text(verbatim: "\(current.progress)%").cyText(.label).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                        Text(verbatim: "\(current.progress)%").cyText(.label).foregroundStyle(CYColor.textPrimary)
+                            .cyNumericRoll(Double(current.progress))
                     }
                     .frame(minWidth: 88, minHeight: 88)
                     .contentShape(Circle())
