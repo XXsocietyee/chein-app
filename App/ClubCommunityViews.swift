@@ -1164,8 +1164,7 @@ struct ClubCommunityComposer: View {
     @State private var canAnnounce = false
     @State private var asAnnouncement = false
     @State private var postRef: ClubPostRefOption?
-    /// P31: the text field is focused on open; Cancel with content asks Save draft / Delete / Keep editing.
-    @FocusState private var editorFocused: Bool
+    /// P31: Cancel with content asks Save draft / Delete / Keep editing.
     @State private var confirmingExit = false
     @State private var keepsDraft = true
     @StateObject private var imageBridge: ClubPostImageComposerBridge
@@ -1181,31 +1180,25 @@ struct ClubCommunityComposer: View {
             )
         )
     }
+    private var canSubmitPost: Bool {
+        !(model.busy || uploading || imageBridge.isBusy || content.count > 300 || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty))
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    CYGroupedSectionCard {
-                        TextEditor(text: $content)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: editorMinHeight)
-                            .focused($editorFocused)
-                            .accessibilityLabel(Text("club.community.content"))
-                            .accessibilityIdentifier("club.community.content")
-                        // The MP prompt while empty; the 300-character limit once typing starts.
-                        if content.isEmpty {
-                            Text(verbatim: locale.pick("有什么新鲜好玩的分享吗？", "Share something new?"))
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        } else {
-                            Text(verbatim: "\(content.count)/300")
-                                .cyText(.meta)
-                                .monospacedDigit()
-                                .accessibilityLabel(Text("a11y.value.characters \(Int(content.count)) \(Int(300))"))
-                                .accessibilityValue(Text(verbatim: content.count > 300 ? locale.pick("超出字数限制", "Over the character limit") : ""))
-                                .foregroundStyle(content.count > 300 ? CYDS.Tone.danger : CYDS.Tone.text2)
-                        }
-                    }
+                    CYRevolutTextArea(
+                        label: appLocalized("club.community.content", locale: locale),
+                        text: $content,
+                        placeholder: locale.pick("有什么新鲜好玩的分享吗？", "Share something new?"),
+                        errorMessage: content.count > 300 ? locale.pick("超出字数限制", "Over the character limit") : nil,
+                        maxLength: 300,
+                        minHeight: editorMinHeight
+                    )
+                    .accessibilityLabel(Text("club.community.content"))
+                    .accessibilityIdentifier("club.community.content")
+                    .padding(.horizontal, CYDS.Space.pageX)
+
                     CYGroupedSectionCard {
                         ClubPostImageSectionView(
                             bridge: imageBridge,
@@ -1232,9 +1225,25 @@ struct ClubCommunityComposer: View {
                     }
                 }
                 .padding(.top, CYDS.Space.x3)
-                .padding(.bottom, CYDS.Space.x8)
+                .padding(.bottom, 96)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyFloatingPrimary {
+                Button {
+                    let operation: ClubCommunityOperation = post == nil
+                        ? .create(content: content, images: images, notice: canAnnounce && asAnnouncement, ref: postRef)
+                        : .update(content: content, images: images, requestID: UUID().uuidString)
+                    model.stageDraft(operation, clubID: clubID, post: post)
+                    discardDraft()
+                    dismiss()
+                } label: {
+                    Text("club.community.review")
+                }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .disabled(!canSubmitPost)
+                .accessibilityIdentifier("club.community.reviewDraft")
+            }
             .navigationTitle(post == nil ? Text("club.community.create") : Text("club.community.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1243,17 +1252,6 @@ struct ClubCommunityComposer: View {
                         ClubPostEditExitControl(post: post, clubID: clubID, source: model,
                             content: $content, images: $images, canExit: { !model.busy && !uploading && !imageBridge.isBusy }, close: { dismiss() })
                     } else { Button("club.community.cancel", action: cancelNewPost) }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    CYTextPill("club.community.review") {
-                        let operation: ClubCommunityOperation = post == nil ? .create(content: content, images: images, notice: canAnnounce && asAnnouncement, ref: postRef) : .update(content: content, images: images, requestID: UUID().uuidString)
-                        model.stageDraft(operation, clubID: clubID, post: post)
-                        discardDraft()
-                        dismiss()
-                    }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                    .disabled(model.busy || uploading || imageBridge.isBusy || content.count > 300 || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty))
-                    .accessibilityIdentifier("club.community.reviewDraft")
                 }
             }
             .task {
@@ -1267,7 +1265,6 @@ struct ClubCommunityComposer: View {
                     restoreDraft()
                 }
                 imageBridge.bind(initialReferences: images)
-                if post == nil { editorFocused = true }
             }
             .onDisappear {
                 persistDraft()
@@ -1487,6 +1484,7 @@ struct ClubCommunityCommentsView: View {
     @StateObject private var model: ClubCommunityViewModel
     @State private var content = ""
     @State private var evidence: ClubCommunityEvidence?
+    @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     init(context: ClubCommunityContext, identity: ClubReadIdentity, clubID: Int, post: ClubCommunityPost) {
         self.identity = identity; self.clubID = clubID; self.post = post
@@ -1571,20 +1569,26 @@ struct ClubCommunityCommentsView: View {
                         }
                     }
                 }
-                CYGroupedSectionCard {
-                    TextField("club.community.commentContent", text: $content, axis: .vertical)
-                        .lineLimit(1...6)
-                        .padding(CYDS.Space.x3)
-                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                        .accessibilityIdentifier("club.community.commentContent")
-                    Button("club.community.review") { Task { await model.prepare(.comment(content), clubID: clubID, post: post) } }
-                        .buttonStyle(.cy(.primary))
-                        .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !identity.isSignedIn || model.busy || model.pendingRecord != nil || model.context.coordinator?.permitsInjectedWrites != true)
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYRevolutTextArea(
+                        label: appLocalized("club.community.commentContent", locale: locale),
+                        text: $content,
+                        placeholder: appLocalized("club.community.commentContent", locale: locale),
+                        minHeight: 76
+                    )
+                    .accessibilityIdentifier("club.community.commentContent")
+                    Button("club.community.review") {
+                        Task { await model.prepare(.comment(content), clubID: clubID, post: post) }
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !identity.isSignedIn || model.busy || model.pendingRecord != nil || model.context.coordinator?.permitsInjectedWrites != true)
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.comments"))

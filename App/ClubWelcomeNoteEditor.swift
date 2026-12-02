@@ -59,60 +59,41 @@ import SwiftUI
         _flow = StateObject(wrappedValue: ClubWelcomeNoteFlow(clubID: visit.clubID, identity: visit.identity, access: visit.access))
         self.saved = saved
     }
+    private var editorDisabled: Bool {
+        !visit.isCurrent || !flow.ownerConfirmed || flow.state == .saving || flow.state == .unknown || flow.state == .revoked
+    }
     var body: some View {
-        Form {
-            Section {
-                TextEditor(text: $flow.draft).frame(minHeight: 150)
-                    .disabled(!visit.isCurrent || !flow.ownerConfirmed || flow.state == .saving || flow.state == .unknown || flow.state == .revoked)
-                    .accessibilityIdentifier("club.welcome.text")
-            } footer: {
-                // The limit hint and the count sit in the section footer, like Settings text fields.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(locale.pick("新成员首次加入后会看到这段话。仅主理人可以修改；可清空，最多 200 字。", "New members see this message after joining. Only the owner can edit it; it can be cleared. Up to 200 characters."))
-                    Text(verbatim: "\(flow.count) / 200").monospacedDigit().foregroundStyle(flow.count > 200 ? CYColor.dangerText : Color.secondary)
-                        .accessibilityLabel(Text("a11y.value.characters \(Int(flow.count)) \(Int(200))"))
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYRevolutTextArea(
+                    label: locale.pick("入会欢迎语", "Welcome message"),
+                    text: $flow.draft,
+                    placeholder: locale.pick("输入新成员首次加入后看到的欢迎语", "Write a welcome message for new members"),
+                    helper: locale.pick("新成员首次加入后会看到这段话。仅主理人可以修改；可清空，最多 200 字。", "New members see this message after joining. Only the owner can edit it; it can be cleared. Up to 200 characters."),
+                    errorMessage: flow.count > 200 ? locale.pick("超出 200 字限制", "Over the 200-character limit") : nil,
+                    maxLength: 200,
+                    minHeight: 150
+                )
+                .disabled(editorDisabled)
+                .accessibilityIdentifier("club.welcome.text")
+                .padding(.horizontal, CYDS.Space.pageX)
+
+                welcomeActionsBlock
+                welcomeStateBlock
+                welcomeFooterBlock
             }
-            Button(locale.pick("清空文本", "Clear text"), role: .destructive) { flow.draft = "" }
-                .disabled(!visit.isCurrent || !flow.ownerConfirmed || flow.state == .saving || flow.state == .unknown || flow.state == .revoked)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, 96)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyFloatingPrimary {
             Button { guard visit.isCurrent, scenePhase == .active else { return }; confirming = true } label: {
                 CYBusyLabel(busy: flow.state == .saving) { Text(locale.pick("保存", "Save")) }
             }
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .disabled(!flow.canSave || !visit.isCurrent)
-                .accessibilityIdentifier("club.welcome.save")
-            switch flow.state {
-            case .loading:
-                CYSkeleton(variant: .formSection, labelText: Text(locale.pick("正在读取欢迎语…", "Loading the welcome message…")))
-                    .listRowBackground(Color.clear)
-            case .saving: EmptyView()
-            case .saved(let note):
-                Section(locale.pick("已保存", "Saved")) {
-                    Text(locale.pick("欢迎语已更新，管理页会显示最新内容。", "The welcome message is updated. The management page shows the latest text."))
-                    Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "The welcome message was cleared") : locale.pick("当时保存：", "Saved: ") + note)
-                }
-            case .unknown:
-                Text(locale.pick("还没确认是否保存成功。我们不会自动重发，请稍后点“刷新保存结果”查看。", "We couldn't confirm the save yet. Nothing is sent again automatically; tap “Refresh save result” in a moment to check."))
-                if let current = flow.currentNote { Text(verbatim: current.isEmpty ? locale.pick("当前欢迎语：空", "Current welcome message: empty") : locale.pick("当前欢迎语：", "Current welcome message: ") + current) }
-            case .revoked:
-                Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
-                if rootSignIn.isAvailable {
-                    Button("mp.common.signIn") { retire(); dismiss(); rootSignIn() }
-                        .accessibilityIdentifier("club.welcome.signIn")
-                }
-            case .notSent: Text(locale.pick("这次修改没有发出。请检查网络后再保存。", "This change wasn't sent. Check your connection and save again."))
-            case .rejected: Text(locale.pick("这次修改未通过，欢迎语没有更新。", "This change wasn't accepted. The welcome message didn't change."))
-            case .unavailable: Text(locale.pick("当前无法确认主理人身份或读取欢迎语。", "Can't confirm your owner status or read the welcome message right now."))
-            case .ready: EmptyView()
-            }
-            if flow.state != .loading && flow.state != .saving {
-                Button(locale.pick("刷新保存结果", "Refresh save result")) { Task { await flow.load() } }
-                    .accessibilityIdentifier("club.welcome.readback")
-            }
-            if flow.recoveryUnavailable { Text(locale.pick("暂时查不到保存结果，也没有重发。稍后可在俱乐部详情的“我的欢迎语保存记录”里查看。", "The save result isn't available right now, and nothing was sent again. Check later under “Your welcome message saves” in club details.")).font(.subheadline).foregroundStyle(.secondary) }
-            if visit.isCurrent, !flow.originalResults.isEmpty {
-                Section(locale.pick("我的保存记录", "Your save history")) { ForEach(flow.originalResults) { ClubWelcomeNoteOriginalRow(value: $0) } }
-            }
-            if flow.ownerConfirmed && !flow.canSave && flow.state == .ready { Text(locale.pick("修改内容后才能保存；如仍无法保存，暂时只能查看欢迎语。", "Change the text to save it. If saving still isn't available, you can only view the welcome message for now.")).font(.subheadline).foregroundStyle(.secondary) }
+            .accessibilityIdentifier("club.welcome.save")
         }
         .navigationTitle(locale.pick("入会欢迎语", "Welcome message")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(locale.pick("关闭", "Close")) { retire(); dismiss() } } }
@@ -135,6 +116,92 @@ import SwiftUI
         .onDisappear { retire() }
         .onChange(of: visit.isCurrent) { _, current in if !current { retire(); dismiss() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { retire(); dismiss() } }
+    }
+    private var welcomeActionsBlock: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Button(locale.pick("清空文本", "Clear text"), role: .destructive) { flow.draft = "" }
+                .buttonStyle(.cy(.destructive, fullWidth: true))
+                .disabled(editorDisabled)
+            if flow.state != .loading && flow.state != .saving {
+                Button(locale.pick("刷新保存结果", "Refresh save result")) { Task { await flow.load() } }
+                    .buttonStyle(.cy(.secondary, fullWidth: true))
+                    .accessibilityIdentifier("club.welcome.readback")
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+    @ViewBuilder private var welcomeStateBlock: some View {
+        switch flow.state {
+        case .loading:
+            CYSkeleton(variant: .formSection, labelText: Text(locale.pick("正在读取欢迎语…", "Loading the welcome message…")))
+                .padding(.horizontal, CYDS.Space.pageX)
+        case .saving, .ready:
+            EmptyView()
+        case .saved(let note):
+            CYGroupedSectionCard {
+                Text(locale.pick("已保存", "Saved")).cyText(.cardTitle).foregroundStyle(CYDS.Tone.success)
+                Text(locale.pick("欢迎语已更新，管理页会显示最新内容。", "The welcome message is updated. The management page shows the latest text."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "The welcome message was cleared") : locale.pick("当时保存：", "Saved: ") + note)
+                    .cyText(.body).foregroundStyle(CYDS.Tone.text)
+            }
+        case .unknown:
+            CYGroupedSectionCard {
+                Text(locale.pick("还没确认是否保存成功。我们不会自动重发，请稍后点“刷新保存结果”查看。", "We couldn't confirm the save yet. Nothing is sent again automatically; tap “Refresh save result” in a moment to check."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                if let current = flow.currentNote {
+                    Text(verbatim: current.isEmpty ? locale.pick("当前欢迎语：空", "Current welcome message: empty") : locale.pick("当前欢迎语：", "Current welcome message: ") + current)
+                        .cyText(.body).foregroundStyle(CYDS.Tone.text)
+                }
+            }
+        case .revoked:
+            CYGroupedSectionCard {
+                Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger)
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { retire(); dismiss(); rootSignIn() }
+                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .accessibilityIdentifier("club.welcome.signIn")
+                }
+            }
+        case .notSent:
+            CYGroupedSectionCard {
+                Text(locale.pick("这次修改没有发出。请检查网络后再保存。", "This change wasn't sent. Check your connection and save again."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger)
+            }
+        case .rejected:
+            CYGroupedSectionCard {
+                Text(locale.pick("这次修改未通过，欢迎语没有更新。", "This change wasn't accepted. The welcome message didn't change."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger)
+            }
+        case .unavailable:
+            CYGroupedSectionCard {
+                Text(locale.pick("当前无法确认主理人身份或读取欢迎语。", "Can't confirm your owner status or read the welcome message right now."))
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+    }
+    @ViewBuilder private var welcomeFooterBlock: some View {
+        if flow.recoveryUnavailable {
+            Text(locale.pick("暂时查不到保存结果，也没有重发。稍后可在俱乐部详情的“我的欢迎语保存记录”里查看。", "The save result isn't available right now, and nothing was sent again. Check later under “Your welcome message saves” in club details."))
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        if visit.isCurrent, !flow.originalResults.isEmpty {
+            CYGroupedSectionCard {
+                Text(locale.pick("我的保存记录", "Your save history"))
+                    .cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                ForEach(Array(flow.originalResults.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                    ClubWelcomeNoteOriginalRow(value: row)
+                }
+            }
+        }
+        if flow.ownerConfirmed && !flow.canSave && flow.state == .ready {
+            Text(locale.pick("修改内容后才能保存；如仍无法保存，暂时只能查看欢迎语。", "Change the text to save it. If saving still isn't available, you can only view the welcome message for now."))
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
     }
     private func retire() { confirming = false; visit.retire(); flow.close() }
 }
@@ -175,19 +242,39 @@ import SwiftUI
     @State private var active = false
     @State private var generation = UUID()
     var body: some View {
-        Form {
-            Section { Text(locale.pick("这里列出你提交过的欢迎语修改和结果。查看不会重新保存；当前欢迎语可能已被之后的修改替换。", "These are the welcome message changes you submitted and their results. Viewing them doesn't save again; the current message may have changed since.")) }
-            if busy {
-                CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在读取保存记录…", "Loading your saves…")))
-                    .listRowBackground(Color.clear)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYGroupedSectionCard {
+                    Text(locale.pick("这里列出你提交过的欢迎语修改和结果。查看不会重新保存；当前欢迎语可能已被之后的修改替换。", "These are the welcome message changes you submitted and their results. Viewing them doesn't save again; the current message may have changed since."))
+                        .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                }
+                if busy {
+                    CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在读取保存记录…", "Loading your saves…")))
+                        .padding(.horizontal, CYDS.Space.pageX)
+                }
+                if let message {
+                    CYGroupedSectionCard {
+                        Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                if active, phase == .active, visit.isCurrent, visit.service?.canRecover(identity: identity) == true, loadedIdentity == identity, !rows.isEmpty {
+                    CYGroupedSectionCard {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            ClubWelcomeNoteOriginalRow(value: row)
+                        }
+                    }
+                }
+                Button(locale.pick("刷新", "Refresh")) { Task { await load() } }
+                    .buttonStyle(.cy(.secondary, fullWidth: true))
+                    .disabled(busy || phase != .active || !visit.isCurrent)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("club.welcome.original.recover")
             }
-            if let message { Text(verbatim: message) }
-            if active, phase == .active, visit.isCurrent, visit.service?.canRecover(identity: identity) == true, loadedIdentity == identity {
-                ForEach(rows) { ClubWelcomeNoteOriginalRow(value: $0) }
-            }
-            Button(locale.pick("刷新", "Refresh")) { Task { await load() } }.disabled(busy || phase != .active || !visit.isCurrent)
-                .accessibilityIdentifier("club.welcome.original.recover")
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .navigationTitle(locale.pick("欢迎语保存记录", "Welcome message saves")).navigationBarTitleDisplayMode(.inline)
         .task { guard visit.isCurrent else { return }; active = true; await load() }
         .onDisappear { retire() }

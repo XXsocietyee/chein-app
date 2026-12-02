@@ -156,13 +156,19 @@ import SwiftUI
     }
 
     private var commandFormBase: some View {
-        Form {
-            commandOperationFields
-            commandFailureBlock
-            commandBusyBlock
-            commandReviewBlock
-            commandReceiptBlock
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                commandOperationFields
+                commandFailureBlock
+                commandBusyBlock
+                commandReviewBlock
+                commandReceiptBlock
+            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .background {
             if route.operation == .hostApply {
                 let context = hostMaterialsContext
@@ -308,73 +314,96 @@ import SwiftUI
 
     @ViewBuilder private var commandOperationFields: some View {
             // The internal draft/gate notes and the raw target IDs are no longer shown: users never chose them.
-            if ClubOpsGovernanceFormNotes.applies(route.operation) { Section { ClubOpsGovernanceFormNotes(operation: route.operation, seed: route.seed) } }
+            if ClubOpsGovernanceFormNotes.applies(route.operation) {
+                CYGroupedSectionCard { ClubOpsGovernanceFormNotes(operation: route.operation, seed: route.seed) }
+            }
             if route.operation == .hostApply {
                 // Mini-program club/apply: intro, then one of four steps. Cert upload stays hidden.
                 if applyStep == 0 {
-                    Section {
+                    CYGroupedSectionCard {
                         Text(verbatim: ClubPlayerCopy.applyIntroTitle(locale))
                             .cyText(.pageTitle)
+                            .foregroundStyle(CYDS.Tone.text)
                             .accessibilityIdentifier("club.player.apply.intro")
                     }
                 }
                 if applyStep == 1 {
-                    Section {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        applyStepHeader(1)
                         ForEach(["leaderName", "phone", "identity", "coFounders"], id: \.self) { applyFieldRow($0) }
-                    } header: { applyStepHeader(1) } footer: { applyContactFooter }
-                        .disabled(busy || locked || review != nil)
+                        applyContactFooter
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(busy || locked || review != nil)
                 }
                 if applyStep == 2 {
-                    Section {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        applyStepHeader(2)
                         ForEach(["experience", "maxEventSize", "avgEventSize"], id: \.self) { applyFieldRow($0) }
-                    } header: { applyStepHeader(2) } footer: {
                         // CLB-r10-nat-apply-03: the field error sits in the footer (MP apply js 请选择组织经验 toast).
                         if applyBlocked, (draft.text["experience"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: ClubPlayerCopy.applyExperienceGap(locale)).foregroundStyle(CYColor.dangerText)
+                            Text(verbatim: ClubPlayerCopy.applyExperienceGap(locale))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.danger)
                                 .accessibilityIdentifier("club.player.apply.experienceGap")
                         }
                     }
-                        .disabled(busy || locked || review != nil)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(busy || locked || review != nil)
                 }
                 if applyStep == 3 {
-                    Section {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        applyStepHeader(3)
                         ForEach(["canDesignRoute", "canDesignTask", "canNpc", "canMerchantCoop"], id: \.self) { flagRow($0) }
-                        Text("club.host.skills.selectedCount \(ClubHostApplyPort.capabilityCount(draft.flags))").cyText(.bodyCompact).foregroundStyle(.secondary)
-                    } header: { applyStepHeader(3) }
-                        .disabled(busy || locked || review != nil)
+                        Text("club.host.skills.selectedCount \(ClubHostApplyPort.capabilityCount(draft.flags))")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(busy || locked || review != nil)
                 }
                 if applyStep == 4 {
-                    Section {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        applyStepHeader(4)
                         flagRow("hasGuideCert")
-                    } header: { applyStepHeader(4) }
-                        .disabled(busy || locked || review != nil)
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(busy || locked || review != nil)
                     // CLB-apply-05: 资质 / 案例图, uploaded like the MP and sent as `certImages` (comma-joined URLs).
-                    ClubHostCertImagesSection(urlsText: textBinding("certImages"), disabled: busy || locked || review != nil)
+                    CYGroupedSectionCard {
+                        ClubHostCertImagesSection(urlsText: textBinding("certImages"), disabled: busy || locked || review != nil)
+                    }
                 }
             } else if route.operation == .sendNotification {
                 // Mini-program club/notify: 选择受众 list, then 内容.
-                Section("club.gov.field.audienceType") {
+                CYGroupedSectionCard("club.gov.field.audienceType") {
                     ClubNotificationAudienceView(context: audienceContext, access: access, model: notificationAudience,
                         selection: textBinding("audienceType"), canEdit: { audienceIsCurrent && !busy && !locked && review == nil },
                         isCurrent: { audienceIsCurrent })
                 }.disabled(busy || locked || review != nil)
-                Section {
+                CYGroupedSectionCard {
+                    ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.content.section")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
                     ClubOpsNotifyContentFields(title: textBinding("title"), content: textBinding("content"))
-                } header: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.content.section") }
-                    .disabled(busy || locked || review != nil)
+                }.disabled(busy || locked || review != nil)
             } else if route.operation == .createSeries {
                 // CLB-r10-nat-event-ops-04 (MP event-ops wxml:253): 容量 / 候补 are their own Section between the
                 // schedule rows and the remaining fields; the other operations keep one Section.
-                Section { commandLeadRows }.disabled(busy || locked || review != nil)
+                CYGroupedSectionCard { commandLeadRows }.disabled(busy || locked || review != nil)
                 ClubOpsEventCapacitySection(capacity: textBinding("capacity"), waitlist: flagBinding("waitlistEnabled"),
                                             showsCapacity: eventTopicFact?.showsCapacity ?? true)
                     .disabled(busy || locked || review != nil)
-                Section { commandFieldRows }.disabled(busy || locked || review != nil)
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { commandFieldRows }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(busy || locked || review != nil)
             } else {
-                Section {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     commandLeadRows
                     commandFieldRows
-                }.disabled(busy || locked || review != nil)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .disabled(busy || locked || review != nil)
                 // CLB-r10-nat-event-ops-04: the cancel / correct reason is its own Section with a footer.
                 if route.operation == .cancelOccurrence || route.operation == .correctAttendance {
                     ClubOpsEventReasonField(operation: route.operation, reason: textBinding("reason"))
@@ -386,23 +415,25 @@ import SwiftUI
     @ViewBuilder private var commandFailureBlock: some View {
             if let failure, route.operation == .issueGroupCode, ClubGroupCodePort.classify(failure) == .noPermission {
                 // Mini isPermissionDenial: terminal state with an exit, not a retry.
-                Section {
+                CYGroupedSectionCard {
                     Label("club.gov.groupCode.noPermission", systemImage: "lock").accessibilityIdentifier("club.gov.groupCode.noPermission")
                     // mp-club r3 (MP group-code wxml:28-31): the exit is 进入俱乐部管理 (goManage), not a plain back.
                     NavigationLink { ClubGroupCodeMissingLinkView.manageDestination } label: { Text("gap.club.groupCode.enterManage") }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
                         .accessibilityIdentifier("club.gov.groupCode.back")
                 }
             } else if let failure, route.operation == .saveCustomer {
                 // CLB-customer-detail-04 (fix-r3-club-b round 2): MP cy-inline-error 标签与备注没保存成功, the server
                 // sentence (or 请重试), and 重试保存. An unknown outcome (`locked`) never offers the retry.
-                Section {
+                CYGroupedSectionCard {
                     Label { Text("clubR3b.customer.saveFailed") } icon: { Image(systemName: "exclamationmark.circle") }
-                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("club.gov.formError")
-                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
-                    else { Text("clubR3b.customer.saveFailedRetry").foregroundStyle(.secondary) }
+                    if let message = failure.message { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    else { Text("clubR3b.customer.saveFailedRetry").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
                     if !locked {
                         Button("clubR3b.customer.retrySave") { Task { await submitDirectly() } }
+                            .buttonStyle(.cy(.secondary, fullWidth: true))
                             .disabled(busy || identity == nil)
                             .accessibilityIdentifier("club.gov.customer.retrySave")
                     }
@@ -410,26 +441,28 @@ import SwiftUI
             } else if let failure, route.operation == .issueGroupCode {
                 // CLB-r8-group-code-02 (fix-r8-club): MP club-game-code-sheet error state (wxml:15-19): the server
                 // sentence or 团码暂时没能生成，请稍后重试, and 重试 inside the code card.
-                Section {
+                CYGroupedSectionCard {
                     Group {
                         if let message = failure.message { Text(verbatim: message) }
                         else { Text("clubR8b.groupCode.failed") }
                     }
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("club.gov.formError")
                     if !locked {
                         Button("clubR8b.retry") { Task { await reissueGroupCode() } }
+                            .buttonStyle(.cy(.secondary, fullWidth: true))
                             .disabled(busy || identity == nil)
                             .accessibilityIdentifier("club.gov.groupCode.retry")
                     }
                 }
             } else if let failure, route.operation == .hostApply {
                 // CLB-r8-apply-01 (fix-r8-club): MP apply wxml:157 cy-inline-error 提交没有完成 + submitError + 重试.
-                Section {
+                CYGroupedSectionCard {
                     Label { Text("clubR8b.apply.submitFailed") } icon: { Image(systemName: "exclamationmark.circle") }
-                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("club.gov.formError")
-                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
-                    else { Text(LocalizedStringKey(failure.localizationKey)).foregroundStyle(.secondary) }
+                    if let message = failure.message { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
                     if !locked {
                         Button("clubR8b.retry") {
                             Task {
@@ -437,44 +470,57 @@ import SwiftUI
                                 else { await prepare(); if let pending = review { await confirm(pending) } }
                             }
                         }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
                         .disabled(busy || identity == nil || !hostMaterialsReady)
                         .accessibilityIdentifier("club.player.apply.retrySubmit")
                     }
                 }
             } else if let failure, route.operation == .sendNotification, review == nil, receipt == nil {
                 // MP notify wxml:59-62: a failed 预览受众 is inline 受众预览失败 + the reason + 重试.
-                Section {
+                CYGroupedSectionCard {
                     Label { Text("club.notify.previewFailed") } icon: { Image(systemName: "exclamationmark.circle") }
-                        .font(.headline).foregroundStyle(CYColor.dangerText)
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("club.gov.formError")
-                    if let message = failure.message { Text(verbatim: message).foregroundStyle(.secondary) }
-                    else { Text(LocalizedStringKey(failure.localizationKey)).foregroundStyle(.secondary) }
+                    if let message = failure.message { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
                     if !locked {
                         Button("action.retry") { Task { await prepare() } }
+                            .buttonStyle(.cy(.secondary, fullWidth: true))
                             .disabled(busy || identity == nil || !notificationAudienceReady)
                             .accessibilityIdentifier("club.notify.previewRetry")
                     }
                 }
-            } else if let failure { Section { Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.gov.formError"); if let message = failure.message { Text(verbatim: message) } } }
+            } else if let failure {
+                CYGroupedSectionCard {
+                    Text(LocalizedStringKey(failure.localizationKey))
+                        .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("club.gov.formError")
+                    if let message = failure.message { Text(verbatim: message).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                }
+            }
     }
 
     @ViewBuilder private var commandBusyBlock: some View {
             if busy, route.operation == .issueGroupCode, groupCode == nil {
                 // CLB-r8-group-code-01 (fix-r8-club): MP sheet state loading shows a 生成中 placeholder in the code slot.
                 // CLB-r10-nat-group-code-02: one system `ProgressView("生成中")`.
-                Section {
+                CYGroupedSectionCard {
                     ProgressView {
                         Text("clubR8b.groupCode.generating")
                             .accessibilityIdentifier("club.gov.groupCode.generating")
                     }
                     .frame(maxWidth: .infinity)
                 }
-            } else if busy { ProgressView() }
+            } else if busy {
+                ProgressView { Text("gap.club.coopPool.submitting") }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYDS.Space.x2)
+            }
     }
 
     @ViewBuilder private var commandReviewBlock: some View {
             if let review, !(Self.directOperations.contains(route.operation) && consequenceReview?.id == review.id) {
-                Section {
+                CYGroupedSectionCard {
                     // mp-club r3 (MP notify wxml:55-64): the notify review is the preview card (N 人) only; 受众/标题/内容
                     // stay visible in the form above, so they are not repeated as fact rows.
                     if route.operation != .sendNotification {
@@ -503,64 +549,77 @@ import SwiftUI
                             Text(LocalizedStringKey(access.allowsOfflineWrites ? "club.gov.confirmOffline" : "club.gov.confirmProduction"))
                         }
                     }
-                        .disabled(!coordinator.canDispatch(review.command) || busy || locked).accessibilityIdentifier("club.gov.confirm")
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(!coordinator.canDispatch(review.command) || busy || locked).accessibilityIdentifier("club.gov.confirm")
                     if ClubOpsEventWriteGate.state(canDispatch: coordinator.canDispatch(review.command), busy: busy, locked: locked).showsNotAvailableNote {
-                        Text("clubOpsEvent.write.notAvailable", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(.secondary)
+                        Text("clubOpsEvent.write.notAvailable", tableName: "ClubOpsEvent").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("clubOpsEvent.write.notAvailable")
                     }
-                    Button("club.gov.cancelReview") { self.review = nil; coordinator.cancelReview() }.disabled(busy)
+                    Button("club.gov.cancelReview") { self.review = nil; coordinator.cancelReview() }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .disabled(busy)
                 }
             } else if receipt == nil {
-                if route.operation == .hostApply && applyStep < 4 { applyAdvanceButton }
-                if route.operation == .hostApply && applyStep > 1 {
-                    Button {
-                        guard !busy, !locked else { return }
-                        applyBlocked = false
-                        setApplyStep(applyStep - 1)
-                    } label: { Text("publishModes.wizard.back") }
-                    .disabled(busy || locked)
-                    .accessibilityIdentifier("club.player.apply.back")
-                }
-                if route.operation == .hostApply && applyStep == 4 {
-                    // CLB-apply-03 (parity r2), MC-10: the last step submits directly as 提交申请; the fact-row review
-                    // stays only as the fallback when the submit could not finish.
-                    // mp-club r3 (MP apply wxml:164-165): the button reads 成为俱乐部主理人, 提交中… while it submits.
-                    Button(busy ? LocalizedStringKey("gap.club.coopPool.submitting") : LocalizedStringKey("settings.becomeClubHost")) {
-                        Task {
-                            await prepare()
-                            if let pending = review { await confirm(pending) }
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if route.operation == .hostApply && applyStep < 4 { applyAdvanceButton }
+                    if route.operation == .hostApply && applyStep > 1 {
+                        Button {
+                            guard !busy, !locked else { return }
+                            applyBlocked = false
+                            setApplyStep(applyStep - 1)
+                        } label: { Text("publishModes.wizard.back") }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .disabled(busy || locked)
+                        .accessibilityIdentifier("club.player.apply.back")
+                    }
+                    if route.operation == .hostApply && applyStep == 4 {
+                        // CLB-apply-03 (parity r2), MC-10: the last step submits directly as 提交申请; the fact-row review
+                        // stays only as the fallback when the submit could not finish.
+                        // mp-club r3 (MP apply wxml:164-165): the button reads 成为俱乐部主理人, 提交中… while it submits.
+                        Button(busy ? LocalizedStringKey("gap.club.coopPool.submitting") : LocalizedStringKey("settings.becomeClubHost")) {
+                            Task {
+                                await prepare()
+                                if let pending = review { await confirm(pending) }
+                            }
                         }
+                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .disabled(busy || locked || identity == nil || !hostMaterialsReady || !ClubHostApplyPort.canReview(text: draft.text))
+                        .accessibilityIdentifier("club.gov.prepare")
                     }
-                    .disabled(busy || locked || identity == nil || !hostMaterialsReady || !ClubHostApplyPort.canReview(text: draft.text))
-                    .accessibilityIdentifier("club.gov.prepare")
+                    if route.operation == .saveCustomer || route.operation == .issueGroupCode {
+                        // CLB-customer-detail-04 / CLB-group-code-02 (fix-r3-club-b): MP 保存 and 出示团码 act on one tap;
+                        // the reviewed command still runs (prepare, then confirm), with no separate 下一步 → 确认 step.
+                        Button(LocalizedStringKey(route.operation == .saveCustomer ? "clubR3b.customer.save" : "clubR3b.groupCode.issue")) {
+                            Task { await submitDirectly() }
+                        }
+                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .disabled(busy || locked || identity == nil || !groupCodeCanIssue)
+                        .accessibilityIdentifier("club.gov.prepare")
+                    } else if Self.directOperations.contains(route.operation) {
+                        // CLB-governance-03 / CLB-roles-04 (fix-r8-club): MP governance and roles act on one tap (governance
+                        // js:435-452, roles js:400-415). Heavy commands still stop once on the consequence sheet (MC-33);
+                        // 分配 stays tappable and names the missing field instead of greying out.
+                        if let directHint {
+                            Text(LocalizedStringKey(directHint)).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                                .accessibilityIdentifier("club.gov.directHint")
+                        }
+                        Button(LocalizedStringKey("club.gov.action." + route.operation.rawValue)) {
+                            if let missing = directMissingField { directHint = missing; return }
+                            directHint = nil
+                            Task { await submitDirectly() }
+                        }
+                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .disabled(busy || locked || identity == nil)
+                        .accessibilityIdentifier("club.gov.prepare")
+                    } else if route.operation != .hostApply {
+                        // CLB-notify-01 (fix-r3-club-b): MP 预览受众 before the send, not a generic 下一步.
+                        Button(LocalizedStringKey(route.operation == .sendNotification ? "clubR3b.notify.preview" : "club.gov.review")) { Task { await prepare() } }
+                            .buttonStyle(.cy(.primary, fullWidth: true))
+                            .disabled(busy || locked || identity == nil || !roleAssignmentReady || !seriesScheduleReady || !seriesLeadReady || !hostMaterialsReady || !notificationAudienceReady || (route.operation == .hostApply && !ClubHostApplyPort.canReview(text: draft.text)))
+                            .accessibilityIdentifier("club.gov.prepare")
+                    }
                 }
-                if route.operation == .saveCustomer || route.operation == .issueGroupCode {
-                    // CLB-customer-detail-04 / CLB-group-code-02 (fix-r3-club-b): MP 保存 and 出示团码 act on one tap;
-                    // the reviewed command still runs (prepare, then confirm), with no separate 下一步 → 确认 step.
-                    Button(LocalizedStringKey(route.operation == .saveCustomer ? "clubR3b.customer.save" : "clubR3b.groupCode.issue")) {
-                        Task { await submitDirectly() }
-                    }
-                    .disabled(busy || locked || identity == nil || !groupCodeCanIssue)
-                    .accessibilityIdentifier("club.gov.prepare")
-                } else if Self.directOperations.contains(route.operation) {
-                    // CLB-governance-03 / CLB-roles-04 (fix-r8-club): MP governance and roles act on one tap (governance
-                    // js:435-452, roles js:400-415). Heavy commands still stop once on the consequence sheet (MC-33);
-                    // 分配 stays tappable and names the missing field instead of greying out.
-                    if let directHint {
-                        Text(LocalizedStringKey(directHint)).font(.footnote).foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("club.gov.directHint")
-                    }
-                    Button(LocalizedStringKey("club.gov.action." + route.operation.rawValue)) {
-                        if let missing = directMissingField { directHint = missing; return }
-                        directHint = nil
-                        Task { await submitDirectly() }
-                    }
-                    .disabled(busy || locked || identity == nil)
-                    .accessibilityIdentifier("club.gov.prepare")
-                } else if route.operation != .hostApply {
-                // CLB-notify-01 (fix-r3-club-b): MP 预览受众 before the send, not a generic 下一步.
-                Button(LocalizedStringKey(route.operation == .sendNotification ? "clubR3b.notify.preview" : "club.gov.review")) { Task { await prepare() } }.disabled(busy || locked || identity == nil || !roleAssignmentReady || !seriesScheduleReady || !seriesLeadReady || !hostMaterialsReady || !notificationAudienceReady || (route.operation == .hostApply && !ClubHostApplyPort.canReview(text: draft.text))).accessibilityIdentifier("club.gov.prepare")
-                }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
     }
 
@@ -572,7 +631,7 @@ import SwiftUI
             if let groupCode {
                 // mp-club r3 pass 8 (MP group-code wxml:38-39 → club-game-code-sheet wxml:9-24): 活动核验团码, the code,
                 // then the session name under it and 保存到相册; no name above the card.
-                Section {
+                CYGroupedSectionCard {
                     ClubGroupCodePresentation(value: groupCode,
                         current: identity == access.identity && scenePhase == .active,
                         onReissue: busy || locked ? nil : { Task { await reissueGroupCode() } },
@@ -580,7 +639,7 @@ import SwiftUI
                 }
             }
             if let receipt {
-                Section {
+                CYGroupedSectionCard("club.gov.acknowledged") {
                     ClubOpsGovernanceSuccess(operation: route.operation)
                     if route.operation == .correctAttendance { Text("clubOpsEvent.correct.success", tableName: "ClubOpsEvent").accessibilityIdentifier("clubOpsEvent.correct.success") }
                     // Campaign counts render once, in the notify card, when the receipt parses as a campaign.
@@ -614,31 +673,30 @@ import SwiftUI
                     if route.operation == .hostApply {
                         hostApplyAllowanceRow(receipt["allowance"])
                     }
-                } header: {
-                    Text("club.gov.acknowledged")
                 }
                 if [.sendNotification, .retryNotification].contains(route.operation), let campaign = try? ClubOpsNotifyCampaign(value: refreshedCampaign ?? receipt) {
                     // MP notify/index.wxml:72-111: 投递状态 is its own section, 刷新 / 刷新中… in the section head,
                     // the five count rows, then 只重试失败项 under the card.
-                    Section {
-                        ClubOpsNotifyCampaignRows(campaign: campaign, outcome: route.operation)
-                        notifyRetryLink
-                        if let campaignRefreshNotice {
-                            Text(campaignRefreshNotice)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("club.notify.refreshNotice")
-                        }
-                    } header: {
+                    CYGroupedSectionCard {
                         HStack(alignment: .firstTextBaseline) {
                             Text("club.notify.deliveryStatus")
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer(minLength: 8)
                             if notifyCampaignID != nil { notifyRefreshButton }
                         }
+                        ClubOpsNotifyCampaignRows(campaign: campaign, outcome: route.operation)
+                        notifyRetryLink
+                        if let campaignRefreshNotice {
+                            Text(campaignRefreshNotice)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("club.notify.refreshNotice")
+                        }
                     }
                 }
-                if route.operation == .hostApply { Section { ClubCreateMyClubLink(identity: identity) } }
+                if route.operation == .hostApply { CYGroupedSectionCard { ClubCreateMyClubLink(identity: identity) } }
             }
     }
 
@@ -849,20 +907,22 @@ import SwiftUI
     /// CLB-apply-06 (MP apply wxml:15-23): the create wizard's step header: four progress capsules, the 第 n 步 line
     /// and a large headline, on the page rather than in a card.
     @ViewBuilder private func applyStepHeader(_ step: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             ProgressView(value: Double(step), total: 4)
                 .accessibilityHidden(true)
             Text(verbatim: ClubPlayerCopy.progressLabel(step, locale: locale))
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("club.player.apply.progress")
             Text(verbatim: ClubPlayerCopy.applyTitle(step: step, locale: locale))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("club.player.apply.stepTitle")
         }
         .textCase(nil)
-        .padding(.bottom, 4)
+        .padding(.bottom, CYDS.Space.x1)
     }
     private var applyReady: Bool {
         applyStep == 0 || ClubHostApplyPort.canAdvance(step: applyStep, text: draft.text)
@@ -870,18 +930,19 @@ import SwiftUI
     /// CLB-r10-nat-apply-03 (MP apply wxml:63-80): which fields are required, the privacy note, then the field
     /// errors, all in the step-1 footer instead of a red `*` and red rows between the inputs.
     @ViewBuilder private var applyContactFooter: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("club.host.requiredFooter")
-            Text("club.host.contactPrivate")
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text("club.host.requiredFooter").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+            Text("club.host.contactPrivate").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
             if applyBlocked, (draft.text["leaderName"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(verbatim: ClubPlayerCopy.applyNameGap(locale)).foregroundStyle(CYColor.dangerText)
+                Text(verbatim: ClubPlayerCopy.applyNameGap(locale)).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
                     .accessibilityIdentifier("club.player.apply.nameGap")
             }
             if applyBlocked, (draft.text["phone"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(verbatim: ClubPlayerCopy.applyPhoneGap(locale)).foregroundStyle(CYColor.dangerText)
+                Text(verbatim: ClubPlayerCopy.applyPhoneGap(locale)).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
                     .accessibilityIdentifier("club.player.apply.phoneGap")
             }
         }
+        .padding(.horizontal, CYDS.Space.x1)
     }
     private var applyAdvanceButton: some View {
         Button {
@@ -891,14 +952,21 @@ import SwiftUI
         } label: {
             Text(verbatim: applyStep == 0 ? ClubPlayerCopy.applyStart(locale) : ClubPlayerCopy.next(locale))
         }
+        .buttonStyle(.cy(.primary, fullWidth: true))
         .disabled(busy || locked || review != nil)
         .accessibilityIdentifier("club.player.apply.next")
     }
     private func setApplyStep(_ next: Int) {
         if reduceMotion { applyStep = next } else { withAnimation(CYMotion.smooth) { applyStep = next } }
     }
-    /// CLB-apply-07 (MP apply wxml:63-113): a persistent label on each input (the optional labels already read （选填）)
-    /// and the MP placeholder inside it; the MP `*` became the step footer's required note (nat-apply-03). Choice fields keep `fieldRow`.
+    private func applyFieldError(_ key: String) -> String? {
+        guard applyBlocked else { return nil }
+        let empty = (draft.text[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if key == "leaderName", empty { return ClubPlayerCopy.applyNameGap(locale) }
+        if key == "phone", empty { return ClubPlayerCopy.applyPhoneGap(locale) }
+        return nil
+    }
+    /// CLB-apply-07 (MP apply wxml:63-113): Revolut 4-state field per input; choice fields keep `fieldRow`.
     @ViewBuilder private func applyFieldRow(_ key: String) -> some View {
         if key == "experience", let choices = draft.choices(key) {
             // CLB-apply-06 (MP apply wxml:94-101): 组织经验 is one radio card per option (create-wizard kit).
@@ -911,36 +979,68 @@ import SwiftUI
             fieldRow(key)
         } else {
             let required = ClubHostApplyFieldCopy.required.contains(key)
-            // CLB-r10-nat-apply-03: a system-labelled row (label leading, field trailing); required-ness is in the footer.
-            LabeledContent {
-                TextField(text: textBinding(key), prompt: Text(LocalizedStringKey("club.host.placeholder." + key))) {
-                    Text(LocalizedStringKey("club.gov.field." + key))
-                }
-                .keyboardType(["maxEventSize", "avgEventSize"].contains(key) ? .numberPad : .default)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityHint(required ? Text("club.host.requiredHint") : Text("club.host.optionalHint"))
-                .accessibilityIdentifier("club.gov.input." + key)
-            } label: {
-                Text(LocalizedStringKey("club.gov.field." + key)).accessibilityHidden(true)
-            }
+            let keyboard: UIKeyboardType = ["maxEventSize", "avgEventSize"].contains(key) ? .numberPad : (key == "phone" ? .phonePad : .default)
+            CYRevolutField(
+                label: appLocalized(String.LocalizationValue(stringLiteral: "club.gov.field." + key), locale: locale),
+                text: textBinding(key),
+                placeholder: appLocalized(String.LocalizationValue(stringLiteral: "club.host.placeholder." + key), locale: locale),
+                errorMessage: applyFieldError(key),
+                keyboard: keyboard
+            )
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            .accessibilityHint(required ? Text("club.host.requiredHint") : Text("club.host.optionalHint"))
+            .accessibilityIdentifier("club.gov.input." + key)
         }
     }
     @ViewBuilder private func fieldRow(_ key: String) -> some View {
         if let choices = draft.choices(key) {
-            Picker(LocalizedStringKey("club.gov.field." + key), selection: textBinding(key)) {
-                ForEach(choices, id: \.self) { Text(LocalizedStringKey("club.gov.choice." + $0)).tag($0) }
-            }.accessibilityIdentifier("club.gov.input." + key)
-        } else {
-            TextField(LocalizedStringKey("club.gov.field." + key), text: textBinding(key), axis: ["content", "reason", "remark"].contains(key) ? .vertical : .horizontal)
-                .keyboardType(["maxEventSize", "avgEventSize", "actualHours"].contains(key) ? .numberPad : .default)
+            HStack {
+                Text(LocalizedStringKey("club.gov.field." + key))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYDS.Space.x2)
+                Picker(LocalizedStringKey("club.gov.field." + key), selection: textBinding(key)) {
+                    ForEach(choices, id: \.self) { Text(LocalizedStringKey("club.gov.choice." + $0)).tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("club.gov.input." + key)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        } else if ["content", "reason", "remark"].contains(key) {
+            let reasonInvalid = key == "reason" && dirty && Self.reasonMode(route.operation) != nil && !ClubGovernanceReportPort.reasonIsValid(draft.text[key] ?? "")
+            let reasonError: String? = if reasonInvalid, let mode = Self.reasonMode(route.operation) {
+                String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: ClubGovernanceReportPort.reasonRequiredKey(mode)), table: "ClubOpsGovernance", locale: locale))
+            } else {
+                nil
+            }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                CYRevolutTextArea(
+                    label: appLocalized(String.LocalizationValue(stringLiteral: "club.gov.field." + key), locale: locale),
+                    text: textBinding(key),
+                    placeholder: appLocalized(String.LocalizationValue(stringLiteral: "club.gov.field." + key), locale: locale),
+                    errorMessage: reasonError,
+                    minHeight: 96
+                )
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("club.gov.input." + key)
-            // Mini inline "reason required" copy; display only (the command validation still blocks blank reasons).
-            if key == "reason", dirty, let mode = Self.reasonMode(route.operation), !ClubGovernanceReportPort.reasonIsValid(draft.text[key] ?? "") {
-                Text(LocalizedStringKey(ClubGovernanceReportPort.reasonRequiredKey(mode)), tableName: "ClubOpsGovernance")
-                    .font(.footnote).foregroundStyle(CYColor.dangerText)
-                    .accessibilityIdentifier("club.gov.reasonRequired")
+                if reasonInvalid, let mode = Self.reasonMode(route.operation) {
+                    Color.clear.frame(width: 1, height: 1)
+                        .accessibilityLabel(Text(LocalizedStringKey(ClubGovernanceReportPort.reasonRequiredKey(mode)), tableName: "ClubOpsGovernance"))
+                        .accessibilityIdentifier("club.gov.reasonRequired")
+                }
             }
+        } else {
+            CYRevolutField(
+                label: appLocalized(String.LocalizationValue(stringLiteral: "club.gov.field." + key), locale: locale),
+                text: textBinding(key),
+                placeholder: appLocalized(String.LocalizationValue(stringLiteral: "club.gov.field." + key), locale: locale),
+                keyboard: ["maxEventSize", "avgEventSize", "actualHours"].contains(key) ? .numberPad : .default
+            )
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            .accessibilityIdentifier("club.gov.input." + key)
         }
     }
     private static func reasonMode(_ operation: ClubGovernanceMutation) -> ClubGovernanceReportPort.ReasonMode? {
@@ -953,7 +1053,14 @@ import SwiftUI
         }
     }
     private func flagRow(_ key: String) -> some View {
-        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key)).tint(CYDS.Tone.success).accessibilityIdentifier("club.gov.input." + key)
+        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key))
+            .tint(CYDS.Tone.success)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .accessibilityIdentifier("club.gov.input." + key)
     }
     private func textBinding(_ key: String) -> Binding<String> { Binding(get: { draft.text[key] ?? "" }, set: { draft.text[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }
     private func flagBinding(_ key: String) -> Binding<Bool> { Binding(get: { draft.flags[key] ?? false }, set: { draft.flags[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }
