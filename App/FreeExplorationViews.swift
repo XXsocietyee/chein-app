@@ -11,6 +11,8 @@ import UIKit
     var chapterFilter: Int? = nil
     /// `productType` other than 2 skips the pack (mini-program `skipPack`).
     var skipsPack = false
+    /// Player role label (`今晚身份 · roleName`) when assigned in cast/team state.
+    var roleName: String? = nil
     let onSelect: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,10 +34,13 @@ import UIKit
                 else if !packOpen && !skipsPack && !presentation.stores.isEmpty {
                     FreeExplorationFoilPack(
                         topicName: snapshot.result.topicName ?? "",
+                        chapterCount: snapshot.result.chapters.count,
                         storeCount: presentation.stores.count,
                         tearing: tearing,
                         onOpen: { openPack(count: presentation.stores.count) }
                     )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYDS.Space.x6)
                     .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 } else {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
@@ -45,7 +50,7 @@ import UIKit
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x3), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CYDS.Space.x3) {
                             ForEach(Array(stores.enumerated()), id: \.element.id) { index, node in
                                 let revealed = !dealing || index < dealt
-                                storeCard(node: node)
+                                storeCard(node: node, index: index)
                                     .opacity(revealed ? 1 : 0)
                                     .scaleEffect(revealed || reduceMotion ? 1 : 0.92)
                                     .offset(y: revealed || reduceMotion ? 0 : 28)
@@ -62,141 +67,311 @@ import UIKit
         }
     }
 
-    private func storeCard(node: PlayNode) -> some View {
-        Button { onSelect(node.id) } label: {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                // Progressive-blur photo card (G11 §6.6): station artwork + chapter & store title over blur.
-                CYPhotoCard(aspectRatio: 4.0 / 3.0) {
-                    PlayStationArtwork(
-                        image: PlayStationImageResolver.station(for: node, in: snapshot.result),
-                        title: node.name ?? "",
-                        aspectRatio: 4.0 / 3.0,
-                        cornerRadius: 0
-                    )
-                    .overlay { if node.locked == true { FreeExplorationTileLock() } }
-                } caption: {
-                    if let label = Self.chapterLabel(for: node, in: snapshot) {
-                        label.cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+    private func storeCard(node: PlayNode, index: Int) -> some View {
+        let isDone = snapshot.isDone(node)
+        let resolved = PlayStationImageResolver.station(for: node, in: snapshot.result)
+        let imageURL = resolved.source.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
+        let fallback = Self.fallbackArtwork(at: index)
+        let openDotColor: Color = Self.isStoreOpen(node.openStatus) ? CYDS.Tone.success : CYDS.Tone.text3
+        return Button { onSelect(node.id) } label: {
+            Color.clear
+                .aspectRatio(0.78, contentMode: .fit)
+                .overlay {
+                    ZStack {
+                        fallback.resizable().scaledToFill()
+                        if let imageURL {
+                            CYAsyncImage(url: imageURL) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { Color.clear }
+                        }
                     }
-                    FreeExplorationStoreName(name: node.name).cyText(.cardTitle)
+                    .saturation(isDone ? 0 : 1)
+                    .brightness(isDone ? -0.18 : 0)
                 }
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    if let title = node.gameTitle, !title.isEmpty {
-                        Text(verbatim: title).cyText(.meta).foregroundStyle(CYDS.Tone.text2).lineLimit(2)
-                    }
-                    if let open = node.openStatus, !open.isEmpty {
-                        Text(verbatim: open).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
-                    }
-                    CYStatusChip(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey), tone: .neutral)
-                    Group {
+                .overlay {
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.08), Color.black.opacity(0.28), Color.black.opacity(0.88)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .overlay { if node.locked == true { FreeExplorationTileLock() } }
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let label = Self.chapterLabel(for: node, in: snapshot) {
+                            label
+                                .cyText(.micro, weight: .semibold)
+                                .foregroundStyle(Color.white)
+                                .lineLimit(1)
+                                .padding(.horizontal, CYDS.Space.x2)
+                                .padding(.vertical, CYDS.Space.x1)
+                                .background(Color.black.opacity(0.52), in: Capsule())
+                        }
+                        if !isDone, let open = node.openStatus, !open.isEmpty {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(openDotColor)
+                                    .frame(width: 6, height: 6)
+                                    .accessibilityHidden(true)
+                                Text(verbatim: open)
+                                    .cyText(.micro)
+                                    .foregroundStyle(Color.white.opacity(0.92))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(Color.black.opacity(0.46), in: Capsule())
+                        }
                         if snapshot.isStoryLocked(node) {
-                            CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
+                            Label("playFree.story.locked", systemImage: "lock.fill")
+                                .cyText(.micro, weight: .semibold)
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, CYDS.Space.x2)
+                                .padding(.vertical, CYDS.Space.x1)
+                                .background(Color.black.opacity(0.56), in: Capsule())
                                 .accessibilityLabel(Text("playFree.story.locked.a11y"))
                                 .accessibilityIdentifier("playFree.story.locked.\(node.id)")
                         } else if node.visitedByTeam == true {
-                            CYStatusChip("playFree.story.visitedByTeam", tone: .info, systemImage: "person.2")
+                            Label("playFree.story.visitedByTeam", systemImage: "person.2")
+                                .cyText(.micro, weight: .semibold)
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, CYDS.Space.x2)
+                                .padding(.vertical, CYDS.Space.x1)
+                                .background(Color.black.opacity(0.56), in: Capsule())
                         }
                     }
-                    .cyMotion(.smooth, value: snapshot.isStoryLocked(node))
+                    .padding(CYDS.Space.x3)
                 }
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x2)
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .cyDomainCard(radius: CYDS.Radius.card, padding: CYDS.Space.x1)
+                .overlay(alignment: .topTrailing) {
+                    if isDone {
+                        HStack(spacing: 3) {
+                            Image(systemName: "checkmark")
+                                .cyText(.micro, weight: .bold)
+                                .accessibilityHidden(true)
+                            Text(verbatim: W8Text.t("已完成", "Done"))
+                                .cyText(.micro, weight: .bold)
+                        }
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(Color.white.opacity(0.92), in: Capsule())
+                        .padding(CYDS.Space.x3)
+                    } else if node.crowded == true {
+                        Text(verbatim: Self.crowdBadgeText(for: node))
+                            .cyText(.micro, weight: .bold)
+                            .foregroundStyle(Color.black)
+                            .lineLimit(1)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(Color.white.opacity(0.92), in: Capsule())
+                            .padding(CYDS.Space.x3)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        FreeExplorationStoreName(name: node.name)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(isDone ? CYDS.Tone.text2 : Color.white)
+                            .lineLimit(1)
+                        if let title = node.gameTitle, !title.isEmpty {
+                            Text(verbatim: title)
+                                .cyText(.caption)
+                                .foregroundStyle(Color.white.opacity(0.72))
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x3)
+                }
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("playFree.store.\(node.id)")
     }
+
+    private static func fallbackArtwork(at index: Int) -> Image {
+        switch abs(index) % 3 {
+        case 1: return MPAsset.BannerCover.feCoffee
+        case 2: return MPAsset.BannerCover.feCraft
+        default: return MPAsset.BannerCover.feNight
+        }
+    }
+
+    private static func isStoreOpen(_ status: String?) -> Bool {
+        guard let status else { return false }
+        let lower = status.lowercased()
+        return status.contains("营业中") || lower.contains("open")
+    }
+
+    private static func crowdBadgeText(for node: PlayNode) -> String {
+        if let mins = node.expectedWaitMinutes, mins > 0 {
+            return W8Text.t("约 \(mins) 分钟", "~\(mins)m wait")
+        }
+        return W8Text.t("排队中", "Busy")
+    }
 }
 
-/// Interactive holographic foil booster pack: drag to tilt and catch specular shimmer, pull across the tear line
-/// or tap to tear open with medium impact haptic and morph into the staggered store card grid.
+/// Interactive vertical metallic foil booster pack (MP `.fx-pack`): drag right to tear the top crimp strip
+/// and reveal a jagged tear mouth + radial bloom & burst rays, or tap to open and deal store tiles.
 @MainActor private struct FreeExplorationFoilPack: View {
     let topicName: String
+    let chapterCount: Int
     let storeCount: Int
     let tearing: Bool
     let onOpen: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragOffset: CGSize = .zero
+    @State private var tearPct: CGFloat = 0
     @State private var isDragging = false
 
-    private var tiltX: Double {
-        guard !reduceMotion else { return 0 }
-        return Double(max(-10, min(10, -dragOffset.height / 8)))
-    }
-
-    private var tiltY: Double {
-        guard !reduceMotion else { return 0 }
-        return Double(max(-10, min(10, dragOffset.width / 8)))
-    }
-
-    private var shimmerShift: CGFloat {
-        guard !reduceMotion else { return 0 }
-        return max(-1, min(1, dragOffset.width / 90))
-    }
+    private let packWidth: CGFloat = 250
+    private let packHeight: CGFloat = 430
+    private var topStripHeight: CGFloat { packHeight * 0.12 }
+    private var bottomStripHeight: CGFloat { packHeight * 0.05 }
+    private var effectiveTear: CGFloat { tearing ? 1 : tearPct }
+    private var showBurst: Bool { effectiveTear > 0.55 }
 
     var body: some View {
-        Button(action: onOpen) {
-            VStack(spacing: CYDS.Space.x5) {
-                tearSeam
-                Spacer(minLength: CYDS.Space.x2)
-                VStack(spacing: CYDS.Space.x2) {
-                    Text(verbatim: topicName)
-                        .cyText(.sectionTitle)
-                        .cyLookTitle()
-                        .foregroundStyle(CYDS.Tone.onAccent)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                    Text("playFree.meta.stores \(storeCount)")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.onAccent.opacity(0.72))
-                }
-                Spacer(minLength: CYDS.Space.x2)
-                ctaPill
+        ZStack {
+            if showBurst && !reduceMotion {
+                burstRays
             }
-            .frame(maxWidth: .infinity, minHeight: 260)
-            .padding(CYDS.Space.x5)
-            .background { foilSurface }
-            .overlay { shimmerOverlay }
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
-            .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing && !isDragging))
-            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-            .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-            .rotationEffect(.degrees(tearing && !reduceMotion ? -3 : 0))
-            .scaleEffect(tearing && !reduceMotion ? 1.05 : (isDragging && !reduceMotion ? 1.02 : 1))
-            .opacity(tearing ? 0 : 1)
-            .cyMotion(.morph, value: dragOffset)
-            .cyMotion(.morph, value: tearing)
+            Button(action: onOpen) {
+                ZStack(alignment: .top) {
+                    packBody
+                    if effectiveTear > 0.01 {
+                        tearMouth
+                    }
+                    topCrimpStrip
+                }
+                .frame(width: packWidth, height: packHeight)
+                .rotationEffect(.degrees(packRotation))
+                .scaleEffect(tearing && !reduceMotion ? 1.06 : (isDragging && !reduceMotion ? 1.02 : 1))
+                .opacity(tearing ? 0 : 1)
+                .cyMotion(.morph, value: tearing)
+                .cyMotion(.morph, value: isDragging)
+            }
+            .buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
+            .simultaneousGesture(tearDragGesture)
+            .accessibilityLabel(Text("playFree.pack.open"))
+            .accessibilityIdentifier("playFree.pack.open")
+            .sensoryFeedback(.impact(weight: .medium), trigger: tearing)
+            .sensoryFeedback(.selection, trigger: showBurst)
         }
-        .buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
-        .simultaneousGesture(tiltDragGesture)
-        .accessibilityLabel(Text("playFree.pack.open"))
-        .accessibilityIdentifier("playFree.pack.open")
-        .sensoryFeedback(.impact(weight: .medium), trigger: tearing)
     }
 
-    private var tearSeam: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            Image(systemName: "scissors")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.onAccent.opacity(0.55))
-                .accessibilityHidden(true)
-            Rectangle()
-                .fill(CYDS.Tone.onAccent.opacity(0.28))
-                .frame(height: 1)
+    private var packRotation: Double {
+        guard !reduceMotion else { return 0 }
+        if tearing { return -1.5 }
+        if isDragging { return -1.0 + Double(tearPct) * 2.5 }
+        return -3.2
+    }
+
+    private var packBody: some View {
+        ZStack(alignment: .topLeading) {
+            foilSurface
+            metallicSheen
+            VStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                Text(verbatim: topicName)
+                    .cyText(.display)
+                    .foregroundStyle(Color.black)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                if chapterCount > 0 {
+                    Text("playFree.meta.chaptersStores \(chapterCount) \(storeCount)")
+                        .cyText(.label)
+                        .foregroundStyle(Color.black.opacity(0.82))
+                } else {
+                    Text("playFree.meta.stores \(storeCount)")
+                        .cyText(.label)
+                        .foregroundStyle(Color.black.opacity(0.82))
+                }
+                Spacer(minLength: 0)
+                HStack {
+                    Spacer(minLength: 0)
+                    ctaHintCapsule
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.top, packHeight * 0.24)
+            .padding(.bottom, bottomStripHeight + CYDS.Space.x5)
+            .padding(.horizontal, CYDS.Space.x5)
+
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                bottomCrimpStrip
+            }
         }
+        .frame(width: packWidth, height: packHeight)
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing && !isDragging))
+    }
+
+    private var topCrimpStrip: some View {
+        ZStack(alignment: .bottom) {
+            foilSurface
+                .frame(width: packWidth, height: packHeight, alignment: .top)
+                .frame(width: packWidth, height: topStripHeight, alignment: .top)
+                .clipped()
+            LinearGradient(
+                colors: [Color.white.opacity(0.28), Color.clear, Color.black.opacity(0.14)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            tearPerforationLine
+        }
+        .frame(width: packWidth, height: topStripHeight)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: CYDS.Radius.inner, topTrailingRadius: CYDS.Radius.inner, style: .continuous))
+        .offset(x: effectiveTear * 240, y: -effectiveTear * 14)
+        .rotationEffect(.degrees(Double(effectiveTear) * 7))
+        .opacity(Double(max(0, 1 - effectiveTear * 0.9)))
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private var ctaPill: some View {
-        Label("playFree.pack.open", systemImage: "sparkles")
-            .cyText(.label)
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Color.black.opacity(0.62), in: Capsule())
+    private var bottomCrimpStrip: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.08)
+            Divider()
+        }
+        .frame(width: packWidth, height: bottomStripHeight)
+        .accessibilityHidden(true)
+    }
+
+    private var tearPerforationLine: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: 0.5))
+            path.addLine(to: CGPoint(x: packWidth, y: 0.5))
+        }
+        .stroke(Color.black.opacity(0.38), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+        .frame(width: packWidth, height: 1)
+        .accessibilityHidden(true)
+    }
+
+    private var tearMouth: some View {
+        FoilTearTeethShape()
+            .fill(Color.black.opacity(0.88))
+            .frame(width: packWidth, height: 26)
+            .frame(width: max(0, packWidth * effectiveTear), height: 26, alignment: .leading)
+            .clipped()
+            .offset(y: topStripHeight - 6)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var ctaHintCapsule: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Text(verbatim: W8Text.t("向右滑动撕开卡包", "Swipe right to tear open"))
+                .cyText(.label)
+            Image(systemName: "chevron.right.2")
+                .cyText(.micro, weight: .bold)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x2)
+        .background(Color.black.opacity(0.74), in: Capsule())
     }
 
     private var foilSurface: some View {
@@ -206,32 +381,155 @@ import UIKit
             .accessibilityHidden(true)
     }
 
-    private var shimmerOverlay: some View {
+    private var metallicSheen: some View {
         LinearGradient(
             colors: [
-                CYDS.Tone.accent.opacity(0),
-                CYDS.Tone.accent.opacity(isDragging ? 0.34 : 0.14),
-                CYDS.Tone.accent.opacity(0)
+                Color.white.opacity(0),
+                Color.white.opacity(isDragging ? 0.36 : 0.18),
+                CYDS.Tone.accent.opacity(isDragging ? 0.20 : 0.08),
+                Color.white.opacity(0)
             ],
-            startPoint: UnitPoint(x: 0.15 + shimmerShift * 0.45, y: 0),
-            endPoint: UnitPoint(x: 0.85 + shimmerShift * 0.45, y: 1)
+            startPoint: UnitPoint(x: 0.1 + effectiveTear * 0.4, y: 0),
+            endPoint: UnitPoint(x: 0.9 + effectiveTear * 0.4, y: 1)
         )
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private var tiltDragGesture: some Gesture {
+    private var burstRays: some View {
+        ZStack {
+            RadialGradient(
+                colors: [Color.white.opacity(0.45), Color.white.opacity(0.12), Color.clear],
+                center: .center,
+                startRadius: 20,
+                endRadius: 210
+            )
+            .frame(width: 360, height: 360)
+            ForEach(0..<10, id: \.self) { index in
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.72), Color.white.opacity(0)],
+                            startPoint: .bottom,
+                            endPoint: .top
+                        )
+                    )
+                    .frame(width: 4, height: 150)
+                    .offset(y: -100)
+                    .rotationEffect(.degrees(Double(index) * 36))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
+    }
+
+    private var tearDragGesture: some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
                 isDragging = true
-                dragOffset = value.translation
+                let progress = max(0, min(1, value.translation.width / 170))
+                tearPct = progress
             }
             .onEnded { value in
-                let shouldTear = abs(value.translation.width) > 56 || value.translation.height < -48
+                let shouldTear = tearPct > 0.55 || abs(value.translation.width) > 96
                 isDragging = false
-                dragOffset = .zero
-                if shouldTear { onOpen() }
+                if shouldTear {
+                    withAnimation(CYMotion.morph) { tearPct = 1 }
+                    onOpen()
+                } else {
+                    withAnimation(CYMotion.morph) { tearPct = 0 }
+                }
             }
+    }
+}
+
+/// Irregular jagged tear mouth revealed as the top crimp strip peels away.
+private struct FoilTearTeethShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: 0))
+        path.addLine(to: CGPoint(x: rect.width, y: 0))
+        let teeth = 14
+        let step = rect.width / CGFloat(teeth)
+        for index in stride(from: teeth, through: 1, by: -1) {
+            let xMid = (CGFloat(index) - 0.5) * step
+            let xLeft = CGFloat(index - 1) * step
+            let depth: CGFloat = index.isMultiple(of: 2) ? rect.height : rect.height * 0.68
+            path.addLine(to: CGPoint(x: xMid, y: depth))
+            path.addLine(to: CGPoint(x: xLeft, y: rect.height * 0.35))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// MP `.fx-ring`: segmented completion ring with 1 arc per store, 10° gaps, green completed arcs.
+private struct FreeExplorationSegmentedRing: View {
+    let done: Int
+    let total: Int
+
+    var body: some View {
+        let count = max(1, total)
+        let gapDegrees: Double = count > 1 ? 10 : 0
+        let stepDegrees = 360.0 / Double(count)
+        let arcFraction = max(0.02, (stepDegrees - gapDegrees) / 360.0)
+        ZStack {
+            ForEach(0..<count, id: \.self) { index in
+                let startAngle = -90.0 + Double(index) * stepDegrees + gapDegrees / 2
+                Circle()
+                    .trim(from: 0, to: arcFraction)
+                    .stroke(
+                        index < done ? CYDS.Tone.success : Color.white.opacity(0.2),
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(startAngle))
+            }
+            VStack(spacing: 1) {
+                Text(verbatim: "\(done)/\(total)")
+                    .cyText(.cardTitle, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .cyNumericRoll(Double(done))
+                Text(verbatim: W8Text.t("已完成", "Done"))
+                    .cyText(.micro)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .frame(width: 72, height: 72)
+    }
+}
+
+/// Full-screen ambient blurred cover backdrop (MP `.fx-bg`) with animated dark veil.
+private struct FreeExplorationAmbientBackdrop: View {
+    let imageURL: URL?
+    let opened: Bool
+
+    var body: some View {
+        ZStack {
+            MPAsset.BannerCover.feNight
+                .resizable()
+                .scaledToFill()
+            if let imageURL {
+                CYAsyncImage(url: imageURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .scaleEffect(1.18)
+        .blur(radius: 36)
+        .overlay {
+            Color.black
+                .opacity(opened ? 0.82 : 0.45)
+                .cyMotion(.smooth, value: opened)
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 /// MP `fx-tile__lock`: lock glyph + 前路未知 centred on the tile photo of a shop the route has not opened yet.
@@ -290,7 +588,7 @@ extension FreeExplorationCardBrowser {
     @ViewBuilder fileprivate func passHead(_ presentation: FreeExplorationPresentation) -> some View {
         let facts = FreeExplorationStoryFacts(snapshot: snapshot)
         let claim = snapshot.result.topicName ?? snapshot.result.chapters.first?.name
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if let claim, !claim.isEmpty {
                 Text(verbatim: claim).cyText(.pageTitle).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("playFree.pass")
@@ -299,36 +597,34 @@ extension FreeExplorationCardBrowser {
                     .accessibilityIdentifier("playFree.pass")
             }
             if let description = snapshot.result.topicDescription ?? snapshot.result.chapters.first?.description, !description.isEmpty {
-                Text(verbatim: description).cyText(.body).foregroundStyle(CYColor.textSecondary)
+                Text(verbatim: description).cyText(.body).foregroundStyle(CYDS.Tone.text2)
             }
-            HStack(spacing: 14) {
+            HStack(spacing: CYDS.Space.x4) {
                 if !facts.isPerkOnly, let unlocked = facts.storyUnlocked, let total = facts.storyTotal {
                     Text("playFree.story.unlocked.count \(unlocked) \(total)")
-                        .font(.subheadline)
-                        .monospacedDigit()
+                        .cyText(.bodyCompact, monospacedDigit: true)
                         .accessibilityIdentifier("playFree.story.unlocked.count")
                 } else if !facts.isPerkOnly, let done = presentation.redeemed, let total = presentation.total {
-                    // Mini-program 已核销环: one ring that fills as stores are redeemed.
-                    CYRing(progress: CYRingMath.fraction(done, of: total), tint: CYColor.textPrimary, diameter: 52, lineWidth: 5) {
-                        Text(verbatim: "\(done)/\(total)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(done)) \(Int(total))"))
-                            .cyText(.micro, monospacedDigit: true)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .cyNumericRoll(Double(done))
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("playFree.redeemed.count \(done) \(total)"))
-                    .accessibilityIdentifier("playFree.redeemed.count")
+                    // MP `.fx-ring`: segmented green completion ring (1 arc per store, 10° gaps).
+                    FreeExplorationSegmentedRing(done: done, total: total)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("playFree.redeemed.count \(done) \(total)"))
+                        .accessibilityIdentifier("playFree.redeemed.count")
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     if snapshot.result.selfPlay == true, let expiry = snapshot.result.expiresAt, !expiry.isEmpty {
-                        Text("playFree.selfPlayBanner \(expiry)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        Text("playFree.selfPlayBanner \(expiry)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if let roleName, !roleName.isEmpty {
+                        Text(verbatim: W8Text.t("今晚身份 · \(roleName)", "Tonight's Role · \(roleName)"))
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
                     }
                     if facts.isPerkOnly {
-                        Text("playFree.meta.stores \(presentation.stores.count)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        Text("playFree.meta.stores \(presentation.stores.count)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     } else {
                         Text("playFree.meta.chaptersStores \(snapshot.result.chapters.count) \(presentation.stores.count)")
-                            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
                 }
             }
@@ -404,6 +700,23 @@ struct FreeExplorationStoreName: View {
     private var themeFacts: PlayThemePresentationFacts? {
         PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
     }
+    private var ambientCoverURL: URL? {
+        let raw = model.snapshot?.result.topicCover ?? model.snapshot?.result.chapters.first?.images.first
+        return raw.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
+    }
+    private var resolvedRoleName: String? {
+        if let direct = castEnding["myRole"]["roleName"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !direct.isEmpty {
+            return direct
+        }
+        if let label = castEnding["myRoleLabel"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty {
+            return label
+        }
+        if let profile = CastPlayerProfile.find(in: castEnding) {
+            if let castConfig, let title = profile.resolvedIdentityTitle(in: castConfig) { return title }
+            return profile.identityTitle
+        }
+        return nil
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -413,7 +726,7 @@ struct FreeExplorationStoreName: View {
                 if !model.available { CYEmptyState(systemImage: "nosign", "playx.disabled") }
                 if model.hasCurrentMediaSnapshot, let snapshot = model.snapshot {
                     FreeExplorationCardBrowser(snapshot: snapshot, packOpen: $packOpen, chapterFilter: chapterFilter,
-                                               skipsPack: themeFacts?.skipsCardPack == true) { id in
+                                               skipsPack: themeFacts?.skipsCardPack == true, roleName: resolvedRoleName) { id in
                         guard model.hasCurrentMediaSnapshot, model.snapshot == snapshot, model.gameplayMode == .freeExploration else { return }
                         selectedStore = id
                     }
@@ -469,7 +782,13 @@ struct FreeExplorationStoreName: View {
                 }
             }.padding(CYSpacing.pageHorizontal)
         }
-        .background(CYColor.bgPage.ignoresSafeArea())
+        .background {
+            FreeExplorationAmbientBackdrop(
+                imageURL: ambientCoverURL,
+                opened: packOpen || themeFacts?.skipsCardPack == true
+            )
+        }
+        .cyTransparentEdgeNav()
         .sheet(isPresented: $endingShown) {
             if let ending = model.ending { FreeExplorationEndingLetter(ending: ending) }
         }
@@ -577,6 +896,7 @@ struct FreeExplorationStoreName: View {
     @State private var showingReview = false
     @State private var issue: PlayExperienceError?
     @State private var storeToastMessage: String?
+    @State private var openMerchant = false
     @Environment(\.locale) private var locale
     private var node: PlayNode? {
         guard model.gameplayMode == .freeExploration else { return nil }
@@ -589,68 +909,78 @@ struct FreeExplorationStoreName: View {
         }
         return model.extras[nodeID]?.dispatchedTask
     }
+    private var storePhotoURL: URL? {
+        guard let node, let snapshot = model.snapshot else { return nil }
+        let resolved = PlayStationImageResolver.station(for: node, in: snapshot.result)
+        return resolved.source.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
+    }
     var body: some View {
         let context = model.interactionContext
-        List {
-            if let node, let snapshot = model.snapshot {
-                Section {
-                    FreeExplorationStoreName(name: node.name).cyText(.sheetTitle)
-                    Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
-                    // mp-journey r3 (MP fx-hero order): 小瘾说 hook right under the name.
-                    if let hook = node.hookText, !hook.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("playFree.hero.hook").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Text(verbatim: hook)
-                        }
-                        .accessibilityElement(children: .combine)
+        ScrollView {
+            VStack(spacing: CYDS.Space.x5) {
+                if let node, let snapshot = model.snapshot {
+                    heroFlipCard(node: node, snapshot: snapshot)
+                        .padding(.top, CYDS.Space.x2)
+                    chapterAndHookCard(node: node, snapshot: snapshot)
+                    if let dispatched = activeDispatchedTask {
+                        dispatchedTaskCard(dispatched)
                     }
-                }
-                if let dispatched = activeDispatchedTask {
-                    Section {
-                        CYStatusChip(
-                            verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Today's Mystery Task"),
-                            tone: .info,
-                            systemImage: "shippingbox.fill"
-                        )
-                        Text(verbatim: dispatched.displayName)
-                            .cyText(.cardTitle)
-                        if let rule = dispatched.playerRuleInstructions {
-                            Text(verbatim: rule)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(.secondary)
+                    if snapshot.isStoryLocked(node) {
+                        CYGroupedSectionCard {
+                            FreeExplorationLockCard(node: node, snapshot: snapshot, arrival: arrival, context: context)
                         }
-                    }
-                    .accessibilityIdentifier("playFree.random.dispatchedTask")
-                }
-                if snapshot.isStoryLocked(node) {
-                    FreeExplorationLockCard(node: node, snapshot: snapshot, arrival: arrival, context: context)
-                } else if !snapshot.isLocked(node) {
-                    if let description = node.description { Section { Text(verbatim: description) } }
-                    if let hours = node.businessTime { LabeledContent("play.businessTime") { Text(verbatim: hours) } }
-                    if model.hasCurrentMediaSnapshot, node.npc != nil, let shopNPC {
-                        Section {
-                            ShopNPCNodeEntrance(name: shopNPC.name, makeCoordinator: shopNPC.makeCoordinator, greeting: shopNPC.greeting,
-                                makeScriptedGuide: { scope in ShopNPCScriptedGuideSource(runtime: model, nodeID: nodeID, conversation: scope) }).id(shopNPC.identity)
+                    } else if !snapshot.isLocked(node) {
+                        shopAndNavCard(node: node)
+                        if let title = node.gameTitle, !title.isEmpty {
+                            gameAndPrepCard(node: node, title: title)
+                        }
+                        visitStepsAndReferenceCard(node: node)
+                        if let perkName = node.perk?.name, !perkName.isEmpty {
+                            perkCard(name: perkName, rule: node.perk?.redeemRule)
+                        }
+                        if arrival?.offer(for: node.id) == nil, node.done != true, node.selfReported != true,
+                           let task = FreeExplorationPresentation.evidenceTask(for: node, in: snapshot), let device {
+                            CYGroupedSectionCard {
+                                PlayDeviceTaskSection(model: device, task: task, interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) })
+                            }
                         }
                     }
-                    if let story = storyDestination(node) { NavigationLink("playFree.story") { story } }
-                    PlatformExternalMapHost(destination: .init(name: node.name ?? "", address: node.address,
-                        latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
-                    FreeExplorationHeroPerkAndGame(node: node)
-                    FreeExplorationVisitSteps(node: node)
-                    if let storeDayModel { PlayStoreDayMerchantEntry(nodeID: nodeID, make: storeDayModel, makeExternalMaps: makeExternalMaps, mediaScope: mediaScope) }
-                    // In-store games, redemption codes and missing evidence steps have no native flow yet;
-                    // their placeholder notices are not shown.
-                    if arrival?.offer(for: node.id) == nil, node.done != true, node.selfReported != true,
-                       let task = FreeExplorationPresentation.evidenceTask(for: node, in: snapshot), let device {
-                        PlayDeviceTaskSection(model: device, task: task, interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) })
+                    if model.unresolved {
+                        CYGroupedSectionCard {
+                            Text(LocalizedStringKey(model.hasModeRecoveryBlock ? "playMode.recoveryBlocked" : "playFree.proof.pending"))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
                     }
+                    if let issue {
+                        CYGroupedSectionCard {
+                            PlayExperienceIssueView(issue: issue)
+                        }
+                    }
+                } else if model.phase == .loading || model.phase == .submitting {
+                    CYSkeleton(label: "playx.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                } else {
+                    CYEmptyState(systemImage: "storefront", "playFree.store.unavailable")
+                        .padding(.horizontal, CYDS.Space.pageX)
                 }
-                if model.unresolved { Text(LocalizedStringKey(model.hasModeRecoveryBlock ? "playMode.recoveryBlocked" : "playFree.proof.pending")) }
-                if let issue { PlayExperienceIssueView(issue: issue) }
-            } else if model.phase == .loading || model.phase == .submitting { ProgressView("playx.loading") }
-            else { CYEmptyState(systemImage: "storefront", "playFree.store.unavailable") }
-        }.cyGroupedSurface()
+            }
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .background {
+            FreeExplorationAmbientBackdrop(imageURL: storePhotoURL, opened: true)
+        }
+        .cyTransparentEdgeNav()
+        .safeAreaInset(edge: .bottom) {
+            if let node, let snapshot = model.snapshot, !snapshot.isStoryLocked(node), !snapshot.isLocked(node), storeDayModel != nil {
+                stickyBottomCTA(node: node)
+            }
+        }
+        .navigationDestination(isPresented: $openMerchant) {
+            if let storeDayModel {
+                PlayStoreDayMerchantDestination(nodeID: nodeID, make: storeDayModel, makeExternalMaps: makeExternalMaps, mediaScope: mediaScope)
+            }
+        }
         .refreshable { if model.phase != .loading && model.phase != .submitting { await model.load() } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -685,6 +1015,355 @@ struct FreeExplorationStoreName: View {
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: arrivalLocation) } }
             .onDisappear { device?.cancel(); arrival?.cancel(); review = nil; model.cancelReview() }
     }
+
+    private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
+        let introText = node.description ?? node.hookText ?? node.cardHookLong
+        return CY3DFlipCard(width: 240, height: 310) {
+            ZStack(alignment: .bottomLeading) {
+                MPAsset.BannerCover.feNight
+                    .resizable()
+                    .scaledToFill()
+                if let url = storePhotoURL {
+                    CYAsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Color.clear }
+                }
+                LinearGradient(
+                    colors: [Color.clear, Color.black.opacity(0.25), Color.black.opacity(0.86)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    FreeExplorationStoreName(name: node.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                    Text(verbatim: W8Text.t("轻触翻转看章节引子", "Tap to flip for chapter intro"))
+                        .cyText(.micro)
+                        .foregroundStyle(Color.white.opacity(0.74))
+                }
+                .padding(CYDS.Space.x4)
+            }
+            .frame(width: 240, height: 310)
+            .clipped()
+        } back: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                if let label = FreeExplorationCardBrowser.chapterLabel(for: node, in: snapshot) {
+                    label
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                if let introText, !introText.isEmpty {
+                    Text(verbatim: introText)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(9)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    FreeExplorationStoreName(name: node.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                Spacer(minLength: 0)
+                Text(verbatim: W8Text.t("轻触翻回封面", "Tap to flip back"))
+                    .cyText(.micro)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            .padding(CYDS.Space.x5)
+            .frame(width: 240, height: 310, alignment: .topLeading)
+            .background(CYDS.Tone.card)
+        }
+    }
+
+    private func chapterAndHookCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                if let label = FreeExplorationCardBrowser.chapterLabel(for: node, in: snapshot) {
+                    label
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                FreeExplorationStoreName(name: node.name)
+                    .cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                // mp-journey r3 (MP fx-hero order): 小瘾说 hook right under the name.
+                if let hook = node.hookText, !hook.isEmpty {
+                    Divider()
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text("playFree.hero.hook")
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(verbatim: hook)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func dispatchedTaskCard(_ dispatched: PlayRandomDispatchedTask) -> some View {
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                CYStatusChip(
+                    verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Today's Mystery Task"),
+                    tone: .info,
+                    systemImage: "shippingbox.fill"
+                )
+                Text(verbatim: dispatched.displayName)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                if let rule = dispatched.playerRuleInstructions {
+                    Text(verbatim: rule)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+        }
+        .accessibilityIdentifier("playFree.random.dispatchedTask")
+    }
+
+    private func shopAndNavCard(node: PlayNode) -> some View {
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                HStack(spacing: CYDS.Space.x3) {
+                    ZStack {
+                        MPAsset.BannerCover.feNight.resizable().scaledToFill()
+                        if let url = storePhotoURL {
+                            CYAsyncImage(url: url) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { Color.clear }
+                        }
+                    }
+                    .frame(width: 52, height: 52)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        FreeExplorationStoreName(name: node.name)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if let hours = node.businessTime, !hours.isEmpty {
+                            Text(verbatim: hours)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else if let open = node.openStatus, !open.isEmpty {
+                            Text(verbatim: open)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                if let description = node.description, !description.isEmpty {
+                    Text(verbatim: description)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                if model.hasCurrentMediaSnapshot, node.npc != nil, let shopNPC {
+                    Divider()
+                    ShopNPCNodeEntrance(
+                        name: shopNPC.name,
+                        makeCoordinator: shopNPC.makeCoordinator,
+                        greeting: shopNPC.greeting,
+                        makeScriptedGuide: { scope in ShopNPCScriptedGuideSource(runtime: model, nodeID: nodeID, conversation: scope) }
+                    )
+                    .id(shopNPC.identity)
+                }
+                if let story = storyDestination(node) {
+                    Divider()
+                    NavigationLink("playFree.story") { story }
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.link)
+                }
+                Divider()
+                PlatformExternalMapHost(
+                    destination: .init(name: node.name ?? "", address: node.address, latitude: node.latitude, longitude: node.longitude),
+                    scope: mediaScope,
+                    makeModel: makeExternalMaps
+                )
+            }
+        }
+    }
+
+    private func gameAndPrepCard(node: PlayNode, title: String) -> some View {
+        let headerKey: LocalizedStringKey = {
+            switch node.validationMethod {
+            case 2: return "playFree.hero.game.photo"
+            case 1, 3: return "playFree.hero.game.quiz"
+            case 4: return "playFree.hero.game.checkIn"
+            default: return "playFree.hero.game"
+            }
+        }()
+        let steps = FreeExplorationHeroPerkAndGame.steps(node.playerRuleInstructions)
+        return CYGroupedSectionCard(headerKey) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text(verbatim: title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                if node.durationMinutes != nil || (node.players?.isEmpty == false) {
+                    HStack(spacing: CYDS.Space.x4) {
+                        if let minutes = node.durationMinutes, minutes > 0 {
+                            Label { Text("playFree.hero.minutes \(minutes)") } icon: { Image(systemName: "clock") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        if let players = node.players, !players.isEmpty {
+                            Label { Text(verbatim: players) } icon: { Image(systemName: "person.2") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                if !steps.isEmpty {
+                    Divider()
+                    Text("playFree.hero.howTo")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                            Text(verbatim: "\(index + 1).")
+                                .cyText(.meta, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text3)
+                            Text(verbatim: step)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if let materials = node.requiredMaterials, !materials.isEmpty {
+                    Divider()
+                    Text("playFree.hero.materials")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: materials)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+        }
+    }
+
+    private func visitStepsAndReferenceCard(node: PlayNode) -> some View {
+        CYGroupedSectionCard("playx.merchant.steps") {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                visitStepRow(index: 1, done: node.arrived == true, titleKey: "playx.merchant.scan", detail: nil, detailKey: "playx.merchant.scan.detail")
+                visitStepRow(
+                    index: 2,
+                    done: node.selfReported == true,
+                    titleKey: "playx.merchant.photo",
+                    detail: node.arrived == true ? node.photoRequirement : nil,
+                    detailKey: node.arrived == true ? "playx.merchant.photo.default" : "playx.merchant.photo.locked"
+                )
+                visitStepRow(index: 3, done: node.done == true, titleKey: "playx.merchant.verify", detail: nil, detailKey: "playx.merchant.verify.detail")
+                Divider()
+                HStack(spacing: CYDS.Space.x3) {
+                    referenceStat(value: PlayNode.formatQueueCount(node.inStoreLoad), labelKey: "playx.merchant.stat.load")
+                    referenceStat(value: FreeExplorationVisitSteps.formatStat(node.servicePerHour), labelKey: "playx.merchant.stat.perHour")
+                    referenceStat(value: PlayNode.formatQueueCount(node.expectedWaitMinutes), labelKey: "playx.merchant.stat.wait")
+                }
+                if node.quantityUnavailable == true {
+                    Text("playx.merchant.degraded.quantity")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+        }
+    }
+
+    private func visitStepRow(index: Int, done: Bool, titleKey: LocalizedStringKey, detail: String?, detailKey: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            Image(systemName: done ? "checkmark.circle.fill" : "\(index).circle")
+                .cyText(.cardTitle)
+                .foregroundStyle(done ? CYDS.Tone.success : CYDS.Tone.text3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titleKey)
+                    .cyText(.label)
+                    .foregroundStyle(done ? CYDS.Tone.text : CYDS.Tone.text2)
+                if let detail, !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                } else {
+                    Text(detailKey)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func referenceStat(value: String, labelKey: LocalizedStringKey) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.cardTitle, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
+            Text(labelKey)
+                .cyText(.micro)
+                .foregroundStyle(CYDS.Tone.text3)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x2)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func perkCard(name: String, rule: String?) -> some View {
+        CYGroupedSectionCard("playFree.hero.perk") {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                Image(systemName: "gift.fill")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if let rule, !rule.isEmpty {
+                        Text(verbatim: rule)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } else {
+                        Text("playFree.hero.perk.defaultRule")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func stickyBottomCTA(node: PlayNode) -> some View {
+        let isDone = node.done == true
+        return VStack(spacing: 0) {
+            Divider()
+            Button {
+                openMerchant = true
+            } label: {
+                Text(verbatim: isDone ? W8Text.t("已核销", "Redeemed") : W8Text.t("开始互动 获得奖励！", "Start & Earn Rewards!"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cyPrimary(fullWidth: true))
+            .disabled(isDone)
+            .accessibilityIdentifier("storeDayPage.entry." + String(nodeID))
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .background(CYDS.Tone.bg)
+    }
+
     private func prepare(_ evidence: PlayCompletionEvidence, context: PlayInteractionContext?) {
         guard let node, let snapshot = model.snapshot, FreeExplorationPresentation.evidenceTask(for: node, in: snapshot) != nil else { return }
         do { review = try model.review(nodeID: nodeID, evidence: evidence, context: context); showingReview = true; issue = nil }
@@ -698,20 +1377,20 @@ struct FreeExplorationStoreName: View {
     let arrival: PlayArrivalService?
     let context: PlayInteractionContext?
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                 .accessibilityLabel(Text("playFree.story.locked.a11y"))
                 .accessibilityIdentifier("playFree.story.locked.\(node.id)")
-            Text("playFree.story.lockedCard").font(.subheadline)
-            if let hook = node.cardHookLong, !hook.isEmpty { Text(verbatim: hook) }
-            if node.addressHidden != true, let address = node.address, !address.isEmpty { Text(verbatim: address) }
+            Text("playFree.story.lockedCard").cyText(.bodyCompact)
+            if let hook = node.cardHookLong, !hook.isEmpty { Text(verbatim: hook).cyText(.bodyCompact) }
+            if node.addressHidden != true, let address = node.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
             if let hours = node.businessTime, !hours.isEmpty { LabeledContent("play.businessTime") { Text(verbatim: hours) } }
             if node.visitCheck == .scan {
-                Text("playFree.story.scanUnlock")
+                Text("playFree.story.scanUnlock").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             } else if node.visitCheck == .online {
-                Text("playFree.story.unlock.scan")
+                Text("playFree.story.unlock.scan").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             } else {
-                Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
+                Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             }
             if let arrival {
                 PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context)

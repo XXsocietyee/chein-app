@@ -14,7 +14,7 @@ import SwiftUI
     }
 }
 
-@MainActor private struct PlayStoreDayMerchantDestination: View {
+@MainActor struct PlayStoreDayMerchantDestination: View {
     let nodeID: Int
     let make: (Int) -> PlayStoreDayCoordinator?
     let makeExternalMaps: (@MainActor () -> PlatformExternalMaps)?
