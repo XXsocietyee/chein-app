@@ -367,17 +367,16 @@ import SwiftUI
             }.accessibilityIdentifier("account.growthCenter")
         }
         if showsPassportOverview {
-            CYGroupedSectionCard {
-                PassportOverviewSection(reader: session.roamExperienceReader, album: session.roamAlbumMetadataReader, growth: session.growthCenterReader, refreshToken: memberRefreshToken, onOpenTickets: { showsTicketPass = true },
-                                        // verify-r1: 票夹 is the card's pill; no second 票夹 circle 250 pt lower (same destination).
-                                        showsTicketsAction: false,
-                                        // mp-mine r3: MP 成就 has no Wallet / Messages buttons; Wallet is a 我的 → 我的资产 row, Messages the toolbar entry.
-                                        showsActions: false,
-                                        onOpenWallet: { showsPassportWallet = true }, onOpenMessages: { showsPassportMessages = true },
-                                        onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
-                                        onOpenBadges: { showsPassportBadges = true },
-                                        badgeWall: session.profileReader)
-            }
+            PassportOverviewSection(reader: session.roamExperienceReader, album: session.roamAlbumMetadataReader, growth: session.growthCenterReader, refreshToken: memberRefreshToken, onOpenTickets: { showsTicketPass = true },
+                                    // verify-r1: 票夹 is the card's pill; no second 票夹 circle 250 pt lower (same destination).
+                                    showsTicketsAction: false,
+                                    // mp-mine r3: MP 成就 has no Wallet / Messages buttons; Wallet is a 我的 → 我的资产 row, Messages the toolbar entry.
+                                    showsActions: false,
+                                    onOpenWallet: { showsPassportWallet = true }, onOpenMessages: { showsPassportMessages = true },
+                                    onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
+                                    onOpenBadges: { showsPassportBadges = true },
+                                    badgeWall: session.profileReader)
+                .padding(.horizontal, CYDS.Space.pageX)
         }
         CYGroupedSectionCard("account.section.collection") {
             ProfileAccountLinks(reader:session.profileReader, part: .collection)

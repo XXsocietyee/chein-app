@@ -71,6 +71,7 @@ import SwiftUI
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(CYDS.Tone.bg)
         .sensoryFeedback(.success, trigger: arrival.phase == .succeeded, condition: CYHapticTransition.isOn)
         .accessibilityIdentifier("nativeR2.freeExplore.arrival")
     }
@@ -125,26 +126,26 @@ import SwiftUI
     @ViewBuilder private var actions: some View {
         if arrival.phase == .succeeded {
             Button { dismiss(); onOpenStore() } label: {
-                Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
+                Text("nativeR2.freeExplore.map.open")
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .accessibilityIdentifier("nativeR2.freeExplore.arrival.open")
         } else if arrival.offer(for: nodeID) != nil {
             Button {
                 let context = model.interactionContext
                 Task { await arrival.arrive(nodeID: nodeID, context: context) }
             } label: {
-                Label("playArrival.action", systemImage: "location.fill").frame(maxWidth: .infinity)
+                Label("playArrival.action", systemImage: "location.fill")
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .disabled(arrival.isBusy || arrival.phase == .unknown)
             .accessibilityIdentifier("playArrival.action")
         } else {
             // Scan / online unlocks and stores that need no arrival continue on the store page.
             Button { dismiss(); onOpenStore() } label: {
-                Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
+                Text("nativeR2.freeExplore.map.open")
             }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: true))
         }
     }
 }

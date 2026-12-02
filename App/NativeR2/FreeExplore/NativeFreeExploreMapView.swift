@@ -277,6 +277,7 @@ import SwiftUI
         }
         .presentationDetents([peekDetent, .medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .presentationBackground(CYDS.Tone.bg)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
         .cySheet(item: arrivalItem) { item in
@@ -300,110 +301,147 @@ import SwiftUI
         Binding(get: { arrivalStore.map(ArrivalItem.init(id:)) }, set: { arrivalStore = $0?.id })
     }
 
+    private var sheetHairline: some View {
+        Rectangle()
+            .fill(CYDS.Tone.hairline)
+            .frame(height: 0.5)
+            .accessibilityHidden(true)
+    }
+
     private var sheetList: some View {
-        List {
-            if model.phase == .loading && model.snapshot == nil {
-                Section { CYSkeleton(variant: .routeTimeline, label: "playx.loading").listRowBackground(Color.clear).accessibilityIdentifier("playFree.loading") }
-            }
-            if let issue = model.issue { Section { PlayExperienceIssueView(issue: issue) } }
-            if !model.available {
-                ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled")).listRowBackground(Color.clear)
-            }
-            if let snapshot {
-                if snapshot.availability == .registrationRequired {
-                    Section { Label("playFree.registrationRequired", systemImage: "ticket") }
-                } else if stores.isEmpty {
-                    ContentUnavailableView("playFree.stores.empty", systemImage: "storefront").listRowBackground(Color.clear)
-                } else {
-                    nextStopSection(snapshot)
-                    progressSection(snapshot)
-                    allStopsSection(snapshot)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                if model.phase == .loading && model.snapshot == nil {
+                    CYSkeleton(variant: .routeTimeline, label: "playx.loading")
+                        .accessibilityIdentifier("playFree.loading")
                 }
-                rewardSection
-                if model.unresolved {
-                    Section {
+                if let issue = model.issue {
+                    PlayExperienceIssueView(issue: issue)
+                }
+                if !model.available {
+                    ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled"))
+                }
+                if let snapshot {
+                    if snapshot.availability == .registrationRequired {
+                        Label("playFree.registrationRequired", systemImage: "ticket")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } else if stores.isEmpty {
+                        ContentUnavailableView("playFree.stores.empty", systemImage: "storefront")
+                    } else {
+                        nextStopSection(snapshot)
+                        sheetHairline
+                        progressSection(snapshot)
+                        sheetHairline
+                        allStopsSection(snapshot)
+                    }
+                    rewardSection
+                    if model.unresolved {
                         Label(LocalizedStringKey(model.hasModeRecoveryBlock ? "playMode.recoveryBlocked" : "playFree.proof.pending"),
                               systemImage: "hourglass")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
+                    endingSection(snapshot)
                 }
-                endingSection(snapshot)
+                NativeFreeExploreArchiveSections(model: model)
             }
-            NativeFreeExploreArchiveSections(model: model)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
+        .scrollIndicators(.hidden)
         .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
-    // MARK: Next-stop card
+    // MARK: Next-stop card (Single focal venue block, zero nested cards)
 
     @ViewBuilder private func nextStopSection(_ snapshot: PlaySnapshot) -> some View {
         if let node = nextStore {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("nativeR2.freeExplore.map.next")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
                     // Design pass roam (P1): the distance to the next store leads, large and rolling (P2).
                     if let meters = distance(to: node) {
                         distanceText(meters)
                             .cyText(.dataXL, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
                             .contentTransition(.numericText(value: meters))
                             .animation(reduceMotion ? nil : .default, value: meters)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .accessibilityIdentifier("nativeR2.freeExplore.next.distance")
                     }
-                    FreeExplorationStoreName(name: node.name).font(.title3.weight(.semibold))
+                    FreeExplorationStoreName(name: node.name)
+                        .cyText(.sheetTitle)
+                        .foregroundStyle(CYDS.Tone.text)
                     Text(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
                     if let hook = node.hookText, !hook.isEmpty {
-                        Text(verbatim: hook).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        Text(verbatim: hook)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
                     }
                     if node.crowded == true {
                         Label("playx.merchant.crowd.queue", systemImage: "person.3")
-                            .font(.subheadline)
+                            .cyText(.meta)
                             .foregroundStyle(.orange)
                     }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("nativeR2.freeExplore.next")
-                // P3: the one primary action comes first; 步行前往 / 跳过 sit under it, quieter.
+
+                // Solid white 52pt primary CTA (`查看门店` / `我已到达`).
                 primaryAction(node)
-                HStack {
+
+                // Lightweight secondary action row (`步行前往` / `跳过`) — zero nested grey boxes.
+                HStack(spacing: CYDS.Space.x4) {
                     NativeFreeExploreWalkButton(destination: .init(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
                                                                    latitude: node.latitude, longitude: node.longitude),
                                                 scope: mediaScope, makeModel: makeExternalMaps)
+                    Rectangle()
+                        .fill(CYDS.Tone.hairline)
+                        .frame(width: 0.5, height: 18)
+                        .accessibilityHidden(true)
                     Button {
                         skip(node)
                     } label: {
                         Label("nativeR2.freeExplore.map.skip", systemImage: "forward")
-                            .frame(maxWidth: .infinity)
+                            .cyText(.bodyMedium)
+                            .foregroundStyle(openStores(snapshot).count < 2 ? CYDS.Tone.text3 : CYDS.Tone.text2)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.plain)
                     .disabled(openStores(snapshot).count < 2)
                     .accessibilityIdentifier("nativeR2.freeExplore.skip")
                 }
-            } header: {
-                Text("nativeR2.freeExplore.map.next")
             }
         } else if FreeExplorationPresentation(snapshot: snapshot)?.isFullyRedeemed == true {
-            Section {
-                Label("nativeR2.freeExplore.map.allDone", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(CYColor.successText)
-            }
+            Label("nativeR2.freeExplore.map.allDone", systemImage: "checkmark.seal.fill")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.success)
         }
     }
 
     @ViewBuilder private func primaryAction(_ node: PlayNode) -> some View {
         if arrival?.offer(for: node.id) != nil {
             Button { arrivalStore = node.id } label: {
-                Label("playArrival.action", systemImage: "location.fill").frame(maxWidth: .infinity)
+                Label("playArrival.action", systemImage: "location.fill")
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .accessibilityIdentifier("playArrival.action")
         } else {
             Button { open(node.id) } label: {
-                Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
+                Text("nativeR2.freeExplore.map.open")
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .accessibilityIdentifier("nativeR2.freeExplore.open")
         }
     }
@@ -413,52 +451,90 @@ import SwiftUI
     @ViewBuilder private func progressSection(_ snapshot: PlaySnapshot) -> some View {
         let facts = FreeExplorationStoryFacts(snapshot: snapshot)
         let presentation = FreeExplorationPresentation(snapshot: snapshot)
-        Section {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if let done = presentation?.redeemed, let total = presentation?.total {
                 ProgressView(value: Double(done), total: Double(max(total, 1))) {
                     Text("nativeR2.freeExplore.map.progress")
+                        .cyText(.meta, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
                 } currentValueLabel: {
-                    Text(verbatim: "\(done)/\(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))"))
+                    Text(verbatim: "\(done)/\(total)")
+                        .cyText(.meta, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))"))
                 }
+                .tint(CYDS.Tone.text)
                 .accessibilityIdentifier("playFree.redeemed.count")
             }
             if !facts.isPerkOnly, let unlocked = facts.storyUnlocked, let total = facts.storyTotal {
                 LabeledContent("nativeR2.freeExplore.map.storyUnlocked") {
-                    Text(verbatim: "\(unlocked)/\(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: unlocked)) \(String(describing: total))"))
+                    Text(verbatim: "\(unlocked)/\(total)")
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: unlocked)) \(String(describing: total))"))
                 }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("playFree.story.unlocked.count")
             }
-            if let expiry = snapshot.result.expiresAt { LabeledContent("play.expiresAt") { Text(verbatim: expiry) } }
-        } footer: {
-            if let note = snapshot.result.timeNote { Text(verbatim: note) }
+            if let expiry = snapshot.result.expiresAt {
+                LabeledContent("play.expiresAt") { Text(verbatim: expiry).foregroundStyle(CYDS.Tone.text2) }
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            if let note = snapshot.result.timeNote {
+                Text(verbatim: note)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
         }
     }
 
-    // MARK: All stops
+    // MARK: All stops (Clean unboxed rows with 0.5pt hairlines)
 
     private func allStopsSection(_ snapshot: PlaySnapshot) -> some View {
         // Design pass roam (P4): what is left stays in view; finished stores fold into 已完成 (n).
         let pending = stores.filter { !snapshot.isDone($0) }
         let done = stores.filter { snapshot.isDone($0) }
-        return Section {
-            ForEach(pending) { node in stopRow(node, snapshot) }
-            if !done.isEmpty {
-                DisclosureGroup(isExpanded: $showsDoneStops) {
-                    ForEach(done) { node in stopRow(node, snapshot) }
-                } label: {
-                    Label {
-                        Text("design.roam.doneSection \(done.count)")
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    }
-                }
-                .accessibilityIdentifier("nativeR2.freeExplore.doneStops")
-            }
-        } header: {
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text("nativeR2.freeExplore.map.allStops")
-        } footer: {
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            VStack(spacing: 0) {
+                ForEach(Array(pending.enumerated()), id: \.element.id) { index, node in
+                    if index > 0 { sheetHairline }
+                    stopRow(node, snapshot)
+                        .padding(.vertical, CYDS.Space.x3)
+                }
+                if !done.isEmpty {
+                    if !pending.isEmpty { sheetHairline }
+                    DisclosureGroup(isExpanded: $showsDoneStops) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(done.enumerated()), id: \.element.id) { index, node in
+                                if index > 0 { sheetHairline }
+                                stopRow(node, snapshot)
+                                    .padding(.vertical, CYDS.Space.x3)
+                            }
+                        }
+                    } label: {
+                        Label {
+                            Text("design.roam.doneSection \(done.count)")
+                                .cyText(.bodyMedium)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } icon: {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(CYDS.Tone.success)
+                        }
+                        .padding(.vertical, CYDS.Space.x3)
+                    }
+                    .tint(CYDS.Tone.text2)
+                    .accessibilityIdentifier("nativeR2.freeExplore.doneStops")
+                }
+            }
             if stores.contains(where: { Self.coordinate($0) == nil }) {
                 Text("nativeR2.freeExplore.map.noCoordinates")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
             }
         }
     }
@@ -621,9 +697,13 @@ import SwiftUI
     @State private var review = false
     var body: some View {
         Button { review = true } label: {
-            Label("nativeR2.freeExplore.map.walk", systemImage: "figure.walk").frame(maxWidth: .infinity)
+            Label("nativeR2.freeExplore.map.walk", systemImage: "figure.walk")
+                .cyText(.bodyMedium)
+                .foregroundStyle((model == nil || model?.state == .gated || model?.state == .opening) ? CYDS.Tone.text3 : CYDS.Tone.text2)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+        .buttonStyle(.plain)
         .disabled(model == nil || model?.state == .gated || model?.state == .opening)
         .accessibilityIdentifier("platform.map.open")
         .cySheet(isPresented: $review) {

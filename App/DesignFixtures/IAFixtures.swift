@@ -97,14 +97,15 @@ struct IAPassportFixture: View {
     var badgeTotal: Int? = nil
     var body: some View {
         NavigationStack {
-            Form {
-                // mp-mine r3 (19:36 sweep): no developer placeholder line on a player screen; the identity card
-                // is shown by d2-me, this fixture hosts only the passport overview.
-                Section { PassportOverviewContent(stampCount: count, badges: badges, badgeTotal: badgeTotal) }
-                    .listRowBackground(CYColor.bgSurface)
+            ScrollView {
+                // Revolut Business Zero-Gravity Top: 3 circular quick-action buttons float directly on CYDS.Tone.bg
+                // canvas with tactile metallic stamp & badge cards below (zero outer grey card around actions).
+                PassportOverviewContent(stampCount: count, badges: badges, badgeTotal: badgeTotal)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
             }
-            .scrollContentBackground(.hidden)
-            .cyDomainPageBackground()
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyRootHeader(.mine)
             .cyPassportStampHost()
         }
