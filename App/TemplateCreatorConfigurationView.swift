@@ -4,6 +4,8 @@ import Combine
 @MainActor struct TemplateCreatorConfigurationView: View {
     @ObservedObject var model: TemplateAuthoringModel
     let family: TemplateCreatorFamily
+    var embedded: Bool = false
+
     private var issues: [TemplateCreatorIssue] { model.draft.advanced.creatorIssues(family) }
     private var usesHotspotPlacement: Bool { family == .hiddenObject && TemplateHotspotPlacement(model.draft.advanced).isSupported && TemplateHotspotPlacement(model.draft.advanced).sceneURL != nil }
     private var usesPredictionPlan: Bool { family == .predict && TemplatePredictionPlan(model.draft.advanced).isSupported }
@@ -11,42 +13,140 @@ import Combine
     /// (`TemplateAuthoringAnswerRuleFields`), so this page leaves them out.
     private var answerRuleFieldIDs: [String] { TemplateCreatorAnswerRules.fieldIDs(family, advanced: model.draft.advanced) }
     private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) && !answerRuleFieldIDs.contains($0.id) } }
+
     var body: some View {
-        Form {
-            Section {
-                Toggle("templateAuthor.moduleEnabled", isOn: Binding(get: { model.draft.advanced.enabled(family.rawValue) }, set: { model.draft.advanced.setCreatorEnabled(family, $0) }))
-                    .accessibilityHint(Text(LocalizedStringKey(family.providerKey)))
-                Text(LocalizedStringKey(family.providerKey)).font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+        if embedded {
+            embeddedContent
+                .disabled(!model.canEdit)
+                .accessibilityIdentifier("creator.form." + family.rawValue)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    TemplateGlassModuleCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            Toggle(
+                                "templateAuthor.moduleEnabled",
+                                isOn: Binding(
+                                    get: { model.draft.advanced.enabled(family.rawValue) },
+                                    set: { model.draft.advanced.setCreatorEnabled(family, $0) }
+                                )
+                            )
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityHint(Text(LocalizedStringKey(family.providerKey)))
+                            Text(LocalizedStringKey(family.providerKey))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if model.draft.advanced.enabled(family.rawValue) {
+                        embeddedContent
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
-            if model.draft.advanced.enabled(family.rawValue) {
-                if family == .check {
-                    Section { NavigationLink { TemplateCheckPresetView(model: model) } label: { TemplateCheckPresetEntryLabel() } }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
+            .navigationTitle(LocalizedStringKey(family.labelKey))
+            .navigationBarTitleDisplayMode(.inline)
+            .disabled(!model.canEdit)
+            .accessibilityIdentifier("creator.form." + family.rawValue)
+        }
+    }
+
+    private var embeddedContent: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            TemplateGlassModuleCard(titleKey: family.labelKey) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if family == .check {
+                        NavigationLink { TemplateCheckPresetView(model: model) } label: {
+                            glassLinkRow(systemImage: "slider.horizontal.3") { TemplateCheckPresetEntryLabel() }
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
+                    }
+                    if family == .scan && TemplateScanResponseConfiguration(model.draft.advanced).isSupported {
+                        NavigationLink { TemplateScanResponseEditor(model: model) } label: {
+                            glassLinkRow(systemImage: "viewfinder") { Text("templateScan.title") }
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
+                        TemplateCreatorFieldsView(
+                            model: model,
+                            family: family,
+                            fields: configurationFields.filter { !TemplateScanResponseConfiguration.managedFields.contains($0.id) },
+                            path: []
+                        )
+                    } else {
+                        TemplateCreatorFieldsView(model: model, family: family, fields: configurationFields, path: [])
+                    }
+                    if usesHotspotPlacement {
+                        Divider()
+                        NavigationLink { TemplateHotspotPlacementView(model: model) } label: {
+                            glassLinkRow(systemImage: "scope") { Text("templateHotspots.title") }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if usesPredictionPlan {
+                        Divider()
+                        NavigationLink { TemplatePredictionPlanEditor(model: model) } label: {
+                            glassLinkRow(systemImage: "chart.line.uptrend.xyaxis") { Text("templatePrediction.title") }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Divider()
+                    NavigationLink {
+                        TemplateCreatorRehearsalView(draft: model.draft.advanced, family: family)
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Image(systemName: "play.circle.fill")
+                                .cyText(.bodyMedium)
+                                .foregroundStyle(CYDS.Tone.link)
+                            Text("creator.rehearse")
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.link)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                        }
+                        .padding(.vertical, CYDS.Space.x1)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!issues.isEmpty)
                 }
-                if family == .scan && TemplateScanResponseConfiguration(model.draft.advanced).isSupported {
-                    Section { NavigationLink { TemplateScanResponseEditor(model: model) } label: { Label("templateScan.title", systemImage: "viewfinder") } }
-                    TemplateCreatorFieldsView(model: model, family: family, fields: configurationFields.filter { !TemplateScanResponseConfiguration.managedFields.contains($0.id) }, path: [])
-                } else {
-                TemplateCreatorFieldsView(model: model, family: family, fields: configurationFields, path: [])
-                }
-                if usesHotspotPlacement {
-                    Section { NavigationLink { TemplateHotspotPlacementView(model: model) } label: { Label("templateHotspots.title", systemImage: "scope") } }
-                }
-                if usesPredictionPlan {
-                    Section { NavigationLink { TemplatePredictionPlanEditor(model: model) } label: { Label("templatePrediction.title", systemImage: "chart.line.uptrend.xyaxis") } }
-                }
-                Section("creator.review") {
-                    NavigationLink { TemplateCreatorRehearsalView(draft: model.draft.advanced, family: family) } label: { Label("creator.rehearse", systemImage: "play.circle") }.disabled(!issues.isEmpty)
-                }
-                if !issues.isEmpty {
-                    Section("templateAuthor.validationTitle") {
-                        ForEach(issues) { issue in VStack(alignment: .leading) {
-                            Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
-                        } }
+            }
+            if !issues.isEmpty {
+                TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        ForEach(issues) { issue in
+                            Label(LocalizedStringKey(issue.labelKey), systemImage: "exclamationmark.circle")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.danger)
+                        }
                     }
                 }
             }
-        }.formStyle(.grouped).navigationTitle(LocalizedStringKey(family.labelKey)).navigationBarTitleDisplayMode(.inline).disabled(!model.canEdit)
-            .accessibilityIdentifier("creator.form." + family.rawValue)
+        }
+    }
+
+    private func glassLinkRow<LabelContent: View>(systemImage: String, @ViewBuilder label: () -> LabelContent) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: systemImage)
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            label()
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+        }
+        .padding(.vertical, CYDS.Space.x1)
     }
 }
 
@@ -56,12 +156,12 @@ import Combine
     let fields: [TemplateCreatorField]
     let path: [TemplateCreatorPath]
     @ViewBuilder var body: some View {
-            if TemplateChoiceMemory.isOptionPath(family, path) {
-                let memory = TemplateChoiceMemory(model.draft.advanced, family: family, optionPath: path)
-                if memory.isSupported {
-                    TemplateChoiceMemoryFields(model: model, family: family, optionPath: path).id(memory.scopeFingerprint)
-                }
+        if TemplateChoiceMemory.isOptionPath(family, path) {
+            let memory = TemplateChoiceMemory(model.draft.advanced, family: family, optionPath: path)
+            if memory.isSupported {
+                TemplateChoiceMemoryFields(model: model, family: family, optionPath: path).id(memory.scopeFingerprint)
             }
+        }
         ForEach(fields) { field in
             if family == .multiplayer, path.isEmpty, ["roles", "turnOrder"].contains(field.id), TemplateMultiplayerPlan(model.draft.advanced).isSupported {
                 if field.id == "roles" {
@@ -124,9 +224,11 @@ import Combine
                 }
             } else if family == .compare && field.id == "maxAttempts" {
                 Toggle("creator.compare.limitAttempts", isOn: Binding(get: { current != .null }, set: { write($0 ? .number(3) : nil) }))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("creator.compare.limitAttempts")
                 if current != .null { control.accessibilityIdentifier("creator.field.compare.maxAttempts") }
-                else { Text("creator.compare.unlimited").foregroundStyle(.secondary) }
+                else { Text("creator.compare.unlimited").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
             } else if usesProfileRows {
                 profileRows.accessibilityIdentifier("creator.field.profile." + field.id)
             } else if field.id == "kind", let index = profileQuestionIndex, profileComposition.isSupported {
@@ -141,90 +243,203 @@ import Combine
         switch field.kind {
         case .text(let max, let required, _):
             if family == .photoCheck, path == [.field("frameUrl")], TemplatePhotoFrameConfiguration(model.draft.advanced).isSupported {
-                NavigationLink("templateFrame.title") { TemplatePhotoFrameEditor(model: model) }
-            } else {
-            VStack(alignment: .leading) {
-                // MP card: the label stays above the field when the MP gives its own placeholder.
-                if let promptKey = TemplateCreatorSchema.prompt(field, family: family, mode: object["mode"]?.string) {
-                    Text(LocalizedStringKey(field.labelKey)).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField(LocalizedStringKey(field.labelKey), text: text, prompt: Text(LocalizedStringKey(promptKey)), axis: .vertical).textInputAutocapitalization(.never)
-                } else {
-                    TextField(LocalizedStringKey(field.labelKey), text: text, axis: .vertical).textInputAutocapitalization(.never)
+                NavigationLink { TemplatePhotoFrameEditor(model: model) } label: {
+                    HStack {
+                        Text("templateFrame.title").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .padding(.vertical, CYDS.Space.x1)
                 }
-                HStack { if required { Text("creator.required") }; Spacer(); Text(verbatim: "\(text.wrappedValue.utf16.count)/\(max)").accessibilityLabel(Text("a11y.value.characters \(Int(text.wrappedValue.utf16.count)) \(Int(max))")) }.font(.footnote).foregroundStyle(.secondary)
-            }
+                .buttonStyle(.plain)
+            } else {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(LocalizedStringKey(field.labelKey))
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    if let promptKey = TemplateCreatorSchema.prompt(field, family: family, mode: object["mode"]?.string) {
+                        TextField(LocalizedStringKey(field.labelKey), text: text, prompt: Text(LocalizedStringKey(promptKey)), axis: .vertical)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .textInputAutocapitalization(.never)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    } else {
+                        TextField(LocalizedStringKey(field.labelKey), text: text, axis: .vertical)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .textInputAutocapitalization(.never)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    }
+                    HStack {
+                        if required { Text("creator.required") }
+                        Spacer()
+                        Text(verbatim: "\(text.wrappedValue.utf16.count)/\(max)")
+                            .monospacedDigit()
+                            .accessibilityLabel(Text("a11y.value.characters \(Int(text.wrappedValue.utf16.count)) \(Int(max))"))
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                }
             }
         case .number(let min, let max, let integer):
-            VStack(alignment: .leading) {
-                HStack(spacing: CYSpacing.s1_5) {
-                    TextField(LocalizedStringKey(field.labelKey), text: text).keyboardType(.numbersAndPunctuation)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(LocalizedStringKey(field.labelKey))
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: CYDS.Space.x2)
+                    TextField(LocalizedStringKey(field.labelKey), text: text)
+                        .cyText(.numericBody)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.numbersAndPunctuation)
+                        .frame(minWidth: 72, maxWidth: 120)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .background(CYDS.Tone.raised, in: Capsule())
                     // Design hand-off r1 CF-47 / CF-48: unit as a suffix; 积分 is the only currency.
                     if let unit = TemplateCreatorFieldView.units[field.id] {
-                        EditorKitText.text(unit.key).foregroundStyle(.secondary)
+                        EditorKitText.text(unit.key)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                 }
-                if max < 1e15 { Text(verbatim: "\(min.formatted()) … \(max.formatted())").font(.footnote).foregroundStyle(.secondary) }
-                if integer { Text("creator.integer").font(.footnote).foregroundStyle(.secondary) }
+                HStack(spacing: CYDS.Space.x2) {
+                    if max < 1e15 {
+                        Text(verbatim: "\(min.formatted()) … \(max.formatted())")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                    if integer {
+                        Text("creator.integer")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                }
                 if family == .hiddenObject && ["x", "y"].contains(field.id) {
                     Slider(value: Binding(get: { current.number ?? 0.5 }, set: { write(.number($0)) }), in: 0...1)
                         .accessibilityLabel(Text(LocalizedStringKey(field.labelKey)))
                 }
+                if family == .photoCheck && field.id == "minConfidence" {
+                    Slider(value: Binding(get: { current.number ?? 60 }, set: { write(.number($0.rounded())) }), in: 0...100, step: 5)
+                        .accessibilityLabel(Text(LocalizedStringKey(field.labelKey)))
+                }
             }
         case .choice(let choices):
-            Picker(LocalizedStringKey(field.labelKey), selection: text) {
-                ForEach(choices, id: \.self) { value in Text(LocalizedStringKey("creator.choice." + (value.isEmpty ? "empty" : value))).tag(value) }
+            HStack {
+                Text(LocalizedStringKey(field.labelKey))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Picker(LocalizedStringKey(field.labelKey), selection: text) {
+                    ForEach(choices, id: \.self) { value in
+                        Text(LocalizedStringKey("creator.choice." + (value.isEmpty ? "empty" : value))).tag(value)
+                    }
+                }
+                .labelsHidden()
+                .tint(CYDS.Tone.link)
             }
         case .toggle:
             if field.id == "terminal", let index = branchStepIndex, let step = branchStep {
                 TemplateBranchTerminalFields(model: model, stepIndex: index).id(step.id)
             } else {
                 Toggle(LocalizedStringKey(field.labelKey), isOn: Binding(get: { current.bool }, set: { write(.bool($0)) }))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
             }
         case .stateValue:
             TextField(LocalizedStringKey(["ADD_TAG", "HAS_TAG"].contains(object["op"]?.string ?? "") ? "creator.field.tagValue" : field.labelKey), text: text)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
                 .textInputAutocapitalization(.never)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x2)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         case .object(let fields):
             if field.id == "override" {
                 Toggle(LocalizedStringKey(field.labelKey), isOn: Binding(get: { current.object != nil }, set: { write($0 ? .object(TemplateCreatorSchema.defaults(fields)) : nil) }))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
             }
             if current.object != nil {
-                NavigationLink(LocalizedStringKey(field.labelKey)) {
-                    Form { TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path) }.navigationTitle(LocalizedStringKey(field.labelKey)).navigationBarTitleDisplayMode(.inline)
+                NavigationLink {
+                    ScrollView {
+                        TemplateGlassModuleCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path)
+                            }
+                        }
+                        .padding(CYDS.Space.pageX)
+                    }
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .navigationTitle(LocalizedStringKey(field.labelKey))
+                    .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    HStack {
+                        Text(LocalizedStringKey(field.labelKey)).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .padding(.vertical, CYDS.Space.x1)
                 }
+                .buttonStyle(.plain)
             }
         case .rows(let fields, let minimum, let maximum, _):
             if TemplateEffectList.isEffectPath(family, path), TemplateEffectList(model.draft.advanced, family: family, path: path).isSupported {
-                NavigationLink { TemplateEffectListView(model: model, family: family, path: path, titleKey: field.labelKey) }
-                    label: { LabeledContent(LocalizedStringKey(field.labelKey), value: String(rows.count)) }
-            } else {
-            NavigationLink {
-                if family == .pricePair, path == [.field("items")], TemplatePictureChoices(model.draft.advanced).isSupported {
-                    TemplatePictureChoiceEditor(model: model)
-                } else {
-                List {
-                    ForEach(rows.indices, id: \.self) { index in
-                        NavigationLink {
-                            Form { TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path + [.index(index)]) }
-                                .navigationTitle(LocalizedStringKey(field.labelKey)).navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: rowLabel(index))
-                                Text(verbatim: "\(index + 1)").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                    }.onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
-                        .onMove { source, destination in var copy = rows; copy.move(fromOffsets: source, toOffset: destination); write(.array(copy)) }
-                    if family == .branch, path == [.field("steps")], branchComposition.isSupported {
-                        TemplateBranchAddRowButton(model: model)
-                    } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
-                        TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
-                    } else {
-                        Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }.disabled(rows.count >= maximum)
-                    }
-                    Text(verbatim: "\(rows.count) / \(minimum)…\(maximum)").font(.footnote).foregroundStyle(.secondary)
-                }.toolbar { EditButton() }.navigationTitle(LocalizedStringKey(field.labelKey)).navigationBarTitleDisplayMode(.inline)
+                NavigationLink { TemplateEffectListView(model: model, family: family, path: path, titleKey: field.labelKey) } label: {
+                    countRowLabel(field.labelKey, count: rows.count)
                 }
-            } label: { LabeledContent(LocalizedStringKey(field.labelKey), value: String(rows.count)) }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink {
+                    if family == .pricePair, path == [.field("items")], TemplatePictureChoices(model.draft.advanced).isSupported {
+                        TemplatePictureChoiceEditor(model: model)
+                    } else {
+                        List {
+                            ForEach(rows.indices, id: \.self) { index in
+                                NavigationLink {
+                                    ScrollView {
+                                        TemplateGlassModuleCard {
+                                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                                TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path + [.index(index)])
+                                            }
+                                        }
+                                        .padding(CYDS.Space.pageX)
+                                    }
+                                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                                    .navigationTitle(LocalizedStringKey(field.labelKey))
+                                    .navigationBarTitleDisplayMode(.inline)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                        Text(verbatim: rowLabel(index)).cyText(.body)
+                                        Text(verbatim: "\(index + 1)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                }
+                            }
+                            .onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
+                            .onMove { source, destination in var copy = rows; copy.move(fromOffsets: source, toOffset: destination); write(.array(copy)) }
+                            if family == .branch, path == [.field("steps")], branchComposition.isSupported {
+                                TemplateBranchAddRowButton(model: model)
+                            } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
+                                TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
+                            } else {
+                                Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }.disabled(rows.count >= maximum)
+                            }
+                            Text(verbatim: "\(rows.count) / \(minimum)…\(maximum)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .toolbar { EditButton() }
+                        .navigationTitle(LocalizedStringKey(field.labelKey))
+                        .navigationBarTitleDisplayMode(.inline)
+                    }
+                } label: {
+                    countRowLabel(field.labelKey, count: rows.count)
+                }
+                .buttonStyle(.plain)
             }
         case .strings(_, let max, let length): stringRows(max: max, length: length)
         case .poems:
@@ -232,22 +447,55 @@ import Combine
                 if family == .dailySign, TemplateDailyPoemPool(model.draft.advanced).isSupported {
                     TemplateDailyPoemEditor(model: model)
                 } else {
-                List {
-                    ForEach(rows.indices, id: \.self) { index in
-                        NavigationLink {
-                            Form {
-                                TemplateCreatorFieldView(model: model, family: family, field: .init("poemLines", .strings(min: 1, max: 4, length: 24), .array([])), path: path + [.index(index)])
-                            }.navigationTitle("creator.field.poemLines").navigationBarTitleDisplayMode(.inline)
-                        } label: { Text(verbatim: (rows[index].array ?? []).compactMap(\.string).joined(separator: " / ")) }
-                    }.onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
+                    List {
+                        ForEach(rows.indices, id: \.self) { index in
+                            NavigationLink {
+                                ScrollView {
+                                    TemplateGlassModuleCard {
+                                        TemplateCreatorFieldView(model: model, family: family, field: .init("poemLines", .strings(min: 1, max: 4, length: 24), .array([])), path: path + [.index(index)])
+                                    }
+                                    .padding(CYDS.Space.pageX)
+                                }
+                                .background(CYDS.Tone.bg.ignoresSafeArea())
+                                .navigationTitle("creator.field.poemLines")
+                                .navigationBarTitleDisplayMode(.inline)
+                            } label: { Text(verbatim: (rows[index].array ?? []).compactMap(\.string).joined(separator: " / ")) }
+                        }
+                        .onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
                         // Design hand-off r1 CF-60: every list editor reorders by drag.
                         .onMove { source, destination in var copy = rows; copy.move(fromOffsets: source, toOffset: destination); write(.array(copy)) }
-                    Button("creator.add") { var copy = rows; copy.append(.array([.string("")])); write(.array(copy)) }.disabled(rows.count >= 60)
-                }.navigationTitle(LocalizedStringKey(field.labelKey)).navigationBarTitleDisplayMode(.inline)
+                        Button("creator.add") { var copy = rows; copy.append(.array([.string("")])); write(.array(copy)) }.disabled(rows.count >= 60)
+                    }
+                    .navigationTitle(LocalizedStringKey(field.labelKey))
+                    .navigationBarTitleDisplayMode(.inline)
                 }
-            } label: { LabeledContent(LocalizedStringKey(field.labelKey), value: String(rows.count)) }
+            } label: {
+                countRowLabel(field.labelKey, count: rows.count)
+            }
+            .buttonStyle(.plain)
         }
     }
+
+    private func countRowLabel(_ key: String, count: Int) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Text(LocalizedStringKey(key))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: 0)
+            Text(verbatim: "\(count)")
+                .cyText(.caption, weight: .semibold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(CYDS.Tone.raised, in: Capsule())
+            Image(systemName: "chevron.right")
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+        }
+        .padding(.vertical, CYDS.Space.x1)
+    }
+
     private var branchComposition: TemplateBranchComposition { .init(model.draft.advanced) }
     private var branchStepIndex: Int? {
         guard family == .branch, path.count == 3, path[0] == .field("steps"), case .index(let index) = path[1] else { return nil }
@@ -275,23 +523,56 @@ import Combine
         if case .rows(let fields, _, _, _) = field.kind {
             NavigationLink {
                 TemplateProfileQuestionRowsEditor(model: model, questionIndex: profileQuestionIndex) { index in
-                    Form { TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path + [.index(index)]) }
-                        .navigationTitle(LocalizedStringKey(field.labelKey)).navigationBarTitleDisplayMode(.inline)
+                    ScrollView {
+                        TemplateGlassModuleCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                TemplateCreatorFieldsView(model: model, family: family, fields: fields, path: path + [.index(index)])
+                            }
+                        }
+                        .padding(CYDS.Space.pageX)
+                    }
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .navigationTitle(LocalizedStringKey(field.labelKey))
+                    .navigationBarTitleDisplayMode(.inline)
                 }
-            } label: { LabeledContent(LocalizedStringKey(field.labelKey), value: String(rows.count)) }
+            } label: {
+                countRowLabel(field.labelKey, count: rows.count)
+            }
+            .buttonStyle(.plain)
         }
     }
     private func stringRows(max: Int, length: Int) -> some View {
-        VStack(alignment: .leading) {
-            Text(LocalizedStringKey(field.labelKey)).font(.headline)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(LocalizedStringKey(field.labelKey))
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
             ForEach(rows.indices, id: \.self) { index in
-                HStack {
+                HStack(spacing: CYDS.Space.x2) {
                     TextField(LocalizedStringKey(field.labelKey), text: Binding(get: { rows.indices.contains(index) ? rows[index].string ?? "" : "" }, set: { value in var copy = rows; guard copy.indices.contains(index) else { return }; copy[index] = .string(value); write(.array(copy)) }))
-                    Button { var copy = rows; guard copy.indices.contains(index) else { return }; copy.remove(at: index); write(.array(copy)) } label: { Image(systemName: "minus.circle") }.accessibilityLabel("creator.remove")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    Button { var copy = rows; guard copy.indices.contains(index) else { return }; copy.remove(at: index); write(.array(copy)) } label: {
+                        Image(systemName: "minus.circle")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.danger)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("creator.remove")
                 }
             }
-            Button("creator.add") { var copy = rows; copy.append(.string("")); write(.array(copy)) }.disabled(rows.count >= max)
-            Text(verbatim: "≤ \(max) × \(length)").font(.footnote).foregroundStyle(.secondary)
+            Button { var copy = rows; copy.append(.string("")); write(.array(copy)) } label: {
+                Label("creator.add", systemImage: "plus.circle")
+                    .cyText(.bodyCompact, weight: .medium)
+                    .foregroundStyle(rows.count >= max ? CYDS.Tone.text3 : CYDS.Tone.link)
+            }
+            .buttonStyle(.plain)
+            .disabled(rows.count >= max)
+            Text(verbatim: "≤ \(max) × \(length)")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
         }
     }
 }
@@ -531,7 +812,7 @@ enum TemplateCheckPresetText {
     }
     var body: some View {
         Form {
-            Section { Text(verbatim: text(.retained)).font(.footnote).foregroundStyle(.secondary) } header: { Text(verbatim: text(.scope)) }
+            Section { Text(verbatim: text(.retained)).cyText(.caption).foregroundStyle(CYDS.Tone.text2) } header: { Text(verbatim: text(.scope)) }
             if controller.visibleConfiguration?.isSupported == true {
                 Section {
                     Picker(text(.luck), selection: controller.luckBinding) {

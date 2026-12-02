@@ -1,90 +1,455 @@
 import SwiftUI
 
-/// Screens r4 · Figma 237:71933 `GameplayPickerSheet` (CF-51, SR2-19; detents `.fraction(0.62)` / `.large`), laid out
-/// as the MP 选择玩法 sheet (`publish/temp/index.wxml:1656-1680`, mp-publish H-11): category tabs in MP group order,
-/// the rows of one category (icon · name · description · check), the picked type's description in the footer.
-/// Tapping a row selects it (`.selection`); the **one** confirm is 完成 in the header. While the sheet is locked every
-/// row stays in place, dimmed, with the reason as its description (MP `g.reason`).
+/// Categorized Liquid Glass gameplay picker matching MP `node-game-catalog.js`.
+/// Exposes all 5 MP categories (问答 / 推理 / 互动 / 挑战 / 营销) with horizontal `CYFilterChip`
+/// category pills and a 2-column frosted glass game card grid.
 struct TemplateGameplayPickerSheet: View {
+    enum Category: String, CaseIterable, Identifiable {
+        case all = "全部"
+        case quiz = "问答"
+        case inference = "推理"
+        case interact = "互动"
+        case challenge = "挑战"
+        case marketing = "营销"
+
+        var id: String { rawValue }
+        var systemImage: String {
+            switch self {
+            case .all: return "square.grid.2x2"
+            case .quiz: return "questionmark.bubble"
+            case .inference: return "puzzlepiece.extension"
+            case .interact: return "sparkles"
+            case .challenge: return "bolt.fill"
+            case .marketing: return "qrcode.viewfinder"
+            }
+        }
+    }
+
+    enum Payload: Equatable {
+        case method(TemplateAuthoringMethod)
+        case advancedGame(TemplateAdvancedGame)
+        case d20
+        case creatorFamily(TemplateCreatorFamily, mode: String?, method: TemplateAuthoringMethod)
+        case infoOnly(reason: String)
+    }
+
+    struct CatalogItem: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let summary: String
+        let systemImage: String
+        let category: Category
+        let badge: String?
+        let payload: Payload
+
+        var isInfoOnly: Bool {
+            if case .infoOnly = payload { return true }
+            return false
+        }
+    }
+
     let current: TemplateAuthoringMethod
     var locked: Bool = false
     let commit: (TemplateAuthoringMethod) -> Void
-    /// r9 C-T8b: MP pages/publish/utils/publish/node-game-catalog.js:27-33, :110-118 — the 推理 group
-    /// (排序 / 连线 / 分类) is picked from the same sheet. A pick enables that advanced section; nil hides the group.
+    /// Enables a `TemplateAdvancedGame` section (e.g. sort/match/classify/coin/dice/react/shake/quiet/countdown/stopwatch/compass/shout).
     let commitGame: ((TemplateAdvancedGame) -> Void)?
+    /// Enables a `TemplateCreatorFamily` section with optional mode (`TYPE`/`PICK`/`SHOT`/`CARD`/etc.) and validationMethod.
+    let commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)?
+    /// Enables `diceRoll` in `d20` mode.
+    let commitD20: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var selectedCategory: Category = .all
     @State private var selection: String?
+    @State private var selectTick = 0
 
-    init(current: TemplateAuthoringMethod, locked: Bool = false, commit: @escaping (TemplateAuthoringMethod) -> Void,
-         commitGame: ((TemplateAdvancedGame) -> Void)? = nil) {
+    init(
+        current: TemplateAuthoringMethod,
+        locked: Bool = false,
+        commit: @escaping (TemplateAuthoringMethod) -> Void,
+        commitGame: ((TemplateAdvancedGame) -> Void)? = nil,
+        commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)? = nil,
+        commitD20: (() -> Void)? = nil,
+        activeKey: String? = nil
+    ) {
         self.current = current
         self.locked = locked
         self.commit = commit
         self.commitGame = commitGame
-        _selection = State(initialValue: String(current.rawValue))
+        self.commitCreatorFamily = commitCreatorFamily
+        self.commitD20 = commitD20
+        _selection = State(initialValue: activeKey ?? Self.defaultSelectionID(for: current))
     }
 
-    private static let gamePrefix = "game."
-    private var picked: TemplateAuthoringMethod? { selection.flatMap(Int.init).flatMap(TemplateAuthoringMethod.init(rawValue:)) }
-    private var pickedGame: TemplateAdvancedGame? {
-        guard let selection, selection.hasPrefix(Self.gamePrefix) else { return nil }
-        return TemplateAdvancedGame(rawValue: String(selection.dropFirst(Self.gamePrefix.count)))
+    private static func defaultSelectionID(for method: TemplateAuthoringMethod) -> String {
+        switch method {
+        case .text: return "qaText"
+        case .choice: return "qaPick"
+        case .photo: return "qaShot"
+        case .scan: return "scan"
+        case .gps: return "method.gps"
+        case .sensor: return "method.sensor"
+        case .preference: return "method.preference"
+        case .manual: return "method.manual"
+        }
+    }
+
+    private var allItems: [CatalogItem] {
+        Self.catalogItems(current: current, includeAdvanced: commitGame != nil, includeCreator: commitCreatorFamily != nil)
+    }
+
+    private var visibleItems: [CatalogItem] {
+        if selectedCategory == .all { return allItems }
+        return allItems.filter { $0.category == selectedCategory }
+    }
+
+    private var selectedItem: CatalogItem? {
+        allItems.first { $0.id == selection }
+    }
+
+    private var canConfirm: Bool {
+        guard !locked, let item = selectedItem else { return false }
+        return !item.isInfoOnly
     }
 
     var body: some View {
-        EditorSheetPage(
-            title: ConfigR4Text.text("config.gameplay.title"),
-            leading: .close,
-            doneEnabled: (picked != nil || pickedGame != nil) && !locked,
-            onDone: {
-                if let game = pickedGame, !locked {
-                    // MP catalog: the 推理 games carry validationMethod 0 (manual).
-                    if current != .manual { commit(.manual) }
-                    commitGame?(game)
-                } else if let picked, picked != current, !locked { commit(picked) }
-                dismiss()
+        NavigationStack {
+            VStack(spacing: 0) {
+                categoryRail
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        if locked {
+                            lockedBanner
+                        }
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: CYDS.Space.x3),
+                                GridItem(.flexible(), spacing: CYDS.Space.x3)
+                            ],
+                            spacing: CYDS.Space.x3
+                        ) {
+                            ForEach(visibleItems) { item in
+                                gameCard(item)
+                            }
+                        }
+                        .accessibilityIdentifier("config.gameplay.grid")
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
+                }
             }
-        ) {
-            EditorGameplayPickerGrid(choices: choices, selection: $selection)
-                .accessibilityIdentifier("config.gameplay.grid")
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(ConfigR4Text.text("config.gameplay.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Text("templateAuthor.cancel")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        applySelection()
+                        dismiss()
+                    } label: {
+                        Text(verbatim: "完成")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(canConfirm ? CYDS.Tone.link : CYDS.Tone.text3)
+                    }
+                    .disabled(!canConfirm)
+                }
+            }
+            .sensoryFeedback(.selection, trigger: selectTick)
         }
     }
 
-    /// MP `node-game-catalog.js` group order: 问答类 → 推理类 → 互动类 → 挑战类 (each group keeps its own order).
-    private var choices: [EditorGameplayChoice] {
-        methodChoices(in: "config.gameplay.category.quiz") + inferenceChoices
-            + methodChoices(in: "config.gameplay.category.interact") + methodChoices(in: "config.gameplay.category.challenge")
-    }
-
-    private func methodChoices(in categoryKey: String) -> [EditorGameplayChoice] {
-        let methods: [TemplateAuthoringMethod] = TemplateAuthoringMethod.allCases.filter {
-            Self.categoryKey($0) == categoryKey && Self.isListed($0, current: current)
+    private var categoryRail: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(Category.allCases) { category in
+                    let count = category == .all
+                        ? allItems.count
+                        : allItems.filter { $0.category == category }.count
+                    CYFilterChip(
+                        verbatim: category.rawValue,
+                        systemImage: category.systemImage,
+                        count: count,
+                        isSelected: selectedCategory == category
+                    ) {
+                        withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+                            selectedCategory = category
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x2)
         }
-        return methods.map { methodChoice($0) }
     }
 
-    /// MP `publish/temp/index.js:117-119` (owner decision F, 11-22): 偏好题组 is official-template only, so it is not
-    /// offered to authors. A draft that already uses it keeps its row, like the MP `_methodTile` read-back.
-    static func isListed(_ method: TemplateAuthoringMethod, current: TemplateAuthoringMethod) -> Bool {
-        method != .preference || current == .preference
+    private var lockedBanner: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "lock.fill")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            Text(verbatim: ConfigR4Text.string("config.gameplay.locked", locale: locale))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
-    /// MP node-game-catalog.js:118 — 排序 / 连线 / 分类 under 推理 (Core `TemplateAuthoringGameplayCatalog.inference`).
-    private var inferenceChoices: [EditorGameplayChoice] {
-        guard commitGame != nil else { return [] }
-        return TemplateAuthoringGameplayCatalog.inference.compactMap { game in
-            guard let advanced = TemplateAdvancedGame(rawValue: game.key) else { return nil }
-            return EditorGameplayChoice(
-                id: Self.gamePrefix + game.key,
-                title: appLocalized(String.LocalizationValue(stringLiteral: advanced.labelKey), locale: locale),
-                summary: appLocalized(String.LocalizationValue(stringLiteral: "fixr9.ap.gameplay.summary." + game.key), locale: locale),
-                systemImage: Self.inferenceSymbol(advanced),
-                category: appLocalized("fixr9.ap.gameplay.category.inference", locale: locale),
-                unavailableReason: locked ? ConfigR4Text.string("config.gameplay.locked", locale: locale) : nil
+    private func gameCard(_ item: CatalogItem) -> some View {
+        let isSelected = selection == item.id && !item.isInfoOnly
+        let isDisabled = locked || item.isInfoOnly
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+
+        return Button {
+            guard !isDisabled else { return }
+            selection = item.id
+            selectTick += 1
+        } label: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack(alignment: .top) {
+                    Image(systemName: item.systemImage)
+                        .cyText(.cardTitle, weight: .semibold)
+                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        .frame(width: 36, height: 36)
+                        .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
+                        .accessibilityHidden(true)
+
+                    Spacer(minLength: 4)
+
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } else if let badge = item.badge {
+                        Text(verbatim: badge)
+                            .cyText(.micro, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                    }
+                }
+
+                Text(verbatim: item.title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
+                    .lineLimit(1)
+
+                Text(verbatim: item.isInfoOnly ? (infoReason(item) ?? item.summary) : item.summary)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Spacer(minLength: 0)
+            }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+            .cyGlass(in: cardShape)
+            .overlay(
+                cardShape.strokeBorder(
+                    isSelected ? CYDS.Tone.text.opacity(0.85) : CYDS.Tone.hairline.opacity(0.45),
+                    lineWidth: isSelected ? 1.5 : 0.5
+                )
+            )
+            .opacity(isDisabled ? 0.55 : 1)
+            .contentShape(cardShape)
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("config.gameplay.item." + item.id)
+    }
+
+    private func infoReason(_ item: CatalogItem) -> String? {
+        if case .infoOnly(let reason) = item.payload { return reason }
+        return nil
+    }
+
+    private func applySelection() {
+        guard !locked, let item = selectedItem else { return }
+        switch item.payload {
+        case .method(let method):
+            commit(method)
+        case .advancedGame(let game):
+            if current != .manual { commit(.manual) }
+            commitGame?(game)
+        case .d20:
+            if current != .manual { commit(.manual) }
+            if let commitD20 {
+                commitD20()
+            } else {
+                commitGame?(.dice)
+            }
+        case .creatorFamily(let family, let mode, let method):
+            if let commitCreatorFamily {
+                commitCreatorFamily(family, mode, method)
+            } else {
+                commit(method)
+            }
+        case .infoOnly:
+            break
+        }
+    }
+
+    // MARK: - Complete MP Game Catalog
+
+    static func catalogItems(
+        current: TemplateAuthoringMethod,
+        includeAdvanced: Bool = true,
+        includeCreator: Bool = true
+    ) -> [CatalogItem] {
+        var items: [CatalogItem] = []
+
+        // 1. 问答类
+        if includeCreator {
+            items += [
+                CatalogItem(id: "qaText", title: "文字问答", summary: "出一道题，玩家打字作答", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "TYPE", method: .text)),
+                CatalogItem(id: "qaPick", title: "选项问答", summary: "2–4 个选项里选一个", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "PICK", method: .choice)),
+                CatalogItem(id: "qaShot", title: "拍照打卡", summary: "给一句提示词，玩家拍一张交上来", systemImage: "camera", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "SHOT", method: .photo)),
+                CatalogItem(id: "pricePair", title: "猜图", summary: "几张图里挑出正确的那张", systemImage: "photo.on.rectangle.angled", category: .quiz, badge: nil, payload: .creatorFamily(.pricePair, mode: nil, method: .manual)),
+                CatalogItem(id: "blindTaste", title: "闭眼盲品", summary: "蒙眼品尝，凭感官选出答案", systemImage: "eye.slash", category: .quiz, badge: nil, payload: .creatorFamily(.blindTaste, mode: nil, method: .manual)),
+                CatalogItem(id: "predict", title: "竞猜揭晓", summary: "今天押一个，到期商家给答案", systemImage: "flag", category: .quiz, badge: nil, payload: .creatorFamily(.predict, mode: nil, method: .manual)),
+                CatalogItem(id: "photoCheck", title: "拍照审核", summary: "写清要拍到什么，提交后 AI 判定", systemImage: "camera.viewfinder", category: .quiz, badge: "AI", payload: .creatorFamily(.photoCheck, mode: "", method: .manual)),
+                CatalogItem(id: "objectCard", title: "拍物成卡", summary: "拍下一件东西，生成立体藏品卡", systemImage: "rectangle.stack.badge.plus", category: .quiz, badge: nil, payload: .creatorFamily(.photoCheck, mode: "CARD", method: .manual)),
+                CatalogItem(id: "branch", title: "分支剧情", summary: "选项决定下一段故事走向", systemImage: "arrow.triangle.branch", category: .quiz, badge: nil, payload: .creatorFamily(.branch, mode: nil, method: .manual)),
+            ]
+        } else {
+            items += [
+                CatalogItem(id: "qaText", title: "文字问答", summary: "出一道题，玩家打字作答", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .method(.text)),
+                CatalogItem(id: "qaPick", title: "选项问答", summary: "2–4 个选项里选一个", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .method(.choice)),
+                CatalogItem(id: "qaShot", title: "拍照打卡", summary: "给一句提示词，玩家拍一张交上来", systemImage: "camera", category: .quiz, badge: nil, payload: .method(.photo)),
+            ]
+        }
+
+        // 2. 推理类
+        if includeAdvanced {
+            items += [
+                CatalogItem(id: "sort", title: "排序", summary: "把几条线索按正确顺序排好", systemImage: "arrow.up.arrow.down", category: .inference, badge: nil, payload: .advancedGame(.sort)),
+                CatalogItem(id: "match", title: "连线", summary: "两列内容里一一配对", systemImage: "point.3.connected.trianglepath.dotted", category: .inference, badge: nil, payload: .advancedGame(.match)),
+                CatalogItem(id: "classify", title: "分类", summary: "每条归到对的那一类", systemImage: "square.grid.2x2", category: .inference, badge: nil, payload: .advancedGame(.classify)),
+            ]
+        }
+
+        // 3. 互动类
+        if includeCreator {
+            items += [
+                CatalogItem(id: "estimate", title: "猜数字", summary: "猜一个数，按接近程度给分", systemImage: "number.circle", category: .interact, badge: nil, payload: .creatorFamily(.estimate, mode: nil, method: .manual)),
+                CatalogItem(id: "hiddenObject", title: "找东西", summary: "在图上点中藏起来的目标", systemImage: "magnifyingglass", category: .interact, badge: nil, payload: .creatorFamily(.hiddenObject, mode: nil, method: .manual)),
+                CatalogItem(id: "random", title: "抽卡", summary: "卡池抽一张，翻开即本关任务", systemImage: "gift", category: .interact, badge: nil, payload: .creatorFamily(.random, mode: nil, method: .manual)),
+            ]
+        }
+        if includeAdvanced {
+            items += [
+                CatalogItem(id: "coin", title: "抛硬币", summary: "正反面各配一句，抛完照做", systemImage: "dollarsign.circle", category: .interact, badge: nil, payload: .advancedGame(.coin)),
+                CatalogItem(id: "dice", title: "掷骰子", summary: "掷到几就做第几件事", systemImage: "die.face.5", category: .interact, badge: nil, payload: .advancedGame(.dice)),
+            ]
+        }
+        if includeCreator {
+            items += [
+                CatalogItem(id: "profile", title: "角色建档", summary: "设置问题，填写角色资料", systemImage: "person.text.rectangle", category: .interact, badge: nil, payload: .creatorFamily(.profile, mode: nil, method: .manual)),
+                CatalogItem(id: "note", title: "留言", summary: "写一句话，留给下一位旅人", systemImage: "quote.bubble", category: .interact, badge: nil, payload: .creatorFamily(.note, mode: nil, method: .manual)),
+                CatalogItem(id: "dailySign", title: "今日城市签", summary: "抽取一张当日城市诗签", systemImage: "scroll", category: .interact, badge: nil, payload: .creatorFamily(.dailySign, mode: nil, method: .manual)),
+                CatalogItem(id: "album", title: "相册", summary: "上传照片，翻阅一段回忆", systemImage: "photo.stack", category: .interact, badge: nil, payload: .creatorFamily(.album, mode: nil, method: .manual)),
+            ]
+        }
+        items.append(
+            CatalogItem(id: "method.manual", title: "自由打卡", summary: "到点手动完成，无额外门槛", systemImage: "checkmark.seal", category: .interact, badge: nil, payload: .method(.manual))
+        )
+        if isListed(.preference, current: current) {
+            items.append(
+                CatalogItem(id: "method.preference", title: "偏好题组", summary: "官方主题专用偏好题组", systemImage: "slider.horizontal.3", category: .interact, badge: "官方", payload: .method(.preference))
             )
         }
+        items.append(
+            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连线换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "在主题里配置"))
+        )
+
+        // 4. 挑战类
+        if includeCreator {
+            items += [
+                CatalogItem(id: "check", title: "技能检定", summary: "三档难度 + 成功失败结果", systemImage: "star.circle", category: .challenge, badge: nil, payload: .creatorFamily(.check, mode: nil, method: .manual)),
+                CatalogItem(id: "steps", title: "计步挑战", summary: "同步步数达标即可通关", systemImage: "figure.walk", category: .challenge, badge: nil, payload: .creatorFamily(.steps, mode: nil, method: .manual)),
+                CatalogItem(id: "typeIn", title: "输入挑战", summary: "限时照着一行字准确输入", systemImage: "keyboard", category: .challenge, badge: nil, payload: .creatorFamily(.typeIn, mode: nil, method: .manual)),
+            ]
+        }
+        if includeAdvanced {
+            items += [
+                CatalogItem(id: "d20", title: "D20 检定", summary: "二十面骰 + 加值，对照 DC 判定", systemImage: "hexagon", category: .challenge, badge: "D20", payload: .d20),
+                CatalogItem(id: "react", title: "变色就点", summary: "屏幕一变色就点，比谁更快", systemImage: "hand.tap", category: .challenge, badge: nil, payload: .advancedGame(.react)),
+                CatalogItem(id: "shake", title: "弹球", summary: "倾斜晃动手机撞够目标次数", systemImage: "iphone.radiowaves.left.and.right", category: .challenge, badge: nil, payload: .advancedGame(.shake)),
+                CatalogItem(id: "quiet", title: "安静挑战", summary: "一直安静到时间到，出声重来", systemImage: "ear.trianglebadge.exclamationmark", category: .challenge, badge: nil, payload: .advancedGame(.quiet)),
+                CatalogItem(id: "compass", title: "罗盘指向", summary: "转向目标方位并保持几秒", systemImage: "safari", category: .challenge, badge: nil, payload: .advancedGame(.compass)),
+                CatalogItem(id: "shout", title: "喊一嗓子", summary: "声音达到音量并连续保持", systemImage: "waveform", category: .challenge, badge: nil, payload: .advancedGame(.shout)),
+                CatalogItem(id: "countdown", title: "倒计时", summary: "规定时间内完成指定任务", systemImage: "timer", category: .challenge, badge: nil, payload: .advancedGame(.countdown)),
+                CatalogItem(id: "stopwatch", title: "精准停表", summary: "盲停在目标秒数，按误差计分", systemImage: "stopwatch", category: .challenge, badge: nil, payload: .advancedGame(.stopwatch)),
+            ]
+        }
+        items += [
+            CatalogItem(id: "method.gps", title: "GPS 到点", summary: "抵达指定坐标范围解锁", systemImage: "location", category: .challenge, badge: nil, payload: .method(.gps)),
+            CatalogItem(id: "method.sensor", title: "体感感应", summary: "通过手机传感动作触发", systemImage: "gyroscope", category: .challenge, badge: nil, payload: .method(.sensor)),
+        ]
+
+        // 5. 营销类
+        if includeCreator {
+            items.append(
+                CatalogItem(id: "scan", title: "扫码参与", summary: "扫完立刻回文字、语音或图片", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .creatorFamily(.scan, mode: nil, method: .scan))
+            )
+        } else {
+            items.append(
+                CatalogItem(id: "scan", title: "扫码参与", summary: "扫完立刻回文字、语音或图片", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .method(.scan))
+            )
+        }
+
+        return items
+    }
+
+    /// Detects the active catalog item for a draft so the editor header & picker stay in sync.
+    static func activeItem(for draft: TemplateAuthoringDraft) -> CatalogItem {
+        let items = catalogItems(current: draft.validationMethod, includeAdvanced: true, includeCreator: true)
+        if draft.advanced.enabled("diceRoll"), draft.advanced.diceMode == "d20",
+           let d20 = items.first(where: { $0.id == "d20" }) {
+            return d20
+        }
+        if let game = draft.advanced.enabledGames.first,
+           let match = items.first(where: { $0.payload == .advancedGame(game) }) {
+            return match
+        }
+        if draft.advanced.enabled("photoCheck") {
+            let mode = draft.advanced.text("photoCheck", "mode")
+            let targetID = mode == "CARD" ? "objectCard" : "photoCheck"
+            if let match = items.first(where: { $0.id == targetID }) { return match }
+        }
+        if draft.advanced.enabled("qa") {
+            let mode = draft.advanced.text("qa", "mode")
+            let targetID = mode == "PICK" ? "qaPick" : (mode == "SHOT" ? "qaShot" : "qaText")
+            if let match = items.first(where: { $0.id == targetID }) { return match }
+        }
+        for family in draft.advanced.enabledCreatorFamilies where family != .qa && family != .photoCheck {
+            if let match = items.first(where: { $0.id == family.rawValue }) { return match }
+        }
+        let fallbackID = defaultSelectionID(for: draft.validationMethod)
+        return items.first(where: { $0.id == fallbackID }) ?? items[0]
+    }
+
+    // MARK: - Preserved Legacy Static Helpers
+
+    /// MP `publish/temp/index.js:117-119` (owner decision F, 11-22): 偏好题组 is official-template only.
+    static func isListed(_ method: TemplateAuthoringMethod, current: TemplateAuthoringMethod) -> Bool {
+        method != .preference || current == .preference
     }
 
     static func inferenceSymbol(_ game: TemplateAdvancedGame) -> String {
@@ -94,17 +459,6 @@ struct TemplateGameplayPickerSheet: View {
         case .classify: return "square.grid.2x2"
         default: return "gamecontroller"
         }
-    }
-
-    private func methodChoice(_ method: TemplateAuthoringMethod) -> EditorGameplayChoice {
-        return EditorGameplayChoice(
-            id: String(method.rawValue),
-            title: appLocalized(String.LocalizationValue(stringLiteral: method.labelKey), locale: locale),
-            summary: ConfigR4Text.string("config.gameplay.summary.\(method.rawValue)", locale: locale),
-            systemImage: Self.symbol(method),
-            category: ConfigR4Text.string(Self.categoryKey(method), locale: locale),
-            unavailableReason: locked ? ConfigR4Text.string("config.gameplay.locked", locale: locale) : nil
-        )
     }
 
     /// One monochrome SF Symbol per gameplay (CF-56: gameplay identity is always the same glyph).
@@ -121,8 +475,6 @@ struct TemplateGameplayPickerSheet: View {
         }
     }
 
-    /// C-T8 (MP utils/publish/node-game-catalog.js CATEGORIES): 问答 / 互动 / 挑战. 拍照 sits with 问答 as in the MP;
-    /// the on-site checks (scan, GPS) and the sensor game are 挑战. The 推理 games come from `inferenceChoices` (r9 C-T8b).
     static func categoryKey(_ method: TemplateAuthoringMethod) -> String {
         switch method {
         case .text, .choice, .photo: return "config.gameplay.category.quiz"
