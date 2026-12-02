@@ -64,9 +64,8 @@ struct TopicXcxTabs: View {
     }
 }
 
-/// ADA cinematic progressive-blur hero for the topic entry (`CYPhotoCard` + `CYProgressiveBlur`).
-/// Uses the topic's remote cover when available and enabled, falling back to atmospheric bundled route artwork
-/// so offline/no-cover states still render as a full-bleed cinema card rather than a plain grey box.
+/// Full-bleed progressive-blur hero for the topic entry (`CYFullBleedHero` + `CYProgressiveBlur`).
+/// Bleeds 0 pt edge-to-edge behind the transparent nav bar and melts seamlessly into `CYDS.Tone.bg`.
 struct TopicXcxCinematicHero: View {
     let topic: TopicDetail
     let covers: [String]
@@ -82,7 +81,7 @@ struct TopicXcxCinematicHero: View {
     }
 
     var body: some View {
-        CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 0.9 : 0.96) {
+        CYFullBleedHero(height: typeSize.isAccessibilitySize ? 460 : 420, blurStart: 0.42) {
             heroArtwork
         } caption: {
             heroBadges
@@ -535,7 +534,7 @@ struct TopicXcxActionBar: View {
         !hasLeadingContent && !showsMerchantClosedBanner && hasPrimaryButton
     }
 
-    /// G11 §3.8: single primary CTA floats full-width with no backing bar; two-column price + CTA keeps `.bar`.
+    /// G11 §3.8: single primary CTA floats full-width with no backing bar; two-column price + CTA uses dark canvas.
     var body: some View {
         if usesFloatingPrimary {
             barContent
@@ -545,10 +544,10 @@ struct TopicXcxActionBar: View {
                 .frame(maxWidth: .infinity)
         } else {
             barContent
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.vertical, CYSpacing.md)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x3)
                 .frame(maxWidth: .infinity)
-                .background(.bar)
+                .background(CYDS.Tone.bg.opacity(0.94))
         }
     }
 
@@ -825,7 +824,7 @@ struct TopicXcxRouteSection: View {
         return pins
     }
     var body: some View {
-        Section {
+        CYGroupedSectionCard(topic.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route") {
             // Flow gap PC-B-1-5: the route map. Progress / teams need a play read, so they stay off on the detail.
             let pins = Self.mapPins(topic)
             if !pins.isEmpty || !merchantCards.isEmpty {
@@ -916,8 +915,6 @@ struct TopicXcxRouteSection: View {
                     }
                 }
             }
-        } header: {
-            Text(topic.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route")
         }
     }
 }
@@ -978,8 +975,11 @@ struct TopicDepartSection: View {
 
     var body: some View {
         if !items.isEmpty {
-            Section("topic.depart") {
+            CYGroupedSectionCard("topic.depart") {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    if index > 0 {
+                        Divider().overlay(CYDS.Tone.hairline)
+                    }
                     row(item)
                         .font(.subheadline)
                         .foregroundStyle(.primary)

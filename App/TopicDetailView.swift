@@ -363,152 +363,244 @@ struct TopicDetailView: View {
     }
     private func content(_ value: TopicDetail) -> some View {
         ScrollViewReader { proxy in
-        List {
-            // PC-B-1-1: MP index.wxml:126,138 shows the owner rows only when `info.isOwner == 1` (graduate also needs Beta).
-            let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
-            let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
-            // R7-PC-B1-3 (r1 PC-B-1-1): MP asks for name / phone inside the checkout layer only, never as a standing row.
-            // ADA Track ①: full-bleed progressive-blur cinema hero (`TopicXcxCinematicHero` via `CYPhotoCard`).
-            let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
-            Section {
-                TopicXcxCinematicHero(topic: value, covers: covers)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            }
-            .listRowSeparator(.hidden)
-            Section {
-                if RetainedPublicImageReader().enabled, covers.count > 1 {
-                    NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
-                        .listRowInsets(EdgeInsets())
-                }
-                TopicXcxHero(topic: value)
-                // P0-14 生成式 AI 内容显式标识 (`utils/aigc-label.js`): only for `publishMode == ai_simple`.
-                if AIGCDisclosure.isAIGenerated(publishMode: value.publishMode) { AIGCLabel() }
-                // mp-home r3: MP `topic-transfer-entry` (index.wxml:126) sits right under the hero, before the Beta block.
-                if ownerTransfers {
-                    Button {
-                        loadClubsForTransfer()
-                    } label: {
-                        Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
+                    TopicXcxCinematicHero(topic: value, covers: covers)
+                    heroHeaderCard(value, covers: covers, proxy: proxy)
+                    detailsSectionCard(value)
+                    if value.isSignUp {
+                        PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
+                            .padding(.horizontal, CYDS.Space.pageX)
                     }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("topic.transferClub.open")
-                }
-                if value.betaFlag == 1 {
-                    // Source topic-beta block (index.wxml:133-140): the Beta 试玩 badge, then the owner's 转为正式主题.
-                    // G8-journey T: the MP block has no feedback note line any more (only a stale `.topic-beta__note` style).
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.tint)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if ownerGraduates {
-                            Button {
-                                showingGraduateBetaConfirm = true
-                            } label: {
-                                Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate from Beta", locale))
-                            }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("topic.graduateBeta.open")
+                    let chapterCards = TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL)
+                    if !chapterCards.isEmpty {
+                        CYGroupedSectionCard {
+                            TopicChapterCardsSection(cards: chapterCards)
                         }
                     }
+                    let story = TopicDepartNotes.split(value.introduction).story
+                    if !story.isEmpty {
+                        CYGroupedSectionCard("topicXcx.section.contents") {
+                            Text(verbatim: story).font(.body).textSelection(.enabled)
+                                .accessibilityIdentifier("topic.story")
+                        }
+                    }
+                    TopicDepartSection(items: TopicDepartNotes.items(for: value))
+                    if let records = reader as? any TopicThemeRecordsReading {
+                        CYGroupedSectionCard {
+                            NavigationLink {
+                                TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records)
+                            } label: {
+                                HStack {
+                                    Label("topicXcx.records.title", systemImage: "clock")
+                                        .foregroundStyle(CYDS.Tone.text1)
+                                    Spacer(minLength: CYDS.Space.x2)
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                        .accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("topic.records.entry")
+                        }
+                    }
+                    if value.productType == 2 {
+                        sessionsSectionCard(value)
+                    }
+                    activitiesSectionCard(value)
+                    if let publisherDestination {
+                        publisherDestination(value)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    let lineup = TopicXcxFacts.lineup(value)
+                    if !lineup.isEmpty {
+                        CYGroupedSectionCard("topicXcx.section.lineup") {
+                            TopicXcxLineup(members: lineup, publicMerchant: publicMerchant)
+                        }
+                    }
+                    TopicTeamsCard(topic: value)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    availabilitySectionCard(value)
+                    reviewsSectionCard(value)
+                    if let cast = value.castConfig, !cast.cast.isEmpty {
+                        CYGroupedSectionCard("topic.cast") {
+                            TopicCastRow(config: cast)
+                        }
+                    }
+                    chaptersSectionCard(value)
+                    if value.showStoryPaywall {
+                        paywallSectionCard(value)
+                    }
+                    TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    G6TopicCharactersSection(chapters: value.chapters)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    TopicXcxRouteSection(topic: value)
+                        .id(TopicXcxTab.route.anchor)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
-                // Design hand-off r1 PL-23: one hero, then the title and stats. The cover's 查看详情与报名 scroll button is
-                // gone: the pinned 详情 / 故事 / 路线 tabs and the sticky bar (price left, primary right) carry those paths.
-                // mp-home r3: MP statbar's first cell is the theme badge (topic/index.wxml:155, cy-theme-badge).
-                TopicXcxStatRow(topic: value)
-                // One container for 详情 / 故事 / 路线: inline here, and pinned under the bar once it scrolls away.
-                let line = pinLine
-                TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
-                    .opacity(tabsPinned ? 0 : 1)
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < line } action: { pinned in
-                        if tabsPinned != pinned { tabsPinned = pinned }
-                    }
-                    // A tab tap scrolls with `scrollTo`, which jumps: the row leaves the list without ever reporting a
-                    // position above the pin line (integ-r3). It sits near the top of the list, so a row that leaves
-                    // while the page is still on screen has left over the top: pin. Checked a run loop later, so a
-                    // page pushed over the topic (which also ends the row's appearance) does not count.
-                    .onDisappear {
-                        Task { @MainActor in if topicPageVisible { tabsPinned = true } }
-                    }
+                .padding(.bottom, CYDS.Space.x8)
             }
-            // verify-r1 3.1 (`169:6954`): the hero block reads as one page header, not as list rows with dividers.
-            .listRowSeparator(.hidden)
-            // 详情 tab (mini-program `det3`): title and one-line subtitle (MP owner 10-29 V-22b: no venue card), then the audio guide.
-            Section {
-                // Coordinator review: an unknown or zero stop count is not a fact worth a row.
+            .background(CYDS.Tone.bg)
+            .ignoresSafeArea(edges: .top)
+            .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+            .cyHaptic(.selection, trigger: tab)
+            .overlay(alignment: .top) {
+                if tabsPinned {
+                    TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .background(CYDS.Tone.bg.opacity(0.94))
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                }
+            }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tabsPinned)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + $0.safeAreaInsets.top } action: { pinLine = $0 }
+            .onAppear { topicPageVisible = true }
+            .onDisappear { topicPageVisible = false }
+            .cyTracksHeroScroll($heroScrolledAway, threshold: 280)
+            .modifier(G6TopicCharactersLoader(chapters: value.chapters))
+            .refreshable { await loads.run { await load() } }
+            .modifier(TopicBarRecede(active: showingSessionSelection || (barSheetOrigin != nil && (showingSelfPlay || showingTickets || showsPricing))))
+            .safeAreaInset(edge: .bottom) {
+                TopicXcxActionBar(topic: value, openSessions: { if !showingSessionSelection { showingSessionSelection = true } },
+                                  openSelfPlay: { asSignedIn { barSheetOrigin = .selfPlay; showingSelfPlay = true } },
+                                  openPricing: pricingDestination == nil ? nil : { barSheetOrigin = .pricing; showsPricing = true },
+                                  openEditor: editorDestination == nil ? nil : { showsEditor = true },
+                                  preferSession: preferSession,
+                                  selfPlayOnSale: selfPlayOnSale(value),
+                                  openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true },
+                                  heroNamespace: barHero)
+            }
+            .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
+                TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
+                                          preferredTicketName: sessionPreferName)
+                    .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero))
+                    .cyPlayerSheetGlass()
+                    .cyDomainSheet(detents: [.half, .full])
+            }
+            .navigationDestination(isPresented: $showsEditor) {
+                if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
+                    editorDestination(value.id, scope)
+                        .cyPushedChrome()
+                }
+            }
+            .navigationDestination(isPresented: $showsPricing) {
+                if let pricingDestination {
+                    pricingDestination(value.id)
+                        .environment(\.topicPricingScope, { () -> String? in if case .pricing(let scope) = TopicXcxFacts.ownerSaleRoute(value) { return scope }; return nil }())
+                        .cyPushedChrome()
+                }
+            }
+            .onChange(of: showsPricing) { _, shown in if !shown { barSheetOrigin = nil } }
+            .accessibilityIdentifier("topic.detail.content")
+        }
+    }
+
+    private func heroHeaderCard(_ value: TopicDetail, covers: [String], proxy: ScrollViewProxy) -> some View {
+        let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
+        let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
+        let line = pinLine
+        return CYGroupedSectionCard {
+            if RetainedPublicImageReader().enabled, covers.count > 1 {
+                NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
+            }
+            TopicXcxHero(topic: value)
+            if AIGCDisclosure.isAIGenerated(publishMode: value.publishMode) { AIGCLabel() }
+            if ownerTransfers {
+                Button {
+                    loadClubsForTransfer()
+                } label: {
+                    Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
+                }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("topic.transferClub.open")
+            }
+            if value.betaFlag == 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if ownerGraduates {
+                        Button {
+                            showingGraduateBetaConfirm = true
+                        } label: {
+                            Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate from Beta", locale))
+                        }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("topic.graduateBeta.open")
+                    }
+                }
+            }
+            TopicXcxStatRow(topic: value)
+            TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
+                .opacity(tabsPinned ? 0 : 1)
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < line } action: { pinned in
+                    if tabsPinned != pinned { tabsPinned = pinned }
+                }
+                .onDisappear {
+                    Task { @MainActor in if topicPageVisible { tabsPinned = true } }
+                }
+        }
+    }
+
+    @ViewBuilder private func detailsSectionCard(_ value: TopicDetail) -> some View {
+        let shops = value.productType == 2 ? TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters).count : 0
+        let hasAudio = !(value.audioURL ?? "").isEmpty
+        let hasContent = (value.locationCount ?? 0) > 0 || value.subtitle != nil || hasAudio || shops > 0
+        if hasContent {
+            CYGroupedSectionCard {
                 if (value.locationCount ?? 0) > 0 {
                     TopicTotalStops(count: value.locationCount, identifier: "topic.totalStops")
                 }
-                if let subtitle = value.subtitle { Text(verbatim: subtitle).font(.headline) }
-                if let audio = value.audioURL, !audio.isEmpty { PlatformAudioHost(rawURL: audio, scope: reader.scope, makeModel: makeAudio) }
-                // R7-PC-B1-6: free explore lists 参与商家 · N 家 in 详情 (MP pages/topic/index/index.wxml:190-192, merchantCards).
-                if value.productType == 2 {
-                    let shops = TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters).count
-                    if shops > 0 {
-                        LabeledContent {
-                            Text("topicXcx.merchantsCount \(shops)").monospacedDigit()
-                        } label: { Text("topicRoute.merchants.title") }
-                            .accessibilityIdentifier("topic.detail.merchants")
-                    }
+                if let subtitle = value.subtitle {
+                    Text(verbatim: subtitle).font(.headline)
                 }
-            }.id(TopicXcxTab.details.anchor)
-                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-            // mp-home r3 (MP topic/index.wxml:190-196): 参与商家, then 开局前准备, then 节点介绍.
-            // 开局前准备 (`GET api/play/setup`): hidden when neither prep items nor a play window are set.
-            // R7-PC-B1-20: MP shows 开局前准备 only to a viewer who has joined (`is_join == 1 && prep.show`).
-            if value.isSignUp {
-                // 开始游玩 hands over to the ticket wallet, where the joined pass starts play (server checks run there).
-                PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
-            }
-            // 节点介绍 (MP `det4`, owner 2026-11-19): one card per chapter, endings excluded (port plan r1 C9).
-            TopicChapterCardsSection(cards: TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL))
-            // 活动内容 (MP `det3`, 2026-11-21): the story only. Practical lines from the same text, prices, what is
-            // included, pause/resume and finishing rewards move to 出发前 below (port plan r1 C13).
-            let story = TopicDepartNotes.split(value.introduction).story
-            if !story.isEmpty {
-                Section {
-                    Text(verbatim: story).font(.body).textSelection(.enabled)
-                        .accessibilityIdentifier("topic.story")
-                } header: {
-                    Text("topicXcx.section.contents")
+                if let audio = value.audioURL, !audio.isEmpty {
+                    PlatformAudioHost(rawURL: audio, scope: reader.scope, makeModel: makeAudio)
+                }
+                if shops > 0 {
+                    LabeledContent {
+                        Text("topicXcx.merchantsCount \(shops)").monospacedDigit()
+                    } label: { Text("topicRoute.merchants.title") }
+                        .accessibilityIdentifier("topic.detail.merchants")
                 }
             }
-            TopicDepartSection(items: TopicDepartNotes.items(for: value))
-            // R7-PC-B1-14 (r1 PC-B-1-10): MP has one stat bar; the duplicate start / end / merchants / duration rows are gone.
-            if let records = reader as? any TopicThemeRecordsReading {
-                // Source 我的游玩记录 row; always shown, the sheet handles empty/sign-in states.
-                Section {
-                    NavigationLink { TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records) } label: {
-                        Label("topicXcx.records.title", systemImage: "clock")
-                    }.accessibilityIdentifier("topic.records.entry")
-                }
+            .id(TopicXcxTab.details.anchor)
+            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+        } else {
+            Color.clear.frame(height: 0).id(TopicXcxTab.details.anchor)
+        }
+    }
+
+    private func sessionsSectionCard(_ value: TopicDetail) -> some View {
+        CYGroupedSectionCard("topic.source.sessions") {
+            if let capacity = Self.perkCapacity(value.perkSellableCapacity) {
+                Text("topic.source.perkCapacity \(capacity)").font(.subheadline).cyNumericRoll(Double(capacity)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("topic.session.capacity")
             }
-            if value.productType == 2 {
-            Section("topic.source.sessions") {
-                // mp-home r3 (MP topic/index.wxml:245 `sess__capacity`, `formatPerkCapacity`): 本期可售 N 张 above the sessions.
-                if let capacity = Self.perkCapacity(value.perkSellableCapacity) {
-                    Text("topic.source.perkCapacity \(capacity)").font(.subheadline).cyNumericRoll(Double(capacity)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("topic.session.capacity")
-                }
-                ForEach(Array(value.tickets.enumerated()), id: \.offset) { _, ticket in
-                    // R7-PC-B1-13 (MP index.wxml:227 `bindtap="bmClick"`): a session row opens the in-page session picker.
-                    Button {
-                        guard !showingSessionSelection else { return }
-                        sessionPreferName = ticket.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        showingSessionSelection = true
-                    } label: {
-                    // Mini-program `sess`: name / time / meeting point / refund on the left, price and seats left on the right.
-                    // a11y-dt: at accessibility sizes the trailing price column squeezed the name to a few letters per
-                    // line, so the price and seats go under the session facts there.
+            ForEach(Array(value.tickets.enumerated()), id: \.offset) { idx, ticket in
+                if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                Button {
+                    guard !showingSessionSelection else { return }
+                    sessionPreferName = ticket.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    showingSessionSelection = true
+                } label: {
                     let sessionLayout = typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
                         : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
                     sessionLayout {
-                        // Grouped session card: one element. The visible rows stay in source order.
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(verbatim: ticket.name).font(.headline).foregroundStyle(.primary)
-                            if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) { Text(verbatim: session).font(.subheadline).foregroundStyle(.secondary) }
-                            else {
+                            if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
+                                Text(verbatim: session).font(.subheadline).foregroundStyle(.secondary)
+                            } else {
                                 if let start = ticket.startTime { LabeledContent("topic.start", value: start) }
                                 if let end = ticket.endTime { LabeledContent("topic.end", value: end) }
                             }
@@ -518,242 +610,198 @@ struct TopicDetailView: View {
                         if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
                             TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
-                            if let remaining = ticket.remaining { Text("topic.source.seatsLeft \(remaining)").font(.footnote).cyNumericRoll(Double(remaining)).foregroundStyle(.secondary) }
-                            else { Text("topic.source.seatsUnknown").font(.footnote).foregroundStyle(.secondary) }
+                            if let remaining = ticket.remaining {
+                                Text("topic.source.seatsLeft \(remaining)").font(.footnote).cyNumericRoll(Double(remaining)).foregroundStyle(.secondary)
+                            } else {
+                                Text("topic.source.seatsUnknown").font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
-                    }.accessibilityElement(children: .combine)
+                    }
+                    .accessibilityElement(children: .combine)
                     .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("topic.session.row")
                 }
-                // G8-journey T (MP index.wxml `sess__note`): the note always closes the 场次 block; an empty list says nothing more.
-                Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary)
-            }.id("topicXcx.anchor.sessions")
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("topic.session.row")
             }
-            if let activities = value.activities {
-                Section("topic.activities") {
-                    if activities.isEmpty {
-                        Text("topic.noActivities")
-                            .accessibilityIdentifier("topic.activities.empty")
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    }
-                    ForEach(activities) { activity in
-                        if let activityDestination {
-                            NavigationLink { activityDestination(activity.id) } label: {
+            Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary)
+        }
+        .id("topicXcx.anchor.sessions")
+    }
+
+    @ViewBuilder private func activitiesSectionCard(_ value: TopicDetail) -> some View {
+        if let activities = value.activities {
+            CYGroupedSectionCard("topic.activities") {
+                if activities.isEmpty {
+                    Text("topic.noActivities")
+                        .accessibilityIdentifier("topic.activities.empty")
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                }
+                ForEach(Array(activities.enumerated()), id: \.element.id) { idx, activity in
+                    if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                    if let activityDestination {
+                        NavigationLink { activityDestination(activity.id) } label: {
+                            HStack(alignment: .center, spacing: CYDS.Space.x2) {
                                 VStack(alignment: .leading, spacing: 6) {
                                     TopicXcxSessionChip(startDate: activity.startDate)
-                                    Text(verbatim: activity.name).cyText(.cardTitle)
-                                    if let address = activity.addressName { Text(verbatim: address) }
+                                    Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text1)
+                                    if let address = activity.addressName { Text(verbatim: address).foregroundStyle(CYDS.Tone.text2) }
                                     if let start = activity.startDate { LabeledContent("topic.start", value: start) }
                                     if let end = activity.endDate { LabeledContent("topic.end", value: end) }
                                 }
-                            }.accessibilityIdentifier("topic.activity.\(activity.id)")
-                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        } else { Text(verbatim: activity.name) }
-                    }
-                }
-                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activities.isEmpty)
-            }
-            if let publisherDestination { publisherDestination(value) }
-            let lineup = TopicXcxFacts.lineup(value)
-            if !lineup.isEmpty { Section("topicXcx.section.lineup") { TopicXcxLineup(members: lineup, publicMerchant: publicMerchant) } }
-            // RTEAMS-1: 组队 card under the brands (hidden unless this topic has teams near its first stop).
-            TopicTeamsCard(topic: value)
-            Section("topic.availability") {
-                // Source x-fix2 P-1 (hengyin c878fbb7d): a topic past its sale end only says 已截止, with no sign-up or unlock entry.
-                if saleClosed(value) {
-                    Label { Text("mpfresh.topic.closed", tableName: "MpFresh") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
-                        .accessibilityIdentifier("topic.saleClosed")
-                } else {
-                    Text(LocalizedStringKey("topic.availability." + String(value.availability.rawValue)))
-                }
-                // R7-PC-B1-14: 商家暂停营业 is said once, in the bar.
-                if value.selfPlay == 1 && selfPlayOnSale(value) {
-                    TopicPrice(value: value.selfPlayPrice, label: "topic.selfPlayPrice")
-                    if sellsSelfPlay(value) {
-                        Button { asSignedIn { showingSelfPlay = true } } label: { Text("contextSelfPlay.title") }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("contextSelfPlay.open")
-                    }
-                }
-            }
-            // C13: the empty state is said once (TopicReviewsContent), with no 0 total and no small print under the
-            // reviews (MP `det6`: 还没有评价 card, else rating + 基于 N 条评论 + list).
-            Section("topic.comments") {
-                // mp-home r3 (MP topic/index.wxml:302-316): with no reviews the 还没有评价 card is the only write entry.
-                if !(value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty) {
-                    Button("context.review.title") { asSignedIn { showsReview = true } }
-                        .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("topic.openReview")
-                }
-                // R8-PC-B1-2 (MP `det6`): the 还没有评价 card itself is the write entry; the content view stays read-only.
-                // R9-PC-BN-4: a real Button (system traits and highlight) instead of onTapGesture + a manual trait.
-                if value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty {
-                    Button { asSignedIn { showsReview = true } } label: { TopicReviewsContent(reviews: value.reviews) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("context.review.title"))
-                } else {
-                    TopicReviewsContent(reviews: value.reviews)
-                }
-                // MP wave2 (index.wxml rev-more): more than 5 reviews → 查看全部 N 条评价 / 收起部分评价.
-                if allReviewsExpanded, let rows = allReviewRows {
-                    ForEach(Array(rows.dropFirst(value.reviews.preview.count).enumerated()), id: \.offset) { offset, review in
-                        UGCBlockedFilterContainer(authorName: review.authorName) {
-                            TopicReviewCard(review: review, index: value.reviews.preview.count + offset)
-                        }
-                    }
-                }
-                if let total = value.reviews.commentCount, total > 5, allReviews != nil {
-                    Button { toggleAllReviews(topicID: value.id) } label: {
-                        if allReviewsLoading {
-                            Text("topic.reviews.loadingAll")
-                                .cyShimmer(active: true)
-                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        }
-                        else if allReviewsExpanded {
-                            Text("topic.reviews.collapse")
-                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        }
-                        else {
-                            Text("topic.reviews.showAll \(total)")
-                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        }
-                    }
-                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: allReviewsLoading)
-                    .disabled(allReviewsLoading)
-                    .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
-                    .accessibilityIdentifier("topic.reviews.showAll")
-                }
-            }
-            .environment(\.ugcSafetySubjectID, value.id)
-            // mp-home r3 — 故事 (MP topic/index.wxml:343-372): 人物 row first, then 章节 / 护照, then 主要角色.
-            if let cast = value.castConfig, !cast.cast.isEmpty {
-                Section("topic.cast") { TopicCastRow(config: cast) }
-            }
-            Section {
-                if value.chapters.isEmpty {
-                    // mp-home r3 (MP index.wxml:375 `cy-empty` 路线配置中 + cta 浏览其他主题): the shared empty pattern.
-                    TopicXcxStoryEmpty()
-                }
-                // Index identity preserves source order even when backend IDs are absent/duplicated.
-                ForEach(Array(value.chapters.enumerated()), id: \.offset) { _, chapter in
-                    if chapter.locked {
-                        // A locked chapter does not open. When self-play purchase is offered, the row is the paywall.
-                        Button {
-                            if sellsSelfPlay(value) { asSignedIn { showingSelfPlay = true } }
-                        } label: {
-                            chapterSummary(chapter, locked: true)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("topic.chapter.\(chapter.id).locked")
+                        .accessibilityIdentifier("topic.activity.\(activity.id)")
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else {
-                        NavigationLink {
-                            TopicChapterView(chapter: chapter, reader: reader, scope: key.scope, publicMerchant: publicMerchant, makeExternalMaps: makeExternalMaps)
-                        } label: {
+                        Text(verbatim: activity.name)
+                    }
+                }
+            }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activities.isEmpty)
+        }
+    }
+
+    private func availabilitySectionCard(_ value: TopicDetail) -> some View {
+        CYGroupedSectionCard("topic.availability") {
+            if saleClosed(value) {
+                Label { Text("mpfresh.topic.closed", tableName: "MpFresh") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
+                    .accessibilityIdentifier("topic.saleClosed")
+            } else {
+                Text(LocalizedStringKey("topic.availability." + String(value.availability.rawValue)))
+            }
+            if value.selfPlay == 1 && selfPlayOnSale(value) {
+                TopicPrice(value: value.selfPlayPrice, label: "topic.selfPlayPrice")
+                if sellsSelfPlay(value) {
+                    Button { asSignedIn { showingSelfPlay = true } } label: { Text("contextSelfPlay.title") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("contextSelfPlay.open")
+                }
+            }
+        }
+    }
+
+    private func reviewsSectionCard(_ value: TopicDetail) -> some View {
+        CYGroupedSectionCard("topic.comments") {
+            if !(value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty) {
+                Button("context.review.title") { asSignedIn { showsReview = true } }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("topic.openReview")
+            }
+            if value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty {
+                Button { asSignedIn { showsReview = true } } label: { TopicReviewsContent(reviews: value.reviews) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("context.review.title"))
+            } else {
+                TopicReviewsContent(reviews: value.reviews)
+            }
+            if allReviewsExpanded, let rows = allReviewRows {
+                ForEach(Array(rows.dropFirst(value.reviews.preview.count).enumerated()), id: \.offset) { offset, review in
+                    UGCBlockedFilterContainer(authorName: review.authorName) {
+                        TopicReviewCard(review: review, index: value.reviews.preview.count + offset)
+                    }
+                }
+            }
+            if let total = value.reviews.commentCount, total > 5, allReviews != nil {
+                Button { toggleAllReviews(topicID: value.id) } label: {
+                    if allReviewsLoading {
+                        Text("topic.reviews.loadingAll")
+                            .cyShimmer(active: true)
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    } else if allReviewsExpanded {
+                        Text("topic.reviews.collapse")
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    } else {
+                        Text("topic.reviews.showAll \(total)")
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    }
+                }
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: allReviewsLoading)
+                .disabled(allReviewsLoading)
+                .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
+                .accessibilityIdentifier("topic.reviews.showAll")
+            }
+        }
+        .environment(\.ugcSafetySubjectID, value.id)
+    }
+
+    private func chaptersSectionCard(_ value: TopicDetail) -> some View {
+        CYGroupedSectionCard(value.productType == 2 ? "tabBar.passport" : "topic.chapters") {
+            if value.chapters.isEmpty {
+                TopicXcxStoryEmpty()
+            }
+            ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
+                if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                if chapter.locked {
+                    Button {
+                        if sellsSelfPlay(value) { asSignedIn { showingSelfPlay = true } }
+                    } label: {
+                        chapterSummary(chapter, locked: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("topic.chapter.\(chapter.id).locked")
+                } else {
+                    NavigationLink {
+                        TopicChapterView(chapter: chapter, reader: reader, scope: key.scope, publicMerchant: publicMerchant, makeExternalMaps: makeExternalMaps)
+                    } label: {
+                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
                             chapterSummary(chapter, locked: false)
-                        }.accessibilityIdentifier("topic.chapter.\(chapter.id)")
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
                     }
-                }
-            } header: {
-                Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
-            }.id(TopicXcxTab.nodes.anchor)
-                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-            if value.showStoryPaywall {
-                Section {
-                    // G8-journey T (MP index.wxml paywall `topic-story-paywall__title` 解锁完整体验): the MP card has no
-                    // separate 部分章节参与后解锁 line; the locked count row stays (w2-07 contract).
-                    LabeledContent("topic.lockedChapters") {
-                        Text(verbatim: String(value.lockedChapterCount))
-                            .cyNumericRoll(Double(value.lockedChapterCount))
-                    }.accessibilityIdentifier("topic.lockedChapters")
-                    // Owner 2026-12-01 (v1 without IAP): the "unlock" pitch shows only with a buy action under it.
-                    if sellsSelfPlay(value) {
-                        Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
-                    }
-                    // PC-B-1-15: the price of what unlocks (MP paywall price row); unknown price → row hidden.
-                    if value.selfPlay == 1, selfPlayOnSale(value), let price = value.selfPlayPrice {
-                        Text(verbatim: LocaleDisplay.money(price, locale: locale))  // owner decision 9: ¥12.50
-                            .cyText(.numericTitle)
-                            .accessibilityIdentifier("topic.paywall.price")
-                    }
-                    if sellsSelfPlay(value) {
-                        Button { asSignedIn { showingSelfPlay = true } } label: { Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("topic.paywall.unlock")
-                    }
-                    // PC-B-1-15: a buyer whose purchase has not synced yet has a way out (MP 已购？去票夹).
-                    if ticketWalletDestination != nil {
-                        Button { showingTickets = true } label: { Text("topicXcx.paywall.purchased") }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                            .accessibilityIdentifier("topic.paywall.tickets")
-                    }
-                } header: {
-                    G8JT.text("g8jt.paywall.title")
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("topic.chapter.\(chapter.id)")
                 }
             }
-            TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
-            G6TopicCharactersSection(chapters: value.chapters)
-            TopicXcxRouteSection(topic: value).id(TopicXcxTab.route.anchor)
-                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
-        .cyHaptic(.selection, trigger: tab)
-        // An overlay, not a safe-area inset: an inset would shift the list and flip the pin back and forth.
-        .overlay(alignment: .top) {
-            if tabsPinned {
-                TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CYSpacing.pageHorizontal)
-                    .background(.bar)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+        .id(TopicXcxTab.nodes.anchor)
+        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+    }
+
+    private func paywallSectionCard(_ value: TopicDetail) -> some View {
+        CYGroupedSectionCard {
+            G8JT.text("g8jt.paywall.title")
+                .cyText(.section)
+                .foregroundStyle(CYDS.Tone.text2)
+            LabeledContent("topic.lockedChapters") {
+                Text(verbatim: String(value.lockedChapterCount))
+                    .cyNumericRoll(Double(value.lockedChapterCount))
             }
-        }
-        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tabsPinned)
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + $0.safeAreaInsets.top } action: { pinLine = $0 }
-        .onAppear { topicPageVisible = true }
-        .onDisappear { topicPageVisible = false }
-        .cyTracksHeroScroll($heroScrolledAway, threshold: 280)
-        .modifier(G6TopicCharactersLoader(chapters: value.chapters))
-        .refreshable { await loads.run { await load() } }
-        .modifier(TopicBarRecede(active: showingSessionSelection || (barSheetOrigin != nil && (showingSelfPlay || showingTickets || showsPricing))))
-        .safeAreaInset(edge: .bottom) {
-            TopicXcxActionBar(topic: value, openSessions: { if !showingSessionSelection { showingSessionSelection = true } },
-                              openSelfPlay: { asSignedIn { barSheetOrigin = .selfPlay; showingSelfPlay = true } },
-                              openPricing: pricingDestination == nil ? nil : { barSheetOrigin = .pricing; showsPricing = true },
-                              openEditor: editorDestination == nil ? nil : { showsEditor = true },
-                              preferSession: preferSession,
-                              selfPlayOnSale: selfPlayOnSale(value),
-                              openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true },
-                              heroNamespace: barHero)
-        }
-        .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
-            TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
-                                      preferredTicketName: sessionPreferName)
-                .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero)) // only the bar opens it
-                .cyPlayerSheetGlass()
-                .cyDomainSheet(detents: [.half, .full])
-        }
-        // mp-nav-b r3: MP 编辑 is navigateTo pages/publish/fabu/index (a page): push with system back, the same
-        // editor the template detail 用这个模板 already pushes; the editor autosaves, so popping keeps the draft.
-        .navigationDestination(isPresented: $showsEditor) {
-            if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
-                editorDestination(value.id, scope)
-                    .cyPushedChrome()
+            .accessibilityIdentifier("topic.lockedChapters")
+            if sellsSelfPlay(value) {
+                Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks")
+                    .cyText(.bodyCompact)
             }
-        }
-        // mp-nav r3: MP 定价 is navigateTo pages/topic/pricing/index (a page): push; its confirm pops back (MP index.js:451).
-        .navigationDestination(isPresented: $showsPricing) {
-            if let pricingDestination {
-                pricingDestination(value.id)
-                    .environment(\.topicPricingScope, { () -> String? in if case .pricing(let scope) = TopicXcxFacts.ownerSaleRoute(value) { return scope }; return nil }())
-                    .cyPushedChrome()
+            if value.selfPlay == 1, selfPlayOnSale(value), let price = value.selfPlayPrice {
+                Text(verbatim: LocaleDisplay.money(price, locale: locale))
+                    .cyText(.numericTitle)
+                    .accessibilityIdentifier("topic.paywall.price")
             }
-        }
-        .onChange(of: showsPricing) { _, shown in if !shown { barSheetOrigin = nil } }
-        .accessibilityIdentifier("topic.detail.content")
+            if sellsSelfPlay(value) {
+                Button { asSignedIn { showingSelfPlay = true } } label: {
+                    Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("topic.paywall.unlock")
+            }
+            if ticketWalletDestination != nil {
+                Button { showingTickets = true } label: { Text("topicXcx.paywall.purchased") }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityIdentifier("topic.paywall.tickets")
+            }
         }
     }
     private var detail: TopicDetail? { phase.value }

@@ -178,6 +178,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     @State private var loads = SignedInContentDetailLoadOwner()
     @State private var showsShare = false
     @Environment(\.timeZone) private var shareTimeZone
+    @Environment(\.e1ActivityHeroFixtureCover) private var fixtureCover
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.cyPalette) private var palette
     private var gateScope: ActivityRequiredClubScope? {
         guard gateActivityID == id, latestGateActivityID == id,
               gateReaderID == ObjectIdentifier(reader), latestGateReaderID == ObjectIdentifier(reader),
@@ -330,17 +333,20 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .themeDomain(.player)
                 .cySheet()
         }
-        // Gap #28 (G-01a): a closed registration sheet re-reads the detail, so the footer and counts follow the new ticket.
-        .cySheet(isPresented:$showsRegistration, onDismiss: { tileOpenedSheet = false; loads.start { await load() } }) {
-            Group {
-            if let access,case .allowed(let detail)=access {
-                SessionRegistrationSheet(activity:detail)
+        // G11 mp-2: Registration/checkout is a full pushed Navigation page, not a modal sheet.
+        // Popping back re-reads the detail so the footer and counts follow the new ticket.
+        .navigationDestination(isPresented: $showsRegistration) {
+            if let access, case .allowed(let detail) = access {
+                SessionRegistrationSheet(activity: detail)
                     .environment(\.registrationPreselectedTicketID, registrationTicketID ?? Self.ticketID(named: registrationTicketName, in: detail))
+                    .cyPushedChrome(domain: .player)
             }
+        }
+        .onChange(of: showsRegistration) { wasShown, isShown in
+            if wasShown, !isShown {
+                tileOpenedSheet = false
+                loads.start { await load() }
             }
-            .environment(\.registrationPreselectedTicketID, registrationTicketID)
-            .themeDomain(.player)
-            .cySheet(detents: [.large])
         }
         .navigationDestination(isPresented: $showsOwnOrders) {
             SubscribeMessageTapEntry(route: .playerOrderList)
@@ -445,142 +451,195 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityIdentifier("activity.requiredClub.unavailable")
         }
     }
-    /// First fold in MP order: hero, cancellation, meta (分类 / 集合点 / 已报名 / 主题路线), about, people, plays, tickets,
-    /// reviews; then the native channel row and one "More info" row.
-    /// Everything else (plays, journeys) sits behind the disclosure; host cancel stays its own section.
-    private func detailContent(_ detail:ActivityDetail) -> some View {
-        List {
-            Section {
-                // E1ActivityHero draws its own surface (E1ActivityDetailParts.swift); no cell behind them.
-                E1ActivityHero(summary:detail.summary)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            }
-            // mp-home r3 (MP scene-play-activity-detail index.wxml:23-27): the cancelled notice sits right under the hero.
-            if detail.isCancelled {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label { Text("activity.cancelled.title") } icon: { Image(systemName: "xmark.octagon").foregroundStyle(CYColor.dangerText) }
-                            .font(.headline)
-                        if let reason = detail.cancelReason { Text("activity.cancelled.reason \(reason)").fixedSize(horizontal: false, vertical: true) }
-                        // MP scene-play-activity-detail/index.wxml:27 activity-cancelled__sub.
-                        Text("activity.cancelled.subtitle").font(.footnote).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+    /// Full-bleed progressive-blur hero + grouped dark cards in MP order:
+    /// hero, cancellation, meta (分类 / 集合点 / 已报名 / 主题路线), about, people, plays, tickets, reviews, channel, more info.
+    private func detailContent(_ detail: ActivityDetail) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                activityFullBleedHero(detail.summary)
+                if detail.isCancelled {
+                    CYGroupedSectionCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label { Text("activity.cancelled.title") } icon: { Image(systemName: "xmark.octagon").foregroundStyle(CYColor.dangerText) }
+                                .font(.headline)
+                            if let reason = detail.cancelReason {
+                                Text("activity.cancelled.reason \(reason)").fixedSize(horizontal: false, vertical: true)
+                            }
+                            Text("activity.cancelled.subtitle").font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("activity.detail.cancelled")
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("activity.detail.cancelled")
                 }
-            }
-            // mp-home r3 continue (OWNER RULE: MP order wins): MP scene-play-activity-detail index.wxml:29-38 —
-            // activity-meta (分类 / 集合点 / 已报名 / 主题路线) comes right after the hero and the cancelled notice. The
-            // native info card, the directions / review rows and the static map were extras the MP page lacks: 集合点
-            // opens Maps (MP `openLocation`), 写评价 lives with the reviews.
-            // mp-home r3 continue 36 (OWNER RULE 3 level B, P28): the 集合点 fact carries a static map snippet when the
-            // activity has coordinates; it is part of the MP fact row (same Maps target), not a new section.
-            // mp-home r3 continue 91: MP 主题路线 · 查看路线 is the last row of activity-meta (index.wxml:37), so it lives
-            // inside the fact section instead of a section of its own.
-            ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail), onOpenLocation: directionsAction(detail),
-                                      mapPoint: Self.meetingPointMapPoint(detail.summary),
-                                      topicRoute: topicRouteDestination(detail))
+                ActivityDetailMetaSection(
+                    facts: ActivityDetailHeaderFacts(detail: detail),
+                    onOpenLocation: directionsAction(detail),
+                    mapPoint: Self.meetingPointMapPoint(detail.summary),
+                    topicRoute: topicRouteDestination(detail)
+                )
                 .id(E1ActivityAnchor.overview.rawValue)
-            // R7-PC-C1-7, MP scene-play-activity-detail index.wxml:41-44: 关于这场活动 sits in the first fold, above the people.
-            if let text=ActivityPresentation.nonempty(detail.summary.description) {
-                Section("activity.about") {
-                    Text(verbatim:text)
-                        .fixedSize(horizontal:false,vertical:true)
-                        .textSelection(.enabled)
-                }
-            }
-            ActivityPeopleSection(people: detail.people, onOpenProfile: profileAction(detail),
-                                  organizerShopName: detail.organizerShopName, organizerShopLogo: detail.organizerShopLogo)
-            // mp-home r3 (MP index.wxml:61-78): 关联玩法模板 is on the page between the people and 票种, not behind More info.
-            // Only this successful, current allowed response supplies these rows.
-            if gateScope != nil, detail.summary.id == id {
-                ActivityAssociatedPlaysSection(plays: detail.associatedPlays, templateDestination: associatedPlayDestination)
-            }
-            Section {
-                if detail.tickets.isEmpty {
-                    // Source empty ticket copy: title plus host explanation.
-                    Text("activity.source.noTickets")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(detail.tickets) { ticket in
-                    ActivityTicketRow(ticket:ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
-                }
-            } header: { E1IconHeader(systemImage: "ticket", title: appLocalized("activity.tickets", locale: locale)) }
-            .id(E1ActivityAnchor.tickets.rawValue)
-            // Mini-program order: reviews (count, 写评价, 还没有评价) follow the tickets on the first fold.
-            ActivityReviewsSection(reviews: detail.reviews) {
-                // MP `activity-review-head`: 写评价 sits with the score and count, above the list / 还没有评价.
-                if canReview(detail) {
-                    Button { showsReview = true } label: {
-                        // R10-PC-C-N4: a system Label row, not CYListRow + CYRowIcon.
-                        Label("context.review.title", systemImage: "square.and.pencil")
+                if let text = ActivityPresentation.nonempty(detail.summary.description) {
+                    CYGroupedSectionCard("activity.about") {
+                        Text(verbatim: text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
                     }
-                    .accessibilityIdentifier("activity.openReview")
                 }
-            } footer: {
-                // Mini-program `activity-points`, directly under the reviews.
-                Label {
-                    Text("activity.reviewPointsNote")
-                        .accessibilityIdentifier("activity.detail.readOnly")
-                } icon: { Image(systemName:"star").accessibilityHidden(true) }
-                .fixedSize(horizontal:false,vertical:true)
-            }
-            .id(E1ActivityAnchor.details.rawValue)
-            // Native extra (no MP section): the in-game channel for joined players, after the MP sections.
-            if primaryAction != .signUp, !detail.isCancelled {
-                Section {
-                    InGameChannelRowButton(
-                        scope: .activity(id: id),
-                        titleKey: "ingame.channel.activity",
-                        subtitleKey: "ingame.channel.activitySubtitle",
-                        accessibilityID: "ingame.channel.activity.entry",
-                        reloadTrigger: primaryAction
-                    )
+                if detail.organizerShopName != nil || detail.people.host?.name != nil || !detail.people.participants.isEmpty {
+                    CYGroupedSectionCard {
+                        ActivityPeopleSection(
+                            people: detail.people,
+                            onOpenProfile: profileAction(detail),
+                            organizerShopName: detail.organizerShopName,
+                            organizerShopLogo: detail.organizerShopLogo
+                        )
+                    }
                 }
-            }
-            Section {
-                Button {
-                    withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { showsMoreInfo.toggle() }
-                } label: {
-                    HStack {
-                        Text(showsMoreInfo ? "activity.more.hide" : "activity.more.show")
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 0)
-                        Image(systemName: showsMoreInfo ? "chevron.up" : "chevron.down")
-                            .font(.footnote.weight(.semibold))
+                if gateScope != nil, detail.summary.id == id, !detail.associatedPlays.isEmpty {
+                    CYGroupedSectionCard {
+                        ActivityAssociatedPlaysSection(plays: detail.associatedPlays, templateDestination: associatedPlayDestination)
+                    }
+                }
+                CYGroupedSectionCard("activity.tickets") {
+                    if detail.tickets.isEmpty {
+                        Text("activity.source.noTickets")
                             .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
                     }
-                    .contentShape(Rectangle())
+                    ForEach(detail.tickets) { ticket in
+                        ActivityTicketRow(ticket: ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
+                    }
                 }
-                .accessibilityIdentifier("activity.more.toggle")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityValue(Text(showsMoreInfo ? "activity.more.expanded" : "activity.more.collapsed"))
-            }
-            if showsMoreInfo { moreInfoSections(detail) }
-            if let hostCancelAccess {
-                ActivityHostCancelSection(detail: detail, access: hostCancelAccess) {
-                    await load()
+                .id(E1ActivityAnchor.tickets.rawValue)
+                CYGroupedSectionCard {
+                    ActivityReviewsSection(reviews: detail.reviews) {
+                        if canReview(detail) {
+                            Button { showsReview = true } label: {
+                                Label("context.review.title", systemImage: "square.and.pencil")
+                            }
+                            .accessibilityIdentifier("activity.openReview")
+                        }
+                    } footer: {
+                        Label {
+                            Text("activity.reviewPointsNote")
+                                .accessibilityIdentifier("activity.detail.readOnly")
+                        } icon: { Image(systemName: "star").accessibilityHidden(true) }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .id(E1ActivityAnchor.details.rawValue)
+                if primaryAction != .signUp, !detail.isCancelled {
+                    CYGroupedSectionCard {
+                        InGameChannelRowButton(
+                            scope: .activity(id: id),
+                            titleKey: "ingame.channel.activity",
+                            subtitleKey: "ingame.channel.activitySubtitle",
+                            accessibilityID: "ingame.channel.activity.entry",
+                            reloadTrigger: primaryAction
+                        )
+                    }
+                }
+                CYGroupedSectionCard {
+                    Button {
+                        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { showsMoreInfo.toggle() }
+                    } label: {
+                        HStack {
+                            Text(showsMoreInfo ? "activity.more.hide" : "activity.more.show")
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                            Image(systemName: showsMoreInfo ? "chevron.up" : "chevron.down")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("activity.more.toggle")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityValue(Text(showsMoreInfo ? "activity.more.expanded" : "activity.more.collapsed"))
+                }
+                if showsMoreInfo {
+                    CYGroupedSectionCard {
+                        moreInfoSections(detail)
+                    }
+                }
+                if let hostCancelAccess {
+                    ActivityHostCancelSection(detail: detail, access: hostCancelAccess) {
+                        await load()
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
             }
+            .padding(.bottom, showsFooter(detail) ? 148 : CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
         .refreshable { await loads.run { await load() } }
         .accessibilityIdentifier("activity.detail.content")
         .cyTracksHeroScroll($heroScrolledAway)
-        // PC-B-1-8 / PC-C-1-9 (type-and-chrome §3): the hero is an inset list row, not a full-bleed image, so the page keeps
-        // the system back and its edge swipe; share / 举报 stay in the bar beside it.
-        // MP pages/activity/detail/index.wxml:2: `theme-merchant` for a merchant viewer, `theme-dark` otherwise.
         .cyPushedChrome(domain: viewerDomain)
-        // E2E-20261113b N3: the List did not inset for the pinned action, so the last section ("More info", which holds
-        // the play row) ended under it. Reserve the pinned action's height below the content.
-        // +36 for the going stack (design pass explore P6) above the pill.
-        .contentMargins(.bottom, showsFooter(detail) ? 148 : 0, for: .scrollContent)
         .cyFloatingPrimary {
-            // This view exists only for .allowed details. Preserve the caller's
-            // existing gate; the unchanged registration sheet owns further checks.
             if showsFooter(detail) { registrationAction(detail) }
+        }
+    }
+
+    private func activityFullBleedHero(_ summary: ActivitySummary) -> some View {
+        let copy = CoreLoopCopy(locale: locale)
+        return CYFullBleedHero(height: dynamicTypeSize.isAccessibilitySize ? 460 : 400, blurStart: 0.42) {
+            activityHeroArtwork(summary)
+        } caption: {
+            if let state = E1ActivityState.of(start: summary.startDate, end: summary.endDate) {
+                if state == .ended {
+                    Label {
+                        Text(verbatim: appLocalized("activity.list.state.ended", locale: locale))
+                    } icon: {
+                        Image(systemName: "checkmark").accessibilityHidden(true)
+                    }
+                    .cyText(.caption)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("activity.detail.state")
+                } else {
+                    state.chip(copy)
+                }
+            }
+            Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? appLocalized("activity.untitled", locale: locale))
+                .cyText(.display)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("activity.detail.name")
+                .cyHeroTitleRise()
+            ExploreStartsInLine(startRaw: summary.startDate, endRaw: summary.endDate, tint: Color.white)
+            if let when = E1ActivityWhen.text(summary: summary, locale: locale, timeZone: shareTimeZone) {
+                Text("activity.hero.when \(when)")
+                    .cyText(.meta)
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("activity.detail.when")
+            } else {
+                Text("activity.hero.whenTbd")
+                    .cyText(.meta)
+                    .opacity(0.85)
+                    .accessibilityIdentifier("activity.detail.when")
+            }
+            if let draft = ActivityCalendarDraft.make(summary: summary) {
+                ActivityAddToCalendarButton(draft: draft)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private func activityHeroArtwork(_ summary: ActivitySummary) -> some View {
+        if let cover = QuestifyCardArtwork.safeURL(summary.imageURL) {
+            E1CoverArt(seed: summary.name, symbol: "photo", imageURL: cover.absoluteString, debugLabel: false, symbolPoint: nil)
+        } else if let fixtureCover {
+            fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
+        } else {
+            palette.bgSurfaceSubtle
         }
     }
     // MARK: native r2 city orientation (NativeR2Flags.cityOrientation)
@@ -929,7 +988,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         return nil
     }
     var body: some View {
-        Section {
+        CYGroupedSectionCard {
             // OWNER GOAL P0 (no placeholder as data): MP prints 分类 「—」 when there is no category; native hides the row.
             if let categoryText = facts.categoryText {
                 LabeledContent {
@@ -939,8 +998,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityIdentifier("activity.detail.category")
             }
             if let onOpenLocation {
-                // Sweep 23:19 zh rep3-activity-detail: the list button tinted the label and icon too; the label reads like
-                // the other facts and only the place carries the link tint.
                 Button(action: onOpenLocation) { meetingPointRow(linksPlace: true).contentShape(.rect) }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("activity.meetingPoint.openMaps"))
@@ -954,7 +1011,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     .accessibilityIdentifier("activity.detail.meetingPointMap")
             }
             LabeledContent {
-                // MP UI-04 (scene-play-activity-detail index.js `countText`): a count that was not read shows 0 人, never a dash.
                 let count = facts.registrationCount ?? 0
                 Text("activityParity.header.registeredCount \(count)")
             } label: { factLabel("activityParity.header.registered", systemImage: "person.2") }
@@ -962,10 +1018,19 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             .accessibilityIdentifier("activity.detail.registeredCount")
             if let topicRoute {
                 NavigationLink { topicRoute() } label: {
-                    LabeledContent {
-                        Text("activity.topicRoute.view")
-                    } label: { factLabel("activity.viewTopic", systemImage: "map") }
+                    HStack(spacing: CYDS.Space.x2) {
+                        LabeledContent {
+                            Text("activity.topicRoute.view")
+                                .foregroundStyle(CYDS.Tone.link)
+                        } label: { factLabel("activity.viewTopic", systemImage: "map") }
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .font(.body)
                 .accessibilityIdentifier("activity.openTopic")
             }

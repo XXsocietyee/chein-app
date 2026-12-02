@@ -107,65 +107,63 @@ struct RegistrationSheetView: View {
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
-        NavigationStack {
-            Form {
-                if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
-                    Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
-                }
-                if !flow.hasCurrentSession {
-                    Section { Label("registration.form.sessionChanged", systemImage: "person.crop.circle.badge.exclamationmark") }
+        Form {
+            if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
+                Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
+            }
+            if !flow.hasCurrentSession {
+                Section { Label("registration.form.sessionChanged", systemImage: "person.crop.circle.badge.exclamationmark") }
+            } else {
+                // Source checkout banner: shown, never blocking (the viewer may register someone else).
+                CYScreenOfflineWriteSection(
+                    routes: ["/api/registration/create", "/api/compliance/consents"],
+                    session: offlineWriteSession.session
+                )
+                alreadyRegisteredSection
+                if flow.hasRetainedIntent {
+                    activitySection
+                    RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod)
+                    resultOrderSection
+                } else if case .pending(let registrationID) = flow.durableCreation {
+                    activitySection
+                    Section("registration.form.outcomeUnknown") {
+                        Text("registration.waitlist.retainedOrder")
+                        if registrationID != nil {
+                            CYPillButton("registration.waitlist.readRetainedOrder", style: .secondary) { Task { await flow.readDurableStatus() } }
+                                .disabled(flow.isReadingStatus)
+                        }
+                        if flow.isReadingStatus { CYLoadingStateView(rows: 1, label: "registration.form.readingStatus") }
+                        if flow.durableStatusFailed {
+                            Text("registration.form.statusUnavailable")
+                                .accessibilityIdentifier("registration.recovered.statusUnavailable")
+                            if let row = RequestReferenceRow(pathFragment: "/api/registration/info") { row }
+                        }
+                        if let snapshot = flow.durableStatus {
+                            Text(LocalizedStringKey(RegistrationUIStatus.registrationKey(snapshot.registrationStatus)))
+                        }
+                    }
+                    if case .pending(let regID?) = flow.durableCreation, let snapshot = flow.durableStatus, snapshot.paymentStatus != 2 {
+                        RegistrationPaySection(
+                            registrationID: regID,
+                            payableAmount: flow.selectedTicket?.price,
+                            quote: flow.quoteState.quoteValue,
+                            quoteReceivedAt: flow.currentQuoteReceivedAt,
+                            consented: flow.consented,
+                            requiresFreshQuote: false,
+                            channel: RegistrationAppPayResolver.inAppChannel,
+                            onExpiredRebuild: { Task { await flow.requestQuote() } },
+                            payMethod: effectivePayMethod,
+                            onSettled: { Task { await flow.readDurableStatus() } }
+                        )
+                    }
+                    recoveredOrderSection
                 } else {
-                    // Source checkout banner: shown, never blocking (the viewer may register someone else).
-                    CYScreenOfflineWriteSection(
-                        routes: ["/api/registration/create", "/api/compliance/consents"],
-                        session: offlineWriteSession.session
-                    )
-                    alreadyRegisteredSection
-                    if flow.hasRetainedIntent {
-                        activitySection
-                        RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod)
-                        resultOrderSection
-                    } else if case .pending(let registrationID) = flow.durableCreation {
-                        activitySection
-                        Section("registration.form.outcomeUnknown") {
-                            Text("registration.waitlist.retainedOrder")
-                            if registrationID != nil {
-                                CYPillButton("registration.waitlist.readRetainedOrder", style: .secondary) { Task { await flow.readDurableStatus() } }
-                                    .disabled(flow.isReadingStatus)
-                            }
-                            if flow.isReadingStatus { CYLoadingStateView(rows: 1, label: "registration.form.readingStatus") }
-                            if flow.durableStatusFailed {
-                                Text("registration.form.statusUnavailable")
-                                    .accessibilityIdentifier("registration.recovered.statusUnavailable")
-                                if let row = RequestReferenceRow(pathFragment: "/api/registration/info") { row }
-                            }
-                            if let snapshot = flow.durableStatus {
-                                Text(LocalizedStringKey(RegistrationUIStatus.registrationKey(snapshot.registrationStatus)))
-                            }
-                        }
-                        if case .pending(let regID?) = flow.durableCreation, let snapshot = flow.durableStatus, snapshot.paymentStatus != 2 {
-                            RegistrationPaySection(
-                                registrationID: regID,
-                                payableAmount: flow.selectedTicket?.price,
-                                quote: flow.quoteState.quoteValue,
-                                quoteReceivedAt: flow.currentQuoteReceivedAt,
-                                consented: flow.consented,
-                                requiresFreshQuote: false,
-                                channel: RegistrationAppPayResolver.inAppChannel,
-                                onExpiredRebuild: { Task { await flow.requestQuote() } },
-                                payMethod: effectivePayMethod,
-                                onSettled: { Task { await flow.readDurableStatus() } }
-                            )
-                        }
-                        recoveredOrderSection
+                    // Source order (MP baoming.wxml top-to-bottom): 参与人信息 → 活动信息 → 报名已截止 →
+                    // 优惠 → 费用明细 (票种 → 儿童年龄 → 订单金额 → 权益 → 原价/减免 → 通行证 → 积分 → 总计) →
+                    // 包含内容 → 退款规则 → 主持预约 → 候补 → 底栏 (商家暂停营业 → 支付方式 → 信息共享同意 → 提交).
+                    if flow.activity.tickets.isEmpty {
+                        noTicketsBlock
                     } else {
-                        // Source order (MP baoming.wxml top-to-bottom): 参与人信息 → 活动信息 → 报名已截止 →
-                        // 优惠 → 费用明细 (票种 → 儿童年龄 → 订单金额 → 权益 → 原价/减免 → 通行证 → 积分 → 总计) →
-                        // 包含内容 → 退款规则 → 主持预约 → 候补 → 底栏 (商家暂停营业 → 支付方式 → 信息共享同意 → 提交).
-                        // MP baoming has no coupon block, so the read-only coupon list is not drawn here.
-                        if flow.activity.tickets.isEmpty {
-                            noTicketsBlock
-                        } else {
                         participantSection
                         activitySection
                         signupClosedBlock
@@ -173,67 +171,58 @@ struct RegistrationSheetView: View {
                             G6PromotionCatalogSection(activityID: flow.activity.summary.id,
                                                       rewardCouponName: flow.quoteState.quoteValue?.completeRewardCouponName)
                         }
-                        // 费用明细 is one card, as in MP baoming.wxml:142-209: the ticket row (ticketSection) and 儿童年龄
-                        // lead it, then the amounts. Sweep 01:30: a separate 票种 card left the header stranded at the fold.
                         quoteSection
                         deliverySection
                         refundTiersSection
                         hostReservationSection
                         waitlistSection
-                        // R11-PC-C-5: a quote that lists channels without APP skips the readiness probe (MP quote-view.js:79-84).
-                        // MP shows readiness on the pay button (检查支付服务… / 重新检查支付服务), so it sits by the footer.
-                        // Fix 11-28 P1-3: a USD quote is ready by its own Stripe channels; the WeChat probe is skipped.
                         RegistrationPaymentReadinessSection(price: readinessProbePrice,
                                                             onResult: { paymentReadiness = $0 })
                         merchantClosedSection
                         confirmationSection
-                        }
                     }
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
-            .cyFloatingPrimary {
-                if showsCheckoutBar { checkoutBar }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .themeDomain(.player)
-            .cyDomainPageBackground()
-            .appNavigationTitle("registration.form.title")
-            .navigationBarTitleDisplayMode(.inline)
-            // G11 §5: native half-sheet uses drag indicator + swipe-down to dismiss, with no ✕ close button.
-            .modifier(RegistrationPlayerSheetHeader())
-            .overlay { registrationPopups }
-            .cyToast(verbatimMessage: $toastMessage)
-            .environment(\.registrationPayMethodChoice, effectivePayMethod)
-            // Next-round motion: a player's own choice (ticket, saved participant, sharing consent) answers with a
-            // selection tick; the first automatic preselect (nil → id) stays silent.
-            .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
-                                                   consented: flow.consented))
-            .sheet(isPresented: $showingTicketSheet) { ticketSheetContent }
-            .sheet(isPresented: $showingParticipantSheet, onDismiss: {
-                if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
-            }) { participantSheetContent }
-            .background { systemDialogs }
-            .modifier(RegistrationOrderAndLifecycleModifier(
-                flow: flow,
-                preselectedTicketID: preselectedTicketID,
-                orderReader: orderReader,
-                participantReader: participantReader,
-                participantCoordinator: participantCoordinator,
-                scenePhase: scenePhase,
-                orderDestination: $orderDestination,
-                resultOrderDestination: $resultOrderDestination,
-                recoveredOrderDestination: $recoveredOrderDestination,
-                showingAddParticipant: $showingAddParticipant,
-                showingWaitlistCancellation: $showingWaitlistCancellation,
-                showingConfirmation: $showingConfirmation,
-                showingNonRefundable: $showingNonRefundable,
-                nonRefundableConfirmed: $nonRefundableConfirmed
-            ))
         }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
+        .cyFloatingPrimary {
+            if showsCheckoutBar { checkoutBar }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .themeDomain(.player)
+        .cyDomainPageBackground()
+        .appNavigationTitle("registration.form.title")
+        .navigationBarTitleDisplayMode(.inline)
+        .cyHideTabBar()
+        .overlay { registrationPopups }
+        .cyToast(verbatimMessage: $toastMessage)
+        .environment(\.registrationPayMethodChoice, effectivePayMethod)
+        .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
+                                               consented: flow.consented))
+        .sheet(isPresented: $showingTicketSheet) { ticketSheetContent }
+        .sheet(isPresented: $showingParticipantSheet, onDismiss: {
+            if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
+        }) { participantSheetContent }
+        .background { systemDialogs }
+        .modifier(RegistrationOrderAndLifecycleModifier(
+            flow: flow,
+            preselectedTicketID: preselectedTicketID,
+            orderReader: orderReader,
+            participantReader: participantReader,
+            participantCoordinator: participantCoordinator,
+            scenePhase: scenePhase,
+            orderDestination: $orderDestination,
+            resultOrderDestination: $resultOrderDestination,
+            recoveredOrderDestination: $recoveredOrderDestination,
+            showingAddParticipant: $showingAddParticipant,
+            showingWaitlistCancellation: $showingWaitlistCancellation,
+            showingConfirmation: $showingConfirmation,
+            showingNonRefundable: $showingNonRefundable,
+            nonRefundableConfirmed: $nonRefundableConfirmed
+        ))
         .accessibilityIdentifier("registration.form.sheet")
         .cyDomainScreen(.player)
     }
@@ -1639,41 +1628,6 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
     }
 }
 
-
-/// G11 §5: native half-sheet header — drag indicator + leading title, no ✕ close button (dismiss by swipe-down).
-private struct RegistrationPlayerSheetHeader: ViewModifier {
-    @Environment(\.cyPalette) private var palette
-
-    func body(content: Content) -> some View {
-        let base = content.presentationDragIndicator(.visible)
-        if #available(iOS 26, *) {
-            base
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { title }
-                        .sharedBackgroundVisibility(.hidden)
-                }
-                .toolbar(removing: .title)
-        } else if #available(iOS 18, *) {
-            base
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { title }
-                }
-                .toolbar(removing: .title)
-        } else {
-            base
-        }
-    }
-
-    private var title: some View {
-        Text("registration.form.title")
-            .cyText(.sectionTitle)
-            .foregroundStyle(palette.textPrimary)
-            .accessibilityAddTraits(.isHeader)
-            .fixedSize()
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityShowsLargeContentViewer()
-    }
-}
 
 /// One list row for a choice made in a sheet: title leading, current value trailing, disclosure chevron.
 /// Callers wrap it in a `Button` tinted `.primary`, so the title reads as a Settings row, not a blue link.
