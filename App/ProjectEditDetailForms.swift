@@ -126,7 +126,9 @@ import SwiftUI
                                     if ProjectEditStarterPolicy.usesStoryEditor(product: model.draft.product, chapter: chapter.wrappedValue) || ProjectEditStoryContract.usesV2(model.draft) {
                                         Button {
                                             var c = chapter.wrappedValue
-                                            c.blocks = [.init(kind: .text, content: c.description)] + c.nodes.map { .init(kind: .node, nodeID: $0.id) }
+                                            let textBlock = ProjectEditBlock(kind: .text, content: c.description)
+                                            let nodeBlocks = c.nodes.map { ProjectEditBlock(kind: .node, nodeID: $0.id) }
+                                            c.blocks = [textBlock] + nodeBlocks
                                             chapter.wrappedValue = c
                                         } label: {
                                             CYGlassActionPill("projectEdit.enableStoryFlow", systemImage: "sparkles", tint: authoringPalette.glassTint)
@@ -138,28 +140,7 @@ import SwiftUI
                             }
                         }
 
-                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                                ProjectEditChapterStorySettings(chapter: chapter, isFirst: model.draft.chapters.first?.id == chapterID, model: chapterOverride == nil && mediaScope == nil && starterLease == nil ? model : nil)
-                                    .id("project-issue-anchor-chapterSettings")
-                                if model.draft.product == .city && chapterOverride == nil && mediaScope == nil && starterLease == nil &&
-                                    model.draft.chapters.first?.id.utf8.elementsEqual(chapterID.utf8) == true {
-                                    ProjectInitialStateEntry(model: model, chapterID: chapterID).id(Data(chapterID.utf8))
-                                }
-                                if chapterOverride == nil && mediaScope == nil && starterLease == nil &&
-                                    chapter.wrappedValue.preserved["opening"] != .bool(true) {
-                                    ProjectEditChapterHostUnlockSection(model: model, chapterID: chapterID)
-                                }
-                                if chapterOverride == nil && mediaScope == nil && starterLease == nil {
-                                    ProjectChapterAudioField(model: model, chapterID: chapterID, preview: audioPreview).id(Data(chapterID.utf8))
-                                }
-                                if model.draft.product == .city && chapterOverride == nil {
-                                    ProjectChapterAtmosphereFields(model: model, chapterID: chapterID)
-                                } else if chapterOverride == nil && !ProjectChapterAtmosphere.canSubmit(chapter.wrappedValue) {
-                                    ProjectChapterAtmosphereUnsupportedNotice(chapter: chapter.wrappedValue, supportsSelection: false)
-                                }
-                            }
-                        }
+                        chapterSettingsCard
 
                         if let blocks = chapter.wrappedValue.blocks {
                             chapterStoryBlocksCard(
@@ -257,12 +238,38 @@ import SwiftUI
     }
 
     @ViewBuilder
+    private var chapterSettingsCard: some View {
+        let isStandalone = chapterOverride == nil && mediaScope == nil && starterLease == nil
+        let isFirstChapter = model.draft.chapters.first?.id == chapterID
+        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ProjectEditChapterStorySettings(chapter: chapter, isFirst: isFirstChapter, model: isStandalone ? model : nil)
+                    .id("project-issue-anchor-chapterSettings")
+                if model.draft.product == .city && isStandalone && isFirstChapter {
+                    ProjectInitialStateEntry(model: model, chapterID: chapterID).id(Data(chapterID.utf8))
+                }
+                if isStandalone && chapter.wrappedValue.preserved["opening"] != .bool(true) {
+                    ProjectEditChapterHostUnlockSection(model: model, chapterID: chapterID)
+                }
+                if isStandalone {
+                    ProjectChapterAudioField(model: model, chapterID: chapterID, preview: audioPreview).id(Data(chapterID.utf8))
+                }
+                if model.draft.product == .city && chapterOverride == nil {
+                    ProjectChapterAtmosphereFields(model: model, chapterID: chapterID)
+                } else if chapterOverride == nil && !ProjectChapterAtmosphere.canSubmit(chapter.wrappedValue) {
+                    ProjectChapterAtmosphereUnsupportedNotice(chapter: chapter.wrappedValue, supportsSelection: false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func chapterStoryBlocksCard(
         blocks: [ProjectEditBlock],
-        imagePresentation: ProjectStoryImagePresentation.Opening?,
-        audioPresentation: ProjectStoryAudioPresentation.Opening?,
+        imagePresentation: ProjectStoryImagePresentation.Presentation?,
+        audioPresentation: ProjectStoryAudioPresentation.Presentation?,
         templateOpening: ProjectStoryTemplatePresentation.Opening?,
-        templateInsertion: ProjectStoryTemplatePresentation.Insertion?,
+        templateInsertion: ProjectStoryTemplatePresentation.Opening?,
         audioInsertion: ProjectStoryAudioPresentation.Insertion?,
         imageOpening: ProjectStoryImagePresentation.Opening?,
         handlesCityNodeRemoval: Bool,
@@ -407,7 +414,7 @@ import SwiftUI
         block: ProjectEditBlock,
         index: Int,
         total: Int,
-        audioPresentation: ProjectStoryAudioPresentation.Opening?,
+        audioPresentation: ProjectStoryAudioPresentation.Presentation?,
         handlesCityNodeRemoval: Bool,
         cityRemoval: ProjectCityStoryNodeRemovalController,
         cityRemovalCapture: ProjectCityStoryNodeRemovalController.Capture?
