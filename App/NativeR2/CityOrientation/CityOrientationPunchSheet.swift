@@ -209,6 +209,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
                                title: node.name ?? "",
+                               aspectRatio: 2.4,
                                cornerRadius: CYDS.Radius.card)
                 .overlay {
                     LinearGradient(

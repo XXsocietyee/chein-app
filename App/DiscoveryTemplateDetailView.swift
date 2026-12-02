@@ -834,10 +834,12 @@ struct DiscoveryTopicTemplatePreview: View {
                 MPAsset.BannerCover.feCoffee,
                 MPAsset.BannerCover.feCraft
             ]
-            fallbacks[abs(fallbackIndex) % fallbacks.count]
-                .resizable()
-                .scaledToFill()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Color.clear
+                .overlay {
+                    fallbacks[abs(fallbackIndex) % fallbacks.count]
+                        .resizable()
+                        .scaledToFill()
+                }
                 .clipped()
                 .accessibilityHidden(true)
         }
