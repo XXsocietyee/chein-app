@@ -48,30 +48,24 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private var discoveryScope: ClubDiscoveryScope { reader.clubDiscoveryScope }
     /// Source talent/list top tabs 帖文 / 俱乐部; it opens on 俱乐部 and loads the feed only when chosen.
     @State private var topTab = ClubTabPresentation.TopTab.club
-    /// Accessibility label of the 帖文 / 俱乐部 picker. The page title itself is 发现 (MP talent/list wxml:19, mp-club r3).
-    private var screenTitle: LocalizedStringKey { "club.title" }
     var body: some View {
         VStack(spacing: 0) {
         if community != nil {
-            // Mini-program talent/list: the title (system large title 发现) stays for both tabs;
-            // 帖文 / 俱乐部 is a native segmented picker (native-ios-r1 §4.4).
-            Picker(selection: $topTab) {
-                ForEach(ClubTabPresentation.TopTab.allCases, id: \.self) { tab in
-                    Text(verbatim: appLocalized(String.LocalizationValue(tab.key), locale: locale)).tag(tab)
-                }
-            } label: {
-                Text(screenTitle)
-            }
-            .cyAdaptiveSegmented()
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.sm)
+            // Mini-program talent/list: bare text tabs (帖文 / 俱乐部) with 2pt white underline.
+            CYTextTabBar(
+                ClubTabPresentation.TopTab.allCases.map { tab in
+                    CYTabBarItem(tab, verbatim: appLocalized(String.LocalizationValue(tab.key), locale: locale))
+                },
+                selection: $topTab
+            )
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x1)
             .zIndex(1)
             // One container: without it the label and id below landed on both tab buttons, so VoiceOver read
             // 帖文 as "俱乐部" too (combined-r4 verify).
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("clubTab.topTabs")
             .accessibilityLabel(Text("club.title"))
-            .cyHaptic(.selection, trigger: topTab)
         }
         if topTab == .feed, let community {
             // 帖文: the existing community feed (like / comment / repost / share / follow). Not rebuilt.
@@ -123,15 +117,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     } else if ClubTabPresentation.isEmpty(home, nearby: nearby, merchant: false) {
                         CYGroupedSectionCard { playerEmpty }
                     } else {
-                        if !home.owned.isEmpty || !home.joined.isEmpty {
-                            clubSectionHeader(locale.pick("我的俱乐部", "My Clubs"))
-                            clubRows(home.owned, identifier: "club.home.owned", section: .owned, page: page)
-                            clubRows(home.joined, identifier: "club.home.joined", section: .joined, page: page)
-                        }
-                        if !nearby.isEmpty {
-                            clubSectionHeader(locale.pick("附近俱乐部", "Nearby Clubs"))
-                            clubRows(nearby, identifier: "club.home.nearby", section: .nearby, page: page)
-                        }
+                        // MP UI-19 continuous club card stream: my created → my joined → nearby (no section header split).
+                        clubRows(home.owned, identifier: "club.home.owned", section: .owned, page: page)
+                        clubRows(home.joined, identifier: "club.home.joined", section: .joined, page: page)
+                        clubRows(nearby, identifier: "club.home.nearby", section: .nearby, page: page)
                     }
                     CYScreenOfflineWriteSection(routes: ["/api/club/join"], session: offlineWriteSession.session)
                         .padding(.horizontal, CYDS.Space.pageX)
@@ -170,6 +159,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         // MP pages/talent/list/index.wxml:12: centered top title 「俱乐部」.
         .cyRootHeader(.club, titleKey: "club.title")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .toolbar {
             // r11 A8-03: 查找俱乐部 moved off the list into the toolbar; only on the 俱乐部 top tab, like before.
             ToolbarItem(placement: .topBarTrailing) {
@@ -206,13 +196,6 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             Label { Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty") } icon: { Image(systemName: "person.3") }
         }
         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-    }
-    private func clubSectionHeader(_ title: String) -> some View {
-        Text(verbatim: title)
-            .cyText(.meta, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text2)
-            .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
-            .padding(.top, CYDS.Space.x1)
     }
     /// Merchant-only status above the list. Ready state becomes the list's section header instead.
     @ViewBuilder private var localityStatus: some View {
