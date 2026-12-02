@@ -7,6 +7,8 @@ import QuestifyCore
 /// The server route and amount are shown verbatim. There is no per-unit picker.
 struct BundleRefundApplyView: View {
     let model: BundleRefundProgressModel
+    @State private var idempotencyKey = UUID().uuidString
+    @State private var isSubmitting = false
 
     private func phrase(_ zh: String, _ en: String) -> String { W8Text.t(zh, en) }
 
@@ -46,13 +48,19 @@ struct BundleRefundApplyView: View {
             if model.canApply {
                 Section {
                     Button {
-                        let key = UUID().uuidString
-                        Task { await model.apply(idempotencyKey: key) }
+                        guard !isSubmitting else { return }
+                        isSubmitting = true
+                        let key = idempotencyKey
+                        Task {
+                            defer { isSubmitting = false }
+                            await model.apply(idempotencyKey: key)
+                        }
                     } label: {
                         Label(phrase("提交退款申请", "Submit refund request"), systemImage: "paperplane")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.primary))
+                    .disabled(isSubmitting)
                     .accessibilityIdentifier("bundleRefund.apply.submit")
                 }
             }

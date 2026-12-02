@@ -6,15 +6,18 @@ import SwiftUI
 @MainActor public struct LocationShareHostSectionView: View {
     public let coordinator: LocationShareHostCoordinator
     public let now: Date
+    public let onStartPreciseSharing: ((LocationShareGrantRequest) -> Void)?
     public let onStopOwnerSharing: (() -> Void)?
 
     public init(
         coordinator: LocationShareHostCoordinator,
         now: Date = Date(),
+        onStartPreciseSharing: ((LocationShareGrantRequest) -> Void)? = nil,
         onStopOwnerSharing: (() -> Void)? = nil
     ) {
         self.coordinator = coordinator
         self.now = now
+        self.onStartPreciseSharing = onStartPreciseSharing
         self.onStopOwnerSharing = onStopOwnerSharing
     }
 
@@ -65,14 +68,18 @@ import SwiftUI
             }
 
             LabeledContent {
-                Text(verbatim: "\(coordinator.missingDisclosures.count) remaining")
+                Text(verbatim: "\(coordinator.missingDisclosures.count) 项待确认")
             } label: {
-                Text(verbatim: "Pending Disclosures")
+                Text(verbatim: "待确认告知项")
             }
             .accessibilityIdentifier("mapCore.locationShare.missingDisclosures")
 
-            Button {} label: {
-                Text(verbatim: "Start Precise Sharing")
+            Button {
+                if let request = try? coordinator.startPreciseShareRequest(consentVersion: "v1") {
+                    onStartPreciseSharing?(request)
+                }
+            } label: {
+                Text(verbatim: "开始精准共享")
             }
             .disabled(!coordinator.canStartPreciseSharing)
             .accessibilityIdentifier("mapCore.locationShare.startButton")
@@ -82,7 +89,7 @@ import SwiftUI
                     coordinator.stopOwnerSharing()
                     onStopOwnerSharing?()
                 } label: {
-                    Text(verbatim: "Stop Sharing Immediately")
+                    Text(verbatim: "立即停止共享")
                 }
                 .accessibilityIdentifier("mapCore.locationShare.stopButton")
             }

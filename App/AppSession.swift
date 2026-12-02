@@ -757,7 +757,7 @@ final class AppSession: ObservableObject {
             grants: { .init() })
         merchantNPCSessionOwner.register(coordinator)
         return AnyView(MerchantNPCResourceEditor(coordinator: coordinator, imageContext: merchantNPCAvatarContext(captured),
-            imageRealm: regionalConfiguration?.apiConfiguration?.baseURL.absoluteString, approvedImageHosts: []).id(captured.epoch))
+            imageRealm: regionalConfiguration?.apiConfiguration?.baseURL.absoluteString, approvedImageHosts: regionalConfiguration?.apiConfiguration.map { ReviewedProductionGateLeases.playArtworkHosts(apiBase: $0.baseURL).union(playKitArtworkHosts) } ?? playKitArtworkHosts).id(captured.epoch))
     }
     private func merchantNPCAvatarContext(_ captured: MerchantNPCScope) -> RetainedImageSelectionContext? {
         guard let cache = retainedImageContextCache, let credentials = currentRetainedImageCredentials,

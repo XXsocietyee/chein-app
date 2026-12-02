@@ -280,17 +280,20 @@ import SwiftUI
         } }
     }
     private func publish() {
+        guard !busy else { return }
         typing = false
-        captured = owner?.writer.session
-        let value = draft
-        Task { await submit(value) }
-    }
-    private func submit(_ value: ContextualReviewDraft) async {
-        guard let owner, let captured, owner.target == target, owner.writer.session == captured else { return }
+        let session = owner?.writer.session
+        guard let owner, let session, owner.target == target else { return }
+        captured = session
         busy = true
-        await owner.submit(value, expected: captured)
-        busy = false; revision += 1
-        guard owner.writer.session == captured else { draft = .init(); return }
+        let value = draft
+        Task { await submit(value, expected: session) }
+    }
+    private func submit(_ value: ContextualReviewDraft, expected: ContextualReviewSession) async {
+        defer { busy = false; revision += 1 }
+        guard let owner, owner.target == target, owner.writer.session == expected else { return }
+        await owner.submit(value, expected: expected)
+        guard owner.writer.session == expected else { draft = .init(); return }
         if owner.state == .acknowledged { draft = .init(); onAcknowledged(); dismiss() }
     }
 }

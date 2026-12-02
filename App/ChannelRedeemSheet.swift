@@ -26,7 +26,7 @@ struct ChannelRedeemSheet: View {
                         .accessibilityIdentifier("channelRedeem.note")
                 }
                 Section {
-                    Button { Task { await redeem() } } label: {
+                    Button { startRedeem() } label: {
                         HStack {
                             Text("channelRedeem.submit")
                             if working {
@@ -85,8 +85,9 @@ struct ChannelRedeemSheet: View {
                     Image(systemName: "exclamationmark.triangle")
                 }
             } actions: { CYStateActions {
-                Button("action.retry") { Task { await redeem() } }
+                Button("action.retry") { startRedeem() }
                     .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .disabled(working)
             } }
         case .pending:
             Text("channelRedeem.pending")
@@ -142,7 +143,8 @@ struct ChannelRedeemSheet: View {
         }
     }
 
-    private func redeem() async {
+    private func startRedeem() {
+        guard !working else { return }
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             phase = .idle
@@ -150,6 +152,10 @@ struct ChannelRedeemSheet: View {
         }
         working = true
         phase = .loading
+        Task { await redeem(trimmed) }
+    }
+
+    private func redeem(_ trimmed: String) async {
         defer { working = false }
         guard let base = session.currentRuntimeDependencyContext?.baseURL,
               let configuration = try? APIConfiguration(baseURL: base),

@@ -136,7 +136,22 @@ import Combine
     func save() { guard canEdit else { return }; coordinator.change(draft); coordinator.saveLocal(); revision += 1 }
     func prepare(_ intent: TemplateAuthoringIntent) { guard canEdit else { return }; metadataGeneration = UUID(); coordinator.change(draft); coordinator.prepare(intent); review = coordinator.review; revision += 1 }
     func cancel() { coordinator.cancelReview(); review = nil; revision += 1 }
-    func confirm(_ value: TemplateAuthoringReview) async { busy = true; review = nil; await coordinator.confirm(value); busy = false; revision += 1 }
+    func startConfirm(_ value: TemplateAuthoringReview) {
+        guard !busy else { return }
+        busy = true
+        review = nil
+        Task { await performConfirm(value) }
+    }
+    func confirm(_ value: TemplateAuthoringReview) async {
+        guard !busy else { return }
+        busy = true
+        review = nil
+        await performConfirm(value)
+    }
+    private func performConfirm(_ value: TemplateAuthoringReview) async {
+        defer { busy = false; revision += 1 }
+        await coordinator.confirm(value)
+    }
     func readOriginalRequest(session: TemplateAuthoringSession, identity: TemplateAuthoringIdentity, requestID: String) async {
         guard !busy, let current = coordinator.session, TemplateAuthoringSavedResult.exactSession(current, session),
               coordinator.identity == identity, coordinator.pending?.serverRequest?.requestId == requestID,
@@ -633,7 +648,7 @@ extension EnvironmentValues {
                 .themeDomain(.topicEditor)
         }
         .cySheet(item: $model.review, onDismiss: { model.cancel() }) { value in
-            NavigationStack { TemplateAuthoringReviewView(review: value, canSimulate: model.coordinator.canSimulate, canSubmit: model.coordinator.canSubmit, confirm: { Task { await model.confirm(value) } }, cancel: { model.cancel() }) }
+            NavigationStack { TemplateAuthoringReviewView(review: value, canSimulate: model.coordinator.canSimulate, canSubmit: model.coordinator.canSubmit, busy: model.busy, confirm: { model.startConfirm(value) }, cancel: { model.cancel() }) }
                 .cyDomainSheet(detents: [.half, .full])
                 .themeDomain(.topicEditor)
         }
@@ -1160,6 +1175,7 @@ struct TemplateAuthoringReviewView: View {
     let review: TemplateAuthoringReview
     let canSimulate: Bool
     let canSubmit: Bool
+    var busy: Bool = false
     let confirm: () -> Void
     let cancel: () -> Void
     var body: some View {
@@ -1191,9 +1207,11 @@ struct TemplateAuthoringReviewView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if canSimulate {
                         Button(action: confirm) { Text("templateAuthor.confirmSimulation") }
+                            .disabled(busy)
                             .accessibilityIdentifier("templateAuthor.confirmSimulation")
                     } else if canSubmit {
                         Button(action: confirm) { Text("templateAuthor.confirmRequest") }
+                            .disabled(busy)
                             .accessibilityIdentifier("templateAuthor.confirmRequest")
                     }
                 }
