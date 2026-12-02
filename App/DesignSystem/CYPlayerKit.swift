@@ -146,6 +146,16 @@ extension View {
     func cyRootHeader(_ tab: RootTab, titleKey: String? = nil) -> some View {
         modifier(CYRootHeaderModifier(tab: tab, titleKey: titleKey))
     }
+
+    /// Apple native large title: starts top-left large and smoothly collapses to centered inline on scroll.
+    func cyLargePageTitle(_ key: String.LocalizationValue) -> some View {
+        appNavigationTitle(key).navigationBarTitleDisplayMode(.large)
+    }
+
+    /// Apple native large title from server text.
+    func cyLargePageTitle(verbatim title: String) -> some View {
+        navigationTitle(title).navigationBarTitleDisplayMode(.large)
+    }
 }
 
 private struct CYRootHeaderModifier: ViewModifier {

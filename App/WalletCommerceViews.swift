@@ -207,7 +207,7 @@ enum WalletPayoutCapability {
                 if visibility.assets { assetsSection }
             }
         }.listStyle(.insetGrouped)
-            .cyPageTitle("wallet.title") // PC-D-5-5
+            .cyLargePageTitle("wallet.title") // PC-D-5-5
             .cyHideTabBar()
             .task(id: reader.scope) {
                 isVisible = true

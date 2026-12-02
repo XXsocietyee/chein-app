@@ -492,7 +492,6 @@ struct TopicDetailView: View {
         }
         TopicTeamsCard(topic: value)
             .padding(.horizontal, CYDS.Space.pageX)
-        availabilitySectionCard(value)
         reviewsSectionCard(value)
     }
 

@@ -113,7 +113,7 @@ import SwiftUI
             .listStyle(.insetGrouped)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
             .cyDomainScreen(.player)
-            .cyPageTitle("ticketWallet.title")
+            .cyLargePageTitle("ticketWallet.title")
             .cyHideTabBar()
             .toolbar {
                 if let onClose { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) } }

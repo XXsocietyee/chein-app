@@ -51,7 +51,7 @@ import SwiftUI
             }
             .background(CYDS.Tone.bg)
             .modifier(OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword))
-            .cyPageTitle("official.title") // X2: pushed page, inline title
+            .cyLargePageTitle("official.title")
             .cyHideTabBar()
             .toolbar {
                 if let onClose { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) } }

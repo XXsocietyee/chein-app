@@ -774,7 +774,7 @@ extension View {
     @MainActor @ViewBuilder fileprivate func globalSearchPageChrome(_ ownSession: GlobalSearchSession?) -> some View {
         if let ownSession {
             modifier(GlobalSearchOwnFieldModifier(session: ownSession))
-                .appNavigationTitle("searchMap.title").navigationBarTitleDisplayMode(.inline)
+                .cyLargePageTitle("searchMap.title")
                 .cyHideTabBar()
         } else {
             self

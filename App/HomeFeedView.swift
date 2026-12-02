@@ -577,7 +577,7 @@ private struct HomeFeedTitleChrome: ViewModifier {
     func body(content: Content) -> some View {
         if usesFullBleedHero {
             content
-                .appNavigationTitle("homeFeed.title")
+                .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
         } else {
             content

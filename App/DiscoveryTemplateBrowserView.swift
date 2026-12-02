@@ -725,7 +725,7 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
         if isTabRoot {
             content.cyRootHeader(.publish)
         } else {
-            content.cyPageTitle("discovery.templateTab.title")
+            content.cyLargePageTitle("discovery.templateTab.title")
         }
     }
 }
