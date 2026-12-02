@@ -27,6 +27,9 @@ import SwiftUI
     var onStartExplore: (() -> Void)? = nil
     /// The ··· menu after the two primary buttons. Nil hides it.
     var moreMenu: AnyView? = nil
+    /// G11 mp-5: true renders an edge-to-edge `CYFullBleedHero` with progressive blur + bottom melt into `CYDS.Tone.bg`
+    /// for `ScrollView`-based personal center; false keeps the legacy `Form` `Section` wrapper for fixtures.
+    var fullBleedHero = false
     @State private var readOwner = MemberIdentityCardReadOwner()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -45,57 +48,128 @@ import SwiftUI
     @Environment(\.locale) private var locale
 
     var body: some View {
+        Group {
+            if fullBleedHero {
+                fullBleedBody
+            } else {
+                sectionBody
+            }
+        }
+        .onAppear { readOwner.appear(active: scenePhase == .active) }
+        .task(id: TaskKey(scope: reader.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
+        .onDisappear { readOwner.disappear() }
+        .onChange(of: scenePhase) { _, value in readOwner.scene(active: value == .active) }
+        .onChange(of: phase, initial: true) { _, _ in onSnapshot?(snapshot) }
+    }
+
+    private var fullBleedBody: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            CYFullBleedHero(height: 368, blurStart: 0.34) {
+                MPAsset.BannerCover.subpackageMemberImagesMer1
+                    .resizable()
+                    .scaledToFill()
+            } caption: {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    identityHeaderRow
+                    if let bio = snapshot?.introduction.trimmingCharacters(in: .whitespacesAndNewlines), !bio.isEmpty {
+                        Text(verbatim: bio)
+                            .cyText(.meta)
+                            .foregroundStyle(Color.white.opacity(0.78))
+                            .lineLimit(2)
+                            .accessibilityIdentifier("member.card.bio")
+                    }
+                    if showsCounters {
+                        countersRow
+                    }
+                    actionButtonsRow
+                }
+            }
+            if case .ready = phase {
+                EmptyView()
+            } else {
+                CYGroupedSectionCard {
+                    identityState
+                }
+            }
+        }
+    }
+
+    private var identityHeaderRow: some View {
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 16))) {
+            avatarControl
+            VStack(alignment: .leading, spacing: 4) {
+                name.font(.title2.bold()).foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("member.card.name")
+                if let home = contractHome, !home.greeting.isEmpty {
+                    Text(verbatim: home.greeting)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("member.card.greeting")
+                }
+                HStack(spacing: 6) {
+                    // MP profile index.wxml:65-68: member level badge art for levelId 2…5.
+                    if let badge = AccountPublishLevelBadge.image(levelID: snapshot?.levelID) {
+                        badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
+                    }
+                    // G8 mine-settings: MP index.wxml:69 shows `Lv.N 城市探索者` only when growthLevel > 0.
+                    if let knownLevel, knownLevel > 0 {
+                        Text(verbatim: levelText).monospacedDigit()
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
+                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("member.card.level")
+                // MP profile index.wxml:74: the city row shows only when cityName is set (never "—").
+                if let cityName {
+                    Label { Text(verbatim: cityName) } icon: { Image(systemName: "location").accessibilityHidden(true) }
+                        .accessibilityIdentifier("member.card.city")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            // 23:20 sweep: the ··· menu sits on the identity row (card top-trailing), so [开始探索][票夹]
+            // stay two equal buttons whether the row fits or stacks.
+            moreButton
+        }
+    }
+
+    private var countersRow: some View {
+        HStack(spacing: 0) {
+            statCell(snapshot?.friendCountText, id: "friends", key: "member.card.friends")
+            Divider()
+            statCell(snapshot?.followCountText, id: "following", key: "member.card.following")
+            Divider()
+            statCell(snapshot?.fansCountText, id: "fans", key: "member.card.fans")
+        }
+    }
+
+    @ViewBuilder private var actionButtonsRow: some View {
+        if let onOpenTickets, onStartExplore != nil {
+            actionRow(onOpenTickets)
+        } else if let onOpenTickets {
+            // Mini-program member header: one full-width 票夹 button under the counters, drawn like the
+            // paired one (glyph + centred label) so the glyph does not drop out (e4-member, 01:10 sweep).
+            ticketsButton(onOpenTickets, fixedLabel: false)
+        }
+    }
+
+    private var sectionBody: some View {
         Section {
-            // MP cy-profile `.pc-hero-bg` (index.js:399 `heroImg` default `/subpackageMember/images/mer1.jpg`): kept as the
-            // one plain header image of the first section (native r2: no fade, no card).
+            // MP cy-profile `.pc-hero-bg` (index.js:399 `heroImg` default `/subpackageMember/images/mer1.jpg`) with progressive blur.
             Color.clear
                 .frame(height: 120)
                 .overlay { MPAsset.BannerCover.subpackageMemberImagesMer1.resizable().scaledToFill() }
+                .overlay { CYProgressiveBlur(start: 0.4) { MPAsset.BannerCover.subpackageMemberImagesMer1.resizable().scaledToFill() } }
                 .clipped()
                 .listRowInsets(EdgeInsets())
                 .accessibilityHidden(true)
-            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 16))) {
-                avatarControl
-                VStack(alignment: .leading, spacing: 4) {
-                    name.font(.title2.bold()).foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("member.card.name")
-                    if let home = contractHome, !home.greeting.isEmpty {
-                        Text(verbatim: home.greeting)
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("member.card.greeting")
-                    }
-                    HStack(spacing: 6) {
-                        // MP profile index.wxml:65-68: member level badge art for levelId 2…5.
-                        if let badge = AccountPublishLevelBadge.image(levelID: snapshot?.levelID) {
-                            badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
-                        }
-                        // G8 mine-settings: MP index.wxml:69 shows `Lv.N 城市探索者` only when growthLevel > 0.
-                        if let knownLevel, knownLevel > 0 {
-                            Text(verbatim: levelText).monospacedDigit()
-                                .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
-                            Text("member.card.levelTitle", tableName: "MemberProfile")
-                        }
-                    }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("member.card.level")
-                    // MP profile index.wxml:74: the city row shows only when cityName is set (never "—").
-                    if let cityName {
-                        Label { Text(verbatim: cityName) } icon: { Image(systemName: "location").accessibilityHidden(true) }
-                            .accessibilityIdentifier("member.card.city")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                // 23:20 sweep: the ··· menu sits on the identity row (card top-trailing), so [开始探索][票夹]
-                // stay two equal buttons whether the row fits or stacks.
-                moreButton
-            }
-            .padding(.vertical, 4)
-            .modifier(MemberCardSeparatorEdge())
+            identityHeaderRow
+                .padding(.vertical, 4)
+                .modifier(MemberCardSeparatorEdge())
             // xrefs-1 Adopt 6: the streak gets its own row under the name (native r2: a plain LabeledContent row).
             // G8 mine-settings: MP index.wxml:75 reads 连续探索：N天 (member.card.streak + member.card.days).
             if showsMetrics, let streakDays {
@@ -107,39 +181,14 @@ import SwiftUI
                 .accessibilityIdentifier("member.card.streak")
                 .modifier(MemberCardSeparatorEdge())
             }
-            // 我的资产 (design hand-off r1 PL-30, owner Q-B; P 210:8603): 积分 first and large, as a plain number with no tile.
-            // 积分 is the only currency. The ¥ 账户余额 column appears only when this account holds real money (the server
-            // sent a balance). Unknown 积分 reads "—", never 0.
-            // MP cy-profile shows the metrics only when `profileMetricState === 'ready'`: an unknown 积分 hides the
-            // block instead of reading "Points —" (18:15 sweep, e4-member).
             if showsMetrics, points != nil || balanceDisplay != nil { assets.modifier(MemberCardSeparatorEdge()) }
-            // The three counters (好友 / 关注 / 粉丝) as one row of plain columns.
-            // mp-mine r3 (MP cy-profile wxml:109, 1121 N5): one's own page hides the row while all three are a known 0.
             if showsCounters {
-                HStack(spacing: 0) {
-                    statCell(snapshot?.friendCountText, id: "friends", key: "member.card.friends")
-                    Divider()
-                    statCell(snapshot?.followCountText, id: "following", key: "member.card.following")
-                    Divider()
-                    statCell(snapshot?.fansCountText, id: "fans", key: "member.card.fans")
-                }
-                .modifier(MemberCardSeparatorEdge())
+                countersRow
+                    .modifier(MemberCardSeparatorEdge())
             }
-            // MP cy-profile `pc-actions`: [开始探索] [票夹] (same size; P22 filled + bordered) [···] under the counters.
-            if let onOpenTickets, onStartExplore != nil {
-                actionRow(onOpenTickets)
-            } else if let onOpenTickets {
-                // Mini-program member header: one full-width 票夹 button under the counters, drawn like the
-                // paired one (glyph + centred label) so the glyph does not drop out (e4-member, 01:10 sweep).
-                ticketsButton(onOpenTickets, fixedLabel: false)
-            }
+            actionButtonsRow
             identityState
         }
-        .onAppear { readOwner.appear(active: scenePhase == .active) }
-        .task(id: TaskKey(scope: reader.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
-        .onDisappear { readOwner.disappear() }
-        .onChange(of: scenePhase) { _, value in readOwner.scene(active: value == .active) }
-        .onChange(of: phase, initial: true) { _, _ in onSnapshot?(snapshot) }
     }
     private struct TaskKey: Equatable { let scope: UUID; let refresh: Int; let active: Bool }
 
@@ -510,33 +559,72 @@ import SwiftUI
     let snapshot: MemberIdentitySnapshot?
     @Environment(\.locale) private var locale
     var onEdit: (() -> Void)? = nil
+    var groupedCard = false
     var body: some View {
         if let snapshot {
-            Section("social.introduction") {
-                if snapshot.introduction.isEmpty { Text("social.noIntroduction").foregroundStyle(.secondary) }
-                else { Text(verbatim: snapshot.introduction).fixedSize(horizontal: false, vertical: true) }
-                if let onEdit {
-                    Button("profile.selfEdit.open", action: onEdit)
-                        .accessibilityIdentifier("member.about.editIntro")
-                }
+            if groupedCard {
+                groupedBody(snapshot)
+            } else {
+                formBody(snapshot)
             }
-            Section("social.interests") {
-                ForEach(snapshot.interests, id: \.self) { item in
-                    Label { Text(verbatim: item) } icon: { Image(systemName: "tag") }
-                }
-                if snapshot.interests.isEmpty, let onEdit {
-                    // MP `pc-tag--add` 添加兴趣: straight to the route preferences in 个人资料.
-                    Button(action: onEdit) {
-                        Label { Text("member.about.addInterest") } icon: { Image(systemName: "plus") }
-                    }
-                    .accessibilityIdentifier("member.about.addInterest")
-                }
+        }
+    }
+
+    @ViewBuilder private func groupedBody(_ snapshot: MemberIdentitySnapshot) -> some View {
+        CYGroupedSectionCard("social.introduction") {
+            if snapshot.introduction.isEmpty { Text("social.noIntroduction").foregroundStyle(.secondary) }
+            else { Text(verbatim: snapshot.introduction).fixedSize(horizontal: false, vertical: true) }
+            if let onEdit {
+                Button("profile.selfEdit.open", action: onEdit)
+                    .buttonStyle(.cy(.link))
+                    .accessibilityIdentifier("member.about.editIntro")
             }
-            if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
-                Section {
-                    LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
-                        .accessibilityIdentifier("member.about.joinDate")
+        }
+        CYGroupedSectionCard("social.interests") {
+            ForEach(snapshot.interests, id: \.self) { item in
+                Label { Text(verbatim: item) } icon: { Image(systemName: "tag") }
+            }
+            if snapshot.interests.isEmpty, let onEdit {
+                Button(action: onEdit) {
+                    Label { Text("member.about.addInterest") } icon: { Image(systemName: "plus") }
                 }
+                .buttonStyle(.cy(.link))
+                .accessibilityIdentifier("member.about.addInterest")
+            }
+        }
+        if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
+            CYGroupedSectionCard {
+                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
+                    .accessibilityIdentifier("member.about.joinDate")
+            }
+        }
+    }
+
+    @ViewBuilder private func formBody(_ snapshot: MemberIdentitySnapshot) -> some View {
+        Section("social.introduction") {
+            if snapshot.introduction.isEmpty { Text("social.noIntroduction").foregroundStyle(.secondary) }
+            else { Text(verbatim: snapshot.introduction).fixedSize(horizontal: false, vertical: true) }
+            if let onEdit {
+                Button("profile.selfEdit.open", action: onEdit)
+                    .accessibilityIdentifier("member.about.editIntro")
+            }
+        }
+        Section("social.interests") {
+            ForEach(snapshot.interests, id: \.self) { item in
+                Label { Text(verbatim: item) } icon: { Image(systemName: "tag") }
+            }
+            if snapshot.interests.isEmpty, let onEdit {
+                // MP `pc-tag--add` 添加兴趣: straight to the route preferences in 个人资料.
+                Button(action: onEdit) {
+                    Label { Text("member.about.addInterest") } icon: { Image(systemName: "plus") }
+                }
+                .accessibilityIdentifier("member.about.addInterest")
+            }
+        }
+        if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
+            Section {
+                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
+                    .accessibilityIdentifier("member.about.joinDate")
             }
         }
     }
@@ -546,46 +634,31 @@ import SwiftUI
 @MainActor struct MemberBenefitsSection: View {
     let reader: any MemberHomeReading
     var earningsDestination: (() -> AnyView)?
+    var groupedCard = false
     @State private var owner: MemberBenefitsReadOwner
     @Environment(\.scenePhase) private var scenePhase
-    init(reader: any MemberHomeReading, earningsDestination: (() -> AnyView)? = nil) {
-        self.reader = reader; self.earningsDestination = earningsDestination
+    init(reader: any MemberHomeReading, earningsDestination: (() -> AnyView)? = nil, groupedCard: Bool = false) {
+        self.reader = reader; self.earningsDestination = earningsDestination; self.groupedCard = groupedCard
         _owner = State(initialValue: .init(reader: reader))
     }
     var body: some View {
-        Section {
-            switch owner.phase {
-            case .loading:
-                CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
-                    .listRowBackground(Color.clear).accessibilityIdentifier("member.benefits.loading")
-            case .unavailable:
-                Text("member.benefits.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
-                    .accessibilityIdentifier("member.benefits.unavailable")
-            case .failed:
-                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
-                CYSectionFailure {
-                    Text("member.benefits.failed", tableName: "MemberProfile")
-                } actions: {
-                    Button { owner.refresh() } label: { Text("member.card.retry", tableName: "MemberProfile") }
-                        .accessibilityIdentifier("member.benefits.retry")
-                }
-                .accessibilityIdentifier("member.benefits.failed")
-            case .ready(let snapshot):
-                // MP buildBenefits order. Lane G: a player in Release does not see locked merchant-only rows (ADA e4-member).
-                ForEach(snapshot.rows.filter { !$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled }) { row in
-                    if row.opensEarnings, let earningsDestination {
-                        NavigationLink(isActive: owner.earningsBinding(snapshot)) {
-                            if let offered = owner.navigation(for: snapshot) {
-                                MemberBenefitsEarningsDestination(owner: owner, offered: offered, destination: earningsDestination)
-                            } else { Text("member.benefits.unavailable", tableName: "MemberProfile") }
-                        } label: { MemberBenefitRow(benefit: row) }
-                        .accessibilityIdentifier("member.benefit.\(row.id)")
-                    } else {
-                        MemberBenefitRow(benefit: row).accessibilityIdentifier("member.benefit.\(row.id)")
+        Group {
+            if groupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("member.benefits.title", tableName: "MemberProfile")
+                        .cyText(.section)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                    CYGroupedSectionCard {
+                        benefitsRows
                     }
                 }
+            } else {
+                Section {
+                    benefitsRows
+                } header: { Text("member.benefits.title", tableName: "MemberProfile") }
             }
-        } header: { Text("member.benefits.title", tableName: "MemberProfile") }
+        }
         .onAppear { owner.appear(active: scenePhase == .active) }
         .onDisappear { owner.disappear() }
         .onChange(of: scenePhase) { _, phase in owner.scene(active: phase == .active) }
@@ -596,6 +669,40 @@ import SwiftUI
             await withTaskCancellationHandler(operation: { await work?.value }, onCancel: { work?.cancel() })
         }
 
+    }
+
+    @ViewBuilder private var benefitsRows: some View {
+        switch owner.phase {
+        case .loading:
+            CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
+                .listRowBackground(Color.clear).accessibilityIdentifier("member.benefits.loading")
+        case .unavailable:
+            Text("member.benefits.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
+                .accessibilityIdentifier("member.benefits.unavailable")
+        case .failed:
+            // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+            CYSectionFailure {
+                Text("member.benefits.failed", tableName: "MemberProfile")
+            } actions: {
+                Button { owner.refresh() } label: { Text("member.card.retry", tableName: "MemberProfile") }
+                    .accessibilityIdentifier("member.benefits.retry")
+            }
+            .accessibilityIdentifier("member.benefits.failed")
+        case .ready(let snapshot):
+            // MP buildBenefits order. Lane G: a player in Release does not see locked merchant-only rows (ADA e4-member).
+            ForEach(snapshot.rows.filter { !$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled }) { row in
+                if row.opensEarnings, let earningsDestination {
+                    NavigationLink(isActive: owner.earningsBinding(snapshot)) {
+                        if let offered = owner.navigation(for: snapshot) {
+                            MemberBenefitsEarningsDestination(owner: owner, offered: offered, destination: earningsDestination)
+                        } else { Text("member.benefits.unavailable", tableName: "MemberProfile") }
+                    } label: { MemberBenefitRow(benefit: row) }
+                    .accessibilityIdentifier("member.benefit.\(row.id)")
+                } else {
+                    MemberBenefitRow(benefit: row).accessibilityIdentifier("member.benefit.\(row.id)")
+                }
+            }
+        }
     }
     private struct ReadKey: Equatable { let scope: UUID; let active: Bool }
 }
@@ -682,6 +789,7 @@ private struct MemberAssetRoll: ViewModifier {
     var refreshToken: Int = 0
     var onOpenPoints: (() -> Void)? = nil
     var onOpenPointsHelp: (() -> Void)? = nil
+    var groupedCard = false
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
@@ -690,41 +798,49 @@ private struct MemberAssetRoll: ViewModifier {
     @State private var checkins: Int?
 
     var body: some View {
-        Section {
-            // MP `pc-achievement-metrics` is `wx:if="{{profileMetricState === 'ready'}}"`: unknown values hide their
-            // row rather than showing "—" as data (18:15 sweep).
-            if points != nil {
-                HStack(alignment: .firstTextBaseline) {
-                    pointsValue
-                    Spacer(minLength: 8)
-                    if let onOpenPointsHelp {
-                        Button(action: onOpenPointsHelp) { Text("member.card.pointsHelp") }
-                            .buttonStyle(.cy(.link))
-                            .font(.subheadline)
-                            .accessibilityIdentifier("member.achievements.pointsHelp")
-                    }
-                }
+        Group {
+            if groupedCard {
+                CYGroupedSectionCard { metricsContent }
+            } else {
+                Section { metricsContent }
             }
-            // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
-            if let streakDays {
-                LabeledContent {
-                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
-                } label: {
-                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
-                }
-                .accessibilityIdentifier("member.achievements.streak")
-            }
-            if let checkins {
-                LabeledContent {
-                    Text(verbatim: "\(checkins)").monospacedDigit()
-                } label: {
-                    Label { Text("profile.selfGrowth.checkins") } icon: { Image(systemName: "mappin.and.ellipse") }
-                }
-                .accessibilityIdentifier("member.achievements.checkins")
-            }
-            trailing()
         }
         .task(id: TaskKey(scope: growth.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
+    }
+
+    @ViewBuilder private var metricsContent: some View {
+        // MP `pc-achievement-metrics` is `wx:if="{{profileMetricState === 'ready'}}"`: unknown values hide their
+        // row rather than showing "—" as data (18:15 sweep).
+        if points != nil {
+            HStack(alignment: .firstTextBaseline) {
+                pointsValue
+                Spacer(minLength: 8)
+                if let onOpenPointsHelp {
+                    Button(action: onOpenPointsHelp) { Text("member.card.pointsHelp") }
+                        .buttonStyle(.cy(.link))
+                        .font(.subheadline)
+                        .accessibilityIdentifier("member.achievements.pointsHelp")
+                }
+            }
+        }
+        // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
+        if let streakDays {
+            LabeledContent {
+                (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
+            } label: {
+                Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
+            }
+            .accessibilityIdentifier("member.achievements.streak")
+        }
+        if let checkins {
+            LabeledContent {
+                Text(verbatim: "\(checkins)").monospacedDigit()
+            } label: {
+                Label { Text("profile.selfGrowth.checkins") } icon: { Image(systemName: "mappin.and.ellipse") }
+            }
+            .accessibilityIdentifier("member.achievements.checkins")
+        }
+        trailing()
     }
     private struct TaskKey: Equatable { let scope: UUID; let refresh: Int; let active: Bool }
 
