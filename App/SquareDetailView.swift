@@ -1007,12 +1007,34 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     @Environment(\.topicEditorDestination) private var editorDestination
     @State private var copiedDraft: CopiedTopicDraft?
+    private var coverURL: URL? {
+        guard let raw = SquarePostCardFacts(post).playCover?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, let url = URL(string: raw), url.scheme != nil else { return nil }
+        return url
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            if post.isTopicTemplate {
-                Text("square.xcx.templateBadge").font(.caption.bold()).foregroundStyle(.secondary)
+            HStack(spacing: CYSpacing.md) {
+                coverThumbnail
+                VStack(alignment: .leading, spacing: 2) {
+                    if post.isTopicTemplate {
+                        Text("square.xcx.templateBadge")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if let title = post.referenceTitle {
+                        Text(verbatim: title)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
-            if let title = post.referenceTitle { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
             if post.isTopicTemplate, let topicID = post.topicID, topicID > 0, TopicTemplateUseFactory.isLive {
                 TopicTemplateUseSection(templateID: topicID, scope: nil, readOnly: false) { topicID in
                     if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
@@ -1025,6 +1047,25 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         .navigationDestination(item: $copiedDraft) { draft in
             if let editorDestination { editorDestination(draft.id, nil) }
         }
+    }
+    @ViewBuilder private var coverThumbnail: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        Group {
+            if let coverURL {
+                AsyncImage(url: coverURL) { phase in
+                    if case .success(let image) = phase {
+                        image.resizable().scaledToFill()
+                    } else {
+                        MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
+                    }
+                }
+            } else {
+                MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
+            }
+        }
+        .frame(width: 48, height: 48)
+        .clipShape(shape)
+        .accessibilityHidden(true)
     }
 }
 

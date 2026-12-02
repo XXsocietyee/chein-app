@@ -340,12 +340,15 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let enabled: Bool
     let identifierPrefix: String
     let onEdit: () -> Void
+    @Environment(\.cyThemeLook) private var look
     @ScaledMetric(relativeTo: .title2) private var cell: CGFloat = 44
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let surface = CYDSSurface(look: look)
+        let tileHeight = max(cell, 52)
+        VStack(alignment: .center, spacing: 16) {
             // G8: MP letter pool (style/letter-pool.wxss) is slots then candidates, no instruction line; the
             // how-to stays spoken as the slots' hint.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
+            PlayKitCenteredFlow(spacing: 8) {
                 ForEach(state.slots) { slot in
                     let value = state.text(of: slot)
                     if slot.isFillable {
@@ -366,19 +369,22 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("playkit.letterPool.answerRowReturn"))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 52, maximum: 64), spacing: 8)], alignment: .center, spacing: 8) {
                 ForEach(Array(state.pool.enumerated()), id: \.offset) { index, character in
                     let used = state.isUsed(index)
                     Button {
                         if state.pick(index) { onEdit() }
                     } label: {
-                        Text(verbatim: character).font(.title2.weight(.semibold))
-                            .frame(minWidth: cell, minHeight: cell)
+                        Text(verbatim: character)
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(surface.text)
+                            .frame(maxWidth: .infinity, minHeight: tileHeight)
+                            .background(surface.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                     }
-                    // N-KIT-QUESTO (r10) / G11: letter keys are key tiles (design-system card style), not buttons.
-                    .buttonStyle(NativeGameChoiceCardStyle(selected: false))
+                    .buttonStyle(.plain)
                     .opacity(used ? 0.35 : 1)
                     .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
@@ -386,6 +392,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .accessibilityIdentifier(identifierPrefix + ".candidate." + String(index))
                 }
             }
+            .padding(.horizontal, 16)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("playkit.letterPool.candidates"))
         }
