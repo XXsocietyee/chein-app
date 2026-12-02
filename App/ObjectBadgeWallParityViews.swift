@@ -39,9 +39,13 @@ struct ObjectBadgeWallParityHeader: View {
         }
     }
     private func ring(_ summary: ObjectBadgeWallSummary) -> some View {
-        CYAlbumProgressRing(value: summary.unlocked, total: summary.total, size: 84,
-                            accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",  // MP badge-wall wxml:16 aria-label
-                                                                                "\(summary.unlocked) of \(summary.total) badges unlocked", locale: locale)))
+        ZStack {
+            CYAmbientGlow(color: Color(red: 0.96, green: 0.74, blue: 0.30), radius: 76, opacity: 0.28)
+                .frame(width: 140, height: 140)
+            CYAlbumProgressRing(value: summary.unlocked, total: summary.total, size: 84,
+                                accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",  // MP badge-wall wxml:16 aria-label
+                                                                                    "\(summary.unlocked) of \(summary.total) badges unlocked", locale: locale)))
+        }
     }
 }
 

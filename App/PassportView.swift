@@ -85,7 +85,7 @@ struct PassportBadge: Identifiable, Equatable {
     private struct LoadKey: Equatable { var stamps: ObjectIdentifier; var album: ObjectIdentifier?; var growth: ObjectIdentifier?; var refresh: Int }
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
             switch stampPhase {
             case .loading:
                 CYSkeleton(variant: .card, label: "cy.state.loading") // k60 #5, P42: stamp-shaped placeholder, not a spinner
@@ -221,70 +221,43 @@ private struct PassportRollingCount: View {
     @Environment(\.cyOpenPassportStamp) private var openStamp
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: CYDS.Space.x5) {
             if showsActions { actions }
             stamps
             if badges?.isEmpty != true { badgeRail }
         }
     }
 
-    /// Contacts-style action buttons (bordered, symbol over label).
+    /// Revolut Business Zero-Gravity Top: 3 circular quick-action buttons floating directly on CYDS.Tone.bg canvas.
     private var actions: some View {
-        // design-r2-play P12: one row of equal-height capsules; the tallest label sets the height for all.
-        // a11y-dt r3: at AX sizes three or four capsules side by side break 票夹 / Wallet into one glyph per line,
-        // so the same buttons stack full width, in the same order.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        return layout {
-            if showsTicketsAction {
-                action("ticketWallet.title", "ticket", id: "passport.action.tickets", perform: onOpenTickets)
-            }
-            action("wallet.title", short: "designR2Play.passport.wallet.short", "creditcard", id: "passport.action.wallet", perform: onOpenWallet)
-            action("messaging.title", "bubble.left.and.bubble.right", id: "passport.action.messages", perform: onOpenMessages)
+        var items: [CYQuickActionItem] = []
+        if showsTicketsAction {
+            items.append(CYQuickActionItem(id: "tickets", title: "ticketWallet.title", systemImage: "ticket", accessibilityID: "passport.action.tickets", action: onOpenTickets))
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        // mp-mine r3 (sweep beb1e5567, ia-passport): the row's hairline started under the first capsule's label
-        // (~75 pt in); it now starts at the row edge like the stamps / badges hairline below it.
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-
-    /// `short` is the one-line fallback ("Earnings") when the full title would wrap; VoiceOver always hears the full title.
-    private func action(_ title: LocalizedStringKey, short: LocalizedStringKey? = nil, _ symbol: String, id: String, perform: @escaping () -> Void) -> some View {
-        // a11y-dt r3 (22:11 sweep, a11y-passport-ax5): when the capsules stack at AX sizes, the symbol leads the label
-        // on one line (list-row reading order) instead of adding a second tall line to every button.
-        let content = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
-        return Button(action: perform) {
-            content {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                ViewThatFits(in: .horizontal) {
-                    // a11y-dt r3 (16:37 sweep): .caption read as tiny; .footnote medium. Brand on the bordered fill is
-                    // ~9:1 (light) / ~10:1 (dark), above 4.5:1.
-                    Text(title).font(.footnote.weight(.medium)).lineLimit(1)
-                    Text(short ?? title)
-                        .font(.footnote.weight(.medium))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .buttonStyle(.cy(.secondary))
-        .accessibilityLabel(Text(title))
-        .accessibilityIdentifier(id)
+        items.append(CYQuickActionItem(id: "wallet", title: "wallet.title", systemImage: "creditcard", accessibilityID: "passport.action.wallet", action: onOpenWallet))
+        items.append(CYQuickActionItem(id: "messages", title: "messaging.title", systemImage: "bubble.left.and.bubble.right", accessibilityID: "passport.action.messages", action: onOpenMessages))
+        return CYQuickActionRail(items: items)
+            .padding(.top, CYDS.Space.x1)
     }
 
     private var stamps: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("passport.stamps.title").font(.subheadline).foregroundStyle(.secondary)
-                PassportRollingCount(value: stampCount, total: thumbnails == nil ? PassportStampGrid.slots : nil)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(countLabel)
-                    .accessibilityIdentifier("passport.stamps.count")
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("passport.stamps.title")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    PassportRollingCount(value: stampCount, total: thumbnails == nil ? PassportStampGrid.slots : nil)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(countLabel)
+                        .accessibilityIdentifier("passport.stamps.count")
+                }
+                Spacer(minLength: 0)
+                if let onOpenStamps {
+                    openRow(thumbnails == nil ? "roam.experience.history" : "passport.stamps.seeAll", id: "passport.stamps.open", perform: onOpenStamps)
+                }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 88 : 64), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 88 : 68), spacing: CYDS.Space.x3)], spacing: CYDS.Space.x3) {
                 if let thumbnails {
                     let shown = Array(thumbnails.prefix(PassportStampGrid.slots))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, stamp in
@@ -301,11 +274,9 @@ private struct PassportRollingCount: View {
                     }
                 }
             }
-            if let onOpenStamps {
-                openRow(thumbnails == nil ? "roam.experience.history" : "passport.stamps.seeAll", id: "passport.stamps.open", perform: onOpenStamps)
-            }
         }
-        .padding(.vertical, 4)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("passport.stampGrid")
     }
@@ -357,33 +328,96 @@ private struct PassportRollingCount: View {
         .frame(maxWidth: .infinity, minHeight: size)
     }
 
-    /// Earned: filled seal in the accent colour. Locked: outline seal in the tertiary colour.
-    /// With a host (`cyPassportStampHost`) the cell is a button that opens the stamp detail.
+    private static let stampAccents: [Color] = [
+        Color(red: 0.96, green: 0.74, blue: 0.30), // warm gold
+        Color(red: 0.38, green: 0.76, blue: 0.95), // glacier cyan
+        Color(red: 0.42, green: 0.62, blue: 0.96), // twilight cobalt
+        Color(red: 0.32, green: 0.84, blue: 0.64), // jade mint
+        Color(red: 0.96, green: 0.50, blue: 0.44), // coral rose
+        Color(red: 0.94, green: 0.64, blue: 0.34), // copper amber
+    ]
+
+    private static let stampSymbols: [String] = [
+        "seal.fill", "sparkles", "compass.drawing", "leaf.fill", "flame.fill", "moon.stars.fill"
+    ]
+
+    /// Tactile metallic stamp medallion: distinct per-index warm gradient ring + embossed inner sheen when earned;
+    /// recessed dark etched slot when locked.
     @ViewBuilder private func slot(index: Int, earned: Bool) -> some View {
-        let size: CGFloat = typeSize.isAccessibilitySize ? 64 : 44
-        let seal = Image(systemName: earned ? "seal.fill" : "seal")
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(earned ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-            .frame(width: size, height: size)
-            .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
-        Group {
-        if let open = openStamp {
-            Button { open(CYPassportStampSelection(index: index, earned: earned)) } label: { seal }
-                .buttonStyle(.plain)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("passport.stamp.\(index)")
-        } else {
-            seal
-                .frame(width: size, height: size)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
-                .accessibilityIdentifier("passport.stamp.\(index)")
+        let size: CGFloat = typeSize.isAccessibilitySize ? 68 : 52
+        let accent = Self.stampAccents[index % Self.stampAccents.count]
+        let symbol = Self.stampSymbols[index % Self.stampSymbols.count]
+        let seal = ZStack {
+            if earned {
+                CYAmbientGlow(color: accent, radius: size * 0.75, opacity: 0.24)
+                    .frame(width: size * 1.15, height: size * 1.15)
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [accent.opacity(0.32), CYDS.Tone.raised, accent.opacity(0.14)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [accent.opacity(0.95), Color.white.opacity(0.55), accent.opacity(0.40)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.5
+                            )
+                    )
+                    .overlay(
+                        Circle()
+                            .inset(by: 3)
+                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                    )
+                Image(systemName: symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color.white, accent],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            } else {
+                Circle()
+                    .fill(CYDS.Tone.raised.opacity(0.45))
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(CYDS.Tone.hairline.opacity(0.75), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    )
+                Image(systemName: "seal")
+                    .font(.callout)
+                    .foregroundStyle(CYDS.Tone.text3.opacity(0.65))
+            }
         }
+        .frame(width: size, height: size)
+        .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
+
+        Group {
+            if let open = openStamp {
+                Button { open(CYPassportStampSelection(index: index, earned: earned)) } label: { seal }
+                    .buttonStyle(.plain)
+                    .frame(width: size, height: size)
+                    .contentShape(Circle())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("passport.stamp.\(index)")
+            } else {
+                seal
+                    .frame(width: size, height: size)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(earned ? LocalizedStringKey("passport.stamp.earned") : LocalizedStringKey("passport.stamp.locked")))
+                    .accessibilityIdentifier("passport.stamp.\(index)")
+            }
         }
         // Zoom source for the stamp detail stays on the cell. Radius = exactly half the side (a true circle).
         .cyHeroSourceInherited(index, cornerRadius: size / 2)
@@ -391,39 +425,49 @@ private struct PassportRollingCount: View {
     }
 
     /// Design pass me (P8, P1): the badge count leads like the stamp count (label small above, rolling number);
-    /// each badge is its own object (own art, MC-30) and a tap opens the collection where it can be shared.
+    /// each badge is its own tactile metallic collectible disc.
     private var badgeRail: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("passport.badges.title").font(.subheadline).foregroundStyle(.secondary)
-                if let badges {
-                    // P14: "3 of 12", the same shape as the stamp count.
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        CYLiveCounter(badgeCollected ?? badges.count, style: .dataXL)
-                        if let badgeTotal {
-                            Text("passport.stamps.ofTotal \(badgeTotal)")
-                                .font(.headline).monospacedDigit().foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("passport.badges.title")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    if let badges {
+                        // P14: "3 of 12", the same shape as the stamp count.
+                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+                            CYLiveCounter(badgeCollected ?? badges.count, style: .dataXL)
+                            if let badgeTotal {
+                                Text("passport.stamps.ofTotal \(badgeTotal)")
+                                    .cyText(.cardTitle)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
                         }
+                    } else {
+                        Text(verbatim: "—").cyText(.dataXL).foregroundStyle(CYDS.Tone.text2)
                     }
                 }
-                else { Text(verbatim: "—").cyText(.dataXL).foregroundStyle(.secondary) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("passport.badges.title"))
+                .accessibilityValue(badgeCountValue)
+                .accessibilityIdentifier("passport.badges.count")
+                Spacer(minLength: 0)
+                if let onOpenBadges { openRow("growth.title", id: "passport.badges.open", perform: onOpenBadges) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("passport.badges.title"))
-            .accessibilityValue(badgeCountValue)
-            .accessibilityIdentifier("passport.badges.count")
             if let badges {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
                         ForEach(badges) { badge in
                             badgeObject(badge)
                         }
                     }
+                    .padding(.vertical, CYDS.Space.x1)
                 }
             }
-            if let onOpenBadges { openRow("growth.title", id: "passport.badges.open", perform: onOpenBadges) }
         }
-        .padding(.vertical, 4)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("passport.badgeRail")
     }
@@ -436,17 +480,43 @@ private struct PassportRollingCount: View {
     }
 
     @ViewBuilder private func badgeObject(_ badge: PassportBadge) -> some View {
-        let label = VStack(spacing: 4) {
-            // mp-mine r3 (ADA ia-passport P0): the badge wall's artwork (server icon, MP medal fallback), so a badge looks
-            // the same on the passport and the wall and never changes its glyph with the UI language.
-            ObjectBadgeTileArtwork(url: badge.iconURL, locked: false)
-                .frame(width: typeSize.isAccessibilitySize ? 64 : 48, height: typeSize.isAccessibilitySize ? 64 : 48)
+        let side: CGFloat = typeSize.isAccessibilitySize ? 68 : 56
+        let accent = Self.stampAccents[abs(badge.id) % Self.stampAccents.count]
+        let label = VStack(spacing: CYDS.Space.x2) {
+            ZStack {
+                CYAmbientGlow(color: accent, radius: side * 0.8, opacity: 0.25)
+                    .frame(width: side * 1.15, height: side * 1.15)
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [accent.opacity(0.28), CYDS.Tone.raised, accent.opacity(0.10)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: side, height: side)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [accent.opacity(0.95), Color.white.opacity(0.50), accent.opacity(0.35)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.5
+                            )
+                    )
+                ObjectBadgeTileArtwork(url: badge.iconURL, locked: false, accentIndex: abs(badge.id))
+                    .frame(width: side - 12, height: side - 12)
+            }
             Group { if let name = badge.name { Text(verbatim: name) } else { Text("growth.badge.unnamed") } }
-                .font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
+                .cyText(.caption, weight: .medium)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: typeSize.isAccessibilitySize ? 112 : 80)
+        .frame(width: typeSize.isAccessibilitySize ? 112 : 84)
         if let onOpenBadges {
             Button(action: onOpenBadges) { label }
                 .buttonStyle(.plain)

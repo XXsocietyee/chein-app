@@ -78,8 +78,7 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(Text(verbatim: node?.name ?? "#\(nodeID)"))
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -152,59 +151,84 @@ import SwiftUI
                         Text("nativeR2.city.punch.lockedUnknown")
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CYDS.Tone.bg)
             } else {
                 VStack(spacing: 0) {
-                    List {
-                        stationHeader(snapshot: snapshot, node: node)
-                        arrivalSection(snapshot: snapshot, node: node)
-                        if let failure = model.arrivalFailure, failure.nodeID == nodeID, !done {
-                            PlayArrivalFailureSection(failure: failure,
-                                                      onScan: { if scanArrives { startScan() } else { onOpenTask(nodeID) } },
-                                                      onRefresh: { Task { await model.load() } },
-                                                      onOpenNode: onNext)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            stationHeader(snapshot: snapshot, node: node)
+                            taskSection(snapshot: snapshot, node: node)
+                            arrivalSection(snapshot: snapshot, node: node)
+                            if let failure = model.arrivalFailure, failure.nodeID == nodeID, !done {
+                                PlayArrivalFailureSection(failure: failure,
+                                                          onScan: { if scanArrives { startScan() } else { onOpenTask(nodeID) } },
+                                                          onRefresh: { Task { await model.load() } },
+                                                          onOpenNode: onNext)
+                            }
+                            // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
+                            PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
+                                                   reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
+                            if let reason = refusal, !done {
+                                PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal")
+                                    .padding(CYDS.Space.x4)
+                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            }
+                            if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
+                                PlayExperienceIssueView(issue: issue)
+                                    .padding(CYDS.Space.x4)
+                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            }
+                            if let card = model.aiScores[nodeID] {
+                                PlayAIScoreSection(card: card)
+                                    .padding(CYDS.Space.x4)
+                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            }
                         }
-                        // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
-                        PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
-                                               reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
-                        if let reason = refusal, !done {
-                            Section { PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal") }
-                        }
-                        if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
-                            Section { PlayExperienceIssueView(issue: issue) }
-                        }
-                        taskSection(snapshot: snapshot, node: node)
-                        if let card = model.aiScores[nodeID] { PlayAIScoreSection(card: card) }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
+                        .padding(.bottom, CYDS.Space.x4)
                     }
-                    .contentMargins(.bottom, CYDS.Space.x3, for: .scrollContent)
+                    .scrollIndicators(.hidden)
                     bottomActions
                 }
+                .background(CYDS.Tone.bg)
             }
         } else {
             ContentUnavailableView("nativeR2.city.punch.missing", systemImage: "mappin.slash")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CYDS.Tone.bg)
         }
     }
 
-    // MARK: station header (mp-journey r3)
+    // MARK: station header (S1 Visual Focal Sheet)
 
-    /// MP pages/play/index.wxml section C (1138-1162), top to bottom: cover (station → chapter → route fallback chain)
-    /// with the stop tag, open state, photo count and a done stamp; then the meta line (address · hours), the
-    /// description, and the place facts (距离 · 分钟步行 · 开放). The station name stays the navigation title.
+    /// S1 Visual Focal Sheet: crisp full-width rounded station cover image right at the top (frosted glass
+    /// `第 N 站` pill in top-left, status badge in bottom-left), with station title + single compact
+    /// address/hours line directly below — zero extra grey box wrapper.
     @ViewBuilder private func stationHeader(snapshot: PlaySnapshot, node: PlayNode) -> some View {
-        Section {
-            PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result), title: node.name ?? "")
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
+                               title: node.name ?? "",
+                               cornerRadius: CYDS.Radius.card)
                 .overlay(alignment: .topLeading) {
                     coverTag(snapshot: snapshot, node: node)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x1)
                         .cyGlass(in: Capsule())
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        .padding(CYSpacing.sm)
+                        .padding(CYDS.Space.x3)
                 }
                 .overlay(alignment: .topTrailing) {
                     if done {
-                        Image(systemName: "checkmark.circle.fill").font(.title2).symbolRenderingMode(.multicolor)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.multicolor)
                             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                            .padding(CYSpacing.sm).accessibilityLabel(Text("playRoute.state.completed"))
+                            .padding(CYDS.Space.x3)
+                            .accessibilityLabel(Text("playRoute.state.completed"))
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
@@ -218,7 +242,7 @@ import SwiftUI
                             }
                         }
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        .padding(CYSpacing.sm)
+                        .padding(CYDS.Space.x3)
                         .accessibilityIdentifier("nativeR2.city.punch.openState")
                     }
                 }
@@ -227,26 +251,42 @@ import SwiftUI
                     if stationPhotos.count > 1 {
                         Button { photosShown = true } label: {
                             Label { Text("nativeR2.city.punch.photos \(stationPhotos.count)") } icon: { Image(systemName: "photo.on.rectangle") }
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xs)
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .padding(.vertical, CYDS.Space.x1)
                                 .cyGlass(in: Capsule())
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        .padding(.horizontal, CYSpacing.sm)
+                        .padding(.horizontal, CYDS.Space.x3)
                         .accessibilityIdentifier("nativeR2.city.punch.photos")
                     }
                 }
-                .listRowInsets(EdgeInsets())
                 .accessibilityIdentifier("nativeR2.city.punch.cover")
-            // MP `metaLine` (index.js:6566-6573): (address || 此处) + (hours ? ' · ' + hours : ''); all-day hours are dropped.
-            metaLine(node: node).font(.subheadline).foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: node.name ?? "#\(nodeID)")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                // MP `metaLine` (index.js:6566-6573): (address || 此处) + (hours ? ' · ' + hours : ''); all-day hours are dropped.
+                metaLine(node: node)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+
             // MP index.js:6578: a description that only repeats the station name is not written again.
             if snapshot.isStoryLocked(node) == false, let body = node.description?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty,
                (node.name ?? "").contains(body) == false {
-                Text(verbatim: body).font(.body).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: body)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             placeFacts(snapshot: snapshot, node: node)
         }
@@ -316,36 +356,47 @@ import SwiftUI
 
     @ViewBuilder private func arrivalSection(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         let offer = arrival?.offer(for: nodeID)
-        Section {
-            if done {
-                // comp-r1 C6 arrival confirmation (MP index.wxml:1104-1110 这一关你已通关 → 前往下一站).
-                CityOrientationArrivalCard(doneCount: snapshot.visibleNodes.filter { snapshot.isDone($0) }.count,
-                                           total: snapshot.visibleNodes.count,
-                                           nextName: nextNode?.name, nextMeters: nextDistance,
-                                           points: node.xp)
-            } else {
-                // The distance is in the place facts above (MP has one 距离).
-                if let accuracy = location.fix?.accuracyMeters {
-                    LabeledContent("nativeR2.city.punch.accuracy") {
-                        Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
-                    }
-                }
-                LabeledContent("nativeR2.city.punch.lock") {
-                    Text(LocalizedStringKey(lockKey(offer: offer)))
-                }
-                .accessibilityIdentifier("nativeR2.city.punch.lock")
-                if let arrival { arrivalPhaseRows(arrival) }
-                if offersStartModes {
-                    Button("playStart.modes.action") { startModesShown = true }
-                        .accessibilityIdentifier("nativeR2.city.punch.startModes")
-                }
-                locationNote(snapshot: snapshot, node: node)
-            }
-        } header: {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text("nativeR2.city.punch.arrival")
-        } footer: {
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                if done {
+                    // comp-r1 C6 arrival confirmation (MP index.wxml:1104-1110 这一关你已通关 → 前往下一站).
+                    CityOrientationArrivalCard(doneCount: snapshot.visibleNodes.filter { snapshot.isDone($0) }.count,
+                                               total: snapshot.visibleNodes.count,
+                                               nextName: nextNode?.name, nextMeters: nextDistance,
+                                               points: node.xp)
+                } else {
+                    if let accuracy = location.fix?.accuracyMeters {
+                        LabeledContent("nativeR2.city.punch.accuracy") {
+                            Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
+                        }
+                        .cyText(.body)
+                        Rectangle().fill(CYDS.Tone.hairline).frame(height: 0.5)
+                    }
+                    LabeledContent("nativeR2.city.punch.lock") {
+                        Text(LocalizedStringKey(lockKey(offer: offer)))
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .cyText(.body)
+                    .accessibilityIdentifier("nativeR2.city.punch.lock")
+                    if let arrival { arrivalPhaseRows(arrival) }
+                    if offersStartModes {
+                        Button("playStart.modes.action") { startModesShown = true }
+                            .buttonStyle(.cy(.link))
+                            .accessibilityIdentifier("nativeR2.city.punch.startModes")
+                    }
+                    locationNote(snapshot: snapshot, node: node)
+                }
+            }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             if !done, offer == .stationTap {
                 Text("playArrival.station.hint")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
             }
         }
     }
@@ -437,54 +488,75 @@ import SwiftUI
 
     @ViewBuilder private func taskSection(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
-        Section {
-            // MP game card (index.wxml:1181-1186): the game photo, its title and a one-sentence lede.
-            if let title = node.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
-                HStack(alignment: .top, spacing: CYSpacing.md) {
-                    if let cover = PlayStationImageResolver.first(node.storyImage) {
-                        PlayStationArtwork(image: PlayStationImage(source: cover, tier: .game), title: title, aspectRatio: 1, cornerRadius: CYRadius.sm)
-                            .frame(width: 64)
-                            .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                        if let lede = CityOrientationPlaceFacts.lede(node.storyText) {
-                            Text(verbatim: lede).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("nativeR2.city.punch.taskHeader")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                // MP game card (index.wxml:1181-1186): the game photo, its title and a one-sentence lede.
+                if let title = node.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        if let cover = PlayStationImageResolver.first(node.storyImage) {
+                            PlayStationArtwork(image: PlayStationImage(source: cover, tier: .game), title: title, aspectRatio: 1, cornerRadius: CYDS.Radius.inner)
+                                .frame(width: 64)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text(verbatim: title)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let lede = CityOrientationPlaceFacts.lede(node.storyText) {
+                                Text(verbatim: lede)
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("nativeR2.city.punch.game")
+                    Rectangle().fill(CYDS.Tone.hairline).frame(height: 0.5)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("nativeR2.city.punch.game")
-            }
-            LabeledContent("nativeR2.city.punch.requirement") {
-                Text(LocalizedStringKey("playx.task." + task.rawValue))
-            }
-            if let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
-                Text(verbatim: requirement).foregroundStyle(.secondary)
-            }
-            if !done, NativeR2Flags.motion2 {
-                // Motion r2 R16: the capture actions this stop accepts, in one expanding bar.
-                MotionR2CaptureMenu(actions: captureActions(task: task, node: node))
-                if model.phase == .submitting { ProgressView("nativeR2.city.punch.submitting") }
-            } else if !done {
-                if node.validationMethod == 2 {
-                    Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.photo", systemImage: "camera") }
-                        .accessibilityIdentifier("nativeR2.city.punch.photo")
-                } else if scansInPlace {
-                    Button { startScan() } label: { Label("nativeR2.city.punch.scanTask", systemImage: "qrcode.viewfinder") }
-                        .disabled(model.phase == .submitting)
-                        .accessibilityIdentifier("nativeR2.city.punch.task")
+                LabeledContent("nativeR2.city.punch.requirement") {
+                    Text(LocalizedStringKey("playx.task." + task.rawValue))
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .cyText(.body)
+                if let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
+                    Text(verbatim: requirement)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                if !done, NativeR2Flags.motion2 {
+                    // Motion r2 R16: the capture actions this stop accepts, in one expanding bar.
+                    MotionR2CaptureMenu(actions: captureActions(task: task, node: node))
                     if model.phase == .submitting { ProgressView("nativeR2.city.punch.submitting") }
-                } else if task != .arrive {
-                    Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.task", systemImage: "list.bullet.clipboard") }
-                        .accessibilityIdentifier("nativeR2.city.punch.task")
+                } else if !done {
+                    if node.validationMethod == 2 {
+                        Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.photo", systemImage: "camera") }
+                            .buttonStyle(.cy(.link))
+                            .accessibilityIdentifier("nativeR2.city.punch.photo")
+                    } else if scansInPlace {
+                        Button { startScan() } label: { Label("nativeR2.city.punch.scanTask", systemImage: "qrcode.viewfinder") }
+                            .buttonStyle(.cy(.link))
+                            .disabled(model.phase == .submitting)
+                            .accessibilityIdentifier("nativeR2.city.punch.task")
+                        if model.phase == .submitting { ProgressView("nativeR2.city.punch.submitting") }
+                    } else if task != .arrive {
+                        Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.task", systemImage: "list.bullet.clipboard") }
+                            .buttonStyle(.cy(.link))
+                            .accessibilityIdentifier("nativeR2.city.punch.task")
+                    }
+                } else {
+                    Button { onOpenTask(nodeID) } label: { Label("referenceTask.open", systemImage: "doc.text") }
+                        .buttonStyle(.cy(.link))
+                        .accessibilityIdentifier("nativeR2.city.punch.open")
                 }
-            } else {
-                Button { onOpenTask(nodeID) } label: { Label("referenceTask.open", systemImage: "doc.text") }
-                    .accessibilityIdentifier("nativeR2.city.punch.open")
             }
-        } header: {
-            Text("nativeR2.city.punch.taskHeader")
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         }
     }
 
@@ -511,48 +583,49 @@ import SwiftUI
     // MARK: actions
 
     private var bottomActions: some View {
-        VStack(spacing: 8) {
+        let offersArrival = arrival?.offer(for: nodeID) != nil
+        return VStack(spacing: CYDS.Space.x2) {
             if done {
                 if model.snapshot?.result.allDone == true, let onFinish {
                     // MP `continueText` (index.js:6585): every station done → 查看城市足迹卡.
                     Button(action: onFinish) {
-                        Label("nativeR2.city.punch.footprint", systemImage: "rosette").frame(maxWidth: .infinity)
+                        Label("nativeR2.city.punch.footprint", systemImage: "rosette")
                     }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.primary, fullWidth: true))
                     .accessibilityIdentifier("nativeR2.city.punch.footprint")
                 } else if let next = nextNodeID {
                     Button { onNext(next) } label: {
-                        Label("nativeR2.city.punch.goNext", systemImage: "arrow.right").frame(maxWidth: .infinity)
+                        Label("nativeR2.city.punch.goNext", systemImage: "arrow.right")
                     }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.primary, fullWidth: true))
                     .accessibilityIdentifier("nativeR2.city.punch.next")
                 }
             } else {
                 navigateButton
-                if let arrival, arrival.offer(for: nodeID) != nil {
+                if let arrival, offersArrival {
                     Button { Task { await arrival.arrive(nodeID: nodeID, context: model.interactionContext) } } label: {
                         // MP index.wxml:1205: 开始 for a station without coordinates, else 我已到达.
                         CYBusyLabel(busy: arrival.isBusy) {
                             Label(LocalizedStringKey(node?.latitude == nil ? "playArrival.start" : "playArrival.action"), systemImage: "location.fill")
                         }
-                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.primary, fullWidth: true))
                     .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                     .accessibilityIdentifier("playArrival.action")
                 }
-                // Scan is the fallback everywhere (location is only required for the start). MP `onScanArrive` scans here
-                // and sends the station code to /checkin for any station; photo stops keep the stop page.
+                // S1 Visual Focal Sheet: when arrival isn't offered (e.g. scan/stop card), 扫码到达 IS the
+                // solid white 52pt primary CTA — never a dull grey button!
                 Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
-                    Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+                    Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder")
                 }
-                .buttonStyle(.cy(.secondary))
+                .buttonStyle(.cy(offersArrival ? .secondary : .primary, fullWidth: true))
                 .disabled(scanArrives && model.phase == .submitting)
                 .accessibilityIdentifier("nativeR2.city.punch.scan")
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x2)
+        .padding(.bottom, CYDS.Space.x3)
     }
 
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.

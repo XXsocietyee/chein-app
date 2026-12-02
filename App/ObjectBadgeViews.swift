@@ -127,17 +127,18 @@ private enum ObjectBadgeWallColumns {
     }
     @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {
         LazyVGrid(columns: badgeWallColumns, alignment: .leading, spacing: CYCollectionGrid.spacing) {
-            ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
-                link(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall).buttonStyle(.plain)
+            ForEach(Array(slots.enumerated()), id: \.offset) { offset, slot in
+                link(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall, accentIndex: offset)
+                    .buttonStyle(.plain)
             }
         }.padding(.vertical, 4)
     }
-    private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall) -> some View {
+    private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall, accentIndex: Int = 0) -> some View {
         let isNew = ObjectBadgeAlbumItem.isNew(badge) && !seen.contains(ObjectBadgeAlbumItem.seenKey(badge))
         return Button {
             openSlot = albumID
         } label: {
-            ObjectBadgeWallBadgeLabel(badge: badge, isNew: isNew)
+            ObjectBadgeWallBadgeLabel(badge: badge, isNew: isNew, accentIndex: accentIndex)
                 .cyHeroSource(albumID, in: hero)
         }.accessibilityIdentifier(identifier)
     }
@@ -182,13 +183,13 @@ struct ObjectBadgeWallBadgeLabel: View {
     let badge: ProfileBadgeSelection
     /// Unlocked within seven days and not opened yet; read out by VoiceOver.
     var isNew = false
+    /// Distinct per-badge accent hue index so no two neighboring discs look identical.
+    var accentIndex = 0
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(spacing: CYSpacing.sm) {
-            // BWALL-2: server `badge.image` through the bounded loader; MP `badge-demo.png` is the fallback.
-            // mp-mine r3 (P24): a locked badge is its own shape desaturated and dimmed (once, inside the tile art);
-            // the text below keeps full contrast.
-            ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)
+            // BWALL-2: server `badge.image` through the bounded loader; tactile metallic disc fallback.
+            ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex)
                 .frame(width: 76, height: 76)
             description.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
         }
@@ -382,9 +383,15 @@ struct ObjectBadgeWallBadgeLabel: View {
         .accessibilityIdentifier("objects.badge.detail")
     }
     private var badgeFrontArtwork: some View {
-        artwork
-            .frame(width: 120, height: 120)
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        ZStack {
+            if !badge.isLocked {
+                CYAmbientGlow(color: Color(red: 0.96, green: 0.74, blue: 0.30), radius: 88, opacity: 0.30)
+                    .frame(width: 164, height: 164)
+            }
+            artwork
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        }
     }
 
     private var badgeBackCard: some View {

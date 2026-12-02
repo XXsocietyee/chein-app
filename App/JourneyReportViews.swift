@@ -648,32 +648,40 @@ struct JourneyReportView: View {
     }
 
     private func reportSummaryCard(report: JourneyReport, showsHeader: Bool) -> some View {
-        CYGroupedSectionCard {
-            VStack(spacing: CYDS.Space.x2) {
-                if showsHeader {
-                    let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
-                    if !eyebrow.isEmpty {
-                        Text(verbatim: eyebrow)
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
+        let glowColor = report.result?.win == true
+            ? Color(red: 0.96, green: 0.74, blue: 0.30)
+            : Color(red: 0.52, green: 0.54, blue: 0.96)
+        return CYGroupedSectionCard {
+            ZStack {
+                CYAmbientGlow(color: glowColor, radius: 150, opacity: 0.22)
+                    .frame(height: 150)
+                VStack(spacing: CYDS.Space.x3) {
+                    if showsHeader {
+                        let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
+                        if !eyebrow.isEmpty {
+                            Text(verbatim: eyebrow)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        if let result = report.result {
+                            Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
+                                .cyText(.sectionTitle)
+                                .foregroundStyle(result.win ? Color(red: 0.96, green: 0.74, blue: 0.30) : CYDS.Tone.text)
+                        }
                     }
-                    if let result = report.result {
-                        Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
-                            .cyText(.sectionTitle)
-                            .foregroundStyle(result.win ? CYColor.brand : CYDS.Tone.text)
+                    // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
+                    // an unread value is a muted "—" and an unscored run says 本局不计分 inside its own tile.
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                        ForEach(Array(Self.stats(report).enumerated()), id: \.offset) { index, item in
+                            stat(item, unscoredTile: index == 2 && report.score == nil)
+                        }
                     }
+                    .padding(.top, showsHeader ? CYDS.Space.x2 : CYDS.Space.x1)
+                    .accessibilityIdentifier("journeyReport.stats")
                 }
-                // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
-                // an unread value is a muted "—" and an unscored run says 本局不计分 inside its own tile.
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(Self.stats(report).enumerated()), id: \.offset) { index, item in
-                        stat(item, unscoredTile: index == 2 && report.score == nil)
-                    }
-                }
-                .padding(.top, showsHeader ? CYDS.Space.x2 : 0)
-                .accessibilityIdentifier("journeyReport.stats")
+                .padding(.vertical, CYDS.Space.x2)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
         }
     }
 
@@ -774,20 +782,33 @@ struct JourneyReportView: View {
     }
 
     private func stat(_ item: (label: LocalizedStringKey, value: String?), unscoredTile: Bool) -> some View {
-        VStack(spacing: CYSpacing.xxs) {
+        VStack(spacing: CYDS.Space.x1) {
             // JREPORT-8: a long 用时 (1天 3小时 12分) in a third of the width stays one line and scales down.
             if let value = item.value {
                 let rollValue = Double(value.prefix(while: \.isNumber)) ?? 0
-                Text(verbatim: value).cyText(.dataXL).cyNumericRoll(rollValue).foregroundStyle(CYColor.textPrimary)
-                    .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                Text(verbatim: value)
+                    .cyText(.data2XL, monospacedDigit: true)
+                    .cyNumericRoll(rollValue)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .multilineTextAlignment(.center)
             } else if unscoredTile {
-                Text("mp.report.notScored").font(.headline).foregroundStyle(.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                Text("mp.report.notScored")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
                     .accessibilityIdentifier("journeyReport.notScored")
             } else {
-                Text(verbatim: MPText.unknown).cyText(.dataXL).foregroundStyle(.secondary)
+                Text(verbatim: MPText.unknown)
+                    .cyText(.dataXL, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text3)
             }
-            Text(item.label).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(item.label)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -1224,19 +1245,13 @@ struct JourneySettleView: View {
                 .frame(minHeight: min(sealSize, 200) * 0.75, maxHeight: 300)
                 .padding(CYSpacing.xl)
                 .foregroundStyle(CYColor.brand)
-                // MP `st-hero` with `st-glow` (gold radial, fades in at 400 ms): the hero sits in the same soft
-                // gold light (level A celebration); the glow follows the hero's laid-out size.
+                // Any Distance + Moonly ambient radial glow behind the settle trophy / finish medal.
                 .background {
-                    GeometryReader { geo in
-                        Circle()
-                            .fill(RadialGradient(colors: [CYColor.ratingStar.opacity(0.28), CYColor.ratingStar.opacity(0)],
-                                                 center: .center, startRadius: 0,
-                                                 endRadius: min(geo.size.width, geo.size.height) * 0.5))
-                            .frame(width: geo.size.width, height: geo.size.height)
-                    }
-                    .opacity(overviewOn ? 1 : 0)
-                    .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
-                    .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(CYMotion.Delay.glow), value: overviewOn)
+                    CYAmbientGlow(color: Color(red: 0.96, green: 0.74, blue: 0.30), radius: 170, opacity: 0.34)
+                        .frame(width: 280, height: 280)
+                        .opacity(overviewOn ? 1 : 0)
+                        .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
+                        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(CYMotion.Delay.glow), value: overviewOn)
                 }
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
                 .cySuccessBounce(trigger: sealSuccess)
@@ -1244,13 +1259,20 @@ struct JourneySettleView: View {
                 // The hero takes the free height before the trailing spacer does.
                 .layoutPriority(1)
             if let result = report.result {
-                Text(result.label).font(.headline).foregroundStyle(CYColor.brand)
+                Text(result.label)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(Color(red: 0.96, green: 0.74, blue: 0.30))
                     .settleRise(overviewOn, 0, skipped: skipped, reduceMotion: reduceMotion)
             }
-            (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun")).cyText(.pageTitle).multilineTextAlignment(.center)
+            (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun"))
+                .cyText(.pageTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
                 .settleRise(overviewOn, 1, skipped: skipped, reduceMotion: reduceMotion)
             if let rank = report.rank, report.rankBasisCount != nil {
-                Text("mp.settle.rank \(rank)").cyText(.sectionTitle).foregroundStyle(CYColor.textSecondary)
+                Text("mp.settle.rank \(rank)")
+                    .cyText(.sectionTitle, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .cyMilestoneRoll(Double(rank))
                     .settleRise(overviewOn, 2, skipped: skipped, reduceMotion: reduceMotion)
             }
@@ -1258,11 +1280,15 @@ struct JourneySettleView: View {
             // data2XL numbers never clip off the sides at AX5.
             settleFactsLayout {
                 if let score = report.score {
-                    VStack(spacing: CYSpacing.xxs) {
-                        Text(verbatim: String(shownScore)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: String(shownScore))
+                            .cyText(.data2XL, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .cyMilestoneRoll(Double(shownScore))
                         // MP settle wxml:26 labels this cell 分数 (the report's stat is 解谜分).
-                        Text("mp.settle.score").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        Text("mp.settle.score").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("mp.settle.score") + Text(verbatim: " \(score)"))
@@ -1270,33 +1296,45 @@ struct JourneySettleView: View {
                     .task(id: skipped) { await countUp(to: score) }
                 }
                 // The stop count under the seal (6 / 6); unknown is a dash, never 0.
-                VStack(spacing: CYSpacing.xxs) {
-                    Text(verbatim: MPText.orDash(report.nodesText)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
+                VStack(spacing: CYDS.Space.x1) {
+                    Text(verbatim: MPText.orDash(report.nodesText))
+                        .cyText(.data2XL, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .cyNumericRoll(Double(Self.completedNodeCount(report.nodesText)))
-                    Text("mp.settle.nodes").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    Text("mp.settle.nodes").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
                 .accessibilityElement(children: .combine)
                 // JSETTLE-4: assisted cell only when `showsAssistedCount`; start mode only when `showsStartMode`.
                 // The words are the report's own labels (桌面完成 / 替代站开局).
                 if report.showsAssistedCount {
-                    VStack(spacing: CYSpacing.xxs) {
-                        Text(verbatim: String(report.assistedCount)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: String(report.assistedCount))
+                            .cyText(.data2XL, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .cyNumericRoll(Double(report.assistedCount))
-                        Text("mp.settle.assisted").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        Text("mp.settle.assisted").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("journeySettle.assisted")
                 }
                 // JSETTLE-4 (MP settle wxml:29): 开局 cell, catalog words for the two known labels.
                 if report.showsStartMode, let start = report.startModeText {
-                    VStack(spacing: CYSpacing.xxs) {
-                        Self.startModeLabel(start).cyText(.cardTitle).multilineTextAlignment(.center)
-                        Text("mp.settle.startMode").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    VStack(spacing: CYDS.Space.x1) {
+                        Self.startModeLabel(start)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .multilineTextAlignment(.center)
+                        Text("mp.settle.startMode").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("journeySettle.startMode")
                 }
             }
+            .padding(.top, CYDS.Space.x2)
             .settleRise(overviewOn, 3, skipped: skipped, reduceMotion: reduceMotion)
             // wave2 (MP settle wxml:33-36 `st-ticket-mini`): once the poster is painted, its thumbnail opens the share step.
             if let ticketImage {
