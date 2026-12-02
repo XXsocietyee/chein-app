@@ -420,7 +420,12 @@ struct PlayCloseResultSheet: View {
                         LabeledContent {
                             if player.canNavigate { Text(verbatim: PlayCloseCopy.text("导航", "Directions", locale)) }
                         } label: {
-                            Label { Text(verbatim: meetLine(player)) } icon: { Image(systemName: "mappin.and.ellipse") }
+                            Label {
+                                Text(verbatim: meetLine(player))
+                            } icon: {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .frame(width: 20, alignment: .center)
+                            }
                         }
                     }
                     .disabled(!player.canNavigate)
@@ -431,7 +436,12 @@ struct PlayCloseResultSheet: View {
                         LabeledContent {
                             Text(verbatim: PlayCloseCopy.text("拨打", "Call", locale))
                         } label: {
-                            Label { Text(verbatim: hostLine(player)) } icon: { Image(systemName: "phone") }
+                            Label {
+                                Text(verbatim: hostLine(player))
+                            } icon: {
+                                Image(systemName: "phone")
+                                    .frame(width: 20, alignment: .center)
+                            }
                         }
                     }
                     .accessibilityIdentifier("attendance.contact.dial")
@@ -469,7 +479,12 @@ struct PlayCloseResultSheet: View {
                     LabeledContent {
                         Text(verbatim: PlayCloseCopy.text("已记录", "Recorded", locale))
                     } label: {
-                        Label { Text(verbatim: PlayCloseCopy.text("已签到 · \(checkin.doneAt)", "Checked in · \(checkin.doneAt)", locale)) } icon: { Image(systemName: "checkmark.circle.fill") }
+                        Label {
+                            Text(verbatim: PlayCloseCopy.text("已签到 · \(checkin.doneAt)", "Checked in · \(checkin.doneAt)", locale))
+                        } icon: {
+                            Image(systemName: "checkmark.circle.fill")
+                                .frame(width: 20, alignment: .center)
+                        }
                     }
                     .accessibilityIdentifier("attendance.player.done")
                 } else if checkin.show {
@@ -477,7 +492,12 @@ struct PlayCloseResultSheet: View {
                         LabeledContent {
                             Text(verbatim: PlayCloseCopy.text("出示", "Show", locale))
                         } label: {
-                            Label { Text(verbatim: PlayCloseCopy.text("出示我的签到码", "Show my check-in code", locale)) } icon: { Image(systemName: "qrcode") }
+                            Label {
+                                Text(verbatim: PlayCloseCopy.text("出示我的签到码", "Show my check-in code", locale))
+                            } icon: {
+                                Image(systemName: "qrcode")
+                                    .frame(width: 20, alignment: .center)
+                            }
                         }
                     }
                     .accessibilityIdentifier("attendance.player.open")
@@ -490,7 +510,12 @@ struct PlayCloseResultSheet: View {
                 }
             } header: {
                 HStack {
-                    Text(verbatim: PlayCloseCopy.text("到场签到", "Check-in", locale))
+                    Label {
+                        Text(verbatim: PlayCloseCopy.text("到场签到", "Check-in", locale))
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                            .frame(width: 20, alignment: .center)
+                    }
                     Spacer()
                     CYStatusChip(verbatim: chipText(checkin.chip), tone: checkin.ok ? .success : .neutral)
                 }

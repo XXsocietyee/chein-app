@@ -988,17 +988,17 @@ private struct ClubDetailLogo: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                .fill(CYDS.Tone.card.opacity(0.92))
+                .fill(CYDS.Tone.raised)
             if let url = QuestifyCardArtwork.safeURL(source) {
                 CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFit().padding(CYDS.Space.x1).transition(.opacity)
                     } else {
-                        fallback.resizable().scaledToFit().padding(CYDS.Space.x1)
+                        fallbackEmblem
                     }
                 }
             } else {
-                fallback.resizable().scaledToFit().padding(CYDS.Space.x1)
+                fallbackEmblem
             }
         }
         .frame(width: side, height: side)
@@ -1007,6 +1007,15 @@ private struct ClubDetailLogo: View {
                 .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
         )
         .accessibilityHidden(true)
+    }
+
+    private var fallbackEmblem: some View {
+        fallback
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(CYDS.Space.x2)
     }
 }
 
@@ -1074,7 +1083,8 @@ private struct ClubDetailHeader: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             ClubName(value: club.name)
                 .cyText(.pageTitle)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("club.detail.name")
             if !metaLine.isEmpty {
@@ -1303,7 +1313,7 @@ private struct ClubDetailHeaderJoinHost<Leading: View>: View {
         let state = coordinator.state(clubID: club.id)
         let signedIn = coordinator.identity == identity && identity.isSignedIn
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
+            HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
                 leading()
                 Spacer(minLength: 0)
                 if !typeSize.isAccessibilitySize {
