@@ -398,98 +398,112 @@ struct ClubCommunityFeedView: View {
     private var canCompose: Bool { clubID != nil && identity.isSignedIn && canPost }
     var body: some View {
         ScrollViewReader { proxy in
-        List {
-            if let leading { leading }
-            if model.loading {
-                Section {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if let leading { leading }
+                if model.loading {
                     // P10 / MP cy-skeleton loading-label 正在加载帖文. A refresh of a feed already on screen
                     // (pages/talent/list `feedState === 'refreshing'`) says 正在更新帖文 and keeps the rows below.
                     // A refresh keeps the posts on screen, so it shows the 正在更新帖文 line, not placeholder cards.
-                    if model.refreshing {
-                        ProgressView { Text("club.community.updating").cyShimmer(active: true) }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("club.community.updating")
-                    } else {
-                        CYSkeleton(variant: .feedCard, label: "club.community.loading")
-                            .accessibilityIdentifier("club.community.loading")
+                    Group {
+                        if model.refreshing {
+                            CYGroupedSectionCard {
+                                ProgressView { Text("club.community.updating").cyShimmer(active: true) }
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityIdentifier("club.community.updating")
+                            }
+                        } else {
+                            CYSkeleton(variant: .feedCard, label: "club.community.loading")
+                                .accessibilityIdentifier("club.community.loading")
+                                .padding(.horizontal, CYDS.Space.pageX)
+                        }
                     }
-                }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            if guestSignIn != nil, model.snapshot == nil, !model.loading {
-                Section { guestState }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if model.notice == "club.community.loadError", model.snapshot == nil, !model.loading {
-                // mp-states r3 (MP talent/list wxml:41 动态加载失败 · detail wxml:156 帖文加载失败): a failed first read is the
-                // MP cy-error with 重试, not a grey line.
-                Section {
-                    ContentUnavailableView {
-                        Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
-                    } actions: { CYStateActions {
-                        Button("action.retry") { Task { await model.load(operation) } }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("club.community.retry")
-                    } }
-                    .accessibilityIdentifier("club.community.notice")
                 }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if let notice = model.notice { Section { communityNotice(notice, identifier: "club.community.notice") } }
-            if let pending = model.pendingRecord, let clubID { pendingLock(pending, clubID: clubID, identifierPrefix: "club.community") }
-            if let snapshot = model.snapshot {
-                // mp-club r3 (MP components/club-pinned-notice + utils/club-pinned-notice.js): 「公告 · 新人先看」 lists the newest
-                // ≤2 pinned 公告 (type 2), each one line with an unread dot; opening one marks it read on this device.
-                if let clubID {
-                    let notices = ClubPinnedNoticeReads.pick(snapshot.posts, clubID: clubID, revision: noticeReadRevision)
-                    if !notices.isEmpty {
-                        Section {
-                            ForEach(notices, id: \.post.id) { notice in
-                                pinnedNoticeRow(notice.post, unread: notice.unread, clubID: clubID)
-                            }
-                        } header: {
-                            Text("club.community.pinnedNoticesTitle").accessibilityAddTraits(.isHeader)
-                        }
+                if guestSignIn != nil, model.snapshot == nil, !model.loading {
+                    CYGroupedSectionCard { guestState }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if model.notice == "club.community.loadError", model.snapshot == nil, !model.loading {
+                    // mp-states r3 (MP talent/list wxml:41 动态加载失败 · detail wxml:156 帖文加载失败): a failed first read is the
+                    // MP cy-error with 重试, not a grey line.
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
+                        } actions: { CYStateActions {
+                            Button("action.retry") { Task { await model.load(operation) } }
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
+                                .accessibilityIdentifier("club.community.retry")
+                        } }
+                        .accessibilityIdentifier("club.community.notice")
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let notice = model.notice {
+                    CYGroupedSectionCard { communityNotice(notice, identifier: "club.community.notice") }
                 }
-                // mp-club r3 (MP detail wxml:97-158): pinned notice, then the 发帖 pill, then the posts or the empty state —
-                // the pill stays above the empty state too (M-33).
-                if canCompose { composerRow }
-                communityEmptyState(snapshot)
-                ForEach(snapshot.feedItems) { item in
-                    Section {
-                        UGCBlockedFilterContainer(memberID: item.post.authorMemberID, authorName: item.post.nickname) {
-                            feedItem(item, snapshot: snapshot)
-                        }
-                        .id(item.id)
-                    }
-                }
-                // CLB-detail-15: the next page loads when the end of the list scrolls in (MP onReachBottom).
-                // The same row pages the cross-club feed (`scope:"all"`, `beforeId`).
-                if clubID == nil ? model.canLoadMoreFeed : model.canLoadMorePosts {
-                    ProgressView { Text("club.community.loading") }
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear).onAppear {
-                            Task {
-                                if let clubID { await model.loadMorePosts(clubID: clubID) }
-                                else { await model.loadMoreFeed() }
+                if let pending = model.pendingRecord, let clubID { pendingLock(pending, clubID: clubID, identifierPrefix: "club.community") }
+                if let snapshot = model.snapshot {
+                    // mp-club r3 (MP components/club-pinned-notice + utils/club-pinned-notice.js): 「公告 · 新人先看」 lists the newest
+                    // ≤2 pinned 公告 (type 2), each one line with an unread dot; opening one marks it read on this device.
+                    if let clubID {
+                        let notices = ClubPinnedNoticeReads.pick(snapshot.posts, clubID: clubID, revision: noticeReadRevision)
+                        if !notices.isEmpty {
+                            CYGroupedSectionCard("club.community.pinnedNoticesTitle") {
+                                ForEach(Array(notices.enumerated()), id: \.element.post.id) { index, notice in
+                                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                                    pinnedNoticeRow(notice.post, unread: notice.unread, clubID: clubID)
+                                }
                             }
                         }
-                }
-            }
-            // CLB-detail-15: pull to refresh covers a loaded feed; the button is only the retry when nothing loaded.
-            // mp-states r3: a failed first read already shows its retry in the MP error state above.
-            let showsBareRetry = model.snapshot == nil && !model.loading && guestSignIn == nil && model.notice != "club.community.loadError"
-            if showsBareRetry || writesUnavailable {
-                Section {
-                    if showsBareRetry {
-                        Button("action.retry") { Task { await model.load(operation) } }
-                            .disabled(model.busy)
                     }
-                } footer: {
-                    if writesUnavailable { Text("club.community.offline") }
+                    // mp-club r3 (MP detail wxml:97-158): pinned notice, then the 发帖 pill, then the posts or the empty state —
+                    // the pill stays above the empty state too (M-33).
+                    if canCompose { composerRow }
+                    communityEmptyState(snapshot)
+                    ForEach(snapshot.feedItems) { item in
+                        CYGroupedSectionCard {
+                            UGCBlockedFilterContainer(memberID: item.post.authorMemberID, authorName: item.post.nickname) {
+                                feedItem(item, snapshot: snapshot)
+                            }
+                            .id(item.id)
+                        }
+                    }
+                    // CLB-detail-15: the next page loads when the end of the list scrolls in (MP onReachBottom).
+                    // The same row pages the cross-club feed (`scope:"all"`, `beforeId`).
+                    if clubID == nil ? model.canLoadMoreFeed : model.canLoadMorePosts {
+                        ProgressView { Text("club.community.loading") }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .onAppear {
+                                Task {
+                                    if let clubID { await model.loadMorePosts(clubID: clubID) }
+                                    else { await model.loadMoreFeed() }
+                                }
+                            }
+                    }
+                }
+                // CLB-detail-15: pull to refresh covers a loaded feed; the button is only the retry when nothing loaded.
+                // mp-states r3: a failed first read already shows its retry in the MP error state above.
+                let showsBareRetry = model.snapshot == nil && !model.loading && guestSignIn == nil && model.notice != "club.community.loadError"
+                if showsBareRetry || writesUnavailable {
+                    CYGroupedSectionCard {
+                        if showsBareRetry {
+                            Button("action.retry") { Task { await model.load(operation) } }
+                                .buttonStyle(.cy(.secondary))
+                                .disabled(model.busy)
+                        }
+                        if writesUnavailable {
+                            Text("club.community.offline")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
                 }
             }
+            .padding(.top, leading == nil ? CYDS.Space.x3 : 0)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .onChange(of: model.snapshot?.feedItems.map(\.id)) { _, ids in
             guard !didFocusPost, let focusPostID, let ids,
@@ -613,35 +627,42 @@ struct ClubCommunityFeedView: View {
         if clubID == nil, snapshot.posts.isEmpty {
             // Cross-club feed (发现 · 帖文): mini-program cy-empty shows one title, 还没有帖文.
             // The MP feed is site-wide (club/post/feed scope all), so the title does not depend on joined clubs.
-            ContentUnavailableView("club.tab.feed.empty", systemImage: "text.bubble")
-                .accessibilityIdentifier("clubTab.feed.emptyHint").listRowBackground(Color.clear)
+            CYGroupedSectionCard {
+                ContentUnavailableView("club.tab.feed.empty", systemImage: "text.bubble")
+                    .accessibilityIdentifier("clubTab.feed.emptyHint")
+            }
         } else if snapshot.clubCount == 0 {
-            ContentUnavailableView("club.community.joinFirst", systemImage: "person.3").listRowBackground(Color.clear)
+            CYGroupedSectionCard {
+                ContentUnavailableView("club.community.joinFirst", systemImage: "person.3")
+            }
         } else if snapshot.posts.isEmpty {
             // CLB-detail-15 (parity r2): MP 暂无帖文, with 入会后可发布 for viewers who cannot post yet.
             let showsJoinHint = clubID != nil && !canCompose
-            ContentUnavailableView {
-                Label("club.community.empty", systemImage: "text.bubble")
-            } description: {
-                if showsJoinHint { Text("club.community.emptyJoinHint") }
-            }.listRowBackground(Color.clear)
+            CYGroupedSectionCard {
+                ContentUnavailableView {
+                    Label("club.community.empty", systemImage: "text.bubble")
+                } description: {
+                    if showsJoinHint { Text("club.community.emptyJoinHint") }
+                }
+            }
         }
     }
     /// MP detail wxml:100-113 `post-composer-collapsed`: one tappable row (prompt + photo glyph) opening the full composer
     /// sheet, in place of a toolbar button. Same gate and disabled rules as before (CLB-detail-16).
     private var composerRow: some View {
-        Section {
+        CYGroupedSectionCard {
             Button { composing = true } label: {
                 HStack(spacing: CYSpacing.md) {
                     Image(systemName: "square.and.pencil")
-                        .font(.title3)
-                        .foregroundStyle(.tint)
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
                         .accessibilityHidden(true)
                     Text("club.community.composerPrompt")
-                        .foregroundStyle(.secondary)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "photo")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget)
@@ -655,19 +676,22 @@ struct ClubCommunityFeedView: View {
     }
     private func communityNotice(_ key: String, identifier: String) -> some View {
         Text(LocalizedStringKey(key))
-            .foregroundStyle(.secondary)
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
             .accessibilityIdentifier(identifier)
     }
     private func pendingLock(_ pending: ClubCommunityPendingRecord, clubID: Int, identifierPrefix: String, post: ClubCommunityPost? = nil, refresh: ClubCommunityRead? = nil) -> some View {
         let read = refresh ?? operation
-        return Section {
+        return CYGroupedSectionCard {
             Text(LocalizedStringKey("club.community.pendingLocked"))
-                .foregroundStyle(.secondary)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("\(identifierPrefix).pendingLocked.\(pending.operationKind)")
             if model.context.coordinator?.permitsAuthoritativeOutcomeQueries == true {
                 Button("club.community.reconcilePending") {
                     Task { await model.reconcilePending(clubID: clubID, post: post, refresh: read) }
                 }
+                .buttonStyle(.cy(.secondary))
                 .disabled(model.busy || model.loading)
                 .accessibilityIdentifier("\(identifierPrefix).reconcilePending")
             }
@@ -986,83 +1010,123 @@ struct ClubCommunityPostDetailView: View {
         .comments(postID: post.id, page: 1)
     }
 
-    var body: some View {
-        List {
-            Section {
-                ClubCommunityPostTile(
-                    post: post,
-                    clubID: post.clubID ?? clubID,
-                    identity: identity,
-                    model: model,
-                    commentsExpanded: true,
-                    canOpenComments: false,
-                    openComments: {},
-                    openHistory: { showingHistory = true }
-                )
-            }
-            if let pending = model.pendingRecord, let targetClubID = post.clubID ?? clubID {
-                Section {
-                    Text(LocalizedStringKey("club.community.pendingLocked"))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("club.community.detail.pendingLocked.\(pending.operationKind)")
-                    if pending.operationKind == "like", pending.target.postID == post.id {
-                        // Mini-program like readback: the server's current like state for this post only.
-                        ClubPostLikeStateButton(postID: post.id, clubID: targetClubID)
-                    }
-                    if model.context.coordinator?.permitsAuthoritativeOutcomeQueries == true {
-                        Button("club.community.reconcilePending") {
-                            Task {
-                                await model.reconcilePending(
-                                    clubID: targetClubID,
-                                    post: post,
-                                    refresh: commentsOperation
-                                )
-                            }
-                        }
-                        .disabled(model.busy || model.loading)
-                        .accessibilityIdentifier("club.community.detail.reconcilePending")
-                    }
-                }
-            }
-            Section {
-                if model.loading {
-                    CYSkeleton(variant: .row, label: "club.community.loading")
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-                if let notice = model.notice {
-                    Text(LocalizedStringKey(notice))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("club.community.detail.notice")
-                }
-                if model.snapshot?.comments.isEmpty == true {
-                    ContentUnavailableView("club.community.noComments", systemImage: "bubble")
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-                ForEach(model.snapshot?.comments ?? []) { comment in
-                    UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
-                        HStack(alignment: .top, spacing: CYSpacing.sm) {
-                            ClubCommunityCommentRow(comment: comment)
-                            if comment.memberID != identity.accountID {
-                                UGCSafetyMenuButton(
-                                    presentation: UGCReportPresentationTarget(
-                                        target: .clubPostComment(commentID: comment.id),
-                                        subjectTitle: comment.content,
-                                        authorMemberID: comment.memberID,
-                                        authorName: comment.nickname,
-                                        clubID: post.clubID ?? clubID
-                                    ),
-                                    compactLabel: true
-                                )
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .accessibilityIdentifier("club.community.detail.comment.\(comment.id)")
-                    }
-                }
-            } header: {
-                Text("club.community.comments")
+    private var heroCoverURL: URL? {
+        let candidates = post.images + [post.sportCover]
+        for raw in candidates {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, let url = URL(string: trimmed), url.scheme?.lowercased() == "https" {
+                return url
             }
         }
+        return nil
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if let coverURL = heroCoverURL {
+                    CYFullBleedHero(height: 300, blurStart: 0.42) {
+                        CYAsyncImage(url: coverURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                CYCoverArt(seed: "club-post-\(post.id)", showsDebugLabel: false)
+                            }
+                        }
+                    } caption: {
+                        if !post.clubName.isEmpty {
+                            Text(verbatim: post.clubName)
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(Color.white.opacity(0.85))
+                        }
+                        if let nick = post.nickname, !nick.isEmpty {
+                            Text(verbatim: nick)
+                                .cyText(.pageTitle)
+                        }
+                    }
+                }
+                CYGroupedSectionCard {
+                    ClubCommunityPostTile(
+                        post: post,
+                        clubID: post.clubID ?? clubID,
+                        identity: identity,
+                        model: model,
+                        commentsExpanded: true,
+                        canOpenComments: false,
+                        openComments: {},
+                        openHistory: { showingHistory = true }
+                    )
+                }
+                if let pending = model.pendingRecord, let targetClubID = post.clubID ?? clubID {
+                    CYGroupedSectionCard {
+                        Text(LocalizedStringKey("club.community.pendingLocked"))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("club.community.detail.pendingLocked.\(pending.operationKind)")
+                        if pending.operationKind == "like", pending.target.postID == post.id {
+                            // Mini-program like readback: the server's current like state for this post only.
+                            ClubPostLikeStateButton(postID: post.id, clubID: targetClubID)
+                        }
+                        if model.context.coordinator?.permitsAuthoritativeOutcomeQueries == true {
+                            Button("club.community.reconcilePending") {
+                                Task {
+                                    await model.reconcilePending(
+                                        clubID: targetClubID,
+                                        post: post,
+                                        refresh: commentsOperation
+                                    )
+                                }
+                            }
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(model.busy || model.loading)
+                            .accessibilityIdentifier("club.community.detail.reconcilePending")
+                        }
+                    }
+                }
+                CYGroupedSectionCard("club.community.comments") {
+                    if model.loading {
+                        CYSkeleton(variant: .row, label: "club.community.loading")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    if let notice = model.notice {
+                        Text(LocalizedStringKey(notice))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("club.community.detail.notice")
+                    }
+                    if model.snapshot?.comments.isEmpty == true {
+                        ContentUnavailableView("club.community.noComments", systemImage: "bubble")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    ForEach(Array((model.snapshot?.comments ?? []).enumerated()), id: \.element.id) { index, comment in
+                        if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
+                            HStack(alignment: .top, spacing: CYSpacing.sm) {
+                                ClubCommunityCommentRow(comment: comment)
+                                if comment.memberID != identity.accountID {
+                                    UGCSafetyMenuButton(
+                                        presentation: UGCReportPresentationTarget(
+                                            target: .clubPostComment(commentID: comment.id),
+                                            subjectTitle: comment.content,
+                                            authorMemberID: comment.memberID,
+                                            authorName: comment.nickname,
+                                            clubID: post.clubID ?? clubID
+                                        ),
+                                        compactLabel: true
+                                    )
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .accessibilityIdentifier("club.community.detail.comment.\(comment.id)")
+                        }
+                    }
+                }
+            }
+            .padding(.top, heroCoverURL == nil ? CYDS.Space.x3 : 0)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .ignoresSafeArea(edges: heroCoverURL == nil ? [] : .top)
         .navigationTitle(Text("club.community.detail"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load(commentsOperation) }
@@ -1119,46 +1183,58 @@ struct ClubCommunityComposer: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextEditor(text: $content)
-                        .frame(minHeight: editorMinHeight)
-                        .focused($editorFocused)
-                        .accessibilityLabel(Text("club.community.content"))
-                        .accessibilityIdentifier("club.community.content")
-                } footer: {
-                    // The MP prompt while empty; the 300-character limit once typing starts.
-                    if content.isEmpty {
-                        Text(verbatim: locale.pick("有什么新鲜好玩的分享吗？", "Share something new?"))
-                    } else {
-                        Text(verbatim: "\(content.count)/300")
-                            .monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(content.count)) \(Int(300))"))
-                            .accessibilityValue(Text(verbatim: content.count > 300 ? locale.pick("超出字数限制", "Over the character limit") : ""))
-                            .foregroundStyle(content.count > 300 ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
-                    }
-                }
-                Section {
-                    ClubPostImageSectionView(
-                        bridge: imageBridge,
-                        images: $images,
-                        uploading: $uploading,
-                        notice: $model.notice
-                    )
-                }
-                if post == nil, model.context.loadPostRefs != nil || canAnnounce {
-                    Section {
-                        if let loadPostRefs = model.context.loadPostRefs {
-                            // CLB-G05: MP cy-post-compose club mode (index.wxml:63-92) — one play record per post.
-                            ClubGapPlayRecordPickerRow(selected: $postRef, load: loadPostRefs)
-                        }
-                        if canAnnounce {
-                            // MP post-compose 作为公告发布 (owner / content managers only).
-                            Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }.tint(CYDS.Tone.success)
-                                .accessibilityIdentifier("club.community.asNotice")
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    CYGroupedSectionCard {
+                        TextEditor(text: $content)
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: editorMinHeight)
+                            .focused($editorFocused)
+                            .accessibilityLabel(Text("club.community.content"))
+                            .accessibilityIdentifier("club.community.content")
+                        // The MP prompt while empty; the 300-character limit once typing starts.
+                        if content.isEmpty {
+                            Text(verbatim: locale.pick("有什么新鲜好玩的分享吗？", "Share something new?"))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else {
+                            Text(verbatim: "\(content.count)/300")
+                                .cyText(.meta)
+                                .monospacedDigit()
+                                .accessibilityLabel(Text("a11y.value.characters \(Int(content.count)) \(Int(300))"))
+                                .accessibilityValue(Text(verbatim: content.count > 300 ? locale.pick("超出字数限制", "Over the character limit") : ""))
+                                .foregroundStyle(content.count > 300 ? CYDS.Tone.danger : CYDS.Tone.text2)
                         }
                     }
+                    CYGroupedSectionCard {
+                        ClubPostImageSectionView(
+                            bridge: imageBridge,
+                            images: $images,
+                            uploading: $uploading,
+                            notice: $model.notice
+                        )
+                    }
+                    if post == nil, model.context.loadPostRefs != nil || canAnnounce {
+                        CYGroupedSectionCard {
+                            if let loadPostRefs = model.context.loadPostRefs {
+                                // CLB-G05: MP cy-post-compose club mode (index.wxml:63-92) — one play record per post.
+                                ClubGapPlayRecordPickerRow(selected: $postRef, load: loadPostRefs)
+                            }
+                            if model.context.loadPostRefs != nil && canAnnounce {
+                                Divider().overlay(CYDS.Tone.hairline)
+                            }
+                            if canAnnounce {
+                                // MP post-compose 作为公告发布 (owner / content managers only).
+                                Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }.tint(CYDS.Tone.success)
+                                    .accessibilityIdentifier("club.community.asNotice")
+                            }
+                        }
+                    }
                 }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .navigationTitle(post == nil ? Text("club.community.create") : Text("club.community.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1316,50 +1392,63 @@ struct ClubCommunityReviewView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text(LocalizedStringKey("club.community." + review.operation.labelKey))
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    CYGroupedSectionCard {
+                        Text(LocalizedStringKey("club.community." + review.operation.labelKey))
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityAddTraits(.isHeader)
 
-                    // X10 (parity r1): name the post / comment by its words, never by internal ids.
-                    if let target = review.evidence.comment?.content ?? review.evidence.post?.content,
-                       !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(verbatim: target)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(typeSize.isAccessibilitySize ? 8 : 3)
-                    }
-
-                    switch review.operation {
-                    case let .create(content, images, _, _), let .update(content, images, _):
-                        Text(verbatim: content)
-                        ForEach(Array(images.enumerated()), id: \.offset) { index, image in
-                            ClubCommunityReferenceCover(reference: image, index: index)
+                        // X10 (parity r1): name the post / comment by its words, never by internal ids.
+                        if let target = review.evidence.comment?.content ?? review.evidence.post?.content,
+                           !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(verbatim: target)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(typeSize.isAccessibilitySize ? 8 : 3)
                         }
-                    case let .comment(content):
-                        let commentValue = content.isEmpty ? PageTemplateVoiceOver.dash : content
-                        Text(verbatim: commentValue)
-                            .accessibilityLabel(PageTemplateVoiceOver.spoken(commentValue, locale: locale))
-                    case .report, .reportComment:
-                        Text("club.community.queuedExplanation")
-                            .foregroundStyle(.secondary)
-                    case .toggleLike, .repost:
-                        Text("club.community.toggleWarning")
-                            .foregroundStyle(.secondary)
-                    case let .pin(pinned, _):
-                        Text(pinned ? "club.community.pin" : "club.community.unpin")
-                    default:
-                        Text("club.community.deleteWarning")
-                            .foregroundStyle(CYColor.dangerText)
-                    }
-                } footer: {
-                    // E2E R13: the note follows the same grant that admits the write; a granted Confirm never says "unavailable".
-                    if model.context.coordinator?.permitsInjectedWrites != true {
-                        Label { Text("club.community.offline") } icon: { Image(systemName: "wifi.slash") }
-                    }
-                }
 
-                Section {
+                        switch review.operation {
+                        case let .create(content, images, _, _), let .update(content, images, _):
+                            Text(verbatim: content)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                            ForEach(Array(images.enumerated()), id: \.offset) { index, image in
+                                ClubCommunityReferenceCover(reference: image, index: index)
+                            }
+                        case let .comment(content):
+                            let commentValue = content.isEmpty ? PageTemplateVoiceOver.dash : content
+                            Text(verbatim: commentValue)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(commentValue, locale: locale))
+                        case .report, .reportComment:
+                            Text("club.community.queuedExplanation")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        case .toggleLike, .repost:
+                            Text("club.community.toggleWarning")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        case let .pin(pinned, _):
+                            Text(pinned ? "club.community.pin" : "club.community.unpin")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                        default:
+                            Text("club.community.deleteWarning")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.danger)
+                        }
+
+                        // E2E R13: the note follows the same grant that admits the write; a granted Confirm never says "unavailable".
+                        if model.context.coordinator?.permitsInjectedWrites != true {
+                            Label { Text("club.community.offline") } icon: { Image(systemName: "wifi.slash") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+
                     CYSubmitButton(
                         "club.community.confirm",
                         phase: submitPhase,
@@ -1377,22 +1466,15 @@ struct ClubCommunityReviewView: View {
                         }
                     }
                     .disabled(model.busy)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("club.community.confirm")
                 }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .navigationTitle(Text("club.community.review"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("club.community.cancel") {
-                        model.cancelReview()
-                        dismiss()
-                    }
-                    .disabled(model.busy)
-                }
-            }
         }
         .cyDomainSheet(detents: [.half, .full])
         .interactiveDismissDisabled(model.busy)
@@ -1412,85 +1494,98 @@ struct ClubCommunityCommentsView: View {
     }
     private var operation: ClubCommunityRead { .comments(postID: post.id, page: 1) }
     var body: some View {
-        List {
-            if model.loading || model.notice != nil {
-                Section {
-                    if model.loading {
-                        CYSkeleton(variant: .row, label: "club.community.loading")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if model.loading || model.notice != nil {
+                    CYGroupedSectionCard {
+                        if model.loading {
+                            CYSkeleton(variant: .row, label: "club.community.loading")
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        if let notice = model.notice {
+                            Text(LocalizedStringKey(notice))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                if let pending = model.pendingRecord {
+                    CYGroupedSectionCard {
+                        Text(LocalizedStringKey("club.community.pendingLocked"))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("club.community.comments.pendingLocked.\(pending.operationKind)")
+                        if model.context.coordinator?.permitsAuthoritativeOutcomeQueries == true {
+                            Button("club.community.reconcilePending") {
+                                Task { await model.reconcilePending(clubID: clubID, post: post, refresh: operation) }
+                            }
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(model.busy || model.loading)
+                            .accessibilityIdentifier("club.community.comments.reconcilePending")
+                        }
+                    }
+                }
+                CYGroupedSectionCard {
+                    if model.snapshot?.comments.isEmpty == true {
+                        ContentUnavailableView("club.community.noComments", systemImage: "bubble")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                    if let notice = model.notice {
-                        Text(LocalizedStringKey(notice))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            if let pending = model.pendingRecord {
-                Section {
-                    Text(LocalizedStringKey("club.community.pendingLocked"))
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("club.community.comments.pendingLocked.\(pending.operationKind)")
-                    if model.context.coordinator?.permitsAuthoritativeOutcomeQueries == true {
-                        Button("club.community.reconcilePending") {
-                            Task { await model.reconcilePending(clubID: clubID, post: post, refresh: operation) }
-                        }
-                        .disabled(model.busy || model.loading)
-                        .accessibilityIdentifier("club.community.comments.reconcilePending")
-                    }
-                }
-            }
-            Section {
-                if model.snapshot?.comments.isEmpty == true {
-                    ContentUnavailableView("club.community.noComments", systemImage: "bubble")
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-                ForEach(model.snapshot?.comments ?? []) { comment in
-                    UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            HStack(alignment: .top, spacing: CYSpacing.sm) {
-                                ClubCommunityCommentRow(comment: comment)
-                                Spacer(minLength: 0)
-                                if comment.memberID != identity.accountID {
-                                    UGCSafetyMenuButton(
-                                        presentation: UGCReportPresentationTarget(
-                                            target: .clubPostComment(commentID: comment.id),
-                                            subjectTitle: comment.content,
-                                            authorMemberID: comment.memberID,
-                                            authorName: comment.nickname,
-                                            clubID: clubID
-                                        ),
-                                        compactLabel: true
-                                    )
+                    ForEach(Array((model.snapshot?.comments ?? []).enumerated()), id: \.element.id) { index, comment in
+                        if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
+                            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                                HStack(alignment: .top, spacing: CYSpacing.sm) {
+                                    ClubCommunityCommentRow(comment: comment)
+                                    Spacer(minLength: 0)
+                                    if comment.memberID != identity.accountID {
+                                        UGCSafetyMenuButton(
+                                            presentation: UGCReportPresentationTarget(
+                                                target: .clubPostComment(commentID: comment.id),
+                                                subjectTitle: comment.content,
+                                                authorMemberID: comment.memberID,
+                                                authorName: comment.nickname,
+                                                clubID: clubID
+                                            ),
+                                            compactLabel: true
+                                        )
+                                    }
+                                }
+                                let moderator = evidence?.owner == true || evidence?.administrator == true || post.viewerCanManage
+                                if identity.isSignedIn {
+                                    let canDelete = comment.memberID == identity.accountID || moderator
+                                    Button(role: canDelete ? .destructive : nil) {
+                                        Task { await model.prepare(canDelete ? .deleteComment : .reportComment, clubID: clubID, post: post, comment: comment) }
+                                    } label: {
+                                        Text(LocalizedStringKey(canDelete ? "club.community.deleteComment" : "club.community.reportComment"))
+                                            .cyText(.meta)
+                                            .foregroundStyle(canDelete ? CYDS.Tone.danger : CYDS.Tone.text2)
+                                            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .disabled(model.busy || model.context.coordinator?.permitsInjectedWrites != true)
                                 }
                             }
-                            let moderator = evidence?.owner == true || evidence?.administrator == true || post.viewerCanManage
-                            if identity.isSignedIn {
-                                let canDelete = comment.memberID == identity.accountID || moderator
-                                Button(role: canDelete ? .destructive : nil) {
-                                    Task { await model.prepare(canDelete ? .deleteComment : .reportComment, clubID: clubID, post: post, comment: comment) }
-                                } label: {
-                                    Text(LocalizedStringKey(canDelete ? "club.community.deleteComment" : "club.community.reportComment"))
-                                        .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                }
-                                .font(.subheadline)
-                                .disabled(model.busy || model.context.coordinator?.permitsInjectedWrites != true)
-                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("club.community.comment.\(comment.id)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("club.community.comment.\(comment.id)")
                     }
                 }
+                CYGroupedSectionCard {
+                    TextField("club.community.commentContent", text: $content, axis: .vertical)
+                        .lineLimit(1...6)
+                        .padding(CYDS.Space.x3)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .accessibilityIdentifier("club.community.commentContent")
+                    Button("club.community.review") { Task { await model.prepare(.comment(content), clubID: clubID, post: post) } }
+                        .buttonStyle(.cy(.primary))
+                        .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !identity.isSignedIn || model.busy || model.pendingRecord != nil || model.context.coordinator?.permitsInjectedWrites != true)
+                }
             }
-            Section {
-                TextField("club.community.commentContent", text: $content, axis: .vertical)
-                    .lineLimit(1...6)
-                    .accessibilityIdentifier("club.community.commentContent")
-                Button("club.community.review") { Task { await model.prepare(.comment(content), clubID: clubID, post: post) } }
-                    .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !identity.isSignedIn || model.busy || model.pendingRecord != nil || model.context.coordinator?.permitsInjectedWrites != true)
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.comments"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1516,43 +1611,53 @@ struct ClubCommunityHistoryView: View {
         self.identity = identity; self.postID = postID; _model = StateObject(wrappedValue: ClubCommunityViewModel(context: context))
     }
     var body: some View {
-        List {
-            if model.loading || model.notice != nil {
-                Section {
-                    if model.loading {
-                        CYSkeleton(variant: .row, label: "club.community.loading")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if model.loading || model.notice != nil {
+                    CYGroupedSectionCard {
+                        if model.loading {
+                            CYSkeleton(variant: .row, label: "club.community.loading")
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                        if let notice = model.notice {
+                            Text(LocalizedStringKey(notice))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                if model.snapshot?.history.isEmpty == true {
+                    CYGroupedSectionCard {
+                        ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                    if let notice = model.notice {
-                        Text(LocalizedStringKey(notice))
-                            .foregroundStyle(.secondary)
+                }
+                ForEach(model.snapshot?.history ?? []) { revision in
+                    CYGroupedSectionCard {
+                        LabeledContent("club.community.version") {
+                            Text(verbatim: String(revision.snapshotVersion)).monospacedDigit()
+                        }
+                        let contentValue = revision.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? PageTemplateVoiceOver.dash : revision.content
+                        Text(verbatim: contentValue)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(contentValue, locale: locale))
+                        let timeValue = revision.createTime.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? PageTemplateVoiceOver.dash : revision.createTime
+                        Text(verbatim: timeValue)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .monospacedDigit()
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(timeValue, locale: locale))
+                        ForEach(Array(revision.images.enumerated()), id: \.offset) { index, value in
+                            ClubCommunityReferenceCover(reference: value, index: index)
+                        }
                     }
                 }
             }
-            if model.snapshot?.history.isEmpty == true {
-                ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            ForEach(model.snapshot?.history ?? []) { revision in
-                Section {
-                    LabeledContent("club.community.version") {
-                        Text(verbatim: String(revision.snapshotVersion)).monospacedDigit()
-                    }
-                    let contentValue = revision.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? PageTemplateVoiceOver.dash : revision.content
-                    Text(verbatim: contentValue)
-                        .accessibilityLabel(PageTemplateVoiceOver.spoken(contentValue, locale: locale))
-                    let timeValue = revision.createTime.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? PageTemplateVoiceOver.dash : revision.createTime
-                    Text(verbatim: timeValue)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .accessibilityLabel(PageTemplateVoiceOver.spoken(timeValue, locale: locale))
-                    ForEach(Array(revision.images.enumerated()), id: \.offset) { index, value in
-                        ClubCommunityReferenceCover(reference: value, index: index)
-                    }
-                }
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.history"))
         .navigationBarTitleDisplayMode(.inline)
