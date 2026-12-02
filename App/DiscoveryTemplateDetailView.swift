@@ -80,115 +80,40 @@ struct DiscoveryTemplateDetailView: View {
             } else if let read = detail.value {
                 let item = read.template
                 let parity = read.extras != nil ? DiscoveryPlayTemplateDetailPresentation(read, ownScope: false) : nil
-                List {
-                    // Mini-program `xb-head` → `xb-cta` → 详情 / 能力 tabs (B57). The head and the tabs are the same on both tabs.
-                    Section {
-                        TemplateXbHead(title: item.title.isEmpty ? Text("discovery.templateDetail.untitled") : Text(verbatim: item.title),
-                                       publisher: publisherText(parity, item: item), official: isOfficial(parity)) {
-                            let art = templateCoverArtwork(item: item, parity: parity)
-                            art.overlay { CYProgressiveBlur(start: 0.55) { art } }
-                        }
-                        .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: CYSpacing.md, trailing: CYSpacing.lg))
-                        HStack(spacing: CYSpacing.md) {
-                            if authoringFactory != nil {
-                                Button {
-                                    guard loadedKey == requestKey, reader.isConfigured,
-                                          authoringCompletion?.isCurrent() != false else { return }
-                                    if readonly {
-                                        toastMessage = appLocalized("discovery.templateDetail.readonly", locale: locale)
-                                        return
-                                    }
-                                    // R7-PC-A6-2 (r1 PC-A-6-3): MP `ensureLogin` before 应用 — a guest goes to sign-in.
-                                    // R7-PC-A6-2 (r8, MP `ensureLoginFor` callback): sign in over this page, then resume 应用.
-                                    if (reader as? AppSession)?.isSignedIn == false {
-                                        toastMessage = appLocalized("discovery.adopt.signIn", locale: locale)
-                                        pendingAdoption = Adoption(source: item, key: requestKey)
-                                        showsAdoptLogin = true
-                                        return
-                                    }
-                                    adoption = Adoption(source: item, key: requestKey)
-                                } label: { TemplateXbApplyLabel() }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("templateAuthor.adopt")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        TemplateDetailFullBleedHeader(
+                            tab: $tab,
+                            cover: { templateCoverArtwork(item: item, parity: parity) },
+                            head: {
+                                TemplateXbHead(
+                                    title: item.title.isEmpty ? Text("discovery.templateDetail.untitled") : Text(verbatim: item.title),
+                                    publisher: publisherText(parity, item: item),
+                                    official: isOfficial(parity)
+                                ) {
+                                    templateCoverArtwork(item: item, parity: parity)
+                                }
+                            },
+                            actions: {
+                                playPrimaryActionRow(item: item, parity: parity)
+                                TemplateAdoptEntry(sourceTemplateID: id)
+                            }
+                        )
+                        VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                            if tab == .details {
+                                playDetailsSections(item: item, parity: parity)
+                                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                             } else {
-                                Spacer(minLength: 0)
+                                playCapabilitiesSections(item: item, parity: parity)
+                                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                             }
-                            TemplateXbShareButton(url: shareURL ?? PublicContentShareLink.discoveryTemplate(id: id), label: "u10.template.share")
                         }
-                        .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: CYSpacing.lg, bottom: CYSpacing.sm, trailing: CYSpacing.lg))
-                        TemplateAdoptEntry(sourceTemplateID: id) // server adopt-draft; hidden without the G5 bundle
-                        TemplateXbTabs(selection: $tab)
-                            .cyHaptic(.selection, trigger: tab)
-                            .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg))
-                    }
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    if tab == .details {
-                        Group {
-                        // parity/g1-template: MP templatedetail.wxml 详情 order — 简介, 审核反馈 + stat cards (采用次数 / 评分 /
-                        // 预计时长), 规则, 怎么验证, 难度 · 人数 chips, 分类与适用场景, 所需物料, 包含内容, 创作者说, 评价, notice.
-                        textSection(parity?.isTopicTemplate == true ? "u10.template.story" : "discovery.introduction", text: item.description, art: MPAsset.FeatureIcon.book)
-                        if let parity { DiscoveryTemplateDetailParitySections(presentation: parity, part: .lead) }
-                        if let parity, !parity.ruleSteps.isEmpty {
-                            Section {
-                                // R7-PC-A6-4 (MP templatedetail.wxml:96-110): the step list clamps (3 steps) with 更多 / 收起.
-                                let clampsRules = parity.ruleSteps.count > 3
-                                ForEach(Array(parity.ruleSteps.enumerated().prefix(clampsRules && !rulesExpanded ? 3 : parity.ruleSteps.count)), id: \.offset) { index, step in
-                                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
-                                        Image(systemName: index < 50 ? "\(index + 1).circle.fill" : "circle.fill")
-                                            .foregroundStyle(.tint).font(.title3).accessibilityHidden(true)
-                                        Text(verbatim: step).font(.body)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityIdentifier("discovery.templateDetail.rule.\(index)")
-                                }
-                                if clampsRules {
-                                    Button(rulesExpanded ? "discovery.text.less" : "discovery.text.more") { rulesExpanded.toggle() }
-                                        .accessibilityIdentifier("discovery.templateDetail.rules.more")
-                                }
-                            } header: { DiscoverySectionHeader("discovery.rules", art: MPAsset.FeatureIcon.interaction) }
-                                .discoveryCardRow()
-                        } else {
-                            textSection("discovery.rules", text: item.ruleInstructions, art: MPAsset.FeatureIcon.interaction)
-                        }
-                        if let parity {
-                            DiscoveryTemplateDetailParitySections(presentation: parity, part: .verification)
-                            DiscoveryTemplateDifficultyChips(item: item)
-                            DiscoveryTemplateDetailParitySections(presentation: parity, part: .scenes)
-                            if parity.materialChips.isEmpty { textSection("discovery.materials", text: item.requiredMaterials, art: MPAsset.FeatureIcon.flashlight) }
-                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .contents,
-                                                                  contentsTitle: item.title.isEmpty ? appLocalized("discovery.templateDetail.untitled", locale: locale) : item.title,
-                                                                  contentsCaption: parity.verificationMethodText ?? item.publisher,
-                                                                  isTopicTemplate: parity.isTopicTemplate)
-                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .creator,
-                                                                  creatorName: publisherName(parity, item: item))
-                            DiscoveryTemplateDetailParitySections(presentation: parity, part: .closing)
-                        } else {
-                            if let verification = item.verification {
-                                Section { Text(verification.label) } header: { DiscoverySectionHeader("discovery.verification") }.discoveryCardRow()
-                            }
-                            DiscoveryPlayMetadata(item: item).discoveryCardRow()
-                            textSection("discovery.location", text: item.usageLocation)
-                            textSection("discovery.materials", text: item.requiredMaterials)
-                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .story)
-                        }
-                        }
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    } else {
-                        Group {
-                        Section {
-                            TemplateCapabilityRows(rows: capabilityRows(parity, item: item)) { action in
-                                if action == "preview", let node = parity?.nodePreview { capabilityPreview = TemplateNodePreviewState(preview: node) }
-                            }
-                            .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: CYSpacing.lg, bottom: CYSpacing.sm, trailing: CYSpacing.lg))
-                        }
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                        if parity != nil { DiscoveryTemplateNoticeSection() }
-                        }
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        .padding(.top, CYDS.Space.x2)
+                        .padding(.bottom, CYDS.Space.x8)
                     }
                 }
-                .listStyle(.insetGrouped)
+                .ignoresSafeArea(edges: .top)
+                .cyPageBackground()
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await reload() }
                 .accessibilityIdentifier("discovery.detail.content")
@@ -309,11 +234,412 @@ struct DiscoveryTemplateDetailView: View {
             .filter { !$0.isEmpty }
             .map { TemplateCapabilityRow.Chip(text: $0) }
     }
-    @ViewBuilder private func textSection(_ title: LocalizedStringKey, text: String?, art: Image? = nil) -> some View {
+    /// MP `xb-cta` (templatedetail.wxml:50-56): full-width 52pt primary CTA + trailing 44pt native glass `···` circle button.
+    @ViewBuilder private func playPrimaryActionRow(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation?) -> some View {
+        let resolvedShareURL = shareURL ?? PublicContentShareLink.discoveryTemplate(id: id)
+        HStack(spacing: CYDS.Space.x3) {
+            if authoringFactory != nil {
+                Button {
+                    guard loadedKey == requestKey, reader.isConfigured,
+                          authoringCompletion?.isCurrent() != false else { return }
+                    if readonly {
+                        toastMessage = appLocalized("discovery.templateDetail.readonly", locale: locale)
+                        return
+                    }
+                    // R7-PC-A6-2 (r1 PC-A-6-3): MP `ensureLogin` before 应用 — a guest goes to sign-in.
+                    // R7-PC-A6-2 (r8, MP `ensureLoginFor` callback): sign in over this page, then resume 应用.
+                    if (reader as? AppSession)?.isSignedIn == false {
+                        toastMessage = appLocalized("discovery.adopt.signIn", locale: locale)
+                        pendingAdoption = Adoption(source: item, key: requestKey)
+                        showsAdoptLogin = true
+                        return
+                    }
+                    adoption = Adoption(source: item, key: requestKey)
+                } label: {
+                    Text("templateAuthor.adopt")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("templateAuthor.adopt")
+            } else {
+                Spacer(minLength: 0)
+            }
+            playMoreMenuButton(shareURL: resolvedShareURL, nodePreview: parity?.nodePreview)
+        }
+    }
+
+    @ViewBuilder private func playMoreMenuButton(shareURL: URL?, nodePreview: DiscoveryPlayTemplateDetailPresentation.NodePreview?) -> some View {
+        if shareURL != nil || nodePreview != nil {
+            Menu {
+                if let shareURL {
+                    ShareLink(item: shareURL) {
+                        Label("u10.template.share", systemImage: "square.and.arrow.up")
+                    }
+                }
+                if let nodePreview {
+                    Button {
+                        capabilityPreview = TemplateNodePreviewState(preview: nodePreview)
+                    } label: {
+                        Label("u10.template.cap.preview", systemImage: "play.circle")
+                    }
+                }
+            } label: {
+                CYGlassIconLabel(systemImage: "ellipsis")
+            }
+            .accessibilityLabel(Text("u10.template.share"))
+            .accessibilityIdentifier("template.xb.share")
+        }
+    }
+
+    @ViewBuilder private func playDetailsSections(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation?) -> some View {
+        // MP templatedetail.wxml 详情 order — 简介, 数据指标, 规则, 怎么验证, 难度·人数 chips, 分类与适用场景, 所需物料, 包含内容, 创作者说, 评价, notice.
+        textSection(parity?.isTopicTemplate == true ? "u10.template.story" : "discovery.introduction", text: item.description)
+        if let parity {
+            playLeadStatsCard(parity)
+            playRulesCard(item: item, parity: parity)
+            playVerificationCard(parity)
+            DiscoveryTemplateDifficultyChips(item: item)
+            playScenesCard(parity.sceneChips)
+            playMaterialsCard(item: item, chips: parity.materialChips)
+            playContentsCard(item: item, parity: parity)
+            playCreatorCard(item: item, parity: parity)
+            playReviewsCard(parity)
+            playNoticeCard
+        } else {
+            textSection("discovery.rules", text: item.ruleInstructions)
+            if let verification = item.verification {
+                CYGroupedSectionCard("discovery.verification") {
+                    Text(verification.label)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+            CYGroupedSectionCard {
+                DiscoveryPlayMetadata(item: item)
+            }
+            textSection("discovery.location", text: item.usageLocation)
+            textSection("discovery.materials", text: item.requiredMaterials)
+            playStoryFallbackCard(item: item)
+        }
+    }
+
+    @ViewBuilder private func playCapabilitiesSections(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation?) -> some View {
+        CYGroupedSectionCard {
+            TemplateCapabilityRows(rows: capabilityRows(parity, item: item)) { action in
+                if action == "preview", let node = parity?.nodePreview {
+                    capabilityPreview = TemplateNodePreviewState(preview: node)
+                }
+            }
+        }
+        if parity != nil {
+            playNoticeCard
+        }
+    }
+
+    @ViewBuilder private func playLeadStatsCard(_ parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        let showsPublisher: Bool = {
+            if case .named(_, let official) = parity.publisher { return official }
+            return true
+        }()
+        if showsPublisher || parity.reviewFeedback != nil || !parity.stats.isEmpty {
+            CYGroupedSectionCard {
+                if showsPublisher {
+                    HStack(spacing: CYDS.Space.x2) {
+                        switch parity.publisher {
+                        case .named(_, let official):
+                            if official { officialSeal }
+                        case .mine:
+                            Text("discovery.templateDetail.publisher.mine").cyText(.bodyCompact)
+                        case .creator:
+                            Text("discovery.templateDetail.publisher.creator").cyText(.bodyCompact)
+                        case .platform:
+                            Text("discovery.templateDetail.publisher.platform").cyText(.bodyCompact)
+                            officialSeal
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("discovery.templateDetail.publisher")
+                }
+                if let feedback = parity.reviewFeedback {
+                    Text("discovery.templateDetail.reviewFeedback \(feedback)")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYColor.warningText)
+                        .accessibilityIdentifier("discovery.templateDetail.reviewFeedback")
+                }
+                if !parity.stats.isEmpty {
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                        ForEach(parity.stats, id: \.kind) { stat in
+                            VStack(spacing: CYDS.Space.x1) {
+                                statValueText(stat)
+                                    .cyText(.cardTitle, weight: .bold, monospacedDigit: true)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(statLabelKey(stat.kind))
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("discovery.templateDetail.stat.\(stat.kind.rawValue)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var officialSeal: some View {
+        Label("discovery.templateDetail.publisher.official", systemImage: "checkmark.seal.fill")
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+    }
+
+    @ViewBuilder private func statValueText(_ stat: DiscoveryPlayTemplateDetailPresentation.Stat) -> some View {
+        if (stat.kind == .duration || stat.kind == .totalTime), Int(stat.value) != nil {
+            Text("discovery.templateDetail.minutes \(stat.value)")
+        } else {
+            Text(verbatim: stat.value)
+        }
+    }
+
+    private func statLabelKey(_ kind: DiscoveryPlayTemplateDetailPresentation.StatKind) -> LocalizedStringKey {
+        switch kind {
+        case .uses: return "discovery.templateDetail.stat.uses"
+        case .rating: return "discovery.templateDetail.stat.rating"
+        case .duration: return "discovery.templateDetail.stat.duration"
+        case .chapters: return "discovery.templateDetail.stat.chapters"
+        case .nodes: return "discovery.templateDetail.stat.nodes"
+        case .totalTime: return "discovery.templateDetail.stat.totalTime"
+        }
+    }
+
+    @ViewBuilder private func playRulesCard(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        if !parity.ruleSteps.isEmpty {
+            let clampsRules = parity.ruleSteps.count > 3
+            CYGroupedSectionCard("discovery.rules") {
+                ForEach(Array(parity.ruleSteps.enumerated().prefix(clampsRules && !rulesExpanded ? 3 : parity.ruleSteps.count)), id: \.offset) { index, step in
+                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                        Text(verbatim: "\(index + 1)")
+                            .cyText(.caption, weight: .bold, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(width: 24, height: 24)
+                            .background(CYDS.Tone.raised, in: Circle())
+                            .accessibilityHidden(true)
+                        Text(verbatim: step)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("discovery.templateDetail.rule.\(index)")
+                }
+                if clampsRules {
+                    Button(rulesExpanded ? "discovery.text.less" : "discovery.text.more") { rulesExpanded.toggle() }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityIdentifier("discovery.templateDetail.rules.more")
+                }
+            }
+        } else {
+            textSection("discovery.rules", text: item.ruleInstructions)
+        }
+    }
+
+    @ViewBuilder private func playVerificationCard(_ parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        if parity.verificationMethodText != nil || parity.questionText != nil {
+            CYGroupedSectionCard("discovery.templateDetail.howVerified") {
+                if let method = parity.verificationMethodText {
+                    LabeledContent("discovery.templateDetail.verificationMethod", value: method)
+                        .cyText(.bodyCompact)
+                }
+                if let question = parity.questionText {
+                    if parity.verificationMethodText != nil { Divider() }
+                    LabeledContent("discovery.templateDetail.nodeQuestion", value: question)
+                        .cyText(.bodyCompact)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func playScenesCard(_ chips: [String]) -> some View {
+        if !chips.isEmpty {
+            CYGroupedSectionCard("discovery.templateDetail.scenes") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                            VStack(spacing: CYDS.Space.x1) {
+                                TemplateSceneArt.icon(chip).resizable().scaledToFit()
+                                    .frame(width: 44, height: 44)
+                                    .accessibilityHidden(true)
+                                Text(verbatim: chip)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(1)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("discovery.templateDetail.scenes")
+            }
+        }
+    }
+
+    @ViewBuilder private func playMaterialsCard(item: DiscoveryPlayTemplate, chips: [String]) -> some View {
+        if !chips.isEmpty {
+            CYGroupedSectionCard("discovery.templateDetail.materials") {
+                Text(verbatim: chips.joined(separator: " · "))
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("discovery.templateDetail.materials")
+            }
+        } else {
+            textSection("discovery.materials", text: item.requiredMaterials)
+        }
+    }
+
+    @ViewBuilder private func playContentsCard(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        let presentation = DiscoveryPlayTemplatePresentation(item)
+        let titleKey: LocalizedStringKey = parity.isTopicTemplate ? "discovery.template.nodes" : "discovery.template.contents"
+        let contentsTitle = item.title.isEmpty ? appLocalized("discovery.templateDetail.untitled", locale: locale) : item.title
+        let contentsCaption = parity.verificationMethodText ?? item.publisher
+        CYGroupedSectionCard(titleKey) {
+            if presentation.gallerySources.count > 1 {
+                NativeMediaGalleryEntry(sources: presentation.gallerySources, scope: galleryScope,
+                                        titleKey: "discovery.template.contents", reader: imageReader)
+                if let caption = contentsCaption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
+                    Text(verbatim: caption)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.template.contentsCaption")
+                }
+            } else {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if let cover = presentation.gallerySources.first {
+                        NativeMediaGalleryEntry(sources: [cover], scope: galleryScope,
+                                                titleKey: "discovery.template.contents", reader: imageReader)
+                    }
+                    Text(verbatim: contentsTitle)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityIdentifier("discovery.template.edition")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func playCreatorCard(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        let presentation = DiscoveryPlayTemplatePresentation(item)
+        if presentation.hasStory {
+            let creatorName = publisherName(parity, item: item)
+            CYGroupedSectionCard("discovery.template.story") {
+                if let image = presentation.storyImage {
+                    NativeMediaImage(raw: image, reader: imageReader, zoomable: false)
+                        .frame(maxWidth: .infinity).frame(height: 180)
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .accessibilityIdentifier("discovery.template.storyImage")
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    if let creatorName {
+                        Text(verbatim: creatorName)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    if let text = presentation.storyText ?? creatorName {
+                        Text(verbatim: text)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.template.storyText")
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    @ViewBuilder private func playStoryFallbackCard(item: DiscoveryPlayTemplate) -> some View {
+        let presentation = DiscoveryPlayTemplatePresentation(item)
+        if presentation.hasStory {
+            CYGroupedSectionCard("discovery.template.story") {
+                if let text = presentation.storyText {
+                    Text(verbatim: text)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.template.storyText")
+                }
+                if presentation.storyImage != nil {
+                    Text("discovery.template.storyImageInGallery")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("discovery.template.storyImage")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func playReviewsCard(_ parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
+        if let rating = parity.rating {
+            CYGroupedSectionCard("discovery.templateDetail.reviews") {
+                HStack(spacing: CYDS.Space.x3) {
+                    Text(verbatim: rating).cyText(.dataXL)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        let score = Double(rating.trimmingCharacters(in: .whitespaces)) ?? 0
+                        HStack(spacing: 2) {
+                            ForEach(1...5, id: \.self) { n in
+                                Image(systemName: score >= Double(n) ? "star.fill" : "star")
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYColor.ratingStar)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        if let count = parity.commentCount, count > 0 {
+                            Text("discovery.templateDetail.reviewCount \(count)")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else {
+                            Text("discovery.templateDetail.reviewSource")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("discovery.templateDetail.reviews")
+            }
+        }
+    }
+
+    private var playNoticeCard: some View {
+        CYGroupedSectionCard {
+            Label {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("discovery.templateDetail.notice.title")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text("discovery.templateDetail.notice.body.mp")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            } icon: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("discovery.templateDetail.notice")
+        }
+    }
+
+    @ViewBuilder private func textSection(_ title: LocalizedStringKey, text: String?, art _: Image? = nil) -> some View {
         if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // R7-PC-A6-4 (r1 PC-A-6-5): MP clamps 简介 / 规则 to 4 lines with 更多 / 收起.
-            Section { DiscoveryClampedText(text: text) } header: { DiscoverySectionHeader(title, art: art) }
-                .discoveryCardRow()
+            CYGroupedSectionCard(title) {
+                DiscoveryClampedText(text: text)
+            }
         }
     }
     private func reload() async {
@@ -424,53 +750,40 @@ struct DiscoveryTopicTemplatePreview: View {
             } else if let error = detail.error {
                 DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
             } else if let item = detail.value {
-                List {
-                    // B78 topic-detail (owner V-24): same chrome as the play detail — head, 应用 + share, 详情 / 能力.
-                    Section {
-                        // G8-journey T (MP topic-detail/index.wxml:35-37): name, else 主题模板; author; 官方. The MP head has no subtitle line.
-                        TemplateXbHead(title: (item.name ?? "").isEmpty ? Text("discovery.topicPreview") : Text(verbatim: item.name ?? ""),
-                                       publisher: topicAuthor(item), official: item.isOfficial) {
-                            let art = topicTemplateCoverArtwork(item)
-                            art.overlay { CYProgressiveBlur(start: 0.55) { art } }
-                        }
-                        .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: CYSpacing.md, trailing: CYSpacing.lg))
-                        let topicShare = topicShareOffer(item.id)
-                        let hasShare = topicShare.url != nil || topicShare.copyText != nil
-                        // R7-PC-A8-5 (owner V-24, MP `xb-cta`): 用这个模板 and share sit in one head row. The live adoption
-                        // flow keeps its own section below (it carries plan + progress state).
-                        // P27: while the copy writer is gated (US market, writes off) only share shows here;
-                        // a disabled 用这个模板 with a "not available" note would be a dead control.
-                        // parity/g1-template: one head row, 用这个模板 then share (MP wxml:42-47).
-                        if TopicTemplateUseFactory.isLive || hasShare {
-                            HStack(alignment: .top, spacing: CYSpacing.md) {
-                                if TopicTemplateUseFactory.isLive {
-                                    TopicTemplateUseSection(templateID: item.id, scope: scope, readOnly: readonly,
-                                                            plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery), compact: true) { topicID in
-                                        if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
-                                    }
-                                } else {
-                                    Spacer(minLength: 0)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        TemplateDetailFullBleedHeader(
+                            tab: $tab,
+                            cover: { topicTemplateCoverArtwork(item) },
+                            head: {
+                                // G8-journey T (MP topic-detail/index.wxml:35-37): name, else 主题模板; author; 官方.
+                                TemplateXbHead(
+                                    title: (item.name ?? "").isEmpty ? Text("discovery.topicPreview") : Text(verbatim: item.name ?? ""),
+                                    publisher: topicAuthor(item),
+                                    official: item.isOfficial
+                                ) {
+                                    topicTemplateCoverArtwork(item)
                                 }
-                                if hasShare {
-                                    TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
-                                }
+                            },
+                            actions: {
+                                topicPrimaryActionRow(item)
+                            }
+                        )
+                        VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                            if tab == .details {
+                                topicDetails(item)
+                                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                            } else {
+                                topicCapabilities(item)
+                                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                             }
                         }
-                        TemplateXbTabs(selection: $tab)
-                            .cyHaptic(.selection, trigger: tab)
-                            .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg))
-                    }
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    // PC-A-7-3: when the write is gated the main action is never hidden; it is the disabled head-row CTA above.
-                    if tab == .details {
-                        topicDetails(item)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    } else {
-                        topicCapabilities(item)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        .padding(.top, CYDS.Space.x2)
+                        .padding(.bottom, CYDS.Space.x8)
                     }
                 }
-                .listStyle(.insetGrouped)
+                .ignoresSafeArea(edges: .top)
+                .cyPageBackground()
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await detail.load() }
                 .accessibilityIdentifier("discovery.topicPreview.content")
@@ -531,46 +844,71 @@ struct DiscoveryTopicTemplatePreview: View {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
     }
-    /// 详情: 剧情 (opening + each chapter: number, name, one line), stats, 节点 cards, recruitment (merchant viewers only).
+    @ViewBuilder private func topicPrimaryActionRow(_ item: PublicTopicTemplateDetail) -> some View {
+        let topicShare = topicShareOffer(item.id)
+        let hasShare = topicShare.url != nil || topicShare.copyText != nil
+        if TopicTemplateUseFactory.isLive || hasShare {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                if TopicTemplateUseFactory.isLive {
+                    TopicTemplateUseSection(
+                        templateID: item.id,
+                        scope: scope,
+                        readOnly: readonly,
+                        plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery),
+                        compact: true
+                    ) { topicID in
+                        if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+                    }
+                } else {
+                    Spacer(minLength: 0)
+                }
+                if hasShare {
+                    TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
+                }
+            }
+        }
+    }
+
+    /// 详情: 剧情 (opening + each chapter: number, name, one line), stats, 节点 cards, medal, cover credit.
     @ViewBuilder private func topicDetails(_ item: PublicTopicTemplateDetail) -> some View {
-        // MP topic-detail index.wxml:80-98 (L06-158): node images appear once, in 节点 after the stats — no extra mosaic.
         if nonempty(item.description) != nil || !item.chapters.isEmpty {
-            Section {
+            CYGroupedSectionCard("u10.template.story") {
                 if let opening = nonempty(item.description) {
-                    // MP topic-detail `_measureOpening`: clamp to 4 lines; 展开 / 收起 only when it really overflows.
                     DiscoveryClampedText(text: opening, moreKey: "u10.template.cap.expand", lessKey: "u10.template.cap.collapse")
                         .accessibilityIdentifier("discovery.topicDetail.opening")
                 }
-                // MP topic-detail wxml:64-70 `st-ch`: a bare number badge (only when the name doesn't start with 第),
-                // the name and the chapter description on one line each. No recruitment block on this page.
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
-                    HStack(alignment: .top, spacing: CYSpacing.sm) {
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
                         if !(chapter.name ?? "").hasPrefix(TemplateShelfCardCopy.selfOrdinalPrefix) {
                             Text(verbatim: String(index + 1))
-                                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                                .cyText(.caption, weight: .semibold, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text)
                                 .frame(minWidth: 28, minHeight: 28)
-                                .background(.quaternary, in: .circle)
+                                .background(CYDS.Tone.raised, in: Circle())
                                 .accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: chapter.name ?? "").font(.headline).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                            Text(verbatim: chapter.name ?? "")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             if let text = nonempty(chapter.description) {
-                                Text(verbatim: text).font(.subheadline).foregroundStyle(.secondary).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                Text(verbatim: text)
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             }
                         }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("discovery.topicDetail.chapter.\(index)")
                 }
-            } header: { TemplateXbSectionTitle(title: "u10.template.story", systemImage: "book", art: MPAsset.FeatureIcon.book) }
-                .discoveryCardRow()
+            }
         }
         let free = item.mode == "FREE_EXPLORE"
-        Section {
-            // K50 topic-detail (MP index.js:190 `stats`): each card only when its fact exists; no 章节 card for 0 chapters.
-            // parity/g1-template: 章节 / 节点 (all stops) / 总时长; FREE_EXPLORE shows no stat row.
-            let stopCount = item.chapters.reduce(0) { $0 + $1.nodes.count }
-            if !free && (!item.chapters.isEmpty || stopCount > 0 || Self.fmtSecMinutes(item.totalTime) > 0) {
+        let stopCount = item.chapters.reduce(0) { $0 + $1.nodes.count }
+        if !free && (!item.chapters.isEmpty || stopCount > 0 || Self.fmtSecMinutes(item.totalTime) > 0) {
+            CYGroupedSectionCard {
                 statRowLayout {
                     if !item.chapters.isEmpty {
                         topicStat(Text(verbatim: String(item.chapters.count)), label: "discovery.templateDetail.stat.chapters")
@@ -578,22 +916,20 @@ struct DiscoveryTopicTemplatePreview: View {
                     if stopCount > 0 {
                         topicStat(Text(verbatim: String(stopCount)), label: "discovery.templateDetail.stat.nodes")
                     }
-                    // MP `fmtSec`: 0 rounded minutes is `''`, and an empty string is not a card.
                     if Self.fmtSecMinutes(item.totalTime) > 0 {
                         topicStat(Text(verbatim: fmtSecText(item.totalTime)), label: "discovery.templateDetail.stat.totalTime")
                     }
                 }
             }
-        }.discoveryCardRow()
-        // MP topic-detail index.js:175: 节点 lists only nodes that carry an image.
+        }
         let nodes = item.chapters.flatMap(\.nodes).filter { nonempty($0.imgUrl) != nil }
         if !nodes.isEmpty {
-            Section {
+            CYGroupedSectionCard("u10.template.nodes") {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: CYSpacing.md) {
+                    LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
                         let gallery = nodes.compactMap { nonempty($0.imgUrl) }.filter { QuestifyCardArtwork.safeURL($0) != nil }
                         ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
-                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                                 let baseCover = DiscoveryArtwork(source: node.imgUrl, height: 150)
                                     .frame(width: nodeColumnWidth, height: 150)
                                 let cover = baseCover
@@ -609,11 +945,15 @@ struct DiscoveryTopicTemplatePreview: View {
                                     cover.accessibilityHidden(true)
                                 }
                                 (nonempty(node.name).map { Text(verbatim: $0) } ?? Text("u10.template.nodeNo \(index + 1)"))
-                                    .font(.subheadline).foregroundStyle(.primary).cyWrapText()
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .cyWrapText()
                                 if let teaser = nonempty(node.hookTeaser) {
-                                    Text(verbatim: teaser).font(.footnote).foregroundStyle(.secondary).cyWrapText()
+                                    Text(verbatim: teaser)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .cyWrapText()
                                 }
-                                // U02-05: credit for the first 8 node images only (mini _loadCredits).
                                 if index < 8, let reference = nonempty(node.imgUrl), TopicTemplateAdoptionFactory.attributionIsLive {
                                     TopicTemplateNodeCredit(reference: reference)
                                 }
@@ -623,36 +963,32 @@ struct DiscoveryTopicTemplatePreview: View {
                         }
                     }
                 }
-                .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: CYSpacing.lg, bottom: CYSpacing.sm, trailing: 0))
-            } header: { TemplateXbSectionTitle(title: "u10.template.nodes", systemImage: "safari", art: MPAsset.FeatureIcon.explore) }
-                .discoveryCardRow()
-                .accessibilityIdentifier("discovery.topicDetail.nodes")
+            }
+            .accessibilityIdentifier("discovery.topicDetail.nodes")
         }
-        // MP topic-detail has no 详情 empty sentence; 暂无玩法安排 lives only in 能力.
         if let medal = item.finishMedalName {
-            Section {
-                HStack(spacing: CYSpacing.md) {
-                    // K50 topic-detail (MP index.wxml `td-medal-img`): the medal art, when the topic has one.
+            CYGroupedSectionCard("u10.template.medal") {
+                HStack(spacing: CYDS.Space.x3) {
                     if let medalImage = item.finishMedalImg, QuestifyCardArtwork.safeURL(medalImage) != nil {
                         DiscoveryArtwork(source: medalImage, height: medalArt)
                             .frame(width: medalArt, height: medalArt)
-                            .clipShape(.rect(cornerRadius: CYRadius.inner))
+                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                             .accessibilityHidden(true)
                     }
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(verbatim: medal).font(.headline)
-                        Text("u10.template.medalHint").font(.subheadline).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: medal).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        Text("u10.template.medalHint").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
-                }.accessibilityElement(children: .combine)
-            } header: { TemplateXbSectionTitle(title: "u10.template.medal", systemImage: "star", art: MPAsset.FeatureIcon.star) }
-                .discoveryCardRow()
-                .accessibilityIdentifier("discovery.topicDetail.medal")
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .accessibilityIdentifier("discovery.topicDetail.medal")
         }
-        // K50 topic-detail (MP index.js:211, L06-054): a bundled topic cover is not the server image, so its credit is not read.
         if TemplateShelfArt.topicCover(item.name) == nil, let coverRef = nonempty(item.imgUrl), TopicTemplateAdoptionFactory.attributionIsLive {
-            Section { TopicTemplateNodeCredit(reference: coverRef, isCover: true) }
-                .discoveryCardRow()
-                .accessibilityIdentifier("discovery.topicDetail.coverCredit")
+            CYGroupedSectionCard {
+                TopicTemplateNodeCredit(reference: coverRef, isCover: true)
+            }
+            .accessibilityIdentifier("discovery.topicDetail.coverCredit")
         }
     }
     /// G8-journey T: MP topic-detail `fmtSec` (index.js:17-24) text — 「N 分钟」, 「N 小时M 分」 or 「N 小时」 from rounded
@@ -722,14 +1058,14 @@ struct DiscoveryTopicTemplatePreview: View {
         let stops = Self.numberedStops(item.chapters, freeExplore: free)
         let chapters = item.chapters.count
         let showChapters = chapters > 0 && !(free && chapters == stops.count)
-        Section {
+        CYGroupedSectionCard {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         summaryFacts(item, free: free, showChapters: showChapters, chapters: chapters, stops: stops)
                     }
                 } else {
-                    HStack(alignment: .top) {
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
                         summaryFacts(item, free: free, showChapters: showChapters, chapters: chapters, stops: stops)
                     }
                 }
@@ -741,25 +1077,21 @@ struct DiscoveryTopicTemplatePreview: View {
                         .accessibilityIdentifier("template.cap.empty")
                 }
             }
-            // K50 topic-detail (MP index.js:65 `buildStopGroups`): free exploration where every chapter is one stop
-            // is one flat group with no chapter heads (the stop already carries the chapter name). parity/g1-template:
-            // any other named chapter gets its head; only a single unnamed group goes without one.
             let flatFree = free && item.chapters.allSatisfy { $0.nodes.isEmpty }
             let singleUnnamed = item.chapters.count == 1 && nonempty(item.chapters[0].name) == nil
             if !stops.isEmpty && !flatFree && !singleUnnamed {
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
                     let groupStops = stops.filter { $0.chapterID == chapter.id }
                     if !groupStops.isEmpty {
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            // MP `cap-ch__hd`: a bare chapter number (unless the name starts with 第) + the name.
-                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
                                 if !(chapter.name ?? "").hasPrefix(TemplateShelfCardCopy.selfOrdinalPrefix) {
                                     Text(verbatim: String(index + 1)).monospacedDigit()
                                 }
                                 Text(verbatim: chapter.name ?? "")
                             }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isHeader)
                             ForEach(groupStops, id: \.number) { stopRow($0) }
@@ -769,12 +1101,29 @@ struct DiscoveryTopicTemplatePreview: View {
             } else {
                 ForEach(stops, id: \.number) { stopRow($0) }
             }
-        }.discoveryCardRow()
+        }
         // R7-PC-A8-4 (r1 PC-A-8-4): MP 采用条件 sits under 能力, after the stops.
-        TopicTemplateAdoptionConditionsSection(
-            delivery: item.contentDelivery,
+        let conditionRows = TopicTemplateAdoptionConditions.rows(
+            item.contentDelivery,
             canViewEvidence: item.viewerIsPublisher || (scope == "MERCHANT" && item.viewerIsMerchant)
         )
+        if !conditionRows.isEmpty {
+            CYGroupedSectionCard("u02.template.adoptionConditions") {
+                ForEach(conditionRows) { row in
+                    LabeledContent {
+                        Text(row.value)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } label: {
+                        Text(row.label)
+                    }
+                    .cyText(.bodyCompact)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("topicTemplate.condition.\(row.key)")
+                }
+            }
+            .accessibilityIdentifier("topicTemplate.adoptionConditions")
+        }
     }
     /// R7-PC-A8-1b: MP `cap-card` (topic-detail index.wxml:131-140, index.js `buildStopGroups`).
     /// The play pill is shelf art or the play symbol plus `gameTitle` (else `game`). Minutes are `约 N 分钟`.
@@ -1056,24 +1405,82 @@ struct DiscoveryTemplateDifficultyChips: View {
     /// Two chips in a row; a column at accessibility sizes so a long players text is not pushed off screen.
     private var chipLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
     }
     var body: some View {
         let difficulty = item.difficulty?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let players = item.playersText ?? ""
         if !difficulty.isEmpty || !players.isEmpty {
-            Section {
+            CYGroupedSectionCard {
                 chipLayout {
                     if !difficulty.isEmpty {
-                        Text("discovery.templateDetail.difficultyChip \(difficulty)").modifier(TemplateChipStyle())
+                        Label {
+                            Text("discovery.templateDetail.difficultyChip \(difficulty)")
+                        } icon: {
+                            Image(systemName: "gauge.with.needle")
+                        }
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .background(CYDS.Tone.raised, in: Capsule())
                     }
-                    if !players.isEmpty { Text(verbatim: players).modifier(TemplateChipStyle()) }
+                    if !players.isEmpty {
+                        Label {
+                            Text(verbatim: players)
+                        } icon: {
+                            Image(systemName: "person.2")
+                        }
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .background(CYDS.Tone.raised, in: Capsule())
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("discovery.templateDetail.chips")
             }
-            .discoveryCardRow()
+        }
+    }
+}
+
+/// Full-bleed edge-to-edge blurred cover backdrop (`CYFullBleedHero`) melting seamlessly into `CYDS.Tone.bg`
+/// behind the Xbox 63 square-cover header, primary CTA row, and left-aligned `详情 / 能力` tabs.
+private struct TemplateDetailFullBleedHeader<Cover: View, Head: View, Actions: View>: View {
+    @Binding var tab: TemplateDetailTab
+    @ViewBuilder let cover: () -> Cover
+    @ViewBuilder let head: () -> Head
+    @ViewBuilder let actions: () -> Actions
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            CYFullBleedHero(height: 360, blurStart: 0.18) {
+                cover()
+                    .blur(radius: reduceTransparency ? 0 : 24)
+                    .saturation(1.3)
+                    .scaleEffect(1.16)
+            } caption: {
+                EmptyView()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                head()
+                actions()
+                HStack {
+                    TemplateXbTabs(selection: $tab)
+                        .fixedSize()
+                        .cyHaptic(.selection, trigger: tab)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, 108)
+            .padding(.bottom, CYDS.Space.x4)
         }
     }
 }
