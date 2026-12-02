@@ -4,6 +4,7 @@ import SwiftUI
 /// loaded with the topic and forwards a chosen, real `activity.id` to the
 /// host-injected activity destination (the existing activity detail and its
 /// sign-up flow). It performs no request and no enrollment itself.
+/// Native sheet drag-to-dismiss replaces topic.sessionSelection.close toolbar button.
 @MainActor
 struct TopicSessionSelectionView: View {
     let detail: TopicDetail
@@ -15,10 +16,16 @@ struct TopicSessionSelectionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// R7-PC-B1-13: MP pages/topic/index/index.js:1312-1351 goes from a picked session straight to baoming (checkout).
     @Environment(\.topicSessionRegistrationDestination) private var registrationDestination
+
     @State private var flow = TopicSessionSelectionFlow()
     @State private var path: [Int] = []
+    @State private var pickedActivityID: Int?
+    @State private var pickedTicketOffset: Int?
+    @State private var selectionTick = 0
+    @State private var confirmTick = 0
 
     private var resolution: TopicSessionSelectionResolution {
         TopicSessionSelectionResolution.resolve(activities: detail.activities, hasDestination: activityDestination != nil)
@@ -27,99 +34,80 @@ struct TopicSessionSelectionView: View {
     /// MP session-picker title: 选择票种 when the topic has one day, else 选择场次.
     private var isSingleDay: Bool { resolution.activities.count == 1 }
 
+    private var activeActivity: TopicActivitySummary? {
+        if let pickedActivityID, let matched = resolution.activities.first(where: { $0.id == pickedActivityID }) {
+            return matched
+        }
+        return resolution.activities.first
+    }
+
+    private var activeTicket: TopicTicket? {
+        guard !detail.tickets.isEmpty else { return nil }
+        if let offset = pickedTicketOffset, detail.tickets.indices.contains(offset) {
+            return detail.tickets[offset]
+        }
+        if let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty,
+           let matched = detail.tickets.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && $0.remaining != 0 }) {
+            return matched
+        }
+        return detail.tickets.first(where: { $0.remaining != 0 }) ?? detail.tickets.first
+    }
+
+    private var effectivePreferredTicketName: String? {
+        activeTicket?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? preferredTicketName
+    }
+
+    private var isAllTicketsSoldOut: Bool {
+        !detail.tickets.isEmpty && detail.tickets.allSatisfy { $0.remaining == 0 }
+    }
+
+    private var canProceed: Bool {
+        guard case .ready = resolution, activeActivity != nil else { return false }
+        if !detail.tickets.isEmpty {
+            guard let ticket = activeTicket, ticket.remaining != 0 else { return false }
+        }
+        return true
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                switch resolution {
-                case .missingData:
-                    ContentUnavailableView { Label("topic.sessionSelection.missingData", systemImage: "calendar.badge.exclamationmark") }
-                        .accessibilityIdentifier("topic.sessionSelection.missingData").listRowBackground(Color.clear)
-                case .empty:
-                    ContentUnavailableView { Label("topic.sessionSelection.empty", systemImage: "calendar") }
-                        .accessibilityIdentifier("topic.sessionSelection.empty").listRowBackground(Color.clear)
-                case .destinationUnavailable(let activities):
-                    Text("topic.sessionSelection.destinationUnavailable")
-                        .accessibilityIdentifier("topic.sessionSelection.destinationUnavailable")
-                    ForEach(activities) { activity in activityRow(activity) }
-                case .ready(let activities):
-                    // MP session-picker: several days list under 日期; a single day is written out without a header.
-                    Section {
-                        ForEach(activities) { activity in
-                            Button {
-                                if let selected = flow.select(activityID: activity.id, hasDestination: activityDestination != nil) {
-                                    path.append(selected)
-                                }
-                            } label: {
-                                activityRow(activity)
-                            }
-                            .accessibilityIdentifier("topic.sessionSelection.activity.\(activity.id)")
-                        }
-                    } header: {
-                        if activities.count > 1 { Text("topic.sessionSelection.dates") }
-                    }
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    topicHeaderCard
+                    sessionContent
+                    ticketContent
                 }
-                if detail.tickets.isEmpty, case .ready = resolution {
-                    // MP session-picker.wxml:30 cy-empty 暂无可买票种 · sub 放票后可购买 / 换个日期试试.
-                    Section("topic.sessionSelection.tickets") {
-                        ContentUnavailableView {
-                            Label("topic.sessionSelection.ticketsEmpty", systemImage: "ticket")
-                        } description: {
-                            Text(isSingleDay ? "topic.sessionSelection.ticketsEmpty.singleDay" : "topic.sessionSelection.ticketsEmpty.otherDay")
-                        }
-                        .accessibilityIdentifier("topic.sessionSelection.ticketsEmpty")
-                    }
-                } else if !detail.tickets.isEmpty {
-                    Section("topic.sessionSelection.tickets") {
-                        Text("topic.sessionSelection.ticketDependency")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("topic.sessionSelection.ticketDependency")
-                        ForEach(Array(detail.tickets.enumerated()), id: \.offset) { _, ticket in
-                            let preferred = !(preferredTicketName ?? "").isEmpty
-                                && ticket.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferredTicketName
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: ticket.name).font(.headline)
-                                    if let rule = ticket.refundRule, !rule.isEmpty {
-                                        Text(verbatim: rule).font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                    TopicPrice(value: ticket.price, label: "topic.price")
-                                    if ticket.remaining == 0 {
-                                        Text("topic.sessionSelection.soldOut").font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                    if let start = ticket.startTime { LabeledContent("topic.start", value: LocaleDisplay.civil(start, locale: locale)) }
-                                    if let end = ticket.endTime { LabeledContent("topic.end", value: LocaleDisplay.civil(end, locale: locale)) }
-                                }
-                                if preferred {
-                                    Spacer()
-                                    Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                                }
-                            }
-                            .accessibilityAddTraits(preferred ? .isSelected : [])
-                        }
-                    }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if case .ready = resolution {
+                    stickyCheckoutBar
                 }
             }
             .appNavigationTitle(isSingleDay ? "topic.sessionSelection.ticketTitle" : "topic.sessionSelection.title")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("topic.sessionSelection.close") { flow.close(); dismiss() }
-                        .accessibilityIdentifier("topic.sessionSelection.close")
-                }
-            }
+            .cyTransparentEdgeNav()
             .navigationDestination(for: Int.self) { activityID in
                 if let registrationDestination {
-                    registrationDestination(activityID, preferredTicketName)
+                    registrationDestination(activityID, effectivePreferredTicketName)
                 } else if let activityDestination {
                     activityDestination(activityID)
                 } else {
                     Text("topic.sessionSelection.destinationUnavailable")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
             }
         }
         .accessibilityIdentifier("topic.sessionSelection")
-        .onAppear { flow.open(scope: scope, activityIDs: resolution.activities.map(\.id)) }
+        .sensoryFeedback(.selection, trigger: selectionTick)
+        .sensoryFeedback(.impact(weight: .medium), trigger: confirmTick)
+        .onAppear {
+            flow.open(scope: scope, activityIDs: resolution.activities.map(\.id))
+            seedInitialSelection()
+        }
         .onChange(of: path) { _, newPath in
             if newPath.isEmpty { flow.returnedFromActivity() }
         }
@@ -132,26 +120,499 @@ struct TopicSessionSelectionView: View {
         .cyDomainScreen(.player)
     }
 
-    private func activityRow(_ activity: TopicActivitySummary) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: activity.name).font(.headline).foregroundStyle(.primary)
-            if let address = activity.addressName { Text(verbatim: address) }
-            if let until = windowEndText(activity) {
-                // MP session-picker.js singleDayText: the topic-window activity reads 随时可玩 · 至 M.D, not a 00:00 start.
-                Text("topic.sessionSelection.anyTime \(until)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("topic.sessionSelection.anyTime.\(activity.id)")
-            } else {
-                if let start = activity.startDate { LabeledContent("topic.start", value: LocaleDisplay.civil(start, locale: locale)) }
-                if let end = activity.endDate { LabeledContent("topic.end", value: LocaleDisplay.civil(end, locale: locale)) }
+    // MARK: - Top Visual Topic Header Card
+
+    private var topicHeaderCard: some View {
+        let fallback = detail.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover
+        let thumbShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            E1CoverArt(
+                seed: detail.name,
+                symbol: "ticket",
+                imageURL: detail.imageURL,
+                debugLabel: false,
+                fallbackImage: fallback,
+                fallbackFills: true
+            )
+            .scaledToFill()
+            .frame(width: 68, height: 68)
+            .clipShape(thumbShape)
+            .contentShape(thumbShape)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: detail.name)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let meta = topicHeaderMeta {
+                    Text(verbatim: meta)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay(cardShape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var topicHeaderMeta: String? {
+        var parts: [String] = []
+        if let address = detail.addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty {
+            parts.append(address)
+        } else if let club = detail.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !club.isEmpty {
+            parts.append(club)
+        }
+        if let seconds = detail.totalTimeSeconds, seconds > 0 {
+            let minutes = max(1, seconds / 60)
+            let isChinese = LocaleDisplay.isChinese(locale)
+            let formatted = OfficialRouteFormat.duration(minutes, chinese: isChinese)
+            if !formatted.isEmpty { parts.append(formatted) }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    // MARK: - Sessions & Horizontal Date Selector
+
+    @ViewBuilder
+    private var sessionContent: some View {
+        switch resolution {
+        case .missingData:
+            stateCard(
+                title: "topic.sessionSelection.missingData",
+                systemImage: "calendar.badge.exclamationmark",
+                identifier: "topic.sessionSelection.missingData"
+            )
+        case .empty:
+            stateCard(
+                title: "topic.sessionSelection.empty",
+                systemImage: "calendar",
+                identifier: "topic.sessionSelection.empty"
+            )
+        case .destinationUnavailable(let activities):
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("topic.sessionSelection.destinationUnavailable")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(CYDS.Space.x4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .accessibilityIdentifier("topic.sessionSelection.destinationUnavailable")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                ForEach(activities) { activity in
+                    sessionDetailCard(activity, interactive: false)
+                }
+            }
+        case .ready(let activities):
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                if activities.count > 1 {
+                    sectionHeader("topic.sessionSelection.dates")
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: CYDS.Space.x2) {
+                            ForEach(activities) { activity in
+                                dateCard(activity, isSelected: activeActivity?.id == activity.id)
+                            }
+                        }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    if let current = activeActivity {
+                        sessionDetailCard(current, interactive: false)
+                    }
+                } else if let only = activities.first {
+                    sessionDetailCard(only, interactive: true)
+                }
             }
         }
+    }
+
+    private func dateCard(_ activity: TopicActivitySummary, isSelected: Bool) -> some View {
+        let chip = SessionDateChip.from(activity: activity, windowEnd: windowEndText(activity), locale: locale)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return Button {
+            selectActivity(activity)
+        } label: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if !chip.topLine.isEmpty {
+                    Text(verbatim: chip.topLine)
+                        .cyText(.micro, weight: .medium)
+                        .foregroundStyle(isSelected ? Color.black.opacity(0.65) : CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+                Text(verbatim: chip.mainLine)
+                    .cyText(.numericTitle, monospacedDigit: true)
+                    .foregroundStyle(isSelected ? Color.black : CYDS.Tone.text)
+                    .lineLimit(1)
+                if !chip.bottomLine.isEmpty {
+                    Text(verbatim: chip.bottomLine)
+                        .cyText(.micro)
+                        .foregroundStyle(isSelected ? Color.black.opacity(0.7) : CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minWidth: 92, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x3)
+            .background(isSelected ? Color.white : CYDS.Tone.card, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? Color.white : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("topic.sessionSelection.activity.\(activity.id)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func sessionDetailCard(_ activity: TopicActivitySummary, interactive: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let card = VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: activity.name)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if let until = windowEndText(activity) {
+                Label {
+                    Text("topic.sessionSelection.anyTime \(until)")
+                } icon: {
+                    Image(systemName: "calendar.badge.clock").accessibilityHidden(true)
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityIdentifier("topic.sessionSelection.anyTime.\(activity.id)")
+            } else if let range = sessionTimeRange(activity) {
+                Label {
+                    Text(verbatim: range)
+                } icon: {
+                    Image(systemName: "clock").accessibilityHidden(true)
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            }
+            if let address = activity.addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty {
+                Label {
+                    Text(verbatim: address)
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: shape)
+        .overlay(shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .padding(.horizontal, CYDS.Space.pageX)
+
+        return Group {
+            if interactive {
+                Button { selectActivity(activity) } label: { card }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("topic.sessionSelection.activity.\(activity.id)")
+            } else {
+                card
+            }
+        }
+    }
+
+    // MARK: - Tactile Ticket Tier Cards
+
+    @ViewBuilder
+    private var ticketContent: some View {
+        if detail.tickets.isEmpty, case .ready = resolution {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                sectionHeader("topic.sessionSelection.tickets")
+                ContentUnavailableView {
+                    Label("topic.sessionSelection.ticketsEmpty", systemImage: "ticket")
+                } description: {
+                    Text(isSingleDay ? "topic.sessionSelection.ticketsEmpty.singleDay" : "topic.sessionSelection.ticketsEmpty.otherDay")
+                }
+                .padding(.vertical, CYDS.Space.x4)
+                .frame(maxWidth: .infinity)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("topic.sessionSelection.ticketsEmpty")
+            }
+        } else if !detail.tickets.isEmpty {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                sectionHeader("topic.sessionSelection.tickets")
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(Array(detail.tickets.enumerated()), id: \.offset) { offset, ticket in
+                        ticketCard(ticket, offset: offset)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                Text("topic.sessionSelection.ticketDependency")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("topic.sessionSelection.ticketDependency")
+            }
+        }
+    }
+
+    private func ticketCard(_ ticket: TopicTicket, offset: Int) -> some View {
+        let soldOut = ticket.remaining == 0
+        let isSelected = !soldOut && isTicketSelected(offset: offset, ticket: ticket)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return Button {
+            guard !soldOut else { return }
+            selectionTick += 1
+            withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+                pickedTicketOffset = offset
+            }
+        } label: {
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: ticket.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let rule = ticket.refundRule?.trimmingCharacters(in: .whitespacesAndNewlines), !rule.isEmpty {
+                        Text(verbatim: rule)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
+                    }
+                    ticketMetaRow(ticket, soldOut: soldOut)
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+                    ticketPriceView(ticket)
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(isSelected ? Color.white : CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(CYDS.Space.x4)
+            .background(isSelected ? CYDS.Tone.raised : CYDS.Tone.card, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? Color.white : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
+            .opacity(soldOut ? 0.5 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(soldOut)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func ticketMetaRow(_ ticket: TopicTicket, soldOut: Bool) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if soldOut {
+                Text("topic.sessionSelection.soldOut")
+                    .cyText(.micro, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            } else if let remaining = ticket.remaining, remaining > 0 {
+                Text(verbatim: "\(remaining)")
+                    .cyText(.micro, weight: .medium)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(CYDS.Tone.bg.opacity(0.6), in: Capsule())
+            }
+            if let window = ticketTimeWindow(ticket) {
+                Text(verbatim: window)
+                    .cyText(.micro)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func ticketPriceView(_ ticket: TopicTicket) -> some View {
+        if let formatted = E1Money.yuan(ticket.price, locale: locale) {
+            Text(verbatim: formatted)
+                .cyText(.numericTitle, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
+        } else {
+            Text("topic.priceUnknown")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+
+    // MARK: - Floating Bottom Sticky CTA Bar
+
+    private var stickyCheckoutBar: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let formatted = E1Money.yuan(activeTicket?.price, locale: locale) {
+                    Text(verbatim: formatted)
+                        .cyText(.numericTitle, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                if let label = activeTicket?.name ?? activeActivity?.name {
+                    Text(verbatim: label)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minWidth: 72, alignment: .leading)
+
+            Button {
+                proceedToSelectedActivity()
+            } label: {
+                Text(isAllTicketsSoldOut ? "topic.sessionSelection.soldOut" : "topicXcx.cta.signUp")
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(!canProceed)
+            .accessibilityIdentifier("topic.sessionSelection.confirm")
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Space.x3)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: CYDS.Tone.bg.opacity(0), location: 0),
+                    .init(color: CYDS.Tone.bg.opacity(0.92), location: 0.28),
+                    .init(color: CYDS.Tone.bg, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func stateCard(title: LocalizedStringKey, systemImage: String, identifier: String) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        }
+        .padding(.vertical, CYDS.Space.x6)
+        .frame(maxWidth: .infinity)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.horizontal, CYDS.Space.pageX)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func seedInitialSelection() {
+        if pickedActivityID == nil {
+            pickedActivityID = resolution.activities.first?.id
+        }
+        if pickedTicketOffset == nil, !detail.tickets.isEmpty {
+            let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !preferred.isEmpty,
+               let idx = detail.tickets.firstIndex(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && $0.remaining != 0 }) {
+                pickedTicketOffset = idx
+            } else {
+                pickedTicketOffset = detail.tickets.firstIndex(where: { $0.remaining != 0 }) ?? 0
+            }
+        }
+    }
+
+    private func selectActivity(_ activity: TopicActivitySummary) {
+        selectionTick += 1
+        withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+            pickedActivityID = activity.id
+        }
+    }
+
+    private func proceedToSelectedActivity() {
+        guard let activity = activeActivity else { return }
+        if let selected = flow.select(activityID: activity.id, hasDestination: activityDestination != nil) {
+            confirmTick += 1
+            path.append(selected)
+        }
+    }
+
+    private func isTicketSelected(offset: Int, ticket: TopicTicket) -> Bool {
+        if let pickedTicketOffset { return pickedTicketOffset == offset }
+        let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !preferred.isEmpty {
+            return ticket.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred
+        }
+        return offset == 0
     }
 
     private func windowEndText(_ activity: TopicActivitySummary) -> String? {
         guard let end = TopicSessionSelectionResolution.windowEnd(activity) else { return nil }
         return LocaleDisplay.monthDay(month: end.month, day: end.day, year: end.year, locale: locale)
+    }
+
+    private func sessionTimeRange(_ activity: TopicActivitySummary) -> String? {
+        switch (activity.startDate, activity.endDate) {
+        case let (s?, e?):
+            return "\(LocaleDisplay.civil(s, locale: locale)) – \(LocaleDisplay.civil(e, locale: locale))"
+        case let (s?, nil):
+            return LocaleDisplay.civil(s, locale: locale)
+        case let (nil, e?):
+            return LocaleDisplay.civil(e, locale: locale)
+        case (nil, nil):
+            return nil
+        }
+    }
+
+    private func ticketTimeWindow(_ ticket: TopicTicket) -> String? {
+        switch (ticket.startTime, ticket.endTime) {
+        case let (s?, e?):
+            return "\(LocaleDisplay.civil(s, locale: locale)) – \(LocaleDisplay.civil(e, locale: locale))"
+        case let (s?, nil):
+            return LocaleDisplay.civil(s, locale: locale)
+        case let (nil, e?):
+            return LocaleDisplay.civil(e, locale: locale)
+        case (nil, nil):
+            return nil
+        }
+    }
+}
+
+private struct SessionDateChip {
+    let topLine: String
+    let mainLine: String
+    let bottomLine: String
+
+    static func from(activity: TopicActivitySummary, windowEnd: String?, locale: Locale) -> SessionDateChip {
+        if let windowEnd {
+            return SessionDateChip(topLine: "", mainLine: windowEnd, bottomLine: activity.addressName ?? "")
+        }
+        guard let raw = activity.startDate else {
+            return SessionDateChip(topLine: "", mainLine: String(activity.name.prefix(8)), bottomLine: "")
+        }
+        let parts = raw.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard parts.count >= 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else {
+            return SessionDateChip(topLine: "", mainLine: String(activity.name.prefix(8)), bottomLine: "")
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        let weekday: String
+        if let date {
+            var style = Date.FormatStyle().weekday(.abbreviated).locale(locale)
+            style.timeZone = calendar.timeZone
+            weekday = date.formatted(style)
+        } else {
+            weekday = ""
+        }
+        let dayLabel = "\(parts[1]).\(parts[2])"
+        let clock: String
+        if parts.count >= 5, !(parts[3] == 0 && parts[4] == 0) {
+            clock = String(format: "%02d:%02d", parts[3], parts[4])
+        } else {
+            clock = ""
+        }
+        return SessionDateChip(topLine: weekday, mainLine: dayLabel, bottomLine: clock)
     }
 }
 

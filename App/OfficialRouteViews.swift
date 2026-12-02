@@ -120,6 +120,7 @@ import SwiftUI
         }
         .navigationTitle(navTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyDomainScreen(.player)
         .toolbar {
             if case .ready = state {

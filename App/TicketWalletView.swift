@@ -427,18 +427,38 @@ private struct TicketWalletRow: View {
         if ticket.isFreeExploreWallet { return "safari" }
         return ticket.lane == .activity ? "ticket" : "map"
     }
+    /// Bundled cover art per wallet bucket when remote cover URL is absent (城市定向 vs 自由探索).
+    private var fallbackCover: Image {
+        ticket.isFreeExploreWallet ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover
+    }
     /// Tactile Apple-Wallet-like photo header: cover artwork under progressive blur (`CYProgressiveBlur`) with crisp
     /// kind pill, status tag, and white route title anchored to the bottom.
     private var coverArt: some View {
         E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: httpsCover?.absoluteString, debugLabel: false,
-                   fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
+                   fallbackImage: fallbackCover, fallbackFills: true)
+            .scaledToFill()
             .frame(maxWidth: .infinity)
             .frame(height: typeSize.isAccessibilitySize ? 88 : 148)
+            .clipped()
+    }
+    private var coverScrim: some View {
+        LinearGradient(
+            stops: [
+                .init(color: Color.black.opacity(0.28), location: 0),
+                .init(color: .clear, location: 0.38),
+                .init(color: Color.black.opacity(0.62), location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
     private var coverBand: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         return coverArt
             .overlay { CYProgressiveBlur(start: 0.32) { coverArt } }
+            .overlay { coverScrim }
             .overlay(alignment: .topLeading) { headerBadges }
             .overlay(alignment: .bottomLeading) {
                 if !typeSize.isAccessibilitySize {
