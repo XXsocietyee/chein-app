@@ -820,17 +820,25 @@ struct DiscoveryTopicTemplatePreview: View {
         .task { await detail.load() }
         .onDisappear { detail.clear() }
     }
-    @ViewBuilder private func topicTemplateCoverArtwork(_ item: PublicTopicTemplateDetail) -> some View {
+    @ViewBuilder private func topicTemplateCoverArtwork(_ item: PublicTopicTemplateDetail, fallbackIndex: Int = 0) -> some View {
         // MP topic-detail js:169 `art.topicArt(info.name)`: a known topic name shows its bundled cover.
         if let art = TemplateShelfArt.topicCover(item.name) {
-            art.resizable().scaledToFill().accessibilityHidden(true)
+            art.resizable().scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).clipped().accessibilityHidden(true)
         } else if QuestifyCardArtwork.safeURL(item.imgUrl) != nil {
             DiscoveryArtwork(source: item.imgUrl)
         } else {
-            // MP asset (topic-detail/index.wxml:31): no cover → the city 3D art `art/cat/city.png`.
-            MPAsset.FeatureIcon.pagesTemplatedetailArtCatCity.resizable().scaledToFit().padding(CYSpacing.sm)
+            // Crisp bundled photography fallback instead of stretching a low-res category icon.
+            let fallbacks: [Image] = [
+                MPAsset.BannerCover.routeCityCover,
+                MPAsset.BannerCover.feNight,
+                MPAsset.BannerCover.feCoffee,
+                MPAsset.BannerCover.feCraft
+            ]
+            fallbacks[abs(fallbackIndex) % fallbacks.count]
+                .resizable()
+                .scaledToFill()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.quaternary)
+                .clipped()
                 .accessibilityHidden(true)
         }
     }
@@ -1004,14 +1012,14 @@ struct DiscoveryTopicTemplatePreview: View {
                     let count = max(chapter.nodeCount ?? 0, chapter.nodes.count)
                     topicStoryFlipCard(
                         title: title,
-                        subtitle: count > 0 ? "\(count)" : nil,
+                        subtitle: count > 0 ? appLocalized("\(count) 站", locale: locale) : nil,
                         backBody: teaser,
                         foot: chapter.nodes.compactMap { nonempty($0.name) }.first,
                         artwork: {
                             if let nodeImg, QuestifyCardArtwork.safeURL(nodeImg) != nil {
                                 DiscoveryArtwork(source: nodeImg)
                             } else {
-                                topicTemplateCoverArtwork(item)
+                                topicTemplateCoverArtwork(item, fallbackIndex: index + 1)
                             }
                         }
                     )
@@ -1096,7 +1104,7 @@ struct DiscoveryTopicTemplatePreview: View {
         let title = nonempty(chapter.name) ?? appLocalized("u10.template.nodeNo \(index + 1)", locale: locale)
         let firstTeaser = nonempty(chapter.description) ?? chapter.nodes.compactMap { nonempty($0.hookTeaser) }.first
         let nodeCount = max(chapter.nodeCount ?? 0, chapter.nodes.count)
-        let badge = nodeCount > 0 ? "\(nodeCount)" : nil
+        let badge = nodeCount > 0 ? appLocalized("\(nodeCount) 站", locale: locale) : nil
         let nodeImg = chapter.nodes.compactMap { nonempty($0.imgUrl) }.first
         return CYExpandableNodeCard(
             index: index + 1,
@@ -1108,7 +1116,7 @@ struct DiscoveryTopicTemplatePreview: View {
             if let nodeImg, QuestifyCardArtwork.safeURL(nodeImg) != nil {
                 DiscoveryArtwork(source: nodeImg, height: 72)
             } else {
-                topicTemplateCoverArtwork(item)
+                topicTemplateCoverArtwork(item, fallbackIndex: index + 1)
             }
         } expandedContent: {
             if let text = nonempty(chapter.description) {

@@ -400,26 +400,25 @@ import SwiftUI
                 // Solid white 52pt primary CTA (`查看门店` / `我已到达`).
                 primaryAction(node)
 
-                // Lightweight secondary action row (`步行前往` / `跳过`) — zero nested grey boxes.
-                HStack(spacing: CYDS.Space.x4) {
+                // Secondary action row (`步行前往` / `跳过`) in crisp dark raised capsules.
+                HStack(spacing: CYDS.Space.x2) {
                     NativeFreeExploreWalkButton(destination: .init(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
                                                                    latitude: node.latitude, longitude: node.longitude),
                                                 scope: mediaScope, makeModel: makeExternalMaps)
-                    Rectangle()
-                        .fill(CYDS.Tone.hairline)
-                        .frame(width: 0.5, height: 18)
-                        .accessibilityHidden(true)
+                    let skipDisabled = openStores(snapshot).count < 2
                     Button {
                         skip(node)
                     } label: {
                         Label("nativeR2.freeExplore.map.skip", systemImage: "forward")
                             .cyText(.bodyMedium)
-                            .foregroundStyle(openStores(snapshot).count < 2 ? CYDS.Tone.text3 : CYDS.Tone.text2)
+                            .foregroundStyle(skipDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
+                            .background(Capsule().fill(CYDS.Tone.raised))
+                            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(openStores(snapshot).count < 2)
+                    .disabled(skipDisabled)
                     .accessibilityIdentifier("nativeR2.freeExplore.skip")
                 }
             }
@@ -696,15 +695,18 @@ import SwiftUI
     @State private var model: PlatformExternalMaps?
     @State private var review = false
     var body: some View {
+        let isDisabled = model == nil || model?.state == .gated || model?.state == .opening
         Button { review = true } label: {
             Label("nativeR2.freeExplore.map.walk", systemImage: "figure.walk")
                 .cyText(.bodyMedium)
-                .foregroundStyle((model == nil || model?.state == .gated || model?.state == .opening) ? CYDS.Tone.text3 : CYDS.Tone.text2)
+                .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+                .background(Capsule().fill(CYDS.Tone.raised))
+                .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(model == nil || model?.state == .gated || model?.state == .opening)
+        .disabled(isDisabled)
         .accessibilityIdentifier("platform.map.open")
         .cySheet(isPresented: $review) {
             CYSheet("platform.map.review", onClose: { review = false }) {

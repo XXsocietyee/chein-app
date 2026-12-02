@@ -525,10 +525,19 @@ extension OfficialEventDetailView {
                     .cyText(.meta)
                     .opacity(0.85)
                 // MP official-detail/index.wxml:31: the 城瘾官方 organizer logo.
-                MPAsset.BrandLogo.cyLogoMark.resizable().scaledToFill()
-                    .frame(width: 22, height: 22)
-                    .clipShape(Circle())
-                    .accessibilityHidden(true)
+                ZStack {
+                    Circle()
+                        .fill(CYDS.Tone.raised)
+                    MPAsset.BrandLogo.cyLogoMark
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(4)
+                }
+                .frame(width: 22, height: 22)
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                .accessibilityHidden(true)
                 Text("official.detailParity.organizer")
                     .cyText(.meta)
                     .opacity(0.85)
