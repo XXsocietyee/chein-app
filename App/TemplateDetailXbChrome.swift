@@ -200,7 +200,7 @@ struct TemplateChipFlow: Layout {
             if x > 0, x + size.width > width { y += line + spacing; x = 0; line = 0 }
             x += size.width + spacing; line = max(line, size.height); widest = max(widest, x - spacing)
         }
-        return CGSize(width: min(widest, width), height: y + line)
+        return CGSize(width: width.isFinite ? width : widest, height: y + line)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0

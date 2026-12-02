@@ -225,11 +225,13 @@ struct DiscoveryTemplateBrowserView: View {
     /// MP `tpl-toprow`: L1 tabs (`主题` / `玩法`) and the search entry on the same row.
     private var shelfTopRow: some View {
         HStack(spacing: CYDS.Space.x3) {
-            Picker("discovery.shelf", selection: $tab) {
-                Text("discovery.topics").tag(Shelf.topics)
-                Text("discovery.games").tag(Shelf.games)
-            }
-            .cyAdaptiveSegmented()
+            CYTextTabBar(
+                [
+                    CYTabBarItem(Shelf.topics, "discovery.topics"),
+                    CYTabBarItem(Shelf.games, "discovery.games")
+                ],
+                selection: $tab
+            )
             .accessibilityIdentifier("discovery.shelf")
             .pageTemplateReadingOrder(30)
 
