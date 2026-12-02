@@ -124,7 +124,7 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var playModeTransitionKey: String {
-        let mode = model.gameplayMode?.rawValue ?? presentedMode?.rawValue ?? "none"
+        let mode = (model.gameplayMode?.rawValue ?? presentedMode?.rawValue).map(String.init) ?? "none"
         let hasSnap = model.snapshot != nil ? "snap" : "nil"
         return "\(mode):\(hasSnap):\(model.phase.rawValue)"
     }
