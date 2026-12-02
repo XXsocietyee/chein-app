@@ -376,13 +376,19 @@ struct DiscoveryTemplateBrowserView: View {
             coordinator: reader.publicTopicTemplateCoordinator(id: item.id), templateID: item.id)
         topics.cover()
     }
+    /// Bundled cover art fallback alternating by index so offline or empty-cover templates never show blank grey placeholders.
+    private static func fallbackCoverArt(index: Int) -> Image {
+        index.isMultiple(of: 2) ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover
+    }
+
     /// MP `featTopics` swiper (shelf/index.wxml:21-36): full-width progressive-blur hero cards (`CYPhotoCard`) in a page view.
     @ViewBuilder private func featuredTopicRail(_ rows: [DiscoveryTopicTemplate]) -> some View {
         TabView {
-            ForEach(rows, id: \.id) { item in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 Button { openTopic(item) } label: {
                     DiscoveryShelfFeatureTile(
                         art: TemplateShelfArt.topicCover(item.name),
+                        fallbackArt: Self.fallbackCoverArt(index: index),
                         imageSource: item.imgUrl,
                         title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
                         meta: topicMeta(item),
@@ -415,13 +421,14 @@ struct DiscoveryTemplateBrowserView: View {
                             if hero && index == 0 {
                                 DiscoveryShelfFeatureTile(
                                     art: TemplateShelfArt.topicCover(item.name),
+                                    fallbackArt: Self.fallbackCoverArt(index: index),
                                     imageSource: item.imgUrl,
                                     title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
                                     meta: topicMeta(item),
                                     eyebrow: topicType(item)
                                 )
                             } else {
-                                topicDarkCard(item, showDescription: hero)
+                                topicDarkCard(item, index: index, showDescription: hero)
                             }
                         }
                         .buttonStyle(.plain)
@@ -441,12 +448,12 @@ struct DiscoveryTemplateBrowserView: View {
         }
     }
 
-    private func topicDarkCard(_ item: DiscoveryTopicTemplate, showDescription: Bool) -> some View {
+    private func topicDarkCard(_ item: DiscoveryTopicTemplate, index: Int, showDescription: Bool) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x3) {
             if let art = TemplateShelfArt.topicCover(item.name) {
                 TemplateShelfArtThumb(art: art)
             } else {
-                DiscoveryTopicCoverThumb(urlString: item.imgUrl, seed: item.name)
+                DiscoveryShelfCoverThumb(urlString: item.imgUrl, fallback: Self.fallbackCoverArt(index: index))
             }
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 DiscoveryTitle(text: item.name, fallback: "discovery.untitledTopic")
@@ -500,11 +507,11 @@ struct DiscoveryTemplateBrowserView: View {
     /// MP `featGames` swiper (shelf/index.wxml:49-78): full-width progressive-blur hero cards (`CYPhotoCard`) with page dots.
     @ViewBuilder private func featuredGameRail(_ rows: [DiscoveryPlayTemplate]) -> some View {
         TabView {
-            ForEach(rows, id: \.id) { item in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 NavigationLink {
                     DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
                 } label: {
-                    DiscoveryShelfFeaturedGameTile(item: item)
+                    DiscoveryShelfFeaturedGameTile(item: item, fallbackArt: Self.fallbackCoverArt(index: index))
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, CYDS.Space.pageX)
@@ -528,9 +535,9 @@ struct DiscoveryTemplateBrowserView: View {
                             DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
                         } label: {
                             if hero && index == 0 {
-                                DiscoveryShelfFeaturedGameTile(item: item)
+                                DiscoveryShelfFeaturedGameTile(item: item, fallbackArt: Self.fallbackCoverArt(index: index))
                             } else {
-                                gameDarkCard(item)
+                                gameDarkCard(item, index: index)
                             }
                         }
                         .buttonStyle(.plain)
@@ -543,15 +550,20 @@ struct DiscoveryTemplateBrowserView: View {
         }
     }
 
-    private func gameDarkCard(_ item: DiscoveryPlayTemplate) -> some View {
+    private func gameDarkCard(_ item: DiscoveryPlayTemplate, index: Int) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x3) {
             if let short = TemplateShelfCardCopy.short(item.title) {
-                DiscoveryShelfGameRow(item: item, short: locale.pick(short.zh, short.en))
+                DiscoveryShelfGameRow(
+                    item: item,
+                    short: locale.pick(short.zh, short.en),
+                    fallbackArt: TemplateShelfArt.gameCover(item.title) ?? Self.fallbackCoverArt(index: index)
+                )
             } else if let art = TemplateShelfArt.gameCover(item.title) {
                 TemplateShelfArtThumb(art: art)
                 DiscoveryPlayRow(item: item)
                 Spacer(minLength: 0)
             } else {
+                DiscoveryShelfCoverThumb(urlString: item.imgUrl, fallback: Self.fallbackCoverArt(index: index))
                 DiscoveryPlayRow(item: item)
                 Spacer(minLength: 0)
             }
@@ -802,6 +814,7 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
 /// Featured-rail page: full-width `CYPhotoCard` with progressive blur and white caption over the artwork.
 private struct DiscoveryShelfFeatureTile: View {
     let art: Image?
+    let fallbackArt: Image
     let imageSource: String?
     let title: Text
     var meta: String?
@@ -811,7 +824,7 @@ private struct DiscoveryShelfFeatureTile: View {
 
     var body: some View {
         CYPhotoCard(aspectRatio: dynamicTypeSize.isAccessibilitySize ? 1.0 : 16.0 / 10.0) {
-            DiscoveryShelfHeaderImage(art: art, imageSource: imageSource)
+            DiscoveryShelfHeaderImage(art: art, fallbackArt: fallbackArt, imageSource: imageSource)
         } caption: {
             if let eyebrow {
                 Text(verbatim: eyebrow)
@@ -832,21 +845,54 @@ private struct DiscoveryShelfFeatureTile: View {
     }
 }
 
-/// One plain header image: the MP asset when the name is known, else the screened server cover.
+/// One plain header image: the matched MP asset first, else the server cover over bundled fallback art (never a grey placeholder).
 private struct DiscoveryShelfHeaderImage: View {
     let art: Image?
+    let fallbackArt: Image
     let imageSource: String?
+    @QuestifyReduceMotion private var reduceMotion
+
     var body: some View {
-        if let art {
-            art.resizable().scaledToFill()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-                .accessibilityHidden(true)
-        } else {
-            DiscoveryArtwork(source: imageSource, height: 260)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+        ZStack {
+            (art ?? fallbackArt)
+                .resizable()
+                .scaledToFill()
+            if art == nil, let url = QuestifyCardArtwork.safeURL(imageSource) {
+                CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill().transition(.opacity)
+                    }
+                }
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Square list-row cover thumb: loads the remote cover when available over real bundled fallback art.
+private struct DiscoveryShelfCoverThumb: View {
+    let urlString: String?
+    let fallback: Image
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 72
+    @QuestifyReduceMotion private var reduceMotion
+
+    var body: some View {
+        let thumbSide = min(side, 96)
+        ZStack {
+            fallback.resizable().scaledToFill()
+            if let url = TemplateBrowserPort.coverURL(urlString) {
+                CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill().transition(.opacity)
+                    }
+                }
+            }
+        }
+        .frame(width: thumbSide, height: thumbSide)
+        .clipShape(.rect(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
@@ -927,21 +973,24 @@ private struct DiscoveryShelfTopicMetaLine: View {
     }
 }
 
-/// MP shelf `r16` row: the bundled prop (or the play symbol), the title and the one-line short intro.
+/// MP shelf `r16` row: the bundled prop (or bundled cover art fallback), the title and the one-line short intro.
 private struct DiscoveryShelfGameRow: View {
     let item: DiscoveryPlayTemplate
     let short: String
+    let fallbackArt: Image
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
     var body: some View {
-        HStack(spacing: 12) {
+        let thumbSide = min(side, 64)
+        HStack(spacing: CYDS.Space.x3) {
             Group {
                 if let prop = TemplateShelfArt.gameProp(item.title) {
                     prop.resizable().scaledToFit()
                 } else {
-                    Image(systemName: "gamecontroller").font(.title2).foregroundStyle(.secondary)
+                    fallbackArt.resizable().scaledToFill()
+                        .clipShape(.rect(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
             }
-            .frame(width: min(side, 64), height: min(side, 64))
+            .frame(width: thumbSide, height: thumbSide)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.body).foregroundStyle(.primary)
@@ -957,13 +1006,14 @@ private struct DiscoveryShelfGameRow: View {
 /// MP shelf `.ap` featured game card: full-width `CYPhotoCard` with progressive blur, group eyebrow, prop, title, short line and 使用 cue.
 private struct DiscoveryShelfFeaturedGameTile: View {
     let item: DiscoveryPlayTemplate
+    let fallbackArt: Image
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var propSide: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         CYPhotoCard(aspectRatio: dynamicTypeSize.isAccessibilitySize ? 1.0 : 16.0 / 10.0) {
-            DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
+            DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), fallbackArt: fallbackArt, imageSource: item.imgUrl)
         } caption: {
             if let group = TemplateShelfCardCopy.group(item.title) {
                 Text(verbatim: locale.pick(group.name.zh, group.name.en))
