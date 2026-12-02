@@ -276,7 +276,14 @@ struct CityRoamRootView: View {
                 ForEach(CityMapLayerMode.allCases) { item in
                     chip(item)
                 }
+                Spacer(minLength: CYSpacing.sm)
+                if mode == .fog {
+                    CYFogCoverageBadge(reading: fogCoverageReading)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .transition(.opacity)
+                }
             }
+            .cyMotion(.snappy, value: mode)
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)
         .padding(.top, CYSpacing.sm)
@@ -313,6 +320,12 @@ struct CityRoamRootView: View {
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: selected)
         .accessibilityIdentifier("city.roam.layer.\(item.rawValue)")
+    }
+
+    private var fogCoverageReading: CYFogCoverageReading {
+        guard !store.places.isEmpty else { return .unknown(.notLoaded) }
+        let lit = store.places.filter { $0.ownership != .fogged }.count
+        return .known(confirmed: lit, pending: 0, areaCells: store.places.count)
     }
 
     private var statLine: String {
