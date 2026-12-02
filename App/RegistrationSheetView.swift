@@ -186,11 +186,20 @@ struct RegistrationSheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
-        .cyFloatingPrimary {
-            if showsCheckoutBar { checkoutBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsCheckoutBar {
+                VStack(spacing: 0) {
+                    Divider().overlay(CYDS.Tone.hairline)
+                    checkoutBar
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
+                        .padding(.bottom, CYDS.Space.x2)
+                }
+                .background(CYDS.Tone.bg.ignoresSafeArea(edges: .bottom))
+            }
         }
         .listStyle(.insetGrouped)
-        .contentMargins(.bottom, 88, for: .scrollContent)
+        .contentMargins(.bottom, CYDS.Space.x4, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .themeDomain(.player)
@@ -731,7 +740,7 @@ struct RegistrationSheetView: View {
                     .padding(.horizontal, CYDS.Space.x4)
                     .padding(.vertical, CYDS.Space.x3)
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                    .cyGlass(in: Capsule())
+                    .background(CYDS.Tone.card, in: Capsule())
                     .accessibilityIdentifier("registration.form.paidTicketLocked")
             } else {
                 checkoutBarControls

@@ -16,13 +16,22 @@ import SwiftUI
                 NavigationLink { MerchantOfferWithdrawalRecoveryEntry() } label: {
                     Label("原供给撤回结果", systemImage: "clock.arrow.circlepath")
                 }.accessibilityIdentifier("merchant.offerWithdrawal.originalRecovery")
-                ForEach(routes) { query in
+                ForEach(Array(routes.enumerated()), id: \.element.id) { index, query in
                     NavigationLink {
                         // Source citynode/index; without a host destination keep the generic document.
                         if query == .city, let cityNodeHub { cityNodeHub() } else { MerchantContentDocumentView(service: service, query: query) }
                     } label: {
-                        QuestifyImageEntityCard(imageSource: nil, title: "", fallbackTitle: LocalizedStringKey("merchant.content." + query.key), fallbackSymbol: "map", minimumHeight: 180) {
+                        CYPhotoCard(aspectRatio: 16 / 9) {
+                            (index.isMultiple(of: 2) ? MPAsset.BannerCover.routeCityCover : MPAsset.BannerCover.feNight)
+                                .resizable()
+                                .scaledToFill()
+                                .clipped()
+                        } caption: {
+                            Text(LocalizedStringKey("merchant.content." + query.key))
+                                .cyText(.sheetTitle)
                             Text("merchant.content.entryHint")
+                                .cyText(.bodyCompact)
+                                .opacity(0.85)
                         }
                     }
                     .buttonStyle(.plain)

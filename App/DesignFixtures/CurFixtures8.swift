@@ -17,8 +17,8 @@ enum CurFixtures8 {
         case "cur8-npc-failed": return frame("Store character · profile failed", MerchantStoreCharacterFixtureHost(scenario: "error"), merchant: true)
         case "cur8-relation": return frame("Merchant relation", Cur8RelationHost(empty: false), merchant: false)
         case "cur8-relation-empty": return frame("Merchant relation · empty", Cur8RelationHost(empty: true), merchant: false)
-        case "cur8-merchant-info": return frame("Merchant info", Cur8MerchantInfoHost(failed: false), merchant: true)
-        case "cur8-merchant-info-failed": return frame("Merchant info · read failed", Cur8MerchantInfoHost(failed: true), merchant: true)
+        case "cur8-merchant-info": return frame("Merchant info", Cur8MerchantInfoHost(failed: false), merchant: true, showFooter: false)
+        case "cur8-merchant-info-failed": return frame("Merchant info · read failed", Cur8MerchantInfoHost(failed: true), merchant: true, showFooter: false)
         case "cur8-pay": return frame("Registration pay · money closed", Cur8PayHost(unknownAmount: false), merchant: false)
         case "cur8-pay-unknown": return frame("Registration pay · unknown amount", Cur8PayHost(unknownAmount: true), merchant: false)
         case "cur8-team": return frame("Team shared hints", Cur8TeamHost(unknownScore: false), merchant: false)
@@ -37,16 +37,18 @@ enum CurFixtures8 {
         }
     }
 
-    @MainActor private static func frame<V: View>(_ title: String, _ view: V, merchant: Bool) -> AnyView {
+    @MainActor private static func frame<V: View>(_ title: String, _ view: V, merchant: Bool, showFooter: Bool = true) -> AnyView {
         let domain: ThemeDomain = merchant ? .merchant : .player
         return AnyView(
             VStack(alignment: .leading, spacing: 0) {
                 view
-                Text(verbatim: "DEBUG fixture · " + title)
-                    .cyText(.caption)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .padding(CYSpacing.md)
-                    .accessibilityLabel(Text(verbatim: "DEBUG fixture · " + title))
+                if showFooter {
+                    Text(verbatim: "DEBUG fixture · " + title)
+                        .cyText(.caption)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .padding(CYSpacing.md)
+                        .accessibilityLabel(Text(verbatim: "DEBUG fixture · " + title))
+                }
             }
             .themeDomain(domain)
         )
