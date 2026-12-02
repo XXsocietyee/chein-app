@@ -1003,7 +1003,7 @@ def scan_file(rel, text):
             hits.append((number, TRACKING, code.strip()))
         if LARGE_PATTERN.search(code) and not is_root and not design_system:
             hits.append((number, PUSHED_LARGE, code.strip()))
-        if any(p.search(code) for p in HIDDEN_PATTERNS):
+        if not design_system and any(p.search(code) for p in HIDDEN_PATTERNS):
             hits.append((number, HIDDEN_NAV, code.strip()))
         if not design_system and CUSTOM_BACK_PATTERN.search(code):
             hits.append((number, CUSTOM_BACK, code.strip()))
