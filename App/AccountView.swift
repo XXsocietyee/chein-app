@@ -526,10 +526,17 @@ enum AccountMineTab: String, CaseIterable, Hashable {
     let walletScope: WalletCommerceScope?
     @Environment(\.locale) private var locale
 
+    private static func numericValue(_ raw: String?) -> Double {
+        guard let raw else { return 0 }
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
+        return Double(cleaned) ?? 0
+    }
+
     var body: some View {
         NavigationLink { SessionWalletCommerceView().id(walletScope).cyPushedChrome() } label: {
             LabeledContent {
-                Text(verbatim: MemberBalanceDisplay.text(balanceText ?? "0", locale: locale)).monospacedDigit()
+                Text(verbatim: MemberBalanceDisplay.text(balanceText ?? "0", locale: locale))
+                    .cyNumericRoll(Self.numericValue(balanceText))
             } label: {
                 Label { Text("member.card.balance", tableName: "MemberProfile") } icon: { Image(systemName: "wallet.pass") }
             }

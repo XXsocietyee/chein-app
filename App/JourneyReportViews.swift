@@ -250,17 +250,26 @@ struct JourneyRankBoardView: View {
                 .cyAdaptiveSegmented()
                 .accessibilityIdentifier("rankBoard.period")
             }
-            switch state.phase {
-            case .loading:
-                CYLoadingStateView(rows: 3).accessibilityIdentifier("rankBoard.loading")
-            case .failed(let message):
-                CYStateLayout(kind: .failure, title: message.map { Text(verbatim: $0) } ?? Text("mp.rank.error"),
-                              primary: (title: "action.retry", action: onRetry), primaryStyle: .secondary, primaryIdentifier: "rankBoard.retry", artSize: 96)
-            case .empty:
-                CYEmptyState(systemImage: "list.number", state.scope?.kind == .team ? "mp.rank.empty.team" : "mp.rank.empty", messageIdentifier: "rankBoard.empty")
-            case .ready(let board), .refreshing(let board):
-                list(board).opacity(state.phase == .ready(board) ? 1 : 0.55)
+            Group {
+                switch state.phase {
+                case .loading:
+                    CYLoadingStateView(rows: 3).accessibilityIdentifier("rankBoard.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .failed(let message):
+                    CYStateLayout(kind: .failure, title: message.map { Text(verbatim: $0) } ?? Text("mp.rank.error"),
+                                  primary: (title: "action.retry", action: onRetry), primaryStyle: .secondary, primaryIdentifier: "rankBoard.retry", artSize: 96)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .empty:
+                    CYEmptyState(systemImage: "list.number", state.scope?.kind == .team ? "mp.rank.empty.team" : "mp.rank.empty", messageIdentifier: "rankBoard.empty")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .ready(let board), .refreshing(let board):
+                    let isRefreshing = state.phase != .ready(board)
+                    list(board, refreshing: isRefreshing)
+                        .opacity(isRefreshing ? 0.65 : 1)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
             }
+            .cyMotion(.smooth, value: state.phase)
         }
         .cySheet(isPresented: $moreShown) {
             NavigationStack {
@@ -281,6 +290,7 @@ struct JourneyRankBoardView: View {
         .cyHaptic(.selection, trigger: state.scope)
         .cyHaptic(.selection, trigger: state.period)
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 
     /// Laurel hero: wreath springs from 0.6 to 1, the number rolls up, then "top N%" rises.
@@ -290,8 +300,8 @@ struct JourneyRankBoardView: View {
                 // MP rank-board wxml:12/:20: the shipped `laurel.svg`, the right branch mirrored (MP assets).
                 MPAsset.BadgeMedal.laurel.resizable().scaledToFit().frame(width: 48, height: 110).accessibilityHidden(true)
                 Text(verbatim: String(heroOn ? rank : 0))
-                    .cyText(.data2XL).monospacedDigit()
-                    .contentTransition(.numericText(value: Double(heroOn ? rank : 0)))
+                    .cyText(.data2XL)
+                    .cyMilestoneRoll(Double(heroOn ? rank : 0))
                 MPAsset.BadgeMedal.laurel.resizable().scaledToFit().frame(width: 48, height: 110)
                     .scaleEffect(x: -1, y: 1).accessibilityHidden(true)
             }
@@ -319,19 +329,19 @@ struct JourneyRankBoardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.md)
         .onAppear {
-            withAnimation(CYMotion.resolve(CYMotion.seal.delay(CYMotion.Delay.afterEnter), reduceMotion: reduceMotion)) { heroOn = true }
+            CYMotion.animate(.celebrate, delay: CYMotion.Delay.afterEnter, reduceMotion: reduceMotion) { heroOn = true }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: heroOn) { _, on in on && !reduceMotion }
     }
 
     /// N-r11-3: a grouped system list card (system `Divider`s, secondary grouped background) instead of MPCard/MPDivider.
-    private func list(_ board: JourneyRankBoard) -> some View {
+    private func list(_ board: JourneyRankBoard, refreshing: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if board.basis != nil || board.windowText != nil {
                 HStack {
-                    if let basis = board.basis { Text(basis.label).cyText(.label) }
+                    if let basis = board.basis { Text(basis.label).cyText(.label).cyShimmer(active: refreshing) }
                     Spacer()
-                    if let window = board.windowText { Text(verbatim: window).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    if let window = board.windowText { Text(verbatim: window).cyText(.meta).foregroundStyle(CYColor.textSecondary).cyShimmer(active: refreshing) }
                 }
                 .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.sm)
                 Divider()
@@ -340,7 +350,8 @@ struct JourneyRankBoardView: View {
                 if index > 0 { Divider() }
                 HStack(spacing: CYSpacing.md) {
                     Text(verbatim: entry.rank.map(String.init) ?? MPText.unknown)
-                        .cyText(.cardTitle).monospacedDigit()
+                        .cyText(.cardTitle)
+                        .cyNumericRoll(Double(entry.rank ?? 0))
                         .foregroundStyle((entry.rank ?? 99) <= 3 ? CYNight.lantern : CYColor.textSecondary)
                         .frame(minWidth: 32)
                     // MP journey-view.js:130 `initial(name)`: first character, else 玩.
@@ -449,6 +460,7 @@ enum JourneyFeedbackState: Equatable {
 struct JourneyReportView: View {
     @Environment(\.dismiss) private var backFromMissing
     @Environment(\.dynamicTypeSize) private var reportTypeSize
+    @QuestifyReduceMotion private var reduceMotion
     /// MP missing link: navigateBack (the sheet / push closes).
     private func missingBack() { backFromMissing() }
     let phase: JourneyReportPhase
@@ -489,24 +501,32 @@ struct JourneyReportView: View {
             case .loading:
                 CYLoadingStateView(rows: 3).padding(CYSpacing.pageHorizontal).frame(maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("journeyReport.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .missing:
                 CYEmptyState(systemImage: "map", "mp.common.linkExpired", messageIdentifier: "journeyReport.missing",
                              actionTitle: "action.back", actionIdentifier: "journeyReport.back", action: { missingBack() }).frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .auth:
                 CYEmptyState(systemImage: "person.crop.circle", "mp.report.auth", messageIdentifier: "journeyReport.auth",
                              actionTitle: "mp.common.signIn", actionIdentifier: "journeyReport.signIn", action: onSignIn).frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .gone:
                 CYEmptyState(systemImage: "map", "mp.report.gone", messageIdentifier: "journeyReport.gone").frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .denied(let message):
                 CYStateLayout(kind: .generic, title: message.map { Text(verbatim: $0) } ?? Text("mp.report.denied"))
                     .frame(maxHeight: .infinity).accessibilityIdentifier("journeyReport.denied")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed:
                 CYErrorState("mp.report.error", retryTitle: "mp.common.reload", onRetry: onRetry).frame(maxHeight: .infinity)
                     .accessibilityIdentifier("journeyReport.error")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let report):
                 ready(report)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: phase)
         .background(CYColor.bgPage) // N-r11-3
         .navigationTitle(Text(title))
         .navigationBarTitleDisplayMode(.inline)
@@ -518,6 +538,7 @@ struct JourneyReportView: View {
                     .navigationBarTitleDisplayMode(.inline)
             }
             .cySheet()
+            .cyPlainPlayer()
             .onAppear(perform: onLoadRank)
         }
         .cySheet(isPresented: $memoryShown) {
@@ -528,6 +549,7 @@ struct JourneyReportView: View {
                     .navigationBarTitleDisplayMode(.inline)
             }
             .cySheet()
+            .cyPlainPlayer()
             .onAppear(perform: onLoadMemory)
         }
         .cySheet(isPresented: $feedbackShown) { Group {
@@ -535,13 +557,15 @@ struct JourneyReportView: View {
                 JourneyFeedbackSheet(nodes: report.nodes, state: feedback, onSubmit: onSubmitFeedback,
                                      onRecheck: onRecheckFeedback, onReset: onResetFeedback, onClose: { feedbackShown = false })
             }
-        }.cySheet(detents: [.large]) }
+        }.cySheet(detents: [.large]).cyPlainPlayer() }
         .cySheet(item: $nodePhoto) { photo in
             // JREPORT-2 (MP `previewNodePhoto` → wx.previewImage over every node photo): paged, opened on the tapped one.
             JourneyNodePhotoPages(photos: nodePhotos, selected: photo.id, onClose: { nodePhoto = nil })
                 .cySheet()
+                .cyPlainPlayer()
         }
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 
     /// Every https node photo of this run, in node order (the pager's pages).
@@ -705,7 +729,8 @@ struct JourneyReportView: View {
         VStack(spacing: CYSpacing.xxs) {
             // JREPORT-8: a long 用时 (1天 3小时 12分) in a third of the width stays one line and scales down.
             if let value = item.value {
-                Text(verbatim: value).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                let rollValue = Double(value.prefix(while: \.isNumber)) ?? 0
+                Text(verbatim: value).cyText(.dataXL).cyNumericRoll(rollValue).foregroundStyle(CYColor.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
             } else if unscoredTile {
                 Text("mp.report.notScored").font(.headline).foregroundStyle(.secondary)
@@ -721,7 +746,7 @@ struct JourneyReportView: View {
     }
 }
 
-/// JREPORT-2: the station-photo viewer. One page per photo; swipe moves between them; system close item.
+/// JREPORT-2: the station-photo viewer. One page per photo; swipe moves between them.
 struct JourneyNodePhotoPages: View {
     let photos: [JourneyNodePhoto]
     @State var selected: String
@@ -746,12 +771,8 @@ struct JourneyNodePhotoPages: View {
             .background(CYNight.ink0)
             .navigationTitle(Text("mp.report.photos.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: onClose) { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly)
-                }
-            }
         }
+        .cyPlainPlayer()
     }
 }
 
@@ -966,35 +987,45 @@ struct JourneySettleView: View {
             case .loading:
                 CYLoadingStateView(rows: 3).padding(CYSpacing.pageHorizontal).frame(maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("journeySettle.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .missing:
                 CYEmptyState(systemImage: "map", "mp.common.linkExpired", messageIdentifier: "journeySettle.missing",
                              actionTitle: "action.back", actionIdentifier: "journeySettle.back", action: { missingBack() }).frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .auth:
                 CYEmptyState(systemImage: "person.crop.circle", "mp.settle.auth", messageIdentifier: "journeySettle.auth",
                              actionTitle: "mp.common.signIn", actionIdentifier: "journeySettle.signIn", action: onSignIn).frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed(let gone):
                 if gone {
                     CYEmptyState(systemImage: "map", "mp.report.gone", messageIdentifier: "journeySettle.gone").frame(maxHeight: .infinity)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else {
                     CYErrorState("mp.settle.error", retryTitle: "mp.common.reload", onRetry: onRetry).frame(maxHeight: .infinity)
                         .accessibilityIdentifier("journeySettle.error")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             case .notFinished:
                 CYEmptyState(systemImage: "figure.walk", "mp.settle.notFinished", messageIdentifier: "journeySettle.notFinished").frame(maxHeight: .infinity)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let report):
                 flow(report)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: phase)
         .cyPushedChrome(domain: .player)
         .navigationTitle(Text("mp.settle.title"))
         .navigationBarTitleDisplayMode(.inline)
         // consist-1 type-and-chrome: the system back stays; no custom chevron replaces it. The steps only go forward
         // (each has its own next or skip; an earlier progress dot steps back, JSETTLE-8), and back leaves 结算 as it does on every pushed page.
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 
     private func flow(_ report: JourneyReport) -> some View {
-        VStack(spacing: 0) {
+        let stepSwap = AnyTransition.cyBlurSwap(reduceMotion: reduceMotion)
+        return VStack(spacing: 0) {
             HStack(spacing: CYSpacing.xs) {
                 ForEach(Step.allCases, id: \.rawValue) { item in
                     Capsule().fill(item.rawValue <= step.rawValue ? CYColor.selection : CYColor.borderSubtle).frame(height: 4)
@@ -1015,12 +1046,12 @@ struct JourneySettleView: View {
             // is shown under the bar so the bar is never an unexplained ornament.
             Text("mp.settle.progress \(step.rawValue + 1)")
                 .font(.caption).foregroundStyle(.secondary)
-                .contentTransition(.numericText())
+                .cyNumericRoll(Double(step.rawValue + 1))
                 .accessibilityHidden(true)
                 .padding(.bottom, CYSpacing.sm)
             ZStack {
                 switch step {
-                case .overview: overview(report).transition(.opacity)
+                case .overview: overview(report).transition(stepSwap)
                 case .rank:
                     ScrollView {
                         // N-JOURNEY-3 (r10): a system GroupBox instead of the drawn sheet card.
@@ -1033,10 +1064,10 @@ struct JourneySettleView: View {
                         }
                         .padding(.horizontal, CYSpacing.pageHorizontal)
                     }
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(stepSwap)
                     .onAppear(perform: onLoadRank)
-                case .rate: rateStep.transition(.opacity)
-                case .share: shareStep(report).transition(.opacity)
+                case .rate: rateStep.transition(stepSwap)
+                case .share: shareStep(report).transition(stepSwap)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -1046,6 +1077,7 @@ struct JourneySettleView: View {
         // neither does a swipe; 去分享 moves to the share step (`go` clears `thanksPop`).
         .sheet(isPresented: $thanksPop) {
             thanksCard
+                .cyPlainPlayer()
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.hidden)
                 .interactiveDismissDisabled()
@@ -1085,7 +1117,7 @@ struct JourneySettleView: View {
                 Image(systemName: "star.fill")
                     .font(.largeTitle).imageScale(.large)
                     .foregroundStyle(.yellow)
-                    .symbolEffect(.bounce, value: thanksPop)
+                    .cySuccessBounce(trigger: thanksPop)
                     .accessibilityHidden(true)
                 Text("mp.settle.thanks")
                     .font(.title2.weight(.bold))
@@ -1105,12 +1137,18 @@ struct JourneySettleView: View {
         }
     }
 
-    private var ratePhase: CYResultPhase {
+    private var rateSubmitPhase: CYSubmitPhase {
         switch rate {
-        case .busy: return .loading
+        case .busy: return .working
         case .thanks: return .done
-        case .idle, .error: return .idle
+        case .error: return .failed
+        case .idle: return localError == nil ? .idle : .failed
         }
+    }
+
+    private static func completedNodeCount(_ text: String?) -> Int {
+        guard let text else { return 0 }
+        return Int(text.prefix(while: \.isNumber)) ?? 0
     }
 
     /// Core hands the MP label (`RUN_START_MODE_LABEL`); the two known labels read from the catalog, anything else as sent.
@@ -1155,7 +1193,7 @@ struct JourneySettleView: View {
                     .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(CYMotion.Delay.glow), value: overviewOn)
                 }
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
-                .symbolEffect(.bounce, value: reduceMotion ? false : sealSuccess)
+                .cySuccessBounce(trigger: sealSuccess)
                 .accessibilityHidden(true)
                 // The hero takes the free height before the trailing spacer does.
                 .layoutPriority(1)
@@ -1167,6 +1205,7 @@ struct JourneySettleView: View {
                 .settleRise(overviewOn, 1, skipped: skipped, reduceMotion: reduceMotion)
             if let rank = report.rank, report.rankBasisCount != nil {
                 Text("mp.settle.rank \(rank)").cyText(.sectionTitle).foregroundStyle(CYColor.textSecondary)
+                    .cyMilestoneRoll(Double(rank))
                     .settleRise(overviewOn, 2, skipped: skipped, reduceMotion: reduceMotion)
             }
             // a11y-dt r3: the score / stops / assisted / start cells stack at accessibility sizes (same order), so the
@@ -1175,7 +1214,7 @@ struct JourneySettleView: View {
                 if let score = report.score {
                     VStack(spacing: CYSpacing.xxs) {
                         Text(verbatim: String(shownScore)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
-                            .cyNumericRoll(Double(shownScore))
+                            .cyMilestoneRoll(Double(shownScore))
                         // MP settle wxml:26 labels this cell 分数 (the report's stat is 解谜分).
                         Text("mp.settle.score").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     }
@@ -1186,7 +1225,8 @@ struct JourneySettleView: View {
                 }
                 // The stop count under the seal (6 / 6); unknown is a dash, never 0.
                 VStack(spacing: CYSpacing.xxs) {
-                    Text(verbatim: MPText.orDash(report.nodesText)).cyText(.data2XL).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: MPText.orDash(report.nodesText)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
+                        .cyNumericRoll(Double(Self.completedNodeCount(report.nodesText)))
                     Text("mp.settle.nodes").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
@@ -1194,7 +1234,8 @@ struct JourneySettleView: View {
                 // The words are the report's own labels (桌面完成 / 替代站开局).
                 if report.showsAssistedCount {
                     VStack(spacing: CYSpacing.xxs) {
-                        Text(verbatim: String(report.assistedCount)).cyText(.data2XL).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        Text(verbatim: String(report.assistedCount)).cyText(.data2XL).lineLimit(1).minimumScaleFactor(0.7)
+                            .cyNumericRoll(Double(report.assistedCount))
                         Text("mp.settle.assisted").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     }
                     .accessibilityElement(children: .combine)
@@ -1249,7 +1290,6 @@ struct JourneySettleView: View {
                 CYBurst(origin: UnitPoint(x: 0.5, y: 0.28), count: 48, duration: CYMotion.Duration.burst, style: .confetti, reach: 180)
             }
         }
-        .cyHaptic(.success, trigger: sealSuccess, where: CYHapticTransition.isOn)
         .onAppear {
             // The seal owns its spring (`CYMotion.celebrate`) and its heavy impact at contact.
             overviewOn = true
@@ -1404,9 +1444,9 @@ struct JourneySettleView: View {
             case .rate:
                 // 提交 → 正在提交 → 已提交 in the button, then the MP 谢谢 pop (st-pop) with 去分享 over the page
                 // (mp-journey r3: MP behaviour wins over the earlier in-place hold).
-                CYResultButton("mp.settle.rate.submit", loading: "mp.settle.rate.submitting", done: "mp.settle.rate.submitted",
-                               phase: ratePhase, action: submit)
-                    .identifier("journeySettle.submitRate")
+                CYSubmitButton("mp.settle.rate.submit", doneTitle: "mp.settle.rate.submitted",
+                               phase: rateSubmitPhase, action: submit)
+                    .accessibilityIdentifier("journeySettle.submitRate")
                 Button("mp.settle.skip") { go(.share) }.cyText(.label).foregroundStyle(CYColor.textSecondary)
                     .frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("journeySettle.skip")
             case .share:

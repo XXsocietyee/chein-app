@@ -196,6 +196,7 @@ struct PassMarketState: Equatable {
 struct PassMarketView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @QuestifyReduceMotion private var reduceMotion
     let state: PassMarketState
     var initialTab: PassMarketTab = .shop
     let onReload: (_ quiet: Bool) -> Void
@@ -241,6 +242,7 @@ struct PassMarketView: View {
                         .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
                 .listRowBackground(Color.clear)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -250,18 +252,22 @@ struct PassMarketView: View {
                         .accessibilityIdentifier("passMarket.retry")
                 } }
                 .accessibilityIdentifier("passMarket.error").listRowBackground(Color.clear)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let content):
                 switch tab {
-                case .shop: shop(content)
-                case .orders where !state.signedIn, .gifts where !state.signedIn: signInPrompt
-                case .orders: orders(content)
-                case .gifts: gifts(content)
+                case .shop: shop(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .orders where !state.signedIn, .gifts where !state.signedIn: signInPrompt.transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .orders: orders(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .gifts: gifts(content).transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
         }
+        .cyMotion(.smooth, value: tab)
+        .cyMotion(.smooth, value: state.content)
         .listStyle(.insetGrouped)
         .refreshable { onReload(true) }
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .cyPageTitle("mp.pass.title")
         .onAppear { if !didSetTab { tab = initialTab; didSetTab = true } }
     }
@@ -287,7 +293,7 @@ struct PassMarketView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("mp.pass.points").font(.subheadline).foregroundStyle(.secondary)
                 Text(balance, format: .number).cyText(.dataXL)
-                    .contentTransition(.numericText())
+                    .cyNumericRoll(Double(balance))
             }
         }
         .accessibilityElement(children: .combine)
@@ -676,6 +682,7 @@ extension PassDetailBinding {
 struct PassDetailView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
+    @QuestifyReduceMotion private var reduceMotion
     let state: PassDetailState
     let onRetry: () -> Void
     let onSetForGift: (Bool) -> Void
@@ -697,6 +704,7 @@ struct PassDetailView: View {
                         .padding(.horizontal)
                 }
                 .accessibilityIdentifier("passDetail.loading")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed(let reason):
                 ContentUnavailableView {
                     Label { reason.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -713,11 +721,15 @@ struct PassDetailView: View {
                     }
                 } }
                 .accessibilityIdentifier("passDetail.error")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let product):
                 content(product)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: state.product)
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .navigationTitle(state.product.value.map { Text(verbatim: $0.name) } ?? Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
@@ -734,8 +746,13 @@ struct PassDetailView: View {
     private func content(_ product: PassProductCard) -> some View {
         List {
             Section {
-                PassTicketHero(face: product.faceText ?? product.name)
-                    .frame(maxWidth: .infinity)
+                CYFlipBadge(cornerRadius: CYDS.Radius.card) {
+                    PassTicketHero(face: product.faceText ?? product.name)
+                        .frame(maxWidth: .infinity)
+                } back: {
+                    passTicketBack(product)
+                }
+                .frame(maxWidth: .infinity)
             }
             Section {
                 let rows = facts(product)
@@ -795,6 +812,26 @@ struct PassDetailView: View {
         }
     }
 
+    private func passTicketBack(_ product: PassProductCard) -> some View {
+        VStack(spacing: CYSpacing.xs) {
+            if let kind = product.kind {
+                Text(kind.label).cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+            }
+            Text(verbatim: product.name).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center).lineLimit(2)
+            if let validity = product.validity {
+                validity.text.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .padding(CYSpacing.md)
+        .frame(maxWidth: .infinity)
+        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
+        }
+    }
+
     private func facts(_ product: PassProductCard) -> [(Text, Text)] {
         var rows: [(Text, Text)] = []
         if let kind = product.kind { rows.append((Text("mp.pass.detail.kind"), Text(kind.label))) }
@@ -818,7 +855,7 @@ struct PassDetailView: View {
     @ViewBuilder private var barContent: some View {
         switch state.buy {
         case .loading:
-            ProgressView { Text("mp.pass.buy.quotePending") }
+            ProgressView { Text("mp.pass.buy.quotePending").cyShimmer(active: true) }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("passDetail.quoteLoading")
         case .unavailable(let reason):
@@ -874,7 +911,7 @@ struct PassUnlockStepsView: View {
     let face: String
     let onDone: () -> Void
     @State private var index = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
 
     private var isLast: Bool { index >= steps.count - 1 }
 
@@ -900,7 +937,7 @@ struct PassUnlockStepsView: View {
                     ForEach(step.rows, id: \.self) { Text(verbatim: $0).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 .id(step.id)
-                .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
+                .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 // a11y-dt r3: the step progress is spoken "2 of 4" / "第 2 项，共 4 项" instead of a percentage.
                 ProgressView(value: Double(min(index, steps.count - 1) + 1), total: Double(max(steps.count, 1)))
                     .frame(maxWidth: 160)
@@ -1046,7 +1083,8 @@ struct PassGiftClaimView: View {
             } icon: {
                 Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
                     .foregroundStyle(failedReason == nil ? (claimed ? Color.green : CYColor.brand) : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace))
+                    .cyIconSwap(value: claimed)
+                    .cySuccessBounce(trigger: claimed)
                     .accessibilityHidden(true)
             }
         } description: {
@@ -1079,9 +1117,9 @@ struct PassGiftClaimView: View {
             }
         } }
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .navigationTitle(Text("mp.gift.nav"))
         .navigationBarTitleDisplayMode(.inline)
-        .cyHaptic(.success, trigger: claimed)
     }
 }
 
@@ -1106,6 +1144,7 @@ struct PassGiftClaimView: View {
 
 struct PassOrderDetailView: View {
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     let phase: MPLoad<PlatformPassSubscriptionOrder>
     let onRetry: () -> Void
     @State private var copied = false
@@ -1120,6 +1159,7 @@ struct PassOrderDetailView: View {
                         .accessibilityIdentifier("passOrder.loading")
                 }
                 .listRowBackground(Color.clear)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed(let message):
                 // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
                 ContentUnavailableView {
@@ -1132,13 +1172,17 @@ struct PassOrderDetailView: View {
                         .accessibilityIdentifier("passOrder.retry")
                 } }
                 .accessibilityIdentifier("passOrder.error").listRowBackground(Color.clear)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let order):
                 content(order)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: phase)
         .listStyle(.insetGrouped)
         .refreshable { onRetry() }
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .cyPageTitle("mp.passOrder.title")
         .navigationDestination(isPresented: $openAssistant) { MPReviewedPageScreen(page: "subpackageB/pages/im/list/index", query: [:]) }
     }
@@ -1413,7 +1457,8 @@ extension EnvironmentValues {
                     Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
                         .font(.largeTitle)
                         .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : CYColor.brand))
-                        .contentTransition(.symbolEffect(.replace))
+                        .cyIconSwap(value: claimed)
+                        .cySuccessBounce(trigger: claimed)
                         .accessibilityHidden(true)
                     if !titleKey.isEmpty {
                         Text(LocalizedStringKey(titleKey))

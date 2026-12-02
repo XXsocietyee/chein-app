@@ -8,6 +8,7 @@ import SwiftUI
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var onExploreHome: (() -> Void)? { rootTabSwitch.growthExploreFallback(injectedExploreHome) }
     @Environment(\.scenePhase) private var scenePhase
+    @QuestifyReduceMotion private var reduceMotion
     private var reads: GrowthNormalReadTask { model.overviewReads }
     @State private var query = GrowthBoardQuery()
     @State private var explorePresentationID = UUID()
@@ -36,11 +37,15 @@ import SwiftUI
                 // P10: MP cy-skeleton list ×3, with words saying what loads.
                 CYSkeleton(variant: .row, label: "growth.board.loading")
                     .accessibilityIdentifier("growth.board.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             else if let issue = model.issue(key: key) {
-                if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
-                // MP leaderboard wxml cy-error: 当前内容无法查看 (denied) / 排行榜加载失败, 重新加载.
-                else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed", deniedTitle: "mp.growth.boardDenied") }
+                Group {
+                    if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
+                    // MP leaderboard wxml cy-error: 当前内容无法查看 (denied) / 排行榜加载失败, 重新加载.
+                    else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed", deniedTitle: "mp.growth.boardDenied") }
+                }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             else if let board = model.value(key: key) {
                 if board.isAbsentGrowthBoard {
@@ -75,12 +80,14 @@ import SwiftUI
                         }
                     }
                     .accessibilityIdentifier("growth.board.empty")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else {
                     Section {
                         GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
                         metricChips.frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     Section {
                         // LEADER-1: the viewer's own row in the list is highlighted, and the closing 我 row is added only
                         // when the viewer is not already listed (matched by memberId).
@@ -99,9 +106,12 @@ import SwiftUI
                         }
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
         }
+        .cyMotion(.smooth, value: model.isLoading)
+        .cyMotion(.smooth, value: query)
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
@@ -172,7 +182,7 @@ private struct GrowthLeaderboardRow: View {
         HStack(alignment: stacked ? .top : .center, spacing: 12) {
             Group {
                 if let place { GrowthPodiumMark(place: place) }
-                else if let rank = entry.rank { Text(rank, format: .number).monospacedDigit() }
+                else if let rank = entry.rank { Text(rank, format: .number).cyNumericRoll(Double(rank)) }
                 else { Text("growth.unranked") }
             }
             // LEADER-5: MP `.gc-row-rank` subtitle size, semibold, secondary.
@@ -198,7 +208,9 @@ private struct GrowthLeaderboardRow: View {
     }
     private func score(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            GrowthCenterInteger(value: entry.score).cyText(.label, weight: .semibold, monospacedDigit: true).foregroundStyle(palette.textPrimary)
+            GrowthCenterInteger(value: entry.score).cyText(.label, weight: .semibold, monospacedDigit: true)
+                .cyNumericRoll(Double(entry.score ?? 0))
+                .foregroundStyle(palette.textPrimary)
             Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(palette.textSecondary)
         }
     }
@@ -324,7 +336,7 @@ private struct GrowthLeaderboardPodiumView: View {
             ZStack(alignment: .bottom) {
                 GrowthRankedAvatar(entry: entry, size: place == 1 ? .xl : .lg, listIndex: place - 1)
                     .overlay(Circle().strokeBorder(ring, lineWidth: 3))
-                Text(place, format: .number).cyText(.label, weight: .bold).foregroundStyle(palette.textInverse)
+                Text(place, format: .number).cyText(.label, weight: .bold).cyNumericRoll(Double(place)).foregroundStyle(palette.textInverse)
                     .frame(width: placeBadge, height: placeBadge).background(palette.textPrimary, in: Circle())
                     .offset(y: 12)
                     .accessibilityHidden(true)
@@ -335,6 +347,7 @@ private struct GrowthLeaderboardPodiumView: View {
             HStack(spacing: 4) {
                 // LEADER-5: `dataXL` overflowed a ⅓ column; MP `.gc-num` is label-sized.
                 GrowthCenterInteger(value: entry.score).cyText(.numericBody)
+                    .cyNumericRoll(Double(entry.score ?? 0))
                     .foregroundStyle(palette.textPrimary)
                 Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
