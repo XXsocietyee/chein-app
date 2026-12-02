@@ -180,7 +180,7 @@ import SwiftUI
                             ZStack(alignment: .topTrailing) {
                                 CYCachedAsyncImage(url, role: .shelf)
                                     .frame(width: photoSide, height: photoSide)
-                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.control, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                                     .accessibilityLabel(Text("context.review.photo \(index + 1)"))
                                 Button {
                                     if draft.imageURLs.indices.contains(index) { draft.imageURLs.remove(at: index) }
