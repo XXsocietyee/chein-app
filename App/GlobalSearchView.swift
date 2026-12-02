@@ -832,7 +832,7 @@ struct GlobalSearchLoadingSkeleton: View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             ForEach(0..<3, id: \.self) { _ in
                 HStack(spacing: CYDS.Space.x3) {
-                    RoundedRectangle(cornerRadius: CYDS.Radius.control, style: .continuous)
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
                         .fill(CYDS.Tone.raised)
                         .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
@@ -925,7 +925,7 @@ private struct GlobalSearchThumb: View {
             }
         }
         .frame(width: 56, height: 56)
-        .clipShape(isCircular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: CYDS.Radius.control, style: .continuous)))
+        .clipShape(isCircular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)))
         .accessibilityHidden(true)
     }
 }
