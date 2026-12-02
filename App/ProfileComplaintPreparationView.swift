@@ -90,9 +90,23 @@ private struct ProfileComplaintPresentationKey: Hashable {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @FocusState private var focused: Field?
     private enum Field: Hashable { case reason, contact }
     private let onSignIn: (() -> Void)?
+    private var reasonErrorMessage: String? {
+        guard let validation = model.validation else { return nil }
+        switch validation {
+        case .reasonShort, .reasonLong:
+            return appLocalized(String.LocalizationValue(validation.titleKey), locale: locale)
+        default:
+            return nil
+        }
+    }
+    private var contactErrorMessage: String? {
+        guard model.validation == .contactLong else { return nil }
+        return appLocalized(String.LocalizationValue(ProfileComplaintValidation.contactLong.titleKey), locale: locale)
+    }
     private var complaintSubmitPhase: CYSubmitPhase {
         switch sending.state {
         case .sending: return .working
@@ -327,41 +341,34 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 }
                 .frame(minHeight: CYDS.Size.touch)
             }
-            CYGroupedSectionCard("profile.complaint.reason") {
-                // Source placeholder: 请详细描述遇到的问题… (the system prompt of a multi-line TextField).
-                TextField("profile.complaint.reason", text: Binding(get: { model.draft.reason }, set: { value in model.change { $0.reason = value } }),
-                          prompt: Text("profile.complaint.reasonPlaceholder"), axis: .vertical)
-                    .lineLimit(6...12)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .focused($focused, equals: .reason)
-                    .accessibilityLabel(Text("profile.complaint.reason"))
-                    .accessibilityIdentifier("profile.complaint.reason")
-                // Counter mirrors the 500 UTF-16 unit rule enforced by the draft validation.
-                let used = model.draft.reason.utf16.count
-                Text(verbatim: "\(used)/500").monospacedDigit()
-                    .cyText(.meta)
-                    .foregroundStyle(used > 500 ? CYColor.dangerText : CYDS.Tone.text2)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    // "12/500" was read as "12 slash 500".
-                    .accessibilityLabel(Text("a11y.value.characters \(used) \(500)"))
-                    .accessibilityIdentifier("profile.complaint.reasonCount")
-            }
-            CYGroupedSectionCard("profile.complaint.contact") {
-                TextField("profile.complaint.optional", text: Binding(get: { model.draft.contact },
-                    set: { value in model.change { $0.contact = value } }), prompt: Text("profile.complaint.contactPlaceholder"))
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .focused($focused, equals: .contact).textInputAutocapitalization(.never)
-                    .submitLabel(.done)
-                    .frame(minHeight: CYDS.Size.touch)
-                    .accessibilityLabel(Text("profile.complaint.contact"))
-                    .accessibilityIdentifier("profile.complaint.contact")
-            }
-            if let validation = model.validation {
+            CYRevolutTextArea(
+                label: appLocalized("profile.complaint.reason", locale: locale),
+                text: Binding(get: { model.draft.reason }, set: { value in model.change { $0.reason = value } }),
+                placeholder: appLocalized("profile.complaint.reasonPlaceholder", locale: locale),
+                errorMessage: reasonErrorMessage,
+                maxLength: 500,
+                minHeight: 132
+            )
+            .focused($focused, equals: .reason)
+            .accessibilityLabel(Text("profile.complaint.reason"))
+            .accessibilityIdentifier("profile.complaint.reason")
+            .padding(.horizontal, CYDS.Space.pageX)
+            CYRevolutField(
+                label: appLocalized("profile.complaint.contact", locale: locale),
+                text: Binding(get: { model.draft.contact }, set: { value in model.change { $0.contact = value } }),
+                placeholder: appLocalized("profile.complaint.contactPlaceholder", locale: locale),
+                errorMessage: contactErrorMessage
+            )
+            .focused($focused, equals: .contact)
+            .textInputAutocapitalization(.never)
+            .submitLabel(.done)
+            .accessibilityLabel(Text("profile.complaint.contact"))
+            .accessibilityIdentifier("profile.complaint.contact")
+            .padding(.horizontal, CYDS.Space.pageX)
+            if let validation = model.validation, validation == .topic {
                 Text(LocalizedStringKey(validation.titleKey))
                     .cyText(.meta)
-                    .foregroundStyle(CYColor.dangerText)
+                    .foregroundStyle(CYDS.Tone.danger)
                     .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("profile.complaint.validation")
             }
