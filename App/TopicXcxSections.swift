@@ -96,10 +96,6 @@ struct TopicXcxCinematicHero: View {
                     .cyText(.bodyCompact)
                     .opacity(0.85)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-            } else if covers.isEmpty {
-                Text("topicXcx.coverHint")
-                    .cyText(.bodyCompact)
-                    .opacity(0.75)
             }
         }
         .accessibilityElement(children: .contain)
@@ -870,51 +866,136 @@ struct TopicXcxRouteSection: View {
                 } }
             }
             ForEach(Array(topic.chapters.enumerated()), id: \.offset) { _, chapter in
-                if !chapter.nodes.isEmpty { Text(verbatim: chapter.title).font(.headline) }
-                ForEach(TopicChapterItinerary(chapter: chapter).stops) { stop in
-                    VStack(alignment: .leading, spacing: 2) {
-                        // PC-B-1-7: the API has no walking time; say only the straight-line distance (MP 直线约 X).
-                        if let meters = stop.straightLineMeters {
-                            Text("topicXcx.route.straightLine \(LocaleDisplay.isChinese(locale) ? TopicChapterItinerary.distanceText(meters: meters, chinese: true) : (LocaleDisplay.distance(meters: meters, locale: locale) ?? "—"))")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        HStack(alignment: .top) {
-                            Image(systemName: stop.id < 50 ? "\(stop.id + 1).circle.fill" : "circle.fill").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                // mp-home r3 (MP topic/index.wxml:434-437): merchant name first (else the stop name), then 地址 → 营业时间 → 到店礼.
-                                Text(verbatim: Self.stopTitle(stop.node))
-                                // R7-PC-B1-18: MP stop row opens the place in the map app.
-                                if let address = stop.node.address {
-                                    if let url = TopicStopMapsLink.url(for: stop.node) {
-                                        Link(destination: url) {
-                                            Label { Text(verbatim: address).lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 1) } icon: { Image(systemName: "mappin") }.font(.caption)
-                                        }
-                                        .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                                        .accessibilityIdentifier("topic.route.stop.\(stop.id).map")
-                                    } else {
-                                        Label { Text(verbatim: address).lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 1) } icon: { Image(systemName: "mappin") }.font(.caption)
-                                    }
-                                }
-                                if let hours = stop.node.businessTime { Text(verbatim: hours).font(.footnote).foregroundStyle(.secondary) }
-                                if let gift = stop.node.shopGift {
-                                    Text(verbatim: appLocalized("topicXcx.stop.gift \(gift)", locale: locale))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                        .accessibilityIdentifier("topic.route.stop.\(stop.id).gift")
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            // R7-PC-B1-18: MP stop image.
-                            if let image = stop.node.images.first, let url = QuestifyCardArtwork.safeURL(image) {
-                                PlayerFeedRemoteImage(url: url, maxPixel: 160, placeholder: { Color.secondary.opacity(0.15) }, failure: { Color.secondary.opacity(0.15) })
-                                    .frame(width: min(stopImageSide, 88), height: min(stopImageSide, 88))
-                                    // R10-PC-B-N7: plain image bounds, no custom corner clip.
-                                    .clipped()
-                                    .accessibilityHidden(true)
-                            }
-                        }
+                if !chapter.nodes.isEmpty {
+                    Text(verbatim: chapter.title)
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(TopicChapterItinerary(chapter: chapter).stops) { stop in
+                        routeStopCard(stop)
                     }
                 }
             }
+        }
+    }
+
+    private func routeStopCard(_ stop: TopicChapterItinerary.Stop) -> some View {
+        let node = stop.node
+        let distanceBadge: String? = stop.straightLineMeters.map { meters in
+            let dist = LocaleDisplay.isChinese(locale)
+                ? TopicChapterItinerary.distanceText(meters: meters, chinese: true)
+                : (LocaleDisplay.distance(meters: meters, locale: locale) ?? "—")
+            return appLocalized("topicXcx.route.straightLine \(dist)", locale: locale)
+        }
+        return CYExpandableNodeCard(
+            index: stop.id + 1,
+            title: Self.stopTitle(node),
+            subtitle: node.address ?? node.businessTime,
+            badge: distanceBadge
+        ) {
+            stopCoverImage(for: node)
+        } expandedContent: {
+            routeStopExpandedDetails(stop)
+        }
+    }
+
+    @ViewBuilder
+    private func stopCoverImage(for node: TopicNode) -> some View {
+        let candidates: [String?] = [
+            node.images.first,
+            node.merchants.first?.coverImage,
+            node.merchants.first?.imageURL,
+            node.template?.imageURL,
+            topic.imageURL
+        ]
+        if let raw = candidates.compactMap({ $0 }).first(where: { !$0.isEmpty && TopicChapterCards.isDisplayable($0) }),
+           let url = QuestifyCardArtwork.safeURL(raw) {
+            PlayerFeedRemoteImage(
+                url: url,
+                maxPixel: 240,
+                placeholder: { stopFallbackCover },
+                failure: { stopFallbackCover }
+            )
+            .accessibilityHidden(true)
+        } else {
+            stopFallbackCover
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var stopFallbackCover: some View {
+        (topic.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
+            .resizable()
+            .scaledToFill()
+    }
+
+    @ViewBuilder
+    private func routeStopExpandedDetails(_ stop: TopicChapterItinerary.Stop) -> some View {
+        let node = stop.node
+        if let description = node.description, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text(verbatim: description)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let address = node.address {
+            if let url = TopicStopMapsLink.url(for: node) {
+                Link(destination: url) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundStyle(CYDS.Tone.link)
+                            .accessibilityHidden(true)
+                        Text(verbatim: address)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.link)
+                            .lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.link)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+                .accessibilityIdentifier("topic.route.stop.\(stop.id).map")
+            } else {
+                Label {
+                    Text(verbatim: address)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(addressTypeSize.isAccessibilitySize ? 3 : 2)
+                } icon: {
+                    Image(systemName: "mappin")
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        if let hours = node.businessTime {
+            Label {
+                Text(verbatim: hours)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            } icon: {
+                Image(systemName: "clock")
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+        }
+        if let gift = node.shopGift {
+            Label {
+                Text(verbatim: appLocalized("topicXcx.stop.gift \(gift)", locale: locale))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            } icon: {
+                Image(systemName: "gift")
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .accessibilityIdentifier("topic.route.stop.\(stop.id).gift")
         }
     }
 }
@@ -1109,5 +1190,403 @@ struct TopicXcxStoryEmpty: View {
             }
         } }
         .accessibilityIdentifier("topic.story.empty")
+    }
+}
+
+/// Design System v2 — Top-right white pill CTA reusing `TopicXcxActionBar`'s exact session / self-play / wallet logic.
+struct TopicXcxToolbarCTA: View {
+    let topic: TopicDetail
+    var openSessions: () -> Void
+    var openSelfPlay: () -> Void
+    var openPricing: (() -> Void)? = nil
+    var openEditor: (() -> Void)? = nil
+    var preferSession = false
+    var selfPlayOnSale = true
+    var openTickets: (() -> Void)? = nil
+
+    private var lowestTicketPrice: Decimal? { topic.tickets.compactMap(\.price).min() }
+    private var signUpBrowseOnly: Bool {
+        guard !ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
+        guard let lowest = lowestTicketPrice else { return true }
+        return lowest > 0
+    }
+    private var signUpTitleKey: LocalizedStringKey {
+        signUpBrowseOnly ? "topicXcx.cta.sessions" : "topicXcx.cta.signUp"
+    }
+
+    var body: some View {
+        switch TopicXcxFacts.action(topic, preferSession: preferSession) {
+        case .ticketWallet:
+            if let openTickets {
+                pillButton(action: openTickets) {
+                    Text("topicXcx.bar.toTickets")
+                }
+                .accessibilityIdentifier("topic.cta.tickets")
+            }
+        case .locked:
+            switch TopicXcxFacts.ownerSaleRoute(topic) {
+            case .pricing where openPricing != nil:
+                pillButton(action: { openPricing?() }) {
+                    Text("topicXcx.cta.confirmPrice")
+                }
+                .accessibilityIdentifier("topic.cta.pricing")
+            case .editor where openEditor != nil:
+                pillButton(action: { openEditor?() }) {
+                    Text("topicXcx.cta.editPrice")
+                }
+                .accessibilityIdentifier("topic.cta.editor")
+            default:
+                EmptyView()
+            }
+        case .closed:
+            EmptyView()
+        case .selfPlay:
+            if selfPlayOnSale {
+                pillButton(action: openSelfPlay, disabled: !topic.canOfferPurchase) {
+                    Text("topicXcx.cta.selfPlayNoPrice")
+                }
+                .accessibilityIdentifier("topic.cta.selfPlay")
+            } else if topic.activities?.isEmpty == false {
+                pillButton(action: openSessions) {
+                    Text("topicXcx.cta.sessions")
+                }
+                .accessibilityIdentifier("topic.cta.sessions")
+            }
+        case .signUp:
+            pillButton(action: openSessions, disabled: topic.merchantClosed && !signUpBrowseOnly) {
+                Text(signUpTitleKey)
+            }
+            .accessibilityIdentifier("topic.cta.signUp")
+        }
+    }
+
+    private func pillButton<Label: View>(
+        action: @escaping () -> Void,
+        disabled: Bool = false,
+        @ViewBuilder label: () -> Label
+    ) -> some View {
+        Button(action: action) {
+            label()
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.bg)
+                .lineLimit(1)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(CYDS.Tone.text, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+}
+
+/// Design System v2 — Compact `···` menu in `.topBarTrailing` grouping Share, Poster, Favorite, and Report/Support.
+@MainActor
+struct TopicXcxMoreMenu: View {
+    @Environment(\.ugcSafetyContext) private var safety
+    let topic: TopicDetail
+    var shareURL: URL?
+    var isFavorited: Bool? = nil
+    var onToggleFavorite: (() -> Void)? = nil
+
+    @State private var showsPoster = false
+    @State private var reportPresented: UGCReportPresentationTarget?
+    @State private var showSupport = false
+
+    private var reportTarget: UGCReportPresentationTarget {
+        UGCReportPresentationTarget(
+            target: .topic(id: topic.id),
+            subjectTitle: topic.name,
+            authorMemberID: topic.ownerMemberID,
+            authorName: topic.clubName
+        )
+    }
+
+    private var canReport: Bool {
+        let allowedByAuthor = safety?.canActOnAuthor(memberID: topic.ownerMemberID) ?? true
+        return topic.reportableTopic && allowedByAuthor
+    }
+
+    var body: some View {
+        Menu {
+            if let onToggleFavorite {
+                Button(action: onToggleFavorite) {
+                    Label(
+                        LocalizedStringKey(isFavorited == true ? "topic.favorite.remove" : "topic.favorite.add"),
+                        systemImage: isFavorited == true ? "bookmark.fill" : "bookmark"
+                    )
+                }
+                .accessibilityIdentifier("topic.cta.favorite")
+            }
+            if let shareURL {
+                ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
+                    Label("topic.share.mp", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("topic.cta.share")
+
+                Button { showsPoster = true } label: {
+                    Label("topicShare.poster", systemImage: "photo.on.rectangle")
+                }
+                .accessibilityIdentifier("topic.cta.poster")
+            }
+            Divider()
+            if canReport {
+                Button {
+                    reportPresented = reportTarget
+                } label: {
+                    Label {
+                        Text("ugc.safety.action.report", tableName: "UGCSafety")
+                    } icon: {
+                        Image(systemName: "flag")
+                    }
+                }
+                .accessibilityIdentifier("ugc.safety.menu.report")
+            }
+            Button {
+                showSupport = true
+            } label: {
+                Label {
+                    Text("ugc.safety.action.contactSupport", tableName: "UGCSafety")
+                } icon: {
+                    Image(systemName: "headphones")
+                }
+            }
+            .accessibilityIdentifier("ugc.safety.menu.contactSupport")
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel(Text("ugc.safety.menu.accessibility", tableName: "UGCSafety"))
+        .accessibilityIdentifier("topic.safety.menu")
+        .cySheet(isPresented: $showsPoster) {
+            if let shareURL {
+                NavigationStack {
+                    ScrollView {
+                        VStack(spacing: CYSpacing.lg) {
+                            TopicSharePosterCardView(
+                                coverURL: topic.imageURL,
+                                topicName: topic.name,
+                                subtitle: topic.subtitle,
+                                shareURLString: shareURL.absoluteString
+                            )
+                            ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
+                                Label("mp.common.share", systemImage: "square.and.arrow.up")
+                                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                            }
+                            .buttonStyle(.cy(.primary))
+                            .accessibilityIdentifier("topic.poster.share")
+                        }
+                        .padding(CYSpacing.pageHorizontal)
+                    }
+                    .navigationTitle(Text("topicShare.poster"))
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+                .cyPlayerSheetGlass()
+                .cyDomainSheet(detents: [.half, .full])
+            }
+        }
+        .cySheet(item: $reportPresented) { item in
+            UGCReportSheet(presentation: item)
+        }
+        .cySheet(isPresented: $showSupport) {
+            NavigationStack {
+                SettingsSupportSafetyView()
+            }
+        }
+    }
+}
+
+/// Design System v2 — Interactive 3D flip story deck (`CY3DFlipCard`) for the Story tab.
+struct TopicXcxStoryDeckView: View {
+    let topic: TopicDetail
+    @Environment(\.locale) private var locale
+
+    private struct DeckCard: Identifiable {
+        let id: Int
+        let index: Int
+        let title: String
+        let imageSource: String?
+        let description: String?
+        let minutes: Int?
+        let gameCount: Int?
+        let stopCount: Int
+        let locked: Bool
+    }
+
+    private var cards: [DeckCard] {
+        let chapterCards = TopicChapterCards.cards(chapters: topic.chapters, routeCover: topic.imageURL)
+        if !chapterCards.isEmpty {
+            return chapterCards.enumerated().map { idx, card in
+                let chapter = topic.chapters.first { $0.id == card.id }
+                return DeckCard(
+                    id: card.id,
+                    index: idx + 1,
+                    title: card.title,
+                    imageSource: card.imageSource,
+                    description: card.description,
+                    minutes: card.minutes,
+                    gameCount: card.gameCount,
+                    stopCount: chapter?.nodes.count ?? 0,
+                    locked: chapter?.locked ?? false
+                )
+            }
+        }
+        return topic.chapters.enumerated().map { idx, chapter in
+            DeckCard(
+                id: chapter.id,
+                index: idx + 1,
+                title: chapter.title,
+                imageSource: chapter.imageSources.first(where: TopicChapterCards.isDisplayable) ?? topic.imageURL,
+                description: chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines),
+                minutes: TopicChapterCards.minutes(chapter),
+                gameCount: (chapter.templateCount ?? 0) > 0 ? chapter.templateCount : nil,
+                stopCount: chapter.nodes.count,
+                locked: chapter.locked
+            )
+        }
+    }
+
+    var body: some View {
+        let items = cards
+        if !items.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: CYDS.Space.x3) {
+                    ForEach(items) { card in
+                        CY3DFlipCard(width: 220, height: 280) {
+                            cardFront(card)
+                        } back: {
+                            cardBack(card)
+                        }
+                        .accessibilityIdentifier("topic.storyDeck.card.\(card.id)")
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x1)
+            }
+            .accessibilityIdentifier("topic.storyDeck")
+        }
+    }
+
+    private func cardFront(_ card: DeckCard) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            deckArtwork(card.imageSource)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+
+            LinearGradient(
+                colors: [Color.black.opacity(0.05), Color.black.opacity(0.45), Color.black.opacity(0.88)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack {
+                    Text(verbatim: String(format: "%02d", card.index))
+                        .cyText(.micro, weight: .bold)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
+                    Spacer(minLength: 0)
+                    Image(systemName: card.locked ? "lock.fill" : "arrow.trianglehead.2.clockwise.rotate.90")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(CYDS.Space.x2)
+                        .cyGlass(in: Circle())
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: 0)
+                Text(verbatim: card.title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if let meta = cardMeta(card) {
+                    Text(verbatim: meta)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .padding(CYDS.Space.x3)
+        }
+    }
+
+    private func cardBack(_ card: DeckCard) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack {
+                Text(verbatim: String(format: "%02d", card.index))
+                    .cyText(.micro, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text3)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.uturn.backward")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: card.title)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(2)
+            if let desc = card.description, !desc.isEmpty {
+                Text(verbatim: desc)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(6)
+                    .multilineTextAlignment(.leading)
+            } else {
+                Text(verbatim: PlayCloseCopy.text("解锁章节查看完整剧情与探索线索。", "Unlock to reveal the full story and clues.", locale))
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(4)
+            }
+            Spacer(minLength: 0)
+            if let meta = cardMeta(card) {
+                Text(verbatim: meta)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(CYDS.Tone.card)
+    }
+
+    @ViewBuilder
+    private func deckArtwork(_ source: String?) -> some View {
+        if let source, let url = QuestifyCardArtwork.safeURL(source) {
+            PlayerFeedRemoteImage(
+                url: url,
+                maxPixel: 480,
+                placeholder: { deckFallbackArtwork },
+                failure: { deckFallbackArtwork }
+            )
+            .accessibilityHidden(true)
+        } else {
+            deckFallbackArtwork
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var deckFallbackArtwork: some View {
+        (topic.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
+            .resizable()
+            .scaledToFill()
+    }
+
+    private func cardMeta(_ card: DeckCard) -> String? {
+        var parts: [String] = []
+        if let minutes = card.minutes {
+            parts.append(appLocalized("topic.chapterCard.minutes \(minutes)", locale: locale))
+        }
+        if let games = card.gameCount {
+            parts.append(appLocalized("topic.chapterCard.games \(games)", locale: locale))
+        }
+        if parts.isEmpty, card.stopCount > 0 {
+            parts.append(appLocalized("topicXcx.routeNote.stops \(card.stopCount)", locale: locale))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

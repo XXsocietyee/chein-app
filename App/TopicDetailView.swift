@@ -81,11 +81,6 @@ struct TopicDetailView: View {
     @State private var topicToastMessage: String?
     @State private var heroScrolledAway = false
     @State private var tab: TopicXcxTab = .details
-    @State private var tabsPinned = false
-    /// The top of the list in the window: tabs that scroll above it pin.
-    @State private var pinLine: CGFloat = 0
-    /// The topic list is on screen (not covered by a pushed page); see the inline tabs' `onDisappear`.
-    @State private var topicPageVisible = false
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
     /// R7-PC-B1-5: the prep 开始游玩 opens the play runtime (MP); the ticket wallet stays the fallback when no runtime is mounted.
@@ -124,23 +119,24 @@ struct TopicDetailView: View {
         .toolbar {
             if let value = detail {
                 ToolbarItem(placement: .topBarTrailing) {
-                    TopicXcxToolbarActions(shareURL: PublicContentShareLink.topic(id: value.id), shareTitle: value.name,
-                                           isFavorited: favorited,
-                                           onToggleFavorite: guestSignIn != nil ? { guestSignIn?() } : (favoriteHost == nil ? nil : { toggleFavorite(topicID: value.id) }),
-                                           posterCover: value.imageURL, posterSubtitle: value.subtitle)
+                    TopicXcxToolbarCTA(
+                        topic: value,
+                        openSessions: { if !showingSessionSelection { showingSessionSelection = true } },
+                        openSelfPlay: { asSignedIn { barSheetOrigin = .selfPlay; showingSelfPlay = true } },
+                        openPricing: pricingDestination == nil ? nil : { barSheetOrigin = .pricing; showsPricing = true },
+                        openEditor: editorDestination == nil ? nil : { showsEditor = true },
+                        preferSession: preferSession,
+                        selfPlayOnSale: selfPlayOnSale(value),
+                        openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true }
+                    )
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    UGCSafetyMenuButton(
-                        presentation: UGCReportPresentationTarget(
-                            target: .topic(id: value.id),
-                            subjectTitle: value.name,
-                            authorMemberID: value.ownerMemberID,
-                            authorName: value.clubName
-                        ),
-                        moreGlyph: true,
-                        reportGate: value.reportableTopic
+                    TopicXcxMoreMenu(
+                        topic: value,
+                        shareURL: PublicContentShareLink.topic(id: value.id),
+                        isFavorited: favorited,
+                        onToggleFavorite: guestSignIn != nil ? { guestSignIn?() } : (favoriteHost == nil ? nil : { toggleFavorite(topicID: value.id) })
                     )
-                    .accessibilityIdentifier("topic.safety.menu")
                 }
             }
         }
@@ -362,151 +358,159 @@ struct TopicDetailView: View {
         showingContactSheet = true
     }
     private func content(_ value: TopicDetail) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
-                    TopicXcxCinematicHero(topic: value, covers: covers)
-                    heroHeaderCard(value, covers: covers, proxy: proxy)
-                    detailsSectionCard(value)
-                    if value.isSignUp {
-                        PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
-                            .padding(.horizontal, CYDS.Space.pageX)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
+                TopicXcxCinematicHero(topic: value, covers: covers)
+
+                Group {
+                    switch tab {
+                    case .details:
+                        detailsTabBody(value, covers: covers)
+                    case .nodes:
+                        storyTabBody(value)
+                    case .route:
+                        routeTabBody(value)
                     }
-                    let chapterCards = TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL)
-                    if !chapterCards.isEmpty {
-                        CYGroupedSectionCard {
-                            TopicChapterCardsSection(cards: chapterCards)
-                        }
-                    }
-                    let story = TopicDepartNotes.split(value.introduction).story
-                    if !story.isEmpty {
-                        CYGroupedSectionCard("topicXcx.section.contents") {
-                            Text(verbatim: story).font(.body).textSelection(.enabled)
-                                .accessibilityIdentifier("topic.story")
-                        }
-                    }
-                    TopicDepartSection(items: TopicDepartNotes.items(for: value))
-                    if let records = reader as? any TopicThemeRecordsReading {
-                        CYGroupedSectionCard {
-                            NavigationLink {
-                                TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records)
-                            } label: {
-                                HStack {
-                                    Label("topicXcx.records.title", systemImage: "clock")
-                                        .foregroundStyle(CYDS.Tone.text)
-                                    Spacer(minLength: CYDS.Space.x2)
-                                    Image(systemName: "chevron.right")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(CYDS.Tone.text3)
-                                        .accessibilityHidden(true)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("topic.records.entry")
-                        }
-                    }
-                    if value.productType == 2 {
-                        sessionsSectionCard(value)
-                    }
-                    activitiesSectionCard(value)
-                    if let publisherDestination {
-                        publisherDestination(value)
-                            .padding(.horizontal, CYDS.Space.pageX)
-                    }
-                    let lineup = TopicXcxFacts.lineup(value)
-                    if !lineup.isEmpty {
-                        CYGroupedSectionCard("topicXcx.section.lineup") {
-                            TopicXcxLineup(members: lineup, publicMerchant: publicMerchant)
-                        }
-                    }
-                    TopicTeamsCard(topic: value)
-                        .padding(.horizontal, CYDS.Space.pageX)
-                    availabilitySectionCard(value)
-                    reviewsSectionCard(value)
-                    if let cast = value.castConfig, !cast.cast.isEmpty {
-                        CYGroupedSectionCard("topic.cast") {
-                            TopicCastRow(config: cast)
-                        }
-                    }
-                    chaptersSectionCard(value)
-                    if value.showStoryPaywall {
-                        paywallSectionCard(value)
-                    }
-                    TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
-                        .padding(.horizontal, CYDS.Space.pageX)
-                    G6TopicCharactersSection(chapters: value.chapters)
-                        .padding(.horizontal, CYDS.Space.pageX)
-                    TopicXcxRouteSection(topic: value)
-                        .id(TopicXcxTab.route.anchor)
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
-                .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
+                .id(tab)
+                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             }
-            .background(CYDS.Tone.bg)
-            .ignoresSafeArea(edges: .top)
-            .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
-            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
-            .cyHaptic(.selection, trigger: tab)
-            .overlay(alignment: .top) {
-                if tabsPinned {
-                    TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CYDS.Space.pageX)
-                        .padding(.vertical, CYDS.Space.x2)
-                        .background(CYDS.Tone.bg.opacity(0.94))
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                }
-            }
-            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tabsPinned)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + $0.safeAreaInsets.top } action: { pinLine = $0 }
-            .onAppear { topicPageVisible = true }
-            .onDisappear { topicPageVisible = false }
-            .cyTracksHeroScroll($heroScrolledAway, threshold: 280)
-            .modifier(G6TopicCharactersLoader(chapters: value.chapters))
-            .refreshable { await loads.run { await load() } }
-            .modifier(TopicBarRecede(active: showingSessionSelection || (barSheetOrigin != nil && (showingSelfPlay || showingTickets || showsPricing))))
-            .safeAreaInset(edge: .bottom) {
-                TopicXcxActionBar(topic: value, openSessions: { if !showingSessionSelection { showingSessionSelection = true } },
-                                  openSelfPlay: { asSignedIn { barSheetOrigin = .selfPlay; showingSelfPlay = true } },
-                                  openPricing: pricingDestination == nil ? nil : { barSheetOrigin = .pricing; showsPricing = true },
-                                  openEditor: editorDestination == nil ? nil : { showsEditor = true },
-                                  preferSession: preferSession,
-                                  selfPlayOnSale: selfPlayOnSale(value),
-                                  openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true },
-                                  heroNamespace: barHero)
-            }
-            .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
-                TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
-                                          preferredTicketName: sessionPreferName)
-                    .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero))
-                    .cyPlayerSheetGlass()
-                    .cyDomainSheet(detents: [.half, .full])
-            }
-            .navigationDestination(isPresented: $showsEditor) {
-                if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
-                    editorDestination(value.id, scope)
-                        .cyPushedChrome()
-                }
-            }
-            .navigationDestination(isPresented: $showsPricing) {
-                if let pricingDestination {
-                    pricingDestination(value.id)
-                        .environment(\.topicPricingScope, { () -> String? in if case .pricing(let scope) = TopicXcxFacts.ownerSaleRoute(value) { return scope }; return nil }())
-                        .cyPushedChrome()
-                }
-            }
-            .onChange(of: showsPricing) { _, shown in if !shown { barSheetOrigin = nil } }
-            .accessibilityIdentifier("topic.detail.content")
+            .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+        .cyTracksHeroScroll($heroScrolledAway, threshold: 280)
+        .modifier(G6TopicCharactersLoader(chapters: value.chapters))
+        .refreshable { await loads.run { await load() } }
+        .modifier(TopicBarRecede(active: showingSessionSelection || (barSheetOrigin != nil && (showingSelfPlay || showingTickets || showsPricing))))
+        .safeAreaInset(edge: .bottom) {
+            CYFloatingGlassTabBar(
+                [
+                    CYTabBarItem(TopicXcxTab.details, "topicXcx.tab.details", systemImage: "doc.text.fill"),
+                    CYTabBarItem(TopicXcxTab.nodes, "topicXcx.tab.nodes", systemImage: "book.pages.fill"),
+                    CYTabBarItem(
+                        TopicXcxTab.route,
+                        value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route",
+                        systemImage: "map.fill"
+                    )
+                ],
+                selection: $tab
+            )
+            .accessibilityIdentifier("topic.tabs")
+        }
+        .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
+            TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
+                                      preferredTicketName: sessionPreferName)
+                .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero))
+                .cyPlayerSheetGlass()
+                .cyDomainSheet(detents: [.half, .full])
+        }
+        .navigationDestination(isPresented: $showsEditor) {
+            if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
+                editorDestination(value.id, scope)
+                    .cyPushedChrome()
+            }
+        }
+        .navigationDestination(isPresented: $showsPricing) {
+            if let pricingDestination {
+                pricingDestination(value.id)
+                    .environment(\.topicPricingScope, { () -> String? in if case .pricing(let scope) = TopicXcxFacts.ownerSaleRoute(value) { return scope }; return nil }())
+                    .cyPushedChrome()
+            }
+        }
+        .onChange(of: showsPricing) { _, shown in if !shown { barSheetOrigin = nil } }
+        .accessibilityIdentifier("topic.detail.content")
     }
 
-    private func heroHeaderCard(_ value: TopicDetail, covers: [String], proxy: ScrollViewProxy) -> some View {
+    @ViewBuilder
+    private func detailsTabBody(_ value: TopicDetail, covers: [String]) -> some View {
+        heroHeaderCard(value, covers: covers)
+        detailsSectionCard(value)
+        if value.isSignUp {
+            PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        let story = TopicDepartNotes.split(value.introduction).story
+        if !story.isEmpty {
+            CYGroupedSectionCard("topicXcx.section.contents") {
+                Text(verbatim: story)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("topic.story")
+            }
+        }
+        TopicDepartSection(items: TopicDepartNotes.items(for: value))
+        if let records = reader as? any TopicThemeRecordsReading {
+            CYGroupedSectionCard {
+                NavigationLink {
+                    TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records)
+                } label: {
+                    HStack {
+                        Label("topicXcx.records.title", systemImage: "clock")
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: CYDS.Space.x2)
+                        Image(systemName: "chevron.right")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("topic.records.entry")
+            }
+        }
+        if value.productType == 2 {
+            sessionsSectionCard(value)
+        }
+        activitiesSectionCard(value)
+        if let publisherDestination {
+            publisherDestination(value)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        let lineup = TopicXcxFacts.lineup(value)
+        if !lineup.isEmpty {
+            CYGroupedSectionCard("topicXcx.section.lineup") {
+                TopicXcxLineup(members: lineup, publicMerchant: publicMerchant)
+            }
+        }
+        TopicTeamsCard(topic: value)
+            .padding(.horizontal, CYDS.Space.pageX)
+        availabilitySectionCard(value)
+        reviewsSectionCard(value)
+    }
+
+    @ViewBuilder
+    private func storyTabBody(_ value: TopicDetail) -> some View {
+        TopicXcxStoryDeckView(topic: value)
+        chaptersSectionCard(value)
+        if value.showStoryPaywall {
+            paywallSectionCard(value)
+        }
+        if let cast = value.castConfig, !cast.cast.isEmpty {
+            CYGroupedSectionCard("topic.cast") {
+                TopicCastRow(config: cast)
+            }
+        }
+        TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
+            .padding(.horizontal, CYDS.Space.pageX)
+        G6TopicCharactersSection(chapters: value.chapters)
+            .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    @ViewBuilder
+    private func routeTabBody(_ value: TopicDetail) -> some View {
+        TopicXcxRouteSection(topic: value)
+            .id(TopicXcxTab.route.anchor)
+    }
+
+    private func heroHeaderCard(_ value: TopicDetail, covers: [String]) -> some View {
         let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
         let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
-        let line = pinLine
         return CYGroupedSectionCard {
             if RetainedPublicImageReader().enabled, covers.count > 1 {
                 NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
@@ -523,8 +527,9 @@ struct TopicDetailView: View {
                 .accessibilityIdentifier("topic.transferClub.open")
             }
             if value.betaFlag == 1 {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("topic.source.betaBadge")
+                        .cyText(.meta, weight: .semibold)
                         .foregroundStyle(.tint)
                         .fixedSize(horizontal: false, vertical: true)
                     if ownerGraduates {
@@ -539,14 +544,6 @@ struct TopicDetailView: View {
                 }
             }
             TopicXcxStatRow(topic: value)
-            TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
-                .opacity(tabsPinned ? 0 : 1)
-                .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < line } action: { pinned in
-                    if tabsPinned != pinned { tabsPinned = pinned }
-                }
-                .onDisappear {
-                    Task { @MainActor in if topicPageVisible { tabsPinned = true } }
-                }
         }
     }
 
@@ -735,40 +732,109 @@ struct TopicDetailView: View {
         CYGroupedSectionCard(value.productType == 2 ? "tabBar.passport" : "topic.chapters") {
             if value.chapters.isEmpty {
                 TopicXcxStoryEmpty()
-            }
-            ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
-                if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
-                if chapter.locked {
-                    Button {
-                        if sellsSelfPlay(value) { asSignedIn { showingSelfPlay = true } }
-                    } label: {
-                        chapterSummary(chapter, locked: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+            } else {
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
+                        chapterExpandableCard(chapter, index: idx + 1, topic: value)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("topic.chapter.\(chapter.id).locked")
-                } else {
-                    NavigationLink {
-                        TopicChapterView(chapter: chapter, reader: reader, scope: key.scope, publicMerchant: publicMerchant, makeExternalMaps: makeExternalMaps)
-                    } label: {
-                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                            chapterSummary(chapter, locked: false)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("topic.chapter.\(chapter.id)")
                 }
             }
         }
         .id(TopicXcxTab.nodes.anchor)
         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+    }
+
+    private func chapterExpandableCard(_ chapter: TopicChapter, index: Int, topic: TopicDetail) -> some View {
+        let badge: String? = chapter.locked
+            ? PlayCloseCopy.text("已锁定", "Locked", locale)
+            : chapterMetaSummary(chapter)
+        let subtitle: String? = chapter.locked ? chapterMetaSummary(chapter) : chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CYExpandableNodeCard(
+            index: index,
+            title: chapter.title,
+            subtitle: subtitle,
+            badge: badge
+        ) {
+            chapterCoverThumbnail(chapter, topic: topic)
+        } expandedContent: {
+            chapterExpandedContent(chapter, topic: topic)
+        }
+        .accessibilityIdentifier(chapter.locked ? "topic.chapter.\(chapter.id).locked" : "topic.chapter.\(chapter.id)")
+    }
+
+    @ViewBuilder
+    private func chapterCoverThumbnail(_ chapter: TopicChapter, topic: TopicDetail) -> some View {
+        let source = chapter.imageSources.first(where: TopicChapterCards.isDisplayable)
+            ?? chapter.nodes.first?.images.first
+            ?? topic.imageURL
+        let fallback = (topic.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
+            .resizable()
+            .scaledToFill()
+        if let source, let url = QuestifyCardArtwork.safeURL(source) {
+            PlayerFeedRemoteImage(
+                url: url,
+                maxPixel: 240,
+                placeholder: { fallback },
+                failure: { fallback }
+            )
+            .accessibilityHidden(true)
+        } else {
+            fallback
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func chapterExpandedContent(_ chapter: TopicChapter, topic: TopicDetail) -> some View {
+        if let desc = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty {
+            Text(verbatim: desc)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        chapterSummary(chapter, locked: chapter.locked)
+        if chapter.locked {
+            if sellsSelfPlay(topic) {
+                Button {
+                    asSignedIn { showingSelfPlay = true }
+                } label: {
+                    Label("topicXcx.paywall.unlock", systemImage: "lock.open.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+            }
+        } else {
+            NavigationLink {
+                TopicChapterView(chapter: chapter, reader: reader, scope: key.scope, publicMerchant: publicMerchant, makeExternalMaps: makeExternalMaps)
+            } label: {
+                HStack {
+                    Text(verbatim: PlayCloseCopy.text("查看章节与地点详情", "View chapter & stops", locale))
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.link)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.link)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func chapterMetaSummary(_ chapter: TopicChapter) -> String? {
+        var parts: [String] = []
+        if let minutes = TopicChapterCards.minutes(chapter) {
+            parts.append(appLocalized("topic.chapterCard.minutes \(minutes)", locale: locale))
+        }
+        if !chapter.nodes.isEmpty {
+            parts.append(appLocalized("topicXcx.routeNote.stops \(chapter.nodes.count)", locale: locale))
+        }
+        if let plays = chapter.templateCount, plays > 0 {
+            parts.append(appLocalized("topic.chapterCard.games \(plays)", locale: locale))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func paywallSectionCard(_ value: TopicDetail) -> some View {
