@@ -42,6 +42,11 @@ import SwiftUI
     /// MP `previewNodeImages` (index.wxml:1139): the station's photos, full size.
     @State private var photosShown = false
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
+
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+    private var cardRadius: CGFloat { look?.cardRadius ?? CYDS.Radius.card }
+    private var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: cardRadius, style: .continuous) }
 
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
     private var done: Bool {
@@ -151,7 +156,7 @@ import SwiftUI
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CYDS.Tone.bg)
+                .background(surface.bg)
             } else {
                 VStack(spacing: 0) {
                     ScrollView {
@@ -171,17 +176,17 @@ import SwiftUI
                             if let reason = refusal, !done {
                                 PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal")
                                     .padding(CYDS.Space.x4)
-                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                                    .background(surface.card, in: cardShape)
                             }
                             if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
                                 PlayExperienceIssueView(issue: issue)
                                     .padding(CYDS.Space.x4)
-                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                                    .background(surface.card, in: cardShape)
                             }
                             if let card = model.aiScores[nodeID] {
                                 PlayAIScoreSection(card: card)
                                     .padding(CYDS.Space.x4)
-                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                                    .background(surface.card, in: cardShape)
                             }
                         }
                         .padding(.horizontal, CYDS.Space.pageX)
@@ -191,12 +196,12 @@ import SwiftUI
                     .scrollIndicators(.hidden)
                     bottomActions
                 }
-                .background(CYDS.Tone.bg)
+                .background(surface.bg)
             }
         } else {
             ContentUnavailableView("nativeR2.city.punch.missing", systemImage: "mappin.slash")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CYDS.Tone.bg)
+                .background(surface.bg)
         }
     }
 
@@ -210,20 +215,21 @@ import SwiftUI
             PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
                                title: node.name ?? "",
                                aspectRatio: 2.4,
-                               cornerRadius: CYDS.Radius.card)
+                               cornerRadius: cardRadius)
                 .overlay {
                     LinearGradient(
                         colors: [Color.black.opacity(0.0), Color.black.opacity(0.16), Color.black.opacity(0.56)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .clipShape(cardShape)
                     .allowsHitTesting(false)
                 }
                 .overlay(alignment: .topLeading) {
                     coverTag(snapshot: snapshot, node: node)
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
+                        .fontDesign(look?.buttonDesign ?? .default)
+                        .foregroundStyle(surface.text)
                         .padding(.horizontal, CYDS.Space.x3)
                         .padding(.vertical, CYDS.Space.x1)
                         .cyGlass(in: Capsule())
@@ -233,7 +239,7 @@ import SwiftUI
                 .overlay(alignment: .topTrailing) {
                     if done {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.title2)
+                            .cyText(.sheetTitle)
                             .symbolRenderingMode(.multicolor)
                             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             .padding(CYDS.Space.x3)
@@ -255,7 +261,8 @@ import SwiftUI
                         Button { photosShown = true } label: {
                             Label { Text("nativeR2.city.punch.photos \(stationPhotos.count)") } icon: { Image(systemName: "photo.on.rectangle") }
                                 .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text)
+                                .fontDesign(look?.buttonDesign ?? .default)
+                                .foregroundStyle(surface.text)
                                 .padding(.horizontal, CYDS.Space.x3)
                                 .padding(.vertical, CYDS.Space.x1)
                                 .cyGlass(in: Capsule())
@@ -273,13 +280,14 @@ import SwiftUI
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(verbatim: node.name ?? "#\(nodeID)")
                     .cyText(.sheetTitle)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .foregroundStyle(surface.text)
+                    .cyLookTitle()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 // MP `metaLine` (index.js:6566-6573): (address || 此处) + (hours ? ' · ' + hours : ''); all-day hours are dropped.
                 metaLine(node: node)
                     .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(surface.text2)
                     .lineLimit(1)
             }
 
@@ -288,7 +296,7 @@ import SwiftUI
                (node.name ?? "").contains(body) == false {
                 Text(verbatim: body)
                     .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(surface.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             placeFacts(snapshot: snapshot, node: node)
@@ -353,14 +361,14 @@ import SwiftUI
                     if index > 0 {
                         Divider()
                             .frame(height: 28)
-                            .overlay(CYDS.Tone.hairline)
+                            .overlay(surface.hairline)
                     }
                     factColumn(item.value, label: item.label)
                         .frame(maxWidth: .infinity)
                 }
             }
             .padding(.vertical, CYDS.Space.x3)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .background(surface.card, in: cardShape)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("nativeR2.city.punch.facts")
         }
@@ -370,12 +378,13 @@ import SwiftUI
         VStack(spacing: CYDS.Space.x1) {
             Text(verbatim: value)
                 .cyText(.numericTitle)
-                .foregroundStyle(CYDS.Tone.text)
+                .fontDesign(look?.titleDesign ?? .default)
+                .foregroundStyle(surface.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(label)
                 .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
+                .foregroundStyle(surface.text2)
                 .lineLimit(1)
         }
         .padding(.horizontal, CYDS.Space.x2)
@@ -398,7 +407,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text("nativeR2.city.punch.arrival")
                 .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
+                .foregroundStyle(surface.text2)
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 if done {
                     // comp-r1 C6 arrival confirmation (MP index.wxml:1104-1110 这一关你已通关 → 前往下一站).
@@ -412,13 +421,15 @@ import SwiftUI
                             Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
                         }
                         .cyText(.body)
-                        Divider().overlay(CYDS.Tone.hairline)
+                        .foregroundStyle(surface.text)
+                        Divider().overlay(surface.hairline)
                     }
                     LabeledContent("nativeR2.city.punch.lock") {
                         Text(LocalizedStringKey(lockKey(offer: offer)))
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .foregroundStyle(surface.text2)
                     }
                     .cyText(.body)
+                    .foregroundStyle(surface.text)
                     .accessibilityIdentifier("nativeR2.city.punch.lock")
                     if let arrival { arrivalPhaseRows(arrival) }
                     if offersStartModes {
@@ -431,11 +442,11 @@ import SwiftUI
             }
             .padding(CYDS.Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .background(surface.card, in: cardShape)
             if !done, offer == .stationTap {
                 Text("playArrival.station.hint")
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text3)
+                    .foregroundStyle(surface.text2)
             }
         }
     }
@@ -446,7 +457,7 @@ import SwiftUI
         if node.latitude != nil {
             let anyDone = snapshot.visibleNodes.contains { snapshot.isDone($0) }
             if !anyDone, location.access == .denied {
-                Text("nativeR2.city.punch.startFooter").font(.footnote).foregroundStyle(.secondary)
+                Text("nativeR2.city.punch.startFooter").cyText(.meta).foregroundStyle(surface.text2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativeR2.city.punch.firstStopNote")
                 enableLocationButton
@@ -454,7 +465,7 @@ import SwiftUI
                     .disabled(model.phase == .submitting)
                     .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
             } else if PlayArrivalAccuracy.isLow(location.fix?.accuracyMeters) {
-                Text("playx.device.lowAccuracy").font(.footnote).foregroundStyle(.secondary)
+                Text("playx.device.lowAccuracy").cyText(.meta).foregroundStyle(surface.text2)
                     .accessibilityIdentifier("nativeR2.city.punch.lowAccuracy")
             } else if location.access == .denied {
                 enableLocationButton
@@ -530,7 +541,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text("nativeR2.city.punch.taskHeader")
                 .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
+                .foregroundStyle(surface.text2)
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // MP game card (index.wxml:1181-1186): the game photo, its title and a one-sentence lede.
                 if let title = node.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
@@ -543,29 +554,31 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                             Text(verbatim: title)
                                 .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
+                                .foregroundStyle(surface.text)
+                                .cyLookTitle()
                                 .fixedSize(horizontal: false, vertical: true)
                             if let lede = CityOrientationPlaceFacts.lede(node.storyText) {
                                 Text(verbatim: lede)
                                     .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .foregroundStyle(surface.text2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("nativeR2.city.punch.game")
-                    Divider().overlay(CYDS.Tone.hairline)
+                    Divider().overlay(surface.hairline)
                 }
                 LabeledContent("nativeR2.city.punch.requirement") {
                     Text(LocalizedStringKey("playx.task." + task.rawValue))
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(surface.text2)
                 }
                 .cyText(.body)
+                .foregroundStyle(surface.text)
                 if let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
                     Text(verbatim: requirement)
                         .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(surface.text2)
                 }
                 if !done, NativeR2Flags.motion2 {
                     // Motion r2 R16: the capture actions this stop accepts, in one expanding bar.
@@ -595,7 +608,7 @@ import SwiftUI
             }
             .padding(CYDS.Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .background(surface.card, in: cardShape)
         }
     }
 

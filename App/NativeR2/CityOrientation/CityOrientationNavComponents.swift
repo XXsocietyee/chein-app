@@ -66,10 +66,14 @@ struct CityOrientationETAText: View {
 /// The paused run (MP index.wxml:557-561, paused = 用时 / 已完成 / 路程 with 继续 · 结束): a tag on the next-stop
 /// banner so the map says the clock is stopped, not only the peek. The pause tint is orange as in the MP.
 struct CityOrientationPausedTag: View {
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
     var body: some View {
         Label("nativeR2.city.paused.tag", systemImage: "pause.circle.fill")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(CYColor.warningText)
+            .cyText(.bodyCompact, weight: .semibold)
+            .fontDesign(look?.buttonDesign ?? .default)
+            .foregroundStyle(look != nil ? surface.link : CYColor.warningText)
             .accessibilityIdentifier("nativeR2.city.paused.tag")
     }
 }
@@ -79,6 +83,8 @@ struct CityOrientationPausedTag: View {
 struct CityOrientationTeamProgressRow: View {
     let team: TeamTrailTeam
     let total: Int
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     private var clampedDone: Int { min(max(team.done, 0), max(total, 0)) }
 
@@ -87,14 +93,21 @@ struct CityOrientationTeamProgressRow: View {
             LabeledContent {
                 if total > 0 {
                     Text(verbatim: "\(clampedDone)/\(total)")
+                        .cyText(.bodyCompact, monospacedDigit: true)
+                        .foregroundStyle(surface.text2)
                         .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: clampedDone)) \(String(describing: total))"))
-                        .monospacedDigit()
                         .contentTransition(.numericText(value: Double(clampedDone)))
                 } else if team.done > 0 {
                     Text("playerGap.trail.done \(team.done)")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(surface.text2)
                 }
             } label: {
-                Label { Text(verbatim: team.name) } icon: {
+                Label {
+                    Text(verbatim: team.name)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(surface.text)
+                } icon: {
                     Image(systemName: "person.crop.circle.fill")
                         .foregroundStyle(NativeR2RoutePath.teamColor(team.colorIndex))
                 }
@@ -122,44 +135,49 @@ struct CityOrientationArrivalCard: View {
     /// MP `post-row` (index.wxml:1171-1174): 「+N 分」 in the accent beside 这一关你已通关.
     var points: Int? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+    private var themeAccent: Color { look != nil ? surface.link : surface.accent }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label("nativeR2.city.arrival.cleared", systemImage: "checkmark.seal.fill")
-                    .font(.headline)
+                    .cyText(.cardTitle)
+                    .cyLookTitle()
                     .foregroundStyle(CYColor.successText)
                     .nativeR2BounceOnAppear()
                 Spacer(minLength: 8)
                 if let points, points > 0 {
                     Text("nativeR2.city.arrival.points \(points)")
-                        .font(.headline)
-                        .monospacedDigit()
-                        .foregroundStyle(CYColor.brand)
+                        .cyText(.cardTitle, monospacedDigit: true)
+                        .fontDesign(look?.titleDesign ?? .default)
+                        .foregroundStyle(themeAccent)
                         .accessibilityIdentifier("nativeR2.city.arrival.points")
                 }
             }
             if total > 0 {
                 ProgressView(value: Double(min(doneCount, total)), total: Double(total)) {
                     Text("nativeR2.city.arrival.progress \(min(doneCount, total)) \(total)")
-                        .font(.subheadline)
-                        .monospacedDigit()
+                        .cyText(.bodyCompact, monospacedDigit: true)
+                        .foregroundStyle(surface.text)
                         .contentTransition(.numericText(value: Double(doneCount)))
                 }
-                .tint(Color.green)
+                .tint(look != nil ? themeAccent : CYDS.Tone.success)
             }
             if let nextName, !nextName.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("nativeR2.city.arrival.next \(nextName)")
-                        .font(.subheadline)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(surface.text)
                         .lineLimit(2)
                     if let nextMeters {
                         HStack(spacing: 6) {
                             Text(verbatim: CityOrientationFormat.distance(nextMeters, locale: locale)).monospacedDigit()
                             CityOrientationETAText(meters: nextMeters)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(surface.text2)
                     }
                 }
             }

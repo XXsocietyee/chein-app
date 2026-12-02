@@ -143,6 +143,7 @@ struct PlayHUDNextStopCard: View {
                 Text(verbatim: stop.name)
                     .cyText(.cardTitle)
                     .foregroundStyle(surface.text)
+                    .cyLookTitle()
                     .lineLimit(2)
                     .cyTextSwap(value: stop.name)
                     .accessibilityAddTraits(.isHeader)
@@ -160,7 +161,7 @@ struct PlayHUDNextStopCard: View {
                     if stop.arrowDegrees != nil {
                         Image(systemName: "location.north.fill")
                             .cyText(.sheetTitle)
-                            .foregroundStyle(surface.text)
+                            .foregroundStyle(look != nil ? surface.link : surface.accent)
                             .rotationEffect(.degrees(shownDegrees))
                             .frame(width: arrowSide, height: arrowSide)
                             .background(surface.raised, in: Circle())
@@ -169,6 +170,7 @@ struct PlayHUDNextStopCard: View {
                     if let distance = stop.distanceText {
                         Text(verbatim: distance)
                             .cyText(.sheetTitle, monospacedDigit: true)
+                            .fontDesign(look?.titleDesign ?? .default)
                             .foregroundStyle(surface.text)
                             .cyNumericRoll(stop.distanceMeters ?? 0)
                             .accessibilityIdentifier("playHUD.distance")
@@ -240,12 +242,13 @@ struct PlayHUDCompactAction: View {
         Button(action: action) {
             Label(titleKey, systemImage: systemImage)
                 .cyText(.label)
-                .foregroundStyle(prominent ? CYDS.Tone.onAccent : surface.text)
+                .fontDesign(look?.buttonDesign ?? .default)
+                .foregroundStyle(prominent ? surface.onAccent : surface.text)
                 .padding(.horizontal, CYDS.Space.x4)
                 .frame(minHeight: CYDS.Size.touch)
                 .background {
                     if prominent {
-                        Capsule().fill(CYDS.Tone.accent)
+                        Capsule().fill(surface.accent)
                     }
                 }
         }

@@ -65,6 +65,11 @@ extension EnvironmentValues {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.cyThemeLook) private var envLook
+
+    private var activeLook: CYThemeLook? { look ?? envLook }
+    private var surface: CYDSSurface { CYDSSurface(look: activeLook) }
+    private var mapAccent: Color { activeLook != nil ? surface.link : surface.accent }
 
     private var route: PlayRouteMapPresentation? {
         guard let snapshot = model.snapshot else { return nil }
@@ -179,7 +184,7 @@ extension EnvironmentValues {
                                 .tag(stop.id)
                         } else {
                             Marker(stopTitle(stop), monogram: Text(verbatim: String(stop.order)), coordinate: coordinate(point))
-                                .tint(stop.state == .current ? CYColor.brand : Color.gray)
+                                .tint(stop.state == .current ? mapAccent : Color.gray)
                                 .tag(stop.id)
                         }
                     }
@@ -189,7 +194,7 @@ extension EnvironmentValues {
                 // Before the start: the 300 m start lock. During the run: the 50 m highlight.
                 MapCircle(center: coordinate(point),
                           radius: model.clock.phase == .idle ? PlayArrivalPolicy.startRadiusMeters : PlayArrivalPolicy.stationHighlightMeters)
-                    .foregroundStyle(CYColor.brand.opacity(0.15))
+                    .foregroundStyle(mapAccent.opacity(0.15))
             }
             // MP `trail-polyline={{fmTrail}}` (index.wxml:237): the player's own walked path.
             if location.walkedPath.count > 1 {
@@ -209,7 +214,8 @@ extension EnvironmentValues {
                 if let last = team.points.last {
                     Annotation(team.name, coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)) {
                         Text(verbatim: teammateInitial(team))
-                            .font(.caption.bold())
+                            .cyText(.caption, weight: .bold)
+                            .foregroundStyle(surface.text)
                             .minimumScaleFactor(0.6)
                             .frame(width: min(teammateMarkerSize, 44), height: min(teammateMarkerSize, 44))
                             .cyGlass(in: Circle())
@@ -221,10 +227,10 @@ extension EnvironmentValues {
         }
         // MP `_applyMapLook` (pages/play/utils/play-look.js:43-53): paper → light paper map, 2077 → a muted dark map,
         // black → the dark map. MapKit's dark appearance is the native black base map.
-        .mapStyle(CYThemeLook.mapKind(for: look) == .black
+        .mapStyle(CYThemeLook.mapKind(for: activeLook) == .black
                   ? .standard(pointsOfInterest: .excludingAll)
                   : .standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, CYThemeLook.mapKind(for: look) == .paper ? .light : .dark)
+        .environment(\.colorScheme, CYThemeLook.mapKind(for: activeLook) == .paper ? .light : .dark)
         // fix-r11 N-r11-2 / comp-r1 C6: no locate-me control, as in the MP (subpackageRoam/session/index.wxml:27,
         // components/cy/route-thumb/index.wxml:6 `show-location="{{false}}"`; only 开启定位 when location is off).
         .mapControls {
@@ -280,7 +286,7 @@ extension EnvironmentValues {
     }
 
     private func segmentStyle(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> AnyShapeStyle {
-        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(CYColor.brand)
+        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(mapAccent)
     }
     /// Done and current legs are solid; legs further ahead are dashed (Maps' "later" style).
     private func segmentDash(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> [CGFloat] {
@@ -309,6 +315,7 @@ extension EnvironmentValues {
 
     @ViewBuilder private var banner: some View {
         if let stop = currentStop {
+            let bannerShape = RoundedRectangle(cornerRadius: activeLook?.cardRadius ?? CYDS.Radius.card, style: .continuous)
             // P-055: the banner always opens the punch sheet (it never punches by itself); the route map
             // stays one tap away in the controls below.
             Button {
@@ -316,57 +323,68 @@ extension EnvironmentValues {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: bannerSymbol)
-                        .font(.title2)
-                        .foregroundStyle(inHighlight ? Color.green : CYColor.brand)
+                        .cyText(.sheetTitle)
+                        .foregroundStyle(inHighlight ? CYDS.Tone.success : mapAccent)
                         .nativeR2SymbolReplace()
                         .nativeR2Bounce(inHighlight)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         if model.clock.phase == .paused { CityOrientationPausedTag() }
                         if inHighlight {
-                            Text("nativeR2.city.banner.arrived").font(.headline)
+                            Text("nativeR2.city.banner.arrived")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(surface.text)
+                                .cyLookTitle()
                         } else if location.access == .denied {
-                            Text("nativeR2.city.banner.locationOff").font(.headline)
+                            Text("nativeR2.city.banner.locationOff")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(surface.text)
+                                .cyLookTitle()
                         } else if let meters = currentDistance {
                             Text(verbatim: CityOrientationFormat.distance(meters, locale: locale))
-                                .font(.title2.bold())
-                                .monospacedDigit()
+                                .cyText(.numericTitle, weight: .bold, monospacedDigit: true)
+                                .foregroundStyle(surface.text)
+                                .cyLookTitle()
                                 .nativeR2RollingNumber(meters)
                         } else {
                             // mp-journey r3 (16:37 sweep): no fix yet (or a paused run without coordinates). MP draws the
                             // navtop only with a real remaining distance, so the banner leads with the stop name, never "—".
                             Text(verbatim: stopTitle(stop))
-                                .font(.title2.bold())
+                                .cyText(.cardTitle)
+                                .foregroundStyle(surface.text)
+                                .cyLookTitle()
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if currentDistance == nil, !inHighlight, location.access != .denied {
                             Text("u10.template.stopNo \(stop.order)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(surface.text2)
                         } else {
                             // MP index.wxml:665 (`.navtop` title line): the target name only.
                             Text(verbatim: stopTitle(stop))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(surface.text2)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         // MP index.wxml:600-604: 公里 · 预计 · 到达, estimated at walking pace.
                         if !inHighlight, location.access != .denied {
                             CityOrientationETAText(meters: currentDistance)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .cyText(.meta)
+                                .foregroundStyle(surface.text2)
                         }
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .cyGlass(in: bannerShape)
+                .overlay(bannerShape.strokeBorder(mapAccent.opacity(0.14), lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .environment(\.cyThemeLook, activeLook)
             .accessibilityHint(Text("nativeR2.city.banner.hint"))
             .accessibilityIdentifier("nativeR2.city.banner")
         }
@@ -438,6 +456,8 @@ extension EnvironmentValues {
     var topPadding: CGFloat = 20
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
     /// Paused dims the stat values only; captions keep `.secondary` contrast (ADA 1128) and the primary (Continue) keeps
     /// full strength (P3).
     private var statsOpacity: Double { model.clock.phase == .paused ? 0.6 : 1 }
@@ -499,34 +519,43 @@ extension EnvironmentValues {
             // The run clock ticks from the monotonic anchor; pausing stops it (PlayRunClock).
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 Text(verbatim: PlayRunElapsedText.format(model.clock.elapsed(monotonicNow: ProcessInfo.processInfo.systemUptime)))
-                    .font(.title2.bold().monospacedDigit())
+                    .cyText(.numericTitle, weight: .bold, monospacedDigit: true)
+                    .foregroundStyle(surface.text)
+                    .cyLookTitle()
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("playx.run.clock")
             }
             .opacity(statsOpacity)
             // P50: the panel title says 已暂停 while paused, so the caption stays 用时 (no 已暂停 … 已暂停).
             Text("nativeR2.city.metric.time")
-                .font(.caption).foregroundStyle(.secondary)
+                .cyText(.caption).foregroundStyle(surface.text2)
         }
         .fixedSize()
     }
     private var distanceCell: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: CityOrientationFormat.distance(walkedMeters > 0 ? walkedMeters : (nextStopMeters ?? 0), locale: locale))
-                .font(.title2.bold().monospacedDigit())
+                .cyText(.numericTitle, weight: .bold, monospacedDigit: true)
+                .foregroundStyle(surface.text)
+                .cyLookTitle()
                 .nativeR2RollingNumber(walkedMeters > 0 ? walkedMeters : (nextStopMeters ?? 0))
                 .opacity(statsOpacity)
             Text(leadsWithNextStop ? "designR2Play.city.metric.toNext" : "nativeR2.city.metric.distance")
-                .font(.caption).foregroundStyle(.secondary)
+                .cyText(.caption).foregroundStyle(surface.text2)
         }
         .fixedSize()
     }
     private var pointsCell: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: points).font(.title2.bold().monospacedDigit()).accessibilityLabel(CYFractionSpeech.label(points))
+            Text(verbatim: points)
+                .cyText(.numericTitle, weight: .bold, monospacedDigit: true)
+                .foregroundStyle(surface.text)
+                .cyLookTitle()
+                .accessibilityLabel(CYFractionSpeech.label(points))
                 .nativeR2RollingNumber(Double(doneCount))
                 .opacity(statsOpacity)
-            Text("nativeR2.city.metric.points").font(.caption).foregroundStyle(.secondary)
+            Text("nativeR2.city.metric.points")
+                .cyText(.caption).foregroundStyle(surface.text2)
         }
         .fixedSize()
     }
@@ -538,6 +567,8 @@ extension EnvironmentValues {
 @MainActor struct CityOrientationPausedPanelHeader: View {
     let canEnd: Bool
     var onEnd: (() -> Void)?
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -559,7 +590,9 @@ extension EnvironmentValues {
 
     private var title: some View {
         Label("nativeR2.city.paused", systemImage: "pause.circle.fill")
-            .font(.headline)
+            .cyText(.cardTitle)
+            .foregroundStyle(surface.text)
+            .cyLookTitle()
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -585,32 +618,44 @@ extension EnvironmentValues {
     /// MP 「导航过去」 (`index.wxml:255`, `openNextStopNav` → `wx.openLocation`): the reviewed external-maps seam. Nil hides it.
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+    private var themeAccent: Color { look != nil ? surface.link : surface.accent }
+
     var body: some View {
         Section("nativeR2.city.next") {
             Button(action: onPunch) {
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(verbatim: CityOrientationFormat.distance(distance, locale: locale))
-                            .monospacedDigit()
+                            .cyText(.bodyCompact, monospacedDigit: true)
+                            .foregroundStyle(surface.text)
                             .contentTransition(.numericText(value: distance ?? 0))
                         CityOrientationETAText(meters: distance)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .cyText(.caption)
+                            .foregroundStyle(surface.text2)
                     }
                 } label: {
                     Text(verbatim: node.name ?? "#\(node.id)")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(surface.text)
+                        .cyLookTitle()
                     Text(LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue))
+                        .cyText(.meta)
+                        .foregroundStyle(surface.text2)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(surface.text)
             }
             .accessibilityIdentifier("referenceTask.open")
             if let address = node.address?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty {
                 Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
-                    .foregroundStyle(.secondary)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(surface.text2)
             }
             if let reason = snapshot.lockReason(node), snapshot.isLocked(node) {
                 Label { Text(verbatim: reason) } icon: { Image(systemName: "lock") }
-                    .foregroundStyle(.secondary)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(surface.text2)
             }
             if let makeExternalMaps {
                 let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
@@ -619,8 +664,12 @@ extension EnvironmentValues {
                     CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)
                 }
             }
-            Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
-                .accessibilityIdentifier("playHUD.hint")
+            Button(action: onHint) {
+                Label("playHUD.hint", systemImage: "lightbulb")
+                    .fontDesign(look?.buttonDesign ?? .default)
+                    .foregroundStyle(themeAccent)
+            }
+            .accessibilityIdentifier("playHUD.hint")
         }
     }
 }
@@ -632,9 +681,14 @@ extension EnvironmentValues {
     let makeModel: @MainActor () -> PlatformExternalMaps
     @State private var model: PlatformExternalMaps?
     @State private var review = false
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
     var body: some View {
         Button { review = true } label: {
             Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                .fontDesign(look?.buttonDesign ?? .default)
+                .foregroundStyle(look != nil ? surface.link : surface.accent)
         }
         .disabled(model == nil || model?.state == .gated || model?.state == .opening)
         .accessibilityIdentifier("nativeR2.city.navigate")
@@ -665,6 +719,9 @@ extension EnvironmentValues {
     /// Nil shows read-only rows (finish summary).
     var onOpen: ((Int) -> Void)? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+    private var themeAccent: Color { look != nil ? surface.link : surface.accent }
     /// Design pass roam (P4): the live run folds punched stops into 已完成 (n); the past stays one tap away.
     @State private var showsDone = false
 
@@ -681,6 +738,8 @@ extension EnvironmentValues {
                     } label: {
                         Label {
                             Text("design.roam.doneSection \(doneStops.count)")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(surface.text)
                         } icon: {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green)
                         }
@@ -699,13 +758,15 @@ extension EnvironmentValues {
     private var header: some View {
         HStack(spacing: CYSpacing.sm) {
             Text("nativeR2.city.legs")
+                .foregroundStyle(surface.text2)
             Spacer(minLength: CYSpacing.sm)
             if !route.stops.isEmpty {
                 Text("design.roam.stepsProgress \(doneStops.count) \(route.stops.count)")
                     .monospacedDigit()
+                    .foregroundStyle(surface.text2)
                     .contentTransition(.numericText(value: Double(doneStops.count)))
                 CYRing(progress: Double(doneStops.count) / Double(route.stops.count),
-                       label: "design.roam.stepsRing", tint: Color.green, diameter: 18, lineWidth: 3) {
+                       label: "design.roam.stepsRing", tint: look != nil ? themeAccent : Color.green, diameter: 18, lineWidth: 3) {
                     EmptyView()
                 }
                 .accessibilityHidden(true)
@@ -717,7 +778,7 @@ extension EnvironmentValues {
 
     @ViewBuilder private func stopRow(_ stop: PlayRouteMapPresentation.Stop) -> some View {
         if let onOpen {
-            Button { onOpen(stop.id) } label: { row(stop).foregroundStyle(.primary) }
+            Button { onOpen(stop.id) } label: { row(stop).foregroundStyle(surface.text) }
                 .accessibilityIdentifier("playx.node.\(stop.id)")
         } else {
             row(stop).accessibilityIdentifier("nativeR2.city.leg.\(stop.id)")
@@ -726,12 +787,23 @@ extension EnvironmentValues {
     private func row(_ stop: PlayRouteMapPresentation.Stop) -> some View {
         LabeledContent {
             Text(LocalizedStringKey(stop.state.labelKey))
+                .cyText(.meta)
+                .foregroundStyle(stop.state == .current ? themeAccent : surface.text2)
         } label: {
             Label {
-                Text(verbatim: "\(stop.order) · " + name(stop))
+                if stop.state == .current {
+                    Text(verbatim: "\(stop.order) · " + name(stop))
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(surface.text)
+                        .cyLookTitle()
+                } else {
+                    Text(verbatim: "\(stop.order) · " + name(stop))
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(surface.text)
+                }
             } icon: {
                 Image(systemName: stop.state.symbol)
-                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? CYColor.brand : Color.secondary)
+                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? themeAccent : surface.text2)
             }
         }
     }
@@ -747,6 +819,9 @@ struct CityOrientationTeammatesSection: View {
     let teams: [TeamTrailTeam]
     /// Control points on the route; 0 shows the count only (comp-r1 C6 team progress).
     var total: Int = 0
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
     var body: some View {
         Section {
             ForEach(teams) { team in
@@ -754,8 +829,12 @@ struct CityOrientationTeammatesSection: View {
             }
         } header: {
             Text("nativeR2.city.teammates")
+                .foregroundStyle(surface.text2)
         } footer: {
-            if teams.isEmpty { Text("nativeR2.city.teammates.none") }
+            if teams.isEmpty {
+                Text("nativeR2.city.teammates.none")
+                    .foregroundStyle(surface.text2)
+            }
         }
         .accessibilityIdentifier("nativeR2.city.teammates")
     }
@@ -767,13 +846,16 @@ struct CityOrientationTeamStack: View {
     let teams: [TeamTrailTeam]
     @ScaledMetric(relativeTo: .caption) private var faceSize: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
     var body: some View {
         HStack(spacing: CYSpacing.xs) {
             if !dynamicTypeSize.isAccessibilitySize {
                 HStack(spacing: -8) {
                     ForEach(teams.prefix(3)) { team in
                         Text(verbatim: initial(team))
-                            .font(.caption.bold())
+                            .cyText(.caption, weight: .bold)
                             .foregroundStyle(.white)
                             .frame(width: min(faceSize, 36), height: min(faceSize, 36))
                             .background(Circle().fill(NativeR2RoutePath.teamColor(team.colorIndex)))
@@ -783,7 +865,9 @@ struct CityOrientationTeamStack: View {
                 .accessibilityHidden(true)
             }
             Text("design.roam.teamsOnRoute \(teams.count)")
-                .font(.footnote.weight(.semibold))
+                .cyText(.meta, weight: .semibold)
+                .fontDesign(look?.buttonDesign ?? .default)
+                .foregroundStyle(surface.text)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
