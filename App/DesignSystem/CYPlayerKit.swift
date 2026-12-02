@@ -147,14 +147,33 @@ extension View {
         modifier(CYRootHeaderModifier(tab: tab, titleKey: titleKey))
     }
 
-    /// Apple native large title: starts top-left large and smoothly collapses to centered inline on scroll.
+    /// Apple iOS 26 native transparent gradient top edge — NEVER a solid dark top bar box.
+    /// Content and full-bleed photos scroll smoothly underneath with a soft edge fade.
+    @ViewBuilder
+    func cyTransparentEdgeNav() -> some View {
+        if #available(iOS 26.0, *) {
+            self
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            self
+                .toolbarBackground(.hidden, for: .navigationBar)
+        }
+    }
+
+    /// Apple native large title: starts top-left large and smoothly collapses to centered inline on scroll,
+    /// with a soft transparent top edge (never a solid header bar box).
     func cyLargePageTitle(_ key: String.LocalizationValue) -> some View {
-        appNavigationTitle(key).navigationBarTitleDisplayMode(.large)
+        appNavigationTitle(key)
+            .navigationBarTitleDisplayMode(.large)
+            .cyTransparentEdgeNav()
     }
 
     /// Apple native large title from server text.
     func cyLargePageTitle(verbatim title: String) -> some View {
-        navigationTitle(title).navigationBarTitleDisplayMode(.large)
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.large)
+            .cyTransparentEdgeNav()
     }
 }
 
@@ -168,6 +187,7 @@ private struct CYRootHeaderModifier: ViewModifier {
         content
             .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: titleKey ?? tab.titleKey), locale: locale))
             .navigationBarTitleDisplayMode(.large)
+            .cyTransparentEdgeNav()
     }
 }
 
