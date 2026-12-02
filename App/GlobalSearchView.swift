@@ -831,13 +831,18 @@ struct GlobalSearchLoadingSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             ForEach(0..<3, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "Placeholder result name")
-                        .font(.headline)
-                    Text(verbatim: "Placeholder distance and area line")
-                        .font(.subheadline)
+                HStack(spacing: CYDS.Space.x3) {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.control, style: .continuous)
+                        .fill(CYDS.Tone.raised)
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "Placeholder result name")
+                            .cyText(.cardTitle)
+                        Text(verbatim: "Placeholder distance and area line")
+                            .cyText(.meta)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.vertical, 2)
@@ -850,8 +855,83 @@ struct GlobalSearchLoadingSkeleton: View {
     }
 }
 
-/// Progressive-blur photo card for topic/activity search results with covers (`CYPhotoCard`),
-/// falling back to a dark Revolut grouped card wrapping `SearchMapCard` for row-style items.
+/// Bundled photographic cover art for search result thumbnails when offline or without a remote image URL.
+private enum GlobalSearchFallbackArt {
+    private static let topicCovers: [Image] = [
+        MPAsset.BannerCover.feNight,
+        MPAsset.BannerCover.pagesTemplatedetailArtCoversTopicTreasureHunter,
+        MPAsset.BannerCover.feCoffee,
+        MPAsset.BannerCover.pagesTemplatedetailArtCoversTopicOldMovie
+    ]
+    private static let activityCovers: [Image] = [
+        MPAsset.BannerCover.event,
+        MPAsset.BannerCover.homeBannerFriends,
+        MPAsset.BannerCover.feFriends,
+        MPAsset.BannerCover.cityCamera
+    ]
+    private static let clubCovers: [Image] = [
+        MPAsset.BannerCover.homeBannerClub,
+        MPAsset.BannerCover.clubCoverDefault,
+        MPAsset.BannerCover.feMove
+    ]
+    private static let merchantCovers: [Image] = [
+        MPAsset.BannerCover.feTea,
+        MPAsset.BannerCover.homeBannerMerchant,
+        MPAsset.BannerCover.pagesTemplatedetailArtCoversTopicFlavorTour,
+        MPAsset.BannerCover.mer1
+    ]
+
+    static func image(for kind: GlobalSearchKind, title: String) -> Image {
+        if kind == .topic, let art = TemplateShelfArt.topicCover(title) { return art }
+        if kind == .activity, let art = TemplateShelfArt.gameCover(title) { return art }
+        let bucket: [Image]
+        switch kind {
+        case .topic: bucket = topicCovers
+        case .activity: bucket = activityCovers
+        case .club: bucket = clubCovers
+        case .merchant: bucket = merchantCovers
+        }
+        let seed = title.utf8.reduce(0) { $0 &+ Int($1) }
+        return bucket[abs(seed) % bucket.count]
+    }
+
+    static func templateImage(for row: GlobalTemplateSearchRow) -> Image {
+        if row.kind == .topicTemplate, let art = TemplateShelfArt.topicCover(row.title) { return art }
+        if row.kind != .topicTemplate, let art = TemplateShelfArt.gameCover(row.title) { return art }
+        let bucket = row.kind == .topicTemplate ? topicCovers : activityCovers
+        let seed = row.title.utf8.reduce(0) { $0 &+ Int($1) }
+        return bucket[abs(seed) % bucket.count]
+    }
+}
+
+/// Leading 56×56 cover thumbnail (or circular avatar for clubs) that always renders rich photography.
+private struct GlobalSearchThumb: View {
+    let url: URL?
+    let fallback: Image
+    let isCircular: Bool
+
+    var body: some View {
+        Group {
+            if let url {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback.resizable().scaledToFill()
+                    }
+                }
+            } else {
+                fallback.resizable().scaledToFill()
+            }
+        }
+        .frame(width: 56, height: 56)
+        .clipShape(isCircular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: CYDS.Radius.control, style: .continuous)))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Search result card: progressive-blur photo card when a live topic/activity has a remote cover,
+/// otherwise a crisp dark Revolut card with a 56×56 leading cover thumbnail (or circular avatar for clubs).
 private struct GlobalSearchResultCard: View {
     let row: GlobalSearchRow
     let offline: Bool
@@ -861,6 +941,7 @@ private struct GlobalSearchResultCard: View {
     private var usesPhotoCard: Bool {
         (row.kind == .topic || row.kind == .activity) && !typeSize.isAccessibilitySize && coverURL != nil
     }
+    private var fallbackArt: Image { GlobalSearchFallbackArt.image(for: row.kind, title: row.title) }
 
     var body: some View {
         if usesPhotoCard, let url = coverURL {
@@ -869,13 +950,7 @@ private struct GlobalSearchResultCard: View {
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
-                        CYDS.Tone.raised
-                            .overlay {
-                                Image(systemName: row.kind.symbol)
-                                    .cyText(.pageTitle)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .accessibilityHidden(true)
-                            }
+                        fallbackArt.resizable().scaledToFill()
                     }
                 }
             } caption: {
@@ -902,28 +977,59 @@ private struct GlobalSearchResultCard: View {
             }
             .accessibilityElement(children: .combine)
         } else {
-            HStack(spacing: CYDS.Space.x2) {
-                SearchMapCard(row: row, offline: offline)
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                GlobalSearchThumb(url: coverURL, fallback: fallbackArt, isCircular: row.kind == .club)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Group {
+                        if row.title.isEmpty { Text("searchMap.untitled") } else { Text(verbatim: row.title) }
+                    }
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    if let detail = row.detail, !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: CYDS.Space.x2) {
+                        Text(row.kind.titleKey)
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, 2)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                        if let firstTag = row.tags.first, !firstTag.isEmpty {
+                            Text(verbatim: firstTag)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CYDS.Space.x4)
+            .padding(CYDS.Space.x3)
             .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .accessibilityElement(children: .combine)
         }
     }
 }
 
 /// Progressive-blur photo card for template search results with covers (`CYPhotoCard`),
-/// falling back to a dark Revolut grouped card wrapping `GlobalTemplateResultRow`.
+/// falling back to a dark Revolut card with a 56×56 leading cover thumbnail.
 private struct GlobalSearchTemplateCard: View {
     let row: GlobalTemplateSearchRow
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.themeDomain) private var themeDomain
 
     private var coverURL: URL? { QuestifyCardArtwork.safeURL(row.imageURL) }
+    private var fallbackArt: Image { GlobalSearchFallbackArt.templateImage(for: row) }
     private var kindKey: LocalizedStringKey {
         if themeDomain == .merchant { return row.kind == .topicTemplate ? "searchMap.kind.topicTemplate" : "searchMap.kind.playTemplate" }
         return row.kind == .topicTemplate ? "searchMap.kind.topic" : "discovery.games"
@@ -936,7 +1042,7 @@ private struct GlobalSearchTemplateCard: View {
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
-                        CYDS.Tone.raised
+                        fallbackArt.resizable().scaledToFill()
                     }
                 }
             } caption: {
@@ -960,8 +1066,35 @@ private struct GlobalSearchTemplateCard: View {
             }
             .accessibilityElement(children: .combine)
         } else {
-            HStack(spacing: CYDS.Space.x2) {
-                GlobalTemplateResultRow(row: row)
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                GlobalSearchThumb(url: coverURL, fallback: fallbackArt, isCircular: false)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: row.title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    if let detail = row.detail, !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: CYDS.Space.x2) {
+                        Text(kindKey)
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, 2)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                        if row.previewOnly {
+                            Text("searchMap.template.previewOnly")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if !row.previewOnly {
                     Image(systemName: "chevron.right")
                         .cyText(.meta, weight: .semibold)
@@ -970,8 +1103,9 @@ private struct GlobalSearchTemplateCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CYDS.Space.x4)
+            .padding(CYDS.Space.x3)
             .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .accessibilityElement(children: .combine)
         }
     }
 }

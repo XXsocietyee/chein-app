@@ -152,28 +152,31 @@ extension EnvironmentValues {
     }
 }
 
-/// One visible row per GET template, on the decoded message. A closed lease and a nil
-/// `issue` result show an em dash and are not a successful preview.
+/// Renders recipient-preview rows only when an attachment grant is actually issued for this message.
+/// Closed / unissued grants never print raw diagnostic lines inside chat bubbles.
 struct IMRecipientPreviewRow: View {
     let message: MessagingMessage
     let input: IMRecipientPreviewInput
     @Environment(\.imPreviewInk) private var ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text("im.preview.section", tableName: "IMRecipientPreview")
-                .cyText(.body)
-                .foregroundStyle(ink.secondary)
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityHint(Text("curA11y.imPreview.hint", tableName: "CurA11y"))
-            ForEach(IMRecipientPreviewBoard.lines(message: message, input: input)) { line in
-                IMRecipientPreviewLineView(line: line, messageID: message.id)
+        let issuedLines = IMRecipientPreviewBoard.lines(message: message, input: input).filter { $0.kind == .issued }
+        if !issuedLines.isEmpty {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text("im.preview.section", tableName: "IMRecipientPreview")
+                    .cyText(.meta)
+                    .foregroundStyle(ink.secondary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHint(Text("curA11y.imPreview.hint", tableName: "CurA11y"))
+                ForEach(issuedLines) { line in
+                    IMRecipientPreviewLineView(line: line, messageID: message.id)
+                }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("im.preview.\(message.id)")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("im.preview.\(message.id)")
     }
 }
 

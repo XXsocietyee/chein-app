@@ -37,24 +37,22 @@ struct MessagingHomeView: View {
         .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
         .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
         .cyPageTitle("messaging.title") // PC-D-8-2
+        .cyTransparentEdgeNav()
         .themeDomain(merchantChrome ? .merchant : .player)
         .cyHideTabBar()
     }
     private var signedInBody: some View {
         VStack(spacing: 0) {
-            Picker("messaging.scope", selection: $box) {
-                Group {
-                    if inboxUnread > 0 { Text("im.list.box.inboxBadge \(inboxUnread)") } else { Text("im.list.box.inbox") }
-                }.tag(MessagingBox.inbox)
-                Text("im.list.box.outbox").tag(MessagingBox.outbox)
-            }
-            .cyAdaptiveSegmented()
-            .labelsHidden()
+            let inboxItem: CYTabBarItem<MessagingBox> = inboxUnread > 0
+                ? CYTabBarItem(MessagingBox.inbox, "im.list.box.inboxBadge \(inboxUnread)")
+                : CYTabBarItem(MessagingBox.inbox, "im.list.box.inbox")
+            CYTextTabBar(
+                [inboxItem, CYTabBarItem(MessagingBox.outbox, "im.list.box.outbox")],
+                selection: $box
+            )
+            .padding(.horizontal, CYDS.Space.pageX)
             .accessibilityLabel(Text("messaging.scope"))
-            .padding(.horizontal)
-            .padding(.bottom, 8)
             .accessibilityIdentifier("messaging.list.scope")
-            .sensoryFeedback(.selection, trigger: box)
             if let predictionEntry { predictionEntry().padding(.horizontal) }
             switch box {
             case .inbox:
@@ -71,8 +69,11 @@ struct MessagingHomeView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
             }
         }
+        .background(CYDS.Tone.bg)
     }
 }
 
@@ -135,6 +136,8 @@ private struct MessagingConversationListView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .toolbar {
                 // Leading on the tab root (no Back button here) so the trailing side keeps two actions.
                 ToolbarItem(placement: .topBarLeading) {
