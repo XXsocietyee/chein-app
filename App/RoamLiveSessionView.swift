@@ -264,6 +264,18 @@ import QuestifyCore
         .presentationDetents([.medium, .large], selection: $sessionDetent)
         .presentationDragIndicator(.visible)
     }
+    /// Dismisses `sessionSheet` before presenting a sibling parent-attached sheet so UIKit never drops it.
+    private func presentAfterDismissingSessionSheet(_ action: @escaping @MainActor () -> Void) {
+        if sessionSheetShown {
+            sessionSheetShown = false
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                action()
+            }
+        } else {
+            action()
+        }
+    }
     private var fogOnBinding: Binding<Bool> {
         Binding(get: { !fogOff }, set: { fogOff = RoamFogPreference.setFogOff(!$0, in: .standard) })
     }
@@ -1167,7 +1179,7 @@ import QuestifyCore
                     }
                 }
                 // MP pcard__rules (pages/roam/index.wxml:550): the info button on the goal row opens 怎么玩.
-                Button { howToShown = true } label: {
+                Button { presentAfterDismissingSessionSheet { howToShown = true } } label: {
                     Image(systemName: "info.circle")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
@@ -1227,7 +1239,7 @@ import QuestifyCore
                 }
                 if canFinish {
                     // Same confirmation dialog and identifier; a secondary system button beside the primary one.
-                    Button(role: .destructive) { confirmFinish = true } label: {
+                    Button(role: .destructive) { presentAfterDismissingSessionSheet { confirmFinish = true } } label: {
                         Label("roam.live.finish", systemImage: "flag.checkered")
                             .frame(minHeight: CYSpacing.minTouchTarget)
                     }
@@ -1240,7 +1252,10 @@ import QuestifyCore
     }
     /// 开始 tapped: start through the same path as before. A refused start re-enables the button.
     private func commitGo() {
-        if CLLocationManager().authorizationStatus == .notDetermined { showingLocationPriming = true; return }
+        if CLLocationManager().authorizationStatus == .notDetermined {
+            presentAfterDismissingSessionSheet { showingLocationPriming = true }
+            return
+        }
         goCommitted = true
         Task {
             await SessionOfflineSyncModel.shared.performWriteOptIn(
@@ -1261,7 +1276,9 @@ import QuestifyCore
                     let context = RoamPausedBrowseContext.capture(kind: kind, owner: owner, reader: reader)
                     if let context {
                         Button {
-                            browse.open(context, entryID: entryID, owner: owner, reader: reader)
+                            presentAfterDismissingSessionSheet {
+                                browse.open(context, entryID: entryID, owner: owner, reader: reader)
+                            }
                         } label: {
                             Label(LocalizedStringKey(kind.titleKey), systemImage: kind.symbol)
                         }
@@ -1357,7 +1374,7 @@ import QuestifyCore
                         RoamShopVisitorsStack(source: RoamPlayerExtrasService.VisitorSource(sourceType: 2, sourceID: shop.id),
                                               visitors: shopVisitors.visitors[RoamPlayerExtrasService.VisitorSource(sourceType: 2, sourceID: shop.id)])
                         if let topic = RoamLiveTopicShop(shop: shop), roamGap != nil {
-                            Button { topicShop = topic } label: {
+                            Button { presentAfterDismissingSessionSheet { topicShop = topic } } label: {
                                 Label("roam.live.topic.entry", systemImage: "map")
                             }
                             .buttonStyle(.cy(.text, .l, fullWidth: false))
@@ -1371,7 +1388,8 @@ import QuestifyCore
                                 Task {
                                     await owner.visitRegisteredShop(shop)
                                     if owner.registeredShopConfirmed(shop) {
-                                        checkin = RoamCheckinTarget(place: shop.addressName.isEmpty ? nil : shop.addressName, at: Date())
+                                        let target = RoamCheckinTarget(place: shop.addressName.isEmpty ? nil : shop.addressName, at: Date())
+                                        presentAfterDismissingSessionSheet { checkin = target }
                                     }
                                 }
                             }
@@ -1441,7 +1459,8 @@ import QuestifyCore
                             visitFailure = .init(shop: shop, errorID: String(reflecting: failed), gap: owner.gapMeters(place, shop: shop))
                         } else { visitFailure = nil }
                         if owner.actionConfirmed(place, shop: shop) {
-                            checkin = RoamCheckinTarget(place: place.name.isEmpty ? nil : place.name, at: Date())
+                            let target = RoamCheckinTarget(place: place.name.isEmpty ? nil : place.name, at: Date())
+                            presentAfterDismissingSessionSheet { checkin = target }
                         }
                         if !shop, !before, owner.actionConfirmed(place, shop: false) {
                             MiniProgramAnalytics.track(analytics, "roam_poi_found", bizType: "roam",

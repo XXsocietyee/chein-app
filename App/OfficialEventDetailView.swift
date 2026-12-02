@@ -483,8 +483,21 @@ extension OfficialEventDetailView {
 
     private func officialFullBleedHero(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
         CYFullBleedHero(height: dynamicTypeSize.isAccessibilitySize ? 440 : 380, blurStart: 0.42) {
-            if !reader.isOfflineExample, let cover = event.coverImage, !cover.isEmpty {
-                CYCachedAsyncImage(cover, role: .cover)
+            if !reader.isOfflineExample, let cover = event.coverImage, !cover.isEmpty, let url = QuestifyCardArtwork.safeURL(cover) {
+                Color.clear.overlay {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            MPAsset.BannerCover.feNight
+                                .resizable()
+                                .scaledToFill()
+                        }
+                    }
+                }
+                .clipped()
             } else {
                 MPAsset.BannerCover.feNight
                     .resizable()

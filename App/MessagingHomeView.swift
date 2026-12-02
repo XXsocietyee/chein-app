@@ -107,7 +107,7 @@ private struct MessagingConversationListView: View {
         }
         .background(CYDS.Tone.bg)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 if expanded != nil {
                     let conversations = loadedConversations
                     let summary = IMInboxSummary(conversations: conversations)
@@ -160,7 +160,6 @@ private struct MessagingConversationListView: View {
         .onChange(of: query) { _, _ in displayLimit = 30 }
         .onChange(of: selectedTab) { _, _ in displayLimit = 30 }
         .onChange(of: selectedHub) { _, _ in displayLimit = 30 }
-        .themeDomain(.player)
     }
 
     // MARK: - Discord Left Server / DM Rail

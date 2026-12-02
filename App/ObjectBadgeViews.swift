@@ -121,8 +121,19 @@ private enum ObjectBadgeWallColumns {
                 }
             }
             .sheet(item: $selectedBadgeModal) { item in
-                CYBadgeStampModal(item: item)
-                    .accessibilityIdentifier("objects.badge.detail")
+                CYBadgeStampModal(
+                    item: item,
+                    detailTitle: ChannelCopy.text("查看完整详情", "View full details", locale: locale),
+                    onOpenDetail: {
+                        let slotID = item.id
+                        selectedBadgeModal = nil
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(300))
+                            openSlot = slotID
+                        }
+                    }
+                )
+                .accessibilityIdentifier("objects.badge.detail")
             }
             .sensoryFeedback(.impact(weight: .light), trigger: badgeTapTick)
         }.cyPlainPlayer().modifier(ObjectBadgeWallTitleModifier(key: "profile.badges.title"))
@@ -143,6 +154,7 @@ private enum ObjectBadgeWallColumns {
     private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall, accentIndex: Int = 0) -> some View {
         let isNew = ObjectBadgeAlbumItem.isNew(badge) && !seen.contains(ObjectBadgeAlbumItem.seenKey(badge))
         return Button {
+            $seen.mark(ObjectBadgeAlbumItem.seenKey(badge))
             badgeTapTick += 1
             selectedBadgeModal = makeBadgeModalItem(badge, identifier: identifier, wall: wall, accentIndex: accentIndex)
         } label: {

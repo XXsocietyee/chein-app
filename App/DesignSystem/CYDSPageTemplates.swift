@@ -39,10 +39,15 @@ extension View {
     /// The content keeps scrolling under it and gets the bottom inset it needs to clear the button.
     func cyFloatingPrimary<Actions: View>(@ViewBuilder _ actions: @escaping () -> Actions) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            actions()
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x2)
+            VStack(spacing: 0) {
+                Divider()
+                    .overlay(CYDS.Tone.hairline)
+                actions()
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x2)
+            }
+            .background(CYDS.Tone.bg)
         }
     }
 

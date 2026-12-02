@@ -988,6 +988,8 @@ public struct ClubChannelMessagingView: View {
 
     private func selectChannel(_ channelID: Int64) {
         showChannelList = false
+        activeReplyTarget = nil
+        composerText = ""
         messagesByChannelID[selectedChannelID] = viewportState.messages
         selectedChannelID = channelID
         unreadByChannelID[channelID] = 0
