@@ -50,12 +50,14 @@ enum OfficialDetailID {
     @State private var visit = UUID()
     @State private var readback = UUID()
     @State private var visible = false
+    @State private var heroScrolledAway = false
     /// PC-C-4-3: MP share button in the CTA bar opens the share card for the loaded event.
     @State private var shareEvent: OfficialEvent?
     /// K50-P03: one SIGNUP command flow per page; its recovery card is the first row (MP od-root `recoveryShown`).
     @State private var signupFlow: OfficialSignupCommandFlow?
     @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Source official-detail: a missing event exits to the list; a network failure keeps retry.
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
         switch OfficialDetailLoadFailure(error) {
@@ -73,43 +75,47 @@ enum OfficialDetailID {
         }
     }
     /// PC-C-4-3: share card for an official event. Unknown facts stay out (em dash on the card, never a guess).
-    /// Split out of `body` so the detail list type-checks in reasonable time.
+    /// Split out of `body` so the detail scroll view type-checks in reasonable time.
     @ViewBuilder private func safetyNotice(event: OfficialEvent) -> some View {
         if let notice = event.safetyNoticeTitle, event.signed != true {
-            Section {
+            CYGroupedSectionCard {
+                Text(verbatim: OfficialReadCopy.safetyNoticeHeading(locale: locale))
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
                 Text(verbatim: notice)
+                    .cyText(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier(OfficialDetailID.leaf("safetyNotice"))
-            } header: {
-                Text(verbatim: OfficialReadCopy.safetyNoticeHeading(locale: locale))
             }
         }
     }
-    /// Split out of `body` so the detail list type-checks in reasonable time.
+    /// Split out of `body` so the detail scroll view type-checks in reasonable time.
     @ViewBuilder private func rewardsAndCollective(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
         // R7-PC-C4-3 (MP official-detail/index.wxml:155-156): no configured reward, no section.
         if !event.rewards.isEmpty {
-        Section("official.detailParity.rewards.heading") {
-            // MP _rewards: settlement badge / coupon / growth points, then the collective coupon with its conditions.
-            ForEach(Array(event.rewards.enumerated()), id: \.offset) { _, reward in
-                switch reward {
-                case .badge: Label("activityR3.official.detail.reward.badge", systemImage: "seal")
-                case .coupon: Label("activityR3.official.detail.reward.coupon", systemImage: "ticket")
-                case .experience(let amount): Label("activityR3.official.detail.reward.xp \(amount)", systemImage: "sparkles")
-                case .collectiveCoupon:
-                    if Self.collectiveGoalEnabled(event.collective) {
-                        Label("activityR3.official.detail.reward.collective", systemImage: "person.3")
-                    } else {
-                        Label("activityR3.official.detail.reward.collectiveOff", systemImage: "person.3")
+            CYGroupedSectionCard("official.detailParity.rewards.heading") {
+                // MP _rewards: settlement badge / coupon / growth points, then the collective coupon with its conditions.
+                ForEach(Array(event.rewards.enumerated()), id: \.offset) { index, reward in
+                    if index > 0 { Divider() }
+                    switch reward {
+                    case .badge: Label("activityR3.official.detail.reward.badge", systemImage: "seal")
+                    case .coupon: Label("activityR3.official.detail.reward.coupon", systemImage: "ticket")
+                    case .experience(let amount): Label("activityR3.official.detail.reward.xp \(amount)", systemImage: "sparkles")
+                    case .collectiveCoupon:
+                        if Self.collectiveGoalEnabled(event.collective) {
+                            Label("activityR3.official.detail.reward.collective", systemImage: "person.3")
+                        } else {
+                            Label("activityR3.official.detail.reward.collectiveOff", systemImage: "person.3")
+                        }
                     }
                 }
             }
-        }.accessibilityIdentifier(OfficialDetailID.rewards)
+            .accessibilityIdentifier(OfficialDetailID.rewards)
         }
         if let collective = event.collective, collective.enabled {
-            Section("official.collective") {
-                VStack(alignment: .leading, spacing: 8) {
+            CYGroupedSectionCard("official.collective") {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(alignment: .firstTextBaseline) {
                         OfficialCollectiveHeadline(percent: collective.percent)
                         Spacer()
@@ -118,8 +124,12 @@ enum OfficialDetailID {
                     if let fraction = collective.displayFraction {
                         ProgressView(value: fraction).accessibilityHidden(true)
                     }
-                    Text(LocalizedStringKey(presentation.collectiveTipKey)).font(.subheadline).foregroundStyle(.secondary)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier(OfficialDetailID.collective)
+                    Text(LocalizedStringKey(presentation.collectiveTipKey))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(OfficialDetailID.collective)
             }
         }
     }
@@ -159,166 +169,16 @@ enum OfficialDetailID {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {
-            List {
-                signupRecovery()
-                if page.phase == .unknown {
-                    Label("official.detailPage.unknown", systemImage: "questionmark.circle")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier(OfficialDetailID.unknown)
-                }
-                OfficialEventCard(event: event).questifyCardListRow()
-                HStack(spacing: 8) {
-                    Text(LocalizedStringKey(presentation.categoryKey)).font(.subheadline).foregroundStyle(.secondary)
-                    // MP official-detail/index.wxml:31: the 城瘾官方 organizer logo.
-                    MPAsset.BrandLogo.cyLogoMark.resizable().scaledToFill()
-                        .frame(width: 24, height: 24).clipShape(Circle()).accessibilityHidden(true)
-                    Text("official.detailParity.organizer").font(.subheadline).foregroundStyle(.secondary)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier(OfficialDetailID.organizer)
-                Section("official.facts") {
-                    OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget).accessibilityIdentifier(OfficialDetailID.facts)
-                    // R7-PC-C4-3: MP official-detail has no 价格 row (index.wxml:155-156), so no 暂无价格信息 placeholder either.
-                }
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(verbatim: event.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        if let intro = presentation.intro { Text(verbatim: intro).foregroundStyle(.secondary).textSelection(.enabled) }
-                        // MP od-location: the event city with a map pin.
-                        if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                .font(.subheadline)
-                        }
-                    }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(OfficialDetailID.overview)
-                }
-                // MP cy-event-attendance sits right after the overview and only for v2 events.
-                if event.isV2 && reader.isAuthenticated {
-                    OfficialAttendanceSectionView(
-                        eventID: id,
-                        activityID: OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) ?? id,
-                        organizer: false
-                    )
-                }
-                if !presentation.cards.isEmpty {
-                    Section("official.detailParity.cardsHeading") {
-                        ForEach(presentation.cards, id: \.index) { card in
-                            VStack(alignment: .leading, spacing: 4) {
-                                OfficialDetailTextView(value: card.title).font(.headline)
-                                OfficialDetailTextView(value: card.description).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }.accessibilityIdentifier(OfficialDetailID.cards)
-                }
-                if let story = presentation.storyDetail {
-                    Section("official.detailParity.storyHeading") {
-                        Text(verbatim: story).textSelection(.enabled).accessibilityIdentifier(OfficialDetailID.story)
-                    }
-                }
-                if event.isV2 {
-                    Section {
-                        if event.signed != true {
-                            Text("roam.official.signupFirst").font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if event.paused {
-                            if let reason = presentation.pausedReason { Text("official.detailParity.tasks.paused \(reason)").foregroundStyle(CYColor.dangerText) }
-                            else { Text("official.detailParity.tasks.pausedDefault").foregroundStyle(CYColor.dangerText) }
-                        }
-                        if presentation.missions.isEmpty { ContentUnavailableView("activityR3.official.detail.tasks.empty", systemImage: "checklist") }
-                        if topicNameFailed {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("official.w206.detail.topicName.failed").font(.subheadline)
-                                Text("official.w206.detail.topicName.stillOpen").font(.footnote).foregroundStyle(.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier(OfficialDetailID.topicNameError)
-                        }
-                        ForEach(presentation.missions, id: \.index) { mission in
-                            let topicID = mission.binding?.themeTopicID
-                            let linked = event.missions.indices.contains(mission.index)
-                                ? OfficialDetailTopicLinks.linkedTopic(event.missions[mission.index], signed: event.signed == true) : nil
-                            if let topicLinks, let linked {
-                                NavigationLink { topicLinks.destination(linked) } label: {
-                                    OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
-                                }.accessibilityIdentifier("official.mission.\(mission.index)")
-                            } else {
-                                OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
-                                    .accessibilityIdentifier("official.mission.\(mission.index)")
-                                OfficialMissionRoamJumpButton(event: event, missionIndex: mission.index, action: mission.action, onOpenRoam: onOpenRoam)
-                            }
-                        }
-                    } header: {
-                        HStack {
-                            Text("official.detailParity.tasks.heading")
-                            Spacer()
-                            if let key = presentation.eligibilityKey { Text(LocalizedStringKey(key)) }
-                        }.accessibilityIdentifier(OfficialDetailID.tasks)
-                    }
-                }
-                // R9-PC-C4-1: MP 赛事榜单 follows 我的活动任务 (pages/activity/official-detail/index.wxml:143-153).
-                if let board = event.leaderboard {
-                    OfficialEventLeaderboardRead(board: board)
-                }
-                rewardsAndCollective(event: event, presentation: presentation)
-                // R3: no reward footnote: the MP shows none (each reward line already states its condition).
-                safetyNotice(event: event)
-                // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
-                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
-                Section("official.participation") {
-                    Text(LocalizedStringKey(reader.isAuthenticated ? event.participationKey : event.statusKey)).accessibilityIdentifier("official.participationState")
-                    if event.paused, let reason = event.pausedReason, !reason.isEmpty { Text(verbatim: reason) }
-                    if reader.isAuthenticated {
-                        if event.signed == true {
-                            if event.isV2 {
-                                LabeledContent {
-                                    Text(verbatim: "\(event.completedMissionCount)/\(event.missions.count)")
-                                        .accessibilityLabel(Text("g6a11y.official.tasksOf \(event.completedMissionCount) \(event.missions.count)"))
-                                } label: { Text("official.completedTasks") }
-                            }
-                            // Missing progress is an em dash (page state), a literal 0 stays "0".
-                            else { LabeledContent("official.progress", value: page.progressText) }
-                        }
-                        if let eligible = event.eligible { Text(eligible ? "official.eligible" : "official.notEligible") }
-                    } else {
-                        Text("official.signInForProgress")
-                        // mp-states r3: entries without `onLogin` (广场 upcoming, player gap) fall back to the root sign-in sheet.
-                        if let signIn = onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                            Button("official.signIn", action: signIn).buttonStyle(.cy(.secondary, fullWidth: false))
-                                .accessibilityIdentifier(OfficialDetailID.leaf("signIn"))
+                detailScroll(event: event, presentation: presentation, page: page)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { shareEvent = event } label: { Label("activity.share", systemImage: "square.and.arrow.up") }
+                                .accessibilityIdentifier(OfficialDetailID.share)
                         }
                     }
-                }
-                if reader.isAuthenticated, let actions {
-                    let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
-                    OfficialParticipationActions(coordinator: actions, event: event, onReturn: {
-                        guard lease.permits(eventID: id, scope: reader.scope, visit: visit,
-                                            visible: visible, active: scenePhase == .active) else { return }
-                        // Reuse the existing detail GET. Never repeat the action or
-                        // infer settlement from its acknowledgement/unknown result.
-                        readback = UUID()
-                    }, signupFlow: signupFlow)
-                }
-                if reader.isOfflineExample { Section { OfficialReadOnlyNotice(offline: true) } }
-            }.listStyle(.insetGrouped).themeDomain(viewerDomain)
-            .accessibilityIdentifier("official.detail.content")
-            // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): the source CTA is pinned to the bottom.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if hasCTABar(event: event, presentation: presentation) {
-                    ctaBar(event: event, presentation: presentation)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .background(.bar)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { shareEvent = event } label: { Label("activity.share", systemImage: "square.and.arrow.up") }
-                        .accessibilityIdentifier(OfficialDetailID.share)
-                }
-            }
-            .task(id: namesKey) {
-                await loadTopicNames(namesKey, detailVisit: namesVisit)
-            }
+                    .task(id: namesKey) {
+                        await loadTopicNames(namesKey, detailVisit: namesVisit)
+                    }
             }
         }
         .appNavigationTitle("official.detail").navigationBarTitleDisplayMode(.inline)
@@ -438,14 +298,17 @@ struct OfficialEventLeaderboardRead: View {
     @Environment(\.locale) private var locale
     var body: some View {
         if board.isEmptyBoard {
-            Section("official.leaderboard.title") {
+            CYGroupedSectionCard("official.leaderboard.title") {
                 Text(verbatim: OfficialReadCopy.emptyLeaderboard(locale: locale))
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("official.leaderboard" + "." + "empty")
             }
         } else {
-            OfficialEventLeaderboardSection(rows: board.presentedRows(locale: locale), chipText: board.presentedChip(locale: locale), myRank: board.myRank, isFinal: board.isFinal)
-                .accessibilityIdentifier("official.leaderboard")
+            CYGroupedSectionCard {
+                OfficialEventLeaderboardSection(rows: board.presentedRows(locale: locale), chipText: board.presentedChip(locale: locale), myRank: board.myRank, isFinal: board.isFinal)
+            }
+            .accessibilityIdentifier("official.leaderboard")
         }
     }
 }
@@ -489,16 +352,303 @@ extension OfficialEventDetailView {
     }
 
     /// MP official-detail/index.wxml:2 `recoveryShown`: the kept request (UNKNOWN, or a result to confirm)
-    /// is the first card on the page, above the event card, whatever the event's signup state is now.
+    /// is the first card on the page, above the facts, whatever the event's signup state is now.
     @ViewBuilder private func signupRecovery() -> some View {
         if let flow = signupFlow, OfficialSignupCommandPart.isRecovery(flow.phase) {
             let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
-            Section {
+            CYGroupedSectionCard("official.signupRecovery.heading") {
                 OfficialSignupCommandSection(eventID: id, onSettled: { signupSettled(lease) }, part: .recovery, sharedFlow: flow)
-            } header: {
-                Text("official.signupRecovery.heading")
             }
             .accessibilityIdentifier(OfficialDetailID.leaf("signupRecovery"))
+        }
+    }
+
+    /// Full-bleed progressive-blur hero + grouped dark cards matching exact MP `official-detail/index.wxml` order.
+    private func detailScroll(event: OfficialEvent, presentation: OfficialEventDetailPresentation, page: OfficialEventDetailPageState) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                officialFullBleedHero(event: event, presentation: presentation)
+                signupRecovery()
+                if page.phase == .unknown {
+                    CYGroupedSectionCard {
+                        Label("official.detailPage.unknown", systemImage: "questionmark.circle")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier(OfficialDetailID.unknown)
+                    }
+                }
+                CYGroupedSectionCard("official.facts") {
+                    OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget)
+                        .accessibilityIdentifier(OfficialDetailID.facts)
+                    // R7-PC-C4-3: MP official-detail has no 价格 row (index.wxml:155-156), so no 暂无价格信息 placeholder either.
+                }
+                overviewSection(event: event, presentation: presentation)
+                // MP cy-event-attendance sits right after the overview and only for v2 events.
+                if event.isV2 && reader.isAuthenticated {
+                    CYGroupedSectionCard {
+                        OfficialAttendanceSectionView(
+                            eventID: id,
+                            activityID: OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) ?? id,
+                            organizer: false
+                        )
+                    }
+                }
+                if !presentation.cards.isEmpty {
+                    CYGroupedSectionCard("official.detailParity.cardsHeading") {
+                        ForEach(Array(presentation.cards.enumerated()), id: \.element.index) { offset, card in
+                            if offset > 0 { Divider() }
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                OfficialDetailTextView(value: card.title).cyText(.cardTitle)
+                                OfficialDetailTextView(value: card.description).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .accessibilityIdentifier(OfficialDetailID.cards)
+                }
+                if let story = presentation.storyDetail {
+                    CYGroupedSectionCard("official.detailParity.storyHeading") {
+                        Text(verbatim: story)
+                            .cyText(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier(OfficialDetailID.story)
+                    }
+                }
+                if event.isV2 {
+                    tasksSection(event: event, presentation: presentation)
+                }
+                // R9-PC-C4-1: MP 赛事榜单 follows 我的活动任务 (pages/activity/official-detail/index.wxml:143-153).
+                if let board = event.leaderboard {
+                    OfficialEventLeaderboardRead(board: board)
+                }
+                rewardsAndCollective(event: event, presentation: presentation)
+                // R3: no reward footnote: the MP shows none (each reward line already states its condition).
+                safetyNotice(event: event)
+                // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
+                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                participationSection(event: event, page: page)
+                if reader.isAuthenticated, let actions {
+                    participationActionsBlock(event: event, actions: actions)
+                }
+                if reader.isOfflineExample {
+                    CYGroupedSectionCard { OfficialReadOnlyNotice(offline: true) }
+                }
+            }
+            .padding(.bottom, hasCTABar(event: event, presentation: presentation) ? 112 : CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .cyTracksHeroScroll($heroScrolledAway)
+        .themeDomain(viewerDomain)
+        .accessibilityIdentifier("official.detail.content")
+        // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): floating 52pt primary CTA, no backing bar.
+        .cyFloatingPrimary {
+            if hasCTABar(event: event, presentation: presentation) {
+                ctaBar(event: event, presentation: presentation)
+            }
+        }
+    }
+
+    private func officialFullBleedHero(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
+        CYFullBleedHero(height: dynamicTypeSize.isAccessibilitySize ? 440 : 380, blurStart: 0.42) {
+            if let cover = event.coverImage, !cover.isEmpty {
+                CYCachedAsyncImage(cover, role: .cover)
+            } else {
+                MPAsset.BannerCover.coverRoute
+                    .resizable()
+                    .scaledToFill()
+            }
+        } caption: {
+            HStack(spacing: CYDS.Space.x2) {
+                if event.status != 0 {
+                    OfficialEventStatusLabel(status: event.status, key: event.statusKey)
+                        .cyText(.caption)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
+                }
+                if event.paused {
+                    Label("official.status.paused", systemImage: "pause.circle")
+                        .cyText(.caption)
+                        .foregroundStyle(CYColor.warningText)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
+                }
+            }
+            Text(verbatim: event.title.isEmpty ? "—" : event.title)
+                .cyText(.display)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .cyHeroTitleRise()
+            HStack(spacing: CYDS.Space.x2) {
+                Text(LocalizedStringKey(presentation.categoryKey))
+                    .cyText(.meta)
+                    .opacity(0.85)
+                // MP official-detail/index.wxml:31: the 城瘾官方 organizer logo.
+                MPAsset.BrandLogo.cyLogoMark.resizable().scaledToFill()
+                    .frame(width: 22, height: 22)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+                Text("official.detailParity.organizer")
+                    .cyText(.meta)
+                    .opacity(0.85)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(OfficialDetailID.organizer)
+            if let countdown = event.countdown(now: Date()) {
+                OfficialCountdownText(value: countdown, target: event.countdownTarget)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYColor.warningText)
+            }
+        }
+    }
+
+    private func overviewSection(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
+        CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: event.title)
+                    .cyText(.pageTitle)
+                    .accessibilityAddTraits(.isHeader)
+                if let intro = presentation.intro {
+                    Text(verbatim: intro)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .textSelection(.enabled)
+                }
+                // MP od-location: the event city with a map pin.
+                if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse") }
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(OfficialDetailID.overview)
+        }
+    }
+
+    private func tasksSection(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
+        CYGroupedSectionCard {
+            HStack {
+                Text("official.detailParity.tasks.heading")
+                    .cyText(.sectionTitle)
+                Spacer()
+                if let key = presentation.eligibilityKey {
+                    Text(LocalizedStringKey(key))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+            .accessibilityIdentifier(OfficialDetailID.tasks)
+            if event.signed != true {
+                Text("roam.official.signupFirst")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            if event.paused {
+                if let reason = presentation.pausedReason {
+                    Text("official.detailParity.tasks.paused \(reason)").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                } else {
+                    Text("official.detailParity.tasks.pausedDefault").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                }
+            }
+            if presentation.missions.isEmpty {
+                ContentUnavailableView("activityR3.official.detail.tasks.empty", systemImage: "checklist")
+            }
+            if topicNameFailed {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("official.w206.detail.topicName.failed").cyText(.label)
+                    Text("official.w206.detail.topicName.stillOpen").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(OfficialDetailID.topicNameError)
+            }
+            ForEach(Array(presentation.missions.enumerated()), id: \.element.index) { offset, mission in
+                if offset > 0 { Divider() }
+                let topicID = mission.binding?.themeTopicID
+                let linked = event.missions.indices.contains(mission.index)
+                    ? OfficialDetailTopicLinks.linkedTopic(event.missions[mission.index], signed: event.signed == true) : nil
+                if let topicLinks, let linked {
+                    NavigationLink { topicLinks.destination(linked) } label: {
+                        HStack {
+                            OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
+                            Spacer(minLength: CYDS.Space.x2)
+                            Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("official.mission.\(mission.index)")
+                } else {
+                    OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
+                        .accessibilityIdentifier("official.mission.\(mission.index)")
+                    OfficialMissionRoamJumpButton(event: event, missionIndex: mission.index, action: mission.action, onOpenRoam: onOpenRoam)
+                }
+            }
+        }
+    }
+
+    private func participationSection(event: OfficialEvent, page: OfficialEventDetailPageState) -> some View {
+        CYGroupedSectionCard("official.participation") {
+            Text(LocalizedStringKey(reader.isAuthenticated ? event.participationKey : event.statusKey))
+                .cyText(.body)
+                .accessibilityIdentifier("official.participationState")
+            if event.paused, let reason = event.pausedReason, !reason.isEmpty {
+                Text(verbatim: reason).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            }
+            if reader.isAuthenticated {
+                if event.signed == true {
+                    Divider()
+                    if event.isV2 {
+                        LabeledContent {
+                            Text(verbatim: "\(event.completedMissionCount)/\(event.missions.count)")
+                                .monospacedDigit()
+                                .accessibilityLabel(Text("g6a11y.official.tasksOf \(event.completedMissionCount) \(event.missions.count)"))
+                        } label: { Text("official.completedTasks") }
+                    }
+                    // Missing progress is an em dash (page state), a literal 0 stays "0".
+                    else { LabeledContent("official.progress", value: page.progressText) }
+                }
+                if let eligible = event.eligible {
+                    Divider()
+                    Text(eligible ? "official.eligible" : "official.notEligible")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            } else {
+                Text("official.signInForProgress")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                // mp-states r3: entries without `onLogin` (广场 upcoming, player gap) fall back to the root sign-in sheet.
+                if let signIn = onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("official.signIn", action: signIn)
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier(OfficialDetailID.leaf("signIn"))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func participationActionsBlock(event: OfficialEvent, actions: OfficialActionCoordinator) -> some View {
+        let hasAction = !event.paused && (
+            (event.signed == false && [2, 3].contains(event.status ?? -1)) ||
+            (event.signed == true && event.status == 3 && !event.isV2 && !event.roamEnabled)
+        )
+        if hasAction {
+            let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
+            CYGroupedSectionCard {
+                OfficialParticipationActions(coordinator: actions, event: event, onReturn: {
+                    guard lease.permits(eventID: id, scope: reader.scope, visit: visit,
+                                        visible: visible, active: scenePhase == .active) else { return }
+                    // Reuse the existing detail GET. Never repeat the action or
+                    // infer settlement from its acknowledgement/unknown result.
+                    readback = UUID()
+                }, signupFlow: signupFlow)
+            }
         }
     }
 
@@ -526,8 +676,10 @@ extension OfficialEventDetailView {
             .accessibilityIdentifier(OfficialDetailID.ctaTopic)
         } else if !presentation.cta.isSourceAction {
             Text(LocalizedStringKey(presentation.cta.key))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .cyText(.label, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                .background(CYDS.Tone.raised, in: Capsule())
                 .accessibilityIdentifier(OfficialDetailID.cta)
         } else {
             OfficialDetailRoamJumpSection(event: event, cta: presentation.cta, onOpenRoam: onOpenRoam)

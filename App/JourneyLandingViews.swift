@@ -98,27 +98,27 @@ struct JourneyModeTilesView: View {
                 }
             }
             if showsRules, let tile = activeTile, !tile.rules.isEmpty {
-                // N-JOURNEY-1 (r10): system GroupBox + LabeledContent rule rows (MP subpackageJourney/pages/landing rules).
-                GroupBox {
-                    VStack(alignment: .leading, spacing: CYSpacing.md) {
-                        ForEach(tile.rules) { rule in
-                            LabeledContent {
-                                if let scope = rule.scope { Text(scope.label) } else { Text(verbatim: MPText.orDash(rule.teamText)) }
-                            } label: {
-                                Label {
-                                    Text(rule.title)
-                                } icon: {
-                                    Image(systemName: rule.on ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(rule.on ? CYColor.brand : Color.secondary)
-                                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    ForEach(Array(tile.rules.enumerated()), id: \.element.id) { offset, rule in
+                        if offset > 0 { Divider() }
+                        LabeledContent {
+                            if let scope = rule.scope { Text(scope.label) } else { Text(verbatim: MPText.orDash(rule.teamText)) }
+                        } label: {
+                            Label {
+                                Text(rule.title)
+                            } icon: {
+                                Image(systemName: rule.on ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(rule.on ? CYColor.brand : CYDS.Tone.text2)
                             }
-                            .accessibilityElement(children: .combine)
-                            // a11y-dt r3: on / off was only the circle glyph; VoiceOver now says it before the scope.
-                            .accessibilityValue(Text(rule.on ? "a11y.value.on" : "a11y.value.off") + Text(verbatim: ", ")
-                                + (rule.scope.map { Text($0.label) } ?? Text(verbatim: MPText.orDash(rule.teamText))))
                         }
+                        .accessibilityElement(children: .combine)
+                        // a11y-dt r3: on / off was only the circle glyph; VoiceOver now says it before the scope.
+                        .accessibilityValue(Text(rule.on ? "a11y.value.on" : "a11y.value.off") + Text(verbatim: ", ")
+                            + (rule.scope.map { Text($0.label) } ?? Text(verbatim: MPText.orDash(rule.teamText))))
                     }
                 }
+                .padding(CYDS.Space.x3)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 .id(tile.key)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -335,6 +335,7 @@ struct JourneyLandingView: View {
     let onPrimary: () -> Void
     /// "Browse first": back to Home without claiming. Nil hides it.
     let onBrowse: (() -> Void)?
+    @State private var heroScrolledAway = false
 
     var body: some View {
         Group {
@@ -354,56 +355,45 @@ struct JourneyLandingView: View {
                 ready(content)
             }
         }
-        // N-JOURNEY-1 (r10) / N-r11-3: the system grouped page (MP subpackageJourney/pages/landing).
-        .background(CYColor.bgPage)
+        .background(CYDS.Tone.bg)
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func ready(_ content: JourneyLandingContent) -> some View {
         ScrollView {
-            VStack(spacing: CYSpacing.lg) {
-                content.headline.text.cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.center)
-                    .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
-                JourneyDuoView(inviter: content.inviter, seatNo: content.seatNo)
-                if let name = content.inviter?.name { Text(verbatim: name).cyText(.label).foregroundStyle(CYColor.textSecondary) }
-                if let title = content.title {
-                    // JLAND-9: a long route name wraps to two centred lines instead of overflowing the pill.
-                    // mp-journey r3: MP `jn-pill jl-pill` — the route name sits in a capsule under the inviter.
-                    Text(verbatim: title).font(.headline).foregroundStyle(CYColor.textPrimary)
-                        .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
-                        .background(.fill.tertiary, in: Capsule())
-                }
+            VStack(spacing: CYDS.Space.x4) {
+                landingHero(content)
                 if !content.tiles.isEmpty {
-                    JourneyModeTilesView(tiles: content.tiles, active: Binding(get: { content.activeMode }, set: { if let key = $0 { onSelectMode(key) } }))
+                    CYGroupedSectionCard {
+                        JourneyModeTilesView(tiles: content.tiles, active: Binding(get: { content.activeMode }, set: { if let key = $0 { onSelectMode(key) } }))
+                    }
                 }
                 if !content.facts.isEmpty {
-                    // N-JOURNEY-1 (r10): system GroupBox + LabeledContent rows instead of MPCard/MPRow.
-                    GroupBox {
-                        VStack(alignment: .leading, spacing: CYSpacing.md) {
-                            ForEach(content.facts) { fact in
-                                LabeledContent { fact.valueText.monospacedDigit() } label: { Text(fact.title) }
-                            }
+                    CYGroupedSectionCard {
+                        ForEach(Array(content.facts.enumerated()), id: \.element.id) { offset, fact in
+                            if offset > 0 { Divider() }
+                            LabeledContent { fact.valueText.monospacedDigit() } label: { Text(fact.title) }
                         }
                     }
                 }
             }
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.lg)
+            .padding(.bottom, (content.primary != nil || content.actionError != nil) ? 148 : CYDS.Space.x8)
         }
-        .safeAreaInset(edge: .bottom) {
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .cyTracksHeroScroll($heroScrolledAway)
+        .cyFloatingPrimary {
             if content.primary != nil || content.actionError != nil {
-                MPBottomBar {
+                VStack(spacing: CYDS.Space.x2) {
                     if let primary = content.primary {
                         // JLAND-r11-1 / -2: seat and gift claims are live (`seatClaimsEnabled`, `journeyGiftClaimsEnabled`).
                         // A 查询领取结果 only follows a sent claim.
                         if primary == .claimGift && !MPCommerceGate.journeyGiftClaimsEnabled {
                             MPGatedNote(text: Text("mp.gate.claim"), identifier: "journeyLanding.claimOff")
                         } else {
-                            // N-r11-3: a system prominent button with a ProgressView while busy.
                             Button(action: onPrimary) {
-                                HStack(spacing: CYSpacing.sm) {
+                                HStack(spacing: CYDS.Space.x2) {
                                     if content.busy { ProgressView() }
                                     else if content.claimDone { Image(systemName: "checkmark").accessibilityHidden(true) }
                                     Text(primary.title)
@@ -420,11 +410,50 @@ struct JourneyLandingView: View {
                     }
                     if let error = content.actionError { MPInlineError(text: Text(verbatim: error)) }
                     if let onBrowse {
-                        Button("mp.landing.browse", action: onBrowse).cyText(.label).foregroundStyle(CYColor.textSecondary)
-                            .frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("journeyLanding.browse")
+                        Button("mp.landing.browse", action: onBrowse)
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                            .accessibilityIdentifier("journeyLanding.browse")
                     }
                 }
             }
+        }
+    }
+
+    private func landingHero(_ content: JourneyLandingContent) -> some View {
+        CYFullBleedHero(height: 360, blurStart: 0.34) {
+            MPAsset.BannerCover.coverRoute
+                .resizable()
+                .scaledToFill()
+        } caption: {
+            VStack(spacing: CYDS.Space.x3) {
+                content.headline.text
+                    .cyText(.pageTitle)
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                    .contentTransition(.opacity)
+                    .accessibilityAddTraits(.isHeader)
+                    .cyHeroTitleRise()
+                JourneyDuoView(inviter: content.inviter, seatNo: content.seatNo)
+                if let name = content.inviter?.name {
+                    Text(verbatim: name)
+                        .cyText(.label)
+                        .foregroundStyle(Color.white.opacity(0.85))
+                }
+                if let title = content.title {
+                    // JLAND-9: a long route name wraps to two centred lines instead of overflowing the pill.
+                    // mp-journey r3: MP `jn-pill jl-pill` — the route name sits in a capsule under the inviter.
+                    Text(verbatim: title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(Color.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 }
@@ -644,6 +673,7 @@ struct JourneySeatsView: View {
     @State private var transferSeat: JourneyTransferSeat?
     /// N-JOURNEY-2 (r10): the start asks once in a system dialog instead of a hold gesture.
     @State private var confirmStart = false
+    @State private var heroScrolledAway = false
 
     var body: some View {
         Group {
@@ -689,30 +719,16 @@ struct JourneySeatsView: View {
 
     private func ready(_ content: JourneySeatsContent) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 // mp-journey r3: MP seats wxml order — 1 主题头 (cover above name) + 以谁身份游玩, 2 一起玩的人, 3 怎么玩.
-                // The cover strip only when the read has a cover: a grey stand-in block would be a placeholder.
-                if content.headCoverURL != nil {
-                    CYCachedAsyncImage(content.headCoverURL, role: .cover)
-                        .frame(height: 112)
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-                        .accessibilityHidden(true)
-                }
-                // JSEAT-8: 开局大厅 is the navigation title; no eyebrow or large in-content title. The topic name stays as a headline.
-                if let name = content.headName {
-                    Text(verbatim: name).font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                }
+                seatsHero(content)
                 if let me = content.me, !me.name.isEmpty {
-                    // N-JOURNEY-2 (r10): a system GroupBox row with a disclosure chevron.
-                    GroupBox {
+                    CYGroupedSectionCard {
                         Button(action: onEditMe) {
                             LabeledContent {
-                                HStack(spacing: CYSpacing.xs) {
+                                HStack(spacing: CYDS.Space.x1) {
                                     Text("mp.seats.edit")
-                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                                    Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
                                 }
                             } label: { Text("mp.seats.playAs \(me.name)") }
                             .contentShape(Rectangle())
@@ -724,80 +740,92 @@ struct JourneySeatsView: View {
                     .accessibilityLabel(G1TJ.text("g1tj.seats.playAsEdit \(me.name)"))
                     .accessibilityIdentifier("journeySeats.editMe")
                 }
-                if content.showsParty { party(content) }
+                if content.showsParty {
+                    CYGroupedSectionCard { party(content) }
+                }
                 // MP section 3 怎么玩: the route facts card sits in the same slot, above the mode tiles.
                 JourneyLobbyHowToCard(stops: content.stopCount, minutes: content.estimatedMinutes)
                 if content.multi && !content.tiles.isEmpty {
-                    JourneyModeTilesView(tiles: content.tiles, active: .constant(nil), showsRules: false, selectable: false)
+                    CYGroupedSectionCard {
+                        JourneyModeTilesView(tiles: content.tiles, active: .constant(nil), showsRules: false, selectable: false)
+                    }
                 }
                 if content.showsParty && (!content.invited.isEmpty || content.actionError != nil || (onTransfer != nil && !content.transferable.isEmpty)) {
-                    if let error = content.actionError { MPInlineError(text: Text(verbatim: error)) }
+                    if let error = content.actionError {
+                        MPInlineError(text: Text(verbatim: error))
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
                     if !content.invited.isEmpty {
-                        GroupBox { VStack(alignment: .leading, spacing: CYSpacing.sm) { ForEach(content.invited) { row in
-                            HStack(spacing: CYSpacing.md) {
-                                Text(verbatim: String(row.no)).cyText(.cardTitle).monospacedDigit().frame(minWidth: 28)
-                                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                                    // JSEAT-r8-1 (MP `item.who || item.label`, then label as the sub line).
-                                    if let who = row.who {
-                                        Text(verbatim: who).cyText(.bodyMedium)
-                                        Text(row.kind.label).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                                    } else {
-                                        Text(row.kind.label).cyText(.bodyMedium)
-                                        if let expires = row.expiresText { Text("mp.seats.validUntil \(expires)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        CYGroupedSectionCard {
+                            ForEach(Array(content.invited.enumerated()), id: \.element.id) { offset, row in
+                                if offset > 0 { Divider() }
+                                HStack(spacing: CYDS.Space.x3) {
+                                    Text(verbatim: String(row.no)).cyText(.cardTitle).monospacedDigit().frame(minWidth: 28)
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                        // JSEAT-r8-1 (MP `item.who || item.label`, then label as the sub line).
+                                        if let who = row.who {
+                                            Text(verbatim: who).cyText(.body)
+                                            Text(row.kind.label).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                        } else {
+                                            Text(row.kind.label).cyText(.body)
+                                            if let expires = row.expiresText { Text("mp.seats.validUntil \(expires)").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                                        }
                                     }
-                                }
-                                Spacer()
-                                if row.canCancel {
-                                    // verify-r1 2.4 / MC-20 pattern: 撤回 lives in the row's ⋯ menu, not as a small red word.
-                                    Menu {
-                                        Button("mp.seats.cancel", role: .destructive) { cancelTarget = row }
-                                            .accessibilityIdentifier("journeySeats.cancel.\(row.no)")
-                                    } label: {
-                                        Image(systemName: "ellipsis")
-                                            .cyText(.bodyMedium)
-                                            .foregroundStyle(CYColor.textSecondary)
-                                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                                            .contentShape(Rectangle())
+                                    Spacer()
+                                    if row.canCancel {
+                                        // verify-r1 2.4 / MC-20 pattern: 撤回 lives in the row's ⋯ menu, not as a small red word.
+                                        Menu {
+                                            Button("mp.seats.cancel", role: .destructive) { cancelTarget = row }
+                                                .accessibilityIdentifier("journeySeats.cancel.\(row.no)")
+                                        } label: {
+                                            Image(systemName: "ellipsis")
+                                                .cyText(.body)
+                                                .foregroundStyle(CYDS.Tone.text2)
+                                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                                .contentShape(Rectangle())
+                                        }
+                                        // MP seats wxml aria-label 撤回第{{item.no}}席邀请 (the menu holds only 撤回).
+                                        .accessibilityLabel(G1TJ.text("g1tj.seats.cancelSeat \(row.no)"))
+                                        .accessibilityIdentifier("journeySeats.more.\(row.no)")
                                     }
-                                    // MP seats wxml aria-label 撤回第{{item.no}}席邀请 (the menu holds only 撤回).
-                                    .accessibilityLabel(G1TJ.text("g1tj.seats.cancelSeat \(row.no)"))
-                                    .accessibilityIdentifier("journeySeats.more.\(row.no)")
                                 }
                             }
-                        } } }
+                        }
                     }
                     if onTransfer != nil && !content.transferable.isEmpty {
-                        GroupBox { VStack(alignment: .leading, spacing: CYSpacing.sm) { ForEach(content.transferable.map(JourneyTransferSeat.init)) { seat in
-                            HStack(spacing: CYSpacing.md) {
-                                Text(verbatim: String(seat.no)).cyText(.cardTitle).monospacedDigit().frame(minWidth: 28)
-                                Text("mp.seats.transferable").cyText(.bodyMedium)
-                                Spacer()
-                                Button("mp.seats.transfer.open") { transferSeat = seat }
-                                    .frame(minHeight: CYSpacing.minTouchTarget)
-                                    .accessibilityLabel(Text("mp.seats.transfer.a11y \(seat.no)"))
-                                    .accessibilityIdentifier("journeySeats.transfer.\(seat.no)")
+                        CYGroupedSectionCard {
+                            ForEach(Array(content.transferable.map(JourneyTransferSeat.init).enumerated()), id: \.element.id) { offset, seat in
+                                if offset > 0 { Divider() }
+                                HStack(spacing: CYDS.Space.x3) {
+                                    Text(verbatim: String(seat.no)).cyText(.cardTitle).monospacedDigit().frame(minWidth: 28)
+                                    Text("mp.seats.transferable").cyText(.body)
+                                    Spacer()
+                                    Button("mp.seats.transfer.open") { transferSeat = seat }
+                                        .buttonStyle(.cy(.text, fullWidth: false))
+                                        .accessibilityLabel(Text("mp.seats.transfer.a11y \(seat.no)"))
+                                        .accessibilityIdentifier("journeySeats.transfer.\(seat.no)")
+                                }
                             }
-                        } } }
+                        }
                     }
                 }
             }
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.lg)
+            .padding(.bottom, content.canGoToStart ? 112 : CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .cyTracksHeroScroll($heroScrolledAway)
         .cyRefreshable { onRetry() }
-        .safeAreaInset(edge: .bottom) {
+        .cyFloatingPrimary {
             if content.canGoToStart {
-                // Design hand-off r1 PL-03 / PL-42: the lobby starts with a 0.8 s hold on the one primary.
-                // verify-r1 2.4 / N-13: the button says the gesture it needs; the caption reassures. VoiceOver keeps 去起点.
-                // N-JOURNEY-2 (r10): one `.borderedProminent` 去起点 (MP subpackageJourney/pages/seats/index.wxml goStart)
+                // N-JOURNEY-2 (r10): floating 52pt primary 去起点 (MP subpackageJourney/pages/seats/index.wxml goStart)
                 // and a system confirmation dialog in place of the hold gesture; the caption is the dialog message.
-                MPBottomBar {
-                    Button { confirmStart = true } label: {
-                        Label("mp.seats.goStart", systemImage: "flag.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("journeySeats.start")
+                Button { confirmStart = true } label: {
+                    Label("mp.seats.goStart", systemImage: "flag.fill").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("journeySeats.start")
             }
         }
         .cyDialogSheet(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
@@ -814,6 +842,27 @@ struct JourneySeatsView: View {
             if let onTransfer {
                 JourneySeatTransferSheet(seatNo: seat.no, submit: { name, phone, id in await onTransfer(seat.no, name, phone, id) },
                                          onDone: onRetry)
+            }
+        }
+    }
+
+    private func seatsHero(_ content: JourneySeatsContent) -> some View {
+        CYFullBleedHero(height: content.headCoverURL != nil ? 260 : 200, blurStart: 0.36) {
+            if let cover = content.headCoverURL, !cover.isEmpty {
+                CYCachedAsyncImage(cover, role: .cover)
+            } else {
+                MPAsset.BannerCover.coverRoute
+                    .resizable()
+                    .scaledToFill()
+            }
+        } caption: {
+            // JSEAT-8: 开局大厅 is the navigation title; the topic name stays as a headline.
+            if let name = content.headName {
+                Text(verbatim: name)
+                    .cyText(.pageTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .cyHeroTitleRise()
             }
         }
     }
@@ -911,24 +960,21 @@ struct JourneyLobbyHowToCard: View {
     let minutes: Int?
     var body: some View {
         if stops != nil || minutes != nil {
-            VStack(alignment: .leading, spacing: CYSpacing.md) {
+            CYGroupedSectionCard {
                 if let stops { row("point.topleft.down.to.point.bottomright.curvepath", Text("mp.seats.howTo.stops \(stops)"), Text("mp.seats.howTo.stopsNote")) }
                 if let minutes { row("clock", Text("mp.seats.howTo.minutes \(minutes)"), Text("mp.seats.howTo.minutesNote")) }
                 row("mappin", Text("mp.seats.howTo.arrive"), Text("mp.seats.howTo.arriveNote"))
             }
-            .padding(CYSpacing.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("journeySeats.howTo")
         }
     }
     private func row(_ symbol: String, _ title: Text, _ note: Text) -> some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
-            Image(systemName: symbol).cyText(.body).foregroundStyle(CYColor.textSecondary).frame(width: 24).accessibilityHidden(true)
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            Image(systemName: symbol).cyText(.body).foregroundStyle(CYDS.Tone.text2).frame(width: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                title.cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                note.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                title.cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                note.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -1098,6 +1144,7 @@ struct JourneyPromoView: View {
     let phase: JourneyPromoPhase
     let onRetry: () -> Void
     let onSignIn: () -> Void
+    @State private var heroScrolledAway = false
 
     var body: some View {
         // JPROMO-6: the whole-page states fill the screen (centred, native state layout); only the content scrolls.
@@ -1114,14 +1161,36 @@ struct JourneyPromoView: View {
                 CYErrorState("mp.promo.error", retryTitle: "mp.common.reload", onRetry: onRetry).frame(maxHeight: .infinity)
                     .accessibilityIdentifier("journeyPromo.error")
             case .ready(let content):
-                // N-JOURNEY-1 (r10): an inset-grouped List; each MP card is a Section (MP subpackageJourney/pages/promo).
-                List { ready(content) }
-                    .listStyle(.insetGrouped)
-                    .cyRefreshable { onRetry() }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        promoHero
+                        ready(content)
+                    }
+                    .padding(.bottom, CYDS.Space.x8)
+                }
+                .background(CYDS.Tone.bg)
+                .ignoresSafeArea(edges: .top)
+                .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+                .cyTracksHeroScroll($heroScrolledAway)
+                .cyRefreshable { onRetry() }
             }
         }
+        .background(CYDS.Tone.bg)
         .cyPageTitle("mp.promo.title")
         .cyDomainScreen(.player)
+    }
+
+    private var promoHero: some View {
+        CYFullBleedHero(height: 220, blurStart: 0.34) {
+            MPAsset.BannerCover.coverRoute
+                .resizable()
+                .scaledToFill()
+        } caption: {
+            Text("mp.promo.title")
+                .cyText(.display)
+                .accessibilityAddTraits(.isHeader)
+                .cyHeroTitleRise()
+        }
     }
 
     /// MP promo wxml:19: a count the server did not send reads 未知, not a dash.
@@ -1131,8 +1200,9 @@ struct JourneyPromoView: View {
 
     @ViewBuilder private func ready(_ content: JourneyPromoContent) -> some View {
         if !content.buckets.isEmpty || content.heldOrders != nil {
-            Section {
-                ForEach(content.buckets) { bucket in
+            CYGroupedSectionCard {
+                ForEach(Array(content.buckets.enumerated()), id: \.element.id) { offset, bucket in
+                    if offset > 0 { Divider() }
                     LabeledContent {
                         // MP journey-view.js:373-377 `money`: an unreadable amount is 未知 (UNKNOWN), not a dash.
                         (bucket.amountText.map { Text(verbatim: LocaleDisplay.yuanAmounts(in: $0, locale: locale)) } ?? (bucket.multiCurrency ? Text("mp.promo.multiCurrency") : Text("mp.promo.unknown")))
@@ -1143,27 +1213,32 @@ struct JourneyPromoView: View {
                     }
                 }
                 if let held = content.heldOrders {
+                    if !content.buckets.isEmpty { Divider() }
                     LabeledContent { Text("mp.promo.heldCount \(held)") } label: { Text("mp.promo.held") }
                 }
             }
             // JPROMO-r11-1: no payout footer; the MP promo page has none (subpackageJourney/pages/promo/index.wxml:6-13).
         }
         if !content.campaigns.isEmpty {
-            Section("mp.promo.deals") {
-                ForEach(content.campaigns) { campaign in
-                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                        campaign.title.map { Text(verbatim: $0) } ?? Text("mp.promo.topic")
+            CYGroupedSectionCard("mp.promo.deals") {
+                ForEach(Array(content.campaigns.enumerated()), id: \.element.id) { offset, campaign in
+                    if offset > 0 { Divider() }
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        (campaign.title.map { Text(verbatim: $0) } ?? Text("mp.promo.topic"))
+                            .cyText(.cardTitle)
                         (Text("mp.promo.deal.line \(Self.countOrUnknown(campaign.attributed)) \(Self.countOrUnknown(campaign.paid))")
                             + (campaign.refunded.flatMap { $0 > 0 ? $0 : nil }.map { Text(verbatim: " · ") + Text("mp.promo.deal.refunded \($0)") } ?? Text(verbatim: "")))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
         }
         if !content.links.isEmpty {
-            Section("mp.promo.links") {
-                ForEach(content.links) { link in
+            CYGroupedSectionCard("mp.promo.links") {
+                ForEach(Array(content.links.enumerated()), id: \.element.id) { offset, link in
+                    if offset > 0 { Divider() }
                     LabeledContent {
                         link.active ? Text("mp.promo.link.active") : Text("mp.promo.link.inactive")
                     } label: {
@@ -1174,7 +1249,9 @@ struct JourneyPromoView: View {
             }
         }
         if !content.hasRecords {
-            CYEmptyState(systemImage: "tray", "mp.promo.empty", messageIdentifier: "journeyPromo.empty")
+            CYGroupedSectionCard {
+                CYEmptyState(systemImage: "tray", "mp.promo.empty", messageIdentifier: "journeyPromo.empty")
+            }
         }
     }
 }

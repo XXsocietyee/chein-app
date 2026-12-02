@@ -377,7 +377,7 @@ struct JourneyRankBoardView: View {
                     .accessibilityIdentifier("rankBoard.unverified")
             }
         }
-        .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 }
 
@@ -489,6 +489,7 @@ struct JourneyReportView: View {
     @State private var feedbackShown = false
     /// JREPORT-2: the station photo opened from a node row. https only.
     @State private var nodePhoto: JourneyNodePhoto?
+    @State private var heroScrolledAway = false
 
     private var title: LocalizedStringKey {
         if case .ready(let report) = phase, report.legacy { return "mp.report.legacyTitle" }
@@ -527,7 +528,7 @@ struct JourneyReportView: View {
             }
         }
         .cyMotion(.smooth, value: phase)
-        .background(CYColor.bgPage) // N-r11-3
+        .background(CYDS.Tone.bg)
         .navigationTitle(Text(title))
         .navigationBarTitleDisplayMode(.inline)
         .cySheet(isPresented: $rankShown) {
@@ -574,92 +575,139 @@ struct JourneyReportView: View {
         return report.nodes.compactMap { JourneyNodePhoto.url($0.photoURL).map(JourneyNodePhoto.init(url:)) }
     }
 
-    /// N-JOURNEY-3 (r10): the 战报 as an inset-grouped List; each MP card is a Section with LabeledContent rows
-    /// (MP subpackageJourney/pages/report/index.wxml). Requests, strings and identifiers are unchanged.
+    /// G11 Revolut dark canvas + crisp `CYGroupedSectionCard` hierarchy (MP `subpackageJourney/pages/report/index.wxml`).
+    /// Requests, strings and identifiers are unchanged.
     private func ready(_ report: JourneyReport) -> some View {
-        List {
-            Section {
-                VStack(spacing: CYSpacing.sm) {
-                    let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
-                    if !eyebrow.isEmpty { Text(verbatim: eyebrow).font(.footnote).foregroundStyle(.secondary) }
-                    if let result = report.result {
-                        Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
-                            .font(.headline)
-                            .foregroundStyle(result.win ? CYColor.brand : Color.primary)
-                    }
-                    // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
-                    // an unread value is a muted "—" and an unscored run says 本局不计分 inside its own tile.
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(Array(Self.stats(report).enumerated()), id: \.offset) { index, item in
-                            stat(item, unscoredTile: index == 2 && report.score == nil)
+        let hasCover = report.coverURL.map { !$0.isEmpty } ?? false
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if let cover = report.coverURL, !cover.isEmpty {
+                    reportCoverHero(report: report, coverURL: cover)
+                }
+                reportSummaryCard(report: report, showsHeader: !hasCover)
+                reportActionsCard(report: report)
+                if !report.nodes.isEmpty {
+                    CYGroupedSectionCard("mp.report.nodes") {
+                        ForEach(Array(report.nodes.enumerated()), id: \.element.id) { offset, node in
+                            if offset > 0 { Divider() }
+                            nodeRow(node)
                         }
                     }
-                    .padding(.top, CYSpacing.sm)
-                    .accessibilityIdentifier("journeyReport.stats")
-                }
-                .frame(maxWidth: .infinity)
-            }
-            Section {
-                Button { rankShown = true } label: {
-                    Self.chevronRow(Text("mp.report.rankRow"), sub: report.rankBasisCount.map { Text("mp.report.rankBasis \($0)") },
-                                    value: report.rank.map { Text("mp.report.rank \($0)") } ?? Text("mp.report.noRank"))
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("mp.report.rank.hint"))  // JREPORT-9: says it opens the board
-                .accessibilityIdentifier("journeyReport.rank")
-                if let penalty = report.penaltyText {
-                    LabeledContent { Text(verbatim: penalty) } label: { Text("mp.report.penalty") }
-                }
-                if let items = report.rewardItems, items > 0 {
-                    LabeledContent { Text("mp.report.items \(items)") } label: { Text("mp.report.backpack") }
-                }
-                if !report.legacy && report.runID != nil {
-                    Button { memoryShown = true } label: { Self.chevronRow(Text("mp.report.memory")) }
-                        .buttonStyle(.plain).accessibilityIdentifier("journeyReport.memory")
-                }
-                if hasSeats {
-                    Button(action: onOpenSeats) { Self.chevronRow(Text("mp.report.seats")) }
-                        .buttonStyle(.plain).accessibilityIdentifier("journeyReport.seats")
-                }
-                if feedbackAvailable {
-                    Button { feedbackShown = true } label: { Self.chevronRow(Text("mp.feedback.entry")) }
-                        .buttonStyle(.plain).accessibilityIdentifier("journeyReport.feedback")
                 }
             }
-            if !report.nodes.isEmpty {
-                Section("mp.report.nodes") {
-                    ForEach(report.nodes) { node in
-                        nodeRow(node)
-                    }
-                }
-            }
+            .padding(.top, hasCover ? 0 : CYDS.Space.x3)
+            .padding(.bottom, (report.finished || report.inProgress) ? 112 : CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg)
+        .ignoresSafeArea(edges: hasCover ? .top : [])
+        .toolbarBackground(hasCover ? (heroScrolledAway ? .visible : .hidden) : .automatic, for: .navigationBar)
+        .cyTracksHeroScroll($heroScrolledAway)
         .cyRefreshable { onRetry() }
-        .safeAreaInset(edge: .bottom) {
+        .cyFloatingPrimary {
             if report.finished {
-                MPBottomBar {
-                    // At accessibility sizes the two pills stack so 结算 / Share keep full words.
-                    let barLayout = reportTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
-                    barLayout {
-                        // G10-polish 2: 结算 alone is the bar's one primary (as the settle page footer). Beside 分享 it is
-                        // the MP secondary: primary ink on a neutral fill (the tinted `.bordered` label failed AA in dark).
-                        if let onOpenSettle {
-                            CYPillButton("mp.report.settle", style: Self.settleStyle(hasShare: shareURL != nil), action: onOpenSettle)
-                                .tint(shareURL == nil ? nil : Color.primary)
-                                .accessibilityIdentifier("journeyReport.settle")
-                        }
-                        if let shareURL {
-                            // MP report wxml `jn-share` aria-label 分享本局.
-                            JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share",
-                                                     title: JourneyShareTitle.text(topicName: topicName, win: report.result?.win == true))
-                                .accessibilityLabel(G1TJ.text("g1tj.report.shareRun"))
-                        }
+                // At accessibility sizes the two pills stack so 结算 / Share keep full words.
+                let barLayout = reportTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x2)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))
+                barLayout {
+                    if let onOpenSettle {
+                        CYPillButton("mp.report.settle", style: Self.settleStyle(hasShare: shareURL != nil), action: onOpenSettle)
+                            .tint(shareURL == nil ? nil : Color.primary)
+                            .accessibilityIdentifier("journeyReport.settle")
+                    }
+                    if let shareURL {
+                        // MP report wxml `jn-share` aria-label 分享本局.
+                        JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share",
+                                                 title: JourneyShareTitle.text(topicName: topicName, win: report.result?.win == true))
+                            .accessibilityLabel(G1TJ.text("g1tj.report.shareRun"))
                     }
                 }
             } else if report.inProgress {
-                // MP `cy-btn variant="secondary"` 刷新结果: primary ink on a neutral fill (same contrast fix as 结算).
-                MPBottomBar { CYPillButton("mp.report.refresh", style: .secondary, action: onRetry).tint(.primary).accessibilityIdentifier("journeyReport.refresh") }
+                CYPillButton("mp.report.refresh", style: .secondary, action: onRetry)
+                    .tint(.primary)
+                    .accessibilityIdentifier("journeyReport.refresh")
+            }
+        }
+    }
+
+    private func reportCoverHero(report: JourneyReport, coverURL: String) -> some View {
+        CYFullBleedHero(height: 240, blurStart: 0.36) {
+            CYCachedAsyncImage(coverURL, role: .cover)
+        } caption: {
+            let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
+            if !eyebrow.isEmpty {
+                Text(verbatim: eyebrow)
+                    .cyText(.meta)
+                    .opacity(0.85)
+            }
+            if let result = report.result {
+                Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
+                    .cyText(.pageTitle)
+                    .foregroundStyle(result.win ? CYColor.brand : Color.white)
+                    .cyHeroTitleRise()
+            }
+        }
+    }
+
+    private func reportSummaryCard(report: JourneyReport, showsHeader: Bool) -> some View {
+        CYGroupedSectionCard {
+            VStack(spacing: CYDS.Space.x2) {
+                if showsHeader {
+                    let eyebrow = [report.dateLabel, topicName].compactMap { $0 }.joined(separator: " · ")
+                    if !eyebrow.isEmpty {
+                        Text(verbatim: eyebrow)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if let result = report.result {
+                        Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
+                            .cyText(.sectionTitle)
+                            .foregroundStyle(result.win ? CYColor.brand : CYDS.Tone.text)
+                    }
+                }
+                // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
+                // an unread value is a muted "—" and an unscored run says 本局不计分 inside its own tile.
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(Self.stats(report).enumerated()), id: \.offset) { index, item in
+                        stat(item, unscoredTile: index == 2 && report.score == nil)
+                    }
+                }
+                .padding(.top, showsHeader ? CYDS.Space.x2 : 0)
+                .accessibilityIdentifier("journeyReport.stats")
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func reportActionsCard(report: JourneyReport) -> some View {
+        CYGroupedSectionCard {
+            Button { rankShown = true } label: {
+                Self.chevronRow(Text("mp.report.rankRow"), sub: report.rankBasisCount.map { Text("mp.report.rankBasis \($0)") },
+                                value: report.rank.map { Text("mp.report.rank \($0)") } ?? Text("mp.report.noRank"))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("mp.report.rank.hint"))  // JREPORT-9: says it opens the board
+            .accessibilityIdentifier("journeyReport.rank")
+            if let penalty = report.penaltyText {
+                Divider()
+                LabeledContent { Text(verbatim: penalty) } label: { Text("mp.report.penalty") }
+            }
+            if let items = report.rewardItems, items > 0 {
+                Divider()
+                LabeledContent { Text("mp.report.items \(items)") } label: { Text("mp.report.backpack") }
+            }
+            if !report.legacy && report.runID != nil {
+                Divider()
+                Button { memoryShown = true } label: { Self.chevronRow(Text("mp.report.memory")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("journeyReport.memory")
+            }
+            if hasSeats {
+                Divider()
+                Button(action: onOpenSeats) { Self.chevronRow(Text("mp.report.seats")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("journeyReport.seats")
+            }
+            if feedbackAvailable {
+                Divider()
+                Button { feedbackShown = true } label: { Self.chevronRow(Text("mp.feedback.entry")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("journeyReport.feedback")
             }
         }
     }
@@ -1054,15 +1102,13 @@ struct JourneySettleView: View {
                 case .overview: overview(report).transition(stepSwap)
                 case .rank:
                     ScrollView {
-                        // N-JOURNEY-3 (r10): a system GroupBox instead of the drawn sheet card.
-                        GroupBox {
-                            JourneyRankBoardView(state: rank, onScope: onRankScope, onPeriod: onRankPeriod, onRetry: onLoadRank)
-                        } label: {
+                        CYGroupedSectionCard {
                             // JSETTLE-9: MP `st-h` (32 rpx) is a card title.
-                            (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisStage")).font(.headline)
+                            (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisStage"))
+                                .cyText(.cardTitle)
                                 .accessibilityAddTraits(.isHeader)
+                            JourneyRankBoardView(state: rank, onScope: onRankScope, onPeriod: onRankPeriod, onRetry: onLoadRank)
                         }
-                        .padding(.horizontal, CYSpacing.pageHorizontal)
                     }
                     .transition(stepSwap)
                     .onAppear(perform: onLoadRank)
