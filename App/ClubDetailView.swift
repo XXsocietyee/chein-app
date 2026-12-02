@@ -444,7 +444,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 workbenchTile(title: locale.pick("活动", "Events"), systemImage: "flag.checkered") {
                     selectedTab = tabs.select(.events, from: tab)
                 }
-                if club.isOwner, management?.governance != nil {
+                if PlayerLaunch.merchantCenterEnabled, club.isOwner, management?.governance != nil {
                     workbenchTile(title: locale.pick("协作", "Co-op"), systemImage: "arrow.triangle.2.circlepath") {
                         r8Route = .myCoop
                     }

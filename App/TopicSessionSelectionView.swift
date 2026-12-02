@@ -27,8 +27,22 @@ struct TopicSessionSelectionView: View {
     @State private var selectionTick = 0
     @State private var confirmTick = 0
 
+    private var paymentsOpen: Bool { ReleaseMoneyWriteSwitch.paymentEnabled }
+
+    private var hasDestination: Bool { activityDestination != nil || registrationDestination != nil }
+
     private var resolution: TopicSessionSelectionResolution {
-        TopicSessionSelectionResolution.resolve(activities: detail.activities, hasDestination: activityDestination != nil)
+        TopicSessionSelectionResolution.resolve(activities: detail.activities, hasDestination: hasDestination)
+    }
+
+    private func isPaidLocked(_ ticket: TopicTicket) -> Bool {
+        guard !paymentsOpen else { return false }
+        guard let price = ticket.price else { return true }
+        return price > 0
+    }
+
+    private func isTicketSelectable(_ ticket: TopicTicket) -> Bool {
+        ticket.remaining != 0 && !isPaidLocked(ticket)
     }
 
     /// MP session-picker title: 选择票种 when the topic has one day, else 选择场次.
@@ -47,10 +61,10 @@ struct TopicSessionSelectionView: View {
             return detail.tickets[offset]
         }
         if let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty,
-           let matched = detail.tickets.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && $0.remaining != 0 }) {
+           let matched = detail.tickets.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && isTicketSelectable($0) }) {
             return matched
         }
-        return detail.tickets.first(where: { $0.remaining != 0 }) ?? detail.tickets.first
+        return detail.tickets.first(where: { isTicketSelectable($0) }) ?? detail.tickets.first
     }
 
     private var effectivePreferredTicketName: String? {
@@ -61,10 +75,20 @@ struct TopicSessionSelectionView: View {
         !detail.tickets.isEmpty && detail.tickets.allSatisfy { $0.remaining == 0 }
     }
 
-    private var canProceed: Bool {
-        guard case .ready = resolution, activeActivity != nil else { return false }
+    /// Owner 2026-12-01 (v1 without IAP): with payment closed, paid or unknown-price tickets cannot be purchased.
+    private var paidSessionLocked: Bool {
+        guard !paymentsOpen else { return false }
         if !detail.tickets.isEmpty {
-            guard let ticket = activeTicket, ticket.remaining != 0 else { return false }
+            guard let ticket = activeTicket else { return true }
+            return isPaidLocked(ticket)
+        }
+        return !ReleaseCommerce.offersFreeSignUp(ticketPrices: [], minimumAmount: detail.selfPlayPrice)
+    }
+
+    private var canProceed: Bool {
+        guard case .ready = resolution, activeActivity != nil, !paidSessionLocked else { return false }
+        if !detail.tickets.isEmpty {
+            guard let ticket = activeTicket, isTicketSelectable(ticket) else { return false }
         }
         return true
     }
@@ -357,10 +381,12 @@ struct TopicSessionSelectionView: View {
 
     private func ticketCard(_ ticket: TopicTicket, offset: Int) -> some View {
         let soldOut = ticket.remaining == 0
-        let isSelected = !soldOut && isTicketSelected(offset: offset, ticket: ticket)
+        let locked = isPaidLocked(ticket)
+        let unavailable = soldOut || locked
+        let isSelected = !unavailable && isTicketSelected(offset: offset, ticket: ticket)
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         return Button {
-            guard !soldOut else { return }
+            guard !unavailable else { return }
             selectionTick += 1
             withAnimation(reduceMotion ? nil : CYMotion.snappy) {
                 pickedTicketOffset = offset
@@ -384,19 +410,21 @@ struct TopicSessionSelectionView: View {
                 Spacer(minLength: CYDS.Space.x2)
                 VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
                     ticketPriceView(ticket)
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .cyText(.cardTitle)
-                        .foregroundStyle(isSelected ? Color.white : CYDS.Tone.text3)
-                        .accessibilityHidden(true)
+                    if !locked {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(isSelected ? Color.white : CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .padding(CYDS.Space.x4)
             .background(isSelected ? CYDS.Tone.raised : CYDS.Tone.card, in: shape)
             .overlay(shape.strokeBorder(isSelected ? Color.white : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
-            .opacity(soldOut ? 0.5 : 1)
+            .opacity(unavailable ? 0.5 : 1)
         }
         .buttonStyle(.plain)
-        .disabled(soldOut)
+        .disabled(unavailable)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -430,7 +458,13 @@ struct TopicSessionSelectionView: View {
 
     @ViewBuilder
     private func ticketPriceView(_ ticket: TopicTicket) -> some View {
-        if let formatted = E1Money.yuan(ticket.price, locale: locale) {
+        if !paymentsOpen {
+            if ticket.price == Decimal.zero {
+                Text("topicXcx.bar.free")
+                    .cyText(.numericTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+        } else if let formatted = E1Money.yuan(ticket.price, locale: locale) {
             Text(verbatim: formatted)
                 .cyText(.numericTitle, monospacedDigit: true)
                 .foregroundStyle(CYDS.Tone.text)
@@ -444,30 +478,48 @@ struct TopicSessionSelectionView: View {
     // MARK: - Floating Bottom Sticky CTA Bar
 
     private var stickyCheckoutBar: some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x4) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let formatted = E1Money.yuan(activeTicket?.price, locale: locale) {
-                    Text(verbatim: formatted)
-                        .cyText(.numericTitle, monospacedDigit: true)
-                        .foregroundStyle(CYDS.Tone.text)
-                }
-                if let label = activeTicket?.name ?? activeActivity?.name {
-                    Text(verbatim: label)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(1)
-                }
-            }
-            .frame(minWidth: 72, alignment: .leading)
+        Group {
+            if paidSessionLocked {
+                Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.vertical, CYDS.Space.x3)
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                    .background(CYDS.Tone.card, in: Capsule())
+                    .accessibilityIdentifier("topic.sessionSelection.paidLocked")
+            } else {
+                HStack(alignment: .center, spacing: CYDS.Space.x4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if !paymentsOpen {
+                            if activeTicket?.price == Decimal.zero {
+                                Text("topicXcx.bar.free")
+                                    .cyText(.numericTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                            }
+                        } else if let formatted = E1Money.yuan(activeTicket?.price, locale: locale) {
+                            Text(verbatim: formatted)
+                                .cyText(.numericTitle, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        if let label = activeTicket?.name ?? activeActivity?.name {
+                            Text(verbatim: label)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(minWidth: 72, alignment: .leading)
 
-            Button {
-                proceedToSelectedActivity()
-            } label: {
-                Text(isAllTicketsSoldOut ? "topic.sessionSelection.soldOut" : "topicXcx.cta.signUp")
+                    Button {
+                        proceedToSelectedActivity()
+                    } label: {
+                        Text(isAllTicketsSoldOut ? "topic.sessionSelection.soldOut" : "topicXcx.cta.signUp")
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(!canProceed)
+                    .accessibilityIdentifier("topic.sessionSelection.confirm")
+                }
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(!canProceed)
-            .accessibilityIdentifier("topic.sessionSelection.confirm")
         }
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.top, CYDS.Space.x4)
@@ -514,10 +566,10 @@ struct TopicSessionSelectionView: View {
         if pickedTicketOffset == nil, !detail.tickets.isEmpty {
             let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if !preferred.isEmpty,
-               let idx = detail.tickets.firstIndex(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && $0.remaining != 0 }) {
+               let idx = detail.tickets.firstIndex(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == preferred && isTicketSelectable($0) }) {
                 pickedTicketOffset = idx
             } else {
-                pickedTicketOffset = detail.tickets.firstIndex(where: { $0.remaining != 0 }) ?? 0
+                pickedTicketOffset = detail.tickets.firstIndex(where: { isTicketSelectable($0) }) ?? 0
             }
         }
     }
@@ -530,8 +582,8 @@ struct TopicSessionSelectionView: View {
     }
 
     private func proceedToSelectedActivity() {
-        guard let activity = activeActivity else { return }
-        if let selected = flow.select(activityID: activity.id, hasDestination: activityDestination != nil) {
+        guard !paidSessionLocked, let activity = activeActivity else { return }
+        if let selected = flow.select(activityID: activity.id, hasDestination: hasDestination) {
             confirmTick += 1
             path.append(selected)
         }

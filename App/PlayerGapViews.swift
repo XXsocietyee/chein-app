@@ -317,7 +317,8 @@ struct TeamInviteQRSection: View {
     /// MP team/detail `tm-qr__code`: 加入码 · code · 复制; a tap copies it and toasts 加入码已复制.
     private func codeLine(_ code: String) -> some View {
         Button {
-            UIPasteboard.general.string = code
+            UIPasteboard.general.setItems([["public.utf8-plain-text": code]],
+                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
             copiedToast = G1TJ.string("g1tj.team.codeCopied")
         } label: {
             LabeledContent {

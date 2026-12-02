@@ -1528,7 +1528,10 @@ struct TopicXcxMoreMenu: View {
 
     @State private var showsPoster = false
     @State private var reportPresented: UGCReportPresentationTarget?
+    @State private var confirmBlock = false
     @State private var showSupport = false
+    @State private var feedbackMessage: LocalizedStringKey?
+    @State private var showFeedback = false
 
     private var reportTarget: UGCReportPresentationTarget {
         UGCReportPresentationTarget(
@@ -1542,6 +1545,18 @@ struct TopicXcxMoreMenu: View {
     private var canReport: Bool {
         let allowedByAuthor = safety?.canActOnAuthor(memberID: topic.ownerMemberID) ?? true
         return topic.reportableTopic && allowedByAuthor
+    }
+
+    private var hasBlockTarget: Bool {
+        (reportTarget.authorMemberID ?? 0) > 0 || (reportTarget.authorName?.isEmpty == false)
+    }
+
+    private var canBlockAuthor: Bool {
+        hasBlockTarget && (safety?.canActOnAuthor(memberID: reportTarget.authorMemberID) ?? true)
+    }
+
+    private var currentlyBlocked: Bool {
+        safety?.isBlocked(memberID: reportTarget.authorMemberID, authorName: reportTarget.authorName) ?? false
     }
 
     var body: some View {
@@ -1577,7 +1592,35 @@ struct TopicXcxMoreMenu: View {
                         Image(systemName: "flag")
                     }
                 }
+                .accessibilityLabel(Text("ugc.safety.action.report", tableName: "UGCSafety"))
                 .accessibilityIdentifier("ugc.safety.menu.report")
+            }
+            if canBlockAuthor {
+                if currentlyBlocked {
+                    Button {
+                        Task { await toggleBlock(unblock: true) }
+                    } label: {
+                        Label {
+                            Text("ugc.safety.action.unblock", tableName: "UGCSafety")
+                        } icon: {
+                            Image(systemName: "hand.raised.slash")
+                        }
+                    }
+                    .accessibilityLabel(Text("ugc.safety.action.unblock", tableName: "UGCSafety"))
+                    .accessibilityIdentifier("ugc.safety.menu.unblock")
+                } else {
+                    Button(role: .destructive) {
+                        confirmBlock = true
+                    } label: {
+                        Label {
+                            Text("ugc.safety.action.block", tableName: "UGCSafety")
+                        } icon: {
+                            Image(systemName: "hand.raised")
+                        }
+                    }
+                    .accessibilityLabel(Text("ugc.safety.action.block", tableName: "UGCSafety"))
+                    .accessibilityIdentifier("ugc.safety.menu.block")
+                }
             }
             Button {
                 showSupport = true
@@ -1628,6 +1671,63 @@ struct TopicXcxMoreMenu: View {
             NavigationStack {
                 SettingsSupportSafetyView()
             }
+        }
+        .alert(Text("ugc.safety.block.confirmTitle", tableName: "UGCSafety"), isPresented: $confirmBlock) {
+            Button(role: .cancel) { } label: {
+                Text("ugc.safety.block.cancel", tableName: "UGCSafety")
+            }
+            .accessibilityLabel(Text("ugc.safety.block.cancel", tableName: "UGCSafety"))
+            .accessibilityIdentifier("ugc.safety.block.cancel")
+            Button(role: .destructive) {
+                Task { await toggleBlock(unblock: false) }
+            } label: {
+                Text("ugc.safety.block.confirmButton", tableName: "UGCSafety")
+            }
+            .accessibilityLabel(Text("ugc.safety.block.confirmButton", tableName: "UGCSafety"))
+            .accessibilityIdentifier("ugc.safety.block.confirm")
+        } message: {
+            Text("ugc.safety.block.confirmMessage", tableName: "UGCSafety")
+        }
+        .alert(Text("ugc.safety.sheet.title", tableName: "UGCSafety"), isPresented: $showFeedback) {
+            Button(role: .cancel) { } label: {
+                Text("ugc.safety.close", tableName: "UGCSafety")
+            }
+        } message: {
+            if let feedbackMessage {
+                Text(feedbackMessage, tableName: "UGCSafety")
+            }
+        }
+    }
+
+    private func toggleBlock(unblock: Bool) async {
+        guard let safety else {
+            feedbackMessage = "ugc.safety.error.signedOut"
+            showFeedback = true
+            return
+        }
+        do {
+            if unblock {
+                try await safety.unblockUser(
+                    memberID: reportTarget.authorMemberID,
+                    authorName: reportTarget.authorName,
+                    clubID: reportTarget.clubID
+                )
+                feedbackMessage = "ugc.safety.unblock.done"
+            } else {
+                try await safety.blockUser(
+                    memberID: reportTarget.authorMemberID,
+                    authorName: reportTarget.authorName,
+                    clubID: reportTarget.clubID
+                )
+                feedbackMessage = "ugc.safety.block.done"
+            }
+            showFeedback = true
+        } catch UGCContentSafetyError.signedOut {
+            feedbackMessage = "ugc.safety.error.signedOut"
+            showFeedback = true
+        } catch {
+            feedbackMessage = "ugc.safety.error.submitFailed"
+            showFeedback = true
         }
     }
 }

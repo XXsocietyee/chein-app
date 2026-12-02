@@ -119,14 +119,15 @@ import SwiftUI
                     if let featured = detail.featured {
                         Section("searchMap.featured") { Text(verbatim: featured.name) }
                     }
-                }.listStyle(.insetGrouped).accessibilityIdentifier("searchMap.merchant.detail")
+                }.accessibilityIdentifier("searchMap.merchant.detail")
             } else { Color.clear }
         }
             .navigationTitle(Text(verbatim: detail?.merchant.name ?? ""))
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .task(id: reader.scope) { await load() }
             .onDisappear { gate.invalidate(); loading = false }
-        .cyDomainScreen(.merchant)
+        .cyDomainScreen(.player)
     }
     private func load() async {
         let ticket = gate.begin(scope: reader.scope)

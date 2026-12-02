@@ -186,6 +186,7 @@ extension EnvironmentValues {
                 }
             }
         }.cyMiniListScreen().cyPageTitle(topicScope == nil ? "cooperation.nearby.title" : "merchantCoop.nearby.topic.title")
+            .cyTransparentEdgeNav()
             .accessibilityIdentifier("nearbyMerchant.list")
             .modifier(NearbyMerchantInvitableLoader(scope: topicScope, ready: model.phase == .ready,
                                                     coordinates: model.searchCoordinates,
@@ -211,7 +212,7 @@ extension EnvironmentValues {
                     }
                 }
                 .cyDomainSheet(detents: [.half, .full])
-                .themeDomain(.merchant)
+                .themeDomain(.player)
             }
             // A sheet leaves the browser mounted; exiting the browser always retires it.
             .onDisappear { cancel() }
@@ -219,7 +220,7 @@ extension EnvironmentValues {
             .onChange(of: scenePhase) { _, phase in if phase == .background { cancel() } }
             .onChange(of: model.available) { _, available in if !available { cancel() } }
         .cyToast(verbatimMessage: $toastMessage)
-        .cyDomainScreen(.merchant)
+        .cyDomainScreen(.player)
         .onAppear(perform: applyStartingConsent)
     }
     private func applyStartingConsent() {

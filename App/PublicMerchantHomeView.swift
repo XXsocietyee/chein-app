@@ -64,6 +64,7 @@ import SwiftUI
         }
         .navigationTitle("merchant.publicHome.title")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .toolbar {
             // MC8-03-2: share the canonical public home once it is loaded (real name, memberId).
             if let home, loadedKey == key, failure == nil {
@@ -72,9 +73,7 @@ import SwiftUI
                 }
             }
         }
-        .cyDomainPageBackground()
-        .themeDomain(.merchant)
-        .tint(CYDomainPalette(.merchant).brand)
+        .cyDomainScreen(.player)
         .task(id: key) { await load() }
         .navigationDestination(item: $featuredSelection) { selection in
             if canOpen(selection), let destination = context.featured {

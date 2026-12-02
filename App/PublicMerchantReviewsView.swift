@@ -142,11 +142,12 @@ import SwiftUI
         }
         .merchantM02Page()
         .navigationTitle("merchant.publicHome.reviews").navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .task(id: key) { await load(page: 1) }
         // Pushing the editor must not delete the NavigationLink that owns it.
         // loadedKey == key still hides every retained row after a target/session change.
         .onDisappear { generation += 1; loading = false }
-        .cyDomainScreen(.merchant)
+        .cyDomainScreen(.player)
     }
     private func load(page: Int) async {
         guard reader.isConfigured else { return }

@@ -727,9 +727,10 @@ struct RegistrationSheetView: View {
                                      enabled: flow.canEdit, inCheckoutBar: true,
                                      alipayOffered: alipayOffered)
     }
-    /// Owner 2026-12-01 (v1 without IAP): a priced ticket while payment is closed builds no pay row, consent or submit.
+    /// Owner 2026-12-01 (v1 without IAP): a priced or unknown-price ticket while payment is closed builds no pay row, consent or submit.
     private var paidTicketLocked: Bool {
-        guard !paymentsOpen, let price = flow.selectedTicket?.price else { return false }
+        guard !paymentsOpen else { return false }
+        guard let price = flow.selectedTicket?.price else { return true }
         return price > 0
     }
     private var checkoutBar: some View {

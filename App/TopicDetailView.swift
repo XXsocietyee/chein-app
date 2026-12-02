@@ -119,12 +119,30 @@ struct TopicDetailView: View {
         .toolbar {
             if let value = detail {
                 ToolbarItem(placement: .topBarTrailing) {
-                    TopicXcxMoreMenu(
-                        topic: value,
-                        shareURL: PublicContentShareLink.topic(id: value.id),
-                        isFavorited: favorited,
-                        onToggleFavorite: guestSignIn != nil ? { guestSignIn?() } : (favoriteHost == nil ? nil : { toggleFavorite(topicID: value.id) })
-                    )
+                    let shareURL = PublicContentShareLink.topic(id: value.id)
+                    let toggleFavoriteAction: (() -> Void)? = guestSignIn != nil
+                        ? { guestSignIn?() }
+                        : (favoriteHost == nil ? nil : { toggleFavorite(topicID: value.id) })
+                    if shareURL == nil, toggleFavoriteAction == nil {
+                        UGCSafetyMenuButton(
+                            presentation: UGCReportPresentationTarget(
+                                target: .topic(id: value.id),
+                                subjectTitle: value.name,
+                                authorMemberID: value.ownerMemberID,
+                                authorName: value.clubName
+                            ),
+                            moreGlyph: true,
+                            reportGate: value.reportableTopic
+                        )
+                        .accessibilityIdentifier("topic.safety.menu")
+                    } else {
+                        TopicXcxMoreMenu(
+                            topic: value,
+                            shareURL: shareURL,
+                            isFavorited: favorited,
+                            onToggleFavorite: toggleFavoriteAction
+                        )
+                    }
                 }
             }
         }
@@ -678,10 +696,12 @@ struct TopicDetailView: View {
                 Text("topic.source.perkCapacity \(capacity)").font(.subheadline).cyNumericRoll(Double(capacity)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("topic.session.capacity")
             }
+            let paymentsOpen = ReleaseMoneyWriteSwitch.paymentEnabled
             ForEach(Array(value.tickets.enumerated()), id: \.offset) { idx, ticket in
+                let isPaidLocked = !paymentsOpen && (ticket.price == nil || (ticket.price ?? 0) > 0)
                 if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
                 Button {
-                    guard !showingSessionSelection else { return }
+                    guard !showingSessionSelection, !isPaidLocked else { return }
                     sessionPreferName = ticket.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     showingSessionSelection = true
                 } label: {
@@ -702,7 +722,11 @@ struct TopicDetailView: View {
                         }
                         if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
-                            TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
+                            if paymentsOpen {
+                                TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
+                            } else if ticket.price == Decimal.zero {
+                                Text("topicXcx.bar.free").font(.body)
+                            }
                             if let remaining = ticket.remaining {
                                 Text("topic.source.seatsLeft \(remaining)").font(.footnote).cyNumericRoll(Double(remaining)).foregroundStyle(.secondary)
                             } else {
@@ -714,6 +738,7 @@ struct TopicDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(isPaidLocked)
                 .accessibilityIdentifier("topic.session.row")
             }
             Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary)

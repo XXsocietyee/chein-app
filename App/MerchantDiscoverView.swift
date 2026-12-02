@@ -59,6 +59,7 @@ import SwiftUI
             }
         }
         .cyPageTitle("merchant.discover.title")
+        .cyTransparentEdgeNav()
         .task(id: key) { await load() }
         .refreshable { await load() }
         .onAppear { isVisible = true }
@@ -86,7 +87,7 @@ import SwiftUI
             }
             .onAppear { presentation.didAppear(expectedID: selected.id) }
             .cyDomainSheet(detents: [.half, .full])
-            .themeDomain(.merchant)
+            .themeDomain(.player)
         }
         .cyModalConfirm(
             isPresented: unavailable,
@@ -96,7 +97,7 @@ import SwiftUI
             onCancel: { unavailable = false },
             onConfirm: { unavailable = false }
         )
-        .cyDomainScreen(.merchant)
+        .cyDomainScreen(.player)
     }
     private func card(_ row: MerchantDiscoveryRow) -> some View {
         HStack(alignment: .top) {

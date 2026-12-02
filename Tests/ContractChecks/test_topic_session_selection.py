@@ -37,7 +37,8 @@ class TopicSessionSelectionChecks(unittest.TestCase):
         self.assertIn('activityDestination(activity.id)', self.detail)
 
     def test_selection_forwards_only_real_activity_ids(self):
-        self.assertIn('flow.select(activityID: activity.id, hasDestination: activityDestination != nil)', self.sheet)
+        self.assertIn('activityDestination != nil || registrationDestination != nil', self.sheet)
+        self.assertIn('flow.select(activityID: activity.id, hasDestination: hasDestination)', self.sheet)
         self.assertIn('activityDestination(activityID)', self.sheet)
         self.assertIn('snapshotIDs.contains(activityID)', self.core)
         for forbidden in ['ticket.id', 'activityDestination(ticket', 'omsTicketList']:

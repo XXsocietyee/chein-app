@@ -689,8 +689,8 @@ import SwiftUI
             }
             .accessibilityIdentifier("member.benefits.failed")
         case .ready(let snapshot):
-            // MP buildBenefits order. Lane G: a player in Release does not see locked merchant-only rows (ADA e4-member).
-            ForEach(snapshot.rows.filter { !$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled }) { row in
+            // MP buildBenefits order. Lane G: a player in Release does not see merchant-only rows (ADA e4-member).
+            ForEach(snapshot.rows.filter { !$0.isMerchantCapability || PlayerLaunch.merchantCenterEnabled }) { row in
                 if row.opensEarnings, let earningsDestination {
                     NavigationLink(isActive: owner.earningsBinding(snapshot)) {
                         if let offered = owner.navigation(for: snapshot) {
