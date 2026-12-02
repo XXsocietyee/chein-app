@@ -3005,6 +3005,15 @@ struct ClubGovernanceEventView: View {
             }
         }
         CYGroupedSectionCard {
+            // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side.
+            HStack {
+                Text("club.story.chapterPlaysTitle")
+                Spacer(minLength: 0)
+                Text("club.story.playCount \(chapter.gameplay.count)")
+            }
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityElement(children: .combine)
             if chapter.gameplay.isEmpty {
                 ClubStoryEmptyState(title: "club.story.noPlays", detail: "club.story.awaitingPlays")
             }
@@ -3051,14 +3060,6 @@ struct ClubGovernanceEventView: View {
                     .buttonStyle(.cy(.text, fullWidth: false))
                 }.id("\(mediaScope).play.\(play.id)")
             }
-        } header: {
-            // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side.
-            HStack {
-                Text("club.story.chapterPlaysTitle")
-                Spacer(minLength: 0)
-                Text("club.story.playCount \(chapter.gameplay.count)")
-            }
-            .accessibilityElement(children: .combine)
         }
     }
     private func templateSelection(_ play: ClubStoryGameplay) -> ClubStoryTemplateSelection? {

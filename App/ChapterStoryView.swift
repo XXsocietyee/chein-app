@@ -612,7 +612,7 @@ import UIKit
                     endPoint: .bottom
                 )
                 .frame(maxWidth: .infinity)
-                .frame(height: 140)
+                .frame(height: 176)
                 .accessibilityHidden(true)
             }
         }

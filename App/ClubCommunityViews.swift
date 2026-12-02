@@ -1039,8 +1039,8 @@ struct ClubCommunityPostDetailView: View {
                                 .cyText(.meta, weight: .semibold)
                                 .foregroundStyle(Color.white.opacity(0.85))
                         }
-                        if let nick = post.nickname, !nick.isEmpty {
-                            Text(verbatim: nick)
+                        if !post.nickname.isEmpty {
+                            Text(verbatim: post.nickname)
                                 .cyText(.pageTitle)
                         }
                     }

@@ -190,6 +190,7 @@ struct RegistrationSheetView: View {
             if showsCheckoutBar { checkoutBar }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.bottom, 88, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .themeDomain(.player)
@@ -726,8 +727,11 @@ struct RegistrationSheetView: View {
         Group {
             if paidTicketLocked {
                 Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
-                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.vertical, CYDS.Space.x3)
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                    .cyGlass(in: Capsule())
                     .accessibilityIdentifier("registration.form.paidTicketLocked")
             } else {
                 checkoutBarControls
