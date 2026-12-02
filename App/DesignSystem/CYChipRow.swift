@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Filter chip (G11 name: `CYChip`). A 32 pt pill that ALWAYS carries an icon (owner verdict §6.5, as in the
-/// mini-program filters). Selected = accent fill (white on the player, black on the merchant), unselected =
-/// raised fill. Inside theme play it takes the look's radius, cut and colours. The touch target stays 44 pt.
+/// Filter chip (G11 / Design System v2 Tier 3 — Apple Games style).
+/// Selected = solid white capsule + black text (or theme look accent inside play);
+/// Unselected = ZERO background fill, ZERO border — crisp plain text + optional icon, keeping lists airy and calm.
+/// The touch target stays 44 pt.
 public struct CYFilterChip: View {
     private let titleKey: LocalizedStringKey?
     private let verbatim: String?
@@ -12,6 +13,7 @@ public struct CYFilterChip: View {
     private let action: () -> Void
 
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ titleKey: LocalizedStringKey,
@@ -50,7 +52,7 @@ public struct CYFilterChip: View {
         if isSelected {
             return (palette.actionPrimaryFg, palette.actionPrimaryBg, palette.actionPrimaryFg.opacity(0.85))
         }
-        return (palette.textSecondary, palette.bgElevated, palette.textTertiary)
+        return (palette.textSecondary, .clear, palette.textTertiary)
     }
 
     public var body: some View {
@@ -58,8 +60,11 @@ public struct CYFilterChip: View {
         let shape = surface.controlShape
         return Button(action: action) {
             HStack(spacing: CYSpacing.xs) {
-                Image(systemName: systemImage)
-                    .accessibilityHidden(true)
+                if !systemImage.isEmpty {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .accessibilityHidden(true)
+                }
                 if let verbatim {
                     Text(verbatim: verbatim)
                 } else if let titleKey {
@@ -68,17 +73,23 @@ public struct CYFilterChip: View {
                 if let count {
                     Text(verbatim: "\(count)")
                         .monospacedDigit()
+                        .opacity(isSelected ? 0.8 : 0.6)
                 }
             }
-            .cyText(.label, weight: .semibold)
-            .foregroundStyle(isSelected ? surface.onAccent : surface.text)
-            .padding(.horizontal, CYDS.Space.x3)
-            .frame(minHeight: CYDS.Size.chip)
-            .background(isSelected ? surface.accent : surface.raised, in: shape)
+            .cyText(.label, weight: isSelected ? .semibold : .medium)
+            .foregroundStyle(isSelected ? surface.onAccent : surface.text2)
+            .padding(.horizontal, isSelected ? CYDS.Space.x4 : CYDS.Space.x2)
+            .frame(minHeight: 34)
+            .background {
+                if isSelected {
+                    shape.fill(surface.accent)
+                }
+            }
             .frame(minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(CYListRowButtonStyle())
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

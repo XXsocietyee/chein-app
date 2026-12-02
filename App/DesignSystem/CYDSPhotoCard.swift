@@ -234,3 +234,181 @@ struct CYGroupedSectionCard<Content: View>: View {
         .padding(.horizontal, CYDS.Space.pageX)
     }
 }
+
+// MARK: - Design System v2: 3D Flip Card (C3), Expandable Photo Node Card (C4) & Ambient Glow
+
+/// Subtle Any Distance / Moonly ambient radial glow behind trophies, medals, or focal cards.
+struct CYAmbientGlow: View {
+    let color: Color
+    var radius: CGFloat = 140
+    var opacity: Double = 0.28
+
+    var body: some View {
+        RadialGradient(
+            colors: [color.opacity(opacity), color.opacity(opacity * 0.35), .clear],
+            center: .center,
+            startRadius: 4,
+            endRadius: radius
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// C3 — Interactive 3D tap-to-flip story / character card (`rotation3DEffect` + spring + haptic).
+/// Front shows visual cover + title; tapping flips smoothly in 3D space to reveal the story hook / back detail.
+struct CY3DFlipCard<Front: View, Back: View>: View {
+    private let width: CGFloat
+    private let height: CGFloat
+    private let front: Front
+    private let back: Back
+    @State private var isFlipped = false
+    @State private var flipTick = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        width: CGFloat = 220,
+        height: CGFloat = 280,
+        @ViewBuilder front: () -> Front,
+        @ViewBuilder back: () -> Back
+    ) {
+        self.width = width
+        self.height = height
+        self.front = front()
+        self.back = back()
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        Button {
+            flipTick += 1
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : CYMotion.bouncy) {
+                isFlipped.toggle()
+            }
+        } label: {
+            ZStack {
+                front
+                    .frame(width: width, height: height)
+                    .clipShape(shape)
+                    .opacity(isFlipped ? 0 : 1)
+                    .rotation3DEffect(
+                        .degrees(reduceMotion ? 0 : (isFlipped ? 180 : 0)),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.55
+                    )
+
+                back
+                    .frame(width: width, height: height)
+                    .clipShape(shape)
+                    .opacity(isFlipped ? 1 : 0)
+                    .rotation3DEffect(
+                        .degrees(reduceMotion ? 0 : (isFlipped ? 0 : -180)),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.55
+                    )
+            }
+            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+            .shadow(color: Color.black.opacity(0.35), radius: 14, y: 8)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: flipTick)
+    }
+}
+
+/// C4 — Photo-led route / chapter node card that starts clean and expands smoothly on tap (spring + haptic).
+struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
+    let index: Int
+    let title: String
+    let subtitle: String?
+    let badge: String?
+    let thumbnail: Thumbnail
+    let expandedContent: ExpandedContent
+    @State private var isExpanded: Bool
+    @State private var toggleTick = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        index: Int,
+        title: String,
+        subtitle: String? = nil,
+        badge: String? = nil,
+        initiallyExpanded: Bool = false,
+        @ViewBuilder thumbnail: () -> Thumbnail,
+        @ViewBuilder expandedContent: () -> ExpandedContent
+    ) {
+        self.index = index
+        self.title = title
+        self.subtitle = subtitle
+        self.badge = badge
+        self._isExpanded = State(initialValue: initiallyExpanded)
+        self.thumbnail = thumbnail()
+        self.expandedContent = expandedContent()
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                toggleTick += 1
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: CYDS.Space.x3) {
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                            .frame(width: 72, height: 72)
+                            .overlay { thumbnail }
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(verbatim: "\(index)")
+                            .cyText(.micro, weight: .bold)
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white)
+                            .frame(width: 22, height: 22)
+                            .background(Color.black.opacity(0.72), in: Circle())
+                            .padding(4)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let badge, !badge.isEmpty {
+                            Text(verbatim: badge)
+                                .cyText(.micro, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                        }
+                        Text(verbatim: title)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(2)
+                        if let subtitle, !subtitle.isEmpty {
+                            Text(verbatim: subtitle)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .padding(CYDS.Space.x3)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Divider().overlay(CYDS.Tone.hairline)
+                    expandedContent
+                }
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x3)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .background(CYDS.Tone.card, in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
+        .sensoryFeedback(.selection, trigger: toggleTick)
+    }
+}
