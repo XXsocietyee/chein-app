@@ -843,20 +843,72 @@ struct RegistrationSheetView: View {
             }
             // MP baoming.wxml:48-56: a selected participant is shown as the row itself (name + phone), no inline fields.
             if selectedParticipantRow == nil {
-                TextField("registration.form.name", text: Binding(get: { flow.draft.realName }, set: flow.setName))
-                    .textContentType(.name).textInputAutocapitalization(.words)
-                    .focused($focusedField, equals: .name).submitLabel(.next)
-                    .onSubmit { focusedField = .phone }
-                    .accessibilityIdentifier("registration.form.name")
-                // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
-                PhoneCountryField("registration.form.phone", wire: Binding(get: { flow.draft.phone }, set: flow.setPhone),
-                                  identifier: "registration.form.phone", focus: $focusedField, equals: .phone)
-                if !flow.draft.phone.isEmpty, flow.draft.validation == .invalidPhone {
-                    Text("registration.form.phoneHint").cyText(.meta).foregroundStyle(CYColor.dangerText)
-                }
+                inlineParticipantFields
+                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+                    .listRowBackground(Color.clear)
             }
         } header: { E1IconHeader(systemImage: "person.crop.circle", title: appLocalized("registration.sheet.participantHeader", locale: locale)) }
         .disabled(!flow.canEdit)
+    }
+    private var inlineParticipantFields: some View {
+        let phoneError = !flow.draft.phone.isEmpty && flow.draft.validation == .invalidPhone
+        let phoneFocused = focusedField == .phone
+        let phoneFill: Color = phoneError ? CYDS.Tone.danger.opacity(0.20) : (phoneFocused ? CYDS.Tone.raised : CYDS.Tone.card)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            CYRevolutField(
+                label: appLocalized("registration.form.name", locale: locale),
+                text: Binding(get: { flow.draft.realName }, set: flow.setName),
+                placeholder: appLocalized("registration.form.name", locale: locale)
+            )
+            .textContentType(.name)
+            .textInputAutocapitalization(.words)
+            .accessibilityIdentifier("registration.form.name")
+
+            // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(spacing: CYDS.Space.x2) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if phoneFocused || !flow.draft.phone.isEmpty {
+                            Text("registration.form.phone")
+                                .cyText(.caption)
+                                .foregroundStyle(phoneError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                        }
+                        PhoneCountryField("registration.form.phone", wire: Binding(get: { flow.draft.phone }, set: flow.setPhone),
+                                          identifier: "registration.form.phone", focus: $focusedField, equals: .phone)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    if phoneFocused && !flow.draft.phone.isEmpty {
+                        Button {
+                            flow.setPhone("")
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("action.close"))
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .frame(minHeight: 58)
+                .background(phoneFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+
+                if phoneError {
+                    Label {
+                        Text("registration.form.phoneHint")
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle")
+                            .accessibilityHidden(true)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.x1)
+                }
+            }
+        }
     }
     /// The saved participant the draft still holds (name and phone unchanged); nil while the player types their own.
     private var selectedParticipantRow: ProfileParticipant? {
