@@ -57,6 +57,8 @@ import UIKit
     @State private var transitionUncovering = false
     /// The play page's own 减少动态效果 switch (MP motion-preference.js).
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
+    /// F06 「到站自动播放」 preference, mounted in the compact toolbar menu instead of the story footer.
+    @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var narrationAutoplay = PlatformNarrationAutoplayPreference.defaultValue
     @State private var viewportHeight: CGFloat = 0
     private var sound: PlaySoundSettings { PlaySoundSettings.shared }
     /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
@@ -362,6 +364,22 @@ import UIKit
             }
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
+            .toolbar {
+                if visible && !showGate {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Toggle(isOn: $narrationAutoplay) {
+                                Label("platform.audio.autoplay", systemImage: narrationAutoplay ? "speaker.wave.2.fill" : "speaker.slash")
+                            }
+                            .accessibilityIdentifier("platform.audio.autoplay")
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .accessibilityLabel(Text("platform.audio.autoplay"))
+                        }
+                        .accessibilityIdentifier("chapterStory.moreMenu")
+                    }
+                }
+            }
             .modifier(PlayWave2DockHost(model: model, chapterID: chapterID, hidden: showGate || chapterVideo != nil || zoomedImage != nil || !visible, onMap: leave, nodeDestination: nodeDestination, ground: storyGround)) // G8 tools_popups #18-#20; G10-polish 1
     }
 
@@ -522,9 +540,14 @@ import UIKit
     @ViewBuilder private var chapterStoryBackground: some View {
         storyGround.ignoresSafeArea()
         .overlay {
-            // MP story-scene.js: particles follow the paragraph being read (a dream block switches to 苏醒).
-            // MP look-fx.js:21-30: every non-legacy look turns the scene dust off.
-            if visible, themeLook == nil { NR2StorySceneLayer(scene: storyScene, reduceMotion: reduceMotion || playReducedMotion).ignoresSafeArea() }
+            if visible {
+                CYStoryAtmosphereBackground(
+                    look: themeLook,
+                    scene: storyScene,
+                    reduceMotion: reduceMotion || playReducedMotion
+                )
+                .ignoresSafeArea()
+            }
         }
     }
 
@@ -633,6 +656,7 @@ import UIKit
             if visible, chapter != nil, model.leadHolds(chapterID: chapterID) {
                 chapterLeadHold
             } else if visible, let chapter {
+                chapterProgressBar
                 chapterFlowOpener(chapter)
                 chapterFlowEmpty
                 chapterSegments
@@ -737,6 +761,32 @@ import UIKit
         .accessibilityIdentifier("chapterHold")
     }
 
+    /// Moonly-inspired segmented chapter progress bar (`— — — — —`) at the top of the story column.
+    @ViewBuilder private var chapterProgressBar: some View {
+        if let position = chapterPosition, position.total > 1 {
+            let accent = themeLook?.colors.a.swiftUIColor ?? CYDS.Tone.text
+            let ink = themeLook?.colors.ink.swiftUIColor ?? CYDS.Tone.text
+            let glows = themeLook?.style == .stardust || themeLook?.style == .cyber
+            HStack(spacing: CYDS.Space.x1) {
+                ForEach(1...position.total, id: \.self) { index in
+                    Capsule()
+                        .fill(
+                            index < position.number
+                                ? accent.opacity(0.6)
+                                : index == position.number
+                                    ? accent
+                                    : ink.opacity(0.16)
+                        )
+                        .frame(height: 3)
+                        .shadow(color: glows && index == position.number ? accent.opacity(0.55) : .clear, radius: 4)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("chapterStory.progressBar")
+        }
+    }
+
     @ViewBuilder private func chapterFlowOpener(_ chapter: ChapterStoryDocument) -> some View {
         if NativeR2Flags.storyFlow {
             let position = chapterPosition
@@ -774,6 +824,7 @@ import UIKit
             .padding(.trailing, insets.trailing)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(ChapterReadingReveal(index: index, settled: NativeR2Flags.storyFlow || revealSettled || reduceMotion))
+            .modifier(ChapterSegmentScrollPop(enabled: !(reduceMotion || playReducedMotion)))
             .accessibilityIdentifier("chapterStory.segment." + segment.id)
             .id(segment.id)
             .background(GeometryReader { proxy in
@@ -839,7 +890,9 @@ import UIKit
     }
 
     @ViewBuilder private var chapterThoughtDisabled: some View {
-        if model.thoughtSyncPhase == .disabled {
+        if model.thoughtSyncPhase == .disabled, model.canWrite, model.storyArchiveSource != .offline,
+           let chapter, let snapshot = model.snapshot,
+           !ChapterStoryProjection.claimableThoughtKeys(chapter: chapter, snapshot: snapshot, thoughts: model.storyThoughts).isEmpty {
             Text("chapterStory.thought.disabled").cyText(.bodyCompact).foregroundStyle(.secondary)
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
@@ -857,9 +910,7 @@ import UIKit
     }
 
     @ViewBuilder private var chapterNarrationOrSelection: some View {
-        if NativeR2Flags.storyFlow {
-            if visible { NarrationAutoplayToggle() }
-        } else {
+        if !NativeR2Flags.storyFlow {
             audioSelection
         }
     }
@@ -995,7 +1046,7 @@ import UIKit
                 }
             }
         case .divider:
-            CYStoryDivider()
+            CYStoryGlowDivider()
         case .unsupported:
             Label { Text("chapterStory.unsupportedBlock", tableName: "PlayFullStory") } icon: { Image(systemName: "square.dashed") }
                 .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
@@ -1160,7 +1211,6 @@ import UIKit
             .cyHaptic(.selection, trigger: audioURL)
             .disabled(makeAudio == nil)
         }
-        if visible { NarrationAutoplayToggle() }
     }
     private func scopedAudioSelection() -> (String) -> Void {
         let expectedIdentity = model.identity
@@ -1515,5 +1565,22 @@ private struct ChapterReadingReveal: ViewModifier {
         content
             .opacity(settled || reduceMotion ? 1 : 0)
             .animation(reduceMotion ? nil : CYMotion.fade.delay(Double(min(index, 6)) * step), value: settled)
+    }
+}
+
+/// Paragraph scroll-pop motion: as a paragraph enters from the bottom edge, it smoothly springs in.
+private struct ChapterSegmentScrollPop: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled {
+            content.scrollTransition(.interactive.threshold(.visible(0.15))) { view, phase in
+                view
+                    .opacity(phase.isIdentity ? 1 : 0.08)
+                    .scaleEffect(phase.isIdentity ? 1 : 0.94)
+                    .offset(y: phase.isIdentity ? 0 : 18)
+            }
+        } else {
+            content
+        }
     }
 }

@@ -566,3 +566,503 @@ struct CYBootSweep: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Design System v2: full-screen reading atmosphere for every route look (STARDUST 3-layer snow, PAPER aged parchment
+/// fibres, SURVIVAL brushed slate & wind dust, CYBER micro-grid & rising data motes; nil falls back to legacy scene).
+@MainActor struct CYStoryAtmosphereBackground: View {
+    let look: CYThemeLook?
+    let scene: PlayStoryScene
+    var reduceMotion = false
+
+    var body: some View {
+        Group {
+            switch look?.style {
+            case .stardust?:
+                CYStardustAtmosphereView(look: look!, reduceMotion: reduceMotion)
+            case .paper?:
+                CYPaperAtmosphereView(look: look!)
+            case .survival?:
+                CYSurvivalAtmosphereView(look: look!, reduceMotion: reduceMotion)
+            case .cyber?:
+                CYCyberAtmosphereView(look: look!, reduceMotion: reduceMotion)
+            case nil:
+                NR2StorySceneLayer(scene: scene, reduceMotion: reduceMotion)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Deterministic unit hash in [0, 1) for procedural particles, fibres and speckles.
+private func cyAtmosphereHash(_ seed: Int) -> Double {
+    var x = UInt64(bitPattern: Int64(seed &* 747_796_405 &+ 2_891_336_453))
+    x = ((x >> ((x >> 28) &+ 4)) ^ x) &* 277_803_737
+    x = (x >> 22) ^ x
+    return Double(x % 10_000) / 10_000.0
+}
+
+private func cyWrapUnit(_ value: Double) -> Double {
+    let r = value.truncatingRemainder(dividingBy: 1.0)
+    return r < 0 ? r + 1.0 : r
+}
+
+/// STARDUST (宇宙): deep midnight cosmic nebula + 3 depth layers of snow-like floating stardust particles.
+@MainActor private struct CYStardustAtmosphereView: View {
+    let look: CYThemeLook
+    let reduceMotion: Bool
+
+    var body: some View {
+        let isLight = look.colorScheme == .light
+        let bg = look.colors.bg.swiftUIColor
+        let accent = look.colors.a.swiftUIColor
+        let ink = look.colors.ink.swiftUIColor
+        ZStack {
+            if isLight {
+                LinearGradient(
+                    colors: [bg, CYRGB(hex: 0xEAECEF).swiftUIColor, bg],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                RadialGradient(
+                    colors: [CYRGB(hex: 0xD8DFEE).swiftUIColor.opacity(0.45), .clear],
+                    center: UnitPoint(x: 0.8, y: 0.16),
+                    startRadius: 10,
+                    endRadius: 360
+                )
+            } else {
+                LinearGradient(
+                    colors: [CYRGB(hex: 0x060710).swiftUIColor, bg, CYRGB(hex: 0x080A14).swiftUIColor],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                RadialGradient(
+                    colors: [CYRGB(hex: 0x281F4E).swiftUIColor.opacity(0.42), .clear],
+                    center: UnitPoint(x: 0.82, y: 0.14),
+                    startRadius: 12,
+                    endRadius: 380
+                )
+                RadialGradient(
+                    colors: [CYRGB(hex: 0x142648).swiftUIColor.opacity(0.32), .clear],
+                    center: UnitPoint(x: 0.16, y: 0.78),
+                    startRadius: 16,
+                    endRadius: 420
+                )
+                RadialGradient(
+                    colors: [accent.opacity(0.08), .clear],
+                    center: UnitPoint(x: 0.48, y: 0.24),
+                    startRadius: 8,
+                    endRadius: 280
+                )
+            }
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let time = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate
+                Canvas { canvas, size in
+                    drawStardustLayers(canvas: &canvas, size: size, time: time,
+                                       isLight: isLight, accent: accent, ink: ink)
+                }
+            }
+        }
+    }
+
+    private func drawStardustLayers(
+        canvas: inout GraphicsContext,
+        size: CGSize,
+        time: Double,
+        isLight: Bool,
+        accent: Color,
+        ink: Color
+    ) {
+        let starBase = isLight ? ink : Color.white
+        let warmBase = isLight ? look.colors.mute.swiftUIColor : accent
+
+        // Layer 1 (Far): 45 tiny crisp starlight dots, slow drift, subtle twinkle.
+        for i in 0..<45 {
+            let sx = cyAtmosphereHash(i &* 17 &+ 11)
+            let sy = cyAtmosphereHash(i &* 31 &+ 23)
+            let h1 = cyAtmosphereHash(i &* 53 &+ 7)
+            let h2 = cyAtmosphereHash(i &* 71 &+ 3)
+            let vy = 0.004 + h1 * 0.0045
+            let vx = (h2 - 0.5) * 0.0022
+            let x = cyWrapUnit(sx + vx * time) * size.width
+            let y = cyWrapUnit(sy + vy * time) * size.height
+            let radius = 0.7 + h2 * 0.75
+            let twinkle = reduceMotion
+                ? (0.4 + 0.5 * h1)
+                : (0.32 + 0.68 * (0.5 + 0.5 * sin(time * (1.1 + h1 * 1.5) + h2 * 6.283)))
+            let alpha = twinkle * (isLight ? 0.34 : 0.72)
+            let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+            canvas.fill(Path(ellipseIn: rect), with: .color(starBase.opacity(alpha)))
+        }
+
+        // Layer 2 (Mid): 22 soft glowing particles, gentle downward snow-like drift + sinusoidal sway.
+        for i in 0..<22 {
+            let seed = 200 + i
+            let sx = cyAtmosphereHash(seed &* 19 &+ 5)
+            let sy = cyAtmosphereHash(seed &* 37 &+ 13)
+            let h1 = cyAtmosphereHash(seed &* 59 &+ 17)
+            let h2 = cyAtmosphereHash(seed &* 83 &+ 29)
+            let vy = 0.013 + h1 * 0.011
+            let sway = reduceMotion ? 0.0 : sin(time * (0.42 + h2 * 0.3) + h1 * 6.283) * 0.026
+            let x = cyWrapUnit(sx + sway) * size.width
+            let y = cyWrapUnit(sy + vy * time) * size.height
+            let coreR = 1.6 + h2 * 1.15
+            let haloR = coreR * 2.5
+            let tint = i.isMultiple(of: 3) ? warmBase : starBase
+            let haloRect = CGRect(x: x - haloR, y: y - haloR, width: haloR * 2, height: haloR * 2)
+            let coreRect = CGRect(x: x - coreR, y: y - coreR, width: coreR * 2, height: coreR * 2)
+            canvas.fill(Path(ellipseIn: haloRect), with: .color(tint.opacity(isLight ? 0.09 : 0.16)))
+            canvas.fill(Path(ellipseIn: coreRect), with: .color(tint.opacity(isLight ? 0.28 : 0.56)))
+        }
+
+        // Layer 3 (Near): 10 larger soft-halo snow bokeh motes, slightly faster drift + soft opacity.
+        for i in 0..<10 {
+            let seed = 500 + i
+            let sx = cyAtmosphereHash(seed &* 23 &+ 3)
+            let sy = cyAtmosphereHash(seed &* 41 &+ 19)
+            let h1 = cyAtmosphereHash(seed &* 67 &+ 11)
+            let h2 = cyAtmosphereHash(seed &* 97 &+ 31)
+            let vy = 0.026 + h1 * 0.018
+            let sway = reduceMotion ? 0.0 : sin(time * (0.3 + h2 * 0.22) + h1 * 6.283) * 0.036
+            let x = cyWrapUnit(sx + sway) * size.width
+            let y = cyWrapUnit(sy + vy * time) * size.height
+            let outerR = 7.5 + h2 * 5.5
+            let midR = outerR * 0.54
+            let innerR = outerR * 0.24
+            let tint = i.isMultiple(of: 2) ? warmBase : starBase
+            let scale = isLight ? 0.55 : 1.0
+            canvas.fill(Path(ellipseIn: CGRect(x: x - outerR, y: y - outerR, width: outerR * 2, height: outerR * 2)),
+                        with: .color(tint.opacity(0.075 * scale)))
+            canvas.fill(Path(ellipseIn: CGRect(x: x - midR, y: y - midR, width: midR * 2, height: midR * 2)),
+                        with: .color(tint.opacity(0.15 * scale)))
+            canvas.fill(Path(ellipseIn: CGRect(x: x - innerR, y: y - innerR, width: innerR * 2, height: innerR * 2)),
+                        with: .color(tint.opacity(0.32 * scale)))
+        }
+    }
+}
+
+/// PAPER (纸张): authentic aged parchment / rice-paper surface with procedural fine fibres, organic speckles & warm vignette.
+@MainActor private struct CYPaperAtmosphereView: View {
+    let look: CYThemeLook
+
+    var body: some View {
+        let isLight = look.colorScheme == .light
+        let bg = look.colors.bg.swiftUIColor
+        ZStack {
+            LinearGradient(
+                colors: isLight
+                    ? [CYRGB(hex: 0xF8F3E6).swiftUIColor.opacity(0.65), bg, CYRGB(hex: 0xD8C9AA).swiftUIColor.opacity(0.45)]
+                    : [CYRGB(hex: 0x27231E).swiftUIColor.opacity(0.5), bg, CYRGB(hex: 0x13110E).swiftUIColor.opacity(0.65)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [CYRGB(hex: isLight ? 0xC9B182 : 0x564835).swiftUIColor.opacity(isLight ? 0.14 : 0.12), .clear],
+                center: UnitPoint(x: 0.22, y: 0.26),
+                startRadius: 20,
+                endRadius: 340
+            )
+            RadialGradient(
+                colors: [CYRGB(hex: isLight ? 0xB99B6B : 0x45392B).swiftUIColor.opacity(isLight ? 0.11 : 0.1), .clear],
+                center: UnitPoint(x: 0.8, y: 0.72),
+                startRadius: 20,
+                endRadius: 320
+            )
+            Canvas { canvas, size in
+                drawPaperTexture(canvas: &canvas, size: size, isLight: isLight)
+            }
+            RadialGradient(
+                colors: [.clear, CYRGB(hex: isLight ? 0x8F7246 : 0x0A0806).swiftUIColor.opacity(isLight ? 0.22 : 0.42)],
+                center: .center,
+                startRadius: 140,
+                endRadius: 520
+            )
+        }
+    }
+
+    private func drawPaperTexture(canvas: inout GraphicsContext, size: CGSize, isLight: Bool) {
+        let fibreTint = isLight ? CYRGB(hex: 0x6E5535).swiftUIColor : CYRGB(hex: 0xE6DAC2).swiftUIColor
+        let speckTint = isLight ? CYRGB(hex: 0x5C4528).swiftUIColor : CYRGB(hex: 0xD2C3A5).swiftUIColor
+
+        // Faint laid-paper horizontal grain lines.
+        let step: CGFloat = 6.5
+        var y: CGFloat = 0
+        while y < size.height {
+            var line = Path()
+            line.move(to: CGPoint(x: 0, y: y))
+            line.addLine(to: CGPoint(x: size.width, y: y))
+            canvas.stroke(line, with: .color(fibreTint.opacity(isLight ? 0.028 : 0.022)), lineWidth: 0.5)
+            y += step
+        }
+
+        // 160 deterministic procedural fine paper fibres.
+        for i in 0..<160 {
+            let x0 = cyAtmosphereHash(i &* 13 &+ 5) * size.width
+            let y0 = cyAtmosphereHash(i &* 29 &+ 11) * size.height
+            let angle = cyAtmosphereHash(i &* 43 &+ 7) * .pi * 2
+            let length = 9.0 + cyAtmosphereHash(i &* 61 &+ 19) * 18.0
+            let bend = (cyAtmosphereHash(i &* 79 &+ 3) - 0.5) * 6.0
+            let dx = cos(angle) * length
+            let dy = sin(angle) * length
+            let ctrl = CGPoint(x: x0 + dx * 0.5 - sin(angle) * bend, y: y0 + dy * 0.5 + cos(angle) * bend)
+            var fibre = Path()
+            fibre.move(to: CGPoint(x: x0, y: y0))
+            fibre.addQuadCurve(to: CGPoint(x: x0 + dx, y: y0 + dy), control: ctrl)
+            let alpha = (isLight ? 0.055 : 0.04) + cyAtmosphereHash(i &* 97 &+ 1) * (isLight ? 0.085 : 0.06)
+            let width = 0.45 + cyAtmosphereHash(i &* 107 &+ 9) * 0.45
+            canvas.stroke(fibre, with: .color(fibreTint.opacity(alpha)), lineWidth: width)
+        }
+
+        // 180 tiny organic speckles / mineral deckle flecks.
+        for i in 0..<180 {
+            let seed = 400 + i
+            let x = cyAtmosphereHash(seed &* 17 &+ 3) * size.width
+            let y = cyAtmosphereHash(seed &* 37 &+ 13) * size.height
+            let r = 0.4 + cyAtmosphereHash(seed &* 53 &+ 29) * 0.95
+            let alpha = (isLight ? 0.05 : 0.035) + cyAtmosphereHash(seed &* 71 &+ 7) * (isLight ? 0.11 : 0.07)
+            let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            canvas.fill(Path(ellipseIn: rect), with: .color(speckTint.opacity(alpha)))
+        }
+    }
+}
+
+/// SURVIVAL (荒野): deep slate brushed-metal/stone gradient + horizontal grain + drifting diagonal dust/wind + dark vignette.
+@MainActor private struct CYSurvivalAtmosphereView: View {
+    let look: CYThemeLook
+    let reduceMotion: Bool
+
+    var body: some View {
+        let isLight = look.colorScheme == .light
+        let bg = look.colors.bg.swiftUIColor
+        let accent = look.colors.a.swiftUIColor
+        let mute = look.colors.mute.swiftUIColor
+        ZStack {
+            LinearGradient(
+                colors: isLight
+                    ? [CYRGB(hex: 0xEDF1F4).swiftUIColor, bg, CYRGB(hex: 0xCBD3DA).swiftUIColor]
+                    : [CYRGB(hex: 0x1A1E22).swiftUIColor.opacity(0.85), bg, CYRGB(hex: 0x070809).swiftUIColor],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [CYRGB(hex: isLight ? 0xFFFFFF : 0x3D4952).swiftUIColor.opacity(isLight ? 0.35 : 0.22), .clear],
+                center: UnitPoint(x: 0.18, y: 0.12),
+                startRadius: 12,
+                endRadius: 340
+            )
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let time = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate
+                Canvas { canvas, size in
+                    drawSurvivalLayer(canvas: &canvas, size: size, time: time,
+                                      isLight: isLight, mute: mute, accent: accent)
+                }
+            }
+            RadialGradient(
+                colors: [.clear, Color.black.opacity(isLight ? 0.14 : 0.44)],
+                center: .center,
+                startRadius: 120,
+                endRadius: 500
+            )
+        }
+    }
+
+    private func drawSurvivalLayer(
+        canvas: inout GraphicsContext,
+        size: CGSize,
+        time: Double,
+        isLight: Bool,
+        mute: Color,
+        accent: Color
+    ) {
+        let grainColor = isLight ? look.colors.ink.swiftUIColor : Color.white
+        // Subtle horizontal brushed-metal / weathered stone grain.
+        for i in 0..<84 {
+            let x = cyAtmosphereHash(i &* 19 &+ 7) * size.width
+            let y = cyAtmosphereHash(i &* 31 &+ 13) * size.height
+            let len = 28.0 + cyAtmosphereHash(i &* 47 &+ 3) * 96.0
+            let alpha = 0.025 + cyAtmosphereHash(i &* 67 &+ 11) * 0.035
+            var stroke = Path()
+            stroke.move(to: CGPoint(x: x, y: y))
+            stroke.addLine(to: CGPoint(x: x + len, y: y))
+            canvas.stroke(stroke, with: .color(grainColor.opacity(alpha)), lineWidth: 0.6)
+        }
+
+        // Drifting diagonal wind streaks.
+        for i in 0..<12 {
+            let seed = 300 + i
+            let sx = cyAtmosphereHash(seed &* 23 &+ 5)
+            let sy = cyAtmosphereHash(seed &* 41 &+ 17)
+            let h = cyAtmosphereHash(seed &* 61 &+ 9)
+            let x = cyWrapUnit(sx + (0.06 + h * 0.035) * time) * size.width
+            let y = cyWrapUnit(sy + (0.016 + h * 0.012) * time) * size.height
+            let len = 22.0 + h * 34.0
+            var streak = Path()
+            streak.move(to: CGPoint(x: x, y: y))
+            streak.addLine(to: CGPoint(x: x + len, y: y + len * 0.28))
+            canvas.stroke(streak, with: .color(mute.opacity(isLight ? 0.14 : 0.16)), lineWidth: 0.8)
+        }
+
+        // Drifting diagonal dust / ember motes.
+        for i in 0..<34 {
+            let seed = 600 + i
+            let sx = cyAtmosphereHash(seed &* 17 &+ 11)
+            let sy = cyAtmosphereHash(seed &* 37 &+ 23)
+            let h1 = cyAtmosphereHash(seed &* 53 &+ 3)
+            let h2 = cyAtmosphereHash(seed &* 79 &+ 19)
+            let x = cyWrapUnit(sx + (0.032 + h1 * 0.034) * time) * size.width
+            let y = cyWrapUnit(sy + (0.012 + h2 * 0.016) * time) * size.height
+            let r = 0.9 + h2 * 1.6
+            let tint = i.isMultiple(of: 7) ? accent : mute
+            let alpha = (isLight ? 0.22 : 0.34) * (0.45 + 0.55 * h1)
+            canvas.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                        with: .color(tint.opacity(alpha)))
+        }
+    }
+}
+
+/// CYBER (赛博): deep midnight cyan-black + ultra-fine neon micro-grid / scanlines + top cyan/magenta glow + rising data motes.
+@MainActor private struct CYCyberAtmosphereView: View {
+    let look: CYThemeLook
+    let reduceMotion: Bool
+
+    var body: some View {
+        let isLight = look.colorScheme == .light
+        let bg = look.colors.bg.swiftUIColor
+        let neonA = look.colors.a.swiftUIColor
+        let neonB = look.colors.b.swiftUIColor
+        ZStack {
+            LinearGradient(
+                colors: isLight
+                    ? [bg, CYRGB(hex: 0xDCDEE4).swiftUIColor, bg]
+                    : [CYRGB(hex: 0x050C12).swiftUIColor, bg, CYRGB(hex: 0x06060B).swiftUIColor],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [neonB.opacity(isLight ? 0.1 : 0.16), .clear],
+                center: UnitPoint(x: 0.16, y: 0.06),
+                startRadius: 8,
+                endRadius: 320
+            )
+            RadialGradient(
+                colors: [CYRGB(hex: 0xFF2E88).swiftUIColor.opacity(isLight ? 0.06 : 0.11), .clear],
+                center: UnitPoint(x: 0.86, y: 0.08),
+                startRadius: 8,
+                endRadius: 290
+            )
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let time = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate
+                Canvas { canvas, size in
+                    drawCyberLayer(canvas: &canvas, size: size, time: time,
+                                   isLight: isLight, neonA: neonA, neonB: neonB)
+                }
+            }
+        }
+    }
+
+    private func drawCyberLayer(
+        canvas: inout GraphicsContext,
+        size: CGSize,
+        time: Double,
+        isLight: Bool,
+        neonA: Color,
+        neonB: Color
+    ) {
+        // Ultra-fine neon micro-grid.
+        let gridStep: CGFloat = 28
+        var grid = Path()
+        var gx: CGFloat = 0
+        while gx <= size.width {
+            grid.move(to: CGPoint(x: gx, y: 0))
+            grid.addLine(to: CGPoint(x: gx, y: size.height))
+            gx += gridStep
+        }
+        var gy: CGFloat = 0
+        while gy <= size.height {
+            grid.move(to: CGPoint(x: 0, y: gy))
+            grid.addLine(to: CGPoint(x: size.width, y: gy))
+            gy += gridStep
+        }
+        canvas.stroke(grid, with: .color(neonB.opacity(isLight ? 0.06 : 0.055)), lineWidth: 0.5)
+
+        // Subtle horizontal scanlines.
+        var scan = Path()
+        var sy: CGFloat = 0
+        while sy <= size.height {
+            scan.move(to: CGPoint(x: 0, y: sy))
+            scan.addLine(to: CGPoint(x: size.width, y: sy))
+            sy += 5
+        }
+        let scanColor = isLight ? look.colors.ink.swiftUIColor.opacity(0.03) : Color.black.opacity(0.12)
+        canvas.stroke(scan, with: .color(scanColor), lineWidth: 0.5)
+
+        // Slowly rising luminous data motes.
+        for i in 0..<28 {
+            let seed = 800 + i
+            let sx = cyAtmosphereHash(seed &* 19 &+ 3)
+            let sy0 = cyAtmosphereHash(seed &* 43 &+ 17)
+            let h1 = cyAtmosphereHash(seed &* 67 &+ 11)
+            let h2 = cyAtmosphereHash(seed &* 89 &+ 29)
+            let vy = -(0.014 + h1 * 0.022)
+            let x = sx * size.width
+            let y = cyWrapUnit(sy0 + vy * time) * size.height
+            let tint = i.isMultiple(of: 3) ? neonA : neonB
+            let alpha = (isLight ? 0.34 : 0.52) * (0.45 + 0.55 * h2)
+            let tailLen = 8.0 + h1 * 14.0
+            var tail = Path()
+            tail.move(to: CGPoint(x: x, y: y))
+            tail.addLine(to: CGPoint(x: x, y: y + tailLen))
+            canvas.stroke(tail, with: .color(tint.opacity(alpha * 0.35)), lineWidth: 1)
+            let dot = CGRect(x: x - 1.2, y: y - 1.2, width: 2.4, height: 2.4)
+            canvas.fill(Path(dot), with: .color(tint.opacity(alpha)))
+        }
+    }
+}
+
+/// Moonly-inspired subtle glowing story divider that adapts to the current `CYThemeLook`.
+struct CYStoryGlowDivider: View {
+    @Environment(\.cyThemeLook) private var look
+
+    var body: some View {
+        let style = look?.style
+        let accent = look?.colors.a.swiftUIColor ?? Color.white
+        let lineColor: Color = {
+            guard let look else { return Color(uiColor: .separator) }
+            switch look.style {
+            case .stardust: return look.colors.a.swiftUIColor.opacity(0.45)
+            case .paper: return look.colors.ink.swiftUIColor.opacity(0.24)
+            case .survival: return look.colors.mute.swiftUIColor.opacity(0.36)
+            case .cyber: return look.colors.b.swiftUIColor.opacity(0.55)
+            }
+        }()
+        let ornamentColor: Color = {
+            guard let look else { return Color.white.opacity(0.45) }
+            switch look.style {
+            case .stardust: return accent.opacity(0.85)
+            case .paper: return accent.opacity(0.55)
+            case .survival: return accent.opacity(0.6)
+            case .cyber: return look.colors.b.swiftUIColor.opacity(0.9)
+            }
+        }()
+        let hasGlow = style == .stardust || style == .cyber
+
+        HStack(spacing: CYSpacing.sm) {
+            LinearGradient(colors: [.clear, lineColor], startPoint: .leading, endPoint: .trailing)
+                .frame(height: 1)
+            Group {
+                if style == .cyber || style == .survival {
+                    Rectangle().fill(ornamentColor).frame(width: 4, height: 4)
+                } else {
+                    Rectangle().fill(ornamentColor).frame(width: 4.5, height: 4.5).rotationEffect(.degrees(45))
+                }
+            }
+            .shadow(color: hasGlow ? ornamentColor.opacity(0.65) : .clear, radius: hasGlow ? 5 : 0)
+            LinearGradient(colors: [lineColor, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(height: 1)
+        }
+        .frame(maxWidth: 220)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYSpacing.md)
+        .accessibilityHidden(true)
+    }
+}
