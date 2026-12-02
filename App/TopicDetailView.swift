@@ -394,7 +394,7 @@ struct TopicDetailView: View {
                             } label: {
                                 HStack {
                                     Label("topicXcx.records.title", systemImage: "clock")
-                                        .foregroundStyle(CYDS.Tone.text1)
+                                        .foregroundStyle(CYDS.Tone.text)
                                     Spacer(minLength: CYDS.Space.x2)
                                     Image(systemName: "chevron.right")
                                         .font(.footnote.weight(.semibold))
@@ -442,7 +442,7 @@ struct TopicDetailView: View {
                         .id(TopicXcxTab.route.anchor)
                         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
-                .padding(.bottom, CYDS.Space.x8)
+                .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
             }
             .background(CYDS.Tone.bg)
             .ignoresSafeArea(edges: .top)
@@ -636,14 +636,14 @@ struct TopicDetailView: View {
                         .accessibilityIdentifier("topic.activities.empty")
                         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
-                ForEach(Array(activities.enumerated()), id: \.element.id) { idx, activity in
+                ForEach(Array(activities.enumerated()), id: \.offset) { idx, activity in
                     if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
                     if let activityDestination {
                         NavigationLink { activityDestination(activity.id) } label: {
                             HStack(alignment: .center, spacing: CYDS.Space.x2) {
                                 VStack(alignment: .leading, spacing: 6) {
                                     TopicXcxSessionChip(startDate: activity.startDate)
-                                    Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text1)
+                                    Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
                                     if let address = activity.addressName { Text(verbatim: address).foregroundStyle(CYDS.Tone.text2) }
                                     if let start = activity.startDate { LabeledContent("topic.start", value: start) }
                                     if let end = activity.endDate { LabeledContent("topic.end", value: end) }
@@ -774,7 +774,7 @@ struct TopicDetailView: View {
     private func paywallSectionCard(_ value: TopicDetail) -> some View {
         CYGroupedSectionCard {
             G8JT.text("g8jt.paywall.title")
-                .cyText(.section)
+                .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
             LabeledContent("topic.lockedChapters") {
                 Text(verbatim: String(value.lockedChapterCount))

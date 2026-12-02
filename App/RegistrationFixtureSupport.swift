@@ -165,41 +165,43 @@ struct RegistrationFixtureHostView: View {
         _presented = State(initialValue: !hidesFixtureNotice)
     }
     var body: some View {
-        hostPage
+        NavigationStack {
+            hostPage
+                .navigationDestination(isPresented: $presented) {
+                    Group {
+                        if let flow = model.expiryFlow {
+                            RegistrationSheetView(fixtureFlow: flow)
+                                .safeAreaInset(edge: .bottom) {
+                                    if !model.expiryArmed {
+                                        Button("Arm synthetic offer expiry") { Task { await model.armOfferExpiry() } }
+                                            .buttonStyle(.borderedProminent)
+                                            .accessibilityIdentifier("registration.fixture.armExpiry")
+                                    }
+                                }
+                                .modifier(AccessibilityFixtureOptions())
+                        } else if let activity = model.activity {
+                            RegistrationSheetView(activity: activity, coordinator: model.coordinator,
+                                                  participantReader: model.store, orderReader: model.store, currentIdentity: { model.store.identity },
+                                                  quoteEnabled: true,
+                                                  creationPolicy: model.scenario == .disabled ? .disabled : .offlineFixture,
+                                                  waitlistService: model.scenario.isWaitlist ? model.store : nil,
+                                                  availablePoints: model.scenario == .pointsRefused ? { 300 } : nil)
+                                .safeAreaInset(edge: .bottom) {
+                                    if model.scenario == .pointsRefused { RegistrationPointsPayClosedNote() }
+                                }
+                                .modifier(AccessibilityFixtureOptions())
+                        }
+                    }
+                    .environment(\.registrationHidesFixtureNotice, hidesFixtureNotice)
+                    // Design fixtures run offline: the 活动信息 cover uses a bundled MP cover, like the activity-detail hero fixture.
+                    .environment(\.e1ActivityHeroFixtureCover, MPAsset.BannerCover.feNight)
+                }
+        }
         .task {
             guard hidesFixtureNotice, !presented else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
             presented = true
         }
-        .cySheet(isPresented: $presented) { Group {
-            if let flow = model.expiryFlow {
-                RegistrationSheetView(fixtureFlow: flow)
-                    .safeAreaInset(edge: .bottom) {
-                        if !model.expiryArmed {
-                            Button("Arm synthetic offer expiry") { Task { await model.armOfferExpiry() } }
-                                .buttonStyle(.borderedProminent)
-                                .accessibilityIdentifier("registration.fixture.armExpiry")
-                        }
-                    }
-                    .modifier(AccessibilityFixtureOptions())
-            } else if let activity = model.activity {
-                RegistrationSheetView(activity: activity, coordinator: model.coordinator,
-                                      participantReader: model.store, orderReader: model.store, currentIdentity: { model.store.identity },
-                                      quoteEnabled: true,
-                                      creationPolicy: model.scenario == .disabled ? .disabled : .offlineFixture,
-                                      waitlistService: model.scenario.isWaitlist ? model.store : nil,
-                                      availablePoints: model.scenario == .pointsRefused ? { 300 } : nil)
-                    .safeAreaInset(edge: .bottom) {
-                        if model.scenario == .pointsRefused { RegistrationPointsPayClosedNote() }
-                    }
-                    .modifier(AccessibilityFixtureOptions())
-            }
-        }
-        .environment(\.registrationHidesFixtureNotice, hidesFixtureNotice)
-        // Design fixtures run offline: the 活动信息 cover uses a bundled MP cover, like the activity-detail hero fixture.
-        .environment(\.e1ActivityHeroFixtureCover, MPAsset.BannerCover.feNight)
-        // Same detent as the real presentation (`ActivityDetailView` → `SessionRegistrationSheet`, `.large`).
-        .cySheet(detents: [.large]) }
     }
 }
 

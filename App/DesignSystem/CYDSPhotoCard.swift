@@ -153,9 +153,10 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            photo
+            Color.clear
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
+                .overlay { photo }
                 .clipped()
                 .overlay { CYProgressiveBlur(start: blurStart) { photo } }
                 .overlay { bottomMelt }

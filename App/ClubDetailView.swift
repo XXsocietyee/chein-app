@@ -641,11 +641,11 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             HStack {
                 if let count = Int(facts.raw) {
                     Text("club.detail.membersCount \(count)")
-                        .cyText(.section)
+                        .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
                 } else {
                     Text(verbatim: facts.raw)
-                        .cyText(.section)
+                        .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
                 Spacer(minLength: CYDS.Space.x2)

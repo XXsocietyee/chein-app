@@ -209,7 +209,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     }
     private func clubSectionHeader(_ title: String) -> some View {
         Text(verbatim: title)
-            .cyText(.section)
+            .cyText(.meta, weight: .semibold)
             .foregroundStyle(CYDS.Tone.text2)
             .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
             .padding(.top, CYDS.Space.x1)
@@ -241,7 +241,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     @ViewBuilder private func merchantNearbySection(_ rows: [ClubRecord], page: ClubTabPageModel?) -> some View {
         if locality.phase(in: discoveryScope) == .ready {
             Text("club.locality.ready")
-                .cyText(.section)
+                .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
                 .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
                 .accessibilityIdentifier("club.home.locality.ready")

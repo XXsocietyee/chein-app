@@ -646,7 +646,7 @@ import SwiftUI
             if groupedCard {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     Text("member.benefits.title", tableName: "MemberProfile")
-                        .cyText(.section)
+                        .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
                         .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
                     CYGroupedSectionCard {

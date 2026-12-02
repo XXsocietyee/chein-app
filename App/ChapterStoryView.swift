@@ -345,8 +345,13 @@ import UIKit
     private var chapterStoryChrome: some View {
         chapterStoryCovers
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) { PlayReaderHUD(model: model) } // G8 map_hud: MP top stack over the story
-            .overlay(alignment: .topLeading) { miniMapRadarButton }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    PlayReaderHUD(model: model)
+                    miniMapRadarButton
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } // G8 map_hud + G11 mp-5 top-left radar below HUD (no overlap with chapter opener)
             .cyPageTitle(verbatim: readerTitle)
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
