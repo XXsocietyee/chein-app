@@ -150,11 +150,23 @@ extension EnvironmentValues {
     private var listBody: some View {
         List {
             if !liveHUD.isEmpty {
-                Section { NativeGameHUD(model: liveHUD) }
+                Section {
+                    NativeGameHUD(model: liveHUD)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .listRowSeparator(.hidden)
+                }
             }
             controls
             wrongReplySection
             outcome
+            Section {
+                PlayKitIssueReportMenu(nodeID: analyticsNodeID, kit: analyticsKit, subtle: true)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowSeparator(.hidden)
+            }
         }
         .listStyle(.insetGrouped)
         .modifier(NativeGameReorderMode(active: reorderable))
@@ -204,6 +216,8 @@ extension EnvironmentValues {
             wrongReplySection
             outcome
             if let submit { submitButton(submit) }
+            PlayKitIssueReportMenu(nodeID: analyticsNodeID, kit: analyticsKit, subtle: true)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)

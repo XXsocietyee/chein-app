@@ -219,7 +219,49 @@ struct PlayHUDNextStopCard: View {
 
 // MARK: - Helper row
 
-/// 提示 (Secondary, fills the row) + 队伍 + 背包. A circle whose destination does not exist in this run is left out;
+/// Compact floating capsule control for map-overlay HUD actions (pause / resume / hint) so controls
+/// never stretch as full-width bars cutting across the center of the map.
+struct PlayHUDCompactAction: View {
+    let titleKey: LocalizedStringKey
+    let systemImage: String
+    var prominent: Bool = false
+    let action: () -> Void
+    @Environment(\.cyThemeLook) private var look
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
+    init(_ titleKey: LocalizedStringKey, systemImage: String, prominent: Bool = false, action: @escaping () -> Void) {
+        self.titleKey = titleKey
+        self.systemImage = systemImage
+        self.prominent = prominent
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label(titleKey, systemImage: systemImage)
+                .cyText(.label)
+                .foregroundStyle(prominent ? CYDS.Tone.onAccent : surface.text)
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(minHeight: CYDS.Size.touch)
+                .background {
+                    if prominent {
+                        Capsule().fill(CYDS.Tone.accent)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .modifier(PlayHUDCompactGlass(active: !prominent))
+    }
+}
+
+private struct PlayHUDCompactGlass: ViewModifier {
+    let active: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if active { content.cyGlass(in: Capsule()) } else { content }
+    }
+}
+
+/// 提示 (compact glass capsule) + 队伍 + 背包. A circle whose destination does not exist in this run is left out;
 /// 提示 is always there while a stop is current.
 struct PlayHUDBar<Team: View>: View {
     let onHint: () -> Void
@@ -227,16 +269,14 @@ struct PlayHUDBar<Team: View>: View {
     @ViewBuilder var team: () -> Team
     @State private var barTapTick = 0
 
-    /// G11: one dock on the design system. 提示 is the secondary L button; 队伍 and 背包 are round glass icon buttons
-    /// (the look's ink inside theme play).
+    /// G11: sleek compact floating control cluster. 提示 is a compact glass capsule; 队伍 and 背包 are round glass icon buttons.
     var body: some View {
-        HStack(spacing: CYDS.Space.x3) {
-            Button {
+        HStack(spacing: CYDS.Space.x2) {
+            PlayHUDCompactAction("playHUD.hint", systemImage: "lightbulb") {
                 barTapTick += 1
                 onHint()
-            } label: { Label("playHUD.hint", systemImage: "lightbulb") }
-                .buttonStyle(.cy(.secondary))
-                .accessibilityIdentifier("playHUD.hint")
+            }
+            .accessibilityIdentifier("playHUD.hint")
             team()
                 .buttonStyle(.cyGlassIcon)
             if let onBackpack {
@@ -313,13 +353,16 @@ struct PlayHUDBar<Team: View>: View {
                                                fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
                                                chinese: locale.language.languageCode?.identifier == "zh",
                                                unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
-            VStack(spacing: CYSpacing.md) {
+            VStack(spacing: CYDS.Space.x2) {
                 Button(action: onOpenStop) { PlayHUDNextStopCard(stop: stop) }
                     .buttonStyle(.cyPressable)
                     .accessibilityHint(Text("referenceTask.open"))
                     .accessibilityIdentifier("playHUD.open")
-                primary()
-                PlayHUDBar(onHint: onHint, onBackpack: onBackpack, team: team)
+                HStack(spacing: CYDS.Space.x2) {
+                    primary()
+                    Spacer(minLength: 0)
+                    PlayHUDBar(onHint: onHint, onBackpack: onBackpack, team: team)
+                }
             }
         }
         .padding(.horizontal, CYSpacing.lg)

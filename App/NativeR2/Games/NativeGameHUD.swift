@@ -42,6 +42,11 @@ struct NativeGameHUDModel: Equatable {
 @MainActor struct NativeGameHUD: View {
     let model: NativeGameHUDModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    private func attemptsLabel(_ count: Int) -> String {
+        locale.language.languageCode?.identifier == "en" ? "\(count) attempts" : "已尝试 \(count) 次"
+    }
 
     /// Motion spec §6.3 数字变化: score, tries, attempts and hint counts roll instead of jumping.
     private var rollKey: String {
@@ -88,8 +93,17 @@ struct NativeGameHUDModel: Equatable {
                        tint: left <= 1 ? Color.orange : CYColor.gameAccent, showsTitle: true)
                 .accessibilityIdentifier("playkit.triesLeft")
         } else if let attempts = model.attempts {
-            CYStatPill("playkit.attempts", count: attempts, systemImage: "arrow.counterclockwise", tint: CYColor.gameAccent, showsTitle: true)
-                .accessibilityIdentifier("nativeGames.hud.attempts")
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "arrow.counterclockwise")
+                    .accessibilityHidden(true)
+                Text(verbatim: attemptsLabel(attempts))
+            }
+            .cyText(.caption, monospacedDigit: true)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x1)
+            .background(CYDS.Tone.raised, in: Capsule())
+            .accessibilityIdentifier("nativeGames.hud.attempts")
         }
         if let total = model.hintsTotal, let used = model.hintsUsed {
             CYStatPill("nativeGames.hud.hints", value: "\(used)/\(total)", systemImage: "lightbulb.fill",

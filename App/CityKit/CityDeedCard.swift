@@ -168,18 +168,12 @@ struct CityNoPhotoCover: View {
             case .compact, .large:
                 VStack(spacing: cover == .large ? 6 : 4) {
                     Image(systemName: "camera.fill")
-                        .accessibilityHidden(true).font(cover == .large ? .callout : .footnote)
+                        .accessibilityHidden(true).cyText(cover == .large ? .bodyCompact : .meta)
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: cover == .large ? disc : disc * 0.78, height: cover == .large ? disc : disc * 0.78)
                         .background(palette.borderStrong, in: Circle())
-                    Text(verbatim: copy.title(place))
-                        .font(cover == .large ? Font.title3.weight(.bold) : CYTypography.label.weight(.semibold))
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
-                    if cover == .large {
-                        Text(verbatim: copy("拍下第一张照片", "Take the first photo"))
-                            .cyText(.caption).foregroundStyle(palette.textSecondary).lineLimit(1)
-                    }
+                    Text(verbatim: copy("拍下第一张照片", "Take the first photo"))
+                        .cyText(.caption).foregroundStyle(palette.textSecondary).lineLimit(1)
                 }
                 .padding(.horizontal, CYSpacing.md)
             }

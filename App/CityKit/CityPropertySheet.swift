@@ -77,7 +77,7 @@ struct CitySheetHost: View {
     }
 }
 
-/// Sheet title row: title (+ tags) left, round ✕ right (player sheet header).
+/// Sheet title row: title (+ tags) left (native sheets use drag-to-dismiss, no ✕ close button).
 struct CitySheetTitle: View {
     let title: String
     var tags: [String] = []
@@ -85,29 +85,19 @@ struct CitySheetTitle: View {
     var district: String? = nil
     let onClose: () -> Void
     @Environment(\.cyPalette) private var palette
-    @Environment(\.locale) private var locale
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(verbatim: title).cyText(.sheetTitle).foregroundStyle(palette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                if !tags.isEmpty || district != nil {
-                    // a11y-dt: status tags + district chip wrap at accessibility sizes instead of clipping.
-                    TemplateChipFlow(spacing: CYSpacing.xs) {
-                        ForEach(tags, id: \.self) { CityStatusTag(text: $0) }
-                        if let district { CityDistrictChip(index: districtIndex, text: district) }
-                    }
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text(verbatim: title).cyText(.sheetTitle).foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if !tags.isEmpty || district != nil {
+                // a11y-dt: status tags + district chip wrap at accessibility sizes instead of clipping.
+                TemplateChipFlow(spacing: CYSpacing.xs) {
+                    ForEach(tags, id: \.self) { CityStatusTag(text: $0) }
+                    if let district { CityDistrictChip(index: districtIndex, text: district) }
                 }
             }
-            Spacer(minLength: CYSpacing.sm)
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.textSecondary)
-                    .frame(width: 30, height: 30).background(palette.bgRaised, in: Circle())
-                    .frame(width: 44, height: 44).contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: CityCopy(locale: locale)("关闭", "Close")))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -222,7 +212,6 @@ struct CityPropertySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
-                HStack { Spacer(); closeButton }.padding(.bottom, -CYSpacing.md)
                 CityDeedCard(place: display, size: expanded ? .full : .sheet)
                     .animation(reduceMotion ? CYMotion.fade : CityTokens.sheetSpring, value: expanded)
                 banner
@@ -237,6 +226,7 @@ struct CityPropertySheet: View {
             .cyMotion(.smooth, value: display.ownership)
             .cyMotion(.smooth, value: store.issueCode)
             .padding(.horizontal, CYSpacing.pageHorizontal)
+            .padding(.top, CYSpacing.xs)
             .padding(.bottom, CYSpacing.lg)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -252,16 +242,6 @@ struct CityPropertySheet: View {
             if let captureFix { fix = try? await captureFix() }
         }
         .accessibilityIdentifier("city.property.sheet")
-    }
-
-    private var closeButton: some View {
-        Button(action: onClose) {
-            Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.textSecondary)
-                .frame(width: 30, height: 30).background(palette.bgRaised, in: Circle())
-                .frame(width: 44, height: 44).contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: copy("关闭", "Close")))
     }
 
     @ViewBuilder private var banner: some View {

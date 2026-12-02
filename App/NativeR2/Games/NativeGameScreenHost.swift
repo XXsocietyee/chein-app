@@ -338,10 +338,7 @@ extension PlayKitScreen {
                 // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
                 NativeGameLimitBar(deadlineAt: deadline)
             }
-            PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
-        } else {
-            Section { PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue) }
         }
     }
 

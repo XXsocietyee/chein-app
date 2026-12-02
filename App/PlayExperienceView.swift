@@ -1299,7 +1299,7 @@ struct PlayThemeMusicKey: Equatable {
                         onOpenStop: { selectedNode = hud.node.id },
                         onHint: { hintNode = hud.node.id; selectedNode = hud.node.id },
                         onBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil,
-                        primary: { runPrimary },
+                        primary: { compactRunPrimary },
                         team: {
                             if let scope = playChannelScope {
                                 InGameChannelToolbarButton(scope: scope, titleKey: playChannelTitleKey,
@@ -1364,6 +1364,27 @@ struct PlayThemeMusicKey: Equatable {
                         .disabled(!model.canManageRun)
                         .accessibilityIdentifier("playx.run.end")
                 }
+            }
+        }
+    }
+    /// Compact floating capsule run control for the map-overlay HUD row (avoids a full-width bar over the map).
+    @ViewBuilder private var compactRunPrimary: some View {
+        if model.snapshot != nil {
+            let seconds = model.clock.elapsedSeconds
+            if model.clock.phase == .running {
+                PlayHUDCompactAction("playx.run.pause", systemImage: "pause.fill") {
+                    Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) }
+                }
+                .disabled(!model.canManageRun)
+                .pageTemplateControl(label: Text("playx.run.pause"), traits: .isButton)
+                .accessibilityIdentifier("playx.run.pause")
+            } else if model.clock.phase != .ended {
+                PlayHUDCompactAction(seconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill", prominent: true) {
+                    model.startRun(now: ProcessInfo.processInfo.systemUptime)
+                }
+                .disabled(!model.canManageRun)
+                .pageTemplateControl(label: Text(seconds == 0 ? "playx.run.start" : "playx.run.resume"), traits: .isButton)
+                .accessibilityIdentifier("playx.run.resume")
             }
         }
     }

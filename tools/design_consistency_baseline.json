@@ -18,9 +18,6 @@
     "App/ChannelRedeemSheet.swift": {
       "page spinner": "P10 command status, not a page loader: the redeem command after the user taps submit; the form stays on screen"
     },
-    "App/CityKit/CityDeedCard.swift": {
-      "shrink words": "City board game art (level A): the deed card's photo-slot title is drawn inside a fixed-size game card cover"
-    },
     "App/CityKit/CityDiceKit.swift": {
       "card shadow": "game art (level A): the rolled die casts its own shadow on the City board, drawn to its size; not a card"
     },
