@@ -6,6 +6,7 @@ import SwiftUI
     let ending: PlayEndingDocument
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     /// MP index.wxml:1668 保存足迹卡: the letter drawn as one image, handed to the share sheet (which offers 存储图像).
     @State private var footprintCard: Image?
 
@@ -19,47 +20,102 @@ import SwiftUI
 
     var body: some View {
         NavigationStack {
-            List {
-                if !ending.opener.isEmpty {
-                    Section {
-                        Text(verbatim: ending.opener)
-                            .font(.title3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                ForEach(ending.fragments) { fragment in
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("playFree.ending.step \(fragment.step) \(fragment.name)")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            if let text = fragment.text, !text.isEmpty {
-                                Text(verbatim: text).font(.body)
+            ScrollView {
+                VStack(spacing: CYDS.Space.x6) {
+                    letterHeader
+                    if !ending.fragments.isEmpty {
+                        VStack(spacing: CYDS.Space.x4) {
+                            ForEach(ending.fragments) { fragment in
+                                fragmentCard(fragment)
                             }
                         }
-                        .padding(.vertical, 4)
-                        .accessibilityElement(children: .combine)
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x5)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .navigationTitle(Text("playFree.ending.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("action.done") { dismiss() }
                 }
-                ToolbarItem(placement: .bottomBar) {
-                    if let footprintCard {
-                        ShareLink(item: footprintCard, preview: SharePreview(Text("playFree.ending.title"), image: footprintCard)) {
-                            Label("playFree.ending.saveCard", systemImage: "square.and.arrow.down")
-                        }
-                        .accessibilityIdentifier("playFree.ending.saveCard")
-                    }
-                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                bottomActions
             }
         }
         .accessibilityIdentifier("playFree.ending.letter")
         .task(id: ending) { renderFootprintCard() }
+    }
+
+    private var letterHeader: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            Text("playFree.ending.title")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Divider()
+                .frame(maxWidth: 72)
+            if !ending.opener.isEmpty {
+                Text(verbatim: ending.opener)
+                    .cyText(.pageTitle)
+                    .cyLookTitle()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x4)
+    }
+
+    private func fragmentCard(_ fragment: PlayEndingDocument.Fragment) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("playFree.ending.step \(fragment.step) \(fragment.name)")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            if let text = fragment.text, !text.isEmpty {
+                Text(verbatim: text)
+                    .cyText(.body)
+                    .cyLookTitle()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x5)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var bottomActions: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            if let footprintCard {
+                ShareLink(item: footprintCard, preview: SharePreview(Text("playFree.ending.title"), image: footprintCard)) {
+                    Label("playFree.ending.saveCard", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cySecondary(fullWidth: true))
+                .accessibilityIdentifier("playFree.ending.saveCard")
+            }
+            Button {
+                dismiss()
+                if rootTabSwitch.isAvailable { rootTabSwitch(.club) }
+            } label: {
+                Text(verbatim: W8Text.t("去广场", "Square"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cyPrimary(fullWidth: true))
+            .accessibilityIdentifier("playFree.ending.square")
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.bg)
     }
 
     private func renderFootprintCard() {
@@ -74,16 +130,16 @@ private struct FreeExplorationFootprintCard: View {
     let ending: PlayEndingDocument
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text("playFree.ending.title").font(.headline).foregroundStyle(.secondary)
+            Text("playFree.ending.title").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text2)
             if !ending.opener.isEmpty {
-                Text(verbatim: ending.opener).font(.title3).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: ending.opener).cyText(.pageTitle).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(ending.fragments) { fragment in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     Text("playFree.ending.step \(fragment.step) \(fragment.name)")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
                     if let text = fragment.text, !text.isEmpty {
-                        Text(verbatim: text).font(.body).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: text).cyText(.body).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

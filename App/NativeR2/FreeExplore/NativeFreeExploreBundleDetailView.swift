@@ -17,6 +17,8 @@ enum NativeFreeExploreBundleState: Equatable {
     let state: NativeFreeExploreBundleState
     /// Price text when the host already has it. The catalog read carries none, so nil shows the sale status.
     var priceText: String? = nil
+    /// Optional topic cover URL when the host has it; falls back to `MPAsset.BannerCover.feNight`.
+    var topicCover: String? = nil
     let onSignIn: () -> Void
     let onReload: () -> Void
     let onStart: () -> Void
@@ -76,9 +78,7 @@ enum NativeFreeExploreBundleState: Equatable {
     private func list(_ catalog: FreeExploreLaunchCatalog) -> some View {
         List {
             Section {
-                MPAsset.BannerCover.coverRoute
-                    .resizable()
-                    .scaledToFill()
+                bundleHeaderCover
                     .frame(height: 180)
                     .clipped()
                     .listRowInsets(EdgeInsets())
@@ -118,6 +118,23 @@ enum NativeFreeExploreBundleState: Equatable {
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    private var bundleHeaderCover: some View {
+        let coverURL = topicCover.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
+        return ZStack {
+            MPAsset.BannerCover.feNight
+                .resizable()
+                .scaledToFill()
+            if let coverURL {
+                CYAsyncImage(url: coverURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// MP `voucherView.merchantName || '合作商家'`: an unnamed store reads as a partner store, never a bare dash.

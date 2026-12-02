@@ -173,21 +173,28 @@ import SwiftUI
         .safeAreaInset(edge: .bottom) { bottomBar(node) }
     }
     @ViewBuilder private func hero(_ node: PlayStoreDayNode) -> some View {
-        let url = node.heroImage.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && approvedImageHosts.contains($0.host?.lowercased() ?? "") ? $0 : nil }
+        let url: URL? = node.heroImage.flatMap { raw in
+            guard let parsed = QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured(raw)) else { return nil }
+            if approvedImageHosts.isEmpty { return parsed }
+            return approvedImageHosts.contains(parsed.host?.lowercased() ?? "") ? parsed : nil
+        }
         ZStack {
-            CYColor.bgElevated
+            heroPlaceholder
             if let url {
-                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { heroPlaceholder }
-            } else { heroPlaceholder }
+                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+            }
         }
         // N-MERCHANT (r10): plain image row. The MP vignette (pages/play/merchant.wxml .mp-hero__vig) only kept a
         // transparent bar legible over art; the system bar sits above this hero, so no scrim or rounded cut is drawn.
         .frame(maxWidth: .infinity).frame(height: 260).clipped()
         .accessibilityHidden(true)
     }
-    /// MP `.mp-hero__im` renders only when the store has an image; no default art, just the hero ground.
+    /// Bundled venue photography fallback so the in-store hero photo always renders even before/without a remote URL.
     private var heroPlaceholder: some View {
-        Color.clear.accessibilityHidden(true)
+        MPAsset.BannerCover.feNight
+            .resizable()
+            .scaledToFill()
+            .accessibilityHidden(true)
     }
     private func header(_ node: PlayStoreDayNode) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
