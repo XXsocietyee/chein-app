@@ -79,76 +79,77 @@ import UIKit
                 HomeFeedPageSkeleton()
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
-                // P-019: a system List of sections and shelves (App Store / Music browse), not a scroll view of cards.
-                // Reading order is the List order; each section owns its title, so VoiceOver's rotor lists them.
-                List {
-                    // mp-home r3: MP pages/index/index.wxml order — hero (action banners at the top edge, then greeting), the city
-                    // location card, 编辑精选, 附近活动, 即将上线, then the 主题 / 活动 stream. Nothing else sits between.
-                    if hasHeroHeader {
-                        HomeHeroHeaderSectionView(
-                            nickname: viewerNickname,
-                            selectedCity: localSelectedCity ?? selectedCity,
-                            isNationwide: localIsNationwide,
-                            isMerchantViewer: viewerIsMerchant,
-                            avatarSource: viewerAvatar,
-                            onSelectCity: onSelectCity != nil ? { city, nationwide in
-                                localSelectedCity = city
-                                localIsNationwide = nationwide
-                                onSelectCity?(city, nationwide)
-                            } : nil,
-                            onLocateCity: onLocateCity
-                        ) { banner in
-                            // R7-PC-A1-2: a host that routes banners opens the activity list; without one, show the 活动 stream.
-                            if let onActionBanner { onActionBanner(banner) } else if banner.id == "activity_list" { kind = .activities }
-                        }
-                    }
-                    Section {
-                        if let consent = cityLocationConsent {
-                            HomeCityLocationConsentCard(onAgree: consent.agree, onDecline: consent.decline)
-                        }
-                        CYScreenOfflineWriteBanner(routes: ["/api/compliance/consents"])
-                        if feedDown {
-                            // R1 error state (166:3280): when every rail and the feed failed, one state under the header with
-                            // one retry for all of it; no section titles with nothing under them, no tabs. mp-states r3: the
-                            // system ContentUnavailableView, MP cy-empty kind `offline` (网络好像断开了) when the device is
-                            // offline, otherwise 首页加载失败.
-                            feedDownState {
-                                for section in HomeFeedSection.allCases { model.schedule(.section(section), reader: reader, permit: permit) }
-                                model.schedule(.page, reader: reader, permit: permit)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                        // MP pages/index/index.wxml order: full-bleed edge-to-edge hero banner behind status bar with
+                        // floating top greeting + avatar and bottom dots, then location card, 编辑精选, 附近活动, 即将上线,
+                        // and the 主题 / 活动 stream.
+                        VStack(alignment: .leading, spacing: 0) {
+                            if hasHeroHeader {
+                                HomeFullBleedHeroHeader(
+                                    nickname: viewerNickname,
+                                    selectedCity: localSelectedCity ?? selectedCity,
+                                    isNationwide: localIsNationwide,
+                                    isMerchantViewer: viewerIsMerchant,
+                                    avatarSource: viewerAvatar,
+                                    onSelectCity: onSelectCity != nil ? { city, nationwide in
+                                        localSelectedCity = city
+                                        localIsNationwide = nationwide
+                                        onSelectCity?(city, nationwide)
+                                    } : nil,
+                                    onLocateCity: onLocateCity
+                                ) { banner in
+                                    // R7-PC-A1-2: a host that routes banners opens the activity list; without one, show the 活动 stream.
+                                    if let onActionBanner { onActionBanner(banner) } else if banner.id == "activity_list" { kind = .activities }
+                                }
+                            }
+                            if let consent = cityLocationConsent {
+                                HomeCityLocationConsentCard(onAgree: consent.agree, onDecline: consent.decline)
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                                    .padding(.top, CYDS.Space.x4)
+                            }
+                            CYScreenOfflineWriteBanner(routes: ["/api/compliance/consents"])
+                                .padding(.horizontal, CYDS.Space.pageX)
+                            if feedDown {
+                                // R1 error state (166:3280): when every rail and the feed failed, one state under the header with
+                                // one retry for all of it; no section titles with nothing under them, no tabs.
+                                feedDownState {
+                                    for section in HomeFeedSection.allCases { model.schedule(.section(section), reader: reader, permit: permit) }
+                                    model.schedule(.page, reader: reader, permit: permit)
+                                }
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.top, CYDS.Space.x4)
                             }
                         }
+                        // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动. The AI showcase heads the
+                        // 编辑精选 (featured) block, as the owner asked on 11-28; it adds no MP section in between.
+                        if let aiShowcase, !feedDown {
+                            aiShowcase
+                                .padding(.horizontal, CYDS.Space.pageX)
+                        }
+                        feedSection(.recommended)
+                        if let cityRail {
+                            cityRail
+                        }
+                        feedSection(.nearby)
+                        feedSection(.upcoming)
+                        if !feedDown { streamSection }
                     }
-                    .homeFeedShelfRows()
-                    // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动. The AI showcase heads the
-                    // 编辑精选 (featured) block, as the owner asked on 11-28; it adds no MP section in between.
-                    if let aiShowcase, !feedDown {
-                        Section { aiShowcase }.homeFeedShelfRows()
-                    }
-                    feedSection(.recommended)
-                    if let cityRail {
-                        Section { cityRail }.homeFeedShelfRows(insets: EdgeInsets())
-                    }
-                    feedSection(.nearby)
-                    feedSection(.upcoming)
-                    if !feedDown { streamSection }
+                    .padding(.bottom, CYDS.Size.tabBarClearance + CYDS.Space.x6)
                 }
-                .listStyle(.grouped)
-                .scrollContentBackground(.hidden)
-                .environment(\.defaultMinListRowHeight, 0)
+                .background(CYDS.Tone.bg)
+                .ignoresSafeArea(edges: hasHeroHeader ? .top : [])
                 .modifier(HomeFeedNavigationSearch(text: $keyword, enabled: !hasHeroHeader, usesDrawer: onOpenUnifiedSearch != nil))
                 .onSubmit(of: .search) { submitFeedSearch() }
                 .onChange(of: keyword) { _, value in if value.isEmpty { submittedKeyword = "" } }
                 .onChange(of: query) { _, value in model.schedule(.query(value), reader: reader, permit: permit) }
-                // System pull to refresh. Loaded rails stay on screen and change in place.
-                .refreshable { await model.reload(reader: reader, query: query) }
+                // System pull to refresh with haptic feedback. Loaded rails stay on screen and change in place.
+                .cyRefreshable { await model.reload(reader: reader, query: query) }
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.matches(reader))
-        // OWNER RULE 2 (11-27 14:25): a tab root keeps the standard large top-left title 首页; the MP content order
-        // (banner → greeting/city → location card → rails → feed) applies to the List under it.
-        .appNavigationTitle("homeFeed.title")
-        .navigationBarTitleDisplayMode(.large)
+        .modifier(HomeFeedTitleChrome(usesFullBleedHero: hasHeroHeader))
         .task(id: binding) { await model.resume(reader: reader, query: query, available: unavailableMessageKey == nil, expectedBinding: binding) }
         .onDisappear { model.suspend() }
         .cyDomainScreen(.player)
@@ -173,23 +174,27 @@ import UIKit
         let failed = model.failedSections.contains(section)
         let hidesEmpty = !failed && (items?.isEmpty ?? !model.loading)
         if !hidesEmpty, !feedDown {
-            Section {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                sectionHeader(section, items: items, failed: failed)
+                    .padding(.horizontal, CYDS.Space.pageX)
                 if failed {
                     // Source names the failed rail: 编辑精选加载失败 / 附近活动加载失败 / 即将上线加载失败.
                     retry(Text(LocalizedStringKey("mpfresh.home.sectionFailed." + section.rawValue), tableName: "MpFresh"), id: section.rawValue) { model.schedule(.section(section), reader: reader, permit: permit) }
+                        .padding(.horizontal, CYDS.Space.pageX)
                 } else if let items {
                     if dynamicTypeSize.isAccessibilitySize {
                         // AX sizes: one full-width row per item, so nothing is clipped sideways.
-                        ForEach(items) { item in row(item, section: section.rawValue, style: .hero) }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            ForEach(items) { item in row(item, section: section.rawValue, style: .hero) }
+                        }
+                        .padding(.horizontal, CYDS.Space.pageX)
                     } else {
-                        // A system horizontal shelf (App Store style), one List row edge to edge.
+                        // Edge-to-edge horizontal shelf with progressive-blur CYPhotoCard cards.
                         carouselRail(items, section: section)
-                            .listRowInsets(EdgeInsets())
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 } else if model.loading {
                     HomeFeedRailSkeleton()
-                        .listRowInsets(EdgeInsets())
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 // Mini-program `正在更新…` line while a loaded rail refreshes.
@@ -201,33 +206,41 @@ import UIKit
                         case .upcoming: Text("homeFeed.updating.upcoming")
                         }
                     }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("homeFeed.updating.\(section.rawValue)")
-                }
-            } header: {
-                switch section {
-                case .recommended:
-                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                        Text("homeFeed.editorsPicks")
-                        // G8-pages home-search: MP `sec-reco` head is the title alone (no footnote line); the
-                        // `正在更新编辑精选…` pill shows while a loaded rail refreshes.
-                        if let items, !items.isEmpty {
-                            if model.loading, !failed {
-                                Text("homeFeed.updating.recommended")
-                                    .font(.footnote)
-                                    .fontWeight(.regular)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("homeFeed.updating.recommended")
-                            }
-                        }
-                    }
-                case .nearby: Text("homeFeed.nearbyActivities")
-                case .upcoming: Text("homeFeed.upcoming")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("homeFeed.updating.\(section.rawValue)")
                 }
             }
-            .homeFeedShelfRows()
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: items != nil)
+        }
+    }
+
+    @ViewBuilder private func sectionHeader(_ section: HomeFeedSection, items: [HomeFeedItem]?, failed: Bool) -> some View {
+        switch section {
+        case .recommended:
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text("homeFeed.editorsPicks")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                if let items, !items.isEmpty, model.loading, !failed {
+                    Text("homeFeed.updating.recommended")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("homeFeed.updating.recommended")
+                }
+            }
+        case .nearby:
+            Text("homeFeed.nearbyActivities")
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+        case .upcoming:
+            Text("homeFeed.upcoming")
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
         }
     }
     /// The stream rows after the 首页 chip (topics only; activities are never filtered).
@@ -238,16 +251,20 @@ import UIKit
             return true
         }
     }
-    /// 主题 / 活动: the system segmented picker, then one List row per card, the paging sentinel and the end line.
+    /// 主题 / 活动: local search, topic chips, system segmented picker, stream cards, paging sentinel and end line.
     @ViewBuilder private var streamSection: some View {
         let permit = model.permit(reader)
-        Section {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
             // G8-pages home-search: MP `sec-feed` order is `v3-disc` (search field, then the chip rail) above the
             // 主题 / 活动 tabs, always on the page (index.wxml:206-221). MP wave2 local search is ≤ 32 characters and
             // the filter only narrows the loaded 主题 rows.
             CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
                             text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
                             identifier: "homeFeed.localSearch")
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.control)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(HomeTopicChip.allCases, id: \.self) { chip in
@@ -255,6 +272,7 @@ import UIKit
                             .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
             // Source pages/index feed tabs are 主题 / 活动: a system segmented picker.
             Picker(selection: $kind) {
@@ -268,19 +286,28 @@ import UIKit
             .cyHaptic(.selection, trigger: topicChip)
             .cyHaptic(.selection, trigger: kind)
             .accessibilityLabel(Text("homeFeed.content"))
-            ForEach(visibleStreamItems) { item in
-                row(item, section: "stream")
+            .padding(.horizontal, CYDS.Space.pageX)
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                ForEach(visibleStreamItems) { item in
+                    row(item, section: "stream")
+                }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
             if kind == .topics, topicChip != .all || !topicQuery.isEmpty, visibleStreamItems.isEmpty, !model.pagination.items.isEmpty {
                 // MP wave2: 没有匹配的路线 when the chip filters every loaded route out.
                 ContentUnavailableView { Label { Text("homeFeed.noMatchingRoutes") } icon: { Image(systemName: "line.3.horizontal.decrease.circle") } }
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("homeFeed.noMatchingRoutes")
             }
-            if model.pageFailed { retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) } }
+            if model.pageFailed {
+                retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) }
+                    .padding(.horizontal, CYDS.Space.pageX)
+            }
             // ADA 1128 gap 4: empty is only a settled page with no rows. Until that page arrives, say what is happening.
             if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
                 // P42: the first page loads as the stream's own card shapes, not a centred spinner.
                 HomeFeedStreamSkeleton()
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("homeFeed.stream.loading")
             } else if model.streamPlaceholder == .empty {
@@ -297,6 +324,7 @@ import UIKit
                     // G8-pages home-search: MP `cy-empty` is the title alone (暂时没有主题 / 暂时没有活动), no action button.
                     if !submittedKeyword.isEmpty { Text("homeFeed.emptyHint") }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
             } else if model.loadingPage {
                 ProgressView("homeFeed.loadingMore")
                     .frame(maxWidth: .infinity)
@@ -312,13 +340,13 @@ import UIKit
                     .accessibilityIdentifier("homeFeed.loadMore")
             } else if !model.pagination.hasMore && !model.loadingPage && !model.pageFailed && !model.pagination.items.isEmpty {
                 Text(verbatim: HomeIndexParityPresentation.noMoreFooterCopy(locale: locale))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("homeFeed.noMoreFooter")
             }
         }
-        .homeFeedShelfRows()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.streamPlaceholder)
     }
     /// Club label, first category and status in one secondary line; a repeated value shows once.
@@ -539,6 +567,334 @@ extension View {
             .listSectionSeparator(.hidden)
             .headerProminence(.increased)
         if let insets { base.listRowInsets(insets) } else { base }
+    }
+}
+
+/// Full-bleed Home hero uses an inline title so the artwork bleeds behind the status bar without a large-title gap;
+/// fallback feeds without a hero keep `.cyRootHeader(.home)`.
+private struct HomeFeedTitleChrome: ViewModifier {
+    var usesFullBleedHero: Bool
+    func body(content: Content) -> some View {
+        if usesFullBleedHero {
+            content
+                .appNavigationTitle("homeFeed.title")
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            content
+                .cyRootHeader(.home)
+        }
+    }
+}
+
+/// Edge-to-edge full-bleed Home hero matching MP `pages/index/index.wxml` `sec-hero`:
+/// 0 pt horizontal margins bleeding behind the status bar, floating greeting + avatar at top,
+/// progressive blur + smooth bottom melt into `CYDS.Tone.bg`, and page dots at the bottom.
+@MainActor
+private struct HomeFullBleedHeroHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.externalGameSession) private var externalGameSession
+    @Environment(\.homeMoreMenuContent) private var moreMenuContent
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+
+    var nickname: String? = nil
+    var selectedCity: String? = nil
+    var isNationwide: Bool = false
+    var isMerchantViewer: Bool = false
+    var avatarSource: String? = nil
+    var onSelectCity: ((String?, Bool) -> Void)? = nil
+    var onLocateCity: (() -> Void)? = nil
+    var onSelectBanner: ((HomeIndexParityPresentation.ActionBanner) -> Void)? = nil
+
+    @State private var currentBannerID: String?
+
+    private var actionBanners: [HomeIndexParityPresentation.ActionBanner] {
+        guard let externalGameSession, ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession.baseURL)
+        else { return HomeIndexParityPresentation.playerActionBanners }
+        return HomeIndexParityPresentation.playerActionBanners + [HomeIndexParityPresentation.miniGamesBanner]
+    }
+
+    private var hasCity: Bool {
+        onSelectCity != nil || isNationwide || !(selectedCity?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+
+    private var hasNickname: Bool {
+        nickname?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+
+    private var topSafeAreaInset: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets.top
+            ?? scene?.windows.first?.safeAreaInsets.top
+            ?? 59
+    }
+
+    private var topHeaderInset: CGFloat { topSafeAreaInset + 48 }
+    private var heroHeight: CGFloat { topHeaderInset + (typeSize.isAccessibilitySize ? 380 : 320) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            ZStack {
+                heroBannerCarousel
+                    .overlay(alignment: .top) { floatingTopHeader }
+                    .overlay(alignment: .bottom) {
+                        if actionBanners.count > 1 { bannerDots }
+                    }
+            }
+            if let moreMenuContent {
+                Menu {
+                    moreMenuContent
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Text(LocalizedStringResource("homeFeed.moreWaysToPlay", defaultValue: "More ways to play"))
+                            .cyWrapText()
+                        Image(systemName: "chevron.down")
+                            .cyText(.caption)
+                    }
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(minHeight: CYDS.Size.touch)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("homeIndex.actionBanner.menu")
+            }
+        }
+    }
+
+    private var heroBannerCarousel: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: 0) {
+                ForEach(actionBanners) { banner in
+                    Button {
+                        onSelectBanner?(banner)
+                    } label: {
+                        HomeFullBleedBannerSlide(
+                            id: banner.id,
+                            title: banner.title(locale: locale),
+                            height: heroHeight,
+                            topArtworkInset: topHeaderInset + 64
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .containerRelativeFrame(.horizontal)
+                    .id(banner.id)
+                    .accessibilityLabel(Text(verbatim: banner.title(locale: locale)))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("homeIndex.actionBanner.\(banner.id)")
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentBannerID)
+        .accessibilityIdentifier("homeIndex.actionBanner.carousel")
+        .onAppear { if currentBannerID == nil { currentBannerID = actionBanners.first?.id } }
+        .task(id: "\(actionBanners.count)|\(currentBannerID ?? "")") {
+            guard !reduceMotion, !voiceOverEnabled, actionBanners.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5500))
+                if Task.isCancelled { break }
+                withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) { currentBannerID = nextBannerID() }
+            }
+        }
+    }
+
+    private var floatingTopHeader: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            greetingBlock
+            Spacer(minLength: 0)
+            avatarControl
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, topHeaderInset)
+    }
+
+    private var greetingBlock: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: HomeIndexParityPresentation.greetingText(nickname: nickname, locale: locale))
+                .cyText(.cardTitle)
+                .foregroundStyle(Color.white)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("homeIndex.hero.greeting")
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))) {
+                if hasNickname {
+                    if isMerchantViewer {
+                        Label("account.role.merchant", systemImage: "storefront.fill")
+                            .foregroundStyle(Color.white.opacity(0.8))
+                            .accessibilityIdentifier("homeIndex.hero.role")
+                    } else {
+                        Label("homeFeed.player", systemImage: "person.fill")
+                            .foregroundStyle(Color.white.opacity(0.8))
+                            .accessibilityIdentifier("homeIndex.hero.role")
+                    }
+                }
+                if hasCity { cityControl }
+            }
+            .cyText(.meta)
+        }
+    }
+
+    @ViewBuilder private var avatarControl: some View {
+        if rootTabSwitch.isAvailable {
+            Button { rootTabSwitch(.mine) } label: { HomeFullBleedHeroAvatar(source: avatarSource) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey(RootTab.mine.titleKey)))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("homeIndex.hero.avatar")
+        } else {
+            HomeFullBleedHeroAvatar(source: avatarSource)
+        }
+    }
+
+    @ViewBuilder private var cityControl: some View {
+        if let onSelectCity {
+            Menu {
+                if let onLocateCity {
+                    Button(action: onLocateCity) {
+                        Label("homeIndex.hero.useCurrentLocation", systemImage: "location")
+                    }
+                    .accessibilityIdentifier("homeIndex.hero.city.locate")
+                    Divider()
+                }
+                ForEach(HomeHeroCityNames.manualOptions, id: \.self) { city in
+                    Button {
+                        onSelectCity(city, false)
+                    } label: {
+                        if isCurrentCity(city) {
+                            Label(cityText(city), systemImage: "checkmark")
+                        } else {
+                            Text(verbatim: cityText(city))
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: CYDS.Space.x1) {
+                    Label {
+                        Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
+                    } icon: {
+                        Image(systemName: "location.fill")
+                    }
+                    Image(systemName: "chevron.down")
+                        .cyText(.caption)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Color.white.opacity(0.8))
+                .frame(minHeight: CYDS.Size.touch)
+            }
+            .accessibilityLabel(Text("official.city"))
+            .accessibilityValue(Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale))))
+            .accessibilityIdentifier("homeIndex.hero.city")
+        } else {
+            Label {
+                Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
+            } icon: {
+                Image(systemName: "location.fill")
+            }
+            .foregroundStyle(Color.white.opacity(0.8))
+            .accessibilityIdentifier("homeIndex.hero.city")
+        }
+    }
+
+    private var bannerDots: some View {
+        HStack(spacing: 6) {
+            ForEach(actionBanners) { banner in
+                Capsule()
+                    .fill(isCurrentBanner(banner.id) ? Color.white : Color.white.opacity(0.35))
+                    .frame(width: isCurrentBanner(banner.id) ? 16 : 6, height: 6)
+            }
+        }
+        .padding(.bottom, CYDS.Space.x3)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func nextBannerID() -> String? {
+        let ids = actionBanners.map(\.id)
+        guard !ids.isEmpty else { return nil }
+        let index = ids.firstIndex(of: currentBannerID ?? "") ?? 0
+        return ids[(index + 1) % ids.count]
+    }
+
+    private func isCurrentBanner(_ id: String) -> Bool {
+        (currentBannerID ?? actionBanners.first?.id) == id
+    }
+
+    private func isCurrentCity(_ city: String) -> Bool {
+        guard !isNationwide, let selectedCity else { return false }
+        let trimmed = selectedCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return cityText(trimmed) == cityText(city)
+    }
+
+    private func cityText(_ name: String) -> String {
+        let copy = CoreLoopCopy(locale: locale)
+        guard copy.isChinese else {
+            return HomeHeroCityNames.english[name.trimmingCharacters(in: .whitespacesAndNewlines)] ?? copy.tr(name)
+        }
+        return HomeHeroCityNames.chinese[name.trimmingCharacters(in: .whitespacesAndNewlines)] ?? name
+    }
+}
+
+private struct HomeFullBleedBannerSlide: View {
+    let id: String
+    let title: String
+    let height: CGFloat
+    let topArtworkInset: CGFloat
+
+    var body: some View {
+        CYFullBleedHero(height: height, blurStart: 0.52) {
+            ZStack {
+                CYDS.Tone.bg
+                posterArtwork
+                    .padding(.horizontal, CYDS.Space.x8)
+                    .padding(.top, topArtworkInset)
+                    .padding(.bottom, CYDS.Space.x8)
+            }
+        } caption: {
+            Text(verbatim: title)
+                .cyText(.pageTitle)
+                .foregroundStyle(Color.white)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, CYDS.Space.x4)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var posterArtwork: some View {
+        switch id {
+        case "activity_list": MPAsset.BannerCover.homeBannerFriends.resizable().scaledToFit()
+        case "club_apply": MPAsset.BannerCover.homeBannerClub.resizable().scaledToFit()
+        case "merchant_apply": MPAsset.BannerCover.homeBannerMerchant.resizable().scaledToFit()
+        default: Image(systemName: "arrow.up.right").cyText(.display).foregroundStyle(Color.white).accessibilityHidden(true)
+        }
+    }
+}
+
+private struct HomeFullBleedHeroAvatar: View {
+    let source: String?
+    var body: some View {
+        Group {
+            if let url = QuestifyCardArtwork.safeURL(source) {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { fallback }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
+        .clipShape(Circle())
+        .overlay { Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1) }
+        .accessibilityHidden(true)
+    }
+
+    private var fallback: some View {
+        MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
     }
 }
 
