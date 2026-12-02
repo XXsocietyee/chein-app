@@ -430,3 +430,232 @@ struct CYRevolutInfoSheet: View {
         .presentationBackground(CYDS.Tone.card)
     }
 }
+
+/// Revolut-style multi-line 4-state text area (empty dark → focused bright + floating label → crimson error + char count).
+struct CYRevolutTextArea: View {
+    let label: String
+    @Binding var text: String
+    var placeholder: String = ""
+    var helper: String? = nil
+    var errorMessage: String? = nil
+    var maxLength: Int? = nil
+    var minHeight: CGFloat = 112
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasError: Bool {
+        if let errorMessage, !errorMessage.isEmpty { return true }
+        if let maxLength, text.count > maxLength { return true }
+        return false
+    }
+
+    private var fieldFill: Color {
+        if hasError { return CYDS.Tone.danger.opacity(0.20) }
+        return isFocused ? CYDS.Tone.raised : CYDS.Tone.card
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: label)
+                    .cyText(.caption)
+                    .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                ZStack(alignment: .topLeading) {
+                    if text.isEmpty && !placeholder.isEmpty {
+                        Text(verbatim: placeholder)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .padding(.top, 8)
+                            .padding(.leading, 4)
+                            .allowsHitTesting(false)
+                    }
+                    TextEditor(text: $text)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: minHeight)
+                        .focused($isFocused)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+
+            HStack(spacing: CYDS.Space.x2) {
+                if let errorMessage, !errorMessage.isEmpty {
+                    Label {
+                        Text(verbatim: errorMessage)
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle")
+                            .accessibilityHidden(true)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                } else if let helper, !helper.isEmpty {
+                    Text(verbatim: helper)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                Spacer(minLength: 0)
+                if let maxLength {
+                    Text(verbatim: "\(text.count)/\(maxLength)")
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x1)
+        }
+    }
+}
+
+/// Revolut-style rounded selector row (`IMG_1698` `Alaska ⌄`) that opens a `CYRevolutPickerSheet`.
+struct CYRevolutPickerRow: View {
+    let label: String
+    let value: String?
+    var placeholder: String = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let value, !value.isEmpty {
+                        Text(verbatim: label)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                        Text(verbatim: value)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } else {
+                        Text(verbatim: placeholder.isEmpty ? label : placeholder)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CYListRowButtonStyle())
+    }
+}
+
+/// Revolut iOS 26 full-height searchable dark picker sheet (`IMG_1699` / `IMG_1697`):
+/// Top search pill + trailing circular close button + clean un-divided dark list rows.
+struct CYRevolutPickerOption<ID: Hashable>: Identifiable {
+    let id: ID
+    let title: String
+    let trailing: String?
+
+    init(id: ID, title: String, trailing: String? = nil) {
+        self.id = id
+        self.title = title
+        self.trailing = trailing
+    }
+}
+
+struct CYRevolutPickerSheet<ID: Hashable>: View {
+    let searchPrompt: String
+    let options: [CYRevolutPickerOption<ID>]
+    let selectedID: ID?
+    let onSelect: (CYRevolutPickerOption<ID>) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var pickTick = 0
+
+    private var filtered: [CYRevolutPickerOption<ID>] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return options }
+        return options.filter {
+            $0.title.localizedCaseInsensitiveContains(trimmed)
+                || ($0.trailing?.localizedCaseInsensitiveContains(trimmed) ?? false)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            HStack(spacing: CYDS.Space.x3) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "magnifyingglass")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                    TextField(
+                        "",
+                        text: $query,
+                        prompt: Text(verbatim: searchPrompt).foregroundStyle(CYDS.Tone.text3)
+                    )
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(height: 44)
+                .background(CYDS.Tone.card, in: Capsule())
+
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(width: 44, height: 44)
+                        .background(CYDS.Tone.card, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("action.close"))
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(filtered) { option in
+                        let isSelected = option.id == selectedID
+                        Button {
+                            pickTick += 1
+                            onSelect(option)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Text(verbatim: option.title)
+                                    .cyText(.body, weight: isSelected ? .semibold : .regular)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer(minLength: 0)
+                                if let trailing = option.trailing, !trailing.isEmpty {
+                                    Text(verbatim: trailing)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                }
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .cyText(.meta, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .frame(minHeight: 54)
+                            .background(isSelected ? CYDS.Tone.raised : Color.clear, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(CYListRowButtonStyle())
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.bottom, CYDS.Space.x6)
+            }
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .sensoryFeedback(.selection, trigger: pickTick)
+    }
+}
