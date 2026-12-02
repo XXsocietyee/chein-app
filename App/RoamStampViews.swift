@@ -147,6 +147,7 @@ struct RoamAlbumReadOwner: Hashable {
     /// SALBUM-3: the 收集册 collage, except at accessibility sizes where the readable card grid stays.
     private var collage: Bool { hosted && !dynamicTypeSize.isAccessibilitySize }
     @Environment(\.cyPalette) private var palette
+    @QuestifyReduceMotion private var reduceMotion
     @Namespace private var hero
     @StateObject private var presentation: RoamAlbumReadPresentation
     init(album: RoamStampAlbumView) {
@@ -238,14 +239,18 @@ struct RoamAlbumReadOwner: Hashable {
                 }
                 if presentation.loading {
                     CYSkeleton(label: pager.stamps.isEmpty ? "roam.loading" : "stampAlbum.loadingNext")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
                     CYLoadMoreRow("roam.experience.loadMore", action: read)
                         .accessibilityIdentifier("roam.experience.album.more")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 } else { RoamStampReadOnlyUnavailable() }
             }.padding()
+            .cyMotion(.smooth, value: presentation.loading)
         }.cyDomainPageBackground()
+            .cyPlainPlayer()
             .cyAlbumChildTitle("roam.experience.album")
             .cyHideTabBar()
             .toolbar {
@@ -363,6 +368,8 @@ private struct RoamStampAlbumCover: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: sentence)
                     .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
+                    .cyNumericRoll(Double(total ?? 0))
+                    .cyShimmer(active: !loaded && total == nil)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -595,9 +602,12 @@ struct RoamCityStampDraftView: View {
                         TextField("roam.experience.caption", text: $draft.caption, axis: .vertical)
                             .lineLimit(2...5).textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("roam.experience.stamp.caption")
-                        LabeledContent("roam.experience.remaining", value: String(draft.remaining)).cyText(.meta).monospacedDigit()
+                        LabeledContent("roam.experience.remaining") {
+                            Text(verbatim: String(draft.remaining)).cyNumericRoll(Double(draft.remaining))
+                        }
+                        .cyText(.meta)
                         if !draft.canReview { Label("roam.experience.captionLimit", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
-                        Button("roam.experience.previewDraft") { withAnimation(reduceMotion ? nil : QuestifyMotion.content) { review = true } }
+                        Button("roam.experience.previewDraft") { CYMotion.animate(.smooth, reduceMotion: reduceMotion) { review = true } }
                             .buttonStyle(.cy(.primary)).disabled(!draft.canReview)
                             .accessibilityIdentifier("roam.experience.stamp.preview")
                         if review {
@@ -616,6 +626,7 @@ struct RoamCityStampDraftView: View {
             .onChange(of: draft.caption) { _, _ in review = false }
             .accessibilityIdentifier("roam.experience.stamp.draft")
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 }
 
@@ -688,6 +699,7 @@ private struct RoamStampReadOnlyUnavailable: View {
     let reader: RoamAlbumMetadataReader
     var stampDestination: (() -> AnyView)? = nil
     @Environment(\.scenePhase) private var scenePhase
+    @QuestifyReduceMotion private var reduceMotion
     @State private var scope: RoamStampAlbumReadOnlyScope?
     @StateObject private var pageOwner = RoamAlbumPageOwner()
     @State private var mounted = false
@@ -699,10 +711,16 @@ private struct RoamStampReadOnlyUnavailable: View {
             if let scope {
                 RoamStampAlbumView(reader: reader, stampDestination: stampDestination, readOnlyScope: scope)
                     .background { RoamAlbumMetadataLifetime(scope: scope).id(scope.id) }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if reader.identity == nil {
                 RoamExperienceIssue(error: APIError.unauthorized)
-            } else { CYSkeleton(variant: .card, label: "roam.stamps.loading") }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            } else {
+                CYSkeleton(variant: .card, label: "roam.stamps.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
         }
+        .cyMotion(.smooth, value: scope != nil)
         .onAppear { mounted = true; attachIfVisible() }
         .onDisappear { mounted = false }
         .onChange(of: scenePhase) { _, phase in

@@ -40,6 +40,7 @@ private enum ObjectBadgeWallColumns {
     @Environment(\.growthExploreHomeAction) private var onExploreHome
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.cyPalette) private var palette
+    @QuestifyReduceMotion private var reduceMotion
     @Namespace private var hero
     @CYAlbumSeen private var seen
     @Environment(\.rootTabSwitch) private var rootTabSwitch
@@ -95,14 +96,17 @@ private enum ObjectBadgeWallColumns {
                         badgeGrid(groups.lit, wall: wall)
                     }
                     .listRowBackground(palette.bgElevated)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 if !wall.isPartial, !groups.locked.isEmpty {
                     Section("profile.badges.notUnlocked") {
                         badgeGrid(groups.locked, wall: wall)
                     }
                     .listRowBackground(palette.bgElevated)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
+            .cyMotion(.smooth, value: wall.isPartial)
             .navigationDestination(item: $openSlot) { id in
                 if let slot = (groups.lit + groups.locked).first(where: { $0.identifier == id }) {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
@@ -298,14 +302,22 @@ struct ObjectBadgeWallBadgeLabel: View {
             if !valid { ObjectSessionChangedState() }
             else {
                 Section {
-                    artwork
-                        .frame(width: 120, height: 120)
-                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                        .modifier(BadgeDragFlip3D(enabled: !badge.isLocked))
-                        .frame(maxWidth: .infinity)
-                        .cyLockedArt(badge.isLocked)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: displayName))
+                    Group {
+                        if badge.isLocked {
+                            badgeFrontArtwork
+                                .cyLockedArt(true)
+                        } else {
+                            CYFlipBadge(cornerRadius: CYRadius.card) {
+                                badgeFrontArtwork
+                            } back: {
+                                badgeBackCard
+                            }
+                            .frame(width: 120, height: 120)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: displayName))
                     Text(verbatim: displayName).font(.title2.bold())
                         .frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
@@ -342,6 +354,38 @@ struct ObjectBadgeWallBadgeLabel: View {
         .onAppear { if valid, !badge.isLocked { celebrate = true } }
         .accessibilityIdentifier("objects.badge.detail")
     }
+    private var badgeFrontArtwork: some View {
+        artwork
+            .frame(width: 120, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+    }
+
+    private var badgeBackCard: some View {
+        VStack(spacing: CYSpacing.xs) {
+            Text(verbatim: categoryLabel)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(1)
+            Text(verbatim: displayName)
+                .cyText(.label, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            Text(verbatim: obtained ?? "—")
+                .cyText(.caption)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text3)
+                .lineLimit(1)
+        }
+        .padding(CYSpacing.sm)
+        .frame(width: 120, height: 120)
+        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
+        }
+    }
+
     @ViewBuilder private var artwork: some View {
         if media == nil || badge.image.isEmpty {
             // MP badge-3d `DEFAULT_BADGE_ASSET` (`badge-demo.png`) when the badge has no art.
@@ -407,49 +451,5 @@ struct ObjectBadgeWallBadgeLabel: View {
         .cyPageTitle("badge3d.title")
         .cyHideTabBar()
         .privacySensitive()
-    }
-}
-
-/// G11 §6.3: gesture-driven 3D drag flip with angle-responsive specular sheen on unlocked badges.
-/// Reduce Motion disables the 3D transform and sheen.
-private struct BadgeDragFlip3D: ViewModifier {
-    let enabled: Bool
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var yaw: Double = 0
-    @State private var pitch: Double = 0
-    @State private var flipTick = 0
-
-    func body(content: Content) -> some View {
-        if enabled && !reduceMotion {
-            let sheen = min(0.32, (abs(yaw) + abs(pitch)) / 180.0)
-            content
-                .overlay {
-                    LinearGradient(
-                        colors: [.clear, .white.opacity(sheen), .clear],
-                        startPoint: UnitPoint(x: 0.2 + yaw / 240.0, y: 0),
-                        endPoint: UnitPoint(x: 0.8 + yaw / 240.0, y: 1)
-                    )
-                    .allowsHitTesting(false)
-                }
-                .rotation3DEffect(.degrees(yaw), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                .rotation3DEffect(.degrees(pitch), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                .gesture(
-                    DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            yaw = max(-180, min(180, Double(value.translation.width) * 1.1))
-                            pitch = max(-25, min(25, -Double(value.translation.height) * 0.25))
-                        }
-                        .onEnded { value in
-                            if abs(value.translation.width) > 64 { flipTick += 1 }
-                            withAnimation(CYMotion.standard) {
-                                yaw = 0
-                                pitch = 0
-                            }
-                        }
-                )
-                .cyHaptic(.selection, trigger: flipTick)
-        } else {
-            content
-        }
     }
 }

@@ -88,6 +88,7 @@ enum PassMembershipPhase: Equatable {
 struct PassMembershipView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @QuestifyReduceMotion private var reduceMotion
     /// a11y-dt r3: at accessibility sizes the 92 pt glass key goes under the status text (same order) and the
     /// plan "best" tag goes under the price, instead of squeezing the words to a few letters a line.
     private var cardTop: AnyLayout {
@@ -108,6 +109,7 @@ struct PassMembershipView: View {
                     .accessibilityIdentifier("membership.loading")
                     .padding(.horizontal, CYSpacing.lg)
                     .frame(maxHeight: .infinity, alignment: .top)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed:
                 ContentUnavailableView {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
@@ -118,17 +120,23 @@ struct PassMembershipView: View {
                         .buttonStyle(.cy(.secondary))
                 } }
                 .accessibilityIdentifier("membership.error")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "tray")
                     .accessibilityIdentifier("membership.merchant")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .notEnabled:
                 ContentUnavailableView("mp.member.off", systemImage: "tray")
                     .accessibilityIdentifier("membership.off")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let content):
                 ready(content)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: phase)
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .cyPageTitle("mp.member.title")
     }
 
@@ -141,7 +149,9 @@ struct PassMembershipView: View {
                 Section {
                     Button(action: onOpenLibrary) {
                         LabeledContent {
-                            if let count = content.themeCount { Text("mp.member.library.count \(count)") }
+                            if let count = content.themeCount {
+                                Text("mp.member.library.count \(count)").cyNumericRoll(Double(count))
+                            }
                         } label: {
                             Label("mp.member.library", systemImage: "seal.fill")
                         }
@@ -231,6 +241,16 @@ struct PassMembershipView: View {
     }
 
     private func card(_ content: PassMembershipContent) -> some View {
+        CYFlipBadge(cornerRadius: CYDS.Radius.card) {
+            cardFront(content)
+        } back: {
+            cardBack(content)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("membership.card")
+    }
+
+    private func cardFront(_ content: PassMembershipContent) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             cardTop {
                 VStack(alignment: .leading, spacing: 4) {
@@ -265,14 +285,37 @@ struct PassMembershipView: View {
             if let left = content.daysLeft, let total = content.daysTotal, total > 0 {
                 VStack(alignment: .leading, spacing: 4) {
                     ProgressView(value: Double(left), total: Double(total))
-                    Text("mp.member.daysLeft \(left) \(total)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                    Text("mp.member.daysLeft \(left) \(total)").font(.subheadline).cyNumericRoll(Double(left)).foregroundStyle(.secondary)
                 }
                 .accessibilityIdentifier("membership.card.progress")
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("membership.card")
+    }
+
+    private func cardBack(_ content: PassMembershipContent) -> some View {
+        HStack(spacing: CYSpacing.md) {
+            PassKeyEmblem(size: 56, lit: content.active)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text("mp.member.eyebrow").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                (content.active ? Text("mp.member.active") : Text("mp.member.inactive"))
+                    .cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                if content.active, let until = content.untilText {
+                    Text("mp.pass.member.until \(until)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                if let count = content.themeCount {
+                    Text("mp.member.library.count \(count)").cyText(.meta).cyNumericRoll(Double(count)).foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(CYSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
+        }
     }
 
     /// Plans as a Settings-style single choice: one row per plan, a checkmark on the selected one.
@@ -426,6 +469,7 @@ struct PassLibraryView: View {
     @State private var kind: PassLibraryKind = .all
     @State private var loadedKind: PassLibraryKind?
     @State private var started = false
+    @QuestifyReduceMotion private var reduceMotion
 
     private var showsKinds: Bool {
         switch phase {
@@ -456,6 +500,7 @@ struct PassLibraryView: View {
             case .loading:
                 CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
                     .accessibilityIdentifier("passLibrary.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
@@ -472,15 +517,19 @@ struct PassLibraryView: View {
                         .accessibilityIdentifier("passLibrary.retry")
                 } }
                 .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "key")
                     .accessibilityIdentifier("passLibrary.merchant").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .off:
                 ContentUnavailableView("mp.member.off", systemImage: "key")
                     .accessibilityIdentifier("passLibrary.off").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let cards) where cards.isEmpty:
                 ContentUnavailableView("mp.library.empty", systemImage: "tray")
                     .accessibilityIdentifier("passLibrary.empty").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .ready(let cards):
                 Section {
                     ForEach(cards) { card in
@@ -495,11 +544,16 @@ struct PassLibraryView: View {
                         .accessibilityIdentifier("passLibrary.card.\(card.id)")
                     }
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .cyMotion(.smooth, value: phase)
+        .cyMotion(.smooth, value: kind)
+        .cyHaptic(.selection, trigger: kind)
         .listStyle(.insetGrouped)
         .refreshable { onLoad(kind) }
         .cyPushedChrome(domain: .player)
+        .cyPlainPlayer()
         .cyPageTitle("mp.library.title")
         .onAppear { if !started { kind = initialKind; loadedKind = initialKind; started = true; onLoad(initialKind) } }
         .onChange(of: kind) { _, new in if started && new != loadedKind { loadedKind = new; onLoad(new) } }
@@ -759,8 +813,12 @@ struct PassKeyFrames: View {
             // MP assets (subpackagePass/reveal/frames.js): the key is the MP's baked frame sheets, not a drawn emblem.
             // Full reveal plays the 83-frame intro once at 18 fps, then the 72-frame idle loop at 12 fps; a repeat
             // visit, a skip or Reduce Motion lands on the idle loop (still frame 0 under Reduce Motion).
-            PassKeyFrames(introStart: introStart, idleStart: idleStart, still: reduceMotion)
-                .frame(maxHeight: 420)
+            CYFlipBadge(cornerRadius: CYDS.Radius.card) {
+                PassKeyFrames(introStart: introStart, idleStart: idleStart, still: reduceMotion)
+                    .frame(maxHeight: 420)
+            } back: {
+                revealKeyBack
+            }
             Spacer()
             VStack(spacing: 12) {
                 Group {
@@ -813,6 +871,24 @@ struct PassKeyFrames: View {
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    private var revealKeyBack: some View {
+        VStack(spacing: CYSpacing.md) {
+            PassSealMark()
+            eyebrow.cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+            title.cyText(.sectionTitle, weight: .bold).foregroundStyle(CYDS.Tone.text).multilineTextAlignment(.center)
+            if let line {
+                line.cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2).multilineTextAlignment(.center)
+            }
+        }
+        .padding(CYSpacing.xl)
+        .frame(maxWidth: 260, minHeight: 280)
+        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
+        }
     }
 
     private var eyebrow: Text { paid == nil ? Text("mp.reveal.eyebrow") : Text("mp.reveal.eyebrowPaid") }

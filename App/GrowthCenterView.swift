@@ -45,7 +45,7 @@ extension RootTabSwitch {
     private var onExploreHome: (() -> Void)? { rootTabSwitch.growthExploreFallback(injectedExploreHome) }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cyPalette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
     @State private var badgePresentationID = UUID()
     @State private var badgeVisible = false
     @State private var badgeExploreConsumed = false
@@ -69,28 +69,36 @@ extension RootTabSwitch {
                 // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
                 CYSkeleton(variant: .merchantMetric, label: "growth.loading")
                     .accessibilityIdentifier("growth.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
-            else if let issue = model.issue(key: key) { GrowthCenterIssueView(issue: issue, retry: reload) }
+            else if let issue = model.issue(key: key) {
+                GrowthCenterIssueView(issue: issue, retry: reload)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
             else if let overview = model.value(key: key) {
-                if !newlyLitBadges.isEmpty {
-                    Section {
-                        HStack(alignment: .top) {
-                            Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : newlyLitBadges.count).accessibilityHidden(true)
-                            GrowthNewlyLitBadges(names: newlyLitBadges)
+                Group {
+                    if !newlyLitBadges.isEmpty {
+                        Section {
+                            HStack(alignment: .top) {
+                                Image(systemName: "sparkles").cySuccessBounce(trigger: newlyLitBadges.count).accessibilityHidden(true)
+                                GrowthNewlyLitBadges(names: newlyLitBadges)
+                            }
+                            // The whole status is one announcement, never the SF Symbol's
+                            // default "Sparkle" label instead of the newly earned badge names.
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
+                            .accessibilityIdentifier("growth.badges.newlyLit")
                         }
-                        // The whole status is one announcement, never the SF Symbol's
-                        // default "Sparkle" label instead of the newly earned badge names.
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
-                        .accessibilityIdentifier("growth.badges.newlyLit")
                     }
+                    score(overview)
+                    footprint(overview)
+                    badges(overview)
                 }
-                score(overview)
-                footprint(overview)
-                badges(overview)
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 // B68: the mini-program page ends with 我的徽章; missions, check-ins and streak live on the profile growth card.
             }
         }
+        .cyMotion(.smooth, value: model.isLoading)
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
@@ -145,7 +153,10 @@ extension RootTabSwitch {
                     if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
                     // Own-center points are not leaderboard score/rank and do not fall back
                     // to the legacy identity-bearing leaderboard while that producer is HOLD.
-                    GrowthCenterMetricRow("profile.selfGrowth.points") { GrowthCenterInteger(value: overview.center.value?.points) }
+                    GrowthCenterMetricRow("profile.selfGrowth.points") {
+                        GrowthCenterInteger(value: overview.center.value?.points)
+                            .cyNumericRoll(Double(overview.center.value?.points ?? 0))
+                    }
                         .accessibilityIdentifier("growth.normal.points")
                 } else {
                     // G8-C: MP growthcenter wxml:23-25 / index.js:161 — a failed rank read keeps the score card with
@@ -185,7 +196,7 @@ extension RootTabSwitch {
     @ViewBuilder private func leaderboardRow(rank: Int?, showsRank: Bool = true) -> some View {
         HStack(spacing: CYSpacing.sm) {
             Group {
-                if let rank { Text("u10.growth.boardRank \(rank)") } else { Text("u10.growth.board") }
+                if let rank { Text("u10.growth.boardRank \(rank)").cyNumericRoll(Double(rank)) } else { Text("u10.growth.board") }
             }
             .cyText(.body).foregroundStyle(palette.textPrimary)
             .accessibilityElement(children: .ignore)
@@ -228,8 +239,11 @@ extension RootTabSwitch {
         if !Self.footprintEmpty(overview) { Section {
             // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
             GrowthCenterMetricRow("growth.experience") {
-                if GrowthCenterFormatting.nonnegative(overview.center.value?.experience) != nil {
-                    HStack(spacing: 2) { GrowthCenterInteger(value: overview.center.value?.experience); Text("growth.unit.exp") }
+                if let exp = GrowthCenterFormatting.nonnegative(overview.center.value?.experience) {
+                    HStack(spacing: 2) {
+                        GrowthCenterInteger(value: exp).cyNumericRoll(Double(exp))
+                        Text("growth.unit.exp")
+                    }
                 } else { GrowthCenterInteger(value: overview.center.value?.experience) }
             }.accessibilityIdentifier("growth.experience")
             GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
@@ -238,7 +252,8 @@ extension RootTabSwitch {
             GrowthCenterMetricRow("growth.mileage") {
                 if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
                     HStack(spacing: 2) {
-                        Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1))).monospacedDigit()
+                        Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1)))
+                            .cyNumericRoll(mileage)
                         Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
                     }
                     // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
@@ -254,7 +269,7 @@ extension RootTabSwitch {
                 growthHeader("growth.overview")
                 Spacer(minLength: 8)
                 if let level = GrowthCenterFormatting.nonnegative(overview.center.value?.level) {
-                    Text("growth.level.value \(max(1, level))").monospacedDigit()
+                    Text("growth.level.value \(max(1, level))").cyNumericRoll(Double(max(1, level)))
                 }
             }
         }
@@ -267,7 +282,7 @@ extension RootTabSwitch {
     }
     @ViewBuilder private func growthCount(_ value: Int?, unit: LocalizedStringKey) -> some View {
         if let value = GrowthCenterFormatting.nonnegative(value) {
-            HStack(spacing: 2) { Text(value, format: .number).monospacedDigit(); Text(unit) }
+            HStack(spacing: 2) { Text(value, format: .number).cyNumericRoll(Double(value)); Text(unit) }
         } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
     }
     @ViewBuilder private func badges(_ overview: GrowthCenterOverview) -> some View {
@@ -275,7 +290,7 @@ extension RootTabSwitch {
             HStack {
                 growthHeader("growth.badges")
                 Spacer(minLength: 8)
-                if let count = overview.center.value?.badges.count { Text(count, format: .number).monospacedDigit().foregroundStyle(palette.textSecondary) }
+                if let count = overview.center.value?.badges.count { Text(count, format: .number).cyNumericRoll(Double(count)).foregroundStyle(palette.textSecondary) }
             }
         }
     }
