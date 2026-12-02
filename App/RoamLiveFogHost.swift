@@ -22,8 +22,10 @@ struct RoamLiveFogHost<Ground: View>: View {
                 ground
                     .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
                     .overlay { RoamLiveFogLayer(fog: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision) }
-                    .overlay(alignment: .topTrailing) { RoamLiveFogBadge(fog: fog) }
             }
+        }
+        .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
+            RoamLiveFogBadge(fog: fog)
         }
     }
 }
@@ -54,8 +56,8 @@ private struct RoamLiveFogBadge: View {
                 // a11y-dt: one-line capsule over the live map; capped so it never runs past the screen edge at AX sizes.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityShowsLargeContentViewer()
-                .padding(.top, CYSpacing.xxl * 2)
-                .padding(.trailing, CYSpacing.md)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.trailing, CYDS.Space.pageX)
         }
     }
 }

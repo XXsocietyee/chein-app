@@ -112,7 +112,7 @@ import QuestifyCore
     /// fix/1128c: the roam guide (漫游提示) sheet and its journal of reviewed lines for this session.
     @State private var guideShown = false
     @State private var guideJournal = AIGuideJournal()
-    @State private var sessionDetent: PresentationDetent = .fraction(0.3)
+    @State private var sessionDetent: PresentationDetent = .medium
     /// ROAM-r11-3: the place marker the player tapped.
     @State private var selectedPlaceID: Int?
     /// MP `onMarkerTap`: one map selection for place pins and merchant pins (ids of the two layers may collide).
@@ -176,6 +176,9 @@ import QuestifyCore
         liveMapGround
         .modifier(RoamLiveMapWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude))
         .environment(\.aiGuideJournal, guideJournal)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            floatingHUD
+        }
         .toolbar {
             // MP 输入地址 (pages/roam/index.wxml:297): the one search entry on the live map.
             ToolbarItem(placement: .topBarTrailing) {
@@ -199,27 +202,8 @@ import QuestifyCore
                     .accessibilityIdentifier("roam.live.tools")
             }
         }
-        .onAppear { sessionSheetShown = true }
         .onDisappear { sessionSheetShown = false }
         .sheet(isPresented: $sessionSheetShown) { sessionSheet }
-        .task(id: runnersReadKey) { await readRunners() }
-        .cyPageTitle("roam.experience.live")
-    }
-    /// The persistent sheet. Every other presentation of the session hangs off it: the view presenting this sheet
-    /// cannot present a second one, the sheet can.
-    private var sessionSheet: some View {
-        NavigationStack {
-            sessionList
-                // Mini-program pbar: one main control (start / pause / continue) with 结束 beside it.
-                .safeAreaInset(edge: .bottom) { actionBar }
-                .toolbar(.hidden, for: .navigationBar)
-        }
-        .presentationDetents([.fraction(0.3), .medium, .large], selection: $sessionDetent)
-        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        .presentationContentInteraction(.scrolls)
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled()
-        // ROAM-r11-7: 首次发现商家 card after the first visit to a shop.
         .sheet(item: firstDiscoveryBinding) { place in
             if let discoverDestinations { RoamFirstDiscoverySheet(place: place, destinations: discoverDestinations) }
         }
@@ -256,7 +240,6 @@ import QuestifyCore
                 showingLocationPriming = false
             }, onSecondary: { showingLocationPriming = false })
         }.cySheet(detents: [.large]) }
-        // G11: the finish confirm is a design-system sheet with pinned buttons; same copy, same identifier.
         .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
         .sheet(item: $topicShop) { target in
@@ -268,6 +251,18 @@ import QuestifyCore
                     owner: owner, reader: browseReader(for: target.context.kind)).id(target.id)
             }
         }
+        .task(id: runnersReadKey) { await readRunners() }
+        .cyPageTitle("roam.experience.live")
+    }
+    /// On-demand details sheet opened by the left `更多` button or tapping a map pin.
+    private var sessionSheet: some View {
+        NavigationStack {
+            sessionList
+                .navigationTitle(Text("roam.live.more"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large], selection: $sessionDetent)
+        .presentationDragIndicator(.visible)
     }
     private var fogOnBinding: Binding<Bool> {
         Binding(get: { !fogOff }, set: { fogOff = RoamFogPreference.setFogOff(!$0, in: .standard) })
@@ -439,6 +434,8 @@ import QuestifyCore
                 }
             }
                 // MP maps set show-location="{{false}}": no locate-me button (fix-r11 N-r11-2). Compass + scale stay.
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                .environment(\.colorScheme, .dark)
                 .mapControls {
                     MapCompass()
                     MapScaleView()
@@ -448,6 +445,9 @@ import QuestifyCore
                     switch pick {
                     case .place(let id):
                         selectedPlaceID = id
+                        nearbyExpanded = true
+                        sessionDetent = .medium
+                        sessionSheetShown = true
                     case .shop(let id):
                         selectedPlaceID = nil
                         // MP `_openPlaceDetail`: a merchant pin with a topic opens the topic half-screen;
@@ -455,10 +455,12 @@ import QuestifyCore
                         if roamGap != nil, let shop = owner.registeredShops.first(where: { $0.id == id }),
                            let topic = RoamLiveTopicShop(shop: shop) {
                             topicShop = topic
+                        } else {
+                            nearbyExpanded = true
+                            sessionDetent = .medium
+                            sessionSheetShown = true
                         }
                     }
-                    nearbyExpanded = true
-                    if sessionDetent == .fraction(0.3) { sessionDetent = .medium }
                 }
                 .accessibilityIdentifier("roam.live.map")
     }
@@ -487,9 +489,321 @@ import QuestifyCore
                                        onClose: { officialHandoff.clear() })
         }
     }
+    // MARK: - Floating Dark HUD (MP pcard + pbar)
+
+    private var floatingHUD: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            floatingAlerts
+            if owner.phase != .unavailable {
+                floatingStatCard
+                floatingControlDock
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("roam.live.session")
+    }
+
+    @ViewBuilder private var floatingAlerts: some View {
+        if model.syncStatus.isOffline {
+            CYStatusOfflineBanner(
+                messageKey: RoamSyncStatusTracker.offlineKey,
+                serious: true,
+                onRetry: {
+                    if owner.canRetryNearbyRead {
+                        Task { await owner.retryNearbyRead() }
+                    }
+                }
+            )
+        }
+        if owner.phase == .unavailable {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Label("roam.live.notApproved", systemImage: "lock.shield")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text("roam.live.notApprovedHint")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card.opacity(0.92), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+        } else {
+            if [.ready, .locationDenied, .paused].contains(owner.phase), !purposeAccepted {
+                consentCard
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card.opacity(0.92), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+                    .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+            }
+            if owner.phase == .locationDenied {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Label("roam.g1.location.denied", systemImage: "location.slash")
+                        .cyText(.bodyMedium)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text("roam.g1.location.deniedHint")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Button("roam.g1.location.settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    .buttonStyle(.cy(.secondary, .l))
+                    .accessibilityIdentifier("roam.live.openSettings")
+                    .accessibilityLabel(Text("roam.g1.location.settings"))
+                    .accessibilityValue(Text("roam.g1.location.denied"))
+                    .accessibilityHint(Text("roam.g1.location.deniedHint"))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card.opacity(0.92), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+                .accessibilityIdentifier("roam.live.locationDenied")
+            }
+            if owner.phase == .recoveryRequired {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Label {
+                        Text("roam.live.recoveryTitle").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
+                    }
+                    Text("roam.live.recoveryHint")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("roam.live.recover", systemImage: "arrow.clockwise") {
+                        Task {
+                            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                                environmentSession: offlineWriteSession.session,
+                                routes: ["/api/roam/reveal", "/api/compliance/consents"]
+                            ) {
+                                if owner.record == nil { owner.prepare() }
+                                await owner.recover()
+                            }
+                        }
+                    }
+                    .buttonStyle(.cy(.primary, .l))
+                    .disabled(owner.busy)
+                    .accessibilityIdentifier("roam.live.recover")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card.opacity(0.92), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("roam.live.recoveryCard")
+            }
+            if let error = owner.error {
+                Label {
+                    Text(errorText(error)).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .background(CYDS.Tone.card.opacity(0.92), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .accessibilityIdentifier("roam.live.error")
+            }
+        }
+    }
+
+    private var floatingStatCard: some View {
+        let active = owner.phase == .active
+        let coverage = RoamLiveCoveragePresentation(controller: owner)
+        let turfValue = coverage.percentage.map { "\($0)%" } ?? "—"
+        let distanceLabel: LocalizedStringKey = LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.live.stat.distance"
+        return VStack(spacing: CYDS.Space.x3) {
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                Circle()
+                    .fill(active ? CYDS.Tone.success : CYDS.Tone.text2)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(active ? "roam.live.goal" : phaseText)
+                    .cyText(owner.phase == .paused ? .bodyMedium : .label)
+                    .foregroundStyle(owner.phase == .paused || active ? CYDS.Tone.text : CYDS.Tone.text2)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(owner.phase == .paused ? .isHeader : [])
+                    .accessibilityIdentifier("roam.live.phase")
+                Spacer(minLength: CYDS.Space.x2)
+                if active {
+                    TimelineView(.animation(minimumInterval: 5, paused: !active)) { context in
+                        let still = idle.isIdle(at: context.date)
+                        Label {
+                            Text(still ? "roam.live.idle" : phaseText).cyText(.caption)
+                        } icon: {
+                            Image(systemName: still ? "mappin" : roamPhase.statusSymbol)
+                                .symbolEffect(.bounce, value: revealTick)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("roam.live.statusTag")
+                    }
+                }
+                Button { howToShown = true } label: {
+                    Image(systemName: "info.circle")
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
+                .accessibilityIdentifier("roam.live.hud.rules")
+            }
+
+            Divider()
+
+            TimelineView(.animation(minimumInterval: RoamLiveTick.interval(reduceMotion: reduceMotion), paused: owner.phase != .active || !owner.foreground)) { _ in
+                let elapsedSeconds = owner.record == nil ? nil : owner.localForegroundElapsedSeconds
+                let elapsedText = elapsedSeconds.map { RoamLiveElapsedCopy(locale: Locale(identifier: "en")).value(seconds: $0) } ?? "—"
+                HStack(spacing: 0) {
+                    floatingStatCell(value: elapsedText, label: "roam.live.stat.time")
+                        .accessibilityIdentifier("roam.live.foregroundElapsed")
+                    Divider().frame(height: 28)
+                    floatingStatCell(value: turfValue, label: "roam.live.stat.turf")
+                        .accessibilityIdentifier("roam.live.localCoverage")
+                    Divider().frame(height: 28)
+                    floatingStatCell(value: hudDistance, label: distanceLabel)
+                        .accessibilityIdentifier("roam.live.distance")
+                }
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.card.opacity(0.88), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+    }
+
+    private func floatingStatCell(value: String, label: LocalizedStringKey) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.numericTitle, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
+                .contentTransition(.numericText())
+                .cyMotion(.snappy, value: value)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(label)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: value))
+    }
+
+    private var floatingControlDock: some View {
+        let canStart = [.ready, .locationDenied, .paused].contains(owner.phase)
+        let showsPause = owner.phase == .active
+        let showsStart = canStart && owner.record == nil && purposeAccepted
+        let showsResume = canStart && owner.record != nil && owner.record?.finishRequested == false
+        let canFinish = [.active, .paused].contains(owner.phase) && owner.record != nil
+        return HStack(spacing: CYDS.Space.x4) {
+            dockCircleButton(systemImage: "ellipsis", title: "更多") {
+                sessionDetent = .medium
+                sessionSheetShown = true
+            }
+            .accessibilityIdentifier("roam.live.more")
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: CYDS.Space.x3) {
+                if showsPause {
+                    Button { owner.pause() } label: {
+                        Label("roam.live.pause", systemImage: "pause.fill")
+                            .cyText(.button)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(.horizontal, CYDS.Space.x6)
+                            .frame(minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.accent, in: Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("roam.live.pause")
+                } else if showsStart {
+                    Button { commitGo() } label: {
+                        Label("roam.w208.intro.start", systemImage: "figure.walk")
+                            .cyText(.button)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(.horizontal, CYDS.Space.x6)
+                            .frame(minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.accent, in: Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(owner.busy || goCommitted)
+                    .accessibilityIdentifier("roam.live.start")
+                } else if showsResume {
+                    Button {
+                        Task {
+                            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                                environmentSession: offlineWriteSession.session,
+                                routes: ["/api/roam/reveal", "/api/compliance/consents"]
+                            ) {
+                                await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presenceAccepted)
+                            }
+                        }
+                    } label: {
+                        Label("roam.live.resume", systemImage: "play.fill")
+                            .cyText(.button)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(.horizontal, CYDS.Space.x6)
+                            .frame(minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.accent, in: Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!purposeAccepted || owner.busy)
+                    .accessibilityIdentifier("roam.live.resume")
+                }
+
+                if canFinish {
+                    Button(role: .destructive) { confirmFinish = true } label: {
+                        Image(systemName: "flag.checkered")
+                            .cyText(.bodyMedium)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .frame(width: CYDS.Size.button, height: CYDS.Size.button)
+                            .background(CYDS.Tone.card.opacity(0.88), in: Circle())
+                            .cyGlass(in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(owner.busy)
+                    .accessibilityLabel(Text("roam.live.finish"))
+                    .accessibilityIdentifier("roam.live.finish")
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            dockCircleButton(systemImage: "camera.fill", title: "拍照") {
+                let nearestName = owner.places.first?.name
+                checkin = RoamCheckinTarget(place: (nearestName?.isEmpty == false) ? nearestName : nil, at: Date())
+            }
+            .accessibilityIdentifier("roam.live.camera")
+        }
+        .padding(.horizontal, CYDS.Space.x2)
+    }
+
+    private func dockCircleButton(systemImage: String, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: CYDS.Space.x1) {
+                Image(systemName: systemImage)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: CYDS.Size.button, height: CYDS.Size.button)
+                    .background(CYDS.Tone.card.opacity(0.88), in: Circle())
+                    .cyGlass(in: Circle())
+                Text(verbatim: title)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var sessionList: some View {
         List {
-            if owner.phase != .unavailable { hud }
             // MP P-32 strip: on the live map while no shop strip / topic sheet is open; an empty read shows nothing.
             if let liveCards, topicShop == nil, [.ready, .acquiring, .active, .paused].contains(owner.phase) {
                 RoamLiveCardsSection(feed: liveCards)
@@ -647,10 +961,8 @@ import QuestifyCore
             }
         }
         .listStyle(.insetGrouped)
-        // Identify the list only; the inset actions keep their own accessible identities.
-        // As on the hub (73a06a74f), iOS 27 exposes this screen-level identifier only on an accessibility container.
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("roam.live.session")
+        .accessibilityIdentifier("roam.live.detailsSheet")
     }
     /// First GO only: one inline card instead of a toggle the player must find first. Agreeing records the consent and
     /// starts the roam through the same path as the Go button (location priming still comes first when undecided).

@@ -330,23 +330,107 @@ private struct RoamFogEngineFixture: View {
         return .known(confirmed: confirmed.count, pending: pending.count, areaCells: high ? Self.highSets.area : Self.replayArea)
     }
 
+    private var exploredAreaText: String {
+        guard unknown == nil else { return "—" }
+        return String(format: "%.2f km²", Double(confirmed.count) * 0.023)
+    }
+
+    private var litCellsText: String {
+        guard unknown == nil else { return "—" }
+        return "\(confirmed.count) 格"
+    }
+
+    private var fogTopBar: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "sparkles")
+                    .cyText(.label)
+                    .foregroundStyle(light ? Color.black : CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                Text(verbatim: "迷雾探索")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(light ? Color.black : CYDS.Tone.text)
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            CYFogCoverageBadge(reading: CYFogCoverageReading(reading))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x2)
+        .background((light ? Color.white.opacity(0.78) : CYDS.Tone.card.opacity(0.84)),
+                    in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x2)
+    }
+
+    private var fogBottomDock: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "探索面积")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: exploredAreaText)
+                    .cyText(.numericTitle, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .contentTransition(.numericText())
+                    .cyMotion(.snappy, value: exploredAreaText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Divider()
+                .frame(height: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "今日点亮")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: litCellsText)
+                    .cyText(.numericTitle, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .contentTransition(.numericText())
+                    .cyMotion(.snappy, value: litCellsText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Divider()
+                .frame(height: 28)
+
+            Button {} label: {
+                HStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: "camera.fill")
+                        .cyText(.label)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "拍照打卡")
+                        .cyText(.label)
+                }
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.touch)
+                .background(CYDS.Tone.accent, in: Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("roam.fog.dock.camera")
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.card.opacity(0.88), in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x3)
+    }
+
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             if light { FogLightBackdrop() } else { CYMapStreetGrid() }
             GeometryReader { geometry in
                 let viewport = FogWindowGeometry.viewport(center: Self.center, pointSize: geometry.size, groundMetersPerPoint: Self.ground)
                 FogViewportLayer(fog: FogPresentation(confirmed: confirmed, pending: pending, revision: revision, coverage: reading, datum: .gcj02, player: player),
                                  viewport: viewport, size: geometry.size, reveal: choreo, style: .reveal(light ? .day : .night))
             }.ignoresSafeArea()
-            VStack {
-                HStack {
-                    Text(verbatim: "Fog engine").cyText(.sheetTitle).foregroundStyle(light ? Color.black : Color.white)
-                    Spacer()
-                    CYFogCoverageBadge(reading: CYFogCoverageReading(reading))
-                }.padding(.horizontal, CYSpacing.lg).padding(.top, CYSpacing.xxl)
-                Spacer()
-            }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { fogTopBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { fogBottomDock }
         .cyHaptic(.success, trigger: choreo?.hapticSuccessSerial ?? 0, where: { old, new in new > old })
         .cyHaptic(.impactLight, trigger: choreo?.hapticLightSerial ?? 0, where: { old, new in new > old })
         .task {

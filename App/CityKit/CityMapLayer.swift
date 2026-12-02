@@ -99,6 +99,7 @@ struct CityMapLayer: View {
 
     @State private var longitudeSpan: Double = 0
     @State private var mapWidth: Double = 393
+    @State private var cameraRevision = 0
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.locale) private var locale
@@ -106,61 +107,68 @@ struct CityMapLayer: View {
     private var increased: Bool { contrast == .increased || differentiate }
 
     var body: some View {
-        MapReader { proxy in
-        Map(position: $position, selection: $selection) {
-            UserAnnotation()
-            if mode == .fog, let fog = fogPolygon {
-                MapPolygon(fog)
-                    .foregroundStyle(CityTokens.fog)
-                    .stroke(CityTokens.fogEdge, lineWidth: 1)
-            }
-            if mode == .territory {
-                ForEach(places.filter { $0.ownership == .mine || $0.ownership == .other }) { place in
-                    MapPolygon(coordinates: place.cell())
-                        .foregroundStyle(CityTokens.district(place.districtIndex).opacity(0.22))
-                        .stroke(CityTokens.district(place.districtIndex), lineWidth: increased ? 2.5 : 1.5)
-                    if place.ownership == .mine {
-                        MapPolygon(coordinates: place.cell(halfMeters: 62))
-                            .foregroundStyle(.clear)
-                            .stroke(CityTokens.mine, style: StrokeStyle(lineWidth: 2, dash: increased ? [6, 4] : []))
-                    }
-                }
-            }
-            ForEach(groups) { group in
-                if group.members.count == 1 || group.fanned {
-                    ForEach(group.members, id: \.place.id) { member in
-                        let isSelected = selection == member.place.id
-                        Annotation(CityCopy(locale: locale).title(member.place), coordinate: member.coordinate, anchor: .center) {
-                            CityPin(place: member.place, selected: isSelected, dimmed: selection != nil && !isSelected)
-                                .zIndex(isSelected ? 10 : 0)
-                        }
-                        .annotationTitles(.hidden)
-                        .tag(member.place.id)
-                    }
-                } else {
-                    Annotation(CityCopy(locale: locale)("\(group.members.count) 个地点", "\(group.members.count) places"), coordinate: group.center, anchor: .center) {
-                        CityPinCluster(count: group.members.count, hasMine: group.members.contains { $0.place.ownership == .mine }) {
-                            zoom(into: group)
+        GeometryReader { geometry in
+            MapReader { proxy in
+                Map(position: $position, selection: $selection) {
+                    UserAnnotation()
+                    if mode == .territory {
+                        ForEach(places.filter { $0.ownership == .mine || $0.ownership == .other }) { place in
+                            MapPolygon(coordinates: place.cell())
+                                .foregroundStyle(CityTokens.district(place.districtIndex).opacity(0.22))
+                                .stroke(CityTokens.district(place.districtIndex), lineWidth: increased ? 2.5 : 1.5)
+                            if place.ownership == .mine {
+                                MapPolygon(coordinates: place.cell(halfMeters: 62))
+                                    .foregroundStyle(.clear)
+                                    .stroke(CityTokens.mine, style: StrokeStyle(lineWidth: 2, dash: increased ? [6, 4] : []))
+                            }
                         }
                     }
-                    .annotationTitles(.hidden)
+                    ForEach(groups) { group in
+                        if group.members.count == 1 || group.fanned {
+                            ForEach(group.members, id: \.place.id) { member in
+                                let isSelected = selection == member.place.id
+                                Annotation(CityCopy(locale: locale).title(member.place), coordinate: member.coordinate, anchor: .center) {
+                                    CityPin(place: member.place, selected: isSelected, dimmed: selection != nil && !isSelected)
+                                        .zIndex(isSelected ? 10 : 0)
+                                }
+                                .annotationTitles(.hidden)
+                                .tag(member.place.id)
+                            }
+                        } else {
+                            Annotation(CityCopy(locale: locale)("\(group.members.count) 个地点", "\(group.members.count) places"), coordinate: group.center, anchor: .center) {
+                                CityPinCluster(count: group.members.count, hasMine: group.members.contains { $0.place.ownership == .mine }) {
+                                    zoom(into: group)
+                                }
+                            }
+                            .annotationTitles(.hidden)
+                        }
+                    }
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                .mapControls { MapCompass() }
+                .environment(\.colorScheme, .dark)
+                .onMapCameraChange(frequency: .continuous) { _ in
+                    cameraRevision &+= 1
+                }
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    longitudeSpan = context.region.span.longitudeDelta
+                    onCameraChange?(context.region)
+                }
+                .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { mapWidth = $0 }
+                .overlay {
+                    if mode == .fog, let fog = fogPresentation {
+                        FogMapOverlay(fog: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .sensoryFeedback(.selection, trigger: selection)
+                .onChange(of: selection) { _, id in
+                    guard let id, let onPinPoint, let place = places.first(where: { $0.id == id }) else { return }
+                    let coordinate = groups.flatMap(\.members).first { $0.place.id == id }?.coordinate ?? place.clCoordinate
+                    if let point = proxy.convert(coordinate, to: .global) { onPinPoint(id, point) }
                 }
             }
-        }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-        .mapControls { MapCompass() }
-        .environment(\.colorScheme, .dark)
-        .onMapCameraChange(frequency: .onEnd) { context in
-            longitudeSpan = context.region.span.longitudeDelta
-            onCameraChange?(context.region)
-        }
-        .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { mapWidth = $0 }
-        .sensoryFeedback(.selection, trigger: selection)
-        .onChange(of: selection) { _, id in
-            guard let id, let onPinPoint, let place = places.first(where: { $0.id == id }) else { return }
-            let coordinate = groups.flatMap(\.members).first { $0.place.id == id }?.coordinate ?? place.clCoordinate
-            if let point = proxy.convert(coordinate, to: .global) { onPinPoint(id, point) }
-        }
         }
     }
 
@@ -178,32 +186,30 @@ struct CityMapLayer: View {
         }
     }
 
-    /// One polygon over the area with the lit cells cut out (`MKPolygon` interior polygons).
-    private var fogPolygon: MKPolygon? {
-        let anchor = center ?? places.first?.clCoordinate
-        guard let anchor else { return nil }
-        let span = 0.08
-        var outer = [CLLocationCoordinate2D(latitude: anchor.latitude - span, longitude: anchor.longitude - span),
-                     CLLocationCoordinate2D(latitude: anchor.latitude - span, longitude: anchor.longitude + span),
-                     CLLocationCoordinate2D(latitude: anchor.latitude + span, longitude: anchor.longitude + span),
-                     CLLocationCoordinate2D(latitude: anchor.latitude + span, longitude: anchor.longitude - span)]
-        // Lit ground snaps to a ~150 m grid and each grid cell is cut once: overlapping interior polygons
-        // would cancel each other out (even-odd) and draw fog back inside the light.
+    /// Feathered glowing fog presentation built from the lit places on the board (geohash-7 cells + 1-ring halo).
+    private var fogPresentation: FogPresentation? {
+        guard mode == .fog else { return nil }
+        var confirmed = FogCellBitmap()
         let step = 0.00137
-        var seen = Set<String>()
-        var holes: [MKPolygon] = []
+        var litCount = 0
         for place in places where place.ownership != .fogged {
-            let row = Int((place.coordinate.latitude / step).rounded(.down)), column = Int((place.coordinate.longitude / step).rounded(.down))
-            for dr in -1...1 { for dc in -1...1 {
-                let key = "\(row + dr):\(column + dc)"
-                guard seen.insert(key).inserted else { continue }
-                let lat = Double(row + dr) * step, lng = Double(column + dc) * step
-                var cell = [CLLocationCoordinate2D(latitude: lat, longitude: lng), CLLocationCoordinate2D(latitude: lat, longitude: lng + step),
-                            CLLocationCoordinate2D(latitude: lat + step, longitude: lng + step), CLLocationCoordinate2D(latitude: lat + step, longitude: lng)]
-                holes.append(MKPolygon(coordinates: &cell, count: cell.count))
-            } }
+            litCount += 1
+            for dr in -1...1 {
+                for dc in -1...1 {
+                    let lat = place.coordinate.latitude + Double(dr) * step
+                    let lng = place.coordinate.longitude + Double(dc) * step
+                    if let pt = RoamCoordinate(latitude: lat, longitude: lng),
+                       let code = RoamExperienceMath.tileKey(pt) {
+                        try? confirmed.insert(FogCell(grid: .legacyRoamTile, code: code))
+                    }
+                }
+            }
         }
-        return MKPolygon(coordinates: &outer, count: outer.count, interiorPolygons: holes)
+        let coverage: FogCoverageReading = places.isEmpty
+            ? .unknown(.notLoaded)
+            : .known(confirmed: litCount, pending: 0, areaCells: places.count)
+        let revision = litCount &* 1009 &+ places.count
+        return FogPresentation(confirmed: confirmed, pending: FogCellBitmap(), revision: revision, coverage: coverage, datum: .gcj02)
     }
 }
 
