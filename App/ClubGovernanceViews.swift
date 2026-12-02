@@ -672,146 +672,170 @@ struct ClubGovernanceReadView: View {
         } else { invalidateRead(); await load() }
     }
     private var bodyNavigation: some View {
-        List {
-            // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
-            if loading, operation == .nodeAnswer {
-                // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
-                CYSkeleton(variant: .row, label: "club.story.answer.loading")
-                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if loading {
-                // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
-                CYSkeleton(variant: .row, label: "club.loading")
-                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
-               readback.source.live(context: readContext, access: access) {
-                Section {
-                    if !occurrenceCancellationReturn.confirmed {
-                        Text("club.gov.unknown").accessibilityIdentifier("club.cancel.readback.unconfirmed")
-                    }
-                    ClubOpsEventCancellationReceipt(receipt: readback.receipt, confirmed: occurrenceCancellationReturn.confirmed,
-                                                    reread: { Task { await load() } }).disabled(loading)
-                    ClubGovernanceFactRows(value: readback.receipt, fields: ["refundStatus"])
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
+                if loading, operation == .nodeAnswer {
+                    // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
+                    CYSkeleton(variant: .row, label: "club.story.answer.loading")
+                        .accessibilityIdentifier("club.gov.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if loading {
+                    // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
+                    CYSkeleton(variant: .row, label: "club.loading")
+                        .accessibilityIdentifier("club.gov.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-            }
-            // X3 (parity r2): one failure block per read. Page copy when the page has it, else the page's denial note,
-            // else the generic reason; the reason line keeps the `club.gov.error` id the UI tests read.
-            if operation == .hostStatus, failure == .signedOut {
-                // CLB-apply-08 (MP apply wxml:27-28): the guest state is 登录后申请成为主理人 + 登录.
-                ContentUnavailableView {
-                    Label { Text("club.host.signIn.title").accessibilityIdentifier("club.host.signIn") } icon: {
-                        Image(systemName: "person.crop.circle.badge.plus")
+                if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
+                   readback.source.live(context: readContext, access: access) {
+                    CYGroupedSectionCard {
+                        if !occurrenceCancellationReturn.confirmed {
+                            Text("club.gov.unknown").accessibilityIdentifier("club.cancel.readback.unconfirmed")
+                        }
+                        ClubOpsEventCancellationReceipt(receipt: readback.receipt, confirmed: occurrenceCancellationReturn.confirmed,
+                                                        reread: { Task { await load() } }).disabled(loading)
+                        ClubGovernanceFactRows(value: readback.receipt, fields: ["refundStatus"])
                     }
-                } actions: { CYStateActions {
-                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
-                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
-                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
-                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismissPage(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("club.host.signIn.action")
+                }
+                // X3 (parity r2): one failure block per read. Page copy when the page has it, else the page's denial note,
+                // else the generic reason; the reason line keeps the `club.gov.error` id the UI tests read.
+                if operation == .hostStatus, failure == .signedOut {
+                    // CLB-apply-08 (MP apply wxml:27-28): the guest state is 登录后申请成为主理人 + 登录.
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { Text("club.host.signIn.title").accessibilityIdentifier("club.host.signIn") } icon: {
+                                Image(systemName: "person.crop.circle.badge.plus")
+                            }
+                        } actions: { CYStateActions {
+                            // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                            // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                            if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                                Button { if rootSignIn.isAvailable { rootSignIn() } else { dismissPage(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
+                                    .buttonStyle(.cy(.primary))
+                                    .accessibilityIdentifier("club.host.signIn.action")
+                            }
+                        } }
                     }
-                } }.listRowBackground(Color.clear)
-            } else if operation == .nodeAnswer, let failure, failure != .forbidden, failure != .signedOut {
-                // CLB-topic-story-03: 答案没取到 + 重试, with the server reason when it sent one.
-                ContentUnavailableView {
-                    Label { Text("club.story.answer.failed").accessibilityIdentifier("club.story.answer.failed") } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                } else if operation == .nodeAnswer, let failure, failure != .forbidden, failure != .signedOut {
+                    // CLB-topic-story-03: 答案没取到 + 重试, with the server reason when it sent one.
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { Text("club.story.answer.failed").accessibilityIdentifier("club.story.answer.failed") } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                            }
+                        } description: {
+                            if let message = failure.message {
+                                Text(verbatim: message).accessibilityIdentifier("club.story.answer.reason")
+                            }
+                        } actions: { CYStateActions {
+                            if !loading {
+                                Button("action.retry") { Task { await load() } }
+                                    .buttonStyle(.cy(.secondary))
+                                    .accessibilityIdentifier("club.gov.refresh")
+                            }
+                        } }
                     }
-                } description: {
-                    if let message = failure.message {
-                        Text(verbatim: message).accessibilityIdentifier("club.story.answer.reason")
+                } else if case .checkin = operation, let failure, failure != .signedOut {
+                    // Round 4 (CLB-checkin-detail-03): a failed read clears the snapshot, so the MP full-page states
+                    // (核销记录不可见 / the server sentence + 返回 / 核销凭证加载失败 + 重新加载) are drawn here, not the generic block.
+                    CYGroupedSectionCard {
+                        ClubCheckinRailView(rail: .init(railStep: .null, statusCode: .null),
+                                            stateKind: ClubCheckinRail.stateKind(for: failure) ?? .error,
+                                            onReload: loading ? nil : { Task { await load() } }, reason: failure.message)
                     }
-                } actions: { CYStateActions {
-                    if !loading {
-                        Button("action.retry") { Task { await load() } }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("club.gov.refresh")
-                    }
-                } }.listRowBackground(Color.clear)
-            } else if case .checkin = operation, let failure, failure != .signedOut {
-                // Round 4 (CLB-checkin-detail-03): a failed read clears the snapshot, so the MP full-page states
-                // (核销记录不可见 / the server sentence + 返回 / 核销凭证加载失败 + 重新加载) are drawn here, not the generic block.
-                ClubCheckinRailView(rail: .init(railStep: .null, statusCode: .null),
-                                    stateKind: ClubCheckinRail.stateKind(for: failure) ?? .error,
-                                    onReload: loading ? nil : { Task { await load() } }, reason: failure.message)
-            } else if let failure, let copy = ClubOpsFailureCopy(operation: operation, failure: failure) {
-                ClubOpsFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }
-            } else if let failure, let copy = ClubOpsPageFailureCopy(operation: operation, failure: failure) {
-                ClubOpsPageFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }.disabled(loading)
-            } else if let failure, failure == .forbidden, ClubOpsGovernanceDeniedNote.covers(operation) {
-                ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases)))
-            } else if let failure {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(LocalizedStringKey(failure.localizationKey)).font(.headline).accessibilityIdentifier("club.gov.error")
-                        if let message = failure.message {
-                            Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                } else if let failure, let copy = ClubOpsFailureCopy(operation: operation, failure: failure) {
+                    ClubOpsFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }
+                } else if let failure, let copy = ClubOpsPageFailureCopy(operation: operation, failure: failure) {
+                    ClubOpsPageFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }.disabled(loading)
+                } else if let failure, failure == .forbidden, ClubOpsGovernanceDeniedNote.covers(operation) {
+                    ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases)))
+                } else if let failure {
+                    CYGroupedSectionCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text(LocalizedStringKey(failure.localizationKey))
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("club.gov.error")
+                            if let message = failure.message {
+                                Text(verbatim: message)
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        // X2: pull-to-refresh already reloads; a button is offered only to retry a failed read.
+                        if !loading, failure != .forbidden {
+                            Button("action.retry") { Task { await load() } }
+                                .buttonStyle(.cy(.secondary))
+                                .accessibilityIdentifier("club.gov.refresh")
                         }
                     }
-                    // X2: pull-to-refresh already reloads; a button is offered only to retry a failed read.
-                    if !loading, failure != .forbidden {
-                        Button("action.retry") { Task { await load() } }
-                            .accessibilityIdentifier("club.gov.refresh")
+                    if failure == .forbidden { ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases))) }
+                }
+                if operation == .customers {
+                    CYGroupedSectionCard {
+                        // Mini-program club/customers: filter chips, then search (typing already re-reads).
+                        // CLB-customers-07: the MP chip row is the system segmented control; the keyword is the bar search field.
+                        Picker("club.gov.filter", selection: customerFilterBinding) {
+                            ForEach(["all", "repeat", "new", "remark"], id: \.self) { value in
+                                Text(LocalizedStringKey("club.gov.filter." + value))
+                                    .tag(value)
+                                    .accessibilityIdentifier("club.gov.customers.filter." + value)
+                            }
+                        }
+                        .cyAdaptiveSegmented()
+                        .labelsHidden()
                     }
                 }
-                if failure == .forbidden { ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases))) }
-            }
-            if operation == .customers {
-                Section {
-                    // Mini-program club/customers: filter chips, then search (typing already re-reads).
-                    // CLB-customers-07: the MP chip row is the system segmented control; the keyword is the bar search field.
-                    Picker("club.gov.filter", selection: customerFilterBinding) {
-                        ForEach(["all", "repeat", "new", "remark"], id: \.self) { value in
-                            Text(LocalizedStringKey("club.gov.filter." + value))
-                                .tag(value)
-                                .accessibilityIdentifier("club.gov.customers.filter." + value)
+                if operation == .topicCustomers {
+                    CYGroupedSectionCard {
+                        Picker("club.gov.filter", selection: $topicCustomerFilter) {
+                            ForEach(ClubTopicCustomerFilter.allCases, id: \.rawValue) { item in
+                                Text(LocalizedStringKey(item.localizationKey)).tag(item)
+                            }
+                        }.accessibilityIdentifier("club.gov.topicCustomers.filter")
+                            .onChange(of: topicCustomerFilter) { _, _ in Task { await load() } }
+                        Text("club.gov.topicCustomers.countScope")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                if operation == .leaderboard {
+                    CYGroupedSectionCard {
+                        Picker("club.gov.sort", selection: $sort) { ForEach(["composite", "mileage", "pace", "duration"], id: \.self) { Text(LocalizedStringKey("club.gov.sort." + $0)).tag($0) } }
+                            .onChange(of: sort) { _, _ in Task { await load() } }
+                    }
+                }
+                if let snapshot, snapshotContext == readContext, identity == access.identity { content(snapshot) }
+                // K50 club/topic-detail wxml:629-640 (BL-98): the 按参与日期 trend comes last in the 报名参与者 sheet, after the
+                // participant rows and 定向广播.
+                if operation == .topicCustomers, let clubID = scope.clubID, let topicID = scope.topicID {
+                    ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
+                }
+                if operation == .posts, snapshot != nil {
+                    CYGroupedSectionCard {
+                        HStack {
+                            Button("club.gov.previous") { page -= 1; Task { await load() } }
+                                .buttonStyle(.cy(.text, fullWidth: false))
+                                .disabled(page <= 1 || loading)
+                                .accessibilityIdentifier("club.gov.previous")
+                            Spacer()
+                            Text(page, format: .number).monospacedDigit()
+                            Spacer()
+                            Button("club.gov.next") { page += 1; Task { await load() } }
+                                .buttonStyle(.cy(.text, fullWidth: false))
+                                .disabled(loading || (snapshot?.value.array ?? snapshot?.value["rows"].array ?? []).count < 20)
+                                .accessibilityIdentifier("club.gov.next")
                         }
                     }
-                    .cyAdaptiveSegmented()
-                    .labelsHidden()
                 }
             }
-            if operation == .topicCustomers {
-                Section {
-                    Picker("club.gov.filter", selection: $topicCustomerFilter) {
-                        ForEach(ClubTopicCustomerFilter.allCases, id: \.rawValue) { item in
-                            Text(LocalizedStringKey(item.localizationKey)).tag(item)
-                        }
-                    }.accessibilityIdentifier("club.gov.topicCustomers.filter")
-                        .onChange(of: topicCustomerFilter) { _, _ in Task { await load() } }
-                    Text("club.gov.topicCustomers.countScope").font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            if operation == .leaderboard {
-                Picker("club.gov.sort", selection: $sort) { ForEach(["composite", "mileage", "pace", "duration"], id: \.self) { Text(LocalizedStringKey("club.gov.sort." + $0)).tag($0) } }
-                    .onChange(of: sort) { _, _ in Task { await load() } }
-            }
-            if let snapshot, snapshotContext == readContext, identity == access.identity { content(snapshot) }
-            // K50 club/topic-detail wxml:629-640 (BL-98): the 按参与日期 trend comes last in the 报名参与者 sheet, after the
-            // participant rows and 定向广播.
-            if operation == .topicCustomers, let clubID = scope.clubID, let topicID = scope.topicID {
-                ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
-            }
-            if operation == .posts, snapshot != nil {
-                Section {
-                    HStack {
-                        Button("club.gov.previous") { page -= 1; Task { await load() } }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                            .disabled(page <= 1 || loading)
-                            .accessibilityIdentifier("club.gov.previous")
-                        Spacer()
-                        Text(page, format: .number).monospacedDigit()
-                        Spacer()
-                        Button("club.gov.next") { page += 1; Task { await load() } }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                            .disabled(loading || (snapshot?.value.array ?? snapshot?.value["rows"].array ?? []).count < 20)
-                            .accessibilityIdentifier("club.gov.next")
-                    }
-                }
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .modifier(ClubCustomerKeywordSearch(enabled: operation == .customers, text: customerKeywordBinding,
                                             submit: { loadCustomersNow() }))
         .safeAreaInset(edge: .bottom) { topicPrimaryFooter }
@@ -1797,61 +1821,77 @@ struct ClubGovernanceReadView: View {
     }
 
     @ViewBuilder private func contentTopicHeader(value: ClubGovernanceValue, stats: ClubGovernanceValue, topicDisplay: ClubTopicDetailPort.Display) -> some View {
-            Section {
-                // CLB-topic-detail-08 (MP wxml:28-61): cover (none → no block), merchant logo, status, the name as the
-                // page title, one date-range line and the verify-mode line.
-                let coverURL = QuestifyCardArtwork.safeURL(
-                    (value["imgUrl"].string?.split(separator: ",").first.map(String.init)) ?? value["cover"].string ?? value["coverUrl"].string)
-                let logoURL = QuestifyCardArtwork.safeURL(value["merchantLogo"].string)
-                if let coverURL {
+            // CLB-topic-detail-08 (MP wxml:28-61): cover (none → no block), merchant logo, status, the name as the
+            // page title, one date-range line and the verify-mode line.
+            let coverURL = QuestifyCardArtwork.safeURL(
+                (value["imgUrl"].string?.split(separator: ",").first.map(String.init)) ?? value["cover"].string ?? value["coverUrl"].string)
+            let logoURL = QuestifyCardArtwork.safeURL(value["merchantLogo"].string)
+            if let coverURL {
+                CYFullBleedHero(height: 300, blurStart: 0.42) {
                     CYAsyncImage(url: coverURL) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
+                        if let image = phase.image { image.resizable().scaledToFill() } else { CYCoverArt(seed: value["name"].string ?? "topic", showsDebugLabel: false) }
                     }
-                    .frame(height: 160).frame(maxWidth: .infinity).clipped()
-                    .listRowInsets(EdgeInsets())
-                    .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 6) {
+                } caption: {
                     if let logoURL {
                         CYAsyncImage(url: logoURL) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
+                            if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.raised }
                         }
                         .frame(width: 44, height: 44)
-                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
-                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
-                        .font(.title2.bold())
+                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
+                        .cyText(.pageTitle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 8) {
+                }
+            }
+            CYGroupedSectionCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if coverURL == nil {
+                        if let logoURL {
+                            CYAsyncImage(url: logoURL) { phase in
+                                if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.raised }
+                            }
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .accessibilityLabel(Text("club.topic.merchantLogo"))
+                        }
+                        Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
+                            .cyText(.pageTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    HStack(spacing: CYDS.Space.x2) {
                         let chipState = topicDisplay.state == .selfrun ? ClubTopicDetailPort.State.running : topicDisplay.state
                         Label {
                             Text(LocalizedStringKey(topicDisplay.cancelled ? "club.topic.status.cancelled" : "club.topic.status." + chipState.rawValue))
                         } icon: {
                             Image(systemName: chipState == .rejected ? "xmark.circle.fill" : "circle.fill")
                                 .imageScale(.small)
-                                .foregroundStyle(chipState == .rejected ? CYColor.dangerText : (chipState == .running ? CYColor.successText : Color.secondary))
+                                .foregroundStyle(chipState == .rejected ? CYColor.dangerText : (chipState == .running ? CYColor.successText : CYDS.Tone.text2))
                         }
-                        .font(.subheadline)
+                        .cyText(.meta)
                         .accessibilityIdentifier("club.topic.status")
                         if let notOnSale = ClubTopicDetailPort.notOnSaleKey(lifecycle: value["lifecycle"].int) {
-                            Text(LocalizedStringKey(notOnSale)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(LocalizedStringKey(notOnSale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                     let dateRange = [value["startDate"].text, value["endDate"].text].compactMap { $0?.isEmpty == false ? $0 : nil }
                     if !dateRange.isEmpty {
                         Label { Text(verbatim: dateRange.joined(separator: " ~ ")) } icon: { Image(systemName: "calendar") }
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                             // G6-a11y: VoiceOver reads "from … to …", not the tilde.
                             .accessibilityLabel(dateRange.count == 2 ? Text("official.w206.window.range.spoken \(dateRange[0]) \(dateRange[1])") : Text(verbatim: dateRange.joined(separator: " ~ ")))
                     }
                     if let verifyMode = value["verifyModeText"].text, !verifyMode.isEmpty {
                         Label { Text(verbatim: verifyMode) } icon: { Image(systemName: "clock") }
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     } else if logoURL != nil {
                         Label { Text("club.topic.verifyAtStore") } icon: { Image(systemName: "clock") }
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
                 }.accessibilityElement(children: .combine)
                 // CLB-topic-detail-08 residual (MP wxml:57-59, js:740-747 buildChips): playModeText, then 本场 N 人 only when
@@ -1859,11 +1899,11 @@ struct ClubGovernanceReadView: View {
                 let headcount = stats["sessionHeadcount"].int ?? 0
                 let playMode = value["playModeText"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 if !playMode.isEmpty || (scope.activityID != nil && headcount > 0) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: CYDS.Space.x3) {
                         if !playMode.isEmpty { Text(verbatim: playMode) }
                         if scope.activityID != nil, headcount > 0 { Text("club.topic.chip.sessionHeadcount \(headcount)") }
                     }
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("club.topic.chips")
                 }
                 if topicStatsFailed { ClubTopicStatsRetryRow(retry: retryTopicStats) }
@@ -1913,64 +1953,99 @@ struct ClubGovernanceReadView: View {
                         case .customers:
                             ClubGovernanceReadView(operation: .topicCustomers, scope: scope, identity: identity, access: access, coordinator: coordinator)
                         case .more:
-                            List {
-                                // mp-club r3 (MP topic-detail wxml:430-470, Figma J9): 剧情与玩法 → 结束活动 (self-run, director
-                                // active) → 核销记录 → 场次管理 → 退出与暂停规则; then the topic's settings rows.
-                                Section {
-                                    NavigationLink { ClubGovernanceStoryView(snapshot: $snapshot, snapshotContext: $snapshotContext, snapshotGeneration: $snapshotGeneration, loading: $loading, failure: $failure, context: readContext, identity: identity, access: access, coordinator: coordinator, reload: { await load() }) } label: {
-                                        Label("club.topic.more.story", systemImage: "book")
-                                    }
-                                    .accessibilityIdentifier("club.topic.more.story")
-                                    // CLB-G13b (MP wxml:436-442): 结束活动 for a self-run session the director has taken over.
-                                    if ClubTopicDetailPort.stateKey(value) == .selfrun, directorActive {
-                                        Button("club.topic.primary.running", role: .destructive) {
-                                            directorEndAfterSheet = true
-                                            topicQuickSheet = nil
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                                    // mp-club r3 (MP topic-detail wxml:430-470, Figma J9): 剧情与玩法 → 结束活动 (self-run, director
+                                    // active) → 核销记录 → 场次管理 → 退出与暂停规则; then the topic's settings rows.
+                                    CYGroupedSectionCard {
+                                        NavigationLink { ClubGovernanceStoryView(snapshot: $snapshot, snapshotContext: $snapshotContext, snapshotGeneration: $snapshotGeneration, loading: $loading, failure: $failure, context: readContext, identity: identity, access: access, coordinator: coordinator, reload: { await load() }) } label: {
+                                            Label("club.topic.more.story", systemImage: "book")
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                                         }
-                                        .accessibilityIdentifier("club.topic.more.endSession")
-                                    }
-                                    if let topicLedger {
-                                        NavigationLink { topicLedger } label: { Label("club.topic.more.ledger", systemImage: "list.clipboard") }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("club.topic.more.story")
+                                        // CLB-G13b (MP wxml:436-442): 结束活动 for a self-run session the director has taken over.
+                                        if ClubTopicDetailPort.stateKey(value) == .selfrun, directorActive {
+                                            Divider().overlay(CYDS.Tone.hairline)
+                                            Button(role: .destructive) {
+                                                directorEndAfterSheet = true
+                                                topicQuickSheet = nil
+                                            } label: {
+                                                Text("club.topic.primary.running")
+                                                    .foregroundStyle(CYDS.Tone.danger)
+                                                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityIdentifier("club.topic.more.endSession")
+                                        }
+                                        if let topicLedger {
+                                            Divider().overlay(CYDS.Tone.hairline)
+                                            NavigationLink { topicLedger } label: {
+                                                Label("club.topic.more.ledger", systemImage: "list.clipboard")
+                                                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                            .buttonStyle(.plain)
                                             .accessibilityIdentifier("club.topic.more.ledger")
-                                    }
-                                    // CLB-topic-detail-05 (MP wxml:454-470): 场次管理 for canManageSessions, then 退出与暂停规则.
-                                    if stats["canManageSessions"] == .bool(true), scope.clubID != nil {
-                                        NavigationLink {
-                                            ClubOpsEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID), identity: identity, access: access, coordinator: coordinator)
-                                        } label: { Label("club.topic.more.sessions", systemImage: "calendar") }
+                                        }
+                                        // CLB-topic-detail-05 (MP wxml:454-470): 场次管理 for canManageSessions, then 退出与暂停规则.
+                                        if stats["canManageSessions"] == .bool(true), scope.clubID != nil {
+                                            Divider().overlay(CYDS.Tone.hairline)
+                                            NavigationLink {
+                                                ClubOpsEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID), identity: identity, access: access, coordinator: coordinator)
+                                            } label: {
+                                                Label("club.topic.more.sessions", systemImage: "calendar")
+                                                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                            .buttonStyle(.plain)
                                             .accessibilityIdentifier("club.topic.more.sessions")
-                                    }
-                                    NavigationLink { ClubOperatingRulesView() } label: { Label("club.topic.more.rules", systemImage: "list.bullet.rectangle") }
+                                        }
+                                        Divider().overlay(CYDS.Tone.hairline)
+                                        NavigationLink { ClubOperatingRulesView() } label: {
+                                            Label("club.topic.more.rules", systemImage: "list.bullet.rectangle")
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                        }
+                                        .buttonStyle(.plain)
                                         .accessibilityIdentifier("club.topic.more.rules")
-                                }
-                                Section { link(.topicSettings); link(.topicStats); enrollmentLink(focusTopicID: scope.topicID) }
-                                // CLB-r9-topic-detail-02 / CLB-G12 (MP topic-detail wxml:426-500): one 更多; 编辑主题内容 (fabu ?id),
-                                // 确认终价 while pricing (lifecycle 2, organiser's canDirect), 承接审核 with canReviewChapterApplications.
-                                if let topicID = scope.topicID, scope.clubID != nil, canDirect || stats["canReviewChapterApplications"] == .bool(true) {
-                                    Section {
-                                        if canDirect {
-                                            Button("club.director.editTopic") {
-                                                openAfterMoreSheet(.init(page: "pages/publish/fabu/index", query: ["id": String(topicID)]))
-                                            }
-                                        }
-                                        if canDirect, value["lifecycle"].int == 2 {
-                                            Button("club.director.confirmFinalPrice") {
-                                                openAfterMoreSheet(.init(page: "pages/topic/pricing/index", query: ["topicId": String(topicID), "club": "1"]))
-                                            }
-                                        }
-                                        if PlayerLaunch.merchantCenterEnabled, stats["canReviewChapterApplications"] == .bool(true) { // Lane G
-                                            Button("club.director.reviewUndertake") {
-                                                openAfterMoreSheet(.init(page: "pages/topic/merchantinfo/merchantinfo", query: ["topicId": String(topicID), "scope": "CLUB"]))
-                                            }
-                                        }
                                     }
-                                    .accessibilityIdentifier("club.topic.more")
+                                    CYGroupedSectionCard { link(.topicSettings); Divider().overlay(CYDS.Tone.hairline); link(.topicStats); Divider().overlay(CYDS.Tone.hairline); enrollmentLink(focusTopicID: scope.topicID) }
+                                    // CLB-r9-topic-detail-02 / CLB-G12 (MP topic-detail wxml:426-500): one 更多; 编辑主题内容 (fabu ?id),
+                                    // 确认终价 while pricing (lifecycle 2, organiser's canDirect), 承接审核 with canReviewChapterApplications.
+                                    if let topicID = scope.topicID, scope.clubID != nil, canDirect || stats["canReviewChapterApplications"] == .bool(true) {
+                                        CYGroupedSectionCard {
+                                            if canDirect {
+                                                Button("club.director.editTopic") {
+                                                    openAfterMoreSheet(.init(page: "pages/publish/fabu/index", query: ["id": String(topicID)]))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                            if canDirect, value["lifecycle"].int == 2 {
+                                                Divider().overlay(CYDS.Tone.hairline)
+                                                Button("club.director.confirmFinalPrice") {
+                                                    openAfterMoreSheet(.init(page: "pages/topic/pricing/index", query: ["topicId": String(topicID), "club": "1"]))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                            if PlayerLaunch.merchantCenterEnabled, stats["canReviewChapterApplications"] == .bool(true) { // Lane G
+                                                Divider().overlay(CYDS.Tone.hairline)
+                                                Button("club.director.reviewUndertake") {
+                                                    openAfterMoreSheet(.init(page: "pages/topic/merchantinfo/merchantinfo", query: ["topicId": String(topicID), "scope": "CLUB"]))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                            }
+                                        }
+                                        .accessibilityIdentifier("club.topic.more")
+                                    }
                                 }
+                                .padding(.top, CYDS.Space.x3)
+                                .padding(.bottom, CYDS.Space.x8)
                             }
+                            .background(CYDS.Tone.bg.ignoresSafeArea())
                             .cyPageTitle("club.topic.quick.more")
                         }
                     }
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("club.gov.close") { topicQuickSheet = nil } } }
                 }
                 // CLB-r10-nat-topic-detail-04: system detents for the quick sheet.
                 .presentationDetents([.medium, .large])
@@ -2289,11 +2364,6 @@ struct ClubGovernanceReadView: View {
     private var topicRulesSheet: some View {
         NavigationStack {
             ClubOperatingRulesView()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("action.close") { topicRulesVisible = false }
-                    }
-                }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -2303,32 +2373,46 @@ struct ClubGovernanceReadView: View {
     @ViewBuilder private var topicSessionPicker: some View {
         let sessions = (snapshot?.value["activityList"].array ?? []).filter { $0["id"].int != nil }
         NavigationStack {
-            List(Array(sessions.enumerated()), id: \.offset) { _, row in
-                if let id = row["id"].int {
-                    let when = ClubGroupCodePort.formatStart(date: row["startDate"].string, time: row["startTime"].string)
-                    let who = row["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    Button {
-                        sessionPickerVisible = false
-                        pickedSession = ClubGovernanceScope(clubID: scope.clubID, topicID: scope.topicID, activityID: id)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if !when.isEmpty { Text(verbatim: when).monospacedDigit() }
-                            if !who.isEmpty { Text(verbatim: who).font(.subheadline).foregroundStyle(.secondary) }
-                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYGroupedSectionCard {
+                        ForEach(Array(sessions.enumerated()), id: \.offset) { index, row in
+                            if let id = row["id"].int {
+                                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                                let when = ClubGroupCodePort.formatStart(date: row["startDate"].string, time: row["startTime"].string)
+                                let who = row["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                                Button {
+                                    sessionPickerVisible = false
+                                    pickedSession = ClubGovernanceScope(clubID: scope.clubID, topicID: scope.topicID, activityID: id)
+                                } label: {
+                                    HStack(spacing: CYDS.Space.x3) {
+                                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                            if !when.isEmpty { Text(verbatim: when).cyText(.cardTitle).monospacedDigit().foregroundStyle(CYDS.Tone.text) }
+                                            if !who.isEmpty { Text(verbatim: who).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text) }
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right")
+                                            .cyText(.label)
+                                            .foregroundStyle(CYDS.Tone.text3)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .frame(minHeight: CYDS.Size.touch)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text("club.topic.sessionPicker.a11y \(when.isEmpty ? who : when)"))
+                                .accessibilityIdentifier("club.topic.sessionPicker.\(id)")
+                            }
                         }
-                        .foregroundStyle(Color.primary)
                     }
-                    .accessibilityLabel(Text("club.topic.sessionPicker.a11y \(when.isEmpty ? who : when)"))
-                    .accessibilityIdentifier("club.topic.sessionPicker.\(id)")
                 }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .navigationTitle(Text("club.topic.sessionPicker.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("action.close") { sessionPickerVisible = false }
-                }
-            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -2525,38 +2609,75 @@ struct ClubGovernanceEventView: View {
     /// CLB-roles-02: 「活动名 · 开始时间」 for the session role page; nil shows 未命名.
     var activityLabel: String? = nil
     var body: some View {
-        List {
-            NavigationLink { ClubOpsEventView(scope: scope, identity: identity, access: access, coordinator: coordinator) } label: {
-                Label {
-                    Text("clubOpsEvent.entry.event", tableName: "ClubOpsEvent")
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
-            }.accessibilityIdentifier("clubOpsEvent.open.event")
-            ForEach([ClubGovernanceRead.roster, .occurrenceStatus, .roles, .audienceCounts, .topicStats], id: \.rawValue) { operation in
-                // Original role approval and journal own exactly club + optional activity.
-                let target = operation == .roles ? ClubGovernanceScope(clubID: scope.clubID, activityID: scope.activityID) : scope
-                NavigationLink {
-                    if operation == .audienceCounts {
-                        // CLB-notify-01: 通知本场成员 opens the composer for this session (MP notify?clubId&activityId).
-                        ClubGovernanceCommandForm(route: .init(operation: .sendNotification, scope: .init(clubID: scope.clubID, activityID: scope.activityID)),
-                                                  identity: identity, access: access, coordinator: coordinator)
-                    } else {
-                        ClubGovernanceReadView(operation: operation, scope: target, identity: identity, access: access, coordinator: coordinator)
-                            .environment(\.clubRoleActivityLabel, activityLabel)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYGroupedSectionCard {
+                    NavigationLink { ClubOpsEventView(scope: scope, identity: identity, access: access, coordinator: coordinator) } label: {
+                        HStack(spacing: CYDS.Space.x3) {
+                            Label {
+                                Text("clubOpsEvent.entry.event", tableName: "ClubOpsEvent")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: { Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(CYDS.Tone.text2) }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").cyText(.label).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
-                } label: {
-                    Label(LocalizedStringKey("club.gov." + operation.rawValue), systemImage: "calendar")
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("clubOpsEvent.open.event")
+                    ForEach([ClubGovernanceRead.roster, .occurrenceStatus, .roles, .audienceCounts, .topicStats], id: \.rawValue) { operation in
+                        Divider().overlay(CYDS.Tone.hairline)
+                        // Original role approval and journal own exactly club + optional activity.
+                        let target = operation == .roles ? ClubGovernanceScope(clubID: scope.clubID, activityID: scope.activityID) : scope
+                        NavigationLink {
+                            if operation == .audienceCounts {
+                                // CLB-notify-01: 通知本场成员 opens the composer for this session (MP notify?clubId&activityId).
+                                ClubGovernanceCommandForm(route: .init(operation: .sendNotification, scope: .init(clubID: scope.clubID, activityID: scope.activityID)),
+                                                          identity: identity, access: access, coordinator: coordinator)
+                            } else {
+                                ClubGovernanceReadView(operation: operation, scope: target, identity: identity, access: access, coordinator: coordinator)
+                                    .environment(\.clubRoleActivityLabel, activityLabel)
+                            }
+                        } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Label(LocalizedStringKey("club.gov." + operation.rawValue), systemImage: "calendar")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").cyText(.label).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            }
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let activity = scope.activityID, activity > 0,
+                       groupCodePage.map({ !$0.hidden && $0.sessions?.contains(where: { $0.id == activity }) == true }) ?? true {
+                        Divider().overlay(CYDS.Tone.hairline)
+                        // CLB-group-code-04 (fix-r3-club-b round 3): the session label rides in the environment, not the command.
+                        NavigationLink { ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: scope), identity: identity, access: access, coordinator: coordinator)
+                            .environment(\.clubRoleActivityLabel, activityLabel) } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Label("club.gov.action.issueGroupCode", systemImage: "qrcode")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").cyText(.label).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            }
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
-            if let activity = scope.activityID, activity > 0,
-               groupCodePage.map({ !$0.hidden && $0.sessions?.contains(where: { $0.id == activity }) == true }) ?? true {
-                // CLB-group-code-04 (fix-r3-club-b round 3): the session label rides in the environment, not the command.
-                NavigationLink { ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: scope), identity: identity, access: access, coordinator: coordinator)
-                    .environment(\.clubRoleActivityLabel, activityLabel) } label: {
-                    Label("club.gov.action.issueGroupCode", systemImage: "qrcode")
-                }
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle("club.gov.events")
     }
 }
@@ -2636,82 +2757,109 @@ struct ClubGovernanceEventView: View {
     }
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        List {
-            // CLB-topic-story-07 (parity r2): inline bar title (MP nav-bar title), no hero in the content.
-            if signedOut && templates.guestTopicBody == nil {
-                Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
-            } else if signedOut && guestPresentation == nil {
-                if guestFailed {
-                    ContentUnavailableView {
-                        Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
-                            Image(systemName: "exclamationmark.triangle")
-                        }
-                    } actions: { CYStateActions {
-                        Button("action.retry") { Task { await loadGuest() } }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("club.story.guestRetry")
-                    } }
-                    .listRowBackground(Color.clear)
-                } else {
-                    CYSkeleton(variant: .detail, label: "club.story.loading")
-                        .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-            } else if !signedOut && loading {
-                CYSkeleton(variant: .detail, label: "club.story.loading")
-                    .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if !signedOut, let failure {
-                // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
-                ContentUnavailableView {
-                    Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // CLB-topic-story-07 (parity r2): inline bar title (MP nav-bar title), no hero in the content.
+                if signedOut && templates.guestTopicBody == nil {
+                    CYGroupedSectionCard {
+                        Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
                     }
-                } description: {
-                    Text(LocalizedStringKey(failure.localizationKey))
-                } actions: { CYStateActions {
-                    Button("action.retry") { Task { await reload() } }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("club.story.refresh")
-                } }
-                    .disabled(loading).listRowBackground(Color.clear)
-            } else if let presentation {
-                Picker("club.story.sections", selection: $tab) {
-                    Text("club.story.route").tag(ClubStoryTab.route).accessibilityIdentifier("club.story.tab.route")
-                    Text("club.story.play").tag(ClubStoryTab.play).accessibilityIdentifier("club.story.tab.play")
-                }.cyAdaptiveSegmented().labelsHidden().accessibilityIdentifier("club.story.tabs")
-                // Mini topic-story `story-aigc` (P0-14): explicit generative-AI label when publishMode is ai_simple.
-                if (signedOut ? guestAIGC : snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple") {
-                    Label { Text("story.aigc", tableName: "SocialParity") } icon: { Image(systemName: "sparkles") }
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("club.story.aigc")
-                }
-                if presentation.chapters.isEmpty {
-                    // CLB-topic-story-06 (MP topic-story wxml:56): no chapters reads 暂无路线.
-                    ClubStoryEmptyState(title: "club.story.noRoute", detail: "club.story.noChapters")
-                } else if tab == .route {
-                    ForEach(presentation.chapters) { chapter in
-                        Section {
-                            if chapter.stops.isEmpty {
-                                ClubStoryEmptyState(title: "club.story.noStops", detail: "club.story.awaitingStops")
-                            } else {
-                                ForEach(chapter.stops) { stop in
-                                    ClubStoryStopCard(stop: stop, imageReader: templates.imageReader)
-                                        .id("\(mediaScope).\(stop.id)")
+                } else if signedOut && guestPresentation == nil {
+                    if guestFailed {
+                        CYGroupedSectionCard {
+                            ContentUnavailableView {
+                                Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
+                                    Image(systemName: "exclamationmark.triangle")
+                                }
+                            } actions: { CYStateActions {
+                                Button("action.retry") { Task { await loadGuest() } }
+                                    .buttonStyle(.cy(.secondary))
+                                    .accessibilityIdentifier("club.story.guestRetry")
+                            } }
+                        }
+                    } else {
+                        CYSkeleton(variant: .detail, label: "club.story.loading")
+                            .accessibilityIdentifier("club.story.loading")
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                } else if !signedOut && loading {
+                    CYSkeleton(variant: .detail, label: "club.story.loading")
+                        .accessibilityIdentifier("club.story.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if !signedOut, let failure {
+                    // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                            }
+                        } description: {
+                            Text(LocalizedStringKey(failure.localizationKey))
+                        } actions: { CYStateActions {
+                            Button("action.retry") { Task { await reload() } }
+                                .buttonStyle(.cy(.secondary))
+                                .accessibilityIdentifier("club.story.refresh")
+                        } }
+                        .disabled(loading)
+                    }
+                } else if let presentation {
+                    Picker("club.story.sections", selection: $tab) {
+                        Text("club.story.route").tag(ClubStoryTab.route).accessibilityIdentifier("club.story.tab.route")
+                        Text("club.story.play").tag(ClubStoryTab.play).accessibilityIdentifier("club.story.tab.play")
+                    }
+                    .cyAdaptiveSegmented()
+                    .labelsHidden()
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("club.story.tabs")
+                    // Mini topic-story `story-aigc` (P0-14): explicit generative-AI label when publishMode is ai_simple.
+                    if (signedOut ? guestAIGC : snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple") {
+                        Label { Text("story.aigc", tableName: "SocialParity") } icon: { Image(systemName: "sparkles") }
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityIdentifier("club.story.aigc")
+                    }
+                    if presentation.chapters.isEmpty {
+                        // CLB-topic-story-06 (MP topic-story wxml:56): no chapters reads 暂无路线.
+                        CYGroupedSectionCard {
+                            ClubStoryEmptyState(title: "club.story.noRoute", detail: "club.story.noChapters")
+                        }
+                    } else if tab == .route {
+                        ForEach(presentation.chapters) { chapter in
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                ClubStoryChapterHeader(chapter: chapter)
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                                CYGroupedSectionCard {
+                                    if chapter.stops.isEmpty {
+                                        ClubStoryEmptyState(title: "club.story.noStops", detail: "club.story.awaitingStops")
+                                    } else {
+                                        ForEach(Array(chapter.stops.enumerated()), id: \.element.id) { index, stop in
+                                            if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                                            ClubStoryStopCard(stop: stop, imageReader: templates.imageReader)
+                                                .id("\(mediaScope).\(stop.id)")
+                                        }
+                                    }
                                 }
                             }
-                        } header: { ClubStoryChapterHeader(chapter: chapter) }
+                        }
+                    } else {
+                        chapterPicker(presentation.chapters)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                        if let chapter = presentation.chapters.first(where: { $0.id == selectedChapter }) ?? presentation.chapters.first {
+                            playContent(chapter)
+                        }
                     }
                 } else {
-                    chapterPicker(presentation.chapters)
-                    if let chapter = presentation.chapters.first(where: { $0.id == selectedChapter }) ?? presentation.chapters.first {
-                        playContent(chapter)
+                    CYGroupedSectionCard {
+                        Text("club.story.sourceUnavailable").accessibilityIdentifier("club.story.sourceUnavailable")
                     }
                 }
-            } else {
-                Text("club.story.sourceUnavailable").accessibilityIdentifier("club.story.sourceUnavailable")
             }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle("club.gov.story")
         .accessibilityIdentifier("club.gov.story")
         .task(id: signedOut) { if signedOut { await loadGuest() } else { guestPresentation = nil } }
@@ -2833,22 +2981,30 @@ struct ClubGovernanceEventView: View {
         .cyHaptic(.selection, trigger: selectedChapter)
     }
     @ViewBuilder private func playContent(_ chapter: ClubStoryChapter) -> some View {
-        Section {
-            if let story = chapter.description {
-                Text(verbatim: story)
-                    .lineLimit(typeSize.isAccessibilitySize || storyExpanded ? nil : 4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("club.story.description")
-                Button(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand")) { storyExpanded.toggle() }
-                    .accessibilityIdentifier("club.story.expand")
-                    // MP aria-label 收起本章剧情 / 展开本章剧情全文 (the visible arrows are not read).
-                    .accessibilityLabel(Text(LocalizedStringKey(storyExpanded ? "club.story.collapse.a11y" : "club.story.expand.a11y")))
-            } else { Text("club.story.noStory").foregroundStyle(.secondary) }
-        } header: {
-            VStack(alignment: .leading) { Text("club.story.chapterStory"); ClubStoryChapterTitle(chapter: chapter) }
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text("club.story.chapterStory").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                ClubStoryChapterTitle(chapter: chapter).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            CYGroupedSectionCard {
+                if let story = chapter.description {
+                    Text(verbatim: story)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(typeSize.isAccessibilitySize || storyExpanded ? nil : 4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("club.story.description")
+                    Button(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand")) { storyExpanded.toggle() }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityIdentifier("club.story.expand")
+                        // MP aria-label 收起本章剧情 / 展开本章剧情全文 (the visible arrows are not read).
+                        .accessibilityLabel(Text(LocalizedStringKey(storyExpanded ? "club.story.collapse.a11y" : "club.story.expand.a11y")))
+                } else { Text("club.story.noStory").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+            }
         }
-        Section {
+        CYGroupedSectionCard {
             if chapter.gameplay.isEmpty {
                 ClubStoryEmptyState(title: "club.story.noPlays", detail: "club.story.awaitingPlays")
             }

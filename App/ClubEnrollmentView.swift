@@ -86,60 +86,70 @@ extension EnvironmentValues {
         _reader = State(initialValue: ClubEnrollmentReader(clubID: clubID, focusTopicID: focusTopicID, access: access))
     }
     var body: some View {
-        List {
-            // mp-club r3 (MP enroll wxml:17-20): the sub line comes first, then 正在更新报名名册…, then the stale error.
-            if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
-                // Mini-program sub line: 「俱乐部名 · N 个团」 (俱乐部名 falls back to 我的俱乐部); MP enroll wxml:17 has no escrow note.
-                // Plain page sub line under the title (MP `.sub`), not a card row that reads like a disabled field.
-                Section {
-                    subLine.accessibilityIdentifier("club.enroll.headerLine")
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // mp-club r3 (MP enroll wxml:17-20): the sub line comes first, then 正在更新报名名册…, then the stale error.
+                if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
+                    // Mini-program sub line: 「俱乐部名 · N 个团」 (俱乐部名 falls back to 我的俱乐部); MP enroll wxml:17 has no escrow note.
+                    // Plain page sub line under the title (MP `.sub`), not a card row that reads like a disabled field.
+                    subLine
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityIdentifier("club.enroll.headerLine")
                 }
-            }
-            if reader.loading, reader.hasLoaded {
-                // CLB-r9-enroll-01 (MP enroll wxml:18): a refresh over a loaded roster says 正在更新报名名册… and keeps it.
-                HStack {
-                    ProgressView()
-                    Text("club.enroll.refreshing").font(.footnote).foregroundStyle(.secondary)
-                        .cyShimmer(active: true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.enroll.refreshing")
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if reader.loading {
-                CYSkeleton(variant: .row, label: "club.enroll.loading")
-                    .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            if let issue = reader.failure { failureSection(issue) }
-            if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
-                if reader.teams.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                    }.listRowBackground(Color.clear)
-                }
-                ForEach(reader.teams) { team in
-                    Section {
-                        Button { Task { if canRead { await reader.toggle(topicID: team.id) } } } label: {
-                            teamHeader(team)
+                if reader.loading, reader.hasLoaded {
+                    // CLB-r9-enroll-01 (MP enroll wxml:18): a refresh over a loaded roster says 正在更新报名名册… and keeps it.
+                    CYGroupedSectionCard {
+                        HStack(spacing: CYDS.Space.x2) {
+                            ProgressView()
+                            Text("club.enroll.refreshing")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .cyShimmer(active: true)
                         }
-                        // Sweep 1300a48db d4-enroll: the row read as tint-blue text; titles stay primary, meta secondary.
-                        .tint(.primary)
-                        .disabled(reader.loading)
-                        .accessibilityValue(Text(reader.expanded.contains(team.id) ? "club.enroll.expanded" : "club.enroll.collapsed"))
-                        .accessibilityIdentifier("club.enroll.team.\(team.id)")
-                        if reader.expanded.contains(team.id) { detail(team) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("club.enroll.refreshing")
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if reader.loading {
+                    CYSkeleton(variant: .row, label: "club.enroll.loading")
+                        .accessibilityIdentifier("club.enroll.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+                if let issue = reader.failure { failureSection(issue) }
+                if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
+                    if reader.teams.isEmpty {
+                        CYGroupedSectionCard {
+                            ContentUnavailableView {
+                                Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
+                            }
+                        }
+                    }
+                    ForEach(reader.teams) { team in
+                        CYGroupedSectionCard {
+                            Button { Task { if canRead { await reader.toggle(topicID: team.id) } } } label: {
+                                teamHeader(team)
+                            }
+                            // Sweep 1300a48db d4-enroll: the row read as tint-blue text; titles stay primary, meta secondary.
+                            .buttonStyle(.plain)
+                            .tint(CYDS.Tone.text)
+                            .disabled(reader.loading)
+                            .accessibilityValue(Text(reader.expanded.contains(team.id) ? "club.enroll.expanded" : "club.enroll.collapsed"))
+                            .accessibilityIdentifier("club.enroll.team.\(team.id)")
+                            if reader.expanded.contains(team.id) {
+                                Divider().overlay(CYDS.Tone.hairline)
+                                detail(team)
+                            }
+                        }
                     }
                 }
             }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.loading)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.expanded)
-        // Sweep 13:15 (P2): the sub line and the first team start right under the title (no empty band).
-        .listSectionSpacing(.compact)
-        .contentMargins(.top, CYSpacing.sm, for: .scrollContent)
         // The enrollment UI test addresses navigationBars["Enrollment roster"].
         // That bar title is the one screen title; a second hero would duplicate it.
         .navigationTitle("club.enroll.title").navigationBarTitleDisplayMode(.inline)
@@ -265,7 +275,7 @@ extension EnvironmentValues {
             else { MPAsset.BannerCover.routeCityCover.resizable().scaledToFill() }
         }
         .frame(width: coverSide, height: coverSide)
-        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         .accessibilityHidden(true)
     }
     private func signupLine(_ team: ClubEnrollmentTeam) -> some View {
@@ -287,27 +297,31 @@ extension EnvironmentValues {
         if !reader.hasLoaded, ClubEnrollmentReader.failureTitle(for: issue) != nil {
             // mp-states r3: MP enroll wxml:12-13 cy-error denied (fill, size lg, retry="" → back only): one full state,
             // no retry row; the system back button leaves the page.
-            ContentUnavailableView {
-                Label("club.enroll.denied", systemImage: "lock")
-                    .accessibilityIdentifier("club.enroll.deniedTitle")
-            } description: {
-                Text(LocalizedStringKey(issue.localizationKey))
+            CYGroupedSectionCard {
+                ContentUnavailableView {
+                    Label("club.enroll.denied", systemImage: "lock")
+                        .accessibilityIdentifier("club.enroll.deniedTitle")
+                } description: {
+                    Text(LocalizedStringKey(issue.localizationKey))
+                }
+                .accessibilityIdentifier("club.enroll.denied")
             }
-            .accessibilityIdentifier("club.enroll.denied")
         } else if !reader.hasLoaded, Self.isLoadFailure(issue) {
-            ContentUnavailableView {
-                Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
-            } description: {
-                if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
-            } actions: { CYStateActions {
-                Button("club.enroll.retry") { Task { await refreshVisible() } }
-                    .buttonStyle(.cy(.secondary))
-                    .disabled(reader.loading)
-                    .accessibilityIdentifier("club.enroll.loadRetry")
-            } }
-            .accessibilityIdentifier("club.enroll.loadFailed")
+            CYGroupedSectionCard {
+                ContentUnavailableView {
+                    Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
+                } description: {
+                    if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
+                } actions: { CYStateActions {
+                    Button("club.enroll.retry") { Task { await refreshVisible() } }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(reader.loading)
+                        .accessibilityIdentifier("club.enroll.loadRetry")
+                } }
+                .accessibilityIdentifier("club.enroll.loadFailed")
+            }
         } else {
-            Section {
+            CYGroupedSectionCard {
                 if reader.hasLoaded {
                     Label {
                         Text("club.enroll.stale")
@@ -319,7 +333,7 @@ extension EnvironmentValues {
                 // Core's denied title is a Chinese literal; show the localized equivalent.
                 if ClubEnrollmentReader.failureTitle(for: issue) != nil {
                     Text("club.enroll.denied")
-                        .font(.headline)
+                        .cyText(.cardTitle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("club.enroll.deniedTitle")
                 }
@@ -330,8 +344,8 @@ extension EnvironmentValues {
                 }
                 if let message = issue.message {
                     Text(verbatim: message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // A Settings-style row action.
@@ -341,6 +355,7 @@ extension EnvironmentValues {
                     // mp-club r3 (MP enroll wxml:20): over a loaded roster the inline error's action is 重试更新.
                     Label(reader.hasLoaded ? "club.enroll.retryUpdate" : "club.enroll.retry", systemImage: "arrow.clockwise")
                 }
+                .buttonStyle(.cy(.secondary))
                 .disabled(reader.loading)
             }
         }

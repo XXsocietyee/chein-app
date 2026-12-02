@@ -20,48 +20,96 @@ extension EnvironmentValues {
         _model = StateObject(wrappedValue: TeamScreenModel(coordinator)); self.makeCoordinator = makeCoordinator; self.onLogin = onLogin; self.nearbyDestination = nearbyDestination; self.onOpenInvitation = onOpenInvitation
     }
     var body: some View {
-        List {
-            NavigationLink {
-                TeamInvitationEntryView(makeCoordinator: makeCoordinator, onLogin: onLogin, onOpen: onOpenInvitation)
-            } label: { Label("nativeNav.team.open", systemImage: "person.badge.plus") }
-            if model.coordinator.authenticated || model.coordinator.messageKey != "team.signIn" {
-                TeamNotice(coordinator: model.coordinator)
-            }
-            if !model.coordinator.authenticated {
-                // MP login gate: one 登录后查看我的队伍 state with 登录 as its only action, not a loose text button.
-                ContentUnavailableView {
-                    Label { Text("team.signIn").accessibilityIdentifier("team.signedOut") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: { CYStateActions {
-                    if let onLogin {
-                        Button("mp.common.signIn", action: onLogin)
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("team.signInAction")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYGroupedSectionCard {
+                    NavigationLink {
+                        TeamInvitationEntryView(makeCoordinator: makeCoordinator, onLogin: onLogin, onOpen: onOpenInvitation)
+                    } label: {
+                        HStack(spacing: CYDS.Space.x3) {
+                            Label("nativeNav.team.open", systemImage: "person.badge.plus")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
-                } }.listRowBackground(Color.clear)
-            } else if model.running && model.coordinator.currentTeams.isEmpty {
-                CYSkeleton(variant: .row, label: "team.loading")
-                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
-            }
-            else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
-                ContentUnavailableView {
-                    Label { Text("team.empty").accessibilityIdentifier("team.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.empty.detail") }.listRowBackground(Color.clear)
-            }
-            if !model.coordinator.currentTeams.isEmpty {
-                Section {
-                    ForEach(model.coordinator.currentTeams) { team in
-                        NavigationLink { TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator) } label: { TeamHomeRow(team: team) }
-                            .accessibilityIdentifier("team.row.\(team.id)")
+                    .buttonStyle(.plain)
+                }
+                if (model.coordinator.authenticated || model.coordinator.messageKey != "team.signIn"),
+                   model.coordinator.canSimulate || model.coordinator.messageKey != nil || (model.coordinator.writeState == .rejected && model.coordinator.rejectionMessage != nil) {
+                    CYGroupedSectionCard {
+                        TeamNotice(coordinator: model.coordinator)
                     }
                 }
+                if !model.coordinator.authenticated {
+                    // MP login gate: one 登录后查看我的队伍 state with 登录 as its only action, not a loose text button.
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { Text("team.signIn").accessibilityIdentifier("team.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+                        } actions: { CYStateActions {
+                            if let onLogin {
+                                Button("mp.common.signIn", action: onLogin)
+                                    .buttonStyle(.cy(.primary))
+                                    .accessibilityIdentifier("team.signInAction")
+                            }
+                        } }
+                    }
+                } else if model.running && model.coordinator.currentTeams.isEmpty {
+                    CYSkeleton(variant: .row, label: "team.loading")
+                        .accessibilityIdentifier("team.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                }
+                else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
+                    CYGroupedSectionCard {
+                        ContentUnavailableView {
+                            Label { Text("team.empty").accessibilityIdentifier("team.empty") } icon: { Image(systemName: "person.3") }
+                        } description: { Text("team.empty.detail") }
+                    }
+                }
+                if !model.coordinator.currentTeams.isEmpty {
+                    CYGroupedSectionCard {
+                        ForEach(Array(model.coordinator.currentTeams.enumerated()), id: \.element.id) { index, team in
+                            if index > 0 {
+                                Divider().overlay(CYDS.Tone.hairline)
+                            }
+                            NavigationLink { TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator) } label: {
+                                HStack(spacing: CYDS.Space.x3) {
+                                    TeamHomeRow(team: team)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right")
+                                        .cyText(.label)
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                        .accessibilityHidden(true)
+                                }
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("team.row.\(team.id)")
+                        }
+                    }
+                }
+                if model.coordinator.authenticated && model.coordinator.configured {
+                    Button("team.refresh") {
+                        let permit = model.captureRun()
+                        readOwner.start { await reload(permit: permit) }
+                    }
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(model.running)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("team.refresh")
+                }
             }
-            if model.coordinator.authenticated && model.coordinator.configured {
-                Button("team.refresh") {
-                    let permit = model.captureRun()
-                    readOwner.start { await reload(permit: permit) }
-                }.disabled(model.running).accessibilityIdentifier("team.refresh")
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle("team.title")
             .toolbar { if let nearbyDestination { NavigationLink("nearby.title") { nearbyDestination(model.coordinator.currentTeams) } } }
             .task {
@@ -81,10 +129,14 @@ private struct TeamHomeRow: View {
     let team: OwnedTeam
     var body: some View {
         Label {
-            VStack(alignment: .leading, spacing: 2) {
-                if team.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("team.untitled") }
-                else { Text(verbatim: team.title) }
-                HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Group {
+                    if team.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("team.untitled") }
+                    else { Text(verbatim: team.title) }
+                }
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                HStack(spacing: CYDS.Space.x1) {
                     Text(LocalizedStringKey(team.status.key))
                     Text(verbatim: "·").accessibilityHidden(true)
                     if let joined = team.joinedCount, let max = team.maxMembers {
@@ -94,10 +146,13 @@ private struct TeamHomeRow: View {
                     Text(verbatim: "·").accessibilityHidden(true)
                     Text(LocalizedStringKey(team.joinMode.key))
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
             }
-        } icon: { Image(systemName: "person.3") }
+        } icon: {
+            Image(systemName: "person.3")
+                .foregroundStyle(CYDS.Tone.text2)
+        }
     }
 }
 
@@ -127,169 +182,36 @@ private struct TeamHomeRow: View {
     }
     private var pageKind: TeamPageKind { invitationCode == nil ? .detail : .invitation }
     private var invitationCode: String? { if case .invitation(let code) = lookup { return code.trimmingCharacters(in: .whitespacesAndNewlines) }; return nil }
+    private var hasTeamNotice: Bool {
+        model.coordinator.canSimulate || model.coordinator.messageKey != nil ||
+            (model.coordinator.writeState == .rejected && model.coordinator.rejectionMessage != nil)
+    }
     var body: some View {
-        List {
-            TeamNotice(coordinator: model.coordinator)
-            // MP detail/join wxml:5-14: the unknown-outcome recovery card sits at the top of the page.
-            if !readOnly, let pending = model.coordinator.pending {
-                Section {
-                    Button("team.checkOutcome") {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                detailStatusBlocks
+                if let detail = model.coordinator.detail, invitationCode != nil {
+                    invitationContent(detail: detail)
+                } else if let detail = model.coordinator.detail {
+                    teamDetailContent(detail: detail)
+                }
+                // C-D9: 重新加载 only when the read failed; a loaded detail refreshes by pull-to-refresh.
+                if lookup.isValid && model.coordinator.authenticated && model.coordinator.retiredMembershipTeamID == nil,
+                   model.coordinator.readFailure != nil || model.coordinator.detail == nil {
+                    Button("team.refresh") {
                         let permit = model.captureRun()
-                        Task { await model.run(permit: permit) { await model.coordinator.checkOutcome() } }
+                        readOwner.start { await reload(permit: permit) }
                     }
-                        .disabled(model.running || !model.coordinator.canSimulate).accessibilityIdentifier("team.checkOutcome")
-                    teamRecoveryButtons(pending: pending)
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(model.running)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("team.refresh")
                 }
             }
-            if model.running && model.coordinator.detail == nil {
-                CYSkeleton(variant: .detail, label: LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: false)))
-                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
-            } else if model.running {
-                ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: true))) }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
-            }
-            if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
-                                                                            hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,
-                                                                            failure: model.coordinator.readFailure,
-                                                                            refused: model.coordinator.readRefused) {
-                TeamPageStateView(state: state, signIn: onLogin, reload: stateReload)
-            }
-            // pages/team/join readout: no detail, no failure, not loading is the empty invitation, never a blank page.
-            if invitationCode != nil, !model.running,
-               TeamPagePresentation.invitationReadout(loading: model.running, detail: model.coordinator.detail,
-                                                      messageKey: model.coordinator.messageKey, failure: model.coordinator.readFailure,
-                                                      legacyTeamID: legacyTeamID) == .empty {
-                ContentUnavailableView {
-                    Label { Text("team.join.empty").accessibilityIdentifier("team.join.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.join.emptyDetail") }.listRowBackground(Color.clear)
-            }
-            if let banner = TeamPagePresentation.staleBanner(kind: pageKind, messageKey: model.coordinator.messageKey, hasDetail: model.coordinator.detail != nil) {
-                TeamStaleBanner(title: banner.title, detail: banner.detail)
-            }
-            // A confirmed quit / disband shows its own result in the notice above; this label is for other retirements.
-            if model.coordinator.retiredMembershipTeamID != nil, model.coordinator.writeState != .acknowledged {
-                Label("team.changed", systemImage: "person.crop.circle.badge.xmark")
-                    .foregroundStyle(CYColor.warningText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("teamMembershipRetired")
-            }
-            if let detail = model.coordinator.detail, invitationCode != nil {
-                // MP team/join: `.tj-head` (title), then the `.tj-card` (seats, 当前成员 / 加入方式, 邀请到期).
-                // The join hint and the one action live in the bottom bar (`.tj-bar`).
-                Section {
-                    TeamPageHeader(detail: detail, kind: .invitation)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("team.detail.card")
-                }
-                Section {
-                    TeamJoinSeatRow(detail: detail)
-                    TeamPageFacts(detail: detail, kind: .invitation)
-                    TeamSeatFactsCard(detail: detail, invitation: true)
-                }
-            } else if let detail = model.coordinator.detail {
-                // MP `.team-head`: status, title, join mode, 当前成员 / 场次开始.
-                Section {
-                    TeamPageHeader(detail: detail, kind: pageKind, confirmedJoinMode: model.coordinator.confirmedJoinMode)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("team.detail.card")
-                }
-                // U06-01 `.tm-seats`: member seats + open seats, then the seat chips and the invitation deadline.
-                Section {
-                    TeamDetailSeatStrip(detail: detail)
-                    TeamSeatFactsCard(detail: detail)
-                }
-                // MP `.team-actions` (status 0): 邀请队友, then 二维码 for members or 加入队伍 for non-members.
-                Section {
-                    if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
-                        TeamExpandableInviteCard(detail: detail, inviteCode: code)
-                            .disabled(model.actionLocked)
-                        Button("team.page.inviteTeammates") { invitationPreview = true }.disabled(model.actionLocked).accessibilityIdentifier("team.invitePreview")
-                    }
-                    if !readOnly, detail.team.status == .recruiting, detail.joined == true || detail.leader == true {
-                        // l-misc: the team mini-program code and join code come only from the server reply.
-                        // C-D10: 二维码 opens the 队伍二维码 sheet, which reads the code as it opens.
-                        TeamInviteQRSheetButton(teamID: detail.team.id)
-                    }
-                    if !readOnly, let code = TeamPagePresentation.joinRouteCode(detail) {
-                        NavigationLink {
-                            TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin,
-                                           returnsToTeamDetail: true)
-                        } label: { Text("team.page.joinTeam") }
-                            .disabled(model.actionLocked).accessibilityIdentifier("teamPage.joinRoute")
-                    }
-                }
-                if detail.leader == true, detail.team.status == .recruiting {
-                    // Mini leader card (公开招募): shown right after the actions, before the member list.
-                    let currentMode = model.coordinator.confirmedJoinMode ?? detail.team.joinMode
-                    // C-D5 (MP index.wxml:66-75): 公开招募 is one switch. G8-J (MP index.js:436-450 `onJoinModeChange`): flipping
-                    // it sends the join-mode command at once, like the MP; the switch shows the confirmed mode until the
-                    // server answers. Without a submit authority the review sheet still explains why.
-                    let target: TeamJoinMode = currentMode == .publicApplication ? .invitation : .publicApplication
-                    let action = TeamAction.changeJoinMode(teamID: detail.team.id, mode: target)
-                    Section {
-                        Toggle(isOn: Binding(get: { currentMode == .publicApplication },
-                                             set: { _ in if !readOnly, action.isAllowed(detail: detail) { submitDirectly(action) } })) {
-                            Text("team.mode.public")
-                        }.tint(CYDS.Tone.success)
-                        .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
-                        .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
-                        .accessibilityIdentifier("team.mode.change.\(target.rawValue)")
-                    }
-                    // r8 C-D2 (MP team/detail wxml:76-95, js:340-376): the leader sees and handles 入队申请 here.
-                    if !readOnly { TeamDetailApplicantsHost(teamID: detail.team.id) }
-                }
-                Section {
-                    if detail.members.isEmpty {
-                        ContentUnavailableView("team.page.membersEmpty", systemImage: "person.2")
-                    } else {
-                        teamMemberAvatarStack(detail.members)
-                    }
-                    ForEach(detail.members, id: \.id) { member in
-                        let action = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
-                        // Borderless keeps 移出 its own tap target instead of the whole row.
-                        TeamMemberRow(member: member, remove: !readOnly && action.isAllowed(detail: detail) ? { model.prepare(action) } : nil)
-                            .buttonStyle(.plain)
-                            .disabled(model.actionLocked)
-                    }
-                } header: { Text("team.members.title") }
-                // C-D6: MP order — 队伍进度 / 排名 before the destructive 退出 / 解散 (destructive last).
-                if !readOnly {
-                    TeamReformEntries(detail: detail, hooks: reformHooks) { reformSheet = $0 }.disabled(model.actionLocked)
-                }
-                // G8-J (MP detail wxml:149-154): 退出 / 解散 with no caption under them; the no-refund fact is in the
-                // confirmation's consequences (MP danger-actions team.quit / team.disband).
-                Section {
-                    actionButton(.leave(teamID: detail.team.id), detail: detail, labelKey: TeamPagePresentation.leaveLabelKey(detail))
-                    actionButton(.disband(teamID: detail.team.id), detail: detail)
-                }
-                // C-D3: 举报队伍 for members who are not the leader (the entry hides itself until its access is enabled).
-                if detail.leader != true {
-                    TeamReportEntryButton(teamID: detail.team.id)
-                }
-                // App-only extensions the MP page lacks, after every MP section: they render only when the
-                // server sends story-role / shared-outcome facts, or when team chat management is installed.
-                if detail.roleFacts != nil || detail.sharedOutcome != nil {
-                    TeamRoleAndSharedSection(role: detail.roleFacts, shared: detail.sharedOutcome)
-                }
-                if let channelManagementHooks,
-                   let source = NativeTeamChannelManagementSource(coordinator: model.coordinator, lookup: lookup, readOnly: readOnly) {
-                    NativeChannelManagementTeamEntry(destinations: channelManagementHooks.destinations, detail: source.detail, makeFlow: { selected in
-                        guard source.isCurrent(for: selected) else { return nil }
-                        return channelManagementHooks.makeFlow(selected)
-                    }).disabled(model.running || model.coordinator.busy)
-                }
-            }
-            // C-D9: 重新加载 only when the read failed; a loaded detail refreshes by pull-to-refresh.
-            if lookup.isValid && model.coordinator.authenticated && model.coordinator.retiredMembershipTeamID == nil,
-               model.coordinator.readFailure != nil || model.coordinator.detail == nil {
-                Button("team.refresh") {
-                    let permit = model.captureRun()
-                    readOwner.start { await reload(permit: permit) }
-                }.disabled(model.running).accessibilityIdentifier("team.refresh")
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if let invitationCode, let detail = model.coordinator.detail {
                 VStack(spacing: CYDS.Space.x2) { invitationActions(detail: detail, invitationCode: invitationCode) }
@@ -313,6 +235,233 @@ private struct TeamHomeRow: View {
                                              retired: model.coordinator.retiredMembershipTeamID != nil,
                                              onConfirmed: followUpConfirmedWrite))
         .themeDomain(.player)
+    }
+
+    @ViewBuilder private var detailStatusBlocks: some View {
+        if hasTeamNotice {
+            CYGroupedSectionCard {
+                TeamNotice(coordinator: model.coordinator)
+            }
+        }
+        // MP detail/join wxml:5-14: the unknown-outcome recovery card sits at the top of the page.
+        if !readOnly, let pending = model.coordinator.pending {
+            CYGroupedSectionCard {
+                Button("team.checkOutcome") {
+                    let permit = model.captureRun()
+                    Task { await model.run(permit: permit) { await model.coordinator.checkOutcome() } }
+                }
+                .buttonStyle(.cy(.secondary))
+                .disabled(model.running || !model.coordinator.canSimulate)
+                .accessibilityIdentifier("team.checkOutcome")
+                teamRecoveryButtons(pending: pending)
+            }
+        }
+        if model.running && model.coordinator.detail == nil {
+            CYSkeleton(variant: .detail, label: LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: false)))
+                .accessibilityIdentifier("team.loading")
+                .padding(.horizontal, CYDS.Space.pageX)
+        } else if model.running {
+            ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: true))) }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("team.loading")
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
+                                                                        hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,
+                                                                        failure: model.coordinator.readFailure,
+                                                                        refused: model.coordinator.readRefused) {
+            CYGroupedSectionCard {
+                TeamPageStateView(state: state, signIn: onLogin, reload: stateReload)
+            }
+        }
+        // pages/team/join readout: no detail, no failure, not loading is the empty invitation, never a blank page.
+        if invitationCode != nil, !model.running,
+           TeamPagePresentation.invitationReadout(loading: model.running, detail: model.coordinator.detail,
+                                                  messageKey: model.coordinator.messageKey, failure: model.coordinator.readFailure,
+                                                  legacyTeamID: legacyTeamID) == .empty {
+            CYGroupedSectionCard {
+                ContentUnavailableView {
+                    Label { Text("team.join.empty").accessibilityIdentifier("team.join.empty") } icon: { Image(systemName: "person.3") }
+                } description: { Text("team.join.emptyDetail") }
+            }
+        }
+        if let banner = TeamPagePresentation.staleBanner(kind: pageKind, messageKey: model.coordinator.messageKey, hasDetail: model.coordinator.detail != nil) {
+            CYGroupedSectionCard {
+                TeamStaleBanner(title: banner.title, detail: banner.detail)
+            }
+        }
+        // A confirmed quit / disband shows its own result in the notice above; this label is for other retirements.
+        if model.coordinator.retiredMembershipTeamID != nil, model.coordinator.writeState != .acknowledged {
+            CYGroupedSectionCard {
+                Label("team.changed", systemImage: "person.crop.circle.badge.xmark")
+                    .foregroundStyle(CYColor.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("teamMembershipRetired")
+            }
+        }
+    }
+
+    @ViewBuilder private func invitationContent(detail: TeamDetail) -> some View {
+        // MP team/join: `.tj-head` (title), then the `.tj-card` (seats, 当前成员 / 加入方式, 邀请到期).
+        // The join hint and the one action live in the bottom bar (`.tj-bar`).
+        CYGroupedSectionCard {
+            TeamPageHeader(detail: detail, kind: .invitation)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("team.detail.card")
+        }
+        CYGroupedSectionCard {
+            TeamJoinSeatRow(detail: detail)
+            Divider().overlay(CYDS.Tone.hairline)
+            TeamPageFacts(detail: detail, kind: .invitation)
+            TeamSeatFactsCard(detail: detail, invitation: true)
+        }
+    }
+
+    @ViewBuilder private func teamDetailContent(detail: TeamDetail) -> some View {
+        // MP `.team-head`: status, title, join mode, 当前成员 / 场次开始.
+        CYGroupedSectionCard {
+            TeamPageHeader(detail: detail, kind: pageKind, confirmedJoinMode: model.coordinator.confirmedJoinMode)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("team.detail.card")
+        }
+        // U06-01 `.tm-seats`: member seats + open seats, then the seat chips and the invitation deadline.
+        CYGroupedSectionCard {
+            TeamDetailSeatStrip(detail: detail)
+            TeamSeatFactsCard(detail: detail)
+        }
+        // MP `.team-actions` (status 0): 邀请队友, then 二维码 for members or 加入队伍 for non-members.
+        teamActionsCard(detail: detail)
+        if detail.leader == true, detail.team.status == .recruiting {
+            // Mini leader card (公开招募): shown right after the actions, before the member list.
+            let currentMode = model.coordinator.confirmedJoinMode ?? detail.team.joinMode
+            // C-D5 (MP index.wxml:66-75): 公开招募 is one switch. G8-J (MP index.js:436-450 `onJoinModeChange`): flipping
+            // it sends the join-mode command at once, like the MP; the switch shows the confirmed mode until the
+            // server answers. Without a submit authority the review sheet still explains why.
+            let target: TeamJoinMode = currentMode == .publicApplication ? .invitation : .publicApplication
+            let action = TeamAction.changeJoinMode(teamID: detail.team.id, mode: target)
+            CYGroupedSectionCard {
+                Toggle(isOn: Binding(get: { currentMode == .publicApplication },
+                                     set: { _ in if !readOnly, action.isAllowed(detail: detail) { submitDirectly(action) } })) {
+                    Text("team.mode.public")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                }.tint(CYDS.Tone.success)
+                .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
+                .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
+                .accessibilityIdentifier("team.mode.change.\(target.rawValue)")
+            }
+            // r8 C-D2 (MP team/detail wxml:76-95, js:340-376): the leader sees and handles 入队申请 here.
+            if !readOnly { TeamDetailApplicantsHost(teamID: detail.team.id) }
+        }
+        CYGroupedSectionCard("team.members.title") {
+            if detail.members.isEmpty {
+                ContentUnavailableView("team.page.membersEmpty", systemImage: "person.2")
+            } else {
+                teamMemberAvatarStack(detail.members)
+            }
+            ForEach(Array(detail.members.enumerated()), id: \.element.id) { index, member in
+                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                let action = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
+                // Borderless keeps 移出 its own tap target instead of the whole row.
+                TeamMemberRow(member: member, remove: !readOnly && action.isAllowed(detail: detail) ? { model.prepare(action) } : nil)
+                    .buttonStyle(.plain)
+                    .disabled(model.actionLocked)
+            }
+        }
+        // C-D6: MP order — 队伍进度 / 排名 before the destructive 退出 / 解散 (destructive last).
+        if !readOnly {
+            TeamReformEntries(detail: detail, hooks: reformHooks) { reformSheet = $0 }.disabled(model.actionLocked)
+        }
+        // G8-J (MP detail wxml:149-154): 退出 / 解散 with no caption under them; the no-refund fact is in the
+        // confirmation's consequences (MP danger-actions team.quit / team.disband).
+        let canLeave = !readOnly && TeamAction.leave(teamID: detail.team.id).isAllowed(detail: detail)
+        let canDisband = !readOnly && TeamAction.disband(teamID: detail.team.id).isAllowed(detail: detail)
+        if canLeave || canDisband {
+            CYGroupedSectionCard {
+                actionButton(.leave(teamID: detail.team.id), detail: detail, labelKey: TeamPagePresentation.leaveLabelKey(detail))
+                if canLeave && canDisband { Divider().overlay(CYDS.Tone.hairline) }
+                actionButton(.disband(teamID: detail.team.id), detail: detail)
+            }
+        }
+        // C-D3: 举报队伍 for members who are not the leader (the entry hides itself until its access is enabled).
+        if detail.leader != true {
+            TeamReportEntryButton(teamID: detail.team.id)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        // App-only extensions the MP page lacks, after every MP section: they render only when the
+        // server sends story-role / shared-outcome facts, or when team chat management is installed.
+        if detail.roleFacts != nil || detail.sharedOutcome != nil {
+            TeamRoleAndSharedSection(role: detail.roleFacts, shared: detail.sharedOutcome)
+        }
+        if let channelManagementHooks,
+           let source = NativeTeamChannelManagementSource(coordinator: model.coordinator, lookup: lookup, readOnly: readOnly) {
+            NativeChannelManagementTeamEntry(destinations: channelManagementHooks.destinations, detail: source.detail, makeFlow: { selected in
+                guard source.isCurrent(for: selected) else { return nil }
+                return channelManagementHooks.makeFlow(selected)
+            }).disabled(model.running || model.coordinator.busy)
+        }
+    }
+
+    @ViewBuilder private func teamActionsCard(detail: TeamDetail) -> some View {
+        let hasInvite = !readOnly && detail.team.status == .recruiting && detail.team.inviteCode.map(TeamLookup.validInvite) == true
+        let hasQR = !readOnly && detail.team.status == .recruiting && (detail.joined == true || detail.leader == true)
+        let joinCode = !readOnly ? TeamPagePresentation.joinRouteCode(detail) : nil
+        if hasInvite || hasQR || joinCode != nil {
+            CYGroupedSectionCard {
+                if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
+                    TeamExpandableInviteCard(detail: detail, inviteCode: code)
+                        .disabled(model.actionLocked)
+                    Divider().overlay(CYDS.Tone.hairline)
+                    Button { invitationPreview = true } label: {
+                        HStack {
+                            Text("team.page.inviteTeammates")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.actionLocked)
+                    .accessibilityIdentifier("team.invitePreview")
+                }
+                if hasQR {
+                    // l-misc: the team mini-program code and join code come only from the server reply.
+                    // C-D10: 二维码 opens the 队伍二维码 sheet, which reads the code as it opens.
+                    if hasInvite { Divider().overlay(CYDS.Tone.hairline) }
+                    TeamInviteQRSheetButton(teamID: detail.team.id)
+                }
+                if let code = joinCode {
+                    if hasInvite || hasQR { Divider().overlay(CYDS.Tone.hairline) }
+                    NavigationLink {
+                        TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin,
+                                       returnsToTeamDetail: true)
+                    } label: {
+                        HStack {
+                            Text("team.page.joinTeam")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.actionLocked)
+                    .accessibilityIdentifier("teamPage.joinRoute")
+                }
+            }
+        }
     }
     private func teamMemberAvatarStack(_ members: [TeamMember]) -> some View {
         let shown = Array(members.prefix(8))
@@ -477,13 +626,27 @@ private struct TeamHomeRow: View {
             } else {
                 // 解散队伍 is the source's danger action; native destructive role keeps it red.
                 if case .disband = action {
-                    Button(role: .destructive) { model.prepare(action) } label: { Text(LocalizedStringKey(labelKey ?? action.key)) }
-                        .disabled(model.actionLocked)
-                        .accessibilityIdentifier(action.key)
+                    Button(role: .destructive) { model.prepare(action) } label: {
+                        Text(LocalizedStringKey(labelKey ?? action.key))
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.actionLocked)
+                    .accessibilityIdentifier(action.key)
                 } else {
-                    Button(role: destructiveRole(action)) { model.prepare(action) } label: { Text(LocalizedStringKey(labelKey ?? action.key)) }
-                        .disabled(model.actionLocked)
-                        .accessibilityIdentifier(action.key)
+                    Button(role: destructiveRole(action)) { model.prepare(action) } label: {
+                        Text(LocalizedStringKey(labelKey ?? action.key))
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.actionLocked)
+                    .accessibilityIdentifier(action.key)
                 }
             }
         }
@@ -551,17 +714,33 @@ struct TeamInviteQRSheetButton: View {
     @State private var shown = false
     var body: some View {
         if service != nil {
-            Button { shown = true } label: { Label("fixr3.team.qr", systemImage: "qrcode") }
-                .accessibilityLabel(Text("fixr3.team.qr.a11y"))
-                .accessibilityIdentifier("team.qr.open")
-                .cySheet(isPresented: $shown) {
-                    NavigationStack {
-                        ScrollView { TeamInviteQRSection(teamID: teamID, loadsOnAppear: true).padding() }
-                            .navigationTitle(Text("fixr3.team.qr.title")).navigationBarTitleDisplayMode(.inline)
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("compliance.close") { shown = false } } }
-                    }
-                    .presentationDetents([.medium, .large])
+            Button { shown = true } label: {
+                HStack(spacing: CYDS.Space.x3) {
+                    Label("fixr3.team.qr", systemImage: "qrcode")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
                 }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("fixr3.team.qr.a11y"))
+            .accessibilityIdentifier("team.qr.open")
+            .cySheet(isPresented: $shown) {
+                NavigationStack {
+                    ScrollView { TeamInviteQRSection(teamID: teamID, loadsOnAppear: true).padding(CYDS.Space.pageX) }
+                        .background(CYDS.Tone.bg.ignoresSafeArea())
+                        .navigationTitle(Text("fixr3.team.qr.title")).navigationBarTitleDisplayMode(.inline)
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .themeDomain(.player)
+            }
         }
     }
 }
