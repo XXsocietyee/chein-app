@@ -139,7 +139,7 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
                     VStack(spacing: 3) {
                         if let systemImage = item.systemImage {
                             Image(systemName: systemImage)
-                                .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                                .cyText(.cardTitle, weight: isSelected ? .semibold : .regular)
                                 .accessibilityHidden(true)
                         }
                         labelText(item)
@@ -165,7 +165,6 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
         .padding(4)
         .frame(height: 60)
         .cyGlass(in: Capsule())
-        .shadow(color: Color.black.opacity(0.32), radius: 18, y: 8)
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.bottom, CYDS.Space.x2)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
@@ -270,7 +269,7 @@ struct CYQuickActionRail: View {
                 } label: {
                     VStack(spacing: CYDS.Space.x2) {
                         Image(systemName: item.systemImage)
-                            .font(.system(size: 20, weight: .medium))
+                            .cyText(.sectionTitle, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text)
                             .frame(width: 52, height: 52)
                             .background(CYDS.Tone.card, in: Circle())
@@ -295,5 +294,139 @@ private struct OptionalAccessibilityID: ViewModifier {
     let id: String?
     func body(content: Content) -> some View {
         if let id { content.accessibilityIdentifier(id) } else { content }
+    }
+}
+
+// MARK: - Revolut iOS 26 Form Field & Compact Info Sheet
+
+/// Revolut-style dark rounded input capsule:
+/// - Floating label when focused or non-empty
+/// - Brightens from `CYDS.Tone.card` to `CYDS.Tone.raised` on focus
+/// - Crimson danger tint + inline `! error` caption on validation error
+/// - Trailing clear `×` button & optional character counter (`11/50`)
+struct CYRevolutField: View {
+    let label: String
+    @Binding var text: String
+    var placeholder: String = ""
+    var helper: String? = nil
+    var errorMessage: String? = nil
+    var maxLength: Int? = nil
+    var keyboard: UIKeyboardType = .default
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasError: Bool {
+        if let errorMessage, !errorMessage.isEmpty { return true }
+        return false
+    }
+
+    private var fieldFill: Color {
+        if hasError { return CYDS.Tone.danger.opacity(0.20) }
+        return isFocused ? CYDS.Tone.raised : CYDS.Tone.card
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            HStack(spacing: CYDS.Space.x2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if isFocused || !text.isEmpty {
+                        Text(verbatim: label)
+                            .cyText(.caption)
+                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                            .transition(.opacity)
+                    }
+                    TextField(
+                        "",
+                        text: $text,
+                        prompt: Text(verbatim: (isFocused || !text.isEmpty) ? placeholder : label)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    )
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .keyboardType(keyboard)
+                    .focused($isFocused)
+                }
+                if isFocused && !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("action.close"))
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+
+            HStack(spacing: CYDS.Space.x2) {
+                if let errorMessage, !errorMessage.isEmpty {
+                    Label {
+                        Text(verbatim: errorMessage)
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle")
+                            .accessibilityHidden(true)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                } else if let helper, !helper.isEmpty {
+                    Text(verbatim: helper)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                Spacer(minLength: 0)
+                if let maxLength {
+                    Text(verbatim: "\(text.count)/\(maxLength)")
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x1)
+        }
+    }
+}
+
+/// Revolut iOS 26 compact bottom info sheet (`IMG_1711`):
+/// Centered bold title + concise body + single 52pt solid white pill CTA (`Got it` / `知道了`).
+struct CYRevolutInfoSheet: View {
+    let title: String
+    let message: String
+    let confirmTitle: String
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            Text(verbatim: title)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: message)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onConfirm) {
+                Text(verbatim: confirmTitle)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .padding(.top, CYDS.Space.x2)
+        }
+        .padding(.horizontal, CYDS.Space.x5)
+        .padding(.top, CYDS.Space.x5)
+        .padding(.bottom, CYDS.Space.x6)
+        .presentationDetents([.height(250), .medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CYDS.Tone.card)
     }
 }

@@ -385,7 +385,7 @@ struct ObjectBadgeWallBadgeLabel: View {
     private var badgeFrontArtwork: some View {
         ZStack {
             if !badge.isLocked {
-                CYAmbientGlow(color: Color(red: 0.96, green: 0.74, blue: 0.30), radius: 88, opacity: 0.30)
+                CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 88, opacity: 0.30)
                     .frame(width: 164, height: 164)
             }
             artwork

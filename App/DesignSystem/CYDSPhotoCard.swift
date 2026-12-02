@@ -237,6 +237,18 @@ struct CYGroupedSectionCard<Content: View>: View {
 
 // MARK: - Design System v2: 3D Flip Card (C3), Expandable Photo Node Card (C4) & Ambient Glow
 
+/// Semantic metallic palette for Any Distance / Moonly collectible medals, stamps, and trophy glows.
+enum CYCollectiblePalette {
+    static let gold = Color(red: 0.96, green: 0.74, blue: 0.30)
+    static let indigo = Color(red: 0.54, green: 0.54, blue: 0.96)
+    static let teal = Color(red: 0.24, green: 0.82, blue: 0.76)
+    static let coral = Color(red: 0.96, green: 0.50, blue: 0.44)
+    static let sky = Color(red: 0.42, green: 0.76, blue: 0.96)
+    static let amber = Color(red: 0.90, green: 0.62, blue: 0.34)
+    static let all: [Color] = [gold, sky, indigo, teal, coral, amber]
+    static func accent(at index: Int) -> Color { all[abs(index) % all.count] }
+}
+
 /// Subtle Any Distance / Moonly ambient radial glow behind trophies, medals, or focal cards.
 struct CYAmbientGlow: View {
     let color: Color
@@ -282,7 +294,7 @@ struct CY3DFlipCard<Front: View, Back: View>: View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         Button {
             flipTick += 1
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : CYMotion.bouncy) {
+            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : CYMotion.snappy) {
                 isFlipped.toggle()
             }
         } label: {
@@ -308,7 +320,6 @@ struct CY3DFlipCard<Front: View, Back: View>: View {
                     )
             }
             .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
-            .shadow(color: Color.black.opacity(0.35), radius: 14, y: 8)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact(weight: .light), trigger: flipTick)
@@ -387,7 +398,7 @@ struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
+                        .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text3)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                         .accessibilityHidden(true)

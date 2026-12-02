@@ -12,12 +12,12 @@ import UIKit
     var accentIndex: Int = 0
 
     private static let palette: [(color: Color, symbol: String)] = [
-        (Color(red: 0.96, green: 0.74, blue: 0.30), "rosette"),        // warm gold
-        (Color(red: 0.56, green: 0.54, blue: 0.98), "sparkles"),       // twilight indigo
-        (Color(red: 0.24, green: 0.82, blue: 0.76), "compass.drawing"),// glacier teal
-        (Color(red: 0.96, green: 0.50, blue: 0.44), "flame.fill"),     // coral rose
-        (Color(red: 0.44, green: 0.78, blue: 0.98), "star.fill"),      // sky cobalt
-        (Color(red: 0.88, green: 0.62, blue: 0.36), "crown.fill"),     // brushed bronze
+        (CYCollectiblePalette.gold, "rosette"),
+        (CYCollectiblePalette.indigo, "sparkles"),
+        (CYCollectiblePalette.teal, "compass.drawing"),
+        (CYCollectiblePalette.coral, "flame.fill"),
+        (CYCollectiblePalette.sky, "star.fill"),
+        (CYCollectiblePalette.amber, "crown.fill"),
     ]
 
     private var spec: (color: Color, symbol: String) {
@@ -49,7 +49,7 @@ import UIKit
             .overlay(
                 Circle()
                     .inset(by: 3)
-                    .strokeBorder(Color.white.opacity(locked ? 0.06 : 0.22), lineWidth: 0.5)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
             )
         }
         .cyLockedArt(locked)
@@ -68,15 +68,17 @@ import UIKit
                         endPoint: .bottomTrailing
                     )
                 )
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Color.white.opacity(locked ? 0.04 : 0.22), .clear],
-                        center: .topLeading,
-                        startRadius: 2,
-                        endRadius: 48
+            if !locked {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color.white.opacity(0.22), .clear],
+                            center: .topLeading,
+                            startRadius: 2,
+                            endRadius: 48
+                        )
                     )
-                )
+            }
             Image(systemName: spec.symbol)
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(

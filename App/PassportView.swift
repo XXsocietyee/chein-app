@@ -328,14 +328,7 @@ private struct PassportRollingCount: View {
         .frame(maxWidth: .infinity, minHeight: size)
     }
 
-    private static let stampAccents: [Color] = [
-        Color(red: 0.96, green: 0.74, blue: 0.30), // warm gold
-        Color(red: 0.38, green: 0.76, blue: 0.95), // glacier cyan
-        Color(red: 0.42, green: 0.62, blue: 0.96), // twilight cobalt
-        Color(red: 0.32, green: 0.84, blue: 0.64), // jade mint
-        Color(red: 0.96, green: 0.50, blue: 0.44), // coral rose
-        Color(red: 0.94, green: 0.64, blue: 0.34), // copper amber
-    ]
+    private static let stampAccents: [Color] = CYCollectiblePalette.all
 
     private static let stampSymbols: [String] = [
         "seal.fill", "sparkles", "compass.drawing", "leaf.fill", "flame.fill", "moon.stars.fill"

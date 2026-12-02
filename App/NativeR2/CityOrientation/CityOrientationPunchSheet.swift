@@ -78,7 +78,6 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             content
-                .toolbar(.hidden, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -373,7 +372,7 @@ import SwiftUI
                             Text(verbatim: "±\(Int(accuracy.rounded())) m").monospacedDigit()
                         }
                         .cyText(.body)
-                        Rectangle().fill(CYDS.Tone.hairline).frame(height: 0.5)
+                        Divider().overlay(CYDS.Tone.hairline)
                     }
                     LabeledContent("nativeR2.city.punch.lock") {
                         Text(LocalizedStringKey(lockKey(offer: offer)))
@@ -516,7 +515,7 @@ import SwiftUI
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("nativeR2.city.punch.game")
-                    Rectangle().fill(CYDS.Tone.hairline).frame(height: 0.5)
+                    Divider().overlay(CYDS.Tone.hairline)
                 }
                 LabeledContent("nativeR2.city.punch.requirement") {
                     Text(LocalizedStringKey("playx.task." + task.rawValue))

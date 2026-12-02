@@ -649,8 +649,8 @@ struct JourneyReportView: View {
 
     private func reportSummaryCard(report: JourneyReport, showsHeader: Bool) -> some View {
         let glowColor = report.result?.win == true
-            ? Color(red: 0.96, green: 0.74, blue: 0.30)
-            : Color(red: 0.52, green: 0.54, blue: 0.96)
+            ? CYCollectiblePalette.gold
+            : CYCollectiblePalette.indigo
         return CYGroupedSectionCard {
             ZStack {
                 CYAmbientGlow(color: glowColor, radius: 150, opacity: 0.22)
@@ -666,7 +666,7 @@ struct JourneyReportView: View {
                         if let result = report.result {
                             Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
                                 .cyText(.sectionTitle)
-                                .foregroundStyle(result.win ? Color(red: 0.96, green: 0.74, blue: 0.30) : CYDS.Tone.text)
+                                .foregroundStyle(result.win ? CYCollectiblePalette.gold : CYDS.Tone.text)
                         }
                     }
                     // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
@@ -1247,7 +1247,7 @@ struct JourneySettleView: View {
                 .foregroundStyle(CYColor.brand)
                 // Any Distance + Moonly ambient radial glow behind the settle trophy / finish medal.
                 .background {
-                    CYAmbientGlow(color: Color(red: 0.96, green: 0.74, blue: 0.30), radius: 170, opacity: 0.34)
+                    CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 170, opacity: 0.34)
                         .frame(width: 280, height: 280)
                         .opacity(overviewOn ? 1 : 0)
                         .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
@@ -1261,7 +1261,7 @@ struct JourneySettleView: View {
             if let result = report.result {
                 Text(result.label)
                     .cyText(.cardTitle)
-                    .foregroundStyle(Color(red: 0.96, green: 0.74, blue: 0.30))
+                    .foregroundStyle(CYCollectiblePalette.gold)
                     .settleRise(overviewOn, 0, skipped: skipped, reduceMotion: reduceMotion)
             }
             (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun"))

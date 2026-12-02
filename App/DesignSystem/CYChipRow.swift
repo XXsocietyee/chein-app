@@ -62,7 +62,7 @@ public struct CYFilterChip: View {
             HStack(spacing: CYSpacing.xs) {
                 if !systemImage.isEmpty {
                     Image(systemName: systemImage)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .imageScale(.small)
                         .accessibilityHidden(true)
                 }
                 if let verbatim {

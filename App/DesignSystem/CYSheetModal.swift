@@ -363,38 +363,24 @@ public struct CYModal: View {
         }
     }
 
-    /// Standalone modal panel (also directly embeddable in side-by-side Design Kit fixtures).
+    /// Standalone modal panel (Revolut iOS 26 style: centered bold title, concise body, stacked 52pt pills, no ✕).
     public var panelCard: some View {
         let modalTokens = CYSheetModalTokens.modal(isDestructive: isDestructive, in: palette)
-        return VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            HStack(alignment: .top, spacing: CYSpacing.sm) {
-                Text(verbatim: title)
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(palette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .cyOptionalAccessibilityIdentifier(titleIdentifier)
-                    .pageTemplateReadingOrder(2)
-                Spacer(minLength: CYSpacing.sm)
-                Button(action: onCancel) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.textSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(palette.bgSurfaceSubtle))
-                        .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .offset(x: 8, y: -8)
-                .pageTemplateControl(label: Text("action.close"), traits: .isButton)
+        return VStack(alignment: .center, spacing: CYSpacing.lg) {
+            Text(verbatim: title)
+                .cyText(.sectionTitle)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .cyOptionalAccessibilityIdentifier(titleIdentifier)
                 .pageTemplateReadingOrder(1)
-            }
 
             if !message.isEmpty {
                 Text(verbatim: message)
                     .cyText(.bodyCompact)
                     .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -433,33 +419,16 @@ public struct CYModal: View {
                 .cyOptionalAccessibilityIdentifier(lighterAlternativeIdentifier)
             }
 
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: CYSpacing.sm) {
-                    modalConfirmButton
-                    if showCancel, let cancelTitle {
-                        modalCancelButton(cancelTitle)
-                    }
-                }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: CYSpacing.md) {
-                        if showCancel, let cancelTitle {
-                            modalCancelButton(cancelTitle)
-                        }
-                        modalConfirmButton
-                    }
-                    VStack(spacing: CYSpacing.sm) {
-                        modalConfirmButton
-                        if showCancel, let cancelTitle {
-                            modalCancelButton(cancelTitle)
-                        }
-                    }
+            VStack(spacing: CYSpacing.sm) {
+                modalConfirmButton
+                if showCancel, let cancelTitle {
+                    modalCancelButton(cancelTitle)
                 }
             }
         }
         .padding(CYSpacing.xl)
-        .frame(maxWidth: 320, alignment: .leading)
-        // G11: the one pop-up surface (scheme card, or the route look's pop-up inside theme play).
+        .frame(maxWidth: 340, alignment: .center)
+        // G11 / Revolut iOS 26: translucent glass or theme-look pop-up surface.
         .cyPopSurface(.modal)
     }
 
