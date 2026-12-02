@@ -125,7 +125,6 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .background(CYDS.Tone.bg.ignoresSafeArea())
                     .ignoresSafeArea(edges: .top)
                     .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
-                    .safeAreaInset(edge: .bottom) { floatingJoin(club: club, tab: tab) }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
@@ -236,6 +235,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             }
             }
         }.navigationTitle(navigationTitleText).navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .cyPushedChrome(domain: viewerDomain)
             .tint(CYDomainPalette(viewerDomain).brand)
             .id(id)
@@ -269,7 +269,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                                facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                         people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+                         people: headerPeople, peopleTotal: r8Mounts.memberTotal,
+                         joinConfig: headerJoinConfig(club: club))
         if let actionCoordinator, tab != .overview, club.isJoined {
             CYGroupedSectionCard {
                 ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
@@ -761,7 +762,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         Section {
             ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                             people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+                             people: headerPeople, peopleTotal: r8Mounts.memberTotal,
+                             joinConfig: headerJoinConfig(club: club))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -796,21 +798,21 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                               nextOnly: true, showAll: showAll)
         }
     }
-    /// MP detail wxml:1028-1036: the 加入 capsule floats over 概览 only (never 帖文 / 活动), and only when the viewer
-    /// is not the owner. It stays mounted after a join so the joined chip and the server readback stay readable.
-    @ViewBuilder private func floatingJoin(club: ClubRecord, tab: ClubDetailTab) -> some View {
-        if let actionCoordinator, tab == .overview {
-            ClubDetailFloatingJoinBar(
-                club: club,
-                identity: reader.clubIdentity,
-                coordinator: actionCoordinator,
-                onSignIn: onSignIn,
-                onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }
-            ) { detail, identity, generation in
+    /// MP detail wxml:74-77 (`profile-cta`): the Join / Re-apply / Pending CTA sits on the right side of the
+    /// club name/meta header row so the entire bottom of the screen stays open for posts & overview.
+    private func headerJoinConfig(club: ClubRecord) -> ClubDetailHeaderJoinConfig? {
+        guard let actionCoordinator else { return nil }
+        return ClubDetailHeaderJoinConfig(
+            club: club,
+            identity: reader.clubIdentity,
+            coordinator: actionCoordinator,
+            onSignIn: onSignIn,
+            onReadbackStarted: { detailGeneration &+= 1; return detailGeneration },
+            onReadback: { detail, identity, generation in
                 guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
                 actionDetail = detail; actionIdentity = identity
             }
-        }
+        )
     }
     private func detailFacts(_ club: ClubRecord) -> (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?) {
         var body: [String: Any] = ["id": club.id, "name": club.name, "isOwner": club.isOwner, "isJoined": club.isJoined, "viewerIsAdmin": club.viewerIsAdmin]
@@ -1018,6 +1020,8 @@ private struct ClubDetailHeader: View {
     /// Design pass P6: members the viewer may see (MP 成员 strip), shown as faces beside the meta line.
     var people: [CYFacePile.Person] = []
     var peopleTotal: Int = 0
+    /// MP detail wxml:74-77: Join / Re-apply / Pending CTA on the right side of the club name/meta header row.
+    var joinConfig: ClubDetailHeaderJoinConfig? = nil
     @State private var liftedPersonID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1049,38 +1053,48 @@ private struct ClubDetailHeader: View {
         }
     }
 
-    private var headerCaption: some View {
-        HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
-            if !typeSize.isAccessibilitySize {
-                ClubDetailLogo(source: club.logo, fallback: MPAsset.BrandLogo.dLogo, side: logoSide)
-                    .accessibilityIdentifier("club.detail.logo")
+    @ViewBuilder private var headerCaption: some View {
+        if let joinConfig {
+            ClubDetailHeaderJoinHost(config: joinConfig) {
+                headerIdentityContent
             }
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                ClubName(value: club.name)
-                    .cyText(.pageTitle)
+        } else {
+            HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
+                headerIdentityContent
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    @ViewBuilder private var headerIdentityContent: some View {
+        if !typeSize.isAccessibilitySize {
+            ClubDetailLogo(source: club.logo, fallback: MPAsset.BrandLogo.dLogo, side: logoSide)
+                .accessibilityIdentifier("club.detail.logo")
+        }
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            ClubName(value: club.name)
+                .cyText(.pageTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("club.detail.name")
+            if !metaLine.isEmpty {
+                Text(verbatim: metaLine)
+                    .cyText(.bodyCompact)
+                    .opacity(0.88)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("club.detail.name")
-                if !metaLine.isEmpty {
-                    Text(verbatim: metaLine)
-                        .cyText(.bodyCompact)
-                        .opacity(0.88)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("club.detail.fact.memberCount")
-                }
-                if let joinPolicyKey {
-                    Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
-                        .cyText(.meta)
-                        .opacity(0.84)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("club.detail.fact.joinPolicy")
-                }
-                statusTags
-                if !people.isEmpty {
-                    peopleRow
-                }
+                    .accessibilityIdentifier("club.detail.fact.memberCount")
             }
-            Spacer(minLength: 0)
+            if let joinPolicyKey {
+                Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
+                    .cyText(.meta)
+                    .opacity(0.84)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("club.detail.fact.joinPolicy")
+            }
+            statusTags
+            if !people.isEmpty {
+                peopleRow
+            }
         }
     }
 
@@ -1237,16 +1251,23 @@ private struct ClubOverviewFacts: View {
     }
 }
 
-/// Floating bottom `加入 / 申请加入 / 重新申请` CTA for `ClubDetailView` with `CYSubmitButton` in-place morph
-/// (`label → spinner → ✓` + error shake on failure) and a native `CYSheet` (no ✕) for reviewed applications.
+/// Configuration for the inline header Join / Re-apply / Pending CTA (MP detail wxml:74-77 `profile-cta`).
 @MainActor
-private struct ClubDetailFloatingJoinBar: View {
+private struct ClubDetailHeaderJoinConfig {
     let club: ClubRecord
     let identity: ClubReadIdentity
     let coordinator: ClubActionCoordinator
     var onSignIn: (() -> Void)? = nil
     let onReadbackStarted: () -> UInt64
     let onReadback: (ClubRecord, ClubReadIdentity, UInt64) -> Void
+}
+
+/// Inline header `加入 / 申请加入 / 重新申请 / 等待审核` CTA on the right side of the club name/meta row,
+/// matching MP `pages/club/detail/index.wxml:74-77` with a native `CYSheet` (no ✕) for reviewed applications.
+@MainActor
+private struct ClubDetailHeaderJoinHost<Leading: View>: View {
+    let config: ClubDetailHeaderJoinConfig
+    @ViewBuilder let leading: () -> Leading
 
     @State private var ownerID = UUID()
     @State private var revision: UInt64 = 0
@@ -1260,10 +1281,15 @@ private struct ClubDetailFloatingJoinBar: View {
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dynamicTypeSize) private var typeSize
     @QuestifyReduceMotion private var reduceMotion
 
+    private var club: ClubRecord { config.club }
+    private var identity: ClubReadIdentity { config.identity }
+    private var coordinator: ClubActionCoordinator { config.coordinator }
+
     private var signInAction: (() -> Void)? {
-        onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        config.onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)
     }
 
     private var availability: ClubActionAvailability {
@@ -1277,25 +1303,45 @@ private struct ClubDetailFloatingJoinBar: View {
         let state = coordinator.state(clubID: club.id)
         let signedIn = coordinator.identity == identity && identity.isSignedIn
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            if !signedIn {
-                if let signIn = signInAction, !club.isJoined, !club.isOwner {
-                    CYButton(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), action: signIn)
-                        .accessibilityIdentifier("club.action.signIn")
+            HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
+                leading()
+                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize {
+                    headerCTA(state: state, signedIn: signedIn)
                 }
-            } else {
+            }
+            if typeSize.isAccessibilitySize {
+                headerCTA(state: state, signedIn: signedIn)
+            }
+            if signedIn {
                 statusBanner(state)
-                primaryControl(state)
             }
         }
-        .padding(.horizontal, CYDS.Space.pageX)
-        .padding(.vertical, CYDS.Space.x2)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: submitPhase)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: issueKey)
         .cySheet(isPresented: $applySheet) { applySheetContent }
         .onChange(of: identity) { _, _ in reset() }
         .onChange(of: club.id) { old, _ in reset(clubID: old) }
         .onDisappear { reset() }
+    }
+
+    @ViewBuilder private func headerCTA(state: ClubActionState, signedIn: Bool) -> some View {
+        if !signedIn {
+            if let signIn = signInAction, !club.isJoined, !club.isOwner {
+                CYPillButton(
+                    LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)),
+                    style: .primary,
+                    fullWidth: false,
+                    compact: true,
+                    action: signIn
+                )
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier("club.action.signIn")
+            }
+        } else {
+            primaryControl(state)
+        }
     }
 
     @ViewBuilder private func statusBanner(_ state: ClubActionState) -> some View {
@@ -1343,28 +1389,26 @@ private struct ClubDetailFloatingJoinBar: View {
         if coordinator.isConfigured, case .available(let action) = availability,
            action != .leave, rewardAction != action {
             if action == .apply {
-                CYSubmitButton(
-                    LocalizedStringKey(actionKey(.apply)),
-                    doneTitle: "club.membership.pending",
-                    phase: submitPhase
-                ) {
+                Button(LocalizedStringKey(actionKey(.apply))) {
                     applySheet = true
                 }
-                .disabled(state.preventsNewAction)
+                .buttonStyle(.cy(.primary, fullWidth: false, isLoading: isWorking))
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(state.preventsNewAction || isWorking)
                 .accessibilityIdentifier("club.action.apply")
             } else {
-                CYSubmitButton(
-                    LocalizedStringKey(floatingKey(action)),
-                    doneTitle: "club.membership.joined",
-                    phase: submitPhase
-                ) {
+                Button(LocalizedStringKey(floatingKey(action))) {
                     runDirectJoin(action)
                 }
-                .disabled(state.preventsNewAction)
+                .buttonStyle(.cy(.primary, fullWidth: false, isLoading: isWorking))
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(state.preventsNewAction || isWorking)
                 .accessibilityIdentifier("club.action.\(action.rawValue)")
             }
         } else if availability == .pending {
-            CYButton(LocalizedStringKey(availabilityKey), variant: .secondary) {}
+            Button(LocalizedStringKey(availabilityKey)) {}
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .fixedSize(horizontal: true, vertical: false)
                 .disabled(true)
                 .accessibilityIdentifier("club.action.gated")
         }
@@ -1498,7 +1542,7 @@ private struct ClubDetailFloatingJoinBar: View {
                     environmentSession: offlineSession,
                     routes: ["/api/club/join"]
                 ) {
-                    await coordinator.confirm(value, onReadbackStarted: { readbackGeneration = onReadbackStarted() })
+                    await coordinator.confirm(value, onReadbackStarted: { readbackGeneration = config.onReadbackStarted() })
                 }
                 guard operation == generation, !Task.isCancelled, coordinator.identity == snapshot else { return }
                 revision &+= 1
@@ -1513,7 +1557,7 @@ private struct ClubDetailFloatingJoinBar: View {
                     submitPhase = .idle
                 }
                 if let readbackGeneration, case .received(let detail) = coordinator.readback(clubID: club.id), detail.id == club.id {
-                    onReadback(detail, snapshot, readbackGeneration)
+                    config.onReadback(detail, snapshot, readbackGeneration)
                 }
             } catch {
                 guard operation == generation, coordinator.identity == snapshot, !Task.isCancelled else { return }
@@ -1530,11 +1574,11 @@ private struct ClubDetailFloatingJoinBar: View {
         submitPhase = .working; issueKey = nil
         task = Task {
             var readbackGeneration: UInt64?
-            _ = await coordinator.readBack(clubID: club.id, ownerID: ownerID, onStarted: { readbackGeneration = onReadbackStarted() })
+            _ = await coordinator.readBack(clubID: club.id, ownerID: ownerID, onStarted: { readbackGeneration = config.onReadbackStarted() })
             guard operation == generation, !Task.isCancelled, coordinator.identity == snapshot else { return }
             submitPhase = .idle; revision &+= 1
             if let readbackGeneration, case .received(let detail) = coordinator.readback(clubID: club.id), detail.id == club.id {
-                onReadback(detail, snapshot, readbackGeneration)
+                config.onReadback(detail, snapshot, readbackGeneration)
             }
         }
     }
