@@ -258,6 +258,7 @@ struct MessagingHistoryView: View {
         .privacySensitive()
         .appNavigationTitle("messaging.history.title")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyHideTabBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
