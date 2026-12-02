@@ -191,7 +191,12 @@ import UIKit
     }
 
     private var ctaPill: some View {
-        CYStatusChip("playFree.pack.open", tone: .neutral, systemImage: "sparkles")
+        Label("playFree.pack.open", systemImage: "sparkles")
+            .cyText(.label)
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color.black.opacity(0.62), in: Capsule())
     }
 
     private var foilSurface: some View {

@@ -26,7 +26,8 @@ import UIKit
                         ForEach(Array(sources.prefix(compact ? 1 : 100).enumerated()), id: \.offset) { index, source in
                             Button { returnFocusIndex = index; selection = Selection(snapshot: .init(sources: sources, selectedIndex: index)) } label: {
                                 NativeMediaImage(raw: source, reader: reader, zoomable: false)
-                                    .frame(width: compact ? 180 : 112, height: 112).clipped()
+                                    .frame(width: compact ? 180 : 112, height: 112)
+                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                             }.buttonStyle(.plain)
                                 .accessibilityLabel(Text("media.destination.openImage"))
                                 .accessibilityValue(Text("carousel.position \(index + 1) \(min(sources.count, 100))"))
@@ -114,6 +115,16 @@ import UIKit
 
 /// Shared bounded media tile; callers supply only current, scoped source values.
 @MainActor struct NativeMediaImage: View {
+    #if DEBUG
+    static let fixturePhotoPrefix = "fixture-photo:"
+    private var fixturePhoto: Image? {
+        switch raw {
+        case Self.fixturePhotoPrefix + "1": return MPAsset.BannerCover.routeCityCover
+        case Self.fixturePhotoPrefix + "2": return MPAsset.BannerCover.feNight
+        default: return nil
+        }
+    }
+    #endif
     let raw: String
     let reader: any RetainedPublicImageReading
     let zoomable: Bool
@@ -122,6 +133,25 @@ import UIKit
     @State private var revision = 0
     var body: some View {
         Group {
+            #if DEBUG
+            if let fixturePhoto {
+                if zoomable {
+                    fixturePhoto.resizable().scaledToFit().accessibilityLabel(Text("media.destination.image"))
+                } else {
+                    fixturePhoto.resizable().scaledToFill().accessibilityLabel(Text("media.destination.image"))
+                }
+            } else if let image {
+                if zoomable { NativeZoomImage(image: image).accessibilityLabel(Text("media.destination.image")) }
+                else { Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(Text("media.destination.image")) }
+            } else if !reader.enabled { Label("media.destination.unavailable", systemImage: "photo") }
+            else if failed {
+                VStack {
+                    Label("media.destination.failed", systemImage: "photo.badge.exclamationmark")
+                        .accessibilityIdentifier("media.gallery.failed")
+                    Button("action.retry") { revision += 1 }.accessibilityIdentifier("media.gallery.retry")
+                }
+            } else { ProgressView("square.imageLoading") }
+            #else
             if let image {
                 if zoomable { NativeZoomImage(image: image).accessibilityLabel(Text("media.destination.image")) }
                 else { Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(Text("media.destination.image")) }
@@ -133,8 +163,12 @@ import UIKit
                     Button("action.retry") { revision += 1 }.accessibilityIdentifier("media.gallery.retry")
                 }
             } else { ProgressView("square.imageLoading") }
+            #endif
         }
         .task(id: "\(raw)|\(revision)") {
+            #if DEBUG
+            if fixturePhoto != nil { return }
+            #endif
             image = nil; failed = false
             guard reader.enabled, let url = URL(string: raw) else { failed = true; return }
             do {

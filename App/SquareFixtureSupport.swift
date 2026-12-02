@@ -50,6 +50,7 @@ import SwiftUI
             ("Example guide", design.badge),
             ("Example city", Self.tt("Hangzhou", "杭州")),
             ("Example river route", Self.tt("Canal Lantern Route", "运河灯笼线")),
+            ("\"pics\":\"\"", "\"pics\":\"\(NativeMediaImage.fixturePhotoPrefix)1,\(NativeMediaImage.fixturePhotoPrefix)2\""),
             ("\"createTime\":\"2026-01-01 10:00\"", "\"createTime\":\"\(createdMillis)\",\"memberAvatar\":\"\(SquareAuthorAvatar.fixtureMemojiPrefix)\(design.memoji)\""),
             ("\"memberId\":81", "\"memberId\":\(80 + design.memoji)"),
             ("\"likeNum\":12", "\"likeNum\":\(design.likes)"),
