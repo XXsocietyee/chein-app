@@ -1059,12 +1059,8 @@ struct PlayThemeMusicKey: Equatable {
             panel: { cityRunPanel }, look: themeFacts?.look)
         .onAppear { cityRunSheet = true }
         .onDisappear { cityRunSheet = false; cityPunchNode = nil; cityHintNode = nil }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                PlayRunNoticeBanner(snapshot: model.snapshot)
-                PlayLeadBar(model: model)
-            }
-        }
+        // G11 mp-5: MP `hud-slots.wxs` single-slot top HUD contract — never stack overlapping top banners.
+        .safeAreaInset(edge: .top, spacing: 0) { cityTopHUDSlot }
         .modifier(PlayNavBubbleOverlay(model: ambientModel, nodeID: hudStop?.node.id, meters: cityNextStopMeters))
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
@@ -1075,6 +1071,26 @@ struct PlayThemeMusicKey: Equatable {
         }
         // A new gathering (or a new team read after it ended) brings the curtain back.
         .onChange(of: model.lead?.isGathering == true) { _, gathering in if !gathering { gatherCurtainClosed = false } }
+    }
+
+    /// G11 mp-5: Single-slot top HUD matching MP `pages/play/index.wxml` L43-68 (`hud-slots.wxs`):
+    /// route/time notice takes priority; only when absent does the lead bar occupy the top slot.
+    private var hasCityRunNotice: Bool {
+        guard let snapshot = model.snapshot else { return false }
+        return PlayRunRouteNotice.of(snapshot.route) != nil || PlayRunRouteNotice.timeLine(snapshot.result) != nil
+    }
+
+    @ViewBuilder private var cityTopHUDSlot: some View {
+        Group {
+            if hasCityRunNotice {
+                PlayRunNoticeBanner(snapshot: model.snapshot)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            } else {
+                PlayLeadBar(model: model)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
+        }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: hasCityRunNotice)
     }
     @ViewBuilder private var cityRunPanel: some View {
         VStack(spacing: 0) {
@@ -1265,7 +1281,7 @@ struct PlayThemeMusicKey: Equatable {
         return AnyView(MPParityDestination(route: .journeyReport(journeyRunScope(snapshot.result.topicID, snapshot.result.topicName))))
     }
     private var orientationContent: some View {
-        CYMapScaffold(detent: .medium, map: { PlayStoryMapGround(snapshot: model.snapshot) }, controls: { runHeader }, floating: { runFloating },
+        CYMapScaffold(detent: .medium, map: { PlayStoryMapGround(snapshot: model.snapshot).ignoresSafeArea() }, controls: { runHeader }, floating: { runFloating },
                       panel: { orientationList })
     }
     /// The one current stop of a live run, for the play HUD (401:4731). nil while branches are a choice, before the

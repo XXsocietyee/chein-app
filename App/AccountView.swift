@@ -53,54 +53,63 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
-                // mp-mine r3 (14:13 visual check): MP order — identity card → 好友/关注/粉丝 → [开始探索][票夹][···] → tabs.
-                // 积分 and 连续打卡 live on 成就 (showsMetrics: false); 账户余额 is the 我的 → 我的资产 row.
-                MemberIdentityCardSection(account: account, reader: session.memberHomeReader, growth: session.growthCenterReader, onOpenTickets: { showsTicketPass = true },
-                                          // A1-04: the avatar opens 个人资料 (MP onAvatarTap).
-                                          onEditProfile: { showsEditProfile = true },
-                                          refreshToken: memberRefreshToken, avatarAccess: session.memberIdentityAvatarAccess,
-                                          onSnapshot: { aboutSnapshot = $0 },
-                                          showsMetrics: false,
-                                          // MP onPrimaryCta (self player) = goRoam.
-                                          onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } },
-                                          moreMenu: AnyView(mineMoreMenu))
-                // P44 (20:40 sweep): records (distance · walks · stamps) and the badge row above the tabs; MP sections unchanged.
-                MemberRecordsSection(roam: session.roamExperienceReader,
-                                     album: session.roamAlbumMetadataReader,
-                                     badgeWall: session.profileReader, refreshToken: memberRefreshToken,
-                                     onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
-                                     onOpenBadges: { showsPassportBadges = true },
-                                     onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } })
-                // mp-mine r3: MP cy-profile tabs under the action row — 项目 · 帖文 · 成就 · 关于 (wxml TAB · 项目; 我的 is the page title);
-                // a system segmented picker, as on the public profile (SocialPublicProfileView).
-                Section {
+            ScrollView {
+                VStack(spacing: CYDS.Space.x4) {
+                    // G11 mp-5: Full-bleed edge-to-edge dark profile hero (CYFullBleedHero) matching MP <cy-profile viewer="self" />.
+                    MemberIdentityCardSection(account: account, reader: session.memberHomeReader, growth: session.growthCenterReader, onOpenTickets: { showsTicketPass = true },
+                                              // A1-04: the avatar opens 个人资料 (MP onAvatarTap).
+                                              onEditProfile: { showsEditProfile = true },
+                                              refreshToken: memberRefreshToken, avatarAccess: session.memberIdentityAvatarAccess,
+                                              onSnapshot: { aboutSnapshot = $0 },
+                                              showsMetrics: false,
+                                              // MP onPrimaryCta (self player) = goRoam.
+                                              onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } },
+                                              moreMenu: AnyView(mineMoreMenu),
+                                              fullBleedHero: true)
+                    // G11 mp-5: Clean entry bar for separate 城市定向 & 自由探索 ticket wallets, orders, passes, and messages.
+                    quickEntryBar
+                    // P44 (20:40 sweep): records (distance · walks · stamps) and the badge row above the tabs.
+                    CYGroupedSectionCard {
+                        MemberRecordsSection(roam: session.roamExperienceReader,
+                                             album: session.roamAlbumMetadataReader,
+                                             badgeWall: session.profileReader, refreshToken: memberRefreshToken,
+                                             onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
+                                             onOpenBadges: { showsPassportBadges = true },
+                                             onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } })
+                    }
+                    // mp-mine r3: MP cy-profile tabs — 项目 · 帖文 · 成就 · 关于.
                     Picker(selection: $mineTab) {
                         ForEach(mineTabs, id: \.self) { item in Text(item.titleKey).tag(item) }
                     } label: { Text("social.profileSection") }
                         .cyAdaptiveSegmented()
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(Text("social.profileSection"))
                         .accessibilityIdentifier("account.mine.tabs")
                         .sensoryFeedback(.selection, trigger: mineTab)
+                        // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
+                        .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
+                    Group {
+                        switch activeMineTab {
+                        case .mine:
+                            mineTabSections
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        case .posts:
+                            postsTabSections
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        case .achievements:
+                            achievementsTabSections
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        case .about:
+                            aboutTabSections
+                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                    }
+                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activeMineTab)
                 }
-                // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
-                .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
-                switch activeMineTab {
-                case .mine:
-                    mineTabSections
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .posts:
-                    postsTabSections
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .achievements:
-                    achievementsTabSections
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                case .about:
-                    aboutTabSections
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
+                .padding(.bottom, CYDS.Size.tabBar + CYDS.Space.x6)
             }
+            .ignoresSafeArea(edges: .top)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activeMineTab)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: aboutSnapshot != nil)
             // Pull to refresh: light tick at release; the cards reload in place (numbers roll, nothing re-enters).
@@ -115,6 +124,13 @@ import SwiftUI
                 AnyView(SessionNativeVerificationView().modifier(MerchantVerificationPopupCompanionModifier(flow: session.nativeVerificationFlow)))
             })
             .toolbar {
+                ToolbarItem(placement:.topBarTrailing) {
+                    Button { showsEditProfile = true } label: {
+                        Label("profile.edit.title", systemImage: "pencil")
+                    }
+                    .accessibilityLabel(Text("profile.edit.title"))
+                    .accessibilityIdentifier("account.toolbar.editProfile")
+                }
                 ToolbarItem(placement:.topBarTrailing) {
                     Button {
                         if settingsGuideHandoff.begin() { showsSettings=true }
@@ -219,17 +235,76 @@ import SwiftUI
         .onChange(of: scenePhase) { _, phase in savedPostOwner.setForeground(phase == .active); savedTopicOwner.setForeground(phase == .active) }
     }
 
+    /// G11 mp-5: Clean entry bar for separate 城市定向 & 自由探索 ticket wallets, orders, passes, and messages.
+    private var quickEntryBar: some View {
+        CYGroupedSectionCard {
+            HStack(spacing: CYDS.Space.x2) {
+                quickEntryButton(titleKey: "ticketWallet.type.route", systemImage: "map", id: "account.entry.orienteeringTickets") {
+                    showsTickets = true
+                }
+                quickEntryButton(titleKey: "ticketWallet.type.explore", systemImage: "safari", id: "account.entry.freeExploreTickets") {
+                    showsTickets = true
+                }
+                NavigationLink {
+                    SessionOwnedOrdersView(session: session).cyPushedChrome()
+                } label: {
+                    quickEntryLabel(titleKey: "profile.orders.title", systemImage: "bag")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("account.entry.orders")
+                quickEntryButton(titleKey: "mp.account.passes", systemImage: "ticket", id: "account.entry.passes") {
+                    showsTicketPass = true
+                }
+                quickEntryButton(titleKey: "messaging.title", systemImage: "bubble.left.and.bubble.right", id: "account.entry.messages") {
+                    showsPassportMessages = true
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("account.quickEntryBar")
+    }
+
+    private func quickEntryButton(titleKey: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            quickEntryLabel(titleKey: titleKey, systemImage: systemImage)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func quickEntryLabel(titleKey: LocalizedStringKey, systemImage: String) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Image(systemName: systemImage)
+                .imageScale(.medium)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: 40, height: 40)
+                .background(CYDS.Tone.raised, in: Circle())
+                .accessibilityHidden(true)
+            Text(titleKey)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
     /// MP 项目: 订单 → 项目 → 视频悬赏 → 我的资产 (账户余额 · 通行证与礼品), then the app-only rows.
     @ViewBuilder private var mineTabSections: some View {
-        MotionR2ChecklistSection() // motion r2 R10: first-run checklist (hidden once done or off)
-        ProfileAccountLinks(reader:session.profileReader,scoreAppealsDestination:{ AnyView(MemberScoreAppealListView(session: session)) },ordersDestination:{ AnyView(SessionOwnedOrdersView(session: session)) },participantReader:session.participantReader,participantCoordinator:session.participantCoordinator,orderLifecycleCoordinator:session.orderLifecycleCoordinator, mediaScope:session.platformConsumers.scope, makeExternalMaps:session.platformConsumers.mapsFactory, part: .orders)
+        CYGroupedSectionCard {
+            MotionR2ChecklistSection() // motion r2 R10: first-run checklist (hidden once done or off)
+            ProfileAccountLinks(reader:session.profileReader,scoreAppealsDestination:{ AnyView(MemberScoreAppealListView(session: session)) },ordersDestination:{ AnyView(SessionOwnedOrdersView(session: session)) },participantReader:session.participantReader,participantCoordinator:session.participantCoordinator,orderLifecycleCoordinator:session.orderLifecycleCoordinator, mediaScope:session.platformConsumers.scope, makeExternalMaps:session.platformConsumers.mapsFactory, part: .orders)
+        }
         // MP 我的项目 (管理全部): the same project preview the public profile 我的 tab shows; legacy host keeps the creator rows.
         if showsPassportOverview {
-            ProfileSelfProjectsEntry(memberID: account.id, accountReader: session.socialAccountReader,
-                access: .init(session: session), isCurrent: { session.account?.id == account.id }, refreshTrigger: memberRefreshToken)
+            CYGroupedSectionCard {
+                ProfileSelfProjectsEntry(memberID: account.id, accountReader: session.socialAccountReader,
+                    access: .init(session: session), isCurrent: { session.account?.id == account.id }, refreshTrigger: memberRefreshToken)
+            }
         }
         MPParityAccountLinks(part: .bounty) // promo / video bounty; hidden until their bindings are injected
-        Section("wallet.assets") {
+        CYGroupedSectionCard("wallet.assets") {
             // mp-mine r3: MP 我的 → 我的资产 is a row on the 我的 tab for every host (the Passport circle row is gone).
             // MP pc-asset: 账户余额 with the balance (P-49: unknown reads ¥0, never "—") → earnings/wallet.
             // MP 1121 N5: the card folds away only for a known ¥0.00 with no ledger rows.
@@ -241,9 +316,11 @@ import SwiftUI
             MPPassAssetsLink() // 通行证与礼品 under assets; hidden until its binding is injected, and for merchants
         }
         // App-only rows after the MP sections (MP 我的发票 is a 设置 row: SettingsInvoiceEntry, MP shezhi.js goInvoice).
-        PlayerJourneyAccountLinks()
-        if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
-        MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
+        CYGroupedSectionCard {
+            PlayerJourneyAccountLinks()
+            if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
+            MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
+        }
     }
 
     /// MP 帖文: the member's own posts (and bookmarks), shown only when the community bundle is readable.
@@ -251,12 +328,16 @@ import SwiftUI
     @ViewBuilder private var postsTabSections: some View {
         let actions = session.socialActionCoordinator
         if actions.identity.accountID == account.id {
-            OwnProfileComposerHost(actions: actions, offline: session.socialAccountReader.isOfflineExample, workspace: session.squareWorkspace())
+            CYGroupedSectionCard {
+                OwnProfileComposerHost(actions: actions, offline: session.socialAccountReader.isOfflineExample, workspace: session.squareWorkspace())
+            }
         }
-        ProfileAuthorPostsSection(memberID: account.id, accountReader: session.socialAccountReader,
-                                  squareReader: session.squareReader, actions: actions, refreshTrigger: memberRefreshToken)
-        OwnProfileClubPostsSection()
-        SquareMineAccountLinks() // 我的帖文 / 我的收藏 full lists; hidden without the G4 capability bundle
+        CYGroupedSectionCard {
+            ProfileAuthorPostsSection(memberID: account.id, accountReader: session.socialAccountReader,
+                                      squareReader: session.squareReader, actions: actions, refreshTrigger: memberRefreshToken)
+            OwnProfileClubPostsSection()
+            SquareMineAccountLinks() // 我的帖文 / 我的收藏 full lists; hidden without the G4 capability bundle
+        }
     }
 
     /// The member's own public profile (关于 row and the ··· menu).
@@ -276,7 +357,8 @@ import SwiftUI
     @ViewBuilder private var achievementsTabSections: some View {
         MemberAchievementMetricsSection(growth: session.growthCenterReader, refreshToken: memberRefreshToken,
                                         // A1-07: 积分 opens 积分明细 directly (MP goPointsHistory); 如何获取积分 opens 积分任务.
-                                        onOpenPoints: { showsPointsLedger = true }, onOpenPointsHelp: { showsPointsHelp = true }) {
+                                        onOpenPoints: { showsPointsLedger = true }, onOpenPointsHelp: { showsPointsHelp = true },
+                                        groupedCard: true) {
             NavigationLink { GrowthCenterView(reader:session.growthCenterReader).id(session.growthCenterReader.scope)
                     .environment(\.growthExploreHomeAction, onOpenGuideDestination.map { open in { open(.home) } })
                     .cyPushedChrome()
@@ -285,17 +367,19 @@ import SwiftUI
             }.accessibilityIdentifier("account.growthCenter")
         }
         if showsPassportOverview {
-            PassportOverviewSection(reader: session.roamExperienceReader, album: session.roamAlbumMetadataReader, growth: session.growthCenterReader, refreshToken: memberRefreshToken, onOpenTickets: { showsTicketPass = true },
-                                    // verify-r1: 票夹 is the card's pill; no second 票夹 circle 250 pt lower (same destination).
-                                    showsTicketsAction: false,
-                                    // mp-mine r3: MP 成就 has no Wallet / Messages buttons; Wallet is a 我的 → 我的资产 row, Messages the toolbar entry.
-                                    showsActions: false,
-                                    onOpenWallet: { showsPassportWallet = true }, onOpenMessages: { showsPassportMessages = true },
-                                    onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
-                                    onOpenBadges: { showsPassportBadges = true },
-                                    badgeWall: session.profileReader)
+            CYGroupedSectionCard {
+                PassportOverviewSection(reader: session.roamExperienceReader, album: session.roamAlbumMetadataReader, growth: session.growthCenterReader, refreshToken: memberRefreshToken, onOpenTickets: { showsTicketPass = true },
+                                        // verify-r1: 票夹 is the card's pill; no second 票夹 circle 250 pt lower (same destination).
+                                        showsTicketsAction: false,
+                                        // mp-mine r3: MP 成就 has no Wallet / Messages buttons; Wallet is a 我的 → 我的资产 row, Messages the toolbar entry.
+                                        showsActions: false,
+                                        onOpenWallet: { showsPassportWallet = true }, onOpenMessages: { showsPassportMessages = true },
+                                        onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
+                                        onOpenBadges: { showsPassportBadges = true },
+                                        badgeWall: session.profileReader)
+            }
         }
-        Section("account.section.collection") {
+        CYGroupedSectionCard("account.section.collection") {
             ProfileAccountLinks(reader:session.profileReader, part: .collection)
             NavigationLink { SessionCollectionAlbumView(initial: .object).environmentObject(session).cyPushedChrome() } label: {
                 Label { Text("objects.title") } icon: { AccountPublishMPRowIcon(MPAsset.FeatureIcon.object3d) } // MP album 藏品 object-3d.png
@@ -310,18 +394,20 @@ import SwiftUI
 
     /// MP 关于: 个人介绍 / 兴趣标签 / 加入时间 → 探索与更多 (优惠券, 邀请好友) → 当前权益, then the app-only rows.
     @ViewBuilder private var aboutTabSections: some View {
-        MemberAboutSection(snapshot: aboutSnapshot, onEdit: { showsEditProfile = true })
-        AccountCollectionAccountLinks(reader:session.accountCollectionReader,onOpenTopic:{
-            guard let selected = session.profileFavoritesReader.selectTopic($0, renderedScope: session.profileFavoritesReader.scope) else { return }
-            _ = savedTopicOwner.open(selected, scope: session.profileFavoritesReader.scope)
-        },rewards:session.nonCashRewardReader,pledge:session.makeRewardPledgeEntry(),onOpenPost:{
-            guard let selected = session.profileFavoritesReader.selectPost($0, renderedScope: session.profileFavoritesReader.scope) else { return }
-            _ = savedPostOwner.open(selected, scope: session.profileFavoritesReader.scope)
-        }, favoriteRemoval: session.makeProfileFavoriteRemovalController(scope: session.profileFavoritesReader.scope), couponReader: session.profileOwnedCouponReader, favoritesReader: session.profileFavoritesReader, rewardMerchant: session.readOnlyPublicMerchantHomeContext, communityGate: session.squareReader)
-            .environment(\.topicUnlikeController, session.makeTopicUnlikeController())
-            .id(session.accountCollectionReader.scope)
+        MemberAboutSection(snapshot: aboutSnapshot, onEdit: { showsEditProfile = true }, groupedCard: true)
+        CYGroupedSectionCard {
+            AccountCollectionAccountLinks(reader:session.accountCollectionReader,onOpenTopic:{
+                guard let selected = session.profileFavoritesReader.selectTopic($0, renderedScope: session.profileFavoritesReader.scope) else { return }
+                _ = savedTopicOwner.open(selected, scope: session.profileFavoritesReader.scope)
+            },rewards:session.nonCashRewardReader,pledge:session.makeRewardPledgeEntry(),onOpenPost:{
+                guard let selected = session.profileFavoritesReader.selectPost($0, renderedScope: session.profileFavoritesReader.scope) else { return }
+                _ = savedPostOwner.open(selected, scope: session.profileFavoritesReader.scope)
+            }, favoriteRemoval: session.makeProfileFavoriteRemovalController(scope: session.profileFavoritesReader.scope), couponReader: session.profileOwnedCouponReader, favoritesReader: session.profileFavoritesReader, rewardMerchant: session.readOnlyPublicMerchantHomeContext, communityGate: session.squareReader)
+                .environment(\.topicUnlikeController, session.makeTopicUnlikeController())
+                .id(session.accountCollectionReader.scope)
+        }
         // MP 探索与更多: 我的优惠券 (above) then 邀请好友, before 当前权益.
-        Section {
+        CYGroupedSectionCard {
             // mp-mine r3: MP 邀请好友 (profile wxml:541) opens the personal code (/api/user/player-code), so the code row leads here.
             if session.playerGapService != nil {
                 NavigationLink { Form { Section { PlayerCodeAndJoinSection() } }.navigationTitle(Text("playerGap.playerCode.title")).navigationBarTitleDisplayMode(.inline).cyPushedChrome() } label: {
@@ -336,9 +422,9 @@ import SwiftUI
                 Label("door.inviter.title", systemImage: "person.badge.plus")
             }.accessibilityIdentifier("door.inviter.entry")
         }
-        MemberBenefitsSection(reader: session.memberHomeReader, earningsDestination: { AnyView(SessionWalletCommerceView().id(session.walletCommerceScope)) })
+        MemberBenefitsSection(reader: session.memberHomeReader, earningsDestination: { AnyView(SessionWalletCommerceView().id(session.walletCommerceScope)) }, groupedCard: true)
         // App-only rows after the MP 关于 sections.
-        Section {
+        CYGroupedSectionCard {
             NavigationLink { publicProfileDestination } label: {
                 Label("social.profile", systemImage: "person.crop.rectangle")
             }.accessibilityIdentifier("account.publicProfile")
@@ -347,8 +433,10 @@ import SwiftUI
                 Label("profile.edit.title", systemImage: "pencil")
             }.accessibilityIdentifier("account.editProfile")
         }
-        ProfileLocalCoverSection(owner: localCoverOwner, reader: session.socialAccountReader)
-        Section {
+        CYGroupedSectionCard {
+            ProfileLocalCoverSection(owner: localCoverOwner, reader: session.socialAccountReader)
+        }
+        CYGroupedSectionCard {
             if !showsPassportOverview { // Passport has the Messages circle action instead
                 NavigationLink { SessionMessagingHome(session: session).cyPushedChrome() } label: {
                     HStack {
@@ -367,14 +455,14 @@ import SwiftUI
         }
         // P2-5: no 私人主页 row while the deployment has no private-home service (no dead "disabled" page).
         if privateHomeCoordinator != nil {
-        Section {
+        CYGroupedSectionCard {
             PrivateHomeAccountLink(coordinator: privateHomeCoordinator)
                 .environment(\.nativeHomeReturnSelection, nativeHomeReturnSelection)
         }
         }
         // mp-mine r3: 城瘾玩法, location sharing, 投诉建议, 我的举报, teams and support live in Settings (MP pages/shezhi).
         if WelcomeView.showsMerchantChoice && PlayerLaunch.merchantCenterEnabled { // Lane G: coop row hidden in Release
-        Section {
+        CYGroupedSectionCard {
             Button { showsCooperation=true } label: {
                 Label("cooperation.title", systemImage: "person.2")
             }
@@ -383,7 +471,7 @@ import SwiftUI
         }
         // Passport has one sign-out: Settings (settings.signOut). The legacy account page keeps its own.
         if !showsPassportOverview {
-        Section {
+        CYGroupedSectionCard {
             // Native spec §3.6: sign out is a neutral centred row (deleting the account is the destructive one).
             Button {
                 logoutConfirmation = session.signOutConfirmation(accountID: account.id)

@@ -65,6 +65,9 @@ import UIKit
     @State private var revealSettled = false
     /// VIDEO-r11-1: the chapter film shown once when the chapter opens.
     @State private var chapterVideo: ChapterVideoItem?
+    /// G11 mp-5: haptic trigger for the persistent top-left mini-map radar button.
+    @State private var radarTapCount = 0
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let readingStore = ChapterReadingPositionStore()
     private var readingKey: String? {
@@ -343,6 +346,7 @@ import UIKit
         chapterStoryCovers
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) { PlayReaderHUD(model: model) } // G8 map_hud: MP top stack over the story
+            .overlay(alignment: .topLeading) { miniMapRadarButton }
             .cyPageTitle(verbatim: readerTitle)
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
@@ -354,6 +358,67 @@ import UIKit
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
             .modifier(PlayWave2DockHost(model: model, chapterID: chapterID, hidden: showGate || chapterVideo != nil || zoomedImage != nil || !visible, onMap: leave, nodeDestination: nodeDestination, ground: storyGround)) // G8 tools_popups #18-#20; G10-polish 1
+    }
+
+    /// G11 mp-5: MP `pages/play/index.wxml` L77-85 persistent top-left GTA-style mini-map radar button.
+    /// Always visible while reading the story flow; tapping toggles back to the full map.
+    @ViewBuilder private var miniMapRadarButton: some View {
+        if visible && !showGate && !showStartState && chapterVideo == nil && zoomedImage == nil {
+            Button {
+                radarTapCount += 1
+                leave()
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    ZStack {
+                        Circle()
+                            .fill(storyGround.opacity(0.75))
+                            .frame(width: 30, height: 30)
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                            .frame(width: 30, height: 30)
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                            .frame(width: 18, height: 18)
+                        Image(systemName: "location.north.fill")
+                            .imageScale(.small)
+                            .foregroundStyle(Color.white)
+                            .accessibilityHidden(true)
+                    }
+                    if let dist = miniMapRadarDistance {
+                        Text(verbatim: dist)
+                            .cyText(.meta)
+                            .monospacedDigit()
+                            .foregroundStyle(Color.white)
+                            .padding(.trailing, CYDS.Space.x1)
+                    }
+                }
+                .padding(CYDS.Space.x1)
+                .frame(minWidth: 44, minHeight: 44)
+                .cyGlass(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.impact(weight: .light), trigger: radarTapCount)
+            .padding(.leading, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x2)
+            .accessibilityLabel(Text("chapterHold.backToMap"))
+            .accessibilityIdentifier("chapterStory.miniMapRadar")
+        }
+    }
+
+    private var miniMapRadarDistance: String? {
+        guard model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
+              let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
+              let node = snapshot.visibleNodes.first(where: { $0.id == id }) else { return nil }
+        let stop = PlayHUDReading.nextStop(
+            node: node,
+            snapshot: snapshot,
+            elapsedSeconds: 0,
+            heading: nil,
+            fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
+            chinese: locale.language.languageCode?.identifier == "zh",
+            unnamed: appLocalized("playRoute.unnamedStop", locale: locale)
+        )
+        return stop.distanceText
     }
 
     private var chapterStartState: some View {
@@ -469,12 +534,16 @@ import UIKit
     private var chapterScroll: some View {
         ScrollViewReader { reader in
             ScrollView {
-                chapterColumn
-                    .padding(CYSpacing.pageHorizontal)
-                    .padding(.bottom, CYDS.Size.tabBar + CYDS.Space.x6)
-                    .frame(maxWidth: 720).frame(maxWidth: .infinity)
-                    .simultaneousGesture(TapGesture().onEnded { revealSettled = true })
+                VStack(spacing: 0) {
+                    chapterFullBleedHero
+                    chapterColumn
+                        .padding(CYSpacing.pageHorizontal)
+                        .padding(.bottom, CYDS.Size.tabBar + CYDS.Space.x6)
+                        .frame(maxWidth: 720).frame(maxWidth: .infinity)
+                }
+                .simultaneousGesture(TapGesture().onEnded { revealSettled = true })
             }
+            .ignoresSafeArea(edges: .top)
             .coordinateSpace(.named(Self.scrollSpace))
             .background(GeometryReader { proxy in
                 Color.clear
@@ -500,6 +569,56 @@ import UIKit
                 }
             }
         }
+    }
+
+    /// G11 mp-5: Full-bleed edge-to-edge cover or atmosphere art at top of story reading mode (0 pt horizontal margins,
+    /// progressive blur + gradient melt into `storyGround`).
+    @ViewBuilder private var chapterFullBleedHero: some View {
+        if visible, chapter != nil, !model.leadHolds(chapterID: chapterID) {
+            if let coverURL = chapterHeroCoverURL {
+                CYFullBleedHero(height: 280, blurStart: 0.36) {
+                    CYAsyncImage(url: coverURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        storyGround
+                    }
+                } caption: {
+                    EmptyView()
+                }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.55),
+                            .init(color: storyGround, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+                }
+                .accessibilityHidden(true)
+            } else {
+                LinearGradient(
+                    stops: [
+                        .init(color: (themeLook?.colors.a.swiftUIColor ?? storyGround).opacity(0.28), location: 0),
+                        .init(color: storyGround, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 140)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var chapterHeroCoverURL: URL? {
+        let topicCover = model.snapshot?.result.themeFacts.coverURL?.absoluteString
+        if let url = PlayThemeCoverResolver.url(chapterCover: chapter?.cover, topicCover: topicCover) {
+            return url
+        }
+        return PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)?.coverURL
     }
 
     /// Same column (leading). Each child is its own expression; empty pieces add no row.
