@@ -30,98 +30,133 @@ import SwiftUI
         let records = historyRead.records(for: reader)
         let error = historyRead.error(for: reader)
         let loaded = historyRead.loaded(for: reader)
-        // N-RHIST (r10): a system List of NavigationLink rows (MP subpackageRoam/history/index.wxml).
-        List {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
+                    .padding(.horizontal, CYDS.Space.pageX)
                 if let error {
-                    if RoamHistoryErrorPresentation.resolve(error: error) == .denied {
-                        Label("roam.history.denied", systemImage: "lock")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("roam.experience.history.denied")
-                    } else { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.history.loadFailed") }
+                    CYGroupedSectionCard {
+                        if RoamHistoryErrorPresentation.resolve(error: error) == .denied {
+                            Label("roam.history.denied", systemImage: "lock")
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("roam.experience.history.denied")
+                        } else { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.history.loadFailed") }
+                    }
                 }
                 // MP history-loading: 正在读取漫游记录… in words (P10), not a bare spinner.
-                else if !loaded { CYSkeleton(variant: .row, label: "roamSub.w208.history.loading").listRowBackground(Color.clear) }
+                else if !loaded {
+                    CYGroupedSectionCard {
+                        CYSkeleton(variant: .row, label: "roamSub.w208.history.loading")
+                    }
+                }
                 else if records.isEmpty {
                     RoamHistoryRemoteStatusBanner()   // RHIST-2
-                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool) }
-                    if let keys = localWalk.noticeKeys(reader: reader) {
-                        CYEmptyState(systemImage: "pause.circle", LocalizedStringKey(keys.title), detail: LocalizedStringKey(keys.hint),
-                                     actionTitle: "roam.historyLocal.backToMap", actionIdentifier: "roam.history.backToMap",
-                                     action: { dismissHistory() })
-                            .accessibilityIdentifier("roam.experience.history.unfinished")
-                    } else {
-                        // MP scene-roam-history: cy-empty kind="empty" (MP illustration), 还没有漫游记录, no sub, 出发第一次漫游.
-                        CYEmptyState(systemImage: "tray", "roam.experience.historyEmpty",
-                                     actionTitle: "roamSub.w208.history.emptyCTA", actionIdentifier: "roam.history.startFirst",
-                                     actionStyle: .primary,
-                                     action: { if liveDestination != nil { startFirstWalk = true } else { dismissHistory() } })
-                            // The 出发第一次漫游 destination is declared on the List below, never inside this lazy row.
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("roam.experience.history.empty")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    if toolsReader != nil {
+                        RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool)
+                            .padding(.horizontal, CYDS.Space.pageX)
                     }
-                    if localWalk.failed(reader: reader) { unreadableNotice }
+                    CYGroupedSectionCard {
+                        if let keys = localWalk.noticeKeys(reader: reader) {
+                            CYEmptyState(systemImage: "pause.circle", LocalizedStringKey(keys.title), detail: LocalizedStringKey(keys.hint),
+                                         actionTitle: "roam.historyLocal.backToMap", actionIdentifier: "roam.history.backToMap",
+                                         action: { dismissHistory() })
+                                .accessibilityIdentifier("roam.experience.history.unfinished")
+                        } else {
+                            // MP scene-roam-history: cy-empty kind="empty" (MP illustration), 还没有漫游记录, no sub, 出发第一次漫游.
+                            CYEmptyState(systemImage: "tray", "roam.experience.historyEmpty",
+                                         actionTitle: "roamSub.w208.history.emptyCTA", actionIdentifier: "roam.history.startFirst",
+                                         actionStyle: .primary,
+                                         action: { if liveDestination != nil { startFirstWalk = true } else { dismissHistory() } })
+                                // The 出发第一次漫游 destination is declared on the ScrollView below, never inside this lazy row.
+                                .accessibilityElement(children: .contain)
+                                .accessibilityIdentifier("roam.experience.history.empty")
+                        }
+                    }
+                    if localWalk.failed(reader: reader) {
+                        CYGroupedSectionCard { unreadableNotice }
+                    }
                     if liveEntry.canOpen(reader: reader, hasDestination: liveDestination != nil) {
                         let presentationID = liveEntry.presentationID
                         Button("roam.experience.live", systemImage: "figure.walk") {
                             liveEntry.activate(reader: reader, hasDestination: liveDestination != nil, presentationID: presentationID)
                         }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false)).frame(maxWidth: .infinity)
+                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("roam.experience.history.live.open")
                     }
                 } else {
                     // RHIST-7: the local-unreadable warning also shows above existing rows (MP index.wxml:7).
-                    if localWalk.failed(reader: reader) { unreadableNotice }
+                    if localWalk.failed(reader: reader) {
+                        CYGroupedSectionCard { unreadableNotice }
+                    }
                     RoamHistoryRemoteStatusBanner()   // RHIST-2: server page unreadable, local rows only
+                        .padding(.horizontal, CYDS.Space.pageX)
                     let summary = RoamHistorySummary(records)
                     // Mini-program order: total (big km, then trips and shops), tools, then run cards.
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Group {
-                                if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
-                                    Text(distance, format: .number.precision(.fractionLength(2)))
-                                } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+                    CYGroupedSectionCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                                Group {
+                                    if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
+                                        Text(distance, format: .number.precision(.fractionLength(2)))
+                                            .cyNumericRoll(distance)
+                                    } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+                                }
+                                .cyText(.display, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .cyWrapText()
+                                Text("roam.history.km").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text2)
                             }
-                            .cyText(.data2XL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                            .contentTransition(.numericText())
-                            .cyWrapText()
-                            Text("roam.history.km").cyText(.cardTitle).foregroundStyle(CYColor.textSecondary)
+                            .accessibilityElement(children: .combine)
+                            // 次漫游 · 家店 · 用时 columns under the total, as in the mini-program.
+                            RoamHistoryParityStrip(records: records)
                         }
-                        .accessibilityElement(children: .combine)
-                        // 次漫游 · 家店 · 用时 columns under the total, as in the mini-program.
-                        RoamHistoryParityStrip(records: records)
                     }
-                    if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool) }
+                    if toolsReader != nil {
+                        RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
                     ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                         if RoamHistoryMonthHead.isNewMonth(record, after: index > 0 ? records[index - 1] : nil), let date = record.recordedAt {
                             RoamHistoryMonthHead(date: date)
+                                .padding(.horizontal, CYDS.Space.pageX)
                         }
                         // Mini-program RunCard: route sketch on top, then route icon + title with dateCard, three stats, badges.
                         NavigationLink { RoamHistoryDetailView(reader: reader, timestamp: record.ts, hero: hero) } label: {
-                                VStack(alignment: .leading, spacing: 12) {
+                            CYGroupedSectionCard {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                     RoamRouteThumbView(record: record) // ROAM-r11-10: real basemap when the track has coordinates
                                     // a11y-dt r3: at accessibility sizes the date goes under the title instead of squeezing it.
                                     let titleLayout = historyTypeSize.isAccessibilitySize
-                                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
+                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYDS.Space.x2))
                                     titleLayout {
-                                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
                                             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                                                .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
-                                            RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
+                                                .cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
+                                            RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYDS.Tone.text).cyWrapText()
                                         }
-                                        if !historyTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                                        if !historyTypeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
                                         RoamRunCardDateText(record: record)
                                     }
                                     RoamRunCardParityMeta(record: record)
                                 }
+                            }
                         }
-                            .cyHeroSource(record.ts, in: hero)
-                            .accessibilityLabel(record.portRunCardAccessibilityLabel(locale: historyLocale))
-                            .accessibilityIdentifier("roam.experience.history.record")
+                        .buttonStyle(.plain)
+                        .cyHeroSource(record.ts, in: hero)
+                        .accessibilityLabel(record.portRunCardAccessibilityLabel(locale: historyLocale))
+                        .accessibilityIdentifier("roam.experience.history.record")
                     }
                 }
-        }.listStyle(.insetGrouped).cyPageTitle("roam.experience.history").cyHideTabBar()
+            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyPlainPlayer()
+        .cyPageTitle("roam.experience.history").cyHideTabBar()
             .task(id: RoamHistoryLiveOwner(reader: reader)) { load() }
             .onAppear { liveEntry.appear() }
             .onDisappear { liveEntry.disappear() }
@@ -394,114 +429,148 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     private var currentLoaded: Bool { loadedOwner == readKey && loaded }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
+                    .padding(.horizontal, CYDS.Space.pageX)
                 // mp-states r3 (MP scene-roam-session wxml:5): 这次漫游无法打开 · 重试.
-                if let error = currentError { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.session.openFailed") }
-                else if let record = currentRecord {
+                if let error = currentError {
+                    CYGroupedSectionCard { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.session.openFailed") }
+                } else if let record = currentRecord {
                     // Mini-program scene-roam-session: date · time under 本次漫游, the 本次路线 replay card,
                     // the 总距离 / 时长 / 探店 / 探索度 rows, then 解锁奖励 and 点亮地点, each with its own empty line.
                     RoamSessionParityHeader(record: record)
-                    RoamExperienceCard {
-                        VStack(alignment: .leading, spacing: 12) {
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    CYGroupedSectionCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                             let eyebrowLayout = detailTypeSize.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
                                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                             eyebrowLayout {
-                                Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                                Text("roamSub.w208.session.routeEyebrow")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
                                     .accessibilityAddTraits(.isHeader)
-                                if !detailTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                                if !detailTypeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
                                 if let date = record.recordedAt {
                                     // MP scene-roam-session wxml:14 `dateFull` (M月D日 周X, no year).
                                     Text(date, format: .dateTime.month().day().weekday(.abbreviated))
-                                        .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                        .cyText(.caption)
+                                        .foregroundStyle(CYDS.Tone.text2)
                                 }
                             }
                             RoamSavedRouteReplayView(reader: reader, record: record).environment(\.roamSketchSessionEmptyCopy, true)
                         }
                     }
-                    RoamRecordedStats(record: record)
+                    CYGroupedSectionCard {
+                        RoamRecordedStats(record: record)
+                    }
                     let medals = RoamMedalShareSelection.selections(for: record)
-                    Text("roam.experience.rewards").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
-                    if medals.isEmpty {
-                        Text("roam.experience.rewardsEmpty").foregroundStyle(CYColor.textSecondary)
-                    }
-                    ForEach(medals) { medal in
-                        Button { showShare = false; selectedMedal = medal } label: {
-                            HStack(spacing: CYSpacing.md) {
-                                // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
-                                Image(systemName: "star.fill").font(.title3).foregroundStyle(CYColor.brand)
-                                    .frame(width: 32).accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: medal.card.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                                    Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    CYGroupedSectionCard("roam.experience.rewards") {
+                        if medals.isEmpty {
+                            Text("roam.experience.rewardsEmpty")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        ForEach(Array(medals.enumerated()), id: \.element.id) { idx, medal in
+                            if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            Button { showShare = false; selectedMedal = medal } label: {
+                                HStack(spacing: CYDS.Space.x3) {
+                                    // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
+                                    Image(systemName: "star.fill")
+                                        .cyText(.cardTitle)
+                                        .foregroundStyle(CYDS.Tone.accent)
+                                        .frame(width: 32)
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: medal.card.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                                        Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "square.and.arrow.up").foregroundStyle(CYDS.Tone.text3)
                                 }
-                                Spacer(minLength: 0)
-                                Image(systemName: "square.and.arrow.up").foregroundStyle(CYColor.textTertiary)
-                            }
-                            .frame(minHeight: 44, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
-                        // G6-a11y: the English ": " was also spoken in Chinese; join with the reader's own separator.
-                        .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("roam.medalShare.open", locale: detailLocale),
-                                                                         medal.card.name, locale: detailLocale)))
-                        .accessibilityIdentifier("roam.medalShare.open." + medal.card.kind.rawValue)
-                    }
-                    // Design pass roam (P8): a kept medal has two exits, share (above) and the collection.
-                    if !medals.isEmpty {
-                        NavigationLink { RoamBadgeWallDestination(roamReader: reader) } label: {
-                            Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
                                 .frame(minHeight: 44, alignment: .leading)
-                        }
-                        .accessibilityIdentifier("roam.experience.session.collection")
-                    }
-                    Text("roam.experience.recordedPlaces").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
-                    if record.pois.isEmpty {
-                        Text("roam.experience.recordedPlacesEmpty").foregroundStyle(CYColor.textSecondary)
-                    }
-                    ForEach(Array(record.pois.enumerated()), id: \.offset) { _, place in
-                        // MP rw__row: icon by cat (shop / park / landmark), name, then the 点亮 category line.
-                        HStack(spacing: CYSpacing.md) {
-                            Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
-                                .font(.title3).foregroundStyle(.secondary)
-                                .frame(width: 32).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                RoamTitle(place.name)
-                                Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYColor.textSecondary)
                             }
+                            .buttonStyle(.plain)
+                            // G6-a11y: the English ": " was also spoken in Chinese; join with the reader's own separator.
+                            .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("roam.medalShare.open", locale: detailLocale),
+                                                                             medal.card.name, locale: detailLocale)))
+                            .accessibilityIdentifier("roam.medalShare.open." + medal.card.kind.rawValue)
                         }
-                        .accessibilityElement(children: .combine)
+                        // Design pass roam (P8): a kept medal has two exits, share (above) and the collection.
+                        if !medals.isEmpty {
+                            Divider().overlay(CYDS.Tone.hairline)
+                            NavigationLink { RoamBadgeWallDestination(roamReader: reader) } label: {
+                                Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
+                                    .cyText(.label)
+                                    .foregroundStyle(CYDS.Tone.link)
+                                    .frame(minHeight: 44, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("roam.experience.session.collection")
+                        }
+                    }
+                    CYGroupedSectionCard("roam.experience.recordedPlaces") {
+                        if record.pois.isEmpty {
+                            Text("roam.experience.recordedPlacesEmpty")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        ForEach(Array(record.pois.enumerated()), id: \.offset) { idx, place in
+                            if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                            // MP rw__row: icon by cat (shop / park / landmark), name, then the 点亮 category line.
+                            HStack(spacing: CYDS.Space.x3) {
+                                Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .frame(width: 32)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    RoamTitle(place.name)
+                                    Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                     Button { showShare = true } label: {
                         Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("roam.share.open")
                 } else if currentLoaded {
                     // Mini-program empty state: 找不到这次漫游 with one way back to the history list.
-                    CYEmptyState(systemImage: "info.circle", "roam.experience.recordMissing",
-                                 actionTitle: "roamSub.w208.session.missingBack", action: { dismiss() })
-                        .accessibilityIdentifier("roam.experience.history.missing")
+                    CYGroupedSectionCard {
+                        CYEmptyState(systemImage: "info.circle", "roam.experience.recordMissing",
+                                     actionTitle: "roamSub.w208.session.missingBack", action: { dismiss() })
+                            .accessibilityIdentifier("roam.experience.history.missing")
+                    }
                 } else {
                     // MP scene-roam-session loading: 正在读取本次漫游 (not the map's loading line).
-                    CYSkeleton(variant: .detail, label: "roam.session.loading")
-                }
-            }.padding()
-        }.background(CYColor.bgPage.ignoresSafeArea())
-            .modifier(RoamHistoryHeroDestination(id: timestamp, hero: hero))
-            .cyPageTitle("roam.experience.session")
-            .cyHideTabBar()
-            .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
-            .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
-            .cySheet(isPresented: $showShare) { Group { if let record = currentRecord { NavigationStack { RoamHistoryShareView(record: record, reader: reader) } } }.cySheet(detents: [.large]) }
-            .cySheet(item: $selectedMedal) { medal in
-                Group {
-                    if currentRecord == medal.record {
-                        NavigationStack { RoamMedalShareView(selection: medal, reader: reader) }
+                    CYGroupedSectionCard {
+                        CYSkeleton(variant: .detail, label: "roam.session.loading")
                     }
-                }.cySheet(detents: [.large])
+                }
             }
-            .accessibilityIdentifier("roam.experience.session")
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyPlainPlayer()
+        .modifier(RoamHistoryHeroDestination(id: timestamp, hero: hero))
+        .cyPageTitle("roam.experience.session")
+        .cyHideTabBar()
+        .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
+        .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
+        .cySheet(isPresented: $showShare) { Group { if let record = currentRecord { NavigationStack { RoamHistoryShareView(record: record, reader: reader) } } }.cySheet(detents: [.large]) }
+        .cySheet(item: $selectedMedal) { medal in
+            Group {
+                if currentRecord == medal.record {
+                    NavigationStack { RoamMedalShareView(selection: medal, reader: reader) }
+                }
+            }.cySheet(detents: [.large])
+        }
+        .accessibilityIdentifier("roam.experience.session")
     }
     private func load() {
         record = nil; error = nil; loaded = false; loadedOwner = nil

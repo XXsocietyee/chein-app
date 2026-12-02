@@ -61,45 +61,55 @@ extension RootTabSwitch {
     @StateObject private var model = GrowthCenterScreenModel<GrowthCenterOverview>()
     private var key: GrowthCenterLoadKey { GrowthCenterLoadKey(scope: reader.scope) }
     var body: some View {
-        List {
-            if reader.isOfflineExample { Text("growth.offlineExample").cyText(.meta) }
-            if !reader.isAuthenticated { GrowthCenterIssueView(issue: .login) }
-            else if !reader.isConfigured { GrowthCenterIssueView(issue: .notConfigured) }
-            else if model.isLoading || model.loadedKey != key {
-                // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
-                CYSkeleton(variant: .merchantMetric, label: "growth.loading")
-                    .accessibilityIdentifier("growth.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            else if let issue = model.issue(key: key) {
-                GrowthCenterIssueView(issue: issue, retry: reload)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            else if let overview = model.value(key: key) {
-                Group {
-                    if !newlyLitBadges.isEmpty {
-                        Section {
-                            HStack(alignment: .top) {
-                                Image(systemName: "sparkles").cySuccessBounce(trigger: newlyLitBadges.count).accessibilityHidden(true)
-                                GrowthNewlyLitBadges(names: newlyLitBadges)
-                            }
-                            // The whole status is one announcement, never the SF Symbol's
-                            // default "Sparkle" label instead of the newly earned badge names.
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
-                            .accessibilityIdentifier("growth.badges.newlyLit")
-                        }
-                    }
-                    score(overview)
-                    footprint(overview)
-                    badges(overview)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if reader.isOfflineExample {
+                    Text("growth.offlineExample")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
                 }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                // B68: the mini-program page ends with 我的徽章; missions, check-ins and streak live on the profile growth card.
+                if !reader.isAuthenticated {
+                    CYGroupedSectionCard { GrowthCenterIssueView(issue: .login) }
+                } else if !reader.isConfigured {
+                    CYGroupedSectionCard { GrowthCenterIssueView(issue: .notConfigured) }
+                } else if model.isLoading || model.loadedKey != key {
+                    // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
+                    CYGroupedSectionCard {
+                        CYSkeleton(variant: .merchantMetric, label: "growth.loading")
+                            .accessibilityIdentifier("growth.loading")
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let issue = model.issue(key: key) {
+                    CYGroupedSectionCard { GrowthCenterIssueView(issue: issue, retry: reload) }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if let overview = model.value(key: key) {
+                    Group {
+                        scoreHero(overview)
+                        if !newlyLitBadges.isEmpty {
+                            CYGroupedSectionCard {
+                                HStack(alignment: .top) {
+                                    Image(systemName: "sparkles").cySuccessBounce(trigger: newlyLitBadges.count).accessibilityHidden(true)
+                                    GrowthNewlyLitBadges(names: newlyLitBadges)
+                                }
+                                // The whole status is one announcement, never the SF Symbol's
+                                // default "Sparkle" label instead of the newly earned badge names.
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
+                                .accessibilityIdentifier("growth.badges.newlyLit")
+                            }
+                        }
+                        footprint(overview)
+                        badges(overview)
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    // B68: the mini-program page ends with 我的徽章; missions, check-ins and streak live on the profile growth card.
+                }
             }
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyMotion(.smooth, value: model.isLoading)
-        .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
         .refreshable { CYHaptics.impactLight.play(); await load() }
@@ -121,102 +131,138 @@ extension RootTabSwitch {
         .onChange(of: scenePhase) { _, _ in badgePresentationID = UUID() }
         .onChange(of: ObjectIdentifier(reader)) { _, value in latestReaderID = value; badgePresentationID = UUID() }
     }
-    @ViewBuilder private func score(_ overview: GrowthCenterOverview) -> some View {
-        // B68 gc-score-card: avatar + name, the points on the right, then the 总积分榜 row.
-        Section { scoreRows(overview) }
+    @ViewBuilder private func scoreHero(_ overview: GrowthCenterOverview) -> some View {
+        // B68 gc-score-card: full-bleed dark hero with current points + person/rank card beneath.
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            CYFullBleedHero(height: 220, blurStart: 0.28) {
+                MPAsset.BannerCover.coverRoute
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(0.32)
+                    .background(CYDS.Tone.card)
+            } caption: {
+                Text("growth.currentPoints")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                scoreHeroHeadline(overview)
+            }
+            CYGroupedSectionCard {
+                scoreCardDetails(overview)
+            }
+        }
     }
-    @ViewBuilder private func scoreRows(_ overview: GrowthCenterOverview) -> some View {
-        Group {
-            if let board = overview.rank.value {
+    @ViewBuilder private func scoreHeroHeadline(_ overview: GrowthCenterOverview) -> some View {
+        if let board = overview.rank.value {
+            CurA11yPair(
+                leading: person(fallbackName: board.me.nickname),
+                trailing: HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+                    GrowthCenterInteger(value: board.me.score)
+                        .cyText(.display, monospacedDigit: true)
+                        .cyNumericRoll(Double(board.me.score ?? 0))
+                        .foregroundStyle(CYDS.Tone.text)
+                        .cyWrapText()
+                    // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
+                    Group { if board.metric == .exp { Text("growth.unit.exp") } else { Text("growth.unit.point") } }
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("growth.currentPoints"))
+                .accessibilityValue(pointsValue(board.me.score))
+                .accessibilityIdentifier("growth.points")
+            )
+        } else if let issue = overview.rank.issue {
+            if issue == .notConfigured {
+                if sessionProfile != nil { person(fallbackName: nil) }
+            } else {
+                // G8-C: MP growthcenter wxml:23-25 / index.js:161 — a failed rank read keeps the score card with
+                // the person and the score line at — 积分 (scoreText '—'), not another points row.
                 CurA11yPair(
-                    leading: person(fallbackName: board.me.nickname),
-                    trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
-                        GrowthCenterInteger(value: board.me.score).cyText(.data2XL)
-                            .cyNumericRoll(Double(board.me.score ?? 0))
-                            .foregroundStyle(palette.textPrimary)
-                            .cyWrapText()
-                        // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
-                        Group { if board.metric == .exp { Text("growth.unit.exp") } else { Text("growth.unit.point") } }
-                            .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
+                    leading: person(fallbackName: nil),
+                    trailing: HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+                        GrowthCenterInteger(value: nil)
+                            .cyText(.display, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text("growth.unit.point")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("growth.currentPoints"))
-                    .accessibilityValue(pointsValue(board.me.score))
+                    .accessibilityValue(pointsValue(nil))
                     .accessibilityIdentifier("growth.points")
                 )
-                .padding(.vertical, CYSpacing.xs)
-                // G8-C: MP gc-score-rank shows no rank percentage line (growthcenter wxml:28-33).
-                leaderboardRow(rank: board.me.rank)
-            } else if let issue = overview.rank.issue {
-                if issue == .notConfigured {
-                    // GROWTH-5: the person row does not depend on the rank read.
-                    if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
-                    // Own-center points are not leaderboard score/rank and do not fall back
-                    // to the legacy identity-bearing leaderboard while that producer is HOLD.
-                    GrowthCenterMetricRow("profile.selfGrowth.points") {
-                        GrowthCenterInteger(value: overview.center.value?.points)
-                            .cyNumericRoll(Double(overview.center.value?.points ?? 0))
-                    }
-                        .accessibilityIdentifier("growth.normal.points")
-                } else {
-                    // G8-C: MP growthcenter wxml:23-25 / index.js:161 — a failed rank read keeps the score card with
-                    // the person and the score line at — 积分 (scoreText '—'), not another points row.
-                    CurA11yPair(
-                        leading: person(fallbackName: nil),
-                        trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
-                            GrowthCenterInteger(value: nil).cyText(.data2XL).foregroundStyle(palette.textPrimary)
-                            Text("growth.unit.point").cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("growth.currentPoints"))
-                        .accessibilityValue(pointsValue(nil))
-                        .accessibilityIdentifier("growth.points")
-                    )
-                    .padding(.vertical, CYSpacing.xs)
+            }
+        }
+    }
+    @ViewBuilder private func scoreCardDetails(_ overview: GrowthCenterOverview) -> some View {
+        if let board = overview.rank.value {
+            // G8-C: MP gc-score-rank shows no rank percentage line (growthcenter wxml:28-33).
+            leaderboardRow(rank: board.me.rank)
+        } else if let issue = overview.rank.issue {
+            if issue == .notConfigured {
+                // Own-center points are not leaderboard score/rank and do not fall back
+                // to the legacy identity-bearing leaderboard while that producer is HOLD.
+                GrowthCenterMetricRow("profile.selfGrowth.points") {
+                    GrowthCenterInteger(value: overview.center.value?.points)
+                        .cyNumericRoll(Double(overview.center.value?.points ?? 0))
                 }
-                if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
+                .accessibilityIdentifier("growth.normal.points")
+                Divider().overlay(CYDS.Tone.hairline)
+                GrowthNormalLeaderboardHoldView()
+            } else {
                 // MP growthcenter index.js:337-354: the score card's failure reads 排行榜加载失败.
-                else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed") }
-                if reader.offersLeaderboard { leaderboardRow(rank: nil, showsRank: false) }
+                GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed")
+            }
+            if reader.offersLeaderboard {
+                Divider().overlay(CYDS.Tone.hairline)
+                leaderboardRow(rank: nil, showsRank: false)
             }
         }
     }
     /// gc-score-person: the session's avatar and name first, the rank read's nickname only as a fallback.
     private func person(fallbackName: String?) -> some View {
         let name = GrowthCenterFormatting.nonempty(sessionProfile?.name) ?? GrowthCenterFormatting.nonempty(fallbackName)
-        return HStack(spacing: CYSpacing.md) {
+        return HStack(spacing: CYDS.Space.x3) {
             // GROWTH-5: MP growthcenter wxml:20 `profile.avatarUrl || '/images/d_profile.png'`.
             GrowthProfileDisc(name: name, avatar: sessionProfile?.avatar)
             if let name {
-                Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(palette.textPrimary).cyWrapText()
+                Text(verbatim: name).cyText(.body, weight: .medium).foregroundStyle(CYDS.Tone.text).cyWrapText()
             }
         }
     }
     /// 总积分榜 · 第 N 名 (or 总积分榜 when unranked), with 查看榜单 › opening the full board.
     @ViewBuilder private func leaderboardRow(rank: Int?, showsRank: Bool = true) -> some View {
-        HStack(spacing: CYSpacing.sm) {
+        HStack(spacing: CYDS.Space.x2) {
             Group {
                 if let rank { Text("u10.growth.boardRank \(rank)").cyNumericRoll(Double(rank)) } else { Text("u10.growth.board") }
             }
-            .cyText(.body).foregroundStyle(palette.textPrimary)
+            .cyText(.body).foregroundStyle(CYDS.Tone.text)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("growth.myRank"))
             .accessibilityValue(rankValue(rank))
             .accessibilityIdentifier(showsRank ? "growth.myRank" : "u10.growth.boardRow")
-            Spacer(minLength: CYSpacing.sm)
+            Spacer(minLength: CYDS.Space.x2)
             if reader.offersLeaderboard {
                 NavigationLink { GrowthLeaderboardView(reader: reader) } label: {
-                    // GROWTH-9: the List row draws the system disclosure; no hand-made chevron beside it.
-                    Text("growth.board.link")
-                        .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text("growth.board.link")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
                 }
+                .buttonStyle(.plain)
                 .frame(minHeight: 44).accessibilityIdentifier("growth.openLeaderboard")
             }
         }
         .frame(minHeight: 44)
     }
     private func growthHeader(_ key: LocalizedStringKey) -> some View {
-        Text(key).cyText(.sectionTitle).textCase(nil).foregroundStyle(palette.textPrimary).padding(.top, 8)
+        Text(key).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
     }
     /// GROWTH-8 (MP growthcenter index.js:513 `footprintEmpty`): 我的足迹 is left out only when every
     /// shown count is a real zero. A missing count stays unknown (`—`), never a stand-in zero, so it cannot
@@ -236,43 +282,59 @@ extension RootTabSwitch {
     }
     @ViewBuilder private func footprint(_ overview: GrowthCenterOverview) -> some View {
         // 我的足迹 in the mini-program order: 探索值, 徽章 (枚), 完成主题 (个), 累计距离 (km); level sits in the header.
-        if !Self.footprintEmpty(overview) { Section {
-            // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
-            GrowthCenterMetricRow("growth.experience") {
-                if let exp = GrowthCenterFormatting.nonnegative(overview.center.value?.experience) {
-                    HStack(spacing: 2) {
-                        GrowthCenterInteger(value: exp).cyNumericRoll(Double(exp))
-                        Text("growth.unit.exp")
+        if !Self.footprintEmpty(overview) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack {
+                    growthHeader("growth.overview")
+                    Spacer(minLength: CYDS.Space.x2)
+                    if let level = GrowthCenterFormatting.nonnegative(overview.center.value?.level) {
+                        Text("growth.level.value \(max(1, level))")
+                            .cyText(.meta, weight: .semibold)
+                            .cyNumericRoll(Double(max(1, level)))
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
-                } else { GrowthCenterInteger(value: overview.center.value?.experience) }
-            }.accessibilityIdentifier("growth.experience")
-            GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
-                .accessibilityIdentifier("growth.badgeCount")
-            GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }.accessibilityIdentifier("growth.completedTopics")
-            GrowthCenterMetricRow("growth.mileage") {
-                if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
-                    HStack(spacing: 2) {
-                        Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1)))
-                            .cyNumericRoll(mileage)
-                        Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                CYGroupedSectionCard {
+                    // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
+                    GrowthCenterMetricRow("growth.experience") {
+                        if let exp = GrowthCenterFormatting.nonnegative(overview.center.value?.experience) {
+                            HStack(spacing: 2) {
+                                GrowthCenterInteger(value: exp).cyNumericRoll(Double(exp))
+                                Text("growth.unit.exp")
+                            }
+                        } else { GrowthCenterInteger(value: overview.center.value?.experience) }
+                    }.accessibilityIdentifier("growth.experience")
+                    Divider().overlay(CYDS.Tone.hairline)
+                    GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
+                        .accessibilityIdentifier("growth.badgeCount")
+                    Divider().overlay(CYDS.Tone.hairline)
+                    GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }
+                        .accessibilityIdentifier("growth.completedTopics")
+                    Divider().overlay(CYDS.Tone.hairline)
+                    GrowthCenterMetricRow("growth.mileage") {
+                        if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
+                            HStack(spacing: 2) {
+                                Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1)))
+                                    .cyNumericRoll(mileage)
+                                Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
+                            }
+                            // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
+                        } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
+                    }.accessibilityIdentifier("growth.mileage")
+                    // MP index.js:501 overviewError: 部分成长数据暂时不可用.
+                    if let issue = overview.progress.issue {
+                        Divider().overlay(CYDS.Tone.hairline)
+                        GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed")
                     }
-                    // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
-                } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
-            }.accessibilityIdentifier("growth.mileage")
-            // MP index.js:501 overviewError: 部分成长数据暂时不可用.
-            if let issue = overview.progress.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed") }
-            if let issue = overview.completed.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed") }
-        } header: {
-            HStack {
-                growthHeader("growth.overview")
-                Spacer(minLength: 8)
-                if let level = GrowthCenterFormatting.nonnegative(overview.center.value?.level) {
-                    Text("growth.level.value \(max(1, level))").cyNumericRoll(Double(max(1, level)))
+                    if let issue = overview.completed.issue {
+                        Divider().overlay(CYDS.Tone.hairline)
+                        GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed")
+                    }
                 }
             }
-        }
         }
     }
     private func spokenMileage(_ kilometers: Double) -> String {
@@ -286,12 +348,19 @@ extension RootTabSwitch {
         } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
     }
     @ViewBuilder private func badges(_ overview: GrowthCenterOverview) -> some View {
-        Section { badgeRows(overview) } header: {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             HStack {
                 growthHeader("growth.badges")
-                Spacer(minLength: 8)
-                if let count = overview.center.value?.badges.count { Text(count, format: .number).cyNumericRoll(Double(count)).foregroundStyle(palette.textSecondary) }
+                Spacer(minLength: CYDS.Space.x2)
+                if let count = overview.center.value?.badges.count {
+                    Text(count, format: .number)
+                        .cyText(.meta, weight: .semibold)
+                        .cyNumericRoll(Double(count))
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            CYGroupedSectionCard { badgeRows(overview) }
         }
     }
     @ViewBuilder private func badgeRows(_ overview: GrowthCenterOverview) -> some View {
@@ -312,12 +381,13 @@ extension RootTabSwitch {
                                       loading: model.isLoading, hasIssue: model.issue(key: key) != nil || model.value(key: key)?.center.issue != nil) else { return }
                             badgeExploreConsumed = true; badgePresentationID = UUID()
                             onExploreHome()
-                        }.buttonStyle(.cy(.secondary)).frame(minHeight: 44)
+                        }.buttonStyle(.cy(.secondary)).frame(minHeight: CYDS.Size.button)
                             .disabled(badgeExploreConsumed || !badgeVisible || scenePhase != .active)
                             .accessibilityIdentifier("growthExplore.badges.openHome")
                     }
                 }
                 ForEach(Array(center.badges.enumerated()), id: \.offset) { index, badge in
+                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                     GrowthBadgeMomentRow(badge: badge)
                         .accessibilityIdentifier("growth.badge.\(index)")
                 }
@@ -459,7 +529,7 @@ struct GrowthNewlyLitBadges: View {
     let names: [String]
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("growth.badges.newlyLit").cyText(.bodyMedium, weight: .semibold)
+            Text("growth.badges.newlyLit").cyText(.label, weight: .semibold)
             Text(verbatim: names.formatted(.list(type: .and))).fixedSize(horizontal: false, vertical: true)
         }.accessibilityElement(children: .combine)
     }
