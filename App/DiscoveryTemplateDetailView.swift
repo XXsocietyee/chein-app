@@ -869,39 +869,23 @@ struct DiscoveryTopicTemplatePreview: View {
         }
     }
 
-    /// 详情: 剧情 (opening + each chapter: number, name, one line), stats, 节点 cards, medal, cover credit.
+    /// 详情: 剧情 (horizontal 3D flip preview cards + expandable chapter cards), stats, 节点 cards, medal, cover credit.
     @ViewBuilder private func topicDetails(_ item: PublicTopicTemplateDetail) -> some View {
-        if nonempty(item.description) != nil || !item.chapters.isEmpty {
-            CYGroupedSectionCard("u10.template.story") {
-                if let opening = nonempty(item.description) {
-                    DiscoveryClampedText(text: opening, moreKey: "u10.template.cap.expand", lessKey: "u10.template.cap.collapse")
-                        .accessibilityIdentifier("discovery.topicDetail.opening")
-                }
-                ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
-                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
-                        if !(chapter.name ?? "").hasPrefix(TemplateShelfCardCopy.selfOrdinalPrefix) {
-                            Text(verbatim: String(index + 1))
-                                .cyText(.caption, weight: .semibold, monospacedDigit: true)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(minWidth: 28, minHeight: 28)
-                                .background(CYDS.Tone.raised, in: Circle())
-                                .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: chapter.name ?? "")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                            if let text = nonempty(chapter.description) {
-                                Text(verbatim: text)
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                            }
+        let opening = nonempty(item.description)
+        if opening != nil || !item.chapters.isEmpty {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("u10.template.story")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                topicStoryFlipRail(item, opening: opening)
+                if !item.chapters.isEmpty {
+                    VStack(spacing: CYDS.Space.x3) {
+                        ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
+                            topicChapterExpandableCard(chapter, index: index, item: item)
                         }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("discovery.topicDetail.chapter.\(index)")
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
             }
         }
@@ -990,6 +974,162 @@ struct DiscoveryTopicTemplatePreview: View {
             }
             .accessibilityIdentifier("discovery.topicDetail.coverCredit")
         }
+    }
+
+    @ViewBuilder private func topicStoryFlipRail(_ item: PublicTopicTemplateDetail, opening: String?) -> some View {
+        let stopCount = item.chapters.reduce(0) { $0 + max($1.nodeCount ?? 0, $1.nodes.count) }
+        let overviewTitle = nonempty(item.name) ?? appLocalized("discovery.topicPreview", locale: locale)
+        let overviewMeta = Self.fmtSecMinutes(item.totalTime) > 0 ? fmtSecText(item.totalTime) : nil
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x3) {
+                if let opening {
+                    topicStoryFlipCard(
+                        title: overviewTitle,
+                        subtitle: overviewMeta,
+                        backBody: opening,
+                        foot: stopCount > 0 ? "\(item.chapters.count) · \(stopCount)" : nil,
+                        artwork: { topicTemplateCoverArtwork(item) }
+                    )
+                    .accessibilityIdentifier("discovery.topicDetail.opening")
+                }
+                ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
+                    let title = nonempty(chapter.name) ?? appLocalized("u10.template.nodeNo \(index + 1)", locale: locale)
+                    let teaser = nonempty(chapter.description)
+                        ?? chapter.nodes.compactMap { nonempty($0.hookTeaser) }.first
+                        ?? opening
+                        ?? title
+                    let nodeImg = chapter.nodes.compactMap { nonempty($0.imgUrl) }.first
+                    let count = max(chapter.nodeCount ?? 0, chapter.nodes.count)
+                    topicStoryFlipCard(
+                        title: title,
+                        subtitle: count > 0 ? "\(count)" : nil,
+                        backBody: teaser,
+                        foot: chapter.nodes.compactMap { nonempty($0.name) }.first,
+                        artwork: {
+                            if let nodeImg, QuestifyCardArtwork.safeURL(nodeImg) != nil {
+                                DiscoveryArtwork(source: nodeImg)
+                            } else {
+                                topicTemplateCoverArtwork(item)
+                            }
+                        }
+                    )
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+        .scrollClipDisabled()
+    }
+
+    private func topicStoryFlipCard<Art: View>(
+        title: String,
+        subtitle: String?,
+        backBody: String,
+        foot: String?,
+        @ViewBuilder artwork: @escaping () -> Art
+    ) -> some View {
+        CY3DFlipCard(width: 236, height: 280) {
+            ZStack(alignment: .bottomLeading) {
+                artwork()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                CYProgressiveBlur(start: 0.42) { artwork() }
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(verbatim: subtitle)
+                            .cyText(.meta)
+                            .foregroundStyle(Color.white.opacity(0.82))
+                            .lineLimit(1)
+                    }
+                }
+                .padding(CYDS.Space.x4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
+                    .cyText(.caption)
+                    .foregroundStyle(Color.white)
+                    .padding(CYDS.Space.x2)
+                    .cyGlass(in: Circle())
+                    .padding(CYDS.Space.x3)
+                    .accessibilityHidden(true)
+            }
+        } back: {
+            ZStack(alignment: .topTrailing) {
+                CYDS.Tone.card
+                CYAmbientGlow(color: CYDS.Tone.link, radius: 140, opacity: 0.18)
+                    .frame(width: 180, height: 180)
+                    .offset(x: 40, y: -40)
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text(verbatim: title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2)
+                    Text(verbatim: backBody)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if let foot, !foot.isEmpty {
+                        Text(verbatim: foot)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(CYDS.Space.x4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    private func topicChapterExpandableCard(
+        _ chapter: PublicTemplateChapter,
+        index: Int,
+        item: PublicTopicTemplateDetail
+    ) -> some View {
+        let title = nonempty(chapter.name) ?? appLocalized("u10.template.nodeNo \(index + 1)", locale: locale)
+        let firstTeaser = nonempty(chapter.description) ?? chapter.nodes.compactMap { nonempty($0.hookTeaser) }.first
+        let nodeCount = max(chapter.nodeCount ?? 0, chapter.nodes.count)
+        let badge = nodeCount > 0 ? "\(nodeCount)" : nil
+        let nodeImg = chapter.nodes.compactMap { nonempty($0.imgUrl) }.first
+        return CYExpandableNodeCard(
+            index: index + 1,
+            title: title,
+            subtitle: firstTeaser,
+            badge: badge,
+            initiallyExpanded: index == 0 && item.chapters.count == 1
+        ) {
+            if let nodeImg, QuestifyCardArtwork.safeURL(nodeImg) != nil {
+                DiscoveryArtwork(source: nodeImg, height: 72)
+            } else {
+                topicTemplateCoverArtwork(item)
+            }
+        } expandedContent: {
+            if let text = nonempty(chapter.description) {
+                Text(verbatim: text)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(chapter.nodes.enumerated()), id: \.offset) { nIdx, node in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: nonempty(node.name) ?? appLocalized("u10.template.nodeNo \(nIdx + 1)", locale: locale))
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if let teaser = nonempty(node.hookTeaser) {
+                        Text(verbatim: teaser)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("discovery.topicDetail.chapter.\(index)")
     }
     /// G8-journey T: MP topic-detail `fmtSec` (index.js:17-24) text — 「N 分钟」, 「N 小时M 分」 or 「N 小时」 from rounded
     /// minutes (the topic page's 「N时M分」 rule is a different page). Empty under half a minute.
@@ -1446,8 +1586,8 @@ struct DiscoveryTemplateDifficultyChips: View {
     }
 }
 
-/// Full-bleed edge-to-edge blurred cover backdrop (`CYFullBleedHero`) melting seamlessly into `CYDS.Tone.bg`
-/// behind the Xbox 63 square-cover header, primary CTA row, and left-aligned `详情 / 能力` tabs.
+/// Full-bleed edge-to-edge blurred cover backdrop (`CYFullBleedHero`) + subtle ambient glow (`CYAmbientGlow`)
+/// melting seamlessly into `CYDS.Tone.bg` behind the square-cover header, primary CTA row, and Tier-2 `CYTextTabBar`.
 private struct TemplateDetailFullBleedHeader<Cover: View, Head: View, Actions: View>: View {
     @Binding var tab: TemplateDetailTab
     @ViewBuilder let cover: () -> Cover
@@ -1458,10 +1598,14 @@ private struct TemplateDetailFullBleedHeader<Cover: View, Head: View, Actions: V
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             CYFullBleedHero(height: 360, blurStart: 0.18) {
-                cover()
-                    .blur(radius: reduceTransparency ? 0 : 24)
-                    .saturation(1.3)
-                    .scaleEffect(1.16)
+                ZStack {
+                    cover()
+                        .blur(radius: reduceTransparency ? 0 : 24)
+                        .saturation(1.3)
+                        .scaleEffect(1.16)
+                    CYAmbientGlow(color: CYDS.Tone.link, radius: 220, opacity: 0.22)
+                        .offset(y: -40)
+                }
             } caption: {
                 EmptyView()
             }
@@ -1471,12 +1615,11 @@ private struct TemplateDetailFullBleedHeader<Cover: View, Head: View, Actions: V
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 head()
                 actions()
-                HStack {
-                    TemplateXbTabs(selection: $tab)
-                        .fixedSize()
-                        .cyHaptic(.selection, trigger: tab)
-                    Spacer(minLength: 0)
-                }
+                CYTextTabBar(
+                    TemplateDetailTab.allCases.map { CYTabBarItem($0, $0.title) },
+                    selection: $tab
+                )
+                .accessibilityIdentifier("template.xb.tabs")
             }
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.top, 108)

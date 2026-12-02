@@ -500,11 +500,9 @@ import SwiftUI
             .accessibilityAddTraits(.isHeader)
     }
     @ViewBuilder private func results(_ value: GlobalSearchResults, retainedKinds: [GlobalSearchKind]) -> some View {
-        // Mini-program `pages/search2/result` tabs are the system scope bar (`.searchScopes` in `globalSearchField`);
-        // counts reach it through the search model once a search settles. The system scope bar only shows while the
-        // field is active, and the MP result tabs are always on the page, so the same scopes sit above the results as
-        // filter chips whenever the field is not presented (one selection, `searchModel.scope`).
-        if !searchModel.isPresented, searchModel.kinds.count > 1 {
+        // Design System v2 Tier 3: ONLY the clean Apple Games `CYFilterChip` rail remains on the standalone search
+        // results screen (no redundant segmented `.searchScopes` picker above 筛选).
+        if (hostsField || !searchModel.isPresented), searchModel.kinds.count > 1 {
             resultScopeChips
                 .padding(.horizontal, CYDS.Space.pageX)
         }
@@ -770,16 +768,37 @@ private let globalSearchRecentRoutesKey = "globalSearch.recentRoutes.v1"
 // MARK: - Page chrome (P-022)
 
 extension View {
-    /// A page that owns its search model draws the system field and its own inline title; a hosted page (首页) leaves
+    /// A page that owns its search model draws the system field and its own inline title without the redundant
+    /// segmented `.searchScopes` bar (scopes live in the Tier-3 `CYFilterChip` rail); a hosted page (首页) leaves
     /// the field, title and tab bar to the host.
     @MainActor @ViewBuilder fileprivate func globalSearchPageChrome(_ ownSession: GlobalSearchSession?) -> some View {
         if let ownSession {
-            globalSearchField(ownSession)
+            modifier(GlobalSearchOwnFieldModifier(session: ownSession))
                 .appNavigationTitle("searchMap.title").navigationBarTitleDisplayMode(.inline)
                 .cyHideTabBar()
         } else {
             self
         }
+    }
+}
+
+@MainActor private struct GlobalSearchOwnFieldModifier: ViewModifier {
+    @Bindable var session: GlobalSearchSession
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(text: $session.keyword, isPresented: $session.isPresented,
+                        placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: Text("searchMap.placeholder.player"))
+            .searchSuggestions {
+                ForEach(session.completions, id: \.self) { keyword in
+                    Label { Text(verbatim: keyword) } icon: { Image(systemName: "clock.arrow.circlepath") }
+                        .searchCompletion(keyword)
+                        .accessibilityIdentifier("searchMap.completion")
+                }
+            }
+            .onSubmit(of: .search) { session.submit() }
+            .textInputAutocapitalization(.never)
     }
 }
 

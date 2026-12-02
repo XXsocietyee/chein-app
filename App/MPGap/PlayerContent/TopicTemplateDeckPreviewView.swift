@@ -15,8 +15,6 @@ public struct TopicTemplateDeckPreviewView: View {
     /// R9-PC-A-N1: MP check / clock icons follow Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var checkIconSide: CGFloat = 18
     @ScaledMetric(relativeTo: .footnote) private var clockIconSide: CGFloat = 14
-    @State private var selectedIndex = 0
-    @State private var flippedCardID: String?
 
     public init(
         preview: TopicTemplatePreviewData,
@@ -35,10 +33,14 @@ public struct TopicTemplateDeckPreviewView: View {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 ZStack(alignment: .bottom) {
                     CYFullBleedHero(height: 410, blurStart: 0.2) {
-                        frontArtwork
-                            .blur(radius: reduceTransparency ? 0 : 24)
-                            .saturation(1.3)
-                            .scaleEffect(1.16)
+                        ZStack {
+                            frontArtwork
+                                .blur(radius: reduceTransparency ? 0 : 24)
+                                .saturation(1.3)
+                                .scaleEffect(1.16)
+                            CYAmbientGlow(color: CYDS.Tone.link, radius: 220, opacity: 0.22)
+                                .offset(y: -30)
+                        }
                     } caption: {
                         EmptyView()
                     }
@@ -46,18 +48,17 @@ public struct TopicTemplateDeckPreviewView: View {
                     .clipped()
 
                     if !preview.cards.isEmpty {
-                        TabView(selection: $selectedIndex) {
-                            ForEach(Array(preview.cards.enumerated()), id: \.element.id) { index, card in
-                                deckCard(card, isSelected: index == selectedIndex)
-                                    .padding(.horizontal, CYDS.Space.pageX)
-                                    .tag(index)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: CYDS.Space.x3) {
+                                ForEach(preview.cards) { card in
+                                    deckCard(card)
+                                }
                             }
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.vertical, CYDS.Space.x2)
                         }
-                        .tabViewStyle(.page(indexDisplayMode: .automatic))
-                        .frame(height: 310)
-                        .padding(.top, 100)
-                        .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: selectedIndex)
-                        .cyHaptic(.selection, trigger: selectedIndex)
+                        .scrollClipDisabled()
+                        .padding(.top, 96)
                     }
                 }
 
@@ -86,24 +87,30 @@ public struct TopicTemplateDeckPreviewView: View {
                                 .foregroundStyle(CYDS.Tone.text2)
                                 .padding(.top, CYDS.Space.x1)
                         }
+                    }
+                }
 
-                        // mp-r3-publish: MP `tp-intro__ch` — each chapter's heading (第一章 · name / 终章) and its guide.
+                if !introChapters.isEmpty {
+                    VStack(spacing: CYDS.Space.x3) {
                         ForEach(Array(introChapters.enumerated()), id: \.element.id) { index, chapter in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: chapterHeading(index, count: introChapters.count, name: chapter.name))
-                                    .cyText(.label, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text)
+                            CYExpandableNodeCard(
+                                index: index + 1,
+                                title: chapterHeading(index, count: introChapters.count, name: chapter.name),
+                                subtitle: chapter.guide.isEmpty ? nil : chapter.guide,
+                                initiallyExpanded: index == 0 && introChapters.count == 1
+                            ) {
+                                frontArtwork
+                            } expandedContent: {
                                 if !chapter.guide.isEmpty {
                                     Text(verbatim: chapter.guide)
-                                        .cyText(.meta)
+                                        .cyText(.bodyCompact)
                                         .foregroundStyle(CYDS.Tone.text2)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                            .padding(.top, index == 0 ? CYDS.Space.x1 : 0)
                         }
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
             }
             .padding(.bottom, CYDS.Space.x8)
@@ -144,32 +151,12 @@ public struct TopicTemplateDeckPreviewView: View {
     }
 
     @ViewBuilder
-    private func deckCard(_ card: TopicTemplatePreviewCard, isSelected: Bool) -> some View {
-        let isFlipped = flippedCardID == card.id
-        Button {
-            CYHaptics.selection.play()
-            CYMotion.animate(.morph, reduceMotion: reduceMotion) {
-                flippedCardID = isFlipped ? nil : card.id
-            }
-        } label: {
-            ZStack {
-                if !isFlipped {
-                    frontFace(card)
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                } else {
-                    backFace(card)
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CYDS.Tone.card)
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-            .scaleEffect(isSelected || reduceMotion ? 1.0 : 0.95)
-            .opacity(isSelected || reduceMotion ? 1.0 : 0.88)
-            .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: isSelected)
-            .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: isFlipped)
+    private func deckCard(_ card: TopicTemplatePreviewCard) -> some View {
+        CY3DFlipCard(width: 260, height: 300) {
+            frontFace(card)
+        } back: {
+            backFace(card)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(card.isCover ? preview.name : card.title)
         .accessibilityHint(Text("topicPreview.tapToFlip"))
     }
@@ -225,41 +212,48 @@ public struct TopicTemplateDeckPreviewView: View {
 
     @ViewBuilder
     private func backFace(_ card: TopicTemplatePreviewCard) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(card.title)
-                .font(.headline)
+        ZStack(alignment: .topTrailing) {
+            CYDS.Tone.card
+            CYAmbientGlow(color: CYDS.Tone.link, radius: 140, opacity: 0.18)
+                .frame(width: 180, height: 180)
+                .offset(x: 40, y: -40)
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(card.title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
 
-            // MP topic-preview buildDeck: a game card has no steps and its back shows nothing more.
-            if !card.steps.isEmpty {
-                ForEach(Array(card.steps.enumerated()), id: \.offset) { idx, step in
-                    HStack(alignment: .top, spacing: CYSpacing.xs) {
-                        Text(step == "…" ? "" : "\(idx + 1).")
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                        Text(step)
-                            .font(.subheadline)
+                // MP topic-preview buildDeck: a game card has no steps and its back shows nothing more.
+                if !card.steps.isEmpty {
+                    ForEach(Array(card.steps.enumerated()), id: \.offset) { idx, step in
+                        HStack(alignment: .top, spacing: CYDS.Space.x1) {
+                            Text(step == "…" ? "" : "\(idx + 1).")
+                                .cyText(.bodyCompact, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            Text(step)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
                     }
                 }
-            }
 
-            Spacer(minLength: 0)
+                Spacer(minLength: 0)
 
-            if !footLine(card).isEmpty {
-                // Round 4 image parity: MP `art/tab/clock.svg` (topic-preview/index.wxml:30).
-                Label {
-                    Text(verbatim: footLine(card))
-                } icon: {
-                    MPAsset.FeatureIcon.pagesTemplatedetailArtTabClock.resizable().scaledToFit()
-                        .accessibilityHidden(true)
-                        .frame(width: clockIconSide, height: clockIconSide)
+                if !footLine(card).isEmpty {
+                    // Round 4 image parity: MP `art/tab/clock.svg` (topic-preview/index.wxml:30).
+                    Label {
+                        Text(verbatim: footLine(card))
+                    } icon: {
+                        MPAsset.FeatureIcon.pagesTemplatedetailArtTabClock.resizable().scaledToFit()
+                            .accessibilityHidden(true)
+                            .frame(width: clockIconSide, height: clockIconSide)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
                 }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(CYSpacing.md)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// Catalog `footCopy` / `checkCopies`. An unresolved key keeps the Chinese sentence already on the model.

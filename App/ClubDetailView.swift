@@ -283,23 +283,10 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     }
     @ViewBuilder private func scrollTabBar(tabs: [ClubDetailTab], selection: ClubDetailTab,
                                            select: @escaping (ClubDetailTab) -> Void) -> some View {
-        let picker = Picker(selection: Binding(get: { selection }, set: { select($0) })) {
-            ForEach(tabs) { item in
-                Text(item.titleKey)
-                    .tag(item)
-                    .accessibilityIdentifier("club.detail.tab." + item.rawValue)
-            }
-        } label: {
-            Text("club.detail.tabs.label")
-        }
-        Group {
-            if typeSize.isAccessibilitySize {
-                picker.pickerStyle(.menu)
-            } else {
-                picker.cyAdaptiveSegmented().labelsHidden()
-            }
-        }
-        .sensoryFeedback(.selection, trigger: selection)
+        CYTextTabBar(
+            tabs.map { CYTabBarItem($0, $0.titleKey) },
+            selection: Binding(get: { selection }, set: { select($0) })
+        )
         .padding(.horizontal, CYDS.Space.pageX)
         .accessibilityIdentifier("club.detail.tabs")
     }
@@ -787,7 +774,17 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 actionDetail = detail; actionIdentity = identity
             }
         }
-        ClubDetailTabBar(tabs: tabs.tabs, selection: tab) { selectedTab = tabs.select($0, from: tab) }
+        Section {
+            CYTextTabBar(
+                tabs.tabs.map { CYTabBarItem($0, $0.titleKey) },
+                selection: Binding(get: { tab }, set: { selectedTab = tabs.select($0, from: tab) })
+            )
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: CYDS.Space.x1, leading: CYDS.Space.pageX, bottom: CYDS.Space.x1, trailing: CYDS.Space.pageX))
+            .accessibilityIdentifier("club.detail.tabs")
+        }
+        .listSectionSpacing(.compact)
     }
     /// mp-club r3 pass 51 (P38, sweep 18:30): 概览 leads with the next activity as a date-tile card, from the same
     /// public topic list as 活动 (MP wxml:210 `upcomingTopics`); it draws nothing while loading, on failure or when empty.
