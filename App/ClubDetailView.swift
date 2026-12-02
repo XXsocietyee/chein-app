@@ -109,333 +109,26 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             let tabs = ClubDetailTabPolicy(club: club, grant: manageGrant)
             let tab = tabs.resolve(selectedTab ?? tabs.initialTab(requested: focusPostID != nil ? .posts : requestedTab))
             // CLB-detail-14 (MP detail wxml:96-158): 帖文 is the feed itself, inline under the header and tab bar.
-            ZStack { if tab == .posts, let community {
-                postsFeed(club: club, tabs: tabs, tab: tab, facts: facts, community: community)
+            ZStack {
+                if tab == .posts, let community {
+                    postsFeed(club: club, tabs: tabs, tab: tab, facts: facts, community: community)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    ScrollView {
+                        VStack(spacing: CYDS.Space.x4) {
+                            scrollPageHeader(club: club, tabs: tabs, tab: tab, facts: facts)
+                            scrollTabContent(club: club, tabs: tabs, tab: tab, facts: facts)
+                        }
+                        .padding(.bottom, CYDS.Space.x8)
+                    }
+                    .scrollIndicators(.hidden)
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .ignoresSafeArea(edges: .top)
+                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+                    .safeAreaInset(edge: .bottom) { floatingJoin(club: club, tab: tab) }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else {
-            List {
-                pageHeader(club: club, tabs: tabs, tab: tab, facts: facts)
-                // r4 · 主理人工作台 (`170:1744`, MC-28): 现在要做 and the three numbers head the 管理 tab; the project and
-                // management rows below keep their order (项目 · 合作与期次 · 管理).
-                if tab == .manage, club.canGovern {
-                    ClubWorkbenchSection(summary: ClubWorkbenchSummary(club: club),
-                                         ownerStage: ownerStage,
-                                         onApprovals: management == nil ? nil : { showsApprovals = true },
-                                         onEvents: { selectedTab = tabs.select(.events, from: tab) })
-                }
-                if tab == .manage {
-                    ClubManageQuickActions(canScan: club.canGovern || canManageActivities(club), canGovern: club.canGovern,
-                                           canManageActivities: canManageActivities(club), autoStartScan: autoScan && !consumedAutoScan,
-                                           submitScan: (reader as? AppSession)?.clubScanSubmit,
-                                           onConsumeAutoStart: { consumedAutoScan = true },
-                                           onSettings: openSettingsAction,
-                                           onGroupCode: groupCodeQuickAction(club))
-                }
-                // CLB-detail-09 / CLB-r7-A-04 (MP wxml:452-475): 管理中的项目 with 活动导演台 and 场次工具.
-                if tab == .manage, club.canGovern || canManageActivities(club), let governance = management?.governance {
-                    ClubManagedProjectsSection(model: r8Mounts, clubID: club.id, access: governance.access,
-                                               permissions: projectPermissions(club),
-                                               hidesEmpty: club.isOwner && ownerStage?.stage == .publish,
-                                               onRetry: { Task { await reloadProjects(club: club, tab: tab) } },
-                                               onOpenTopic: { openedTopicID = $0 },
-                                               onPublish: publishAction(club),
-                                               open: { r8Route = $0 })
-                }
-                // CLB-G04 (MP js:3780-3847): 可对接的活动 + 我的合作, owner only.
-                if tab == .manage, club.isOwner, let session = reader as? AppSession {
-                    ClubCoopPoolMount(session: session, model: r8Mounts, reloadKey: r8Key(club, tab: tab), clubID: club.id) { r8Route = $0 }
-                }
-                if tab == .manage, club.isOwner, let access = management?.governance?.access {
-                    ClubEditionsShareSection(clubID: club.id, access: access)
-                }
-                if tab == .manage, club.isOwner, let session = reader as? AppSession {
-                    // fix/1128c-ai-showcase (H-08c): Design with AI is on in Release (`.publishingAIClub`), shown with the AI glyph.
-                    Section { NavigationLink { SessionClubAIDesignView(session: session, clubID: id) } label: { Label("context.ai.title", systemImage: "wand.and.stars") }.accessibilityIdentifier("club.context.openAI") }
-                    Section { NavigationLink("club.projectLaunch.title") { SessionClubProjectLaunchView(session: session, club: club) }.accessibilityIdentifier("club.projectLaunch.entry") }
-                }
-                if tab == .manage, let session = reader as? AppSession {
-                    // 1128-plan #30 (C-01b / C-15): 可对接商家 and 收到的邀约 are merchant sections, out of the first release.
-                    // Keep the scope binder mounted for non-owners so owner loss fences old callbacks immediately;
-                    // leaving the manage tab unmounts it with the rest of the tab.
-                    if PlayerLaunch.merchantCenterEnabled {
-                        SessionClubMerchantProfileHost(session: session) {
-                            ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
-                        }
-                    }
-                    if let governance = management?.governance {
-                        if PlayerLaunch.merchantCenterEnabled {
-                            ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
-                        }
-                        ClubLeadProgressEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access, projects: session.creatorContentReader, destinations: session.clubLeadPrimaryDestinations(club: club, governance: governance))
-                    }
-                }
-                if tab == .posts, community == nil {
-                    Section {
-                        ContentUnavailableView("club.detail.posts.unavailable", systemImage: "text.bubble")
-                            .accessibilityIdentifier("club.detail.posts.unavailable")
-                    }
-                }
-                // CLB-detail-02: 活动 lists the club's current activities inline for every viewer (MP detail
-                // wxml:163-216, /api/club/topics). Public topics use their own viewer grant, never access/me.
-                if tab == .events, let session = reader as? AppSession {
-                    if canManageActivities(club) {
-                        // MP 「发布 +」 / 发布主题 for the owner or `club:activity:manage` (wxml:204-213, CLB-detail-20).
-                        Section {
-                            NavigationLink { SessionClubProjectLaunchView(session: session, club: club) } label: {
-                                Label("club.detail.events.publish", systemImage: "plus")
-                            }
-                            .accessibilityIdentifier("club.detail.events.publish")
-                        }
-                    }
-                    SessionClubPublicActivityListView(clubID: id, session: session, onSignIn: onSignIn, embedded: { openedTopicID = $0 },
-                        // K12: 邀约承接 opens merchantinfo. Hidden in Release even for a merchant-role account.
-                        undertake: PlayerLaunch.merchantCenterEnabled && viewerDomain == .merchant ? { r8Route = .undertake(topicID: $0) } : nil,
-                        onPublish: canManageActivities(club) ? { r8Route = .publish } : nil,
-                        groupCode: groupCodeCardAction(club))
-                }
-                // V2 governance has its own access/me model, including delegated event staff.
-                if tab == .events, let governance = management?.governance {
-                    Section {
-                        ClubSessionQuickStartEntry(club: club, reader: reader, governance: governance)
-                    }
-                }
-                // Members without a manage tab still reach their own governance cases from the overview.
-                if tab == .manage || (tab == .overview && !tabs.canUseManageTab), let governance = management?.governance {
-                    // G2 pages-ops (MP detail/index.wxml:428-450): the owner sees 成员与活动概况 inline, then the project rows a tap away.
-                    if club.isOwner {
-                        ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
-                    }
-                    Section {
-                        // CLB-r7-A-05 (MP quick action 结算, wxml:384-388, js:1066): owner only, on 管理.
-                        if club.isOwner, tab == .manage {
-                            NavigationLink {
-                                ClubGovernanceReadView(operation: .settlement, scope: .init(clubID: id), identity: reader.clubIdentity,
-                                                       access: governance.access, coordinator: governance.coordinator)
-                            } label: { Label("club.detail.manage.settlement", systemImage: "yensign.circle") }
-                                .accessibilityIdentifier("club.detail.manage.settlement")
-                        }
-                        ClubGovernanceEntryButton(clubID: id, identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator, enrollmentProfile: governance.enrollmentProfile, ownerRefund: governance.ownerRefund, opsTimeFactory: governance.opsTimeFactory, customerTopics: governance.customerTopics, storyTemplates: governance.storyTemplates, terminalSessions: governance.terminalSessions, ownerFunds: governance.ownerFunds, titleKey: tab == .manage ? "club.gov.workspace" : "club.gov.myRecords")
-                    }
-                }
-                if (club.isOwner || club.viewerIsAdmin), tab == .manage, let management {
-                    Section {
-                        if let operations = management.operations {
-                            ClubOperationsEntryButton(target: .club(id), identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management.governance, onConfirmedReturn: { result in
-                                guard result.identity == reader.clubIdentity, result.clubID == id else { return }
-                                detailGeneration &+= 1; actionDetail = nil; actionIdentity = nil; manageGrant = nil
-                                managementRevision &+= 1
-                            }, onWelcomeConfirmedReturn: { result in
-                                guard result.matches(target: .club(id), identity: reader.clubIdentity, access: operations.access) else { return }
-                                // The saved text is historical evidence, not a current-detail substitute.
-                                detailGeneration &+= 1; actionDetail = nil; actionIdentity = nil; manageGrant = nil
-                                managementRevision &+= 1
-                            })
-                        }
-                        NavigationLink {
-                            ClubManagementView(clubID:id,identity:reader.clubIdentity,access:management.access,coordinator:management.coordinator, viewerRevision:management.viewerRevision, onMembershipChanged: {
-                                // Do not reload a hidden NavigationLink source while its
-                                // management destination is still showing the receipt.
-                                managementNeedsRefresh = true
-                            })
-                        } label: { Label("club.management.title",systemImage:"person.2.badge.gearshape") }
-                        .accessibilityIdentifier("club.openManagement")
-                    }
-                }
-                // G8-pages club: the MP 概览 (detail wxml:224-360) opens on the introduction; it has no 下一场活动 card, so the
-                // next-activity card (`overviewNextActivity`) is no longer mounted here. Activities live on the 活动 tab.
-                if tab == .overview {
-                    // CLB-detail-21 (MP wxml:219-250): the introduction opens 概览 with no 俱乐部介绍 header (global rule:
-                    // no sub-title under a title), then the 俱乐部勋章 row. The MP no longer shows 活动偏好 / 关键词 / 风格.
-                    Section {
-                        if let description = club.description, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: description).textSelection(.enabled)
-                                .accessibilityIdentifier("club.detail.introduction")
-                        } else { Text("club.noIntroduction").foregroundStyle(.secondary) }
-                    }
-                    // mp-club r3 (MP detail wxml:227-243 ov-facts): 主理人 / 俱乐部类型 / 所在城市 right under the
-                    // introduction, before 俱乐部勋章 — not in the header.
-                    Section {
-                        ClubOverviewFacts(club: club, content: facts.content)
-                    }
-                    // G8-pages club (MP wxml:245-250): 俱乐部勋章 only for the owner and joined members; guests never see it.
-                    if club.isOwner || club.isJoined, let host = badgeHost(id) { ClubBadgeManagementNavigationEntry(host: host).id(host.id) }
-                    Section {
-                        // CLB-G08 (MP wxml:265-280): four member avatars and +N above 查看全部成员.
-                        if club.canSeeMembers, !r8Mounts.memberAvatars.isEmpty {
-                            ClubGapMemberAvatarStrip(avatars: r8Mounts.memberAvatars, totalCount: r8Mounts.memberTotal) { showsMembers = true }
-                                .memberTap(stripProfileAction(club))
-                                .frame(minHeight: CYSpacing.minTouchTarget)
-                                .accessibilityIdentifier("club.detail.memberStrip")
-                        }
-                        if club.canSeeMembers {
-                            Button { showsMembers = true } label: {
-                                HStack {
-                                    Label("club.viewMembers", systemImage: "person.3")
-                                    Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                        .foregroundStyle(.tertiary).accessibilityHidden(true)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                                .buttonStyle(.plain)
-                                .cySheet(isPresented: $showsMembers) {
-                                    NavigationStack {
-                                        ClubMembersView(id: club.id, reader: reader, profile: management?.governance?.enrollmentProfile, governance: management?.governance, onSignIn: onSignIn)
-                                    }
-                                    .presentationDetents([.medium, .large])
-                                    .presentationDragIndicator(.visible)
-                                }
-                                // verify-r1 2.7: one card per row (no card-in-card), one chevron, no hairline.
-                                .listRowSeparator(.hidden)
-                                .accessibilityIdentifier("club.openMembers")
-                        } else if publicRoster?.authorization?.identity == reader.clubIdentity,
-                                  ClubPublicRosterEligibility.mayRequest(club, identity: reader.clubIdentity) {
-                            NavigationLink {
-                                ClubPublicRosterView(clubID: club.id, reader: reader, source: publicRoster,
-                                    profile: nil, viewerRevision: managementRevision, leaderboard: false)
-                            } label: { Label("club.viewMembers", systemImage: "person.3") }
-                        } else {
-                            Text(club.needsApproval ? "club.detail.members.lockedReview" : "club.detail.members.locked")
-                                .foregroundStyle(.secondary).accessibilityIdentifier("club.members.gated")
-                        }
-                    } header: {
-                        // G8-pages club (MP wxml:254-262 ov-head): 成员 · N, then 邀请成员 › for the owner and administrators
-                        // only (moved here from the page header, where the MP has no invite button).
-                        HStack {
-                            if let count = Int(facts.raw) { Text("club.detail.membersCount \(count)") } else { Text(verbatim: facts.raw) }
-                            Spacer(minLength: CYSpacing.sm)
-                            if club.isOwner || club.viewerIsAdmin {
-                                ClubInviteShareLink(clubID: club.id, clubName: club.name) {
-                                    HStack(spacing: 2) {
-                                        Text("club.detail.inviteMembers")
-                                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
-                                    }
-                                }
-                                .textCase(nil)
-                                .accessibilityIdentifier("club.detail.inviteMembers")
-                            }
-                        }
-                    }
-                    // Mini-program overview: 本团贡献榜 · 本周, gated on member visibility like the source.
-                    Section("club.detail.leaderboard.title") {
-                        if club.canSeeMembers, let governance = management?.governance {
-                            // CLB-detail-22: the folded board inline, with the 综合 ▾ sort (MP wxml:308-345).
-                            Menu {
-                                Picker("club.detail.leaderboard.sortTitle", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
-                                    r8Leaderboard.sort = value
-                                    Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
-                                })) {
-                                    ForEach(ClubInlineLeaderboardModel.Sort.allCases) { Text($0.titleKey).tag($0) }
-                                }
-                            } label: {
-                                LabeledContent("club.detail.leaderboard.sortTitle") {
-                                    HStack(spacing: CYSpacing.xs) {
-                                        Text(r8Leaderboard.sort.titleKey)
-                                        Image(systemName: "chevron.up.chevron.down").font(.footnote)
-                                            .accessibilityHidden(true)
-                                    }
-                                    .foregroundStyle(.secondary)
-                                }
-                            }
-                            .accessibilityIdentifier("club.detail.leaderboard.sort")
-                            ClubInlineLeaderboardRows(model: r8Leaderboard, club: club, identity: reader.clubIdentity, governance: governance) {
-                                Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
-                            }
-                            NavigationLink {
-                                ClubGovernanceReadView(operation: .leaderboard, scope: .init(clubID: id), identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator)
-                                    .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
-                            } label: { Label("club.detail.leaderboard.open", systemImage: "trophy") }
-                                .accessibilityIdentifier("club.detail.leaderboard.open")
-                        } else if club.canSeeMembers {
-                            Text("club.detail.leaderboard.unavailable").foregroundStyle(.secondary).accessibilityIdentifier("club.detail.leaderboard.unavailable")
-                        } else if publicRoster?.authorization?.identity == reader.clubIdentity,
-                                  ClubPublicRosterEligibility.mayRequest(club, identity: reader.clubIdentity) {
-                            NavigationLink {
-                                ClubPublicRosterView(clubID: club.id, reader: reader, source: publicRoster,
-                                    profile: nil, viewerRevision: managementRevision, leaderboard: true)
-                            } label: { Label("club.detail.leaderboard.open", systemImage: "trophy") }
-                        } else {
-                            // CLB-detail-22 (MP js:343-350): 需审核 clubs say 通过审核后可看贡献榜.
-                            Text(club.needsApproval ? "club.detail.leaderboard.lockedReview" : "club.detail.leaderboard.locked")
-                                .foregroundStyle(.secondary).accessibilityIdentifier("club.detail.leaderboard.locked")
-                        }
-                    }
-                    // CLB-r7-A-02 (MP wxml:288, D13): say so when the server could not confirm the viewer's role.
-                    if club.viewerIdentityUnavailable {
-                        Section {
-                            Text("club.detail.identityUnavailable").font(.subheadline).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("club.detail.identityUnavailable")
-                        }
-                    }
-                    // CLB-r7-A-03 (MP wxml:349-358, P-19): 治理与安全 · 封禁申诉 on 概览 for the owner and administrators only;
-                    // it opens the club's governance cases, as MP `governance?mode=appeal` does.
-                    if club.isOwner || club.viewerIsAdmin, let governance = management?.governance {
-                        Section("club.detail.safety.title") {
-                            NavigationLink {
-                                ClubGovernanceReadView(operation: .cases, scope: .init(clubID: id), identity: reader.clubIdentity,
-                                                       access: governance.access, coordinator: governance.coordinator)
-                            } label: { Label("club.detail.safety.appeal", systemImage: "checkmark.shield") }
-                                .accessibilityIdentifier("club.detail.safety.appeal")
-                            // G8-pages club (MP wxml:354-355): 举报俱乐部 sits here, for an administrator who is not the owner.
-                            if club.canSeeMembers, !club.isOwner {
-                                Button(role: .destructive) { reportingClub = true } label: {
-                                    Label("club.detail.safety.report", systemImage: "flag")
-                                }
-                                .accessibilityIdentifier("club.detail.safety.report")
-                            }
-                        }
-                    }
-                    // CLB-detail-14 (MP detail wxml:83-84, 96-158): 帖文 is the feed only; the MP dropped 进入群聊 from the club
-                    // page. The chat, IM desk and channel rows keep working on 概览 for members, above 退出 / 举报.
-                    if tab == .overview, (club.isOwner || club.isJoined), reader.clubIdentity.isSignedIn, let session = reader as? AppSession {
-                        Section {
-                            NavigationLink { SessionClubChatView(clubID: id, session: session) } label: {
-                                Label("club.chat.title", systemImage: "person.3")
-                            }
-                                .accessibilityIdentifier("club.chat.entry")
-                            NavigationLink { BeGapImDesk(clubID: Int64(id), session: session) } label: {
-                                Label("beGapIm.entry", systemImage: "list.bullet.rectangle")
-                            }
-                                .accessibilityIdentifier("beGapIm.entry")
-                            if facts.channels {
-                            NavigationLink {
-                                ClubChannelMessagingHostView(
-                                    club: club,
-                                    reader: reader,
-                                    manageGrant: manageGrant,
-                                    safetyService: session.makeClubChannelSafetyService(
-                                        club: club,
-                                        management: management,
-                                        community: community
-                                    ),
-                                    onSignIn: onSignIn
-                                )
-                            } label: {
-                                Label(locale.pick("俱乐部频道", "Club Channels"), systemImage: "number.square")
-                            }
-                            .accessibilityIdentifier("club.channels.discordEntry")
-                            }
-                            NativeChannelManagementClubEntry(club: club, session: session)
-                        }
-                    }
-                    // HANDOFF-R1 MC-20: 退出俱乐部 and 举报俱乐部 close 概览 as quiet red rows; 退出 still confirms.
-                    if let actionCoordinator {
-                        ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
-                                        placement: .pageEnd,
-                                        // G8-pages club: the MP has no page-end 举报俱乐部 for members or guests; it is the
-                                        // administrator row in 治理与安全 above.
-                                        onReportClub: nil,
-                                        onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
-                            guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
-                            actionDetail = detail; actionIdentity = identity
-                        }
-                    }
                 }
             }
-            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
-            .safeAreaInset(edge: .bottom) { floatingJoin(club: club, tab: tab) }
-            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
             .cyHaptic(.selection, trigger: tab)
             .cyTracksHeroScroll($heroScrolledAway)
@@ -568,23 +261,525 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             .environment(\.clubEnrollmentProfile, management?.governance?.enrollmentProfile)
             .environment(\.clubCustomerTopics, management?.governance?.customerTopics ?? .init())
             .environment(\.clubPostPlayHost, ClubPostPlayHost.session(reader as? AppSession))
+            .ignoresSafeArea(edges: .top)
             .accessibilityIdentifier("club.detail.posts.feed")
     }
-    /// skill-r2 hand-off `204:24899` / `204:24850` (Club/Header, MC-22): cover banner, logo beside the name,
-    /// one meta line 「类型 · N 名成员 · 公开加入」, the host line, and the viewer's status as a tag; then the tab bar.
+    /// Full-bleed edge-to-edge hero + tab bar for `ScrollView` tabs (`概览 / 活动 / 管理`).
+    @ViewBuilder private func scrollPageHeader(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab,
+                                               facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
+        let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
+        ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
+                         people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+        if let actionCoordinator, tab != .overview, club.isJoined {
+            CYGroupedSectionCard {
+                ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
+                                onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
+                    guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
+                    actionDetail = detail; actionIdentity = identity
+                }
+            }
+        }
+        scrollTabBar(tabs: tabs.tabs, selection: tab) { selectedTab = tabs.select($0, from: tab) }
+    }
+    @ViewBuilder private func scrollTabBar(tabs: [ClubDetailTab], selection: ClubDetailTab,
+                                           select: @escaping (ClubDetailTab) -> Void) -> some View {
+        let picker = Picker(selection: Binding(get: { selection }, set: { select($0) })) {
+            ForEach(tabs) { item in
+                Text(item.titleKey)
+                    .tag(item)
+                    .accessibilityIdentifier("club.detail.tab." + item.rawValue)
+            }
+        } label: {
+            Text("club.detail.tabs.label")
+        }
+        Group {
+            if typeSize.isAccessibilitySize {
+                picker.pickerStyle(.menu)
+            } else {
+                picker.cyAdaptiveSegmented().labelsHidden()
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .accessibilityIdentifier("club.detail.tabs")
+    }
+    @ViewBuilder private func scrollTabContent(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab,
+                                               facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
+        switch tab {
+        case .manage:
+            manageTabContent(club: club, tabs: tabs, tab: tab)
+        case .events:
+            eventsTabContent(club: club)
+        case .overview:
+            overviewTabContent(club: club, tabs: tabs, facts: facts)
+        case .posts:
+            if community == nil {
+                CYGroupedSectionCard {
+                    ContentUnavailableView("club.detail.posts.unavailable", systemImage: "text.bubble")
+                        .accessibilityIdentifier("club.detail.posts.unavailable")
+                }
+            }
+        }
+    }
+    @ViewBuilder private func manageTabContent(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab) -> some View {
+        // MP pages/club/detail 管理 tab: quick-action workbench grid + NOW card + overview stats + managed projects + settings.
+        if club.canGovern || canManageActivities(club) {
+            workbenchQuickGrid(club: club, tabs: tabs, tab: tab)
+        }
+        if club.canGovern {
+            CYGroupedSectionCard {
+                ClubWorkbenchSection(summary: ClubWorkbenchSummary(club: club),
+                                     ownerStage: ownerStage,
+                                     onApprovals: management == nil ? nil : { showsApprovals = true },
+                                     onEvents: { selectedTab = tabs.select(.events, from: tab) })
+            }
+        }
+        CYGroupedSectionCard {
+            ClubManageQuickActions(canScan: club.canGovern || canManageActivities(club), canGovern: club.canGovern,
+                                   canManageActivities: canManageActivities(club), autoStartScan: autoScan && !consumedAutoScan,
+                                   submitScan: (reader as? AppSession)?.clubScanSubmit,
+                                   onConsumeAutoStart: { consumedAutoScan = true },
+                                   onSettings: openSettingsAction,
+                                   onGroupCode: groupCodeQuickAction(club))
+        }
+        if let governance = management?.governance, club.isOwner {
+            CYGroupedSectionCard {
+                ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
+            }
+        }
+        if club.canGovern || canManageActivities(club), let governance = management?.governance {
+            CYGroupedSectionCard {
+                ClubManagedProjectsSection(model: r8Mounts, clubID: club.id, access: governance.access,
+                                           permissions: projectPermissions(club),
+                                           hidesEmpty: club.isOwner && ownerStage?.stage == .publish,
+                                           onRetry: { Task { await reloadProjects(club: club, tab: tab) } },
+                                           onOpenTopic: { openedTopicID = $0 },
+                                           onPublish: publishAction(club),
+                                           open: { r8Route = $0 })
+            }
+        }
+        if club.isOwner, let session = reader as? AppSession {
+            CYGroupedSectionCard {
+                ClubCoopPoolMount(session: session, model: r8Mounts, reloadKey: r8Key(club, tab: tab), clubID: club.id) { r8Route = $0 }
+            }
+        }
+        if club.isOwner, let access = management?.governance?.access {
+            CYGroupedSectionCard {
+                ClubEditionsShareSection(clubID: club.id, access: access)
+            }
+        }
+        if club.isOwner, let session = reader as? AppSession {
+            CYGroupedSectionCard {
+                NavigationLink { SessionClubAIDesignView(session: session, clubID: id) } label: {
+                    detailNavRowLabel("context.ai.title", systemImage: "wand.and.stars")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.context.openAI")
+                NavigationLink { SessionClubProjectLaunchView(session: session, club: club) } label: {
+                    detailNavRowLabel("club.projectLaunch.title", systemImage: "flag.checkered")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.projectLaunch.entry")
+            }
+        }
+        if let session = reader as? AppSession {
+            if PlayerLaunch.merchantCenterEnabled {
+                CYGroupedSectionCard {
+                    SessionClubMerchantProfileHost(session: session) {
+                        ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
+                    }
+                }
+            }
+            if let governance = management?.governance {
+                if PlayerLaunch.merchantCenterEnabled {
+                    CYGroupedSectionCard {
+                        ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
+                    }
+                }
+                CYGroupedSectionCard {
+                    ClubLeadProgressEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access, projects: session.creatorContentReader, destinations: session.clubLeadPrimaryDestinations(club: club, governance: governance))
+                }
+            }
+        }
+        if let governance = management?.governance {
+            CYGroupedSectionCard {
+                if club.isOwner {
+                    NavigationLink {
+                        ClubGovernanceReadView(operation: .settlement, scope: .init(clubID: id), identity: reader.clubIdentity,
+                                               access: governance.access, coordinator: governance.coordinator)
+                    } label: { detailNavRowLabel("club.detail.manage.settlement", systemImage: "yensign.circle") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("club.detail.manage.settlement")
+                }
+                ClubGovernanceEntryButton(clubID: id, identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator, enrollmentProfile: governance.enrollmentProfile, ownerRefund: governance.ownerRefund, opsTimeFactory: governance.opsTimeFactory, customerTopics: governance.customerTopics, storyTemplates: governance.storyTemplates, terminalSessions: governance.terminalSessions, ownerFunds: governance.ownerFunds, titleKey: "club.gov.workspace")
+            }
+        }
+        if (club.isOwner || club.viewerIsAdmin), let management {
+            CYGroupedSectionCard {
+                if let operations = management.operations {
+                    ClubOperationsEntryButton(target: .club(id), identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management.governance, onConfirmedReturn: { result in
+                        guard result.identity == reader.clubIdentity, result.clubID == id else { return }
+                        detailGeneration &+= 1; actionDetail = nil; actionIdentity = nil; manageGrant = nil
+                        managementRevision &+= 1
+                    }, onWelcomeConfirmedReturn: { result in
+                        guard result.matches(target: .club(id), identity: reader.clubIdentity, access: operations.access) else { return }
+                        detailGeneration &+= 1; actionDetail = nil; actionIdentity = nil; manageGrant = nil
+                        managementRevision &+= 1
+                    })
+                }
+                NavigationLink {
+                    ClubManagementView(clubID: id, identity: reader.clubIdentity, access: management.access, coordinator: management.coordinator, viewerRevision: management.viewerRevision, onMembershipChanged: {
+                        managementNeedsRefresh = true
+                    })
+                } label: { detailNavRowLabel("club.management.title", systemImage: "person.2.badge.gearshape") }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.openManagement")
+            }
+        }
+    }
+    private func workbenchQuickGrid(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x2), count: typeSize.isAccessibilitySize ? 2 : 3)
+        let pendingCount = club.pendingJoinRequestCount ?? 0
+        return CYGroupedSectionCard("club.detail.tab.manage") {
+            LazyVGrid(columns: columns, spacing: CYDS.Space.x2) {
+                if management != nil, club.canGovern {
+                    workbenchTile(title: locale.pick("审批", "Approvals"), systemImage: "person.badge.clock",
+                                  badge: pendingCount > 0 ? "\(pendingCount)" : nil) {
+                        showsApprovals = true
+                    }
+                }
+                if club.canSeeMembers {
+                    workbenchTile(title: locale.pick("成员", "Members"), systemImage: "person.2") {
+                        showsMembers = true
+                    }
+                }
+                workbenchTile(title: locale.pick("活动", "Events"), systemImage: "flag.checkered") {
+                    selectedTab = tabs.select(.events, from: tab)
+                }
+                if club.isOwner, management?.governance != nil {
+                    workbenchTile(title: locale.pick("协作", "Co-op"), systemImage: "arrow.triangle.2.circlepath") {
+                        r8Route = .myCoop
+                    }
+                }
+                if club.isOwner || club.viewerIsAdmin, management?.operations != nil {
+                    workbenchTile(title: locale.pick("资料", "Profile"), systemImage: "slider.horizontal.3") {
+                        r8Route = .workspace
+                    }
+                }
+                if club.isOwner || club.viewerIsAdmin, management?.operations != nil {
+                    workbenchTile(title: locale.pick("设置", "Settings"), systemImage: "gearshape") {
+                        showsSettings = true
+                    }
+                }
+            }
+        }
+    }
+    private func workbenchTile(title: String, systemImage: String, badge: String? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            CYHaptic.select()
+            action()
+        } label: {
+            VStack(spacing: CYDS.Space.x2) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: systemImage)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                        .background(CYDS.Tone.raised, in: Circle())
+                    if let badge {
+                        Text(verbatim: badge)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .background(CYDS.Tone.danger, in: Capsule())
+                            .offset(x: CYDS.Space.x1, y: -CYDS.Space.x1)
+                    }
+                }
+                Text(verbatim: title)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYDS.Space.x3)
+            .background(CYDS.Tone.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+    @ViewBuilder private func eventsTabContent(club: ClubRecord) -> some View {
+        if let session = reader as? AppSession {
+            if canManageActivities(club) {
+                CYGroupedSectionCard {
+                    NavigationLink { SessionClubProjectLaunchView(session: session, club: club) } label: {
+                        detailNavRowLabel("club.detail.events.publish", systemImage: "plus")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.detail.events.publish")
+                }
+            }
+            CYGroupedSectionCard {
+                SessionClubPublicActivityListView(clubID: id, session: session, onSignIn: onSignIn, embedded: { openedTopicID = $0 },
+                    undertake: PlayerLaunch.merchantCenterEnabled && viewerDomain == .merchant ? { r8Route = .undertake(topicID: $0) } : nil,
+                    onPublish: canManageActivities(club) ? { r8Route = .publish } : nil,
+                    groupCode: groupCodeCardAction(club))
+            }
+        }
+        if let governance = management?.governance {
+            CYGroupedSectionCard {
+                ClubSessionQuickStartEntry(club: club, reader: reader, governance: governance)
+            }
+        }
+    }
+    @ViewBuilder private func overviewTabContent(club: ClubRecord, tabs: ClubDetailTabPolicy,
+                                                 facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
+        CYGroupedSectionCard {
+            if let description = club.description, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: description)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("club.detail.introduction")
+            } else {
+                Text("club.noIntroduction")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        CYGroupedSectionCard {
+            ClubOverviewFacts(club: club, content: facts.content)
+        }
+        if club.isOwner || club.isJoined, let host = badgeHost(id) {
+            CYGroupedSectionCard {
+                ClubBadgeManagementNavigationEntry(host: host).id(host.id)
+            }
+        }
+        overviewMembersCard(club: club, facts: facts)
+        overviewLeaderboardCard(club: club)
+        if !tabs.canUseManageTab, let governance = management?.governance {
+            if club.isOwner {
+                CYGroupedSectionCard {
+                    ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
+                }
+            }
+            CYGroupedSectionCard {
+                ClubGovernanceEntryButton(clubID: id, identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator, enrollmentProfile: governance.enrollmentProfile, ownerRefund: governance.ownerRefund, opsTimeFactory: governance.opsTimeFactory, customerTopics: governance.customerTopics, storyTemplates: governance.storyTemplates, terminalSessions: governance.terminalSessions, ownerFunds: governance.ownerFunds, titleKey: "club.gov.myRecords")
+            }
+        }
+        if club.viewerIdentityUnavailable {
+            CYGroupedSectionCard {
+                Text("club.detail.identityUnavailable")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("club.detail.identityUnavailable")
+            }
+        }
+        if club.isOwner || club.viewerIsAdmin, let governance = management?.governance {
+            CYGroupedSectionCard("club.detail.safety.title") {
+                NavigationLink {
+                    ClubGovernanceReadView(operation: .cases, scope: .init(clubID: id), identity: reader.clubIdentity,
+                                           access: governance.access, coordinator: governance.coordinator)
+                } label: { detailNavRowLabel("club.detail.safety.appeal", systemImage: "checkmark.shield") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.detail.safety.appeal")
+                if club.canSeeMembers, !club.isOwner {
+                    Button(role: .destructive) { reportingClub = true } label: {
+                        detailNavRowLabel("club.detail.safety.report", systemImage: "flag", tint: CYDS.Tone.danger)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.detail.safety.report")
+                }
+            }
+        }
+        if (club.isOwner || club.isJoined), reader.clubIdentity.isSignedIn, let session = reader as? AppSession {
+            CYGroupedSectionCard {
+                NavigationLink { SessionClubChatView(clubID: id, session: session) } label: {
+                    detailNavRowLabel("club.chat.title", systemImage: "person.3")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.chat.entry")
+                NavigationLink { BeGapImDesk(clubID: Int64(id), session: session) } label: {
+                    detailNavRowLabel("beGapIm.entry", systemImage: "list.bullet.rectangle")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("beGapIm.entry")
+                if facts.channels {
+                    NavigationLink {
+                        ClubChannelMessagingHostView(
+                            club: club,
+                            reader: reader,
+                            manageGrant: manageGrant,
+                            safetyService: session.makeClubChannelSafetyService(
+                                club: club,
+                                management: management,
+                                community: community
+                            ),
+                            onSignIn: onSignIn
+                        )
+                    } label: {
+                        detailNavRowLabel(LocalizedStringKey(locale.pick("俱乐部频道", "Club Channels")), systemImage: "number.square")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.channels.discordEntry")
+                }
+                NativeChannelManagementClubEntry(club: club, session: session)
+            }
+        }
+        if let actionCoordinator, club.isJoined && !club.isOwner {
+            CYGroupedSectionCard {
+                ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
+                                placement: .pageEnd,
+                                onReportClub: nil,
+                                onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
+                    guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
+                    actionDetail = detail; actionIdentity = identity
+                }
+            }
+        }
+    }
+    private func overviewMembersCard(club: ClubRecord, facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack {
+                if let count = Int(facts.raw) {
+                    Text("club.detail.membersCount \(count)")
+                        .cyText(.section)
+                        .foregroundStyle(CYDS.Tone.text2)
+                } else {
+                    Text(verbatim: facts.raw)
+                        .cyText(.section)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                if club.isOwner || club.viewerIsAdmin {
+                    ClubInviteShareLink(clubID: club.id, clubName: club.name) {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Text("club.detail.inviteMembers")
+                            Image(systemName: "chevron.right").cyText(.caption).accessibilityHidden(true)
+                        }
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.link)
+                    }
+                    .accessibilityIdentifier("club.detail.inviteMembers")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+            CYGroupedSectionCard {
+                if club.canSeeMembers, !r8Mounts.memberAvatars.isEmpty {
+                    ClubGapMemberAvatarStrip(avatars: r8Mounts.memberAvatars, totalCount: r8Mounts.memberTotal) { showsMembers = true }
+                        .memberTap(stripProfileAction(club))
+                        .frame(minHeight: CYDS.Size.touch)
+                        .accessibilityIdentifier("club.detail.memberStrip")
+                }
+                if club.canSeeMembers {
+                    Button { showsMembers = true } label: {
+                        detailNavRowLabel("club.viewMembers", systemImage: "person.3")
+                    }
+                    .buttonStyle(.plain)
+                    .cySheet(isPresented: $showsMembers) {
+                        NavigationStack {
+                            ClubMembersView(id: club.id, reader: reader, profile: management?.governance?.enrollmentProfile, governance: management?.governance, onSignIn: onSignIn)
+                        }
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                    }
+                    .accessibilityIdentifier("club.openMembers")
+                } else if publicRoster?.authorization?.identity == reader.clubIdentity,
+                          ClubPublicRosterEligibility.mayRequest(club, identity: reader.clubIdentity) {
+                    NavigationLink {
+                        ClubPublicRosterView(clubID: club.id, reader: reader, source: publicRoster,
+                            profile: nil, viewerRevision: managementRevision, leaderboard: false)
+                    } label: { detailNavRowLabel("club.viewMembers", systemImage: "person.3") }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(club.needsApproval ? "club.detail.members.lockedReview" : "club.detail.members.locked")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("club.members.gated")
+                }
+            }
+        }
+    }
+    private func overviewLeaderboardCard(club: ClubRecord) -> some View {
+        CYGroupedSectionCard("club.detail.leaderboard.title") {
+            if club.canSeeMembers, let governance = management?.governance {
+                Menu {
+                    Picker("club.detail.leaderboard.sortTitle", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
+                        r8Leaderboard.sort = value
+                        Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
+                    })) {
+                        ForEach(ClubInlineLeaderboardModel.Sort.allCases) { Text($0.titleKey).tag($0) }
+                    }
+                } label: {
+                    HStack {
+                        Text("club.detail.leaderboard.sortTitle")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        HStack(spacing: CYDS.Space.x1) {
+                            Text(r8Leaderboard.sort.titleKey)
+                            Image(systemName: "chevron.up.chevron.down").cyText(.caption).accessibilityHidden(true)
+                        }
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("club.detail.leaderboard.sort")
+                ClubInlineLeaderboardRows(model: r8Leaderboard, club: club, identity: reader.clubIdentity, governance: governance) {
+                    Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
+                }
+                NavigationLink {
+                    ClubGovernanceReadView(operation: .leaderboard, scope: .init(clubID: id), identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator)
+                        .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
+                } label: { detailNavRowLabel("club.detail.leaderboard.open", systemImage: "trophy") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.detail.leaderboard.open")
+            } else if club.canSeeMembers {
+                Text("club.detail.leaderboard.unavailable")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("club.detail.leaderboard.unavailable")
+            } else if publicRoster?.authorization?.identity == reader.clubIdentity,
+                      ClubPublicRosterEligibility.mayRequest(club, identity: reader.clubIdentity) {
+                NavigationLink {
+                    ClubPublicRosterView(clubID: club.id, reader: reader, source: publicRoster,
+                        profile: nil, viewerRevision: managementRevision, leaderboard: true)
+                } label: { detailNavRowLabel("club.detail.leaderboard.open", systemImage: "trophy") }
+                .buttonStyle(.plain)
+            } else {
+                Text(club.needsApproval ? "club.detail.leaderboard.lockedReview" : "club.detail.leaderboard.locked")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("club.detail.leaderboard.locked")
+            }
+        }
+    }
+    private func detailNavRowLabel(_ titleKey: LocalizedStringKey, systemImage: String, tint: Color = CYDS.Tone.text) -> some View {
+        HStack(spacing: CYDS.Space.x3) {
+            Label(titleKey, systemImage: systemImage)
+                .cyText(.body)
+                .foregroundStyle(tint)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: CYDS.Size.touch)
+        .contentShape(Rectangle())
+    }
+    /// List-compatible leading header for `postsFeed` (`ClubCommunityFeedView` owns its `List`), with 0pt edge-to-edge hero.
     @ViewBuilder private func pageHeader(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab,
                                          facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
+        let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         Section {
             ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                             // G8-pages club (MP wxml:43-88): the header ends at the two meta rows; members are on 概览 only.
-                             people: [],
-                             peopleTotal: r8Mounts.memberTotal)
-                .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: CYDS.Space.pageX, bottom: CYDS.Space.x2, trailing: CYDS.Space.pageX))
+                             people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+                .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
         .listSectionSpacing(.compact)
-        // MP detail wxml:1028-1036: 加入 / 申请加入 / 等待主理人审核 are the floating capsule on 概览 (`floatingJoin`);
-        // a member's 退出 (meta row) stays on the other tabs here, and closes 概览 as the page-end row.
         if let actionCoordinator, tab != .overview, club.isJoined {
             ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
                             onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
@@ -784,9 +979,41 @@ private struct ClubDetailCover: View {
     }
 }
 
-/// Club/Header (skill-r2 `204:24899`, MC-22). Cover banner; logo 52 pt beside the name and one meta line; the viewer's
-/// role as a neutral tag. Large type drops the logo and lets every line wrap. mp-club r3 (MP detail wxml:43-88, P17):
-/// the MP header ends at the meta rows; 主理人 / 俱乐部类型 / 所在城市 live on 概览 (`ClubOverviewFacts`).
+/// Unclipped club logo: `scaledToFit` inside a rounded card frame so emblems never clip at the corners.
+private struct ClubDetailLogo: View {
+    let source: String?
+    let fallback: Image
+    let side: CGFloat
+    @QuestifyReduceMotion private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .fill(CYDS.Tone.card.opacity(0.92))
+            if let url = QuestifyCardArtwork.safeURL(source) {
+                CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().padding(CYDS.Space.x1).transition(.opacity)
+                    } else {
+                        fallback.resizable().scaledToFit().padding(CYDS.Space.x1)
+                    }
+                }
+            } else {
+                fallback.resizable().scaledToFit().padding(CYDS.Space.x1)
+            }
+        }
+        .frame(width: side, height: side)
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+/// Full-bleed edge-to-edge Club Hero (`CYFullBleedHero`): cover image bleeds 0pt edge-to-edge behind the transparent
+/// navigation bar and melts via progressive blur + gradient into `CYDS.Tone.bg`, with unclipped logo, title,
+/// category · member count, join policy, and `CYAvatarGroup` floating cleanly over the blur.
 private struct ClubDetailHeader: View {
     let club: ClubRecord
     let memberText: String
@@ -817,7 +1044,7 @@ private struct ClubDetailHeader: View {
     }
 
     var body: some View {
-        CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 1.15 : 16 / 10) {
+        CYFullBleedHero(height: typeSize.isAccessibilitySize ? 420 : 350, blurStart: 0.36) {
             ClubDetailCover(source: club.cover, seed: club.name + String(club.id), showsSymbol: false,
                             fallback: MPAsset.BannerCover.clubCoverDefault)
         } caption: {
@@ -828,9 +1055,7 @@ private struct ClubDetailHeader: View {
     private var headerCaption: some View {
         HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
             if !typeSize.isAccessibilitySize {
-                ClubDetailCover(source: club.logo, seed: club.name, showsSymbol: false, fallback: MPAsset.BrandLogo.dLogo)
-                    .frame(width: logoSide, height: logoSide)  // CLB-detail-37: MP logo 112 rpx
-                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                ClubDetailLogo(source: club.logo, fallback: MPAsset.BrandLogo.dLogo, side: logoSide)
                     .accessibilityIdentifier("club.detail.logo")
             }
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
@@ -997,17 +1222,18 @@ private struct ClubOverviewFacts: View {
     }
 
     private func cell(_ fact: Fact) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             // One line at its full width, so ViewThatFits stacks the labelled rows instead of wrapping a cell (sweep en-d4-detail).
             Text(verbatim: fact.value)
-                .font(.headline)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
             Text(LocalizedStringKey(fact.labelKey))
-                .font(.caption)
+                .cyText(.caption)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(fact.id)

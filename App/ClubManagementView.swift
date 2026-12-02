@@ -96,6 +96,12 @@ struct ClubManagementView: View {
                 }
                 status
                 if contextMatches, let snapshot {
+                    if !joinRequestsOnly {
+                        Section {
+                            workbenchOverviewStrip(snapshot)
+                        }
+                        .listRowBackground(CYDS.Tone.card)
+                    }
                     // Mini-program club/join-requests: title, the 「N 条待审 · 可直接通过或拒绝」 line, then the cards.
                     Section {
                         if snapshot.requests.isEmpty {
@@ -103,7 +109,7 @@ struct ClubManagementView: View {
                             ContentUnavailableView("club.management.empty", systemImage: "person.badge.clock")
                         }
                         ForEach(snapshot.requests) { request in
-                            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                 Button { selection = .request(request.id) } label: {
                                     requestRow(request)
                                 }
@@ -115,6 +121,7 @@ struct ClubManagementView: View {
                                 }
                                 if let failure = rowFailure(request.id) { rowFailureBlock(failure, request: request) }
                             }
+                            .padding(.vertical, CYDS.Space.x1)
                             // HANDOFF-R1 MC-21: approve / reject also work by swipe; both still open the review sheet.
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if snapshot.allows(.approve, memberID: request.id) {
@@ -147,6 +154,7 @@ struct ClubManagementView: View {
                             }
                         }
                     }
+                    .listRowBackground(CYDS.Tone.card)
                     if snapshot.club.isOwner, !joinRequestsOnly {
                         Section {
                             if snapshot.members.isEmpty {
@@ -166,6 +174,7 @@ struct ClubManagementView: View {
                             Text("club.management.members")
                                 .accessibilityAddTraits(.isHeader)
                         }
+                        .listRowBackground(CYDS.Tone.card)
                     }
                 }
                 // CLB-join-requests-06 (fix-r3-club-b): pull to refresh is the main path; this stays a secondary pill.
@@ -177,9 +186,12 @@ struct ClubManagementView: View {
                             .disabled(loading || state == .checking || state == .awaitingConfirmation || state == .submitting)
                             .accessibilityIdentifier("club.management.refresh")
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle(joinRequestsOnly ? "club.management.requests" : "club.management.title")
         .refreshable { await refresh() }
         // CLB-join-requests-05 (fix-r3-club-b), MC-21: a handled card slides out when the readback replaces the list.
@@ -248,6 +260,8 @@ struct ClubManagementView: View {
                     .accessibilityIdentifier("club.management.detail.refresh")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle(detailTitle)
         // The root List's task is suspended while this destination is pushed.
         // Invalidate its selection here, where viewer changes are still observed.
@@ -274,6 +288,33 @@ struct ClubManagementView: View {
                 detailHostVisible = false; reviewOwner.hide(presentedAttachment)
             }
         }
+    }
+    private func workbenchOverviewStrip(_ snapshot: ClubManagementSnapshot) -> some View {
+        HStack(spacing: CYDS.Space.x3) {
+            overviewStatCell(value: "\(snapshot.requests.count)", label: locale.pick("待审批", "Pending"))
+            overviewStatCell(value: "\(snapshot.club.memberCount)", label: locale.pick("成员", "Members"))
+            overviewStatCell(
+                value: snapshot.club.needsApproval ? locale.pick("需审核", "Review") : locale.pick("公开", "Open"),
+                label: locale.pick("入会方式", "Policy")
+            )
+        }
+        .padding(.vertical, CYDS.Space.x1)
+    }
+    private func overviewStatCell(value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .monospacedDigit()
+                .lineLimit(1)
+            Text(verbatim: label)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
     /// A blank name is unknown. CLB-join-requests-04 / X10: internal ids are never shown to people.
     private static func namedID(_ name: String, _ id: Int) -> String {
@@ -341,10 +382,13 @@ struct ClubManagementView: View {
                 // CLB-join-requests-03 (parity r2): the applicant's join message on the row (MP wxml:43).
                 if let message = request.joinMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
                     Text(verbatim: message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(CYDS.Tone.raised.opacity(0.6), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
             }
             Spacer(minLength: CYSpacing.sm)
