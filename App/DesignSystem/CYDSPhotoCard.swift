@@ -541,6 +541,8 @@ struct CYBadgeStampItem: Identifiable, Equatable {
 struct CYBadgeStampModal: View {
     let item: CYBadgeStampItem
     var doneTitle: String = "完成"
+    var detailTitle: String? = nil
+    var onOpenDetail: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -603,23 +605,41 @@ struct CYBadgeStampModal: View {
                 if !item.isUnlocked, let progress = item.progress {
                     lockedProgressBar(progress)
                 }
+
+                if let onOpenDetail {
+                    Button {
+                        onOpenDetail()
+                    } label: {
+                        Text(verbatim: detailTitle ?? "查看完整详情")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.link)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, CYDS.Space.x1)
+                    .accessibilityIdentifier("objects.badge.detail.full")
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CYDS.Space.x5)
             .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
         }
         .background(CYDS.Tone.card.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                dismiss()
-            } label: {
-                Text(verbatim: doneTitle)
-                    .frame(maxWidth: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                    .overlay(CYDS.Tone.hairline)
+                Button {
+                    dismiss()
+                } label: {
+                    Text(verbatim: doneTitle)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x4)
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x4)
+            .background(CYDS.Tone.bg)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -639,7 +659,7 @@ struct CYBadgeStampModal: View {
                 .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
                 .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
                 .scaleEffect((isDragging && !reduceMotion) ? 1.03 : 1.0)
-                .gesture(tiltDragGesture)
+                .gesture(tiltDragGesture, including: reduceMotion ? .none : .all)
         }
         .frame(height: 196)
     }
@@ -651,7 +671,7 @@ struct CYBadgeStampModal: View {
 
             medallionArtwork
 
-            if item.isUnlocked {
+            if item.isUnlocked && !reduceMotion {
                 specularSheen
             }
 
@@ -739,7 +759,7 @@ struct CYBadgeStampModal: View {
             endPoint: .bottomTrailing
         )
         .frame(width: 240, height: 240)
-        .offset(x: dragOffset.width * 0.75, y: dragOffset.height * 0.75)
+        .offset(x: reduceMotion ? 0 : dragOffset.width * 0.75, y: reduceMotion ? 0 : dragOffset.height * 0.75)
         .blendMode(.plusLighter)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -799,8 +819,9 @@ struct CYBadgeStampModal: View {
     }
 
     private var tiltDragGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 12)
             .onChanged { value in
+                guard !reduceMotion else { return }
                 if !isDragging {
                     isDragging = true
                     tiltPulse += 1
@@ -808,6 +829,7 @@ struct CYBadgeStampModal: View {
                 dragOffset = value.translation
             }
             .onEnded { _ in
+                guard !reduceMotion else { return }
                 tiltPulse += 1
                 withAnimation(reduceMotion ? nil : CYMotion.snappy) {
                     isDragging = false

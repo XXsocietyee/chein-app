@@ -245,6 +245,7 @@ struct FogOverlayLayer: View {
     /// Animate the dashed outline. False under Reduce Motion or Low Power: the dashes stay still.
     var shimmer = false
     var clock: () -> TimeInterval = { Date().timeIntervalSinceReferenceDate }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(mask: FogMask, images: FogMaskImages?, windowRect: CGRect, appearance: MapAppearance,
          wipes: [FogWipeDraw] = [], softEdgeRadius: CGFloat = 0, shimmer: Bool = false,
@@ -267,7 +268,7 @@ struct FogOverlayLayer: View {
             if wipes.isEmpty && !(shimmer && (images?.pendingRing != nil || (style.frontierGlow && images?.glow != nil))) {
                 canvas(now: 0)
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in canvas(now: clock()) }
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { _ in canvas(now: clock()) }
             }
         }
         .allowsHitTesting(false)

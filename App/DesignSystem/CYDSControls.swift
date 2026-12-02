@@ -860,18 +860,23 @@ struct CYParticipantInvitePicker: View {
             }
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                onConfirm(selectedCandidates)
-            } label: {
-                Text(verbatim: ctaTitle)
-                    .frame(maxWidth: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                    .overlay(CYDS.Tone.hairline)
+                Button {
+                    onConfirm(selectedCandidates)
+                } label: {
+                    Text(verbatim: ctaTitle)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .disabled(selectedIDs.isEmpty)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x3)
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(selectedIDs.isEmpty)
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x3)
+            .background(CYDS.Tone.bg)
         }
         .animation(reduceMotion ? nil : CYMotion.snappy, value: selectedIDs)
         .sensoryFeedback(.selection, trigger: selectedIDs.count)
@@ -1094,7 +1099,7 @@ struct CYGlassAuthoringBackdrop: View {
             )
         }
         .ignoresSafeArea()
-        .animation(reduceMotion ? nil : CYMotion.standard, value: look.style)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: look.style)
     }
 }
 

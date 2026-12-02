@@ -435,10 +435,10 @@ import UIKit
                 let shouldTear = tearPct > 0.55 || abs(value.translation.width) > 96
                 isDragging = false
                 if shouldTear {
-                    withAnimation(CYMotion.morph) { tearPct = 1 }
+                    withAnimation(reduceMotion ? nil : CYMotion.morph) { tearPct = 1 }
                     onOpen()
                 } else {
-                    withAnimation(CYMotion.morph) { tearPct = 0 }
+                    withAnimation(reduceMotion ? nil : CYMotion.morph) { tearPct = 0 }
                 }
             }
     }
@@ -695,6 +695,7 @@ struct FreeExplorationStoreName: View {
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.playThemePresentationReader) private var themeReader
     private var themeFacts: PlayThemePresentationFacts? {
@@ -866,7 +867,8 @@ struct FreeExplorationStoreName: View {
         .cySheet(isPresented: $showChapterPicker) {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in
-                    withAnimation(CYMotion.smooth) { chapterFilter = picked; packOpen = true }
+                    let reduced = systemReduceMotion || playReducedMotion
+                    withAnimation(reduced ? nil : CYMotion.smooth) { chapterFilter = picked; packOpen = true }
                 }
             }
         }
