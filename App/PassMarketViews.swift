@@ -825,10 +825,10 @@ struct PassDetailView: View {
         }
         .padding(CYSpacing.md)
         .frame(maxWidth: .infinity)
-        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
         }
     }
 

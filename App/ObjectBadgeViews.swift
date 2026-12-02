@@ -379,11 +379,7 @@ struct ObjectBadgeWallBadgeLabel: View {
         }
         .padding(CYSpacing.sm)
         .frame(width: 120, height: 120)
-        .background(CYDS.Tone.surface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
-                .strokeBorder(CYDS.Tone.line, lineWidth: 1)
-        }
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
     }
 
     @ViewBuilder private var artwork: some View {
