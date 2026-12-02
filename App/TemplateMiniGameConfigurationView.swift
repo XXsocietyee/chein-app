@@ -2,18 +2,21 @@ import SwiftUI
 import CoreLocation
 
 @MainActor
-private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, CLLocationManagerDelegate {
+private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published var liveDegrees: Int?
     @Published var isCapturing = false
     @Published var statusText: String?
 
-    private let manager = CLLocationManager()
+    private var manager: CLLocationManager?
     private var pendingCapture: ((Int) -> Void)?
 
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.headingFilter = 1
+    private func activeManager() -> CLLocationManager {
+        if let manager { return manager }
+        let created = CLLocationManager()
+        created.delegate = self
+        created.headingFilter = 1
+        manager = created
+        return created
     }
 
     func captureCurrentHeading(onCapture: @escaping (Int) -> Void) {
@@ -23,7 +26,8 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, C
         }
         statusText = nil
         pendingCapture = onCapture
-        if let heading = manager.heading, heading.headingAccuracy >= 0 {
+        let locationManager = activeManager()
+        if let heading = locationManager.heading, heading.headingAccuracy >= 0 {
             let degrees = normalizedDegrees(heading.trueHeading >= 0 ? heading.trueHeading : heading.magneticHeading)
             liveDegrees = degrees
             onCapture(degrees)
@@ -32,19 +36,22 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, C
             return
         }
         isCapturing = true
-        manager.startUpdatingHeading()
+        locationManager.startUpdatingHeading()
     }
 
     func stop() {
         isCapturing = false
         pendingCapture = nil
-        manager.stopUpdatingHeading()
+        manager?.stopUpdatingHeading()
+        manager?.delegate = nil
+        manager = nil
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         let raw = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
         let accurate = newHeading.headingAccuracy >= 0
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             let degrees = self.normalizedDegrees(raw)
             self.liveDegrees = degrees
             if accurate, let pending = self.pendingCapture {
@@ -52,21 +59,23 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, C
                 self.pendingCapture = nil
                 self.isCapturing = false
                 self.statusText = "已取当前朝向 \(degrees)°"
-                manager.stopUpdatingHeading()
+                self.manager?.stopUpdatingHeading()
             }
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             self.isCapturing = false
             self.pendingCapture = nil
             self.statusText = "无法读取罗盘，请使用下方快捷方位"
-            manager.stopUpdatingHeading()
+            self.manager?.stopUpdatingHeading()
         }
     }
 
     private func normalizedDegrees(_ value: CLLocationDirection) -> Int {
+        guard value.isFinite else { return 0 }
         let rounded = Int(value.rounded()) % 360
         return rounded < 0 ? rounded + 360 : rounded
     }

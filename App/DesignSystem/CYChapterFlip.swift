@@ -576,16 +576,18 @@ struct CYBootSweep: View {
 
     var body: some View {
         Group {
-            switch look?.style {
-            case .stardust?:
-                CYStardustAtmosphereView(look: look!, reduceMotion: reduceMotion)
-            case .paper?:
-                CYPaperAtmosphereView(look: look!)
-            case .survival?:
-                CYSurvivalAtmosphereView(look: look!, reduceMotion: reduceMotion)
-            case .cyber?:
-                CYCyberAtmosphereView(look: look!, reduceMotion: reduceMotion)
-            case nil:
+            if let look {
+                switch look.style {
+                case .stardust:
+                    CYStardustAtmosphereView(look: look, reduceMotion: reduceMotion)
+                case .paper:
+                    CYPaperAtmosphereView(look: look)
+                case .survival:
+                    CYSurvivalAtmosphereView(look: look, reduceMotion: reduceMotion)
+                case .cyber:
+                    CYCyberAtmosphereView(look: look, reduceMotion: reduceMotion)
+                }
+            } else {
                 NR2StorySceneLayer(scene: scene, reduceMotion: reduceMotion)
             }
         }

@@ -19,9 +19,10 @@ import SwiftUI
     func bind(reader: any MessagingReading, policy: IMConversationReplyPolicy, ready: Bool) -> Lease {
         let next = Input(readerID: ObjectIdentifier(reader), identity: reader.identity,
             configured: reader.isConfigured, ready: ready, policy: policy)
-        if input != next || lease == nil { lease = Lease(id: UUID()) }
+        let nextLease = (input == next ? lease : nil) ?? Lease(id: UUID())
+        lease = nextLease
         input = next; self.reader = reader
-        return lease!
+        return nextLease
     }
     func invalidate() { lease = nil; input = nil; reader = nil }
     func isCurrent(_ expected: Lease) -> Bool {
