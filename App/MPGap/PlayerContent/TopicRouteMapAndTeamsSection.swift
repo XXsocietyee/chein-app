@@ -78,6 +78,20 @@ public struct TopicRouteMapAndTeamsSection: View {
                     MapCompass()
                 }
                 .frame(height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay(alignment: .bottomLeading) {
+                    if !isFreeExplore && pins.count >= 2 {
+                        Text(verbatim: "直连预览 · 道路路线待生成")
+                            .cyText(.caption, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .cyGlass(in: Capsule())
+                            .padding(CYDS.Space.x2)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("topic.route.map.straightLineBadge")
+                    }
+                }
             }
 
             if !teams.isEmpty {

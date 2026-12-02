@@ -13,16 +13,15 @@ struct TopicChapterCardsSection: View {
 
     var body: some View {
         if !cards.isEmpty {
-            Section("topicXcx.section.nodeIntro") {
+            CYGroupedSectionCard("topicXcx.section.nodeIntro") {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: CYSpacing.md) {
+                    LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
                         ForEach(cards) { card in
                             TopicChapterCardView(card: card, isOpen: openID == card.id) { toggle(card.id) }
                         }
                     }
-                    .padding(.vertical, CYSpacing.xs)
+                    .padding(.vertical, CYDS.Space.x1)
                 }
-                .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: 16, bottom: CYSpacing.sm, trailing: 16))
                 .accessibilityIdentifier("topic.chapterCards")
             }
         }
@@ -66,20 +65,20 @@ struct TopicChapterCardView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 Text(verbatim: card.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(titleLines)
                 if let metaText {
                     metaText
-                        .font(.caption)
+                        .cyText(.caption)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .lineLimit(titleLines)
                 }
                 if isOpen, let description = card.description {
                     Text(verbatim: description)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
