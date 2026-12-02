@@ -78,17 +78,18 @@ import SwiftUI
                                              onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } })
                     }
                     // mp-mine r3: MP cy-profile tabs — 项目 · 帖文 · 成就 · 关于.
-                    Picker(selection: $mineTab) {
-                        ForEach(mineTabs, id: \.self) { item in Text(item.titleKey).tag(item) }
-                    } label: { Text("social.profileSection") }
-                        .cyAdaptiveSegmented()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        CYTextTabBar(
+                            mineTabs.map { CYTabBarItem($0, $0.titleKey) },
+                            selection: $mineTab
+                        )
                         .padding(.horizontal, CYDS.Space.pageX)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityLabel(Text("social.profileSection"))
-                        .accessibilityIdentifier("account.mine.tabs")
-                        .sensoryFeedback(.selection, trigger: mineTab)
-                        // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
-                        .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("social.profileSection"))
+                    .accessibilityIdentifier("account.mine.tabs")
+                    // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
+                    .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
                     Group {
                         switch activeMineTab {
                         case .mine:

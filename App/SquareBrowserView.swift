@@ -51,46 +51,79 @@ import SwiftUI
     private var key: Key { Key(scope: reader.scope, configured: reader.isConfigured, query: query) }
     var body: some View {
         SquareBrowserStack(embedded: embedsNavigationStack) {
-            List {
-                // 我的草稿 and 举报进度 are demoted into the toolbar menu; governance keeps its own entry.
-                if let context = governanceContext(postID: nil) { SquareGovernanceEntryView(context: context) }
-                Section {
-                    if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
-                    Picker("square.feed", selection: $query.mode) {
-                        ForEach(SquareFeedMode.visible, id: \.self) { mode in Text(mode.labelKey).tag(mode) }
-                    }.accessibilityIdentifier("square.feed")
-                    filters
-                }
-                if let upcomingReader, reader.isConfigured { SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination) }
-                if !reader.isConfigured { squareState(APIError.notConfigured, retry: nil) }
-                else if gatePending { pageSkeleton }
-                else if communityClosed {
-                    ContentUnavailableView {
-                        Label { Text("square.xcx.closedTitle").accessibilityIdentifier("square.communityClosed") } icon: { Image(systemName: "lock") }
-                    } description: {
-                        Text("square.xcx.closedDetail")
-                    } actions: { CYStateActions {
-                        Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("square.retry")
-                    } }.listRowBackground(Color.clear)
-                }
-                else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
-                else if loadedKey != key { pageSkeleton }
-                else {
-                    if let issue { squareState(issue, retry: { Task { await load(reset: !pagination.hasLoadedPage) } }) }
-                    if pagination.items.isEmpty && !loading && issue == nil {
-                        if query.keyword != nil {
-                            feedEmpty("square.empty", systemImage: "magnifyingglass", messageIdentifier: "square.empty")
-                        } else {
-                            // Source empty feed: 广场还很安静 / 成为第一个发布创意路线的人吧.
-                            feedEmpty("square.xcx.emptyTitle", detail: "square.xcx.emptyDetail", systemImage: "square.and.pencil", messageIdentifier: "square.empty")
-                        }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    // 我的草稿 and 举报进度 are demoted into the toolbar menu; governance keeps its own entry.
+                    if let context = governanceContext(postID: nil) {
+                        SquareGovernanceEntryView(context: context)
+                            .padding(.horizontal, CYDS.Space.pageX)
                     }
-                    ForEach(pagination.items) { post in
-                        UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                NavigationLink { postDetail(post.id) } label: { SquareXcxPostCard(post: post, mediaScope: reader.scope, showsMedia: false) }
+                    if reader.showsOfflineExampleNote {
+                        Text("square.offlineExample")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        CYTextTabBar(
+                            SquareFeedMode.visible.map { CYTabBarItem($0, $0.labelKey) },
+                            selection: $query.mode
+                        )
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("square.feed"))
+                    .accessibilityIdentifier("square.feed")
+                    filters
+                    if let upcomingReader, reader.isConfigured {
+                        SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    if !reader.isConfigured {
+                        squareState(APIError.notConfigured, retry: nil)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    } else if gatePending {
+                        pageSkeleton
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    } else if communityClosed {
+                        ContentUnavailableView {
+                            Label { Text("square.xcx.closedTitle").accessibilityIdentifier("square.communityClosed") } icon: { Image(systemName: "lock") }
+                        } description: {
+                            Text("square.xcx.closedDetail")
+                        } actions: { CYStateActions {
+                            Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
+                                .accessibilityIdentifier("square.retry")
+                        } }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    } else if query.mode.requiresAccount && !reader.isSignedIn {
+                        squareState(SquareReadFailure.signInRequired, retry: nil)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    } else if loadedKey != key {
+                        pageSkeleton
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    } else {
+                        if let issue {
+                            squareState(issue, retry: { Task { await load(reset: !pagination.hasLoadedPage) } })
+                                .padding(.horizontal, CYDS.Space.pageX)
+                        }
+                        if pagination.items.isEmpty && !loading && issue == nil {
+                            if query.keyword != nil {
+                                feedEmpty("square.empty", systemImage: "magnifyingglass", messageIdentifier: "square.empty")
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                            } else {
+                                // Source empty feed: 广场还很安静 / 成为第一个发布创意路线的人吧.
+                                feedEmpty("square.xcx.emptyTitle", detail: "square.xcx.emptyDetail", systemImage: "square.and.pencil", messageIdentifier: "square.empty")
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                            }
+                        }
+                        ForEach(pagination.items) { post in
+                            UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                    NavigationLink { postDetail(post.id) } label: {
+                                        SquareXcxPostCard(post: post, mediaScope: reader.scope, showsMedia: false)
+                                    }
+                                    .buttonStyle(.plain)
                                     .accessibilityIdentifier("square.row.\(post.id)")
                                     .contextMenu {
                                         if actions?.identity.accountID != post.memberID, post.memberID > 0 {
@@ -104,24 +137,41 @@ import SwiftUI
                                             )
                                         }
                                     }
-                                NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages", compact: true)
+                                    NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages", compact: true)
+                                    Divider()
+                                }
+                                .padding(.horizontal, CYDS.Space.pageX)
                             }
                         }
-                    }
-                    if pagination.continuationInvalid { Text("square.invalidCursor").accessibilityIdentifier("square.invalidCursor") }
-                    if loading { loadMoreRow }
-                    else if pagination.hasMore && issue == nil {
-                        // ADA 11-28 #12: the next page loads when the end of the feed scrolls into view (MP onReachBottom);
-                        // the button stays for VoiceOver and Switch Control.
-                        Button { Task { await load(reset: false) } } label: { Text("square.loadMore").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                            .accessibilityIdentifier("square.loadMore")
-                            .onAppear { Task { await load(reset: false) } }
+                        if pagination.continuationInvalid {
+                            Text("square.invalidCursor")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .accessibilityIdentifier("square.invalidCursor")
+                        }
+                        if loading {
+                            loadMoreRow
+                                .padding(.horizontal, CYDS.Space.pageX)
+                        } else if pagination.hasMore && issue == nil {
+                            // ADA 11-28 #12: the next page loads when the end of the feed scrolls into view (MP onReachBottom);
+                            // the button stays for VoiceOver and Switch Control.
+                            Button { Task { await load(reset: false) } } label: { Text("square.loadMore").frame(maxWidth: .infinity) }
+                                .buttonStyle(.cy(.text, fullWidth: false))
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .accessibilityIdentifier("square.loadMore")
+                                .onAppear { Task { await load(reset: false) } }
+                        }
                     }
                 }
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x8)
             }
+            .scrollIndicators(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .appNavigationTitle("square.xcx.navTitle")
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .navigationDestination(item: $openedPost) { id in postDetail(id) }
             .navigationDestination(item: $profileMember) { member in
                 if let accountReader { SocialPublicProfileView(memberID: member.id, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) }
@@ -171,7 +221,6 @@ import SwiftUI
             }.cySheet(detents: [.large]) }
             .navigationDestination(isPresented: $showsReportProgress) { reportProgressDestination?() }
             .environment(\.squareCloudFeed, cloudFeed)
-            .listStyle(.insetGrouped)
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "square.search")
             .onSubmit(of: .search) { query.keyword = keyword.isEmpty ? nil : keyword }
             .onChange(of: keyword) { _, value in if value.isEmpty { query.keyword = nil } }
@@ -253,14 +302,42 @@ import SwiftUI
 
     @ViewBuilder private var filters: some View {
         if query.mode == .nearby {
-            TextField("square.cityCode", text: $cityCode).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("square.cityCode")
-            Button("square.applyFilter") { query.cityCode = cityCode }.accessibilityIdentifier("square.applyFilter")
+            HStack(spacing: CYDS.Space.x2) {
+                TextField("square.cityCode", text: $cityCode)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .accessibilityIdentifier("square.cityCode")
+                Button("square.applyFilter") { query.cityCode = cityCode }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("square.applyFilter")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
         } else if query.mode == .topic {
-            TextField("square.topicCode", text: $topicCode).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("square.applyFilter") { query.topicCode = topicCode }
+            HStack(spacing: CYDS.Space.x2) {
+                TextField("square.topicCode", text: $topicCode)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                Button("square.applyFilter") { query.topicCode = topicCode }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
         } else if query.mode == .community {
-            TextField("square.communityID", text: $communityID).keyboardType(.numberPad)
-            Button("square.applyFilter") { query.communityID = Int(communityID.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            HStack(spacing: CYDS.Space.x2) {
+                TextField("square.communityID", text: $communityID)
+                    .keyboardType(.numberPad)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                Button("square.applyFilter") { query.communityID = Int(communityID.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
     }
     private func loadGate() async {

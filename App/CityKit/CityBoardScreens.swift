@@ -52,6 +52,8 @@ struct CityBoardView: View {
         .background(palette.bgPage.ignoresSafeArea())
         .navigationTitle(Text(verbatim: copy("城市大富翁", "City Monopoly")))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .refreshable { if let center = store.center { await store.load(center: center) } }
         .accessibilityIdentifier("city.board")
     }
@@ -215,6 +217,8 @@ struct CityMyPropertiesView: View {
         .background(palette.bgPage.ignoresSafeArea())
         .navigationTitle(Text(verbatim: copy("我的地盘", "My places")))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .accessibilityIdentifier("city.mine")
     }
 
@@ -295,6 +299,8 @@ struct CityRentLedgerView: View {
         .background(palette.bgPage.ignoresSafeArea())
         .navigationTitle(Text(verbatim: copy("收租明细", "Rent ledger")))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .task {
             await store.loadRevenue()
             notificationsOff = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
