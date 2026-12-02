@@ -27,12 +27,9 @@ import SwiftUI
         if case .unknown = screen { return true }
         return false
     }
-    /// Field label with the source required marker (`*`, hidden from VoiceOver) (FIN-15-6).
-    private func requiredLabel(_ key: String) -> some View {
-        HStack(spacing: 2) {
-            invoiceText(key)
-            Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
-        }
+    private var taxError: String? {
+        guard tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) else { return nil }
+        return invoiceString("taxInvalid")
     }
 
     init(model: InvoiceLaunchPresentation, title: InvoiceLaunchTitle?, onSignIn: (() -> Void)? = nil) {
@@ -42,69 +39,124 @@ import SwiftUI
         _isDefault = State(initialValue: title?.isDefault ?? false)
         // Masked tax projection is display-only and must never enter an editable draft.
     }
+
     var body: some View {
-        Form {
-            InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
-            Section {
-                Picker(selection: $type) {
-                    invoiceText("COMPANY").tag("COMPANY")
-                    invoiceText("PERSONAL").tag("PERSONAL")
-                } label: { requiredLabel("titleType") }.cyAdaptiveSegmented()
-                TextField(text: $name) { requiredLabel("titleName") }
-                    // The red * is hidden from VoiceOver, so the field says it is required.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYSegmented(
+                        [
+                            CYSegment("COMPANY", verbatim: invoiceString("COMPANY")),
+                            CYSegment("PERSONAL", verbatim: invoiceString("PERSONAL"))
+                        ],
+                        selection: $type
+                    )
+
+                    CYRevolutField(
+                        label: invoiceString("titleName"),
+                        text: $name,
+                        maxLength: 100
+                    )
                     .accessibilityHint(Text("participant.form.required"))
                     .accessibilityIdentifier("invoice.title.name")
-                if type == "COMPANY" {
-                    // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).
-                    TextField(text: $tax) { invoiceText(title == nil ? "taxNo" : "taxNo.reenter") }
-                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                        .privacySensitive().accessibilityIdentifier("invoice.title.tax")
-                    // MP invoice-title-edit shows no hint while typing (保存 just stays disabled); the masked-number
-                    // warning only fits a pasted masked value.
-                    if tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) {
-                        invoiceText("taxInvalid").font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("invoice.title.taxHint")
+
+                    if type == "COMPANY" {
+                        // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).
+                        CYRevolutField(
+                            label: invoiceString(title == nil ? "taxNo" : "taxNo.reenter"),
+                            text: $tax,
+                            errorMessage: taxError,
+                            maxLength: 20
+                        )
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .privacySensitive()
+                        .accessibilityIdentifier("invoice.title.tax")
+                        .overlay {
+                            if taxError != nil {
+                                Color.clear
+                                    .allowsHitTesting(false)
+                                    .accessibilityIdentifier("invoice.title.taxHint")
+                            }
+                        }
                     }
+
+                    // MP invoice-title-edit ends the form at 设为默认: no masked-tax line and no 必填 footer.
+                    Toggle(isOn: $isDefault) {
+                        invoiceText("setDefault")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.vertical, CYDS.Space.x3)
+                    .frame(minHeight: 58)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
-                // MP invoice-title-edit ends the form at 设为默认: no masked-tax line and no 必填 footer.
-                Toggle(isOn: $isDefault) { invoiceText("setDefault") }
-            }
-            .disabled(!model.allows(.saveTitle) || saveLocked)
-            if saveLocked, !model.unresolved {
-                // MP address-save-state sits after the form (K50 invoice-title-edit). R7-MEM-14-1: shown only when the shared state section is not already stating it.
-                // Source 保存结果未确认 · 确认前请勿重复保存. The request number is never shown (FIN-15-2).
-                Section {
-                    invoiceText("write.save.unknown").font(.body)
-                    invoiceText("write.save.unknown.sub")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("invoice.title.pendingRequest")
+                .disabled(!model.allows(.saveTitle) || saveLocked)
+
+                if saveLocked, !model.unresolved {
+                    // MP address-save-state sits after the form (K50 invoice-title-edit). R7-MEM-14-1: shown only when the shared state section is not already stating it.
+                    // Source 保存结果未确认 · 确认前请勿重复保存. The request number is never shown (FIN-15-2).
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        invoiceText("write.save.unknown")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        invoiceText("write.save.unknown.sub")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityIdentifier("invoice.title.pendingRequest")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                }
+
+                if invalid {
+                    Label {
+                        invoiceText("notSaved")
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle")
+                            .accessibilityHidden(true)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.x1)
+                }
+
+                // A server refusal keeps the form and says why: 发票抬头未保存 · reason (FIN-15-3).
+                if let notice = model.writeNotice, notice.action == .saveTitle, notice.kind != .unknown {
+                    InvoiceLaunchWriteNoticeView(notice: notice)
+                        .padding(CYDS.Space.x4)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
             }
-            if invalid { Label { invoiceText("notSaved") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(CYColor.dangerText) }
-            // A server refusal keeps the form and says why: 发票抬头未保存 · reason (FIN-15-3).
-            if let notice = model.writeNotice, notice.action == .saveTitle, notice.kind != .unknown {
-                Section { InvoiceLaunchWriteNoticeView(notice: notice) }
-            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        // NAT-6 (native-r2): 保存 is the navigation bar's confirmation action, not a custom footer bar.
-        .toolbar {
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
             // MP keeps 保存 on screen while a save is unconfirmed and only disables it (`disabled="{{!canSubmit || titlePending}}"`).
             if model.allows(.saveTitle) {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        do {
-                            let draft = try InvoiceLaunchTitleRules.draft(id: title?.id, type: type,
-                                name: name, tax: tax, isDefault: isDefault)
-                            invalid = false
-                            Task { if await model.save(draft) { tax = ""; dismiss() } }
-                        } catch { invalid = true }
-                    } label: {
-                        Text("save", tableName: "InvoiceLaunchUI")
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(saveLocked || model.busy || !InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
-                    .accessibilityIdentifier("invoice.title.save")
+                Button {
+                    do {
+                        let draft = try InvoiceLaunchTitleRules.draft(id: title?.id, type: type,
+                            name: name, tax: tax, isDefault: isDefault)
+                        invalid = false
+                        Task { if await model.save(draft) { tax = ""; dismiss() } }
+                    } catch { invalid = true }
+                } label: {
+                    Text("save", tableName: "InvoiceLaunchUI")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .disabled(saveLocked || model.busy || !InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
+                .accessibilityIdentifier("invoice.title.save")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.bottom, CYDS.Space.x3)
             }
         }
         .cyPushedChrome(domain: .player)

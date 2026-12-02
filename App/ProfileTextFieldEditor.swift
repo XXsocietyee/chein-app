@@ -47,66 +47,147 @@ struct ProfileTextFieldEditor: View {
     let nicknameReader: (any ProfileNicknameAvailabilityReading)?
     let cancel: () -> Void
     let confirm: (String) -> Void
+    @Environment(\.locale) private var locale
     @State private var text: String
-    @FocusState private var focused: Bool
     init(edit: ProfileTextFieldEdit, caseImageReader: (any RetainedPublicImageReading)? = nil, nicknameReader: (any ProfileNicknameAvailabilityReading)? = nil, cancel: @escaping () -> Void, confirm: @escaping (String) -> Void) {
         self.edit = edit; self.caseImageReader = caseImageReader; self.cancel = cancel; self.confirm = confirm
         self.nicknameReader = nicknameReader
         _text = State(initialValue: edit.originalText)
     }
+
+    private var fieldTitle: String {
+        appLocalized(String.LocalizationValue(stringLiteral: edit.field.titleKey), locale: locale)
+    }
+
+    private var introductionPlaceholder: String {
+        String(localized: LocalizedStringResource("member.profile.introductionPrompt", table: "MemberProfile", locale: locale))
+    }
+
+    private func limitError(limit: Int) -> String? {
+        guard ProfileFieldLimit.exceeds(text, limit: limit) else { return nil }
+        return locale.language.languageCode?.identifier == "zh"
+            ? "最多输入 \(limit) 字"
+            : "Up to \(limit) characters"
+    }
+
+    private var applyDisabled: Bool {
+        edit.field == .contactQR
+            || (edit.field == .caseIntroduction && edit.snapshot.caseIntroduction == nil)
+            || edit.field == .preferences
+            || edit.field == .casePictures
+            || ((edit.field == .name || edit.field == .introduction) && ProfileFieldLimit.exceeds(text))
+            || (edit.field == .name && ProfileFieldLimit.exceeds(text, limit: ProfileFieldLimit.nicknameMaxUTF16))
+    }
+
+    @ViewBuilder
+    private func noticeCard(_ key: LocalizedStringKey, identifier: String? = nil) -> some View {
+        let content = Text(key)
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        if let identifier {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var fieldContent: some View {
+        if edit.field == .contactQR {
+            noticeCard("profile.contactQR.noUpload")
+        } else if edit.field == .preferences {
+            noticeCard("profile.preferenceRemoval.hint")
+        } else if edit.field == .casePictures {
+            noticeCard("profile.caseRemoval.hint")
+        } else if edit.field == .name {
+            CYRevolutField(
+                label: fieldTitle,
+                text: $text,
+                errorMessage: limitError(limit: ProfileFieldLimit.nicknameMaxUTF16),
+                maxLength: ProfileFieldLimit.nicknameMaxUTF16
+            )
+            .textContentType(.nickname)
+            .accessibilityIdentifier("profile.edit.name")
+            ProfileNicknameSheetSection(edit: edit, text: $text, reader: nicknameReader)
+                .id(nicknameReader?.sourceRevision)
+        } else if edit.field == .introduction {
+            CYRevolutTextArea(
+                label: fieldTitle,
+                text: $text,
+                placeholder: introductionPlaceholder,
+                errorMessage: limitError(limit: ProfileFieldLimit.maxUTF16),
+                maxLength: ProfileFieldLimit.maxUTF16
+            )
+            .accessibilityIdentifier("profile.edit.introduction")
+        } else if edit.field == .caseIntroduction, edit.snapshot.caseIntroduction == nil {
+            noticeCard("profile.case.descriptionUnavailable", identifier: "profile.case.descriptionUnavailable")
+        } else {
+            CYRevolutTextArea(
+                label: fieldTitle,
+                text: $text
+            )
+            .accessibilityIdentifier("profile.edit.\(edit.field.rawValue)")
+        }
+    }
+
+    @ViewBuilder
+    private var casePortfolioContent: some View {
+        if edit.draft.removesCasePictures {
+            noticeCard("profile.caseRemoval.staged", identifier: "profile.caseRemoval.stagedInDescription")
+        } else {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ProfileCasePortfolioSection(
+                    casePics: edit.draft.casePictureSubset.flatMap { $0.matches(source: edit.snapshot.casePics) ? $0.wireValue : nil } ?? edit.snapshot.casePics,
+                    scope: edit.id,
+                    reader: caseImageReader
+                )
+            }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+    }
+
     var body: some View {
-        Form {
-            Section {
-                if edit.field == .contactQR {
-                    Text("profile.contactQR.noUpload")
-                } else if edit.field == .preferences {
-                    Text("profile.preferenceRemoval.hint")
-                } else if edit.field == .casePictures {
-                    Text("profile.caseRemoval.hint")
-                } else if edit.field == .name {
-                    TextField(LocalizedStringKey(edit.field.titleKey), text: $text)
-                        .textContentType(.nickname).focused($focused)
-                        .accessibilityIdentifier("profile.edit.name")
-                    ProfileFieldLimitCounter(text: text, limit: ProfileFieldLimit.nicknameMaxUTF16)
-                    ProfileNicknameSheetSection(edit: edit, text: $text, reader: nicknameReader)
-                        .id(nicknameReader?.sourceRevision)
-                } else if edit.field == .introduction {
-                    TextField(LocalizedStringKey(edit.field.titleKey), text: $text,
-                              prompt: Text("member.profile.introductionPrompt", tableName: "MemberProfile"), axis: .vertical)
-                        .lineLimit(3...8).focused($focused)
-                        .accessibilityIdentifier("profile.edit.introduction")
-                    ProfileFieldLimitCounter(text: text)
-                } else if edit.field == .caseIntroduction, edit.snapshot.caseIntroduction == nil {
-                    Text("profile.case.descriptionUnavailable")
-                        .accessibilityIdentifier("profile.case.descriptionUnavailable")
-                } else {
-                    TextField(LocalizedStringKey(edit.field.titleKey), text: $text, axis: .vertical)
-                        .lineLimit(3...8).focused($focused)
-                        .accessibilityIdentifier("profile.edit.\(edit.field.rawValue)")
-                }
-            } footer: { Text("profile.fieldEdit.hint") }
-            if edit.field == .caseIntroduction {
-                if edit.draft.removesCasePictures {
-                    Text("profile.caseRemoval.staged").accessibilityIdentifier("profile.caseRemoval.stagedInDescription")
-                } else {
-                    ProfileCasePortfolioSection(casePics: edit.draft.casePictureSubset.flatMap { $0.matches(source: edit.snapshot.casePics) ? $0.wireValue : nil } ?? edit.snapshot.casePics, scope: edit.id, reader: caseImageReader)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                fieldContent
+                Text("profile.fieldEdit.hint")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.horizontal, CYDS.Space.x1)
+                if edit.field == .caseIntroduction {
+                    casePortfolioContent
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .appNavigationTitle(key: edit.field.titleKey).navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                confirm(text)
+            } label: {
+                Text("profile.fieldEdit.apply")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(applyDisabled)
+            .accessibilityIdentifier("profile.fieldEdit.apply")
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x3)
+        }
+        .appNavigationTitle(key: edit.field.titleKey)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("action.cancel", role: .cancel) { focused = false; cancel() }
+                Button("action.cancel", role: .cancel) { cancel() }
                     .accessibilityIdentifier("profile.fieldEdit.cancel")
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("profile.fieldEdit.apply") { focused = false; confirm(text) }
-                    .accessibilityIdentifier("profile.fieldEdit.apply")
-                    .disabled(edit.field == .contactQR || (edit.field == .caseIntroduction && edit.snapshot.caseIntroduction == nil))
-                    .disabled(edit.field == .preferences)
-                    .disabled(edit.field == .casePictures)
-                    .disabled((edit.field == .name || edit.field == .introduction) && ProfileFieldLimit.exceeds(text))
-                    .disabled(edit.field == .name && ProfileFieldLimit.exceeds(text, limit: ProfileFieldLimit.nicknameMaxUTF16))
             }
         }
     }

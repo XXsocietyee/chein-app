@@ -22,17 +22,25 @@ struct PhoneCountryField<Field: Hashable>: View {
     private let identifier: String
     private let focus: FocusState<Field?>.Binding
     private let focusValue: Field
+    private let errorMessage: String?
+    private let helper: String?
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var country: PhoneCountryCode
     @State private var text: String
+    @State private var showingCountryPicker = false
 
     init(_ titleKey: LocalizedStringKey, wire: Binding<String>, prompt: Text? = nil, identifier: String,
-         focus: FocusState<Field?>.Binding, equals focusValue: Field) {
+         focus: FocusState<Field?>.Binding, equals focusValue: Field,
+         errorMessage: String? = nil, helper: String? = nil) {
         self.titleKey = titleKey
         _wire = wire
         self.prompt = prompt
         self.identifier = identifier
         self.focus = focus
         self.focusValue = focusValue
+        self.errorMessage = errorMessage
+        self.helper = helper
         let stored = PhoneCountryCode.split(wire: wire.wrappedValue)
         let start = wire.wrappedValue.isEmpty ? PhoneCountryCode.launchDefault : stored.country
         _country = State(initialValue: start)
@@ -40,15 +48,55 @@ struct PhoneCountryField<Field: Hashable>: View {
         _text = State(initialValue: start == .china ? stored.national : start.fieldText(stored.national))
     }
 
+    private var isFocused: Bool { focus.wrappedValue == focusValue }
+    private var hasError: Bool {
+        if let errorMessage, !errorMessage.isEmpty { return true }
+        return false
+    }
+    private var fieldFill: Color {
+        if hasError { return CYDS.Tone.danger.opacity(0.20) }
+        return isFocused ? CYDS.Tone.raised : CYDS.Tone.card
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            countryMenu
-            TextField(titleKey, text: $text, prompt: prompt)
-                .monospacedDigit()
-                .keyboardType(.phonePad).textContentType(.telephoneNumber)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .focused(focus, equals: focusValue)
-                .accessibilityIdentifier(identifier)
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            HStack(spacing: CYDS.Space.x2) {
+                countryButton
+                phoneCapsule
+            }
+            if let errorMessage, !errorMessage.isEmpty {
+                Label {
+                    Text(verbatim: errorMessage)
+                } icon: {
+                    Image(systemName: "exclamationmark.circle")
+                        .accessibilityHidden(true)
+                }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.danger)
+                .padding(.horizontal, CYDS.Space.x1)
+            } else if let helper, !helper.isEmpty {
+                Text(verbatim: helper)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.horizontal, CYDS.Space.x1)
+            }
+        }
+        .sheet(isPresented: $showingCountryPicker) {
+            CYRevolutPickerSheet(
+                searchPrompt: appLocalized("auth.phone.countryCode", locale: locale),
+                options: PhoneCountryCode.allCases.map { option in
+                    CYRevolutPickerOption(
+                        id: option,
+                        title: "\(option.flag) \(appLocalized(String.LocalizationValue(stringLiteral: option.nameKey), locale: locale))",
+                        trailing: option.dialCode
+                    )
+                },
+                selectedID: country
+            ) { picked in
+                country = picked.id
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .onChange(of: text) { _, value in
             let formatted = country.fieldText(value)
@@ -69,29 +117,74 @@ struct PhoneCountryField<Field: Hashable>: View {
         }
     }
 
+    private var phoneCapsule: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: 2) {
+                if isFocused || !text.isEmpty {
+                    Text(titleKey)
+                        .cyText(.caption)
+                        .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                        .transition(.opacity)
+                }
+                TextField(titleKey, text: $text, prompt: prompt)
+                    .cyText(.body)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused(focus, equals: focusValue)
+                    .accessibilityIdentifier(identifier)
+            }
+            if isFocused && !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("action.close"))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .frame(minHeight: 58)
+        .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+    }
+
     private func publish(_ formatted: String) {
         let next = country.draftWire(formatted)
         if next != wire { wire = next }
     }
 
-    /// Same chip as the sign-in form: dial code only, country names in the menu rows.
-    private var countryMenu: some View {
-        Menu {
-            Picker(selection: $country) {
-                ForEach(PhoneCountryCode.allCases) { option in
-                    (Text(LocalizedStringKey(option.nameKey)) + Text(verbatim: " " + option.dialCode)).tag(option)
-                }
-            } label: {
-                Text("auth.phone.countryCode")
-            }
+    private var countryButton: some View {
+        Button {
+            showingCountryPicker = true
         } label: {
-            HStack(spacing: 2) {
-                Text(verbatim: country.dialCode).monospacedDigit()
-                Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+            HStack(spacing: CYDS.Space.x1) {
+                Text(verbatim: country.flag)
+                    .cyText(.body)
+                Text(verbatim: country.dialCode)
+                    .cyText(.body)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                Image(systemName: "chevron.down")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
-            .foregroundStyle(.secondary)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             .fixedSize()
         }
+        .buttonStyle(CYListRowButtonStyle())
         .accessibilityLabel(Text("auth.phone.countryCode"))
         .accessibilityValue(Text(LocalizedStringKey(country.nameKey)) + Text(verbatim: " " + country.dialCode))
         .accessibilityIdentifier(identifier + ".countryCode")

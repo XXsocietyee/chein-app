@@ -232,45 +232,57 @@ struct TopicDetailView: View {
         }
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
-                Form {
-                    Section {
-                        TextField(PlayCloseCopy.text("真实姓名", "Real name", locale), text: $contactRealName,
-                                  prompt: Text(verbatim: PlayCloseCopy.text("请输入姓名", "Enter name", locale)))
-                            .textContentType(.name)
-                            .submitLabel(.next)
-                        TextField(PlayCloseCopy.text("手机号", "Phone number", locale), text: $contactPhone,
-                                  prompt: Text(verbatim: PlayCloseCopy.text("请输入手机号", "Enter phone", locale)))
-                            .textContentType(.telephoneNumber)
-                            .keyboardType(.phonePad)
-                    } footer: {
-                        if let contactSaveError {
-                            Text(verbatim: contactSaveError)
-                                .foregroundStyle(CYColor.dangerText)
-                                .accessibilityIdentifier("topic.contactSheet.error")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        CYRevolutField(
+                            label: PlayCloseCopy.text("真实姓名", "Real name", locale),
+                            text: $contactRealName,
+                            placeholder: PlayCloseCopy.text("请输入姓名", "Enter name", locale)
+                        )
+                        .textContentType(.name)
+                        .submitLabel(.next)
+
+                        CYRevolutField(
+                            label: PlayCloseCopy.text("手机号", "Phone number", locale),
+                            text: $contactPhone,
+                            placeholder: PlayCloseCopy.text("请输入手机号", "Enter phone", locale),
+                            errorMessage: contactSaveError,
+                            keyboard: .phonePad
+                        )
+                        .textContentType(.telephoneNumber)
+                        .overlay {
+                            if contactSaveError != nil {
+                                Color.clear
+                                    .allowsHitTesting(false)
+                                    .accessibilityIdentifier("topic.contactSheet.error")
+                            }
                         }
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x4)
+                    .padding(.bottom, CYDS.Space.x8)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .background(CYDS.Tone.bg.ignoresSafeArea())
+                .safeAreaInset(edge: .bottom) {
+                    Button {
+                        saveContactBeforeSelfPlay()
+                    } label: {
+                        Text(verbatim: popupBusy
+                            ? PlayCloseCopy.text("保存中…", "Saving…", locale)
+                            : PlayCloseCopy.text("保存并继续", "Save and continue", locale))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(popupBusy || contactRealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contactPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.bottom, CYDS.Space.x3)
                 }
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("补全姓名和手机号", "Complete Name & Phone", locale)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { showingContactSheet = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        if popupBusy {
-                            Text(verbatim: PlayCloseCopy.text("保存中…", "Saving…", locale))
-                                .cyText(.meta)
-                                .cyShimmer(active: true)
-                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        } else {
-                            Button {
-                                saveContactBeforeSelfPlay()
-                            } label: {
-                                Text(verbatim: PlayCloseCopy.text("保存并继续", "Save and continue", locale))
-                            }
-                            .disabled(contactRealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contactPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                        }
                     }
                 }
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: popupBusy)

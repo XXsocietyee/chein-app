@@ -205,6 +205,7 @@ final class ParticipantFormModel: ObservableObject {
 @MainActor
 struct ParticipantFormView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
@@ -218,13 +219,10 @@ struct ParticipantFormView: View {
     let boundPhoneLoader: (() async -> String?)?
     @State private var boundPhone: ProfileParticipantPhone?
     @State private var ownPhone = false
-    private func requiredLabel(_ key: LocalizedStringKey) -> some View {
-        HStack(spacing: 2) {
-            Text(key)
-            Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("participant.form.required"))
+
+    private func validationMessage(for field: ProfileParticipantValidationField) -> String? {
+        guard model.validationIssue == field else { return nil }
+        return appLocalized(String.LocalizationValue(stringLiteral: field.messageKey), locale: locale)
     }
 
     init(id: Int? = nil, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator,
@@ -276,83 +274,125 @@ struct ParticipantFormView: View {
 
     /// The editing form, split out of `body` so it type-checks in reasonable time.
     @ViewBuilder private var editForm: some View {
-        Form {
-            // Native iOS: the inline nav title is the one title (参与人信息); the purpose line heads the fields.
-            Section {
-                // A6-04: MP addressinfo rows are "label * | input" (wxml:18-34): a native labelled row with a
-                // red required mark, not an icon label stacked over each field.
-                LabeledContent {
-                    TextField("profile.participants.name", text: $model.draft.fullName, prompt: Text("participant.form.namePrompt"))
-                    .textContentType(.name).textInputAutocapitalization(.words)
-                    .multilineTextAlignment(.trailing)
-                    .submitLabel(.next).focused($focusedField, equals: .name)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text("participant.form.purpose")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x1)
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYRevolutField(
+                        label: appLocalized("profile.participants.name", locale: locale),
+                        text: $model.draft.fullName,
+                        placeholder: appLocalized("participant.form.namePrompt", locale: locale),
+                        errorMessage: validationMessage(for: .name)
+                    )
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .name)
                     .onSubmit { focusedField = .phone }
                     .accessibilityIdentifier("participant.form.name")
-                } label: { requiredLabel("profile.participants.name") }
-                if let boundPhone, !ownPhone {
-                    LabeledContent {
-                        Text(verbatim: boundPhone.text)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .accessibilityIdentifier("participant.form.phone.bound")
-                    } label: { requiredLabel("profile.participants.phone") }
-                } else {
-                LabeledContent {
-                    // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
-                    PhoneCountryField("profile.participants.phone", wire: $model.draft.mobilePhone,
-                                      prompt: Text("participant.form.phonePrompt"), identifier: "participant.form.phone",
-                                      focus: $focusedField, equals: .phone)
-                    .multilineTextAlignment(.trailing)
-                    .submitLabel(.done)
-                    .onSubmit { focusedField = model.reviewForSave(); if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } } }
-                } label: { requiredLabel("profile.participants.phone") }
+                    .accessibilityHint(Text("participant.form.required"))
+
+                    if let boundPhone, !ownPhone {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("profile.participants.phone")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                            Text(verbatim: boundPhone.text)
+                                .cyText(.body)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("participant.form.phone.bound")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .frame(minHeight: 58)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    } else {
+                        // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
+                        PhoneCountryField(
+                            "profile.participants.phone",
+                            wire: $model.draft.mobilePhone,
+                            prompt: Text("participant.form.phonePrompt"),
+                            identifier: "participant.form.phone",
+                            focus: $focusedField,
+                            equals: .phone,
+                            errorMessage: validationMessage(for: .phone)
+                        )
+                        .submitLabel(.done)
+                        .onSubmit {
+                            focusedField = model.reviewForSave()
+                            if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
+                        }
+                    }
+
+                    if let field = model.validationIssue {
+                        Text(LocalizedStringKey(field.messageKey))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .accessibilityIdentifier("profile.participantValidation.issue." + field.rawValue)
+                    } else {
+                        Text("participant.form.phoneHint")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .accessibilityIdentifier("participant.form.phoneHint")
+                    }
                 }
-                // Input errors sit in red under the fields (ui-spec States).
-                if let field = model.validationIssue {
-                    Text(LocalizedStringKey(field.messageKey)).cyText(.bodyCompact).foregroundStyle(CYColor.dangerText)
-                        .accessibilityIdentifier("profile.participantValidation.issue." + field.rawValue)
+                .disabled(model.operation.preventsNewMutation)
+
+                if let issue = model.issue {
+                    ParticipantIssueText(issue: issue)
+                        .cyText(.bodyCompact)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(CYDS.Space.x4)
+                        .background(CYDS.Tone.danger.opacity(0.16), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
-            } header: {
-                Text("participant.form.purpose").textCase(nil)
-            } footer: {
-                // Phone rule up front, so the red error is never the first time the rule is seen.
-                if model.validationIssue == nil {
-                    Text("participant.form.phoneHint").accessibilityIdentifier("participant.form.phoneHint")
-                }
-            }
-            .disabled(model.operation.preventsNewMutation)
-            if let issue = model.issue {
-                Section { ParticipantIssueText(issue: issue) }
-            }
-            if savedTick > 0 {
-                // A6-05: MP toast 参与人信息已保存 before navigateBack (addressinfo.js:209).
-                Section {
+                if savedTick > 0 {
+                    // A6-05: MP toast 参与人信息已保存 before navigateBack (addressinfo.js:209).
                     Label("participant.form.savedToast", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(CYColor.successText)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.success)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(CYDS.Space.x4)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                         .accessibilityIdentifier("participant.form.saved")
                 }
+                CYScreenOfflineWriteBanner(
+                    routes: ["/api/user/address/action"],
+                    session: offlineWriteSession.session
+                )
+                ParticipantOperationSections(state: model.operation, readback: model.readback, canReadAgain: model.canReadBack, actionIssue: model.issue,
+                                             saveRetry: saveRetryAction) {
+                    Task { await model.readBack() }
+                }
             }
-            CYScreenOfflineWriteSection(
-                routes: ["/api/user/address/action"],
-                session: offlineWriteSession.session
-            )
-            ParticipantOperationSections(state: model.operation, readback: model.readback, canReadAgain: model.canReadBack, actionIssue: model.issue,
-                                         saveRetry: saveRetryAction) {
-                Task { await model.readBack() }
-            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            // native-r2 N-07: MP addressinfo.wxml:49 保存 as the toolbar confirmation action (Contacts-style).
-            ToolbarItem(placement: .confirmationAction) {
-                Button(LocalizedStringKey(model.operation == .submitting ? "participant.form.saving"
-                    : model.draft.validation == nil ? "participant.form.save" : "profile.participantValidation.check")) {
-                    focusedField = model.reviewForSave()
-                    // r9 A6-02: MP addressinfo.wxml:49 saves on tap (progress → success), no confirm.
-                    if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
-                }
-                .disabled(!model.canReviewForSave)
-                .accessibilityIdentifier("participant.form.save")
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                focusedField = model.reviewForSave()
+                // r9 A6-02: MP addressinfo.wxml:49 saves on tap (progress → success), no confirm.
+                if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
+            } label: {
+                Text(LocalizedStringKey(model.operation == .submitting ? "participant.form.saving"
+                    : model.draft.validation == nil ? "participant.form.save" : "profile.participantValidation.check"))
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(!model.canReviewForSave)
+            .accessibilityIdentifier("participant.form.save")
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x3)
         }
     }
 
@@ -383,15 +423,21 @@ struct ParticipantFormView: View {
                     }
                 } }
             } else if model.showsOwnedUnknown {
-                Form {
-                    ParticipantOriginalCreateRetrySection(model: model) {
-                        if let row = model.coordinator.savedParticipant, let identity = model.coordinator.identity { onCreated(row, identity) }
-                        onSaved(); dismiss()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        ParticipantOriginalCreateRetrySection(model: model) {
+                            if let row = model.coordinator.savedParticipant, let identity = model.coordinator.identity { onCreated(row, identity) }
+                            onSaved(); dismiss()
+                        }
+                        ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) {
+                            Task { await model.readBack() }
+                        }
                     }
-                    ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) {
-                        Task { await model.readBack() }
-                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x4)
+                    .padding(.bottom, CYDS.Space.x8)
                 }
+                .background(CYDS.Tone.bg.ignoresSafeArea())
             } else if !model.reader.isConfigured || !model.coordinator.isConfigured {
                 ContentUnavailableView {
                     Label("profile.unavailable", systemImage: "network.slash")
@@ -399,14 +445,26 @@ struct ParticipantFormView: View {
                     Text("auth.notConfigured")
                 }
             } else if model.ownsOriginalCreateRetry && model.operation == .submitting {
-                Form {
-                    ProgressView("participant.form.saving")
+                ScrollView {
+                    VStack(spacing: CYDS.Space.x4) {
+                        ProgressView("participant.form.saving")
+                            .frame(maxWidth: .infinity)
+                            .padding(CYDS.Space.x5)
+                            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x4)
                 }
+                .background(CYDS.Tone.bg.ignoresSafeArea())
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
-                Form {
-                    CYSkeleton(variant: .formSection, label: "participant.form.loadingFirst") // k60 #96, P42; MP loading-label 正在读取参与人信息
-                        .listRowBackground(Color.clear)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        CYSkeleton(variant: .formSection, label: "participant.form.loadingFirst") // k60 #96, P42; MP loading-label 正在读取参与人信息
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x4)
                 }
+                .background(CYDS.Tone.bg.ignoresSafeArea())
                 .accessibilityIdentifier("participant.form.loading")
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
@@ -414,7 +472,7 @@ struct ParticipantFormView: View {
                 editForm
             }
         }
-        .cyGroupedSurface()
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPushedChrome(domain: .player)
         .appNavigationTitle(key: "profile.participants.title") // MP addressinfo.json: 参与人信息 for add and edit alike
         .navigationBarTitleDisplayMode(.inline)
