@@ -598,6 +598,7 @@ struct ProfileEditView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: ProfileEditModel
     @StateObject private var currentReviewNotice: ProfileCurrentReviewNoticeOwner
     let nicknameReader: (any ProfileNicknameAvailabilityReading)?
@@ -652,156 +653,225 @@ struct ProfileEditView: View {
     private var firstReadFailed: Bool { model.coordinator.snapshot == nil && !model.busy && model.coordinator.messageKey != nil }
     private func reloadTapped() { Task { await model.requestReload() } }
     private var editorForm: some View {
-        Form {
-            if model.coordinator.identity == nil {
-                // mp-states r3: MP gerenziliao.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
-                ContentUnavailableView {
-                    Label("profile.edit.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
-                } actions: { CYStateActions {
-                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                        Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("profile.edit.signIn")
-                    }
-                } }
-                    .listRowBackground(Color.clear)
-            } else if !model.coordinator.isConfigured {
-                ContentUnavailableView("profile.edit.unavailable", systemImage: "network.slash")
-                    .listRowBackground(Color.clear)
-            } else {
-                if model.coordinator.snapshot == nil {
-                    // mp-settings r3: MP gerenziliao.wxml:8-13 — first read shows 正在读取个人资料; a failed first read shows
-                    // 资料暂时不可用 · 请稍后重新加载 with 重新加载 (the reload button below).
-                    if model.busy {
-                        CYSkeleton(variant: .formSection, label: "profile.edit.loadingFirst")
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("profile.edit.loadingFirst")
-                    } else if model.coordinator.messageKey != nil {
-                        // mp-states r3: MP gerenziliao.wxml:11-13 cy-state-shell primary 重新加载 sits inside the state.
+        let hasSnapshot = model.coordinator.snapshot != nil
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if model.coordinator.identity == nil {
+                    // mp-states r3: MP gerenziliao.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
+                    CYGroupedSectionCard {
                         ContentUnavailableView {
-                            Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
-                        } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
-                            Button(action: reloadTapped) { Text("mp.common.reload") }
-                                .buttonStyle(.cy(.primary))
-                                .accessibilityIdentifier("profile.edit.loadRetry")
+                            Label("profile.edit.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
+                        } actions: { CYStateActions {
+                            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                                Button("mp.common.signIn", action: signIn)
+                                    .buttonStyle(.cy(.primary))
+                                    .accessibilityIdentifier("profile.edit.signIn")
+                            }
                         } }
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("profile.edit.loadUnavailable")
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if !model.coordinator.isConfigured {
+                    CYGroupedSectionCard {
+                        ContentUnavailableView("profile.edit.unavailable", systemImage: "network.slash")
+                    }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    if !hasSnapshot {
+                        // mp-settings r3: MP gerenziliao.wxml:8-13 — first read shows 正在读取个人资料; a failed first read shows
+                        // 资料暂时不可用 · 请稍后重新加载 with 重新加载 (the reload button below).
+                        if model.busy {
+                            CYGroupedSectionCard {
+                                CYSkeleton(variant: .formSection, label: "profile.edit.loadingFirst")
+                                    .accessibilityIdentifier("profile.edit.loadingFirst")
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else if model.coordinator.messageKey != nil {
+                            // mp-states r3: MP gerenziliao.wxml:11-13 cy-state-shell primary 重新加载 sits inside the state.
+                            CYGroupedSectionCard {
+                                ContentUnavailableView {
+                                    Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
+                                } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
+                                    Button(action: reloadTapped) { Text("mp.common.reload") }
+                                        .buttonStyle(.cy(.primary))
+                                        .accessibilityIdentifier("profile.edit.loadRetry")
+                                } }
+                                .accessibilityIdentifier("profile.edit.loadUnavailable")
+                            }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
+                    }
+                    if hasSnapshot {
+                        loadedProfileSections
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    editorStatusAndReloadSections
                 }
-                if model.coordinator.snapshot != nil {
-                    // Mini-program pages/gerenziliao order: avatar, nickname, phone, city signature, works, contact QR, route preferences.
-                    ProfileCurrentAvatarView(model: model, reader: savedMedia?.avatar)
-                    if let localCoverReader {
-                        ProfileLocalCoverSection(owner: localCoverOwner, reader: localCoverReader)
-                    }
-                    ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
-                    ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
-                    // Mini-program order (gerenziliao @1c80c5a): [昵称, 个人介绍], then 手机号 in its own group.
-                    Section {
-                        textFieldRow(.name, value: model.displayedName).disabled(!model.canBeginTextEdit)
-                        textFieldRow(.introduction, value: model.displayedIntroduction).disabled(!model.canBeginTextEdit)
-                    } header: { Text("profile.edit.details") }
-                    if let mask = model.contractPhoneMask, !mask.isEmpty {
-                        Section {
-                            LabeledContent("profile.phone.title") {
-                                Text(verbatim: mask).monospacedDigit()
-                            }.privacySensitive().accessibilityIdentifier("profile.phone.value")
-                        }
-                    } else if let phone = model.coordinator.phoneDisplay {
-                        Section {
-                            LabeledContent("profile.phone.title") {
-                                switch phone {
-                                case .masked(let value):
-                                    Text(verbatim: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : value).monospacedDigit()
-                                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : value))
-                                case .unbound: Text("profile.phone.unbound")
-                                case .unavailable: Text("profile.phone.unavailable")
-                                }
-                            }.privacySensitive().accessibilityIdentifier("profile.phone.value")
-                        }
-                    }
-                    Section("profile.case.title") {
-                        textFieldRow(.caseIntroduction, value: model.draft.caseIntroduction ?? model.coordinator.snapshot?.caseIntroduction ?? "")
-                            .disabled(!model.canBeginTextEdit)
-                        Button("profile.caseRemoval.open") { model.beginTextEdit(.casePictures) }
-                            .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.caseRemoval.open")
-                        if model.draft.removesCasePictures { Text("profile.caseRemoval.staged") }
-                        else if let subset = model.draft.casePictureSubset {
-                            LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
-                                .accessibilityIdentifier("profile.caseSubset.stagedCount")
-                        }
-                        // A3-01: 添加作品图片 (≤ 9 in all) and the staged new pictures.
-                        ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
-                    }
-                    ProfileContactQRSection(wechat: model.coordinator.snapshot?.wechat ?? "", removes: model.draft.removesContactQR,
-                                            replaced: model.draft.contactQRReplacement != nil) {
-                        model.beginTextEdit(.contactQR)
-                    } upload: {
-                        // A3-01: 上传二维码 / 更换二维码 and the staged new code.
-                        ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
-                    }.disabled(!model.canBeginTextEdit)
-                    Section("context.preferences.title") {
-                        LabeledContent("context.preferences.selected") {
-                            Text(verbatim: selectedPreferences.map { String($0.count) } ?? "—")
-                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: selectedPreferences.map { String($0.count) }))
-                        }
-                        // A3-09 (gerenziliao.wxml 路线偏好): the chosen preferences as chips; ids without a loaded name are skipped.
-                        let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
-                        if !named.isEmpty {
-                            Text(verbatim: named.joined(separator: " · "))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("profile.edit.preferenceChips")
-                        }
-                        Button("profile.preferenceRemoval.open") { model.beginTextEdit(.preferences) }
-                            .disabled(!model.canBeginTextEdit)
-                            .accessibilityIdentifier("profile.preferenceRemoval.open")
-                        Button("context.preferences.edit") { model.beginPreferencePicker(reader: categoryReader) }
-                            .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.edit.preferences")
-                    }
+            }
+            .padding(.vertical, CYDS.Space.x3)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: hasSnapshot)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.busy)
+        }
+        .background(CYDS.Tone.bg)
+    }
+
+    @ViewBuilder private var loadedProfileSections: some View {
+        // Mini-program pages/gerenziliao order: avatar, nickname, phone, city signature, works, contact QR, route preferences.
+        CYGroupedSectionCard {
+            ProfileCurrentAvatarView(model: model, reader: savedMedia?.avatar)
+            if let localCoverReader {
+                ProfileLocalCoverSection(owner: localCoverOwner, reader: localCoverReader)
+            }
+            ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
+            ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
+        }
+        // Mini-program order (gerenziliao @1c80c5a): [昵称, 个人介绍], then 手机号 in its own group.
+        CYGroupedSectionCard("profile.edit.details") {
+            textFieldRow(.name, value: model.displayedName).disabled(!model.canBeginTextEdit)
+            Divider().overlay(CYDS.Tone.hairline)
+            textFieldRow(.introduction, value: model.displayedIntroduction).disabled(!model.canBeginTextEdit)
+        }
+        if let mask = model.contractPhoneMask, !mask.isEmpty {
+            CYGroupedSectionCard {
+                LabeledContent("profile.phone.title") {
+                    Text(verbatim: mask).monospacedDigit().cyText(.body).foregroundStyle(CYDS.Tone.text2)
                 }
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .privacySensitive().accessibilityIdentifier("profile.phone.value")
+            }
+        } else if let phone = model.coordinator.phoneDisplay {
+            CYGroupedSectionCard {
+                LabeledContent("profile.phone.title") {
+                    Group {
+                        switch phone {
+                        case .masked(let value):
+                            Text(verbatim: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : value).monospacedDigit()
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : value))
+                        case .unbound: Text("profile.phone.unbound")
+                        case .unavailable: Text("profile.phone.unavailable")
+                        }
+                    }
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .privacySensitive().accessibilityIdentifier("profile.phone.value")
+            }
+        }
+        CYGroupedSectionCard("profile.case.title") {
+            textFieldRow(.caseIntroduction, value: model.draft.caseIntroduction ?? model.coordinator.snapshot?.caseIntroduction ?? "")
+                .disabled(!model.canBeginTextEdit)
+            Divider().overlay(CYDS.Tone.hairline)
+            Button("profile.caseRemoval.open") { model.beginTextEdit(.casePictures) }
+                .buttonStyle(.cy(.text, fullWidth: false))
+                .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.caseRemoval.open")
+            if model.draft.removesCasePictures {
+                Text("profile.caseRemoval.staged").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            } else if let subset = model.draft.casePictureSubset {
+                LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("profile.caseSubset.stagedCount")
+            }
+            // A3-01: 添加作品图片 (≤ 9 in all) and the staged new pictures.
+            ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
+        }
+        CYGroupedSectionCard {
+            ProfileContactQRSection(wechat: model.coordinator.snapshot?.wechat ?? "", removes: model.draft.removesContactQR,
+                                    replaced: model.draft.contactQRReplacement != nil) {
+                model.beginTextEdit(.contactQR)
+            } upload: {
+                // A3-01: 上传二维码 / 更换二维码 and the staged new code.
+                ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
+            }.disabled(!model.canBeginTextEdit)
+        }
+        CYGroupedSectionCard("context.preferences.title") {
+            LabeledContent("context.preferences.selected") {
+                Text(verbatim: selectedPreferences.map { String($0.count) } ?? "—")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: selectedPreferences.map { String($0.count) }))
+            }
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text)
+            // A3-09 (gerenziliao.wxml 路线偏好): the chosen preferences as chips; ids without a loaded name are skipped.
+            let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
+            if !named.isEmpty {
+                Text(verbatim: named.joined(separator: " · "))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("profile.edit.preferenceChips")
+            }
+            Divider().overlay(CYDS.Tone.hairline)
+            HStack(spacing: CYDS.Space.x4) {
+                Button("profile.preferenceRemoval.open") { model.beginTextEdit(.preferences) }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .disabled(!model.canBeginTextEdit)
+                    .accessibilityIdentifier("profile.preferenceRemoval.open")
+                Spacer(minLength: 0)
+                Button("context.preferences.edit") { model.beginPreferencePicker(reader: categoryReader) }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.edit.preferences")
+            }
+        }
+    }
+
+    @ViewBuilder private var editorStatusAndReloadSections: some View {
+        let hasStatus = model.coordinator.messageKey != nil || savingProfile || model.coordinator.remoteMessage != nil || (saveFailed && !savingProfile)
+        if hasStatus {
+            CYGroupedSectionCard {
                 if let key = model.coordinator.messageKey {
                     Text(LocalizedStringKey(key))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("profile.edit.status")
                 }
                 if savingProfile {
                     Label { Text("profile.edit.saving") } icon: { ProgressView() }
-                        .foregroundStyle(.secondary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("profile.edit.saving")
                 }
-                if let remote = model.coordinator.remoteMessage { Text(verbatim: remote) }
+                if let remote = model.coordinator.remoteMessage {
+                    Text(verbatim: remote).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
                 if saveFailed, !savingProfile {
                     Label { Text("profile.edit.saveFailed") } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
+                        .cyText(.meta)
                         .foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("profile.edit.saveFailed")
                     Button { Task { await saveProfile() } } label: {
                         Text("profile.edit.retrySave").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.secondary))
-                        .disabled(model.busy || model.textEdit != nil)
-                        .accessibilityIdentifier("profile.edit.retrySave")
-                }
-                if !firstReadFailed {
-                    Button(action: reloadTapped) {
-                        Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
-                            .frame(maxWidth: .infinity)
-                    }
                     .buttonStyle(.cy(.secondary))
-                    .disabled(model.busy || model.textEdit != nil).accessibilityIdentifier("profile.edit.reload")
+                    .disabled(model.busy || model.textEdit != nil)
+                    .accessibilityIdentifier("profile.edit.retrySave")
                 }
-                if model.busy, model.coordinator.snapshot != nil { CYLoadingState(messageIdentifier: "profile.edit.busy").listRowBackground(Color.clear) }
             }
         }
+        if !firstReadFailed {
+            Button(action: reloadTapped) {
+                Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.secondary))
+            .disabled(model.busy || model.textEdit != nil)
+            .accessibilityIdentifier("profile.edit.reload")
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+        if model.busy, model.coordinator.snapshot != nil {
+            CYLoadingState(messageIdentifier: "profile.edit.busy")
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
     }
+
     private var editorNavigation: some View {
         editorForm
-        .cyGroupedSurface()
         .cyPushedChrome(domain: .player)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .cyFloatingPrimary {
             if model.coordinator.identity != nil, model.coordinator.isConfigured, model.coordinator.snapshot != nil {
                 CYSubmitButton("profile.edit.review", doneTitle: "profile.edit.saved", phase: submitPhase, kind: .primary, fullWidth: true) {
                     Task { await saveProfile() }
@@ -810,7 +880,6 @@ struct ProfileEditView: View {
                           || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
                 .accessibilityIdentifier("profile.edit.review")
                 .sensoryFeedback(.selection, trigger: model.confirmation?.id)
-                .padding()
             }
         }
         .background(ProfileAvatarOwnerAnchor(model: model).frame(width: 0, height: 0))
@@ -901,17 +970,24 @@ struct ProfileEditView: View {
     }
     private func textFieldRow(_ field: ProfileTextField, value: String) -> some View {
         Button { model.beginTextEdit(field) } label: {
-            HStack {
+            HStack(spacing: CYDS.Space.x2) {
                 LabeledContent {
                     if field == .caseIntroduction, model.coordinator.snapshot?.caseIntroduction == nil {
-                        Text("profile.case.descriptionUnavailable").cyText(.meta).foregroundStyle(.secondary)
-                    } else if value.isEmpty { Text("profile.fieldEdit.empty").foregroundStyle(.secondary) }
-                    else { Text(verbatim: value).fixedSize(horizontal: false, vertical: true) }
-                } label: { Text(LocalizedStringKey(field.titleKey)) }
+                        Text("profile.case.descriptionUnavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    } else if value.isEmpty {
+                        Text("profile.fieldEdit.empty").cyText(.body).foregroundStyle(CYDS.Tone.text2)
+                    } else {
+                        Text(verbatim: value).cyText(.body).foregroundStyle(CYDS.Tone.text).fixedSize(horizontal: false, vertical: true)
+                    }
+                } label: {
+                    Text(LocalizedStringKey(field.titleKey)).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                }
                 // A3-09: the system disclosure glyph size (tertiary, footnote semibold), not a hand-sized caption.
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
-            }.contentShape(Rectangle())
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("profile.fieldEdit.open.\(field.rawValue)")
