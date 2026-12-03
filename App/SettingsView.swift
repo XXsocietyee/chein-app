@@ -792,6 +792,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
     @State private var validationError: String?
     @State private var isSubmitting = false
     @State private var submittedReference: String?
+    @State private var showsSubmittedCard = false
 
     private let categoryColumns = [
         GridItem(.flexible(), spacing: CYDS.Space.x2),
@@ -800,6 +801,12 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
     private var trimmedDescription: String {
         descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var descriptionError: String? {
+        if let validationError { return validationError }
+        if trimmedDescription.count > 500 { return "详细描述请控制在 500 字以内" }
+        return nil
     }
 
     private var canSubmit: Bool {
@@ -821,6 +828,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
             .padding(.bottom, CYDS.Space.x8)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: submittedReference != nil)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg)
         .cyLargePageTitle(verbatim: "投诉与建议")
         .cyTransparentEdgeNav()
@@ -830,19 +838,19 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                 Button {
                     submitComplaint()
                 } label: {
-                    HStack(spacing: CYDS.Space.x2) {
-                        if isSubmitting {
-                            CYButtonSpinner()
-                        }
-                        Text(verbatim: isSubmitting ? "正在提交…" : "提交反馈")
-                    }
-                    .frame(maxWidth: .infinity)
+                    Text(verbatim: "提交反馈")
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary))
-                .disabled(isSubmitting)
+                .buttonStyle(.cy(.primary, busy: isSubmitting))
+                .disabled(!canSubmit)
                 .accessibilityIdentifier("complaint.submit.action")
             }
         }
+        .cyRevolutFloatingConfirmCard(
+            isPresented: $showsSubmittedCard,
+            headline: "已收到你的反馈",
+            subtitle: submittedReference.map { "受理编号 \($0)" }
+        )
         .onChange(of: descriptionText) { _, _ in
             if validationError != nil { validationError = nil }
         }
@@ -873,7 +881,8 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                 label: "详细描述 *",
                 text: $descriptionText,
                 placeholder: "请详细描述遇到的问题或建议（至少 5 字）…",
-                errorMessage: validationError,
+                helper: "至少 5 字，最多 500 字",
+                errorMessage: descriptionError,
                 maxLength: 500,
                 minHeight: 132
             )
@@ -884,6 +893,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                 label: "联系方式（选填）",
                 text: $contactText,
                 placeholder: "手机号或微信号，便于客服联系",
+                helper: "便于客服跟进处理结果",
                 maxLength: 50
             )
             .padding(.horizontal, CYDS.Space.pageX)
@@ -1012,13 +1022,14 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
             await MainActor.run {
                 isSubmitting = false
                 submittedReference = ref
-                CYHaptics.success.play()
+                showsSubmittedCard = true
             }
         }
     }
 
     private func resetForm() {
         submittedReference = nil
+        showsSubmittedCard = false
         descriptionText = ""
         contactText = ""
         validationError = nil
