@@ -496,7 +496,7 @@ struct MessagingSenderName: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("action.clear"))
+                .accessibilityLabel(Text(verbatim: "清空"))
             }
         }
         .padding(.leading, CYDS.Space.x3)
