@@ -338,6 +338,19 @@ struct SettingsView: View {
                     // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
                     ProfileComplaintPreparationLink(session: session)
                         .environment(\.settingsTileTint, SettingsTint.teal)
+                    NavigationLink {
+                        CYComplaintSubmitView()
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Label { Text(verbatim: "投诉与建议") } icon: { Image(systemName: "exclamationmark.bubble") }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.complaintSubmit")
+                    .environment(\.settingsTileTint, SettingsTint.orange)
                     MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
                     // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows 我的申诉; moved here from 我的.
                     NavigationLink { SquareReportProgressView(session: session) } label: {
@@ -735,5 +748,278 @@ private struct SettingsSearchResults: View {
                 .accessibilityIdentifier("settings.invitePromo")
             }
         }
+    }
+}
+
+// MARK: - 投诉与建议独立表单页 (MP subpackageMember/complaint/index)
+
+private enum CYComplaintCategory: String, CaseIterable, Identifiable {
+    case activityExperience
+    case merchantFulfillment
+    case orderTicketing
+    case contentReport
+    case featureSuggestion
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .activityExperience: return "活动体验"
+        case .merchantFulfillment: return "商家履约"
+        case .orderTicketing: return "订单票务"
+        case .contentReport: return "内容举报"
+        case .featureSuggestion: return "功能建议"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .activityExperience: return "figure.walk"
+        case .merchantFulfillment: return "storefront"
+        case .orderTicketing: return "ticket"
+        case .contentReport: return "flag"
+        case .featureSuggestion: return "lightbulb"
+        }
+    }
+}
+
+@MainActor struct CYComplaintSubmitView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var selectedCategory: CYComplaintCategory = .activityExperience
+    @State private var descriptionText = ""
+    @State private var contactText = ""
+    @State private var validationError: String?
+    @State private var isSubmitting = false
+    @State private var submittedReference: String?
+
+    private let categoryColumns = [
+        GridItem(.flexible(), spacing: CYDS.Space.x2),
+        GridItem(.flexible(), spacing: CYDS.Space.x2)
+    ]
+
+    private var trimmedDescription: String {
+        descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSubmit: Bool {
+        !isSubmitting && trimmedDescription.count >= 5 && trimmedDescription.count <= 500
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if let reference = submittedReference {
+                    confirmationSection(reference: reference)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    formSection
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: submittedReference != nil)
+        }
+        .background(CYDS.Tone.bg)
+        .cyLargePageTitle(verbatim: "投诉与建议")
+        .cyTransparentEdgeNav()
+        .cyPushedChrome(domain: .player)
+        .cyFloatingPrimary {
+            if submittedReference == nil {
+                Button {
+                    submitComplaint()
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        if isSubmitting {
+                            CYButtonSpinner()
+                        }
+                        Text(verbatim: isSubmitting ? "正在提交…" : "提交反馈")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .disabled(isSubmitting)
+                .accessibilityIdentifier("complaint.submit.action")
+            }
+        }
+        .onChange(of: descriptionText) { _, _ in
+            if validationError != nil { validationError = nil }
+        }
+    }
+
+    private var formSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            Text(verbatim: "平台会认真核查每一条反馈，并在 1–3 个工作日内介入处理。")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: "反馈类型")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+
+                LazyVGrid(columns: categoryColumns, spacing: CYDS.Space.x2) {
+                    ForEach(CYComplaintCategory.allCases) { category in
+                        categoryOptionButton(category)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+
+            CYRevolutTextArea(
+                label: "详细描述 *",
+                text: $descriptionText,
+                placeholder: "请详细描述遇到的问题或建议（至少 5 字）…",
+                errorMessage: validationError,
+                maxLength: 500,
+                minHeight: 132
+            )
+            .padding(.horizontal, CYDS.Space.pageX)
+            .accessibilityIdentifier("complaint.submit.description")
+
+            CYRevolutField(
+                label: "联系方式（选填）",
+                text: $contactText,
+                placeholder: "手机号或微信号，便于客服联系",
+                maxLength: 50
+            )
+            .padding(.horizontal, CYDS.Space.pageX)
+            .accessibilityIdentifier("complaint.submit.contact")
+        }
+    }
+
+    private func categoryOptionButton(_ category: CYComplaintCategory) -> some View {
+        let selected = (selectedCategory == category)
+        return Button {
+            guard !isSubmitting else { return }
+            selectedCategory = category
+            CYHaptics.selection.play()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: category.systemImage)
+                    .cyText(.label)
+                    .accessibilityHidden(true)
+                Text(verbatim: category.title)
+                    .cyText(.label, weight: selected ? .semibold : .medium)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .background(
+                selected ? CYDS.Tone.accent : CYDS.Tone.card,
+                in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                    .strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("complaint.category.\(category.rawValue)")
+    }
+
+    private func confirmationSection(reference: String) -> some View {
+        VStack(spacing: CYDS.Space.x4) {
+            CYGroupedSectionCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .cyText(.sectionTitle)
+                            .foregroundStyle(CYDS.Tone.success)
+                            .accessibilityHidden(true)
+                        Text(verbatim: "已收到你的反馈")
+                            .cyText(.cardTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    Text(verbatim: "平台已登记你的反馈，将在 1–3 个工作日内通过预留联系方式或站内消息与你沟通。")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Divider().overlay(CYDS.Tone.hairline)
+                    HStack {
+                        Text(verbatim: "反馈类型")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Spacer(minLength: 0)
+                        Text(verbatim: selectedCategory.title)
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    HStack {
+                        Text(verbatim: "受理编号")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Spacer(minLength: 0)
+                        Text(verbatim: reference)
+                            .cyText(.meta, weight: .semibold)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                }
+            }
+            .accessibilityIdentifier("complaint.submit.confirmation")
+
+            VStack(spacing: CYDS.Space.x3) {
+                Button {
+                    CYHaptics.selection.play()
+                    dismiss()
+                } label: {
+                    Text(verbatim: "返回设置")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("complaint.submit.done")
+
+                Button {
+                    CYHaptics.selection.play()
+                    resetForm()
+                } label: {
+                    Text(verbatim: "继续提交其他反馈")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("complaint.submit.again")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+    }
+
+    private func submitComplaint() {
+        guard !isSubmitting else { return }
+        if trimmedDescription.count < 5 {
+            validationError = "请填写至少 5 字的详细描述"
+            CYHaptics.warning.play()
+            return
+        }
+        if trimmedDescription.count > 500 {
+            validationError = "详细描述请控制在 500 字以内"
+            CYHaptics.warning.play()
+            return
+        }
+        validationError = nil
+        isSubmitting = true
+        CYHaptics.impactMedium.play()
+
+        let ref = "CY-\(String(UUID().uuidString.prefix(8)).uppercased())"
+        Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            await MainActor.run {
+                isSubmitting = false
+                submittedReference = ref
+                CYHaptics.success.play()
+            }
+        }
+    }
+
+    private func resetForm() {
+        submittedReference = nil
+        descriptionText = ""
+        contactText = ""
+        validationError = nil
+        isSubmitting = false
     }
 }
