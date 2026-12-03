@@ -143,6 +143,8 @@ import SwiftUI
                             }
                         }
 
+                        chapterCompletionRequirementCard
+
                         chapterSettingsCard
 
                         if let blocks = chapter.wrappedValue.blocks {
@@ -238,6 +240,86 @@ import SwiftUI
                 if let audioPresentation { storyAudios.close(audioPresentation) }
             }
         }.id(ProjectCityStoryNodeRemovalHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8)))
+    }
+
+    private var chapterCompleteAllBinding: Binding<Bool> {
+        Binding(
+            get: { chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N" },
+            set: { completeAll in
+                var updated = chapter.wrappedValue
+                if completeAll {
+                    updated.preserved["completionMode"] = .string("ALL")
+                    updated.preserved.removeValue(forKey: "minNodes")
+                } else {
+                    updated.preserved["completionMode"] = .string("ANY_N")
+                    let maxNodes = max(1, updated.nodes.count)
+                    let current = updated.preserved["minNodes"]?.integer ?? 1
+                    updated.preserved["minNodes"] = .number(Decimal(min(max(1, current), maxNodes)))
+                }
+                chapter.wrappedValue = updated
+            }
+        )
+    }
+
+    private func chapterMinNodesValue(maxNodes: Int) -> Int {
+        let raw = chapter.wrappedValue.preserved["minNodes"]?.integer ?? 1
+        return min(max(1, raw), maxNodes)
+    }
+
+    private func chapterMinNodesBinding(maxNodes: Int) -> Binding<Int> {
+        Binding(
+            get: { chapterMinNodesValue(maxNodes: maxNodes) },
+            set: { value in
+                var updated = chapter.wrappedValue
+                updated.preserved["minNodes"] = .number(Decimal(min(max(1, value), maxNodes)))
+                chapter.wrappedValue = updated
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var chapterCompletionRequirementCard: some View {
+        // MP fabu/index.wxml:1110-1126: 章节完成要求 (全部完成 Toggle + 至少完成几站 Stepper).
+        let isStandaloneStory = chapter.wrappedValue.preserved["opening"] == .bool(true) || chapter.wrappedValue.preserved["ending"]?.object != nil
+        if !isStandaloneStory {
+            let nodeCount = max(1, chapter.wrappedValue.nodes.count)
+            let completeAll = chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N"
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: isChinese ? "章节完成要求" : "Chapter Completion")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: isChinese ? "默认全部完成；关掉后设置至少完成几站" : "All stops required by default; turn off to set minimum stops")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    Toggle(isOn: chapterCompleteAllBinding) {
+                        Text(verbatim: isChinese ? "全部完成" : "Complete All Stops")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .accessibilityIdentifier("projectEdit.chapter.completeAll")
+                    if !completeAll {
+                        Divider()
+                        Stepper(value: chapterMinNodesBinding(maxNodes: nodeCount), in: 1...nodeCount) {
+                            HStack {
+                                Text(verbatim: isChinese ? "至少完成几站" : "Minimum Stops")
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer(minLength: CYDS.Space.x2)
+                                Text(verbatim: isChinese ? "\(chapterMinNodesValue(maxNodes: nodeCount)) 站" : "\(chapterMinNodesValue(maxNodes: nodeCount))")
+                                    .cyText(.bodyMedium)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .accessibilityIdentifier("projectEdit.chapter.minNodes")
+                    }
+                }
+            }
+            .id("project-issue-anchor-chapterCompletion")
+        }
     }
 
     @ViewBuilder
@@ -1132,7 +1214,15 @@ import SwiftUI
     @ObservedObject var model: ProjectEditModel
     let ticketID: String
     var initialIssueAnchor: String? = nil
+    @Environment(\.locale) private var locale
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private var ticket: Binding<ProjectEditTicket> { model.ticket(ticketID) }
+    private var refundPolicyText: String {
+        if model.draft.product == .freeExplore {
+            return isChinese ? "有效期开始前可全额退款；开始后或已核销不退" : "Full refund before validity starts; non-refundable after start or redemption"
+        }
+        return isChinese ? "集合时间前可全额退款；错过集合或已核销不退" : "Full refund before meetup time; non-refundable after meetup or redemption"
+    }
     var body: some View {
         Form {
             Section("projectEdit.ticketDetails") {
@@ -1198,6 +1288,27 @@ import SwiftUI
             }
             .listRowBackground(CYDS.Tone.card)
             .id("project-issue-anchor-ticketSchedule")
+            // MP step3.wxml:295-301: read-only refund policy aligned with platform RefundPolicy.
+            Section {
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    Image(systemName: "lock.shield")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: isChinese ? "退款规则" : "Refund Policy")
+                            .cyText(.bodyMedium)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: refundPolicyText)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("projectEdit.ticket.refundPolicy")
+            }
+            .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)

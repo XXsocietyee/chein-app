@@ -1779,13 +1779,31 @@ import UIKit
         // MP topic-detail-sheet.wxml:213-214: 可玩时段 (no 归属俱乐部 only) → 开局前准备.
         ProjectEditPlaySetupRows(model: model)
         // MP topic-detail-sheet.wxml:215-262: 主题通关奖励 → 通关条件 → 宾果九宫格 → 发布到创意广场 → 归属俱乐部.
-        PublishingTopicRewardsForm(rewards: model.rewards, fullEdit: model.fullEdit).id("project-issue-anchor-topicRewards")
+        PublishingTopicRewardsForm(rewards: model.rewards, fullEdit: model.fullEdit, isMerchant: model.draft.owner == .merchant).id("project-issue-anchor-topicRewards")
         ProjectEditCompletionRulesForm(rules: model.completionRules, city: model.draft.product == .city, fullEdit: model.fullEdit, totalNodes: model.draft.chapters.reduce(0) { $0 + $1.nodes.count }).id("project-issue-anchor-completionRules")
         // MP topic-detail-sheet.wxml:236: 宾果九宫格 is its own row after 通关条件.
         ProjectEditBingoRow(rules: model.completionRules, editable: model.fullEdit)
         Section("projectEdit.visibility") {
             Toggle("projectEdit.publishToCreative", isOn: $model.draft.publishToCreative)
                 .disabled(!model.fullEdit || model.coordinator.snapshot?.topicID != nil)
+            if let clubID = model.draft.clubID, clubID > 0 {
+                LabeledContent {
+                    Text(verbatim: model.draft.preserved["clubName"]?.text ?? (isChinese ? "俱乐部 #\(clubID)" : "Club #\(clubID)"))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .monospacedDigit()
+                } label: {
+                    Label {
+                        Text(verbatim: isChinese ? "归属俱乐部" : "Club")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } icon: {
+                        Image(systemName: "person.3")
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .accessibilityIdentifier("projectEdit.clubId")
+            }
         }
         // MP topic-detail-sheet.wxml:264-268: 线索与物品 closes the sheet (saved topic only, else the MP note).
         ProjectEditTopicKeysRow(model: model)
@@ -1819,11 +1837,12 @@ import UIKit
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
-    /// MP fabu step3.wxml (page 2 · 票务设置): 档期 → 俱乐部承接 → 玩家组队 → 票务, pushed from the 票务 card on page 1.
+    /// MP fabu step3.wxml (page 2 · 票务设置): 档期 → 商家招商 → 俱乐部承接 → 玩家组队 → 票务 → 自玩票 → 实名, pushed from the 票务 card on page 1.
     private func ticketSettingsPage(anchor: String?) -> some View {
         Form {
             Group {
                 scheduleFields
+                merchantPoolSection
                 ProjectClubLeadFields(model: model).id("project-issue-anchor-clubLead")
                 ProjectTeamConfigurationEntry(model: model)
                 // Design hand-off r1 CF-38: ticket rows show name, price in 积分 and stock; the section says
@@ -1863,6 +1882,7 @@ import UIKit
                     }
                 }
                 .id("project-issue-anchor-tickets")
+                selfPlayTicketSection
                 // MP step3 RUN-52: 发布者实名 is the last section of 票务设置, only for a paid topic.
                 ProjectEditIdentitySection(model: model)
             }
@@ -1877,6 +1897,89 @@ import UIKit
         .toolbar { EditButton().disabled(!model.fullEdit) }
         .scrollDismissesKeyboard(.interactively)
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder
+    private var merchantPoolSection: some View {
+        // MP step3.wxml:66-92: 商家招商 (开放给商家承接), gated off for merchant scope.
+        if model.draft.owner != .merchant {
+            Section {
+                Toggle(isOn: $model.draft.openMerchantPool) {
+                    Label {
+                        Text(verbatim: isChinese ? "开放给商家承接" : "Open to Merchants")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } icon: {
+                        Image(systemName: "storefront")
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .disabled(!model.fullEdit)
+                .accessibilityIdentifier("projectEdit.openMerchantPool")
+                if model.draft.openMerchantPool {
+                    Label {
+                        Text(verbatim: isChinese ? "开放招商需要俱乐部主理人身份，发布时会再核一次" : "Requires club owner role; verified again on publish")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } icon: {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                }
+            } header: {
+                Text(verbatim: isChinese ? "商家招商" : "Merchant Recruitment")
+            }
+            .id("project-issue-anchor-merchantPool")
+        }
+    }
+
+    @ViewBuilder
+    private var selfPlayTicketSection: some View {
+        // MP step3.wxml:319-343: 自玩票 only for non-merchant topics with city-mode tickets (mode == 1).
+        if model.draft.owner != .merchant, !model.draft.tickets.isEmpty, model.draft.product == .city {
+            Section {
+                Toggle(isOn: model.rewards.selfPlay) {
+                    Label {
+                        Text("publishModes.selfPlay")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } icon: {
+                        Image(systemName: "figure.walk")
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .accessibilityIdentifier("projectEdit.ticketSettings.selfPlay")
+                if model.rewards.wrappedValue.selfPlay {
+                    LabeledContent {
+                        TextField("publishModes.price", text: Binding(
+                            get: { model.rewards.wrappedValue.selfPlayPrice },
+                            set: { model.rewards.wrappedValue.selfPlayPrice = ProjectEditValidation.typingPrice($0) }
+                        ), prompt: Text(verbatim: isChinese ? "如 19.9" : "e.g. 19.9"))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("projectEdit.ticketSettings.selfPlayPrice")
+                    } label: {
+                        Text(verbatim: isChinese ? "自玩票价格 (¥)" : "Self-Play Price (¥)")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    LabeledContent {
+                        TextField("publishModes.quota", text: model.rewards.selfPlayQuota, prompt: Text(verbatim: isChinese ? "不限" : "Unlimited"))
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier("projectEdit.ticketSettings.selfPlayQuota")
+                    } label: {
+                        Text(verbatim: isChinese ? "自玩票数 (张)" : "Self-Play Quota")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                }
+            } header: {
+                Text(verbatim: isChinese ? "自玩票" : "Self-Play Pass")
+            }
+            .disabled(!model.fullEdit)
+            .id("project-issue-anchor-selfPlay")
+        }
     }
     private var scheduleFields: some View {
         // MP step3 档期: 开始日期 → 结束日期 → 招商截止日期 (the mode stays on page 1's 模式 row).
