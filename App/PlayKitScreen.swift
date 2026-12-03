@@ -230,7 +230,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if let modelIssue = model.issue { PlayExperienceIssueView(issue: modelIssue) }
             if !model.isCurrent { Text("playkit.sessionChanged") }
             else if segment.object == nil { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
-            else { content; cooldownNotice; authoritativeResult }
+            else { content; ambientWoodfishSection; cooldownNotice; authoritativeResult }
             recovery
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue, subtle: true)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -279,8 +279,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .walk: walkProgress
         case .steps:
             NativeStepsHostView(advanced: model, segment: raw)
-        case .coinFlip: coinFace
-        case .diceRoll: diceFaces
+        case .coinFlip: tactileCoinFlipForm
+        case .diceRoll: tactileDiceRollForm
         case .dailySign: dailySignForm
         case .random: randomDeck
         case .reaction, .countdown, .stopwatch, .typeIn:
