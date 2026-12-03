@@ -719,7 +719,7 @@ struct RoamItemRow: View {
             Spacer(minLength: 0)
             if navigable { Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).font(.caption) }
         }
-        .padding(.vertical, 8).contentShape(Rectangle())
+        .padding(.vertical, CYDS.Space.x2).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

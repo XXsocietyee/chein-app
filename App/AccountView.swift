@@ -317,7 +317,7 @@ import SwiftUI
             .overlay(alignment: .bottomTrailing) {
                 AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 14)
                     .foregroundStyle(CYDS.Tone.text)
-                    .padding(4)
+                    .padding(CYDS.Space.x1)
                     .background(CYDS.Tone.card, in: Circle())
                     .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5))
                     .accessibilityHidden(true)
