@@ -147,6 +147,15 @@ extension View {
         modifier(CYRootHeaderModifier(tab: tab, titleKey: titleKey))
     }
 
+    /// Full-bleed tab root chrome (首页): hides the empty navigation bar so the hero greeting sits directly
+    /// below the status bar with zero wasted nav-bar gap.
+    func cyHeroRootChrome() -> some View {
+        self
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+    }
+
     /// Apple iOS 26 native transparent gradient top edge — NEVER a solid dark top bar box.
     /// Content and full-bleed photos scroll smoothly underneath with a soft edge fade.
     /// Set `progressiveBlur: true` to layer a variable-mask progressive blur veil under the status bar / nav chrome.

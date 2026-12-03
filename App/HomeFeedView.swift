@@ -366,6 +366,7 @@ import UIKit
     private func carouselRail(_ items: [HomeFeedItem], section: HomeFeedSection) -> some View {
         // MP _buildRecoHero: 编辑精选 shows at most 5 cards; 附近活动 / 即将上线 show the rows the list returned (4).
         let capped = section == .recommended ? Array(items.prefix(5)) : items
+        let usesFullWidth = section == .nearby || capped.count <= 1
         return ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: CYSpacing.md) {
                 ForEach(capped) { item in
@@ -390,6 +391,10 @@ import UIKit
                                 .accessibilityIdentifier("homeFeed.upcoming.countdown.\(item.accessibilityKey)")
                         }
                     }
+                    .containerRelativeFrame(.horizontal) { width, _ in
+                        let fullContentWidth = max(280, width - CYDS.Space.pageX * 2)
+                        return usesFullWidth ? fullContentWidth : min(fullContentWidth, floor(width * 0.86))
+                    }
                     // OWNER RULE 3 level B quiet motion: cards ease in from 0.96 / 0.6 at the rail edges; static under Reduce Motion.
                     .cyScrollReveal()
                 }
@@ -397,7 +402,7 @@ import UIKit
             .scrollTargetLayout()
         }
         // The shelf row is edge to edge; its first card lines up with the section title.
-        .contentMargins(.horizontal, CYSpacing.pageHorizontal, for: .scrollContent)
+        .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(section == .recommended ? Text("carousel.editorsPicks") : (section == .nearby ? Text("homeFeed.nearbyActivities") : Text("carousel.upcoming")))
@@ -570,15 +575,14 @@ extension View {
     }
 }
 
-/// Full-bleed Home hero uses an inline title so the artwork bleeds behind the status bar without a large-title gap;
+/// Full-bleed Home hero hides the empty navigation bar so the greeting sits snugly right below the status bar;
 /// fallback feeds without a hero keep `.cyRootHeader(.home)`.
 private struct HomeFeedTitleChrome: ViewModifier {
     var usesFullBleedHero: Bool
     func body(content: Content) -> some View {
         if usesFullBleedHero {
             content
-                .navigationTitle("")
-                .navigationBarTitleDisplayMode(.inline)
+                .cyHeroRootChrome()
         } else {
             content
                 .cyRootHeader(.home)
@@ -631,8 +635,8 @@ private struct HomeFullBleedHeroHeader: View {
             ?? 59
     }
 
-    private var topHeaderInset: CGFloat { topSafeAreaInset + 48 }
-    private var heroHeight: CGFloat { topHeaderInset + (typeSize.isAccessibilitySize ? 380 : 320) }
+    private var topHeaderInset: CGFloat { topSafeAreaInset + CYDS.Space.x2 }
+    private var heroHeight: CGFloat { topHeaderInset + (typeSize.isAccessibilitySize ? 360 : 300) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -674,7 +678,7 @@ private struct HomeFullBleedHeroHeader: View {
                             id: banner.id,
                             title: banner.title(locale: locale),
                             height: heroHeight,
-                            topArtworkInset: topHeaderInset + 64
+                            topArtworkInset: topHeaderInset + 56
                         )
                     }
                     .buttonStyle(.plain)
@@ -947,8 +951,9 @@ struct HomeFeedShelfCard: View {
         // G11 §3.3: photo fills the card with progressive blur on the bottom 45%; facts + title + meta sit over it.
         let facts: AnyView? = showsFeaturedFacts && HomeFeedFeaturedFacts.hasAny(item)
             ? AnyView(HomeFeedFeaturedFacts(item: item, onArtwork: !dynamicTypeSize.isAccessibilitySize)) : nil
+        let aspectRatio: CGFloat = showsFeaturedFacts ? 1.2 : 16.0 / 10.0
         HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
-                            fallback: fallback.image, style: style, facts: facts)
+                            fallback: fallback.image, style: style, aspectRatio: aspectRatio, facts: facts)
     }
 }
 
@@ -960,9 +965,10 @@ struct HomeFeedShelfLockup: View {
     let imageURL: URL?
     let fallback: Image
     let style: CYImageCard.Style
+    /// Width / height ratio: 编辑精选 uses bold 1.2 (~288–308 pt tall), 附近活动 / 即将上线 use 16:10 (~220–231 pt tall).
+    var aspectRatio: CGFloat = 16.0 / 10.0
     /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
     var facts: AnyView? = nil
-    @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 280
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -974,14 +980,13 @@ struct HomeFeedShelfLockup: View {
                 progressiveBlurCard
             }
         }
-        .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)
-        .frame(maxWidth: style == .shelf ? nil : .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .cyPressTracking()
     }
 
     private var progressiveBlurCard: some View {
-        CYPhotoCard(aspectRatio: style == .shelf ? 4.0 / 3.0 : 16.0 / 10.0) {
+        CYPhotoCard(aspectRatio: aspectRatio) {
             cover
         } caption: {
             if let facts { facts }
@@ -1005,7 +1010,7 @@ struct HomeFeedShelfLockup: View {
     private var stackedCard: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Color.clear
-                .aspectRatio(style == .shelf ? 4.0 / 3.0 : 16.0 / 10.0, contentMode: .fit)
+                .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { cover }
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .accessibilityHidden(true)
