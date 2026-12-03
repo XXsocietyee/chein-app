@@ -86,7 +86,7 @@ import SwiftUI
         // Revolut OLED dark unfilled header: icon + bold heading + gray clauses directly on pure black.
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Image(systemName: legalSymbol(for: type))
-                .cyText(.hero)
+                .cyText(.display)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(type.titleKey))
