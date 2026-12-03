@@ -17,6 +17,7 @@ import SwiftUI
     @State private var showsWorkspace = false
     @State private var showsComposer = false
     @State private var showsReportProgress = false
+    @State private var showsTalentList = false
     @State private var repostPrefill = ""
     @State private var cloudEditor: SquareCloudEditorRoute?
     @State private var actionPost: SquarePost?
@@ -64,16 +65,37 @@ import SwiftUI
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.pageX)
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        CYTextTabBar(
-                            SquareFeedMode.visible.map { CYTabBarItem($0, $0.labelKey) },
-                            selection: $query.mode
-                        )
-                        .padding(.horizontal, CYDS.Space.pageX)
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            CYTextTabBar(
+                                SquareFeedMode.visible.map { CYTabBarItem($0, $0.labelKey) },
+                                selection: $query.mode
+                            )
+                            .padding(.leading, CYDS.Space.pageX)
+                            .padding(.trailing, CYDS.Space.x2)
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text("square.feed"))
+                        .accessibilityIdentifier("square.feed")
+
+                        Button {
+                            CYHaptics.selection.play()
+                            showsTalentList = true
+                        } label: {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Image(systemName: "trophy.fill")
+                                Text(verbatim: "达人榜")
+                            }
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.chip)
+                            .cyGlass(in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, CYDS.Space.pageX)
+                        .accessibilityIdentifier("square.talent.entry")
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(Text("square.feed"))
-                    .accessibilityIdentifier("square.feed")
                     filters
                     if let upcomingReader, reader.isConfigured {
                         SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination)
@@ -220,6 +242,9 @@ import SwiftUI
                 if let workspace { NavigationStack { SquareWorkspaceView(coordinator: workspace) }.id(workspace.session) }
             }.cySheet(detents: [.large]) }
             .navigationDestination(isPresented: $showsReportProgress) { reportProgressDestination?() }
+            .navigationDestination(isPresented: $showsTalentList) {
+                CYTalentListView(accountReader: accountReader, squareReader: reader, actions: actions)
+            }
             .environment(\.squareCloudFeed, cloudFeed)
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "square.search")
             .onSubmit(of: .search) { query.keyword = keyword.isEmpty ? nil : keyword }
@@ -480,5 +505,421 @@ private struct SquareBrowserStack<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         if embedded { NavigationStack { content } } else { content }
+    }
+}
+
+// MARK: - 达人 / 创作者榜单页 (MP pages/talent/list/index)
+
+private enum CYTalentCategory: String, CaseIterable, Identifiable {
+    case all, orienteering, freeExplore, mystery, roam
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .orienteering: return "城市定向"
+        case .freeExplore: return "自由探索"
+        case .mystery: return "剧情解谜"
+        case .roam: return "漫游集章"
+        }
+    }
+    var systemImage: String {
+        switch self {
+        case .all: return CYChipIcons.all
+        case .orienteering: return "flag.fill"
+        case .freeExplore: return "figure.walk"
+        case .mystery: return "sparkles"
+        case .roam: return "map.fill"
+        }
+    }
+}
+
+private struct CYTalentCreator: Identifiable, Hashable {
+    let id: Int
+    let rank: Int
+    let name: String
+    let levelLabel: String
+    let city: String
+    let clubName: String
+    let categories: [CYTalentCategory]
+    let specialtyTags: [String]
+    let bio: String
+    let routeCount: Int
+    let playCount: Int
+    let featuredRoute: String
+    let coverAsset: CoverKind
+
+    enum CoverKind: Hashable {
+        case feNight, feCoffee, branchStory, flavorStamp, routeCity, anomaly
+        var image: Image {
+            switch self {
+            case .feNight: return MPAsset.BannerCover.feNight
+            case .feCoffee: return MPAsset.BannerCover.feCoffee
+            case .branchStory: return MPAsset.BannerCover.branchStory
+            case .flavorStamp: return MPAsset.BannerCover.flavorStamp
+            case .routeCity: return MPAsset.BannerCover.routeCityCover
+            case .anomaly: return MPAsset.BannerCover.anomalyCoordinate
+            }
+        }
+    }
+
+    static let curated: [CYTalentCreator] = [
+        CYTalentCreator(
+            id: 1001, rank: 1, name: "林深·城市夜行者", levelLabel: "L5 区域策划方",
+            city: "上海", clubName: "霓虹坐标俱乐部",
+            categories: [.orienteering, .mystery],
+            specialtyTags: ["夜行定向", "剧情解谜", "老建筑"],
+            bio: "专注上海梧桐区与外滩夜间实景解谜路线，累计策划 18 条城市定向剧本。",
+            routeCount: 18, playCount: 14620, featuredRoute: "《外滩午夜电报局》", coverAsset: .feNight
+        ),
+        CYTalentCreator(
+            id: 1002, rank: 2, name: "阿橘漫游记", levelLabel: "L4 城市运营者",
+            city: "成都", clubName: "巷子咖啡探索社",
+            categories: [.freeExplore, .roam],
+            specialtyTags: ["自由探索", "独立咖啡", "漫游集章"],
+            bio: "用脚步丈量成都玉林与望平街，把独立咖啡馆与街头风味串成随时可出发的漫游卡。",
+            routeCount: 14, playCount: 11280, featuredRoute: "《玉林手冲寻味图鉴》", coverAsset: .feCoffee
+        ),
+        CYTalentCreator(
+            id: 1003, rank: 3, name: "陈屿·档案室", levelLabel: "L4 城市运营者",
+            city: "北京", clubName: "胡同谜案社",
+            categories: [.mystery, .orienteering],
+            specialtyTags: ["剧情解谜", "历史考据", "双人合作"],
+            bio: "擅长将胡同历史与城市定向结合，每条路线都经过 5 轮实地步行校对。",
+            routeCount: 12, playCount: 9840, featuredRoute: "《鼓楼钟声失窃案》", coverAsset: .branchStory
+        ),
+        CYTalentCreator(
+            id: 1004, rank: 4, name: "苏禾集章局", levelLabel: "L3 成熟主理人",
+            city: "杭州", clubName: "西湖漫步联盟",
+            categories: [.roam, .freeExplore],
+            specialtyTags: ["漫游集章", "骑行散步", "小众书店"],
+            bio: "每周更新杭州运河与西湖隐秘打卡点，带你边走边点亮城市迷雾。",
+            routeCount: 11, playCount: 7530, featuredRoute: "《运河书店印记漫游》", coverAsset: .flavorStamp
+        ),
+        CYTalentCreator(
+            id: 1005, rank: 5, name: "陆鸣·定向实验室", levelLabel: "L3 成熟主理人",
+            city: "深圳", clubName: "湾区极客定向团",
+            categories: [.orienteering, .mystery],
+            specialtyTags: ["城市定向", "科技地标", "团队竞速"],
+            bio: "把深圳科技园与海岸线变成城市定向赛场，适合 4-8 人组队冲榜。",
+            routeCount: 9, playCount: 6490, featuredRoute: "《深湾异常坐标追踪》", coverAsset: .anomaly
+        ),
+        CYTalentCreator(
+            id: 1006, rank: 6, name: "白露骑行笔记", levelLabel: "L3 成熟主理人",
+            city: "广州", clubName: "珠江风物探索会",
+            categories: [.freeExplore, .roam],
+            specialtyTags: ["自由探索", "骑楼老街", "美食打卡"],
+            bio: "用一条轻松不赶路的自由探索路线，带你读懂东山口与永庆坊的烟火气。",
+            routeCount: 8, playCount: 5180, featuredRoute: "《东山口骑楼半日漫游》", coverAsset: .routeCity
+        )
+    ]
+}
+
+@MainActor struct CYTalentListView: View {
+    var accountReader: (any SocialAccountReading)? = nil
+    var squareReader: (any SquareReading)? = nil
+    var actions: SocialActionCoordinator? = nil
+
+    @State private var selectedCategory: CYTalentCategory = .all
+    @State private var followedIDs: Set<Int> = []
+    @State private var profileRouteID: Int?
+    @State private var sheetCreator: CYTalentCreator?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var filteredCreators: [CYTalentCreator] {
+        guard selectedCategory != .all else { return CYTalentCreator.curated }
+        return CYTalentCreator.curated.filter { $0.categories.contains(selectedCategory) }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                heroHeader
+                categoryRail
+                creatorList
+            }
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .scrollIndicators(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .navigationTitle(Text(verbatim: "达人榜"))
+        .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .cyDomainScreen(.player)
+        .cyHaptic(.selection, trigger: selectedCategory)
+        .navigationDestination(item: $profileRouteID) { memberID in
+            if let accountReader, let squareReader {
+                SocialPublicProfileView(memberID: memberID, reader: accountReader, squareReader: squareReader, actions: actions)
+                    .cyPushedChrome(domain: .player)
+            }
+        }
+        .sheet(item: $sheetCreator) { creator in
+            CYTalentCreatorSheet(
+                creator: creator,
+                isFollowed: followedIDs.contains(creator.id),
+                onToggleFollow: { toggleFollow(creator.id) }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .accessibilityIdentifier("talent.list.view")
+    }
+
+    private var heroHeader: some View {
+        CYPhotoCard(aspectRatio: 16.0 / 9.0) {
+            MPAsset.BannerCover.feNight
+                .resizable()
+                .scaledToFill()
+        } caption: {
+            Text(verbatim: "城市路线创作者榜单")
+                .cyText(.pageTitle)
+            Text(verbatim: "发掘正在编织城市定向、自由探索与实景解谜的俱乐部主理人")
+                .cyText(.meta)
+                .foregroundStyle(Color.white.opacity(0.85))
+                .lineLimit(2)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var categoryRail: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(CYTalentCategory.allCases) { category in
+                    CYFilterChip(
+                        verbatim: category.title,
+                        systemImage: category.systemImage,
+                        isSelected: selectedCategory == category
+                    ) {
+                        CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
+                            selectedCategory = category
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+        .accessibilityIdentifier("talent.list.filter")
+    }
+
+    private var creatorList: some View {
+        LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            ForEach(filteredCreators) { creator in
+                CYTalentCreatorCard(
+                    creator: creator,
+                    isFollowed: followedIDs.contains(creator.id),
+                    onToggleFollow: { toggleFollow(creator.id) },
+                    onOpenProfile: { openProfile(creator) }
+                )
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private func toggleFollow(_ id: Int) {
+        let wasFollowed = followedIDs.contains(id)
+        CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
+            if wasFollowed {
+                followedIDs.remove(id)
+            } else {
+                followedIDs.insert(id)
+            }
+        }
+        if wasFollowed {
+            CYHaptics.selection.play()
+        } else {
+            CYHaptics.success.play()
+        }
+    }
+
+    private func openProfile(_ creator: CYTalentCreator) {
+        CYHaptics.selection.play()
+        if accountReader != nil, squareReader != nil {
+            profileRouteID = creator.id
+        } else {
+            sheetCreator = creator
+        }
+    }
+}
+
+private struct CYTalentCreatorCard: View {
+    let creator: CYTalentCreator
+    let isFollowed: Bool
+    let onToggleFollow: () -> Void
+    let onOpenProfile: () -> Void
+
+    private var rankIcon: String? {
+        switch creator.rank {
+        case 1: return "crown.fill"
+        case 2, 3: return "star.fill"
+        default: return nil
+        }
+    }
+
+    private var tagsLine: String {
+        ([creator.city] + creator.specialtyTags).joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            topRow
+            Text(verbatim: creator.bio)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(2)
+            metricsAndActionsRow
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityIdentifier("talent.row.\(creator.id)")
+    }
+
+    private var topRow: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            rankBadge
+            creator.coverAsset.image
+                .resizable()
+                .scaledToFill()
+                .frame(width: 48, height: 48)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: creator.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    Text(verbatim: creator.levelLabel)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+                Text(verbatim: tagsLine)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var rankBadge: some View {
+        VStack(spacing: 2) {
+            if let rankIcon {
+                Image(systemName: rankIcon)
+                    .cyText(.caption)
+                    .foregroundStyle(creator.rank == 1 ? CYDS.Tone.accent : CYDS.Tone.text2)
+            }
+            Text(verbatim: "\(creator.rank)")
+                .cyText(.numericTitle)
+                .foregroundStyle(creator.rank <= 3 ? CYDS.Tone.text : CYDS.Tone.text2)
+        }
+        .frame(width: 28)
+    }
+
+    private var metricsAndActionsRow: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x4) {
+            HStack(spacing: CYDS.Space.x4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "\(creator.routeCount)")
+                        .cyText(.numericBody)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: "路线")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "\(creator.playCount)")
+                        .cyText(.numericBody)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: "游玩人次")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            Button(action: onOpenProfile) {
+                Text(verbatim: "查看主页")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.link)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("talent.profile.\(creator.id)")
+
+            Button(action: onToggleFollow) {
+                HStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: isFollowed ? "checkmark" : "plus")
+                    Text(verbatim: isFollowed ? "已关注" : "关注")
+                }
+                .cyText(.label)
+                .foregroundStyle(isFollowed ? CYDS.Tone.success : CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.chip)
+                .cyGlass(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("talent.follow.\(creator.id)")
+        }
+    }
+}
+
+private struct CYTalentCreatorSheet: View {
+    let creator: CYTalentCreator
+    let isFollowed: Bool
+    let onToggleFollow: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                HStack(spacing: CYDS.Space.x3) {
+                    creator.coverAsset.image
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: creator.name)
+                            .cyText(.sheetTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: "\(creator.city) · \(creator.clubName) · \(creator.levelLabel)")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Text(verbatim: creator.bio)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text(verbatim: "代表路线")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                    HStack {
+                        Image(systemName: "map.fill")
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(verbatim: creator.featuredRoute)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer()
+                        Text(verbatim: "\(creator.playCount) 人次玩过")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                }
+                Button(action: onToggleFollow) {
+                    Text(verbatim: isFollowed ? "已关注主理人" : "关注主理人")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(isFollowed ? .secondary : .primary))
+            }
+            .padding(CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyDomainScreen(.player)
     }
 }
