@@ -33,6 +33,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     /// mp-nav r3: a link / share card to MP `talent/list?tab=feed` while this tab root is already mounted (MP onLoad
     /// index.js:290). Applied once, then cleared; ignored when the 帖文 feed is unavailable.
     var requestedTopTab: Binding<ClubTabPresentation.TopTab?>? = nil
+    /// Optional IM inbox destination & unread reader (MP `pages/talent/list/index.wxml:14-17`); defaults to AppSession when available.
+    var inboxDestination: (() -> AnyView)? = nil
+    var imUnreadReader: (any IMUnreadTotalReading)? = nil
     @State private var appliedInitialTopTab = false
     @State private var locality = MerchantClubDiscoveryState()
     /// Card or inline Join pill tapped; both open the gated detail, which still owns the membership action.
@@ -52,6 +55,20 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     /// Source talent/list top tabs 帖文 / 俱乐部; it opens on 俱乐部 and loads the feed only when chosen.
     @State private var topTab = ClubTabPresentation.TopTab.club
     @State private var showingAIDesignSheet = false
+    @State private var imUnreadCount = 0
+    @State private var adoptedAIPlanTitle: String? = nil
+    @State private var pendingAICreateOpen = false
+    @State private var aiCreateVisit: ClubProfileDraftVisit? = nil
+    private var resolvedIMUnreadReader: (any IMUnreadTotalReading)? {
+        imUnreadReader ?? (reader as? AppSession)?.imUnreadTotalReader
+    }
+    private var resolvedInboxDestination: AnyView? {
+        if let inboxDestination { return inboxDestination() }
+        if let session = reader as? AppSession, session.account != nil {
+            return AnyView(SessionMessagingHome(session: session))
+        }
+        return nil
+    }
     var body: some View {
         VStack(spacing: 0) {
         if community != nil {
@@ -92,6 +109,39 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             let nearby = locality.nearby(home.nearby, in: discoveryScope)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    if let adoptedTitle = adoptedAIPlanTitle, !discoveryScope.isMerchantViewer {
+                        CYGroupedSectionCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                HStack(spacing: CYDS.Space.x2) {
+                                    Image(systemName: "sparkles")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Text(verbatim: "已采用 AI 策划方案（已复制到剪贴板）")
+                                        .cyText(.caption, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                    Spacer(minLength: CYDS.Space.x1)
+                                    Button("清除") {
+                                        CYHaptics.selection.play()
+                                        adoptedAIPlanTitle = nil
+                                    }
+                                    .buttonStyle(.cy(.text, fullWidth: false))
+                                    .accessibilityIdentifier("clubTab.adoptedAIPlan.clear")
+                                }
+                                Text(verbatim: adoptedTitle)
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                if management?.operations != nil {
+                                    Button("前往创建俱乐部") {
+                                        CYHaptics.selection.play()
+                                        openAICreateClubSheet()
+                                    }
+                                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                                    .accessibilityIdentifier("clubTab.adoptedAIPlan.create")
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("clubTab.adoptedAIPlan")
+                    }
                     // Mini-program talent/list: 「创建你自己的俱乐部」 stays pinned above the list; merchants never see it.
                     if !discoveryScope.isMerchantViewer, let operations = management?.operations, !Self.atCreationLimit(page) {
                         CYGroupedSectionCard {
@@ -176,6 +226,33 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .toolbar {
+            // MP pages/talent/list/index.wxml:14-17: top-bar IM unread inbox entry with red count badge when imUnread > 0.
+            if let destination = resolvedInboxDestination {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        destination.cyPushedChrome()
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                            if imUnreadCount > 0 {
+                                Text(verbatim: imUnreadCount > 99 ? "99+" : "\(imUnreadCount)")
+                                    .cyText(.caption, weight: .semibold)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, CYDS.Space.x1)
+                                    .frame(minWidth: 16, minHeight: 16)
+                                    .background(CYDS.Tone.danger, in: Capsule())
+                                    .offset(x: 8, y: -6)
+                                    .accessibilityIdentifier("club.im.unreadBadge")
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(Text("im.entry.inbox"))
+                        .accessibilityValue(imUnreadCount > 0 ? Text(verbatim: imUnreadCount > 99 ? "99+" : "\(imUnreadCount)") : Text(""))
+                    }
+                    .accessibilityIdentifier("club.im.inbox")
+                }
+            }
             if !discoveryScope.isMerchantViewer && (topTab == .club || community == nil) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -213,12 +290,38 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .task(id: discoveryScope) {
             if locality.phase(in: discoveryScope) != .ready { await loadLocality() }
         }
+        .task(id: resolvedIMUnreadReader?.identity) {
+            await loadIMUnread()
+        }
         .onDisappear { locality.leaveScreen() }
         .onChange(of: discoveryScope) { _, _ in inlineJoin = [:] }
-        .sheet(isPresented: $showingAIDesignSheet) {
-            CYClubAIDesignSheet()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showingAIDesignSheet, onDismiss: {
+            guard pendingAICreateOpen else { return }
+            pendingAICreateOpen = false
+            openAICreateClubSheet()
+        }) {
+            CYClubAIDesignSheet { adoptedTitle in
+                adoptAIPlan(adoptedTitle)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .cySheet(item: $aiCreateVisit) { opened in
+            Group {
+                if let operations = management?.operations {
+                    NavigationStack {
+                        ClubOperationsWorkspaceView(
+                            target: .create,
+                            identity: reader.clubIdentity,
+                            access: operations.access,
+                            coordinator: operations.coordinator,
+                            hostApplication: management?.governance
+                        )
+                    }
+                    .id(opened.id)
+                }
+            }
+            .cySheet(detents: [.large])
         }
     }
     private var playerEmpty: some View {
@@ -281,6 +384,41 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         } catch {
             guard !Task.isCancelled else { return }
             locality.fail(request, current: discoveryScope)
+        }
+    }
+    private func loadIMUnread() async {
+        guard let unreadReader = resolvedIMUnreadReader, unreadReader.isConfigured, let identity = unreadReader.identity else {
+            imUnreadCount = 0
+            return
+        }
+        do {
+            let total = try await unreadReader.unreadTotal()
+            guard !Task.isCancelled, resolvedIMUnreadReader?.identity == identity else { return }
+            imUnreadCount = max(0, total)
+        } catch {
+            // Keep prior count on transient read failure (MP parity).
+        }
+    }
+    private func adoptAIPlan(_ title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        adoptedAIPlanTitle = trimmed
+        #if canImport(UIKit)
+        UIPasteboard.general.setItems(
+            [["public.utf8-plain-text": trimmed]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)]
+        )
+        #endif
+        pendingAICreateOpen = true
+    }
+    private func openAICreateClubSheet() {
+        guard !discoveryScope.isMerchantViewer else { return }
+        if let operations = management?.operations {
+            let next = ClubProfileDraftVisit()
+            next.bind(target: .create, identity: reader.clubIdentity, access: operations.access)
+            aiCreateVisit = next
+        } else {
+            onSignIn?()
         }
     }
     @ViewBuilder private func clubRows(_ rows: [ClubRecord], identifier: String,

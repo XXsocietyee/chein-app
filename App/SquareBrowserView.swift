@@ -27,6 +27,8 @@ import SwiftUI
     /// mp-nav r3: false when the page is pushed onto a tab stack (a link landed on 首页), so it never nests a second stack.
     var embedsNavigationStack = true
     @Environment(\.squareReportContext) private var reportContext
+    @Environment(\.squareDeletion) private var deletion
+    @Environment(\.squareCompletedActivities) private var completedActivitiesProvider
     @Environment(\.rootSignIn) private var rootSignIn
     @State private var query = SquareQuery()
     @State private var keyword = ""
@@ -97,6 +99,12 @@ import SwiftUI
                         .accessibilityIdentifier("square.talent.entry")
                     }
                     filters
+                    if let deletion, deletion.phase != .idle {
+                        SquareDeletionStatusView(coordinator: deletion) {
+                            Task { await verifyFeedDeletion() }
+                        }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                    }
                     if let upcomingReader, reader.isConfigured {
                         SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination)
                             .padding(.horizontal, CYDS.Space.pageX)
@@ -236,7 +244,16 @@ import SwiftUI
             }
             .cySheet(isPresented: $showsComposer) { Group {
                 if let actions {
-                    SquareCloudComposerView(coordinator: actions, offline: reader.isOfflineExample, prefill: repostPrefill, joinedHosted: { reader.isOfflineExample ? .offline : .permission }, completed: { reader.isOfflineExample ? .offline : .permission }, onClose: { showsComposer = false; repostPrefill = "" })
+                    // `completed` uses `@Environment(\.squareCompletedActivities)` (`SquareCompletedActivityProviding`).
+                    // `joinedHosted` stays `.permission` when online because neither `SquareReading` nor the environment exposes a joined/hosted activity loader yet.
+                    SquareCloudComposerView(
+                        coordinator: actions,
+                        offline: reader.isOfflineExample,
+                        prefill: repostPrefill,
+                        joinedHosted: { reader.isOfflineExample ? .offline : .permission },
+                        completed: { await loadCompletedActivities() },
+                        onClose: { showsComposer = false; repostPrefill = "" }
+                    )
                         .id(actions.identity)
                 }
             }.cySheet(detents: [.large]) }
@@ -244,7 +261,7 @@ import SwiftUI
                 if let actions { NavigationStack { SocialActionEditorView(purpose: item.purpose, target: item.target, coordinator: actions, initialText: item.text, contentGeneration: item.generation) }.id(actions.identity) }
             }.cySheet(detents: [.large]) }
             .cySheet(item: $actionPost) { post in Group {
-                SquareCloudPostActions(owner: post.memberID == actions?.identity.accountID, bookmarkable: post.generation == .communityV1 && actions != nil, bookmarked: false, summary: post.contents ?? "", onEdit: editAction(post), onBookmark: bookmarkAction(post), onDelete: nil, onReport: reportAction(post), onClose: { actionPost = nil })
+                SquareCloudPostActions(owner: post.memberID == actions?.identity.accountID, bookmarkable: post.generation == .communityV1 && actions != nil, bookmarked: false, summary: post.contents ?? "", onEdit: editAction(post), onBookmark: bookmarkAction(post), onDelete: deleteAction(post), onReport: reportAction(post), onClose: { actionPost = nil })
             }.cySheet(detents: [.large]) }
             .cySheet(item: $cloudReport) { item in
                 NavigationStack { SquareReportView(target: item.target, context: reportContext) }.presentationDetents([.large])
@@ -260,7 +277,13 @@ import SwiftUI
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "square.search")
             .onSubmit(of: .search) { query.keyword = keyword.isEmpty ? nil : keyword }
             .onChange(of: keyword) { _, value in if value.isEmpty { query.keyword = nil } }
-            .onChange(of: reader.scope) { _, _ in openedPost = nil; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; dismissCloudSheets() }
+            .onChange(of: reader.scope) { _, _ in openedPost = nil; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; deletion?.retire(); dismissCloudSheets() }
+            .onChange(of: deletion?.phase) { _, phase in
+                if case .done(.post)? = phase {
+                    CYHaptics.success.play()
+                    Task { await load(reset: true) }
+                }
+            }
             .task(id: key) { await loadGate(); await load(reset: true) }
             // fix-1128b-social #2: a server-confirmed publish (workspace read-back) shows in the feed straight away.
             .onChange(of: workspace?.lastPost) { _, published in if published != nil { Task { await load(reset: true) } } }
@@ -487,6 +510,45 @@ import SwiftUI
     private func bookmarkAction(_ post: SquarePost) -> (() -> Void)? {
         guard actions != nil, post.generation == .communityV1 else { return nil }
         return { actionPost = nil; openCloudEditor(.bookmark, .post(post.id), "", .communityV1) }
+    }
+    private func deleteAction(_ post: SquarePost) -> (() -> Void)? {
+        guard let actions, post.memberID == actions.identity.accountID,
+              let deletion, let target = SquareDeletionTarget(post: post),
+              deletion.isAllowed(target) else { return nil }
+        return {
+            actionPost = nil
+            deletion.prepare(target)
+            Task { await deletion.confirm() }
+        }
+    }
+    private func verifyFeedDeletion() async {
+        guard let deletion, case .unknown(.post(let postID, _)) = deletion.phase else { return }
+        await load(reset: true)
+        guard loadedKey == key, issue == nil else { return }
+        let stillPresent = pagination.items.contains { $0.id == postID && $0.lifecycle != "DELETED" }
+        deletion.resolveUnknown(stillPresent: stillPresent)
+    }
+    private func loadCompletedActivities() async -> SquareCloudRead<SquareCompletedActivity> {
+        if reader.isOfflineExample { return .offline }
+        guard let provider = completedActivitiesProvider else { return .permission }
+        do {
+            let rows = try await provider.completedActivities()
+            guard !rows.isEmpty else { return .empty }
+            return .rows(rows.map {
+                SquareCompletedActivity(
+                    activityID: $0.id,
+                    name: $0.name,
+                    cover: $0.cover,
+                    doneCount: $0.doneCount,
+                    total: $0.total,
+                    topicID: $0.topicID
+                )
+            })
+        } catch let error as APIError where error == .unauthorized {
+            return .permission
+        } catch {
+            return .failed
+        }
     }
     private func reportAction(_ post: SquarePost) -> (() -> Void)? {
         guard actions != nil else { return nil }
