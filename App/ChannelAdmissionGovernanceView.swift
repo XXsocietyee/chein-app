@@ -43,6 +43,7 @@ import SwiftUI
                 field("admission.application", text: $applicationID)
                 field("admission.reasonCode", text: $reasonCode)
             }
+            .listRowBackground(CYDS.Tone.card)
 
             Section {
                 Button { Task { await submit() } } label: {
@@ -73,6 +74,7 @@ import SwiftUI
                 .disabled(sending)
                 .accessibilityLabel(Text(verbatim: moreTitle))
             }
+            .listRowBackground(CYDS.Tone.card)
 
             Section {
                 if sending {
@@ -81,20 +83,21 @@ import SwiftUI
                 }
                 if !message.isEmpty {
                     Text(LocalizedStringKey(message))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach([submitID, cancelID, approveID, rejectID, leaveID, lastPauseID, revokeID].compactMap { $0 }, id: \.self) { id in
                     Text(verbatim: shownID(id))
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
         }
         .scrollDismissesKeyboard(.interactively)
-        .themeDomain(.player)
+        .nativeChannelScreen()
         .navigationTitle(Text("admission.title"))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()

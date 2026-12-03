@@ -52,11 +52,13 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x4)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyFloatingPrimary {
             floatingPrimaryAction
         }
         .themeDomain(.player)
+        .preferredColorScheme(.dark)
+        .cyTransparentEdgeNav()
         .cyText(.body)
         .foregroundStyle(CYDS.Tone.text)
         .navigationTitle(Text("entry.title", tableName: "NativeChannelAppealDetails"))

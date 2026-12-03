@@ -37,7 +37,7 @@ import ImageIO
             } else if live, flow.visibleState == .loading {
                 ProgressView { Text("preview.loading", tableName: "NativeChannelAttachmentPreview") }
                     .frame(maxWidth: .infinity, minHeight: placeholderHeight)
-                    .background(.fill.tertiary)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                     .accessibilityIdentifier("attachmentPreview.loading")
             } else {
                 Button { load() } label: {

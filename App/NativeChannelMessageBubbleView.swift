@@ -79,6 +79,7 @@ import SwiftUI
                                 }
                                 .presentationDetents([.large])
                                 .presentationDragIndicator(.visible)
+                                .preferredColorScheme(.dark)
                             }
                     } else { note("video.unavailable") }
                 case .chain:
@@ -110,7 +111,7 @@ import SwiftUI
                 if snapshot.editedAt != nil {
                     Label { Text("message.edited", tableName: "NativeChannelMessage") } icon: { Image(systemName: "pencil").accessibilityHidden(true) }
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -126,7 +127,7 @@ import SwiftUI
         let shown = raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : raw
         return Text(verbatim: shown)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(CYDS.Tone.text2)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, alignment: .center)
             .fixedSize(horizontal: false, vertical: true)
@@ -147,7 +148,7 @@ import SwiftUI
             .accessibilityLabel(Text(LocalizedStringKey(key), tableName: "NativeChannelMessage"))
     }
 
-    private func unavailable(_ key: String, symbol: String = "eye.slash", tone: Color = .secondary) -> some View {
+    private func unavailable(_ key: String, symbol: String = "eye.slash", tone: Color = CYDS.Tone.text2) -> some View {
         Label(copy(key), systemImage: symbol)
             .font(.subheadline)
             .foregroundStyle(tone)
@@ -157,7 +158,7 @@ import SwiftUI
     private func note(_ key: String) -> some View {
         Text(LocalizedStringKey(key), tableName: "NativeChannelMessage")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(CYDS.Tone.text2)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -166,13 +167,13 @@ import SwiftUI
         return Button { if isCurrent(), quote.state == "VISIBLE" { locateOriginal(quote.id) } } label: {
             Text(verbatim: shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : shown)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 12)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(.tertiary)
+                        .fill(CYDS.Tone.hairline)
                         .frame(width: 2)
                         .accessibilityHidden(true)
                 }

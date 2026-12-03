@@ -45,7 +45,7 @@ import SwiftUI
                             }.buttonStyle(.plain)
                         }
                         if coordinator.quotedMessageID != nil && !coordinator.quoteDraftIsCurrent {
-                            Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).fixedSize(horizontal: false, vertical: true)
+                            Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     // `+` on the left, then a rounded field with the send control inside it.
@@ -54,6 +54,7 @@ import SwiftUI
                         HStack(alignment: .bottom, spacing: Theme.Space.s1) {
                             TextField(text: $draft, axis: .vertical) { Text("channelText.placeholder", tableName: "NativeChannelText") }
                                 .lineLimit(1...5).textFieldStyle(.plain)
+                                .foregroundStyle(CYDS.Tone.text)
                                 .padding(.vertical, 11).padding(.leading, 16)
                                 .accessibilityIdentifier("channel.text.draft")
                             let draftIsEmpty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -71,16 +72,16 @@ import SwiftUI
                                     .labelStyle(.iconOnly).font(.title2)
                                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                                     // Quiet while there is nothing to send; the accent returns with text.
-                                    .foregroundStyle(draftIsEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+                                    .foregroundStyle(draftIsEmpty ? AnyShapeStyle(CYDS.Tone.text3) : AnyShapeStyle(CYDS.Tone.text))
                             }
                             .buttonStyle(.plain)
                             .disabled(!coordinator.quoteDraftIsCurrent || draftIsEmpty || draft.utf8.count > 16 * 1024)
                             .accessibilityIdentifier("channel.text.send")
                         }
                         .frame(minHeight: 44)
-                        // Messages-style field: system background with a hairline separator outline.
-                        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous).strokeBorder(Color(uiColor: .separator)))
+                        // Discord OLED dark composer field: dark card fill with a hairline border.
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous).strokeBorder(CYDS.Tone.hairline))
                     }
                 } else {
                     if let pending = coordinator.pendingText {
@@ -109,8 +110,8 @@ import SwiftUI
             }
         }
         .cyText(.body)
-        // Same surface as the page, so the composer doesn't read as a separate band.
-        .padding(.horizontal, Theme.Space.pageX).padding(.vertical, Theme.Space.s2).background(.background).privacySensitive()
+        // Same OLED black surface as the page, so the composer doesn't read as a separate band.
+        .padding(.horizontal, Theme.Space.pageX).padding(.vertical, Theme.Space.s2).background(CYDS.Tone.bg).privacySensitive()
         .onAppear { coordinator.onChange = { revision += 1 }; resume() }
         .onChange(of: historyReady) { _, ready in
             if ready { resume() } else { clear() }

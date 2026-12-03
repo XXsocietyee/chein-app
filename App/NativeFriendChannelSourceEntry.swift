@@ -128,7 +128,7 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
-        .cyText(.body)
+        .nativeChannelScreen()
         .appNavigationTitle("d7.channelMembers.title").navigationBarTitleDisplayMode(.inline).privacySensitive()
         .refreshable {
             guard !source.busy, source.isCurrent else { return }
@@ -152,8 +152,7 @@ import SwiftUI
                         }
                     }
                     .formStyle(.grouped)
-                    .cyText(.body)
-                    .cyGroupedSurface()
+                    .nativeChannelScreen()
                     .navigationTitle(Text(LocalizedStringKey("friend.confirm." + review.command.action.rawValue), tableName: "NativeFriend"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

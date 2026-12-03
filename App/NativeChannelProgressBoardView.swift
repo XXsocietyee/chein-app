@@ -159,6 +159,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
                 .accessibilityIdentifier("channelProgress.historyEntry")
             }
         }
+        .nativeChannelScreen()
         .navigationTitle(Text(verbatim: boardTitle))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()

@@ -75,6 +75,7 @@ import SwiftUI
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .task(id: previewSelection?.id) {
             guard let selection = previewSelection else { return }
@@ -98,6 +99,7 @@ import SwiftUI
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented: $filePresented) { Group {
             if let file = expanded?.fileCoordinator?(history.conversation.id), file.isCurrent {
@@ -108,6 +110,7 @@ import SwiftUI
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented: $videoPresented) { Group {
             if let video = expanded?.videoCoordinator?(history.conversation.id), video.isCurrent {
@@ -118,6 +121,7 @@ import SwiftUI
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented:$routePresented) {
             if let expanded,let owner=expanded.coordinator(history.conversation.id),owner.isCurrent {
@@ -160,6 +164,7 @@ import SwiftUI
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented: $imagePresented) {
             if let owner = expanded?.coordinator(history.conversation.id),
@@ -483,7 +488,6 @@ import SwiftUI
             }
         }
         .nativeChannelScreen()
-        .cyGroupedSurface()
         .navigationTitle(Text("d7.channelChat.photo")).navigationBarTitleDisplayMode(.inline)
         .onAppear { model.observe() }
         .task(id: active) {

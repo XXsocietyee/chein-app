@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// S04 presentation only. All state, identity, journal and navigation ownership stays with callers.
-/// Screens give their title to the navigation bar; this modifier never clears it. List/Form draw their own grouped background.
+/// Screens give their title to the navigation bar; this modifier never clears it.
+/// Enforces Discord OLED Dark (CYDS.Tone.bg canvas, dark cards, transparent edge nav) across all NativeChannel screens.
 private struct NativeChannelScreenPresentation: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -10,6 +11,11 @@ private struct NativeChannelScreenPresentation: ViewModifier {
             .cyText(.body)
             .environment(\.defaultMinListRowHeight, CYSpacing.minTouchTarget)
             .navigationBarTitleDisplayMode(.inline)
+            .themeDomain(.player)
+            .preferredColorScheme(.dark)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
             .transaction { transaction in
                 // Kit press springs stay inside the components. Anything else degrades to a cross-fade.
                 if reduceMotion, transaction.animation != nil {

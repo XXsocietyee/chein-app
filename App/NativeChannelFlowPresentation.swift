@@ -9,6 +9,11 @@ private struct NativeChannelFlowPageStyle: ViewModifier {
             .tint(Theme.Color.accent(in: domain))
             .scrollDismissesKeyboard(.interactively)
             .navigationBarTitleDisplayMode(.inline)
+            .themeDomain(.player)
+            .preferredColorScheme(.dark)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
     }
 }
 
@@ -26,10 +31,10 @@ struct NativeChannelFlowNotice: View {
     var symbol: String = "info.circle"
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.s3) {
-            Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.s2) {
-                title.cyText(.sectionTitle)
-                if let message { message.font(.subheadline).foregroundStyle(.secondary) }
+                title.cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
+                if let message { message.font(.subheadline).foregroundStyle(CYDS.Tone.text2) }
             }.fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, Theme.Space.s2)

@@ -27,17 +27,17 @@ private func ncmPageRow(_ key: String, systemImage: String, locale: Locale, tabl
         LabeledContent {
             ncmChevron()
         } label: {
-            Label { Text(verbatim: ncmString(key, locale: locale, table: table)).foregroundStyle(.primary) } icon: { Image(systemName: systemImage) }
+            Label { Text(verbatim: ncmString(key, locale: locale, table: table)).foregroundStyle(CYDS.Tone.text) } icon: { Image(systemName: systemImage) }
         }
     } else {
-        Label { Text(verbatim: ncmString(key, locale: locale, table: table)).foregroundStyle(.primary) } icon: { Image(systemName: systemImage) }
+        Label { Text(verbatim: ncmString(key, locale: locale, table: table)).foregroundStyle(CYDS.Tone.text) } icon: { Image(systemName: systemImage) }
     }
 }
 
 private func ncmChevron() -> some View {
     Image(systemName: "chevron.right")
         .font(.footnote.weight(.semibold))
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(CYDS.Tone.text3)
         .accessibilityHidden(true)
 }
 
@@ -245,7 +245,7 @@ private func ncmLoading() -> some View {
             } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: row.name).foregroundStyle(.primary)
+                        Text(verbatim: row.name).foregroundStyle(CYDS.Tone.text)
                         if row.status == 1 || row.visibility == 2 {
                             HStack(spacing: 8) {
                                 if row.status == 1 {
@@ -257,7 +257,7 @@ private func ncmLoading() -> some View {
                             }
                             .labelStyle(.titleAndIcon)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                 } icon: { Image(systemName: row.kind == 2 ? "megaphone" : "number") }

@@ -199,9 +199,8 @@ import SwiftUI
                 } header: { Text("d7.friendInvite.confirmTitle") }
             }
         }
-        .cyGroupedSurface()
         .formStyle(.grouped)
-        .cyText(.body)
+        .nativeChannelScreen()
         .appNavigationTitle(key: titleKey).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .refreshable { guard !flow.busy else { return }; message = ""; checked = []; await flow.refresh() }

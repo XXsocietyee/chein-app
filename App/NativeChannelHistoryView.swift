@@ -46,7 +46,7 @@ import SwiftUI
                     if model.history.older.hasMore {
                         Button { run(.older) } label: { Text("channel.older", tableName: "NativeChannel").frame(maxWidth: .infinity) }
                             .disabled(model.isLoading).accessibilityIdentifier("channel.history.older")
-                            .listRowSeparator(.hidden)
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     if model.loaded && renderedMessages.isEmpty && !model.isLoading {
                         ContentUnavailableView {
@@ -91,6 +91,7 @@ import SwiftUI
                             .accessibilityIdentifier("channel.message.\(message.id)")
                         }
                         .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                     }
                     if model.loaded {
@@ -98,7 +99,7 @@ import SwiftUI
                         if model.client.canLoadNewer && model.history.hasMoreNewer {
                             Button { run(.newer) } label: { Text("channel.moreNewer", tableName: "NativeChannel").frame(maxWidth: .infinity) }
                                 .disabled(model.isLoading).accessibilityIdentifier("channel.history.newer")
-                                .listRowSeparator(.hidden)
+                                .listRowSeparator(.hidden).listRowBackground(Color.clear)
                         }
                         if acknowledgementControls == nil, model.client.canReadThrough {
                             Button {
@@ -107,18 +108,18 @@ import SwiftUI
                             } label: { Text("channel.markSeen", tableName: "NativeChannel").frame(maxWidth: .infinity) }
                             .disabled(model.isLoading || renderedMessages.isEmpty)
                             .accessibilityIdentifier("channel.history.markSeen")
-                            .listRowSeparator(.hidden)
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
                         }
                     }
-                    if let acknowledgementControls { acknowledgementControls(renderedMessages).listRowSeparator(.hidden) }
+                    if let acknowledgementControls { acknowledgementControls(renderedMessages).listRowSeparator(.hidden).listRowBackground(Color.clear) }
                     if let receipt = model.receipt {
                         LabeledContent {
                             Text(receipt.unread, format: .number).monospacedDigit()
                                 .contentTransition(.numericText(value: Double(receipt.unread)))
                         } label: { Text("channel.unreadRemaining", tableName: "NativeChannel") }
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("channel.history.readResult")
-                            .listRowSeparator(.hidden)
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     if model.isLoading && renderedMessages.isEmpty {
                         CYSkeleton(variant: .row, label: "messaging.loading")
@@ -153,9 +154,10 @@ import SwiftUI
             } else if model.isCurrent, let composerAccessory {
                 // No text composer: the `+` still sits where the composer would be.
                 HStack { composerAccessory; Spacer(minLength: 0) }
-                    .padding(.horizontal).padding(.vertical, 8).background(.bar)
+                    .padding(.horizontal).padding(.vertical, 8).background(CYDS.Tone.bg)
             }
         }
+        .nativeChannelScreen()
         .navigationTitle(Text("channel.history", tableName: "NativeChannel"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
