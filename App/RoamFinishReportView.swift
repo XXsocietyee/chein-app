@@ -45,6 +45,7 @@ struct RoamFinishReport: Equatable {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var showShare = false
+    @State private var showStampPrinter = false
     @State private var trackedRouteStory = false
     /// Design pass roam (P8): a medal earned on this walk opens its share card.
     @State private var selectedMedal: RoamMedalShareSelection?
@@ -79,6 +80,7 @@ struct RoamFinishReport: Equatable {
                     .accessibilityIdentifier("roam.finishReport.story")
                 }
                 RoamFinishStampStrip(photos: report.record?.photos ?? [])
+                stampPrinterAction
                 medalsStrip
                 reachedPlaces
                 mapPanel.padding(.top, CYSpacing.xl).padding(.horizontal, -CYSpacing.lg)
@@ -104,6 +106,16 @@ struct RoamFinishReport: Equatable {
         .cySheet(item: $selectedMedal) { medal in
             Group { NavigationStack { RoamMedalShareView(selection: medal, reader: history) } }
                 .cySheet(detents: [.large])
+        }
+        .sheet(isPresented: $showStampPrinter) {
+            RoamFinishStampPrinterSheet(
+                photos: report.record?.photos ?? [],
+                zone: report.zone,
+                recordedAt: report.recordedAt
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .themeDomain(.player)
         }
         .accessibilityIdentifier("roam.finishReport")
         .task {
@@ -350,5 +362,102 @@ struct RoamFinishReport: Equatable {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var stampPrinterAction: some View {
+        let photos = report.record?.photos ?? []
+        if !photos.isEmpty {
+            Button {
+                showStampPrinter = true
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "printer.fill")
+                        .cyText(.cardTitle)
+                        .accessibilityHidden(true)
+                    Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
+                        .cyText(.label)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                .cyGlass(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, CYDS.Space.x3)
+            .accessibilityLabel(Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale)))
+            .accessibilityIdentifier("roam.finishReport.printPostcard")
+        }
+    }
+}
+
+@MainActor private struct RoamFinishStampPrinterSheet: View {
+    let photos: [String]
+    let zone: String?
+    let recordedAt: Date?
+    @State private var isTorn = false
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+
+                VStack(spacing: 0) {
+                    RoamStampPrinterView(torn: isTorn)
+                    postcardBody
+                        .offset(y: isTorn ? CYDS.Space.x3 : -CYDS.Space.x2)
+                }
+
+                Button {
+                    withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                        isTorn.toggle()
+                    }
+                } label: {
+                    Text(verbatim: isTorn
+                         ? ChannelCopy.text("重新装纸打印", "Print another copy", locale: locale)
+                         : ChannelCopy.text("撕下印章明信片", "Tear off postcard", locale: locale))
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("roam.finishReport.printer.tearButton")
+            }
+            .padding(CYDS.Space.x4)
+        }
+        .background(CYDS.Tone.bg)
+        .cyPlainPlayer()
+        .sensoryFeedback(.impact(weight: .medium), trigger: isTorn)
+        .accessibilityIdentifier("roam.finishReport.printer.sheet")
+    }
+
+    private var postcardBody: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack {
+                Text(verbatim: zone ?? ChannelCopy.text("这片街区", "City roam", locale: locale))
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYDS.Space.x2)
+                Text(verbatim: ChannelCopy.text("\(photos.count) 枚印章", "\(photos.count) stamps", locale: locale))
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+
+            if let firstPhoto = photos.first {
+                RoamStampPhotoView(path: firstPhoto)
+                    .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            }
+
+            if let recordedAt {
+                Text(recordedAt, format: .dateTime.month().day().hour().minute())
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 }

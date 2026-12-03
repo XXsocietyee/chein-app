@@ -545,6 +545,7 @@ private struct RoamStampImage: View {
     var allowsRemoteImages = true
     var canShowStamp: Bool { readOnlyScope?.isCurrent ?? true }
     @Environment(\.locale) private var locale
+    @State private var showPrinterSheet = false
     /// N-ALBUM (r10): the stamp detail as an inset-grouped List: an image row, then LabeledContent
     /// (MP subpackageP3/stamp-album/index/index.wxml detail: photo, caption, number, date). No flip, foil or gradient.
     var body: some View {
@@ -577,12 +578,134 @@ private struct RoamStampImage: View {
                         Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale)).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                Section {
+                    Button {
+                        showPrinterSheet = true
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Image(systemName: "printer.fill")
+                                .cyText(.cardTitle)
+                                .accessibilityHidden(true)
+                            Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
+                                .cyText(.label)
+                        }
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                        .cyGlass(in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+                    .accessibilityLabel(Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale)))
+                    .accessibilityIdentifier("roam.stamp.detail.printPostcard")
+                }
             } else { RoamStampReadOnlyUnavailable() }
         }
         .listStyle(.insetGrouped)
         .cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
         .cyDomainScreen(.player)
         .cyPlainPlayer()
+        .sheet(isPresented: $showPrinterSheet) {
+            RoamStampPostcardPrinterSheet(
+                stamp: stamp,
+                offline: offline,
+                allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true)
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .themeDomain(.player)
+        }
+    }
+}
+
+@MainActor private struct RoamStampPostcardPrinterSheet: View {
+    let stamp: RoamAlbumStamp
+    let offline: Bool
+    let allowsRemoteImages: Bool
+    @State private var isTorn = false
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var serialText: String { String(format: "NO. %04d", stamp.id % 10000) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+
+                VStack(spacing: 0) {
+                    RoamStampPrinterView(torn: isTorn)
+                    postcardBody
+                        .offset(y: isTorn ? CYDS.Space.x3 : -CYDS.Space.x2)
+                }
+
+                Button {
+                    withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                        isTorn.toggle()
+                    }
+                } label: {
+                    Text(verbatim: isTorn
+                         ? ChannelCopy.text("重新装纸打印", "Print another copy", locale: locale)
+                         : ChannelCopy.text("撕下印章明信片", "Tear off postcard", locale: locale))
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("roam.stamp.printer.tearButton")
+            }
+            .padding(CYDS.Space.x4)
+        }
+        .background(CYDS.Tone.bg)
+        .cyPlainPlayer()
+        .sensoryFeedback(.impact(weight: .medium), trigger: isTorn)
+        .accessibilityIdentifier("roam.stamp.printer.sheet")
+    }
+
+    private var postcardBody: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack {
+                Text(verbatim: ChannelCopy.text("城市印章明信片", "City stamp postcard", locale: locale))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: CYDS.Space.x2)
+                Text(verbatim: serialText)
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+
+            Group {
+                if offline {
+                    NativeStampAlbumTile.offlineArt(for: stamp.id, fill: false)
+                        .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 220)
+                } else if allowsRemoteImages {
+                    RoamStampImage(source: stamp.picUrl)
+                } else {
+                    Label("roam.experience.imageUnavailable", systemImage: "photo")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+
+            if let caption = stamp.caption, !caption.isEmpty {
+                Text(verbatim: caption)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let date = stamp.createTime {
+                Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 }
 struct RoamCityStampDraftView: View {
