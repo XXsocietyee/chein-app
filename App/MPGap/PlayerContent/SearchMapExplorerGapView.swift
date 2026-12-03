@@ -15,6 +15,7 @@ public struct SearchMapExplorerGapView: View {
     @State private var selectedPlace: SearchMapPlaceItem?
     @State private var showAllResultsSheet = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public var onSearch: () -> Void
     public var onOpenLocationSettings: () -> Void
@@ -63,6 +64,7 @@ public struct SearchMapExplorerGapView: View {
                                 width: selectedPlace?.id == place.id ? 34 : 28,
                                 height: selectedPlace?.id == place.id ? 34 : 28
                             )
+                            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: selectedPlace?.id)
                     }
                     .buttonStyle(.plain)
                 }
@@ -72,6 +74,7 @@ public struct SearchMapExplorerGapView: View {
             MapCompass()
             MapScaleView()
         }
+        .sensoryFeedback(.selection, trigger: selectedPlace?.id)
         .ignoresSafeArea(edges: .bottom)
         // Apple Maps pattern: the system search field in the navigation bar; submitting searches.
         .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("searchMap.placeholder"))
@@ -87,7 +90,11 @@ public struct SearchMapExplorerGapView: View {
                                 selectedCategoryID = active ? nil : cat.id
                                 onSearch()
                             } label: {
-                                if active { Label(cat.name, systemImage: "checkmark") } else { Text(verbatim: cat.name) }
+                                if active {
+                                    Label { Text(verbatim: cat.name) } icon: { Image(systemName: "checkmark") }
+                                } else {
+                                    Text(verbatim: cat.name)
+                                }
                             }
                         }
                     } label: {
@@ -100,46 +107,62 @@ public struct SearchMapExplorerGapView: View {
         }
         .safeAreaInset(edge: .top) {
             if locationDenied {
-                let deniedLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+                let deniedLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1)) : AnyLayout(HStackLayout())
                 deniedLayout {
                     Label("searchMap.locationDenied", systemImage: "location.slash")
-                        .font(.footnote)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                     if !dynamicTypeSize.isAccessibilitySize {
                         Spacer()
                     }
                     Button(action: onOpenLocationSettings) {
                         Text("searchMap.openSettings")
-                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
+                            .frame(minHeight: CYDS.Size.touch)
                             .contentShape(Rectangle())
                     }
-                    .font(.footnote)
+                    .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.vertical, 2)
-                .background(.bar)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x1)
+                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
             }
         }
         .safeAreaInset(edge: .bottom) {
             Button {
                 showAllResultsSheet = true
             } label: {
-                HStack {
-                    if isLoading { ProgressView() }
-                    Text("附近共 \(places.count) 个结果 · 最近")
-                        .font(.headline)
+                HStack(spacing: CYDS.Space.x2) {
+                    if isLoading {
+                        ProgressView()
+                            .tint(CYDS.Tone.text)
+                    }
+                    Image(systemName: "list.bullet")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "附近共 \(places.count) 个结果 · 最近")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
                         .monospacedDigit()
-                    Spacer()
+                    Spacer(minLength: 0)
                     Image(systemName: "chevron.up")
-                        .font(.footnote)
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                .cyGlass(in: Capsule())
             }
-            .buttonStyle(.cy(.secondary))
-            .padding(.horizontal)
-            .padding(.bottom, 8)
+            .buttonStyle(.plain)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x2)
+            .accessibilityIdentifier("searchMap.gap.allResultsButton")
         }
         .sheet(item: $selectedPlace) { place in
             NavigationStack {
@@ -148,21 +171,26 @@ public struct SearchMapExplorerGapView: View {
                         LabeledContent("searchMap.place.kind", value: place.kindLabel)
                         LabeledContent("searchMap.place.address", value: place.address)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                     Section {
                         Button("searchMap.place.openMaps") { onOpenInMaps(place) }
+                            .foregroundStyle(CYDS.Tone.link)
                         Button("searchMap.place.viewDetail") { onSelectPlace(place) }
+                            .foregroundStyle(CYDS.Tone.text)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
                 .navigationTitle(Text(verbatim: place.title))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { selectedPlace = nil } label: { Label("action.close", systemImage: "xmark") }
-                    }
-                }
+                .cyTransparentEdgeNav()
             }
+            .preferredColorScheme(.dark)
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CYDS.Tone.bg)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .sheet(isPresented: $showAllResultsSheet) {
@@ -176,26 +204,33 @@ public struct SearchMapExplorerGapView: View {
                                 showAllResultsSheet = false
                                 selectedPlace = place
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(place.title).font(.body).foregroundStyle(.primary)
-                                    Text(place.address).font(.subheadline).foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    Text(verbatim: place.title)
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Text(verbatim: place.address)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
                                 }
                             }
+                            .listRowBackground(CYDS.Tone.card)
                         }
                         .listStyle(.insetGrouped)
+                        .scrollContentBackground(.hidden)
                     }
                 }
+                .background(CYDS.Tone.bg)
                 .navigationTitle(Text("searchMap.allResults"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { showAllResultsSheet = false } label: { Label("action.close", systemImage: "xmark") }
-                    }
-                }
+                .cyTransparentEdgeNav()
             }
+            .preferredColorScheme(.dark)
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CYDS.Tone.bg)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
+        .preferredColorScheme(.dark)
         .cyPageTitle("searchMap.title")
     }
 }

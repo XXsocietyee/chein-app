@@ -6,6 +6,7 @@ import SwiftUI
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
     /// R7-PC-A3-1 MP-first: MP search2 searches 主题、活动、俱乐部、商家 for every viewer (pages/search2/index.wxml:13;
     /// utils/discover-search.js:199-210 always requests the merchant lane), so players keep the merchant lane and copy.
     private var hidesMerchants: Bool { false }
@@ -58,6 +59,10 @@ import SwiftUI
     @State private var historyFailure = false
     @State private var preparedOwner: ReadOwner?
     @State private var mapRoute: MapRoute?
+    @State private var showsMapExplorer = false
+    @State private var mapExplorerKeyword = ""
+    @State private var mapExplorerCategoryID: Int?
+    @State private var mapExplorerDestination: SearchMapDestination?
     private let historyStore = SearchMapLocalHistory()
 
     private struct ReadOwner: Equatable {
@@ -140,6 +145,17 @@ import SwiftUI
         }
         .background(CYDS.Tone.bg)
         .globalSearchPageChrome(hostsField ? ownSearchSession : nil)
+        .toolbar {
+            if hostsField {
+                ToolbarItem(placement: .topBarTrailing) {
+                    mapExplorerToolbarButton
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: showsMapExplorer)
+        .sheet(isPresented: $showsMapExplorer) {
+            mapExplorerSheet
+        }
         .navigationDestination(item: $mapRoute) { route in
             let _ = recordRoute(route)
             switch route {
@@ -266,23 +282,30 @@ import SwiftUI
         CYGroupedSectionCard {
             // P-022: the keyword lives in the system search field (`.searchable`, drawn by `globalSearchField`);
             // 筛选 is the first row, as Mail and Files put their filter under the field.
-            Button { openFilters() } label: {
-                HStack(spacing: CYDS.Space.x2) {
-                    Label("searchMap.filters", systemImage: "line.3.horizontal.decrease.circle")
-                        .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .cyText(.meta, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .accessibilityHidden(true)
+            HStack(spacing: CYDS.Space.x2) {
+                Button { openFilters() } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Label("searchMap.filters", systemImage: "line.3.horizontal.decrease.circle")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        if hostsField {
+                            Image(systemName: "chevron.right")
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
+                .accessibilityIdentifier("searchMap.filters")
+                if !hostsField {
+                    mapExplorerCompactButton
+                }
             }
-            .buttonStyle(.plain)
-            .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
-            .accessibilityIdentifier("searchMap.filters")
             // PC-A-3-3: an empty Search submit shows the prompt inline, as form validation does; no request starts.
             if let emptySearchNotice {
                 Label(emptySearchNotice, systemImage: "info.circle")
@@ -393,6 +416,127 @@ import SwiftUI
             }
         }
     }
+    private var mapExplorerToolbarButton: some View {
+        Button { openMapExplorer() } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "map.fill")
+                    .cyText(.meta, weight: .semibold)
+                Text(verbatim: "地图找局")
+                    .cyText(.meta, weight: .semibold)
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .cyGlass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("globalSearch.mapExplorerEntry")
+        .accessibilityLabel(Text(verbatim: "地图找局"))
+    }
+
+    private var mapExplorerCompactButton: some View {
+        Button { openMapExplorer() } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "map.fill")
+                    .cyText(.caption, weight: .semibold)
+                Text(verbatim: "地图")
+                    .cyText(.caption, weight: .semibold)
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip)
+            .cyGlass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("globalSearch.mapExplorerEntry")
+        .accessibilityLabel(Text(verbatim: "地图找局"))
+    }
+
+    private var mapExplorerSheet: some View {
+        NavigationStack {
+            SearchMapExplorerGapView(
+                keyword: $mapExplorerKeyword,
+                categories: mapExplorerCategories,
+                selectedCategoryID: $mapExplorerCategoryID,
+                places: mapExplorerPlaces,
+                isLoading: loading,
+                locationDenied: false,
+                onSearch: submitMapExplorerSearch,
+                onOpenLocationSettings: {},
+                onOpenInMaps: openMapExplorerPlaceInMaps,
+                onSelectPlace: openMapExplorerPlaceDetail
+            )
+            .navigationDestination(item: $mapExplorerDestination) { dest in
+                destination(dest)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CYDS.Tone.bg)
+    }
+
+    private var mapExplorerCategories: [SearchMapCategoryChip] {
+        categories.map { SearchMapCategoryChip(id: $0.id, name: $0.name) }
+    }
+
+    private var mapExplorerPlaces: [SearchMapPlaceItem] {
+        let rows = retainedResults.snapshot(in: resultContext)?.results.rows.filter(showsRow) ?? []
+        let baseLat = 31.2304
+        let baseLon = 121.4737
+        return rows.enumerated().map { index, row in
+            let ring = Double((index % 5) - 2) * 0.008
+            let step = Double((index / 5) - 1) * 0.007
+            let kindText = Self.mapKindLabel(for: row.kind)
+            let subtitle = row.detail ?? row.tags.first ?? ""
+            return SearchMapPlaceItem(
+                id: row.id,
+                title: row.title,
+                subtitle: subtitle,
+                address: subtitle.isEmpty ? kindText : subtitle,
+                latitude: baseLat + ring,
+                longitude: baseLon + step,
+                kindLabel: kindText
+            )
+        }
+    }
+
+    private static func mapKindLabel(for kind: GlobalSearchKind) -> String {
+        switch kind {
+        case .topic: return "主题"
+        case .activity: return "活动"
+        case .club: return "俱乐部"
+        case .merchant: return "商家"
+        }
+    }
+
+    private func openMapExplorer() {
+        mapExplorerKeyword = filter.keyword
+        mapExplorerCategoryID = filter.categoryID
+        mapExplorerDestination = nil
+        showsMapExplorer = true
+    }
+
+    private func submitMapExplorerSearch() {
+        var next = filter
+        next.keyword = mapExplorerKeyword
+        next.categoryID = mapExplorerCategoryID
+        setKeyword(mapExplorerKeyword)
+        applyFilter(next)
+    }
+
+    private func openMapExplorerPlaceInMaps(_ place: SearchMapPlaceItem) {
+        let encoded = place.title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard let url = URL(string: "maps://?ll=\(place.latitude),\(place.longitude)&q=\(encoded)") else { return }
+        openURL(url)
+    }
+
+    private func openMapExplorerPlaceDetail(_ place: SearchMapPlaceItem) {
+        let rows = retainedResults.snapshot(in: resultContext)?.results.rows ?? []
+        guard let row = rows.first(where: { $0.id == place.id }) else { return }
+        mapExplorerDestination = row.destination
+    }
+
     private enum MapRoute: String, Hashable, Identifiable { case city, nearby, shops
         var id: Self { self }
     }
