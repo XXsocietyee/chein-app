@@ -76,6 +76,8 @@ struct MessagingHistoryView: View {
     @State private var showingAttachControls = false
     /// R9-PC-D9-1: the `+` item that opened the controls page; the toolbar entry opens it with nil (every control).
     @State private var attachFocus: IMComposerPlusItem?
+    /// V11 Discord OLED dark IM route picker sheet.
+    @State private var showingRoutePicker = false
     @State private var pageBlocked: Bool?
     /// subpackageB/pages/im/chat/index page model for the last first-page read. Unknown stays unknown:
     /// an empty first page that still reports `hasMore` is not shown as "no messages".
@@ -116,7 +118,32 @@ struct MessagingHistoryView: View {
             isMuted: conversation?.muted, focus: attachFocus,
             onConversationMutationAccepted: onConversationMutationAccepted) { _ in Task { await reload() } }
     }
-    private func openAttach(_ item: IMComposerPlusItem) { attachFocus = item; showingAttachControls = true }
+    private func openAttach(_ item: IMComposerPlusItem) {
+        if item == .route, expanded?.topicReader != nil {
+            showingRoutePicker = true
+            return
+        }
+        attachFocus = item
+        showingAttachControls = true
+    }
+    private func sendPickedRoute(_ topic: TopicSummary, lease: IMConversationReplyAuthority.Lease) async {
+        guard replyAuthority.permitsReply(lease),
+              let owner = expanded?.coordinator(conversationID),
+              owner.isCurrent, owner.writer.isConfigured else { return }
+        if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
+            await owner.reviewRoute(topicID: topic.id)
+            if case .reviewing = owner.state {
+                await owner.confirm(stillAuthorized: { replyAuthority.permitsReply(lease) })
+            }
+        } else if let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: topic.id)),
+                  owner.review(.send(intent)) {
+            await owner.confirm(stillAuthorized: { replyAuthority.permitsReply(lease) })
+        }
+        if case .acknowledged(.sent) = owner.state {
+            owner.finishRouteResult()
+            await refreshInPlace()
+        }
+    }
     private var replyBlock: IMReplyBlock? {
         IMReplyBlock.from(conversation: conversation, page: pageBlocked, blockedByMe: pageBlockedByMe)
     }
@@ -242,7 +269,8 @@ struct MessagingHistoryView: View {
                         canReply: { authority.permitsReply(lease) },
                         createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
                         flight: sendFlight,
-                        attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil) { receipt in
+                        attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil,
+                        pickRoute: currentHistoryReady && expanded?.coordinator(conversationID) != nil && expanded?.topicReader != nil ? { showingRoutePicker = true } : nil) { receipt in
                         // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
                         if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
                         else { sendFlight.land(on: receipt.id) }
@@ -250,6 +278,13 @@ struct MessagingHistoryView: View {
                     }
                 }
                 .background(CYDS.Tone.bg)
+            }
+        }
+        .cySheet(isPresented: $showingRoutePicker) {
+            if let topicReader = expanded?.topicReader {
+                CYIMRoutePickerSheet(reader: topicReader) { topic in
+                    Task { await sendPickedRoute(topic, lease: lease) }
+                }
             }
         }
         .cySheet(isPresented: $showingPollComposer) { Group {
@@ -334,7 +369,7 @@ struct MessagingHistoryView: View {
             }
         }
         .themeDomain(.player)
-        .onChange(of: reader.identity) { _, _ in showingPollComposer = false; safety = nil }
+        .onChange(of: reader.identity) { _, _ in showingPollComposer = false; showingRoutePicker = false; safety = nil }
         .refreshable { if issue?.isTerminal != true { await refreshInPlace() } }
         .onAppear { sendFlight.namespace = reduceMotion ? nil : sendFlightSpace }
         .onChange(of: reduceMotion) { _, reduced in sendFlight.namespace = reduced ? nil : sendFlightSpace }

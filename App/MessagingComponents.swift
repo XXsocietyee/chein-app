@@ -402,3 +402,298 @@ struct MessagingSenderName: View {
         else { MessagingConversationName(conversation: conversation) }
     }
 }
+
+/// Discord OLED dark IM route picker sheet.
+/// Searches live routes from `TopicReading` and returns the selected `TopicSummary`
+/// (callers send only `topicId` in the route card payload). Native drag-to-dismiss, no close button.
+@MainActor struct CYIMRoutePickerSheet: View {
+    let reader: any TopicReading
+    let onSelect: (TopicSummary) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var keyword = ""
+    @State private var rows = TopicPagination()
+    @State private var busy = false
+    @State private var failed = false
+    @State private var loadedScope: UUID?
+    @State private var generation = 0
+    @State private var selectPulse = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            sheetHeader
+            searchBar
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.bottom, CYDS.Space.x3)
+
+            Divider().overlay(CYDS.Tone.hairline)
+
+            contentBody
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .themeDomain(.player)
+        .cyPlainPlayer()
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.impact(weight: .light), trigger: selectPulse)
+        .accessibilityIdentifier("im.routePicker.sheet")
+        .task(id: reader.scope) { await load(reset: true) }
+        .onChange(of: keyword) { _, newValue in
+            let current = newValue
+            Task {
+                try? await Task.sleep(for: .seconds(CYMotion.Delay.toastAction))
+                guard keyword == current else { return }
+                await load(reset: true)
+            }
+        }
+        .onDisappear { generation += 1 }
+    }
+
+    private var sheetHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            Text("context.route.choose")
+                .cyText(.sheetTitle)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: 0)
+            if !rows.rows.isEmpty {
+                Text(verbatim: "\(rows.rows.count)")
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, 3)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x5)
+        .padding(.bottom, CYDS.Space.x3)
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "magnifyingglass")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            TextField("context.route.search", text: $keyword)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .textFieldStyle(.plain)
+                .submitLabel(.search)
+                .onSubmit { Task { await load(reset: true) } }
+                .accessibilityIdentifier("im.routePicker.search")
+            if !keyword.isEmpty {
+                Button {
+                    keyword = ""
+                } label: {
+                    Image(systemName: "delete.left.fill")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("action.clear"))
+            }
+        }
+        .padding(.leading, CYDS.Space.x3)
+        .padding(.trailing, keyword.isEmpty ? CYDS.Space.x3 : CYDS.Space.x1)
+        .frame(minHeight: CYDS.Size.control)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+    }
+
+    @ViewBuilder private var contentBody: some View {
+        if busy, rows.rows.isEmpty {
+            VStack(spacing: CYDS.Space.x3) {
+                CYSkeleton(variant: .row, label: "topic.loading")
+                CYSkeleton(variant: .row, label: "topic.loading")
+            }
+            .padding(CYDS.Space.pageX)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if failed, rows.rows.isEmpty {
+            ContentUnavailableView {
+                Label("context.route.failed", systemImage: "map")
+            } actions: {
+                CYStateActions {
+                    Button("action.retry") { Task { await load(reset: true) } }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("im.routePicker.failed")
+        } else if !busy, !failed, loadedScope != nil, rows.rows.isEmpty {
+            ContentUnavailableView {
+                Label("context.route.empty", systemImage: "magnifyingglass")
+            } description: {
+                Text("context.route.empty.hint")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("im.routePicker.empty")
+        } else {
+            ScrollView {
+                LazyVStack(spacing: CYDS.Space.x3) {
+                    ForEach(rows.rows) { row in
+                        routeCard(row)
+                    }
+                    if rows.hasMore {
+                        Button {
+                            Task { await load(reset: false) }
+                        } label: {
+                            HStack(spacing: CYDS.Space.x2) {
+                                if busy { ProgressView().controlSize(.small) }
+                                Text("context.picker.more")
+                                    .cyText(.label)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: CYDS.Size.touch)
+                            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(busy)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x3)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: rows.rows.count)
+        }
+    }
+
+    private func routeCard(_ row: TopicSummary) -> some View {
+        Button {
+            guard loadedScope == reader.scope, !busy else { return }
+            selectPulse &+= 1
+            onSelect(row)
+            dismiss()
+        } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                routeThumb(row.imageURL)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: row.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    if let detail = row.introduction?.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
+                    }
+                    routeMetaStrip(row)
+                }
+                Spacer(minLength: CYDS.Space.x1)
+                Image(systemName: "paperplane.fill")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .frame(width: 34, height: 34)
+                    .background(CYDS.Tone.accent, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("im.routePicker.select.\(row.id)")
+    }
+
+    @ViewBuilder private func routeThumb(_ urlString: String?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        if let raw = urlString, let url = URL(string: raw), url.scheme == "https" {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                default:
+                    routeThumbPlaceholder
+                }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(shape)
+        } else {
+            routeThumbPlaceholder
+                .frame(width: 56, height: 56)
+                .clipShape(shape)
+        }
+    }
+
+    private var routeThumbPlaceholder: some View {
+        ZStack {
+            CYDS.Tone.raised
+            Image(systemName: "map.fill")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func routeMetaStrip(_ row: TopicSummary) -> some View {
+        let address = row.addressName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let category = row.categoryNames.first ?? ""
+        if row.locationCount != nil || !address.isEmpty || !category.isEmpty {
+            HStack(spacing: CYDS.Space.x2) {
+                if let count = row.locationCount, count > 0 {
+                    Label {
+                        Text(verbatim: "\(count) 站")
+                    } icon: {
+                        Image(systemName: "mappin.and.ellipse")
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                if !category.isEmpty {
+                    Text(verbatim: category)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 2)
+                        .background(CYDS.Tone.raised, in: Capsule())
+                        .lineLimit(1)
+                } else if !address.isEmpty {
+                    Text(verbatim: address)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func load(reset: Bool) async {
+        if !reset, busy { return }
+        generation += 1
+        let request = generation
+        let scope = reader.scope
+        if reset {
+            rows.reset()
+            loadedScope = nil
+        }
+        busy = true
+        failed = false
+        defer { if request == generation { busy = false } }
+        do {
+            let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+            let page = try await reader.topicList(query: .init(keyword: trimmed), pageNumber: rows.nextPage)
+            guard request == generation, scope == reader.scope, !Task.isCancelled else { return }
+            try rows.accept(page)
+            loadedScope = scope
+        } catch {
+            if request == generation, scope == reader.scope, !Task.isCancelled {
+                failed = true
+            }
+        }
+    }
+}

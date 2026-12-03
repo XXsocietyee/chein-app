@@ -26,6 +26,7 @@ public struct ClubChannelMessagingView: View {
     @State private var showChannelList: Bool
     @State private var showRulesSheet: Bool = false
     @State private var showMemberRosterSheet: Bool = false
+    @State private var showRoutePickerSheet: Bool = false
     @State private var showReportChannelDialog: Bool = false
     /// mp-club r3 pass 118: the channel-row 举报该频道 names its own channel (not always the open one).
     @State private var reportChannelTargetID: Int64?
@@ -49,6 +50,7 @@ public struct ClubChannelMessagingView: View {
     private let rawListing: ChannelDirectoryListing
     private let roleBadgesByMemberID: [Int: String]
     private let safetyService: (any ClubChannelSafetyServing)?
+    private let topicReader: (any TopicReading)?
 
     public init(
         club: ClubRecord,
@@ -66,7 +68,8 @@ public struct ClubChannelMessagingView: View {
         rulesVersion: Int = 1,
         rulesStore: any ChannelRulesAcceptanceStoring = UserDefaultsChannelRulesAcceptanceStore(),
         blockedUsersStore: any ChannelBlockedUsersStoring = UserDefaultsChannelBlockedUsersStore(),
-        safetyService: (any ClubChannelSafetyServing)? = nil
+        safetyService: (any ClubChannelSafetyServing)? = nil,
+        topicReader: (any TopicReading)? = nil
     ) {
         self.club = club
         _showChannelList = State(initialValue: startsInChannelList)
@@ -76,6 +79,7 @@ public struct ClubChannelMessagingView: View {
         self.rawListing = listing
         self.memberRoster = memberRoster
         self.safetyService = safetyService
+        self.topicReader = topicReader
 
         for senderID in blockedSenderIDs where senderID > 0 {
             blockedUsersStore.addBlockedUser(
@@ -273,6 +277,13 @@ public struct ClubChannelMessagingView: View {
                 activeChannelID: Int(selectedChannelID),
                 coordinator: moderationCoordinator
             )
+        }
+        .cySheet(isPresented: $showRoutePickerSheet) {
+            if let topicReader {
+                CYIMRoutePickerSheet(reader: topicReader) { topic in
+                    sendRouteShareChannelMessage(topic)
+                }
+            }
         }
     }
 
@@ -933,13 +944,27 @@ public struct ClubChannelMessagingView: View {
             } else {
                 let isEmptyDraft = composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
+                    if topicReader != nil {
+                        Button {
+                            showRoutePickerSheet = true
+                        } label: {
+                            Image(systemName: "map")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(copy("分享路线", "Share route"))
+                        .accessibilityIdentifier("club.channel.composer.routePicker")
+                    }
                     TextField(composerPlaceholder, text: $composerText, axis: .vertical)
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
                         .textFieldStyle(.plain)
                         .padding(.vertical, 10)
-                        .padding(.leading, CYDS.Space.x4)
+                        .padding(.leading, topicReader == nil ? CYDS.Space.x4 : CYDS.Space.x1)
 
                     Button {
                         sendOptimisticChannelMessage()
@@ -1047,6 +1072,28 @@ public struct ClubChannelMessagingView: View {
                 clientMessageID: clientID,
                 content: body,
                 replyToMessageID: replyID
+            )
+        }
+    }
+
+    private func sendRouteShareChannelMessage(_ topic: TopicSummary) {
+        guard moderationCoordinator.hasAcceptedRules else { return }
+        let body = copy("【路线分享】\(topic.name) (#\(topic.id))", "[Route] \(topic.name) (#\(topic.id))")
+        let channelID = Int(selectedChannelID)
+        let clientID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        _ = sendStateMachine.enqueueOptimistic(
+            clientMessageID: clientID,
+            senderID: viewerMemberID,
+            content: body,
+            replyToMessageID: nil
+        )
+        _ = sendStateMachine.markSending(clientMessageID: clientID)
+        Task {
+            await dispatchOutboundMessage(
+                channelID: channelID,
+                clientMessageID: clientID,
+                content: body,
+                replyToMessageID: nil
             )
         }
     }
