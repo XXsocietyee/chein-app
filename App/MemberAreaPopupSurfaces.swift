@@ -954,6 +954,7 @@ struct MemberConfirmSheet: View {
 /// Native replacement for the centred `CYModal` dialog (same arguments): a system `.alert`. The host shows this view
 /// only while its flag is on and clears the flag in `onCancel` / `onConfirm`. Consequences join the alert message.
 struct MemberConfirmAlert: View {
+    @Environment(\.locale) private var locale
     private let title: String
     private let message: String
     private let consequences: [CYConfirmConsequence]
@@ -987,20 +988,16 @@ struct MemberConfirmAlert: View {
 
     var body: some View {
         Color.clear
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-            .alert(Text(verbatim: title), isPresented: Binding(get: { true }, set: { _ in })) {
-                Button(role: isDestructive ? .destructive : nil, action: onConfirm) {
-                    Text(verbatim: confirmTitle)
-                }
-                .accessibilityIdentifier(confirmIdentifier ?? "memberPopup.alert.confirm")
-                Button(role: .cancel, action: onCancel) {
-                    if let cancelTitle { Text(verbatim: cancelTitle) } else { Text("action.cancel") }
-                }
-                .accessibilityIdentifier(cancelIdentifier ?? "memberPopup.alert.cancel")
-            } message: {
-                Text(verbatim: fullMessage)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { true }, set: { if !$0 { onCancel() } }),
+                title: title,
+                message: fullMessage.isEmpty ? nil : fullMessage,
+                primaryTitle: confirmTitle,
+                secondaryTitle: cancelTitle ?? appLocalized("action.cancel", locale: locale),
+                onPrimary: onConfirm,
+                onSecondary: onCancel
+            )
     }
 }
 

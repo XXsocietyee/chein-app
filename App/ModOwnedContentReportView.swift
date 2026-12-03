@@ -60,12 +60,20 @@ import SwiftUI
                 CYEmptyState(systemImage: "flag.slash", LocalizedStringKey(stringLiteral: t("unavailable")))
             }
         }
-        .confirmationDialog(t("confirm.title"), isPresented: $confirming) {
-            Button(t("confirm.submit")) { if let controller { Task { await controller.submit(reason: reason) } } }
-            Button(t("confirm.cancel"), role: .cancel) { }
-        } message: {
-            Text(verbatim: t("confirm.message"))
-        }
+        .cyRevolutConfirmModal(
+            isPresented: $confirming,
+            title: t("confirm.title"),
+            message: t("confirm.message"),
+            primaryTitle: t("confirm.submit"),
+            secondaryTitle: t("confirm.cancel"),
+            onPrimary: {
+                confirming = false
+                if let controller { Task { await controller.submit(reason: reason) } }
+            },
+            onSecondary: {
+                confirming = false
+            }
+        )
         .task(id: session.modOwnedReportRevision) {
             controller?.invalidate(); reason = ""; confirming = false
             let opened = session.makeModOwnedReportController(reference: reference); controller = opened

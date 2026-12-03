@@ -100,18 +100,21 @@ import SwiftUI
                 }
             }
         }
-        .alert(MemberPopupCopy.text(discardPrompt.title, "Discard current changes?", locale: locale), isPresented: $showsDiscardModal) {
-            Button(MemberPopupCopy.text(discardPrompt.cancelTitle, "Keep editing", locale: locale), role: .cancel) { showsDiscardModal = false }
-                .accessibilityIdentifier("deepLink.discard.cancel")
-            Button(MemberPopupCopy.text(discardPrompt.confirmTitle, "Discard & close", locale: locale), role: .destructive) {
+        .cyRevolutConfirmModal(
+            isPresented: $showsDiscardModal,
+            title: MemberPopupCopy.text(discardPrompt.title, "Discard current changes?", locale: locale),
+            message: MemberPopupCopy.text(discardPrompt.message, "Unsaved edits will be lost if you close.", locale: locale),
+            primaryTitle: MemberPopupCopy.text(discardPrompt.confirmTitle, "Discard & close", locale: locale),
+            secondaryTitle: MemberPopupCopy.text(discardPrompt.cancelTitle, "Keep editing", locale: locale),
+            onPrimary: {
                 showsDiscardModal = false
                 dirtyTracker.isDirty = false
                 session.dismissNativeEntry()
+            },
+            onSecondary: {
+                showsDiscardModal = false
             }
-            .accessibilityIdentifier("deepLink.discard.confirm")
-        } message: {
-            Text(verbatim: MemberPopupCopy.text(discardPrompt.message, "Unsaved edits will be lost if you close.", locale: locale))
-        }
+        )
         .environment(\.deepLinkDirtyTracker, dirtyTracker)
         .environment(\.memberPopupActions, session.memberPopupActions())
         .environment(\.popupCloseActions, session.popupCloseActions())

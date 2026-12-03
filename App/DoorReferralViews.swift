@@ -5,6 +5,7 @@ import SwiftUI
     let queue: DoorReferralQueue
     let enabled: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var input = ""
     @State private var busy = false
     @State private var review = false
@@ -45,22 +46,30 @@ import SwiftUI
             .cyGroupedSurface()
             .cyHeroScreen()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("door.close") { task?.cancel(); dismiss() } } }
-            .confirmationDialog("door.inviter.once", isPresented: $review, titleVisibility: .visible) {
-                Button("door.inviter.confirm") {
-                    let scope = session; busy = true; errorKey = nil
-                    task = Task { @MainActor in
-                        do { try await queue.manualBind(input)
-                            guard !Task.isCancelled, scope == session else { return }; dismiss()
-                        } catch DoorReferralFailure.rejected { errorKey = "door.inviter.remoteFailure" }
-                        catch DoorReferralFailure.disabled { errorKey = "door.disabled" }
-                        catch DoorReferralFailure.invalid { errorKey = "door.inviter.invalid" }
-                        catch { errorKey = "door.inviter.unknown" }
-                        busy = false
-                    }
-                }
-                Button("door.cancel", role: .cancel) {}
-            }
         }
+        .cyRevolutConfirmModal(
+            isPresented: $review,
+            title: appLocalized("door.inviter.once", locale: locale),
+            primaryTitle: appLocalized("door.inviter.confirm", locale: locale),
+            secondaryTitle: appLocalized("door.cancel", locale: locale),
+            isBusy: busy,
+            onPrimary: {
+                review = false
+                let scope = session; busy = true; errorKey = nil
+                task = Task { @MainActor in
+                    do { try await queue.manualBind(input)
+                        guard !Task.isCancelled, scope == session else { return }; dismiss()
+                    } catch DoorReferralFailure.rejected { errorKey = "door.inviter.remoteFailure" }
+                    catch DoorReferralFailure.disabled { errorKey = "door.disabled" }
+                    catch DoorReferralFailure.invalid { errorKey = "door.inviter.invalid" }
+                    catch { errorKey = "door.inviter.unknown" }
+                    busy = false
+                }
+            },
+            onSecondary: {
+                review = false
+            }
+        )
         .onChange(of: session) { _, _ in task?.cancel(); review = false; input = ""; dismiss() }
         .onDisappear { task?.cancel() }
         .interactiveDismissDisabled(busy)
