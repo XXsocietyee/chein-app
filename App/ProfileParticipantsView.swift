@@ -48,7 +48,11 @@ struct ProfileParticipantsView: View {
                         recoveryRevision &+= 1
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .cyTransparentEdgeNav()
         } else {
         ProfileParticipantListBody(reader: reader, refreshID: refreshID, onSnapshot: { snapshotIdentity = $0 }) { page in
             List {
@@ -375,12 +379,19 @@ struct ParticipantListDeleteView: View {
     var body: some View {
         Group {
             if model.showsOwnedUnknown {
-                Form { ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } } }
+                Form {
+                    ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } }
+                        .listRowBackground(CYDS.Tone.card)
+                }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
                 Form {
                     CYSkeleton(variant: .formSection, label: "cy.state.loading") // k60 #95 detail, P42
                         .listRowBackground(Color.clear)
                 }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {
@@ -389,18 +400,27 @@ struct ParticipantListDeleteView: View {
                         Text(verbatim: ProfileParticipantDisplay.text(model.draft.fullName))
                         Text(verbatim: ProfileParticipantDisplay.text(model.draft.mobilePhone)).foregroundStyle(.secondary)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                     Section {
                         Button("participant.form.delete", role: .destructive) { model.prepareDelete() }
                             .disabled(!model.canMutate || model.busy || model.showConfirmation)
                             .accessibilityIdentifier("participant.list.delete.review")
                     } footer: { Text("participant.form.sharedRow") }
-                    if let issue = model.issue { Section { ParticipantIssueText(issue: issue) } }
+                    .listRowBackground(CYDS.Tone.card)
+                    if let issue = model.issue {
+                        Section { ParticipantIssueText(issue: issue) }
+                            .listRowBackground(CYDS.Tone.card)
+                    }
                     ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } }
+                        .listRowBackground(CYDS.Tone.card)
                 }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
             }
         }
         .appNavigationTitle(key: "participant.form.delete")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("action.cancel") { model.disappear(); dismiss() }.disabled(model.busy)

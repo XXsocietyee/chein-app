@@ -96,69 +96,79 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         // Mini-program publish/simple order: AI draft, the draft (route type, name, story),
         // the stops to confirm on the map, then one primary action into the editor.
         Form {
-            // design-r2-play P4: where the draft stands, "n / 3" + ring (details → stops → editor), from the same
-            // QuickPublishValidation the footer and handoff use; nothing new is gated.
-            Section {
-                CYStepProgressHeader(Text("publishModes.quick"), systemImage: "wand.and.stars",
-                                     done: Self.stepsDone(draft.wrappedValue), total: 3,
-                                     identifier: "publishModes.quick.steps")
-            }
-            Section {
-                QuickPublishSimplePageStatus(owner: simplePage)
-            }
-            Section {
-                Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
-                    Label("contextPublish.ai.title", systemImage: "sparkles")
-                }.accessibilityIdentifier("contextPublish.ai.open")
-                if journey.draftBeforeAI != nil {
-                    Button(role: .destructive, action: journey.undoAIAction()) {
-                        Label("aiCreation.undoDraft", systemImage: "arrow.uturn.backward")
-                    }.accessibilityIdentifier("aiCreation.undoDraft")
-                }
-            }
-            Section {
-                Picker("publishModes.product", selection: draft.product) { Text("projectEdit.city").tag(ProjectEditProduct.city); Text("projectEdit.freeExplore").tag(ProjectEditProduct.freeExplore) }
-                TextField("publishModes.name", text: draft.title).submitLabel(.next).accessibilityIdentifier("publishModes.quick.name")
-                TextField("publishModes.description", text: draft.description, axis: .vertical).lineLimit(3...8)
-            } header: { Text("publishModes.details") }
-            ForEach(draft.nodes) { $node in
-                let index = (draft.wrappedValue.nodes.firstIndex { $0.id == node.id } ?? 0) + 1
+            Group {
+                // design-r2-play P4: where the draft stands, "n / 3" + ring (details → stops → editor), from the same
+                // QuickPublishValidation the footer and handoff use; nothing new is gated.
                 Section {
-                    TextField("publishModes.name", text: $node.name).submitLabel(.next)
-                    TextField("publishModes.description", text: $node.description, axis: .vertical).lineLimit(2...6)
-                    Button(action: journey.openPlaceAction(node.id)) {
-                        LabeledContent {
-                            Text(verbatim: node.confirmedPlace.map { $0.address.isEmpty ? $0.name : $0.address } ?? "—")
-                        } label: {
-                            Label("publishModes.choosePlace", systemImage: node.confirmedPlace == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
-                        }
-                    }
-                    Button("publishModes.remove", role: .destructive, action: journey.removeNodeAction(node.id))
-                } header: { Text("publishModes.stopNumber \(index)") }
-            }
-            Section {
-                Button(action: journey.addNodeAction()) { Label("publishModes.addNode", systemImage: "plus.circle") }
-                    .accessibilityIdentifier("publishModes.quick.add")
-            } footer: {
-                // Validation sits in the footer of the last stop section, above the bottom toolbar's one action.
-                if journey.problem {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("publishModes.confirmEveryPlace")
-                        ForEach(Array(QuickPublishValidation.issues(draft.wrappedValue).enumerated()), id: \.offset) { _, issue in
-                            Text(verbatim: issue.message)
-                        }
-                    }
-                    .foregroundStyle(CYColor.dangerText)
+                    CYStepProgressHeader(Text("publishModes.quick"), systemImage: "wand.and.stars",
+                                         done: Self.stepsDone(draft.wrappedValue), total: 3,
+                                         identifier: "publishModes.quick.steps")
                 }
-            }
-            if account != nil && draftStore != nil {
                 Section {
-                    Button("publishModes.saveLocal", action: journey.saveAction(store: draftStore))
-                    Button("publishModes.restoreLocal", action: journey.restoreAction(store: draftStore))
-                    if !journey.storageMessage.isEmpty { Text(LocalizedStringKey(journey.storageMessage)) }
+                    QuickPublishSimplePageStatus(owner: simplePage)
+                }
+                Section {
+                    Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
+                        Label("contextPublish.ai.title", systemImage: "sparkles")
+                    }.accessibilityIdentifier("contextPublish.ai.open")
+                    if journey.draftBeforeAI != nil {
+                        Button(role: .destructive, action: journey.undoAIAction()) {
+                            Label("aiCreation.undoDraft", systemImage: "arrow.uturn.backward")
+                        }.accessibilityIdentifier("aiCreation.undoDraft")
+                    }
+                }
+                Section {
+                    Picker("publishModes.product", selection: draft.product) { Text("projectEdit.city").tag(ProjectEditProduct.city); Text("projectEdit.freeExplore").tag(ProjectEditProduct.freeExplore) }
+                    TextField("publishModes.name", text: draft.title).submitLabel(.next).accessibilityIdentifier("publishModes.quick.name")
+                    TextField("publishModes.description", text: draft.description, axis: .vertical).lineLimit(3...8)
+                } header: { Text("publishModes.details") }
+                ForEach(draft.nodes) { $node in
+                    let index = (draft.wrappedValue.nodes.firstIndex { $0.id == node.id } ?? 0) + 1
+                    Section {
+                        TextField("publishModes.name", text: $node.name).submitLabel(.next)
+                        TextField("publishModes.description", text: $node.description, axis: .vertical).lineLimit(2...6)
+                        Button(action: journey.openPlaceAction(node.id)) {
+                            LabeledContent {
+                                Text(verbatim: node.confirmedPlace.map { $0.address.isEmpty ? $0.name : $0.address } ?? "—")
+                            } label: {
+                                Label("publishModes.choosePlace", systemImage: node.confirmedPlace == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
+                            }
+                        }
+                        Button("publishModes.remove", role: .destructive, action: journey.removeNodeAction(node.id))
+                    } header: { Text("publishModes.stopNumber \(index)") }
+                }
+                Section {
+                    Button(action: journey.addNodeAction()) { Label("publishModes.addNode", systemImage: "plus.circle") }
+                        .accessibilityIdentifier("publishModes.quick.add")
+                } footer: {
+                    // Validation sits in the footer of the last stop section, above the bottom toolbar's one action.
+                    if journey.problem {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("publishModes.confirmEveryPlace")
+                            ForEach(Array(QuickPublishValidation.issues(draft.wrappedValue).enumerated()), id: \.offset) { _, issue in
+                                Text(verbatim: issue.message)
+                            }
+                        }
+                        .foregroundStyle(CYColor.dangerText)
+                    }
+                }
+                if account != nil && draftStore != nil {
+                    Section {
+                        Button("publishModes.saveLocal", action: journey.saveAction(store: draftStore))
+                        Button("publishModes.restoreLocal", action: journey.restoreAction(store: draftStore))
+                        if !journey.storageMessage.isEmpty { Text(LocalizedStringKey(journey.storageMessage)) }
+                    }
                 }
             }
-        }.publishFormChrome().disabled(!journey.canEdit).navigationTitle(Text("publishModes.quick")).navigationBarTitleDisplayMode(.inline)
+            .listRowBackground(CYDS.Tone.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .publishFormChrome()
+        .disabled(!journey.canEdit)
+        .navigationTitle(Text("publishModes.quick"))
+        .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         // G11 §6.3: the page's one primary floats over the content.
         .cyPinnedPrimary {
             Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
@@ -354,65 +364,78 @@ extension QuickPublishingView {
             .themeDomain(.topicEditor)
         }
     }
+    private var selectedTimeRangeText: String {
+        let start = draft.start.trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = draft.end.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch (start.isEmpty, end.isEmpty) {
+        case (false, false): return "\(start) – \(end)"
+        case (false, true): return start
+        case (true, false): return end
+        case (true, true): return "—"
+        }
+    }
     private func publishingForm(templateSelectionAction: UUID, templateReadID: UUID) -> some View {
         // Mini-program publish/activity: step dots, then per step —
         // basics (title, venue, dates, type), content (description, cover, template),
         // tickets (collaborators, ticket options, add ticket, publisher identity).
         // Input errors sit in red under the field they refer to.
         Form {
-            // mp-r3-publish: MP publish/activity has one step-dots row (基本信息 · 活动内容 · 票务与合作). The wizard
-            // chrome is that row (progress header, tappable visited steps, save state); a second checklist card
-            // repeating the same three steps is not shown.
-            Section {
-                ActivityPublishingWizardChrome(
-                    step: wizardStep,
-                    block: wizardBlock,
-                    issues: ActivityPublishingStatusHelper.issues(for: draft, locale: locale),
-                    saveState: draftSaveState,
-                    isSubmittingReview: busy,
-                    onSelectStep: { target in
-                        wizardStep = ActivityPublishingWizard.clamp(target)
-                        wizardBlock = nil
-                    },
-                    onSubmitReview: { Task { await prepare() } }
-                )
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
-            if ActivityPublishingWizard.clamp(wizardStep) == 0 {
+            Group {
+                // mp-r3-publish: MP publish/activity has one step-dots row (基本信息 · 活动内容 · 票务与合作). The wizard
+                // chrome is that row (progress header, tappable visited steps, save state); a second checklist card
+                // repeating the same three steps is not shown.
                 Section {
-                    HStack {
-                        TextField("publishParity.activity.title", text: $draft.name)
-                        clearButton(.name)
-                    }
-                    fieldError("name")
-                    // C-A2 (MP activity index.wxml:43-50): the venue name comes from 选择地点, never typed.
-                    LabeledContent("publishModes.addressName", value: draft.addressName.isEmpty ? "—" : draft.addressName)
-                    fieldError("addressName")
-                    Button { picker = "place" } label: {
-                        chooserRow("publishModes.choosePlace", value: draft.place.map { $0.address.isEmpty ? $0.name : $0.address }, icon: "mappin.and.ellipse")
-                    }
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("配置基本信息", "Basics & Location")) }
-                .disabled(!editable)
-                Section {
-                    Button {
-                        localClear.invalidate()
-                        timeRange.open(account: account, draftID: draftID, draft: draft, now: Date(), timeZoneID: TimeZone.autoupdatingCurrent.identifier)
-                    } label: {
-                        LabeledContent {
-                            Text(verbatim: "—")
+                    ActivityPublishingWizardChrome(
+                        step: wizardStep,
+                        block: wizardBlock,
+                        issues: ActivityPublishingStatusHelper.issues(for: draft, locale: locale),
+                        saveState: draftSaveState,
+                        isSubmittingReview: busy,
+                        onSelectStep: { target in
+                            wizardStep = ActivityPublishingWizard.clamp(target)
+                            wizardBlock = nil
+                        },
+                        onSubmitReview: { Task { await prepare() } }
+                    )
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                if ActivityPublishingWizard.clamp(wizardStep) == 0 {
+                    Section {
+                        HStack {
+                            TextField("publishParity.activity.title", text: $draft.name)
+                            clearButton(.name)
+                        }
+                        fieldError("name")
+                        // C-A2 (MP activity index.wxml:43-50): the venue name comes from 选择地点, never typed.
+                        LabeledContent("publishModes.addressName", value: draft.addressName.isEmpty ? "—" : draft.addressName)
+                        fieldError("addressName")
+                        Button { picker = "place" } label: {
+                            chooserRow("publishModes.choosePlace", value: draft.place.map { $0.address.isEmpty ? $0.name : $0.address }, icon: "mappin.and.ellipse")
+                        }
+                    } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("配置基本信息", "Basics & Location")) }
+                    .disabled(!editable)
+                    Section {
+                        Button {
+                            localClear.invalidate()
+                            timeRange.open(account: account, draftID: draftID, draft: draft, now: Date(), timeZoneID: TimeZone.autoupdatingCurrent.identifier)
                         } label: {
-                            Label {
-                                Text("publishModes.chooseTimeRange")
-                            } icon: {
-                                // MP: pages/publish/activity/index.wxml:62 (icon_date3.png, .picker_group image 24rpx)
-                                MPAsset.FeatureIcon.iconDate3.resizable().scaledToFit().frame(width: dateIconSide, height: dateIconSide)
-                                    .accessibilityHidden(true)
+                            LabeledContent {
+                                Text(verbatim: selectedTimeRangeText)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            } label: {
+                                Label {
+                                    Text("publishModes.chooseTimeRange")
+                                } icon: {
+                                    // MP: pages/publish/activity/index.wxml:62 (icon_date3.png, .picker_group image 24rpx)
+                                    MPAsset.FeatureIcon.iconDate3.resizable().scaledToFit().frame(width: dateIconSide, height: dateIconSide)
+                                        .accessibilityHidden(true)
+                                }
                             }
                         }
-                    }
-                        .disabled(!mayEditTimeRange || !timeRange.canOpen(account: account, draftID: draftID, draft: draft, now: Date()))
-                        .accessibilityIdentifier("publishModes.activity.timeRange.open")
+                            .disabled(!mayEditTimeRange || !timeRange.canOpen(account: account, draftID: draftID, draft: draft, now: Date()))
+                            .accessibilityIdentifier("publishModes.activity.timeRange.open")
                     // C-A2 (MP index.wxml:53-70): start / end come from 选择时间段 only; shown read-only.
                     LabeledContent("publishModes.start", value: draft.start.isEmpty ? "—" : draft.start)
                         .accessibilityIdentifier("publishModes.activity.start")
@@ -578,12 +601,17 @@ extension QuickPublishingView {
                         .accessibilityIdentifier("publishModes.message")
                 }
             }
+            }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .publishFormChrome()
         .cyPushedChrome(domain: .topicEditor)
         .navigationTitle(Text("publishModes.activity"))
         // C-A3 (T&C §2): one system inline title; no second principal title drawn over it.
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         // G11 §6.3: the wizard's actions float over the content.
         .cyPinnedPrimary {
             ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
@@ -1111,6 +1139,7 @@ struct ActivityPublishingTimeRangeDraft {
                     }
                     endpointRow("publishModes.end", value: editingEnd ? (ProjectEditDateSelection.beijingValue(draft.end) ?? "—") : "—", selected: editingEnd)
                 } footer: { Text("publishModes.beijingTime") }
+                .listRowBackground(CYDS.Tone.card)
                 Section {
                     DatePicker(selection: editingEnd ? $draft.end : $draft.start, displayedComponents: [.date, .hourAndMinute]) {
                         Text(LocalizedStringKey(editingEnd ? "publishModes.end" : "publishModes.start"))
@@ -1123,9 +1152,13 @@ struct ActivityPublishingTimeRangeDraft {
                             .accessibilityIdentifier("publishModes.activity.timeRange.invalid")
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .disabled(!current)
             .navigationTitle(Text("publishModes.timeRange.title")).navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("publishModes.cancel") { owner.close(original) }.accessibilityIdentifier("publishModes.activity.timeRange.cancel")
