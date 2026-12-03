@@ -29,6 +29,11 @@ import SwiftUI
     private var activeMineTab: AccountMineTab { mineTabs.contains(mineTab) ? mineTab : .mine }
     @State private var memberRefreshToken = 0
     @State private var assetsLedgerCount: Int?
+    @State private var heroLevel: Int?
+    @State private var heroStreakDays: Int?
+    @State private var previewOrders: [ProfileOrder] = []
+    @State private var previewProjects: [CreatorContentProject] = []
+    @State private var pendingProjectCount = 0
     @State private var settingsGuideHandoff = SettingsGuideHandoff()
     @State private var showsTickets=false
     @State private var showsTicketPass=false
@@ -55,29 +60,9 @@ import SwiftUI
         NavigationStack {
             ScrollView {
                 VStack(spacing: CYDS.Space.x4) {
-                    // G11 mp-5: Full-bleed edge-to-edge dark profile hero (CYFullBleedHero) matching MP <cy-profile viewer="self" />.
-                    MemberIdentityCardSection(account: account, reader: session.memberHomeReader, growth: session.growthCenterReader, onOpenTickets: { showsTicketPass = true },
-                                              // A1-04: the avatar opens 个人资料 (MP onAvatarTap).
-                                              onEditProfile: { showsEditProfile = true },
-                                              refreshToken: memberRefreshToken, avatarAccess: session.memberIdentityAvatarAccess,
-                                              onSnapshot: { aboutSnapshot = $0 },
-                                              showsMetrics: false,
-                                              // MP onPrimaryCta (self player) = goRoam.
-                                              onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } },
-                                              moreMenu: AnyView(mineMoreMenu),
-                                              fullBleedHero: true)
-                    // G11 mp-5: Clean entry bar for separate 城市定向 & 自由探索 ticket wallets, orders, passes, and messages.
-                    quickEntryBar
-                    // P44 (20:40 sweep): records (distance · walks · stamps) and the badge row above the tabs.
-                    CYGroupedSectionCard {
-                        MemberRecordsSection(roam: session.roamExperienceReader,
-                                             album: session.roamAlbumMetadataReader,
-                                             badgeWall: session.profileReader, refreshToken: memberRefreshToken,
-                                             onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
-                                             onOpenBadges: { showsPassportBadges = true },
-                                             onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } })
-                    }
-                    // mp-mine r3: MP cy-profile tabs — 项目 · 帖文 · 成就 · 关于.
+                    // MP pages/member/index/index: Full-bleed blurred gradient atmospheric header + 关注|粉丝 + full-width white 票夹 capsule.
+                    memberAtmosphericHeader
+                    // mp-mine r3: MP cy-profile tabs — 项目 · 帖文 · 成就 · 关于, directly beneath 票夹.
                     ScrollView(.horizontal, showsIndicators: false) {
                         CYTextTabBar(
                             mineTabs.map { CYTabBarItem($0, $0.titleKey) },
@@ -111,6 +96,7 @@ import SwiftUI
                 .padding(.bottom, CYDS.Size.tabBar + CYDS.Space.x6)
             }
             .ignoresSafeArea(edges: .top)
+            .task(id: memberRefreshToken) { await loadMemberPreviewData() }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activeMineTab)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: aboutSnapshot != nil)
             // Pull to refresh: light tick at release; the cards reload in place (numbers roll, nothing re-enters).
@@ -236,91 +222,481 @@ import SwiftUI
         .onChange(of: scenePhase) { _, phase in savedPostOwner.setForeground(phase == .active); savedTopicOwner.setForeground(phase == .active) }
     }
 
-    /// G11 mp-5: Clean entry bar for separate 城市定向 & 自由探索 ticket wallets, orders, passes, and messages.
-    private var quickEntryBar: some View {
-        CYGroupedSectionCard {
-            HStack(spacing: CYDS.Space.x2) {
-                quickEntryButton(titleKey: "ticketWallet.type.route", systemImage: "map", id: "account.entry.orienteeringTickets") {
-                    showsTickets = true
+    /// MP `pages/member/index/index` full-bleed blurred gradient atmospheric header bleeding behind the status bar.
+    private var memberAtmosphericHeader: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+                .overlay {
+                    MPAsset.BannerCover.feNight
+                        .resizable()
+                        .scaledToFill()
+                        .blur(radius: 26)
                 }
-                quickEntryButton(titleKey: "ticketWallet.type.explore", systemImage: "safari", id: "account.entry.freeExploreTickets") {
-                    showsTickets = true
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CYDS.Tone.bg.opacity(0.16), location: 0.0),
+                            .init(color: CYDS.Tone.bg.opacity(0.28), location: 0.42),
+                            .init(color: CYDS.Tone.bg.opacity(0.62), location: 0.70),
+                            .init(color: CYDS.Tone.bg.opacity(0.88), location: 0.88),
+                            .init(color: CYDS.Tone.bg, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 }
-                NavigationLink {
-                    SessionOwnedOrdersView(session: session).cyPushedChrome()
-                } label: {
-                    quickEntryLabel(titleKey: "profile.orders.title", systemImage: "bag")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("account.entry.orders")
-                quickEntryButton(titleKey: "mp.account.passes", systemImage: "ticket", id: "account.entry.passes") {
-                    showsTicketPass = true
-                }
-                quickEntryButton(titleKey: "messaging.title", systemImage: "bubble.left.and.bubble.right", id: "account.entry.messages") {
-                    showsPassportMessages = true
-                }
+                .accessibilityHidden(true)
+
+            VStack(spacing: CYDS.Space.x5) {
+                headerIdentityRow
+                headerStatsRow
+                headerTicketButton
             }
+            .padding(.top, 112)
+            .padding(.bottom, CYDS.Space.x2)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("account.quickEntryBar")
     }
 
-    private func quickEntryButton(titleKey: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            quickEntryLabel(titleKey: titleKey, systemImage: systemImage)
+    private var headerIdentityRow: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            headerAvatarButton
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: headerDisplayName)
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("member.card.name")
+                HStack(spacing: CYDS.Space.x1) {
+                    if let badge = AccountPublishLevelBadge.image(levelID: aboutSnapshot?.levelID) {
+                        badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
+                    }
+                    Text(verbatim: CYLevelText.text(headerResolvedLevel))
+                        .cyText(.label, weight: .semibold)
+                        .monospacedDigit()
+                    Text("member.card.levelTitle", tableName: "MemberProfile")
+                        .cyText(.label, weight: .semibold)
+                }
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("member.card.level")
+                headerStreakCaption
+            }
+            Spacer(minLength: 0)
+            Menu {
+                mineMoreMenu
+            } label: {
+                CYGlassIconLabel(systemImage: "ellipsis")
+            }
+            .accessibilityLabel(Text("member.card.more"))
+            .accessibilityIdentifier("member.card.more")
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var headerAvatarButton: some View {
+        Button { showsEditProfile = true } label: {
+            ZStack {
+                MPAsset.AvatarDefault.dProfile
+                    .resizable()
+                    .scaledToFill()
+                if let url = MemberIdentityCardSection.remoteAvatarURL(aboutSnapshot?.avatarSource ?? aboutSnapshot?.avatar) {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        }
+                    }
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(Circle())
+            .overlay(
+                Circle()
+                    .strokeBorder(CYDS.Tone.text.opacity(0.28), lineWidth: 1.5)
+            )
+            .overlay(alignment: .bottomTrailing) {
+                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 14)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(4)
+                    .background(CYDS.Tone.card, in: Circle())
+                    .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("profile.edit.avatarControl"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("member.card.avatar")
+    }
+
+    private var headerStreakCaption: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if let city = aboutSnapshot?.city.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty, city != "—" {
+                Label { Text(verbatim: city) } icon: { Image(systemName: "location").accessibilityHidden(true) }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
+                    .accessibilityIdentifier("member.card.city")
+            }
+            HStack(spacing: 2) {
+                Text("member.card.streak", tableName: "MemberProfile")
+                if let days = heroStreakDays {
+                    Text(verbatim: "\(days)").monospacedDigit()
+                    Text("member.card.days", tableName: "MemberProfile")
+                }
+            }
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text.opacity(0.86))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("member.card.streak")
+        }
+    }
+
+    private var headerStatsRow: some View {
+        HStack(spacing: 0) {
+            headerStatColumn(value: aboutSnapshot?.followCountText ?? "0", labelKey: "member.card.following", id: "member.card.following")
+            Divider()
+                .frame(height: 26)
+                .overlay(CYDS.Tone.hairline)
+                .accessibilityHidden(true)
+            headerStatColumn(value: aboutSnapshot?.fansCountText ?? "0", labelKey: "member.card.fans", id: "member.card.fans")
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private func headerStatColumn(value: String, labelKey: LocalizedStringKey, id: String) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.sectionTitle, weight: .bold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text)
+            Text(labelKey, tableName: "MemberProfile")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text.opacity(0.84))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
 
-    private func quickEntryLabel(titleKey: LocalizedStringKey, systemImage: String) -> some View {
-        VStack(spacing: CYDS.Space.x1) {
-            Image(systemName: systemImage)
-                .imageScale(.medium)
-                .foregroundStyle(CYDS.Tone.text)
-                .frame(width: 40, height: 40)
-                .background(CYDS.Tone.raised, in: Circle())
-                .accessibilityHidden(true)
-            Text(titleKey)
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
+    private var headerTicketButton: some View {
+        Button {
+            showsTicketPass = true
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "ticket.fill")
+                    .accessibilityHidden(true)
+                Text("member.card.tickets", tableName: "MemberProfile")
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .contentShape(Rectangle())
+        .buttonStyle(.cy(.primary))
+        .padding(.horizontal, CYDS.Space.pageX)
+        .accessibilityIdentifier("member.card.tickets")
     }
 
-    /// MP 项目: 订单 → 项目 → 视频悬赏 → 我的资产 (账户余额 · 通行证与礼品), then the app-only rows.
+    private var headerDisplayName: String {
+        let nick = (aboutSnapshot?.nickname ?? account.nickname).trimmingCharacters(in: .whitespacesAndNewlines)
+        return nick.isEmpty ? ChannelCopy.text("探索者", "Explorer", locale: locale) : nick
+    }
+
+    private var headerResolvedLevel: Int {
+        max(1, heroLevel ?? aboutSnapshot?.levelID ?? account.level)
+    }
+
+    private func loadMemberPreviewData() async {
+        if session.memberHomeReader.isConfigured, session.memberHomeReader.isSignedIn {
+            if let snap = try? await session.memberHomeReader.identity(), !Task.isCancelled {
+                aboutSnapshot = snap
+            }
+        }
+        if session.growthCenterReader.isConfigured, session.growthCenterReader.isAuthenticated {
+            if let overview = try? await session.growthCenterReader.overview(), !Task.isCancelled {
+                heroLevel = overview.center.value?.level ?? overview.progress.value?.level
+                heroStreakDays = overview.progress.value?.streakDays
+            }
+        }
+        if session.profileReader.isConfigured {
+            if let orders = try? await session.profileReader.profileOrders(), !Task.isCancelled {
+                previewOrders = Array(orders.prefix(6))
+            }
+        }
+        if session.creatorContentReader.isConfigured, session.creatorContentReader.isAuthenticated {
+            if let page = try? await session.creatorContentReader.projects(query: CreatorContentQuery()), !Task.isCancelled {
+                previewProjects = Array(page.items.prefix(6))
+                pendingProjectCount = page.items.filter { $0.state == "pending" || $0.state == "rejected" }.count
+            }
+        }
+    }
+
+    /// MP 项目: 我的订单 (横滑卡) → 我的项目 (横滑卡) → 我的资产 (账户余额), then the app-only rows.
     @ViewBuilder private var mineTabSections: some View {
-        CYGroupedSectionCard {
-            MotionR2ChecklistSection() // motion r2 R10: first-run checklist (hidden once done or off)
-            ProfileAccountLinks(reader:session.profileReader,scoreAppealsDestination:{ AnyView(MemberScoreAppealListView(session: session)) },ordersDestination:{ AnyView(SessionOwnedOrdersView(session: session)) },participantReader:session.participantReader,participantCoordinator:session.participantCoordinator,orderLifecycleCoordinator:session.orderLifecycleCoordinator, mediaScope:session.platformConsumers.scope, makeExternalMaps:session.platformConsumers.mapsFactory, part: .orders)
-        }
-        // MP 我的项目 (管理全部): the same project preview the public profile 我的 tab shows; legacy host keeps the creator rows.
-        if showsPassportOverview {
-            CYGroupedSectionCard {
-                ProfileSelfProjectsEntry(memberID: account.id, accountReader: session.socialAccountReader,
-                    access: .init(session: session), isCurrent: { session.account?.id == account.id }, refreshTrigger: memberRefreshToken)
-            }
-        }
+        MotionR2ChecklistSection() // motion r2 R10: first-run checklist (hidden once done or off)
+        ordersPreviewSection
+        projectsPreviewSection
         MPParityAccountLinks(part: .bounty) // promo / video bounty; hidden until their bindings are injected
-        CYGroupedSectionCard("wallet.assets") {
-            // mp-mine r3: MP 我的 → 我的资产 is a row on the 我的 tab for every host (the Passport circle row is gone).
-            // MP pc-asset: 账户余额 with the balance (P-49: unknown reads ¥0, never "—") → earnings/wallet.
-            // MP 1121 N5: the card folds away only for a known ¥0.00 with no ledger rows.
-            if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
-                MemberAssetsBalanceRow(balanceText: aboutSnapshot?.balanceText, walletScope: session.walletCommerceScope)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            ModSettlementAccountLink(makeReader: { session.makeModSettlementReader() })
-            MPPassAssetsLink() // 通行证与礼品 under assets; hidden until its binding is injected, and for merchants
-        }
+        assetsPreviewSection
         // App-only rows after the MP sections (MP 我的发票 is a 设置 row: SettingsInvoiceEntry, MP shezhi.js goInvoice).
         CYGroupedSectionCard {
             PlayerJourneyAccountLinks()
             if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
             MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
+        }
+    }
+
+    private var ordersPreviewSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .center) {
+                Text("profile.orders.title")
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                NavigationLink {
+                    SessionOwnedOrdersView(session: session).cyPushedChrome()
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
+                            .cyText(.label, weight: .medium)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption, weight: .semibold)
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile.open.orders")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+
+            if previewOrders.isEmpty {
+                NavigationLink {
+                    SessionOwnedOrdersView(session: session).cyPushedChrome()
+                } label: {
+                    HStack(spacing: CYDS.Space.x3) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text(verbatim: ChannelCopy.text("暂无订单", "No orders yet", locale: locale))
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Text(verbatim: ChannelCopy.text("去探索城市活动，报名后即可在这里查看", "Explore city routes and view bookings here", locale: locale))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        MPAsset.BannerCover.routeCityCover
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    }
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, CYDS.Space.pageX)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: CYDS.Space.x3) {
+                        ForEach(Array(previewOrders.enumerated()), id: \.element.id) { index, order in
+                            NavigationLink {
+                                SessionOwnedOrdersView(session: session).cyPushedChrome()
+                            } label: {
+                                orderPreviewCard(order, index: index)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
+            }
+        }
+    }
+
+    private func orderPreviewCard(_ order: ProfileOrder, index: Int) -> some View {
+        let titleText = (order.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayTitle = titleText.isEmpty ? ChannelCopy.text("城市探索订单", "City Route Order", locale: locale) : titleText
+        let subtitle = order.participateDate ?? order.createTime ?? order.statusText ?? ChannelCopy.text("已报名", "Booked", locale: locale)
+        let cover = index.isMultiple(of: 2) ? MPAsset.BannerCover.routeCityCover : MPAsset.BannerCover.feNight
+        return HStack(spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: displayTitle)
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Text(verbatim: subtitle)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            cover
+                .resizable()
+                .scaledToFill()
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        }
+        .padding(CYDS.Space.x4)
+        .frame(width: 280, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var projectsPreviewSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .center) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Text("profile.selfProjects.title")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if pendingProjectCount > 0 {
+                        Text(verbatim: ChannelCopy.text("待处理 \(pendingProjectCount)", "\(pendingProjectCount) Pending", locale: locale))
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                    } else if !previewProjects.isEmpty {
+                        Text(verbatim: "\(previewProjects.count)")
+                            .cyText(.caption, weight: .semibold)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                    }
+                }
+                Spacer(minLength: 0)
+                NavigationLink {
+                    SessionCreatorProjectsView(session: session).cyPushedChrome(domain: .topicEditor)
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: ChannelCopy.text("管理全部", "Manage All", locale: locale))
+                            .cyText(.label, weight: .medium)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption, weight: .semibold)
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile.selfProjects.all")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+
+            if previewProjects.isEmpty {
+                if showsPassportOverview {
+                    CYGroupedSectionCard {
+                        ProfileSelfProjectsEntry(memberID: account.id, accountReader: session.socialAccountReader,
+                            access: .init(session: session), isCurrent: { session.account?.id == account.id }, refreshTrigger: memberRefreshToken)
+                    }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: CYDS.Space.x3) {
+                        ForEach(previewProjects) { project in
+                            NavigationLink {
+                                SessionCreatorProjectsView(session: session).cyPushedChrome(domain: .topicEditor)
+                            } label: {
+                                projectPreviewCard(project)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
+            }
+        }
+    }
+
+    private func projectPreviewCard(_ project: CreatorContentProject) -> some View {
+        let titleText = project.title.isEmpty ? ChannelCopy.text("未命名项目", "Untitled Project", locale: locale) : project.title
+        let statusLine = [project.stateText, project.startTime.map { LocaleDisplay.civil($0, locale: locale) }]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        return HStack(spacing: CYDS.Space.x3) {
+            ZStack {
+                MPAsset.BannerCover.routeCityCover
+                    .resizable()
+                    .scaledToFill()
+                if let raw = project.cover, let url = QuestifyCardArtwork.safeURL(raw) {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        }
+                    }
+                }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: titleText)
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Text(verbatim: statusLine.isEmpty ? (project.projectTypeText ?? ChannelCopy.text("进行中", "Active", locale: locale)) : statusLine)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(CYDS.Space.x4)
+        .frame(width: 280, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var assetsPreviewSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .center) {
+                Text("wallet.assets")
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                NavigationLink {
+                    SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
+                            .cyText(.label, weight: .medium)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption, weight: .semibold)
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+
+            VStack(spacing: CYDS.Space.x2) {
+                if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
+                    NavigationLink {
+                        SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
+                    } label: {
+                        HStack(spacing: CYDS.Space.x3) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                Text("member.card.balance", tableName: "MemberProfile")
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
+                                    .cyText(.sectionTitle, weight: .bold)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CYDS.Tone.text)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                        }
+                        .padding(CYDS.Space.x4)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("account.wallet")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+                ModSettlementAccountLink(makeReader: { session.makeModSettlementReader() })
+                MPPassAssetsLink()
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
     }
 
