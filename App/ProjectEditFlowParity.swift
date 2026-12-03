@@ -139,62 +139,68 @@ extension EnvironmentValues {
     }
     var body: some View {
         Form {
-            Section {
-                Text(verbatim: nodeName.isEmpty ? appLocalized("projectEdit.untitledNode", locale: locale) : nodeName)
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            switch phase {
-            case .loading:
-                Section { CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectNodeNPC.loading").listRowBackground(Color.clear) }
-            case .failed:
+            Group {
                 Section {
-                    ContentUnavailableView {
-                        Label("projectNodeNPC.loadFailed", systemImage: "exclamationmark.triangle")
-                    } actions: { CYStateActions {
-                        Button("projectEdit.reload") { Task { await load() } }
-                    } }
+                    Text(verbatim: nodeName.isEmpty ? appLocalized("projectEdit.untitledNode", locale: locale) : nodeName)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-            case .ready, .saving:
-                Section("projectNodeNPC.name") {
-                    TextField("projectNodeNPC.name.placeholder", text: $form.name)
-                        .onChange(of: form.name) { _, value in if value.count > 32 { form.name = String(value.prefix(32)) } }
-                        .accessibilityIdentifier("projectNodeNPC.name")
-                }
-                Section("projectNodeNPC.look") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: CYSpacing.sm)], spacing: CYSpacing.sm) {
-                        ForEach(MerchantNPCPresetAvatar.all) { preset in
-                            Button { form.presetID = preset.id } label: {
-                                MerchantNPCPresetArtwork(avatar: preset)
-                                    .frame(width: 64, height: 64)
-                                    .clipShape(.rect(cornerRadius: CYRadius.sm))
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if form.presetID == preset.id {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(.white, CYColor.brand)
-                                                .accessibilityHidden(true)
+                switch phase {
+                case .loading:
+                    Section { CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectNodeNPC.loading").listRowBackground(Color.clear) }
+                case .failed:
+                    Section {
+                        ContentUnavailableView {
+                            Label("projectNodeNPC.loadFailed", systemImage: "exclamationmark.triangle")
+                        } actions: { CYStateActions {
+                            Button("projectEdit.reload") { Task { await load() } }
+                        } }
+                    }
+                case .ready, .saving:
+                    Section("projectNodeNPC.name") {
+                        TextField("projectNodeNPC.name.placeholder", text: $form.name)
+                            .onChange(of: form.name) { _, value in if value.count > 32 { form.name = String(value.prefix(32)) } }
+                            .accessibilityIdentifier("projectNodeNPC.name")
+                    }
+                    Section("projectNodeNPC.look") {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: CYSpacing.sm)], spacing: CYSpacing.sm) {
+                            ForEach(MerchantNPCPresetAvatar.all) { preset in
+                                Button { form.presetID = preset.id } label: {
+                                    MerchantNPCPresetArtwork(avatar: preset)
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(.rect(cornerRadius: CYRadius.sm))
+                                        .overlay(alignment: .bottomTrailing) {
+                                            if form.presetID == preset.id {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .foregroundStyle(.white, CYColor.brand)
+                                                    .accessibilityHidden(true)
+                                            }
                                         }
-                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text(LocalizedStringKey(preset.titleKey)))
+                                .accessibilityAddTraits(form.presetID == preset.id ? .isSelected : [])
+                                .accessibilityIdentifier("projectNodeNPC.preset." + preset.id)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text(LocalizedStringKey(preset.titleKey)))
-                            .accessibilityAddTraits(form.presetID == preset.id ? .isSelected : [])
-                            .accessibilityIdentifier("projectNodeNPC.preset." + preset.id)
                         }
                     }
-                }
-                Section {
-                    TextField("projectNodeNPC.greeting.placeholder", text: $form.greeting, axis: .vertical).lineLimit(2...5)
-                        .onChange(of: form.greeting) { _, value in if value.count > 255 { form.greeting = String(value.prefix(255)) } }
-                        .accessibilityIdentifier("projectNodeNPC.greeting")
-                } header: { Text("projectNodeNPC.greeting") } footer: { Text("projectNodeNPC.optional") }
-                if saveFailed {
-                    Section { Label("projectNodeNPC.saveFailed", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
+                    Section {
+                        TextField("projectNodeNPC.greeting.placeholder", text: $form.greeting, axis: .vertical).lineLimit(2...5)
+                            .onChange(of: form.greeting) { _, value in if value.count > 255 { form.greeting = String(value.prefix(255)) } }
+                            .accessibilityIdentifier("projectNodeNPC.greeting")
+                    } header: { Text("projectNodeNPC.greeting") } footer: { Text("projectNodeNPC.optional") }
+                    if saveFailed {
+                        Section { Label("projectNodeNPC.saveFailed", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
+                    }
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .disabled(!editable || phase == .saving)
         .appNavigationTitle("projectNodeNPC.title")
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         // T&C §3: system back while clean; the guarded back asks before dropping typed NPC changes.
         .cyGuardedBack(when: dirty) { confirmLeave = true }
         .toolbar {
@@ -214,14 +220,13 @@ extension EnvironmentValues {
             onCancel: { confirmLeave = false },
             onConfirm: { confirmLeave = false; dismiss() }
         )
-        .alert(MerchantCloseCopy.text("节点NPC已保存", "Node NPC Saved", locale), isPresented: $showResultSheet) {
-            Button(PlayCloseCopy.close(locale)) { showResultSheet = false }
-                .accessibilityIdentifier("projectNodeNPC.result.close")
-        } message: {
-            Text(verbatim: MerchantCloseCopy.text("NPC设定已写入当前节点。", "NPC configuration saved to this node.", locale))
-        }
+        .cyRevolutFloatingConfirmCard(
+            isPresented: $showResultSheet,
+            headline: MerchantCloseCopy.text("节点NPC已保存", "Node NPC Saved", locale),
+            subtitle: MerchantCloseCopy.text("NPC设定已写入当前节点。", "NPC configuration saved to this node.", locale)
+        )
         .task { await load() }
-        .cyDomainScreen(.topicEditor)
+        .preferredColorScheme(.dark)
     }
     private func load() async {
         phase = .loading

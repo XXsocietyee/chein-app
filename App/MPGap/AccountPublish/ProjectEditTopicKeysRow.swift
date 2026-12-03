@@ -223,42 +223,48 @@ import QuestifyCore
     var body: some View {
         NavigationStack {
             List {
-                if store.state == .loading {
-                    Section {
-                        CYSkeleton(variant: .formSection, label: "cy.state.loading")
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("projectEdit.keys.loading")
-                    }
-                } else {
-                    ForEach(ProjectEditTopicKeys.Kind.allCases) { kind in
-                        group(kind)
-                    }
-                }
-                if store.state == .failed {
-                    Section {
-                        CYSectionFailure {
-                            Text("mpPublish.keys.loadFailed")
-                        } actions: {
-                            Button("action.retry") { Task { await store.load() } }
+                Group {
+                    if store.state == .loading {
+                        Section {
+                            CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                                .listRowBackground(Color.clear)
+                                .accessibilityIdentifier("projectEdit.keys.loading")
+                        }
+                    } else {
+                        ForEach(ProjectEditTopicKeys.Kind.allCases) { kind in
+                            group(kind)
                         }
                     }
-                } else if readOnly {
-                    Section {
-                        Text("mpPublish.keys.readOnly")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    if store.state == .failed {
+                        Section {
+                            CYSectionFailure {
+                                Text("mpPublish.keys.loadFailed")
+                            } actions: {
+                                Button("action.retry") { Task { await store.load() } }
+                            }
+                        }
+                    } else if readOnly {
+                        Section {
+                            Text("mpPublish.keys.readOnly")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let errorKey = store.errorKey {
+                        Section {
+                            Label(LocalizedStringKey(errorKey), systemImage: "exclamationmark.circle")
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("projectEdit.keys.error")
+                        }
                     }
                 }
-                if let errorKey = store.errorKey {
-                    Section {
-                        Label(LocalizedStringKey(errorKey), systemImage: "exclamationmark.circle")
-                            .foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("projectEdit.keys.error")
-                    }
-                }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .navigationTitle(Text("mpPublish.keys.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .disabled(store.saving)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -267,22 +273,28 @@ import QuestifyCore
                         .accessibilityIdentifier("projectEdit.keys.done")
                 }
             }
-            .confirmationDialog(deleteTitle, isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
-                Button(role: .destructive) {
-                    if let pending = confirmDelete { Task { await performDelete(pending) } }
-                    confirmDelete = nil
-                } label: {
-                    Text("mpPublish.keys.delete")
-                }
-            }
-            .alert(blockedTitle, isPresented: Binding(get: { store.blocked != nil }, set: { if !$0 { store.blocked = nil } })) {
-                Button("action.done") { store.blocked = nil }
-            } message: {
-                if let blocked = store.blocked, !blocked.places.isEmpty {
-                    Text("mpPublish.keys.blockedMessage \(blocked.places.formatted(.list(type: .and)))")
-                }
-            }
         }
+        .preferredColorScheme(.dark)
+        .cyRevolutConfirmModal(
+            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+            title: deleteTitleString,
+            primaryTitle: String(localized: "mpPublish.keys.delete"),
+            secondaryTitle: String(localized: "action.cancel"),
+            onPrimary: {
+                if let pending = confirmDelete { Task { await performDelete(pending) } }
+                confirmDelete = nil
+            },
+            onSecondary: {
+                confirmDelete = nil
+            }
+        )
+        .cyRevolutBottomInfoCard(
+            isPresented: Binding(get: { store.blocked != nil }, set: { if !$0 { store.blocked = nil } }),
+            title: blockedTitleString,
+            message: blockedMessageString,
+            confirmTitle: String(localized: "action.done"),
+            onConfirm: { store.blocked = nil }
+        )
     }
 
     @ViewBuilder private func group(_ kind: ProjectEditTopicKeys.Kind) -> some View {
@@ -359,14 +371,19 @@ import QuestifyCore
         }
     }
 
-    private var deleteTitle: Text {
+    private var deleteTitleString: String {
         let name = confirmDelete?.name ?? ""
-        return Text("mpPublish.keys.deleteTitle \(name)")
+        return String(localized: "mpPublish.keys.deleteTitle \(name)")
     }
 
-    private var blockedTitle: Text {
+    private var blockedTitleString: String {
         let name = store.blocked?.name ?? ""
-        return Text("mpPublish.keys.blockedTitle \(name)")
+        return String(localized: "mpPublish.keys.blockedTitle \(name)")
+    }
+
+    private var blockedMessageString: String {
+        guard let blocked = store.blocked, !blocked.places.isEmpty else { return "" }
+        return String(localized: "mpPublish.keys.blockedMessage \(blocked.places.formatted(.list(type: .and)))")
     }
 
     private func issueText(_ issue: ProjectEditTopicKeys.NameIssue) -> LocalizedStringKey {
