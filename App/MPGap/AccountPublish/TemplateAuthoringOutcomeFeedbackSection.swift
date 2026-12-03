@@ -8,6 +8,7 @@ import SwiftUI
 /// The MP image grid and the 消耗与效果 half sheet are shown as read-only counts here (see the receipt).
 @MainActor struct TemplateAuthoringOutcomeFeedbackSection: View {
     @ObservedObject var model: TemplateAuthoringModel
+    @Environment(\.locale) private var locale
     @State private var openPass = false
     @State private var openFail = false
     @State private var clearKey: String?
@@ -111,42 +112,65 @@ import SwiftUI
 
     var body: some View {
         if let section = mainSection {
-            Section {
+            let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("templateAuthor.feedback.title")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
                 stepRow(1, Text(LocalizedStringKey("templateAuthor.feedback.first." + firstStepKey(section))))
                 stepRow(2, Text(isOnce ? "templateAuthor.feedback.step2.once" : "templateAuthor.feedback.step2"))
                 stepRow(3, Text(isOnce ? "templateAuthor.feedback.step3.once" : "templateAuthor.feedback.step3"))
                 ForEach(outcomeRows) { row in
                     feedbackRow(row)
                 }
-            } header: {
-                Text("templateAuthor.feedback.title")
             }
-            .confirmationDialog(Text(LocalizedStringKey(labelKey(clearKey ?? "pass") + ".clearTitle")),
-                                isPresented: clearPresented, titleVisibility: .visible) {
-                Button("templateAuthor.feedback.clear.confirm", role: .destructive) {
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: cardShape)
+            .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+            .cyRevolutConfirmModal(
+                isPresented: clearPresented,
+                title: appLocalized(String.LocalizationValue(stringLiteral: labelKey(clearKey ?? "pass") + ".clearTitle"), locale: locale),
+                message: appLocalized("templateAuthor.feedback.clear.message", locale: locale),
+                primaryTitle: appLocalized("templateAuthor.feedback.clear.confirm", locale: locale),
+                secondaryTitle: appLocalized("templateAuthor.cancel", locale: locale),
+                onPrimary: {
                     if let key = clearKey { clear(key) }
+                },
+                onSecondary: {
+                    clearKey = nil
                 }
-            } message: {
-                Text("templateAuthor.feedback.clear.message")
-            }
+            )
             .disabled(!model.canEdit)
             .accessibilityIdentifier("templateAuthor.feedback")
             if !optionRows.isEmpty {
-                Section {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Text("templateAuthor.feedback.perOption")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(optionRows) { row in
                         optionRow(row)
                     }
-                } header: {
-                    Text("templateAuthor.feedback.perOption")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: cardShape)
+                .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
                 .disabled(!model.canEdit)
             }
         }
     }
 
     private func stepRow(_ number: Int, _ text: Text) -> some View {
-        Label { text } icon: {
-            Image(systemName: "\(number).circle.fill").foregroundStyle(CYColor.brand)
+        Label {
+            text
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
+        } icon: {
+            Image(systemName: "\(number).circle.fill")
+                .foregroundStyle(CYDS.Tone.text)
         }
         .accessibilityElement(children: .combine)
     }
@@ -155,13 +179,20 @@ import SwiftUI
         let key = outcomeKey(row)
         let label = labelKey(key)
         Toggle(LocalizedStringKey(label), isOn: toggleBinding(row))
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text)
             .disabled(row.issue != nil)
             .accessibilityIdentifier("templateAuthor.feedback." + key)
         if row.issue == nil && (Self.hasContent(row.value) || isOpen(key)) {
             TextField(text: Self.replyBinding(model, at: row.address), prompt: Text(LocalizedStringKey(label + ".prompt")), axis: .vertical) {
                 Text(LocalizedStringKey(label))
             }
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text)
             .lineLimit(2...8)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             .accessibilityIdentifier("templateAuthor.feedback." + key + ".reply")
             TemplateOutcomeFeedbackCounts(value: row.value)
         }
@@ -195,20 +226,38 @@ import SwiftUI
 
     @ViewBuilder private func optionRow(_ row: TemplateR5Authoring.Row) -> some View {
         if let reason = reasonKey(row) {
-            VStack(alignment: .leading, spacing: 2) {
-                Self.optionTitle(row).foregroundStyle(.secondary)
-                Text(LocalizedStringKey(reason)).font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Self.optionTitle(row)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(LocalizedStringKey(reason))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
             .accessibilityElement(children: .combine)
         } else {
             NavigationLink {
                 TemplateOutcomeOptionReplyPage(model: model, address: row.address, title: Self.optionTitle(row))
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Self.optionTitle(row)
-                    optionSummary(row.value).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                HStack(spacing: CYDS.Space.x2) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Self.optionTitle(row)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        optionSummary(row.value)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
                 }
+                .padding(.vertical, CYDS.Space.x1)
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("templateAuthor.feedback.option." + row.id)
         }
     }
@@ -259,7 +308,11 @@ import SwiftUI
             } header: {
                 title
             }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .disabled(!model.canEdit)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

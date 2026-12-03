@@ -113,8 +113,11 @@ import Combine
         guard canEdit else { return }
         disableCompetingGameSections()
         draft.advanced.setCreatorEnabled(family, true)
-        if let mode {
+        if let mode, !mode.isEmpty {
             draft.advanced.set(family.rawValue, "mode", .string(mode))
+        } else if var fields = draft.advanced.value[family.rawValue]?.object {
+            fields.removeValue(forKey: "mode")
+            draft.advanced.value[family.rawValue] = .object(fields)
         }
         draft.validationMethod = method
         changed()
@@ -574,11 +577,13 @@ extension EnvironmentValues {
         .cyPinnedPrimary {
             if model.coordinator.session != nil, step == .edit {
                 HStack(spacing: CYDS.Space.x3) {
-                    // C-T5 (MP temp wxml:1492): 保存草稿 sits in the floating bottom bar as the secondary 52pt pill.
-                    Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
-                        .buttonStyle(.cy(.secondary, .l))
-                        .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
-                        .accessibilityIdentifier("templateAuthor.reviewDraft")
+                    // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu; otherwise sits in the floating bottom bar as secondary 52pt pill.
+                    if from != "citynode" && from != "fabu" {
+                        Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
+                            .buttonStyle(.cy(.secondary, .l))
+                            .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
+                            .accessibilityIdentifier("templateAuthor.reviewDraft")
+                    }
                     if onSavedDraft == nil {
                         // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                         Button {
@@ -746,6 +751,8 @@ extension EnvironmentValues {
 
     private func setParticipationMode(_ mode: QuickParticipationMode) {
         guard model.canEdit else { return }
+        let hasActiveGameplay = !model.draft.advanced.enabledGames.isEmpty ||
+            !model.draft.advanced.enabledCreatorFamilies.filter({ $0 != .scan }).isEmpty
         switch mode {
         case .direct:
             if model.draft.validationMethod == .gps || model.draft.validationMethod == .scan {
@@ -755,13 +762,15 @@ extension EnvironmentValues {
                 model.draft.advanced.setCreatorEnabled(.scan, false)
             }
         case .gps:
-            model.draft.validationMethod = .gps
+            if !hasActiveGameplay {
+                model.draft.validationMethod = .gps
+            }
             if model.draft.advanced.enabled("scan") {
                 model.draft.advanced.setCreatorEnabled(.scan, false)
             }
         case .scan:
             model.draft.advanced.setCreatorEnabled(.scan, true)
-            if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.filter({ $0 != .scan }).isEmpty {
+            if !hasActiveGameplay {
                 model.draft.validationMethod = .scan
             }
         }
@@ -807,19 +816,25 @@ extension EnvironmentValues {
                 Spacer(minLength: 0)
             }
 
-            // Top centered glass header: editable 玩法名称 + selected game badge with [更换玩法] pill.
+            // Top centered glass header: canonical editable 玩法名称 + selected game badge with [更换玩法] pill.
             TemplateGlassModuleCard {
                 VStack(spacing: CYDS.Space.x3) {
+                    let limitedTitle = Binding(
+                        get: { model.draft.title },
+                        set: { model.draft.title = EditorCounter.clamp($0, limit: TemplateAuthoringCoverHeader.titleLimit) }
+                    )
                     HStack(spacing: CYDS.Space.x2) {
                         TextField(
                             "",
-                            text: $model.draft.title,
-                            prompt: Text(verbatim: "玩法名称").foregroundStyle(CYDS.Tone.text3)
+                            text: limitedTitle,
+                            prompt: Text("templateAuthor.prompt.title").foregroundStyle(CYDS.Tone.text3)
                         )
                         .cyText(.sectionTitle)
                         .foregroundStyle(CYDS.Tone.text)
                         .multilineTextAlignment(.center)
+                        .submitLabel(.done)
                         .accessibilityIdentifier("templateAuthor.field.title")
+                        .accessibilityHint(model.canEdit ? EditorKitText.text("editorKit.cover.editTitleHint") : Text(verbatim: ""))
                         TemplateBasicFieldClearButton(model: model, field: .title)
                     }
 
@@ -986,7 +1001,8 @@ extension EnvironmentValues {
                         imageURL: model.draft.imgUrl,
                         title: $model.draft.title,
                         editable: model.canEdit,
-                        defaultCover: TemplateInteractionDefaultCover.image(title: model.draft.title, advanced: model.draft.advanced)
+                        defaultCover: TemplateInteractionDefaultCover.image(title: model.draft.title, advanced: model.draft.advanced),
+                        showsTitleField: false
                     )
                     if makeCoverService != nil || environmentCover != nil {
                         ActivityCoverAuthoringSection(owner: cover, kind: .template)
@@ -1181,41 +1197,62 @@ struct TemplateAuthoringReviewView: View {
     var body: some View {
         Form {
             Section {
-                Text(verbatim: review.title).cyText(.cardTitle)
+                Text(verbatim: review.title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                 Text(review.request.path.hasSuffix("publish") ? "templateAuthor.publishReview" : "templateAuthor.draftReview")
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
-                if !canSubmit && !canSimulate { Text("templateAuthor.unavailable").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                if !canSubmit && !canSimulate {
+                    Text("templateAuthor.unavailable")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
             }
+            .listRowBackground(CYDS.Tone.card)
             if let draft = review.draft, !draft.advanced.enabledConfigurationLabelKeys.isEmpty {
                 Section("creatorComposition.review") {
                     ForEach(draft.advanced.enabledConfigurationLabelKeys, id: \.self) { key in
-                        Text(LocalizedStringKey(key)).accessibilityIdentifier("creatorComposition.review." + key)
+                        Text(LocalizedStringKey(key))
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityIdentifier("creatorComposition.review." + key)
                     }
-                    if draft.advanced.hasRootAuthoringConfiguration { Text("creatorRoot.rules") }
+                    if draft.advanced.hasRootAuthoringConfiguration {
+                        Text("creatorRoot.rules")
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
             if canSimulate {
-                Section { Label("templateAuthor.fixtureNotice", systemImage: "info.circle").foregroundStyle(.secondary) }
+                Section {
+                    Label("templateAuthor.fixtureNotice", systemImage: "info.circle")
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .listRowBackground(CYDS.Tone.card)
             }
-        }.formStyle(.grouped)
-            .navigationTitle(Text("templateAuthor.reviewTitle"))
-            .navigationBarTitleDisplayMode(.inline)
-            .cyDomainScreen(.topicEditor)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("templateAuthor.cancel", action: cancel).accessibilityIdentifier("templateAuthor.cancelReview") }
-                ToolbarItem(placement: .confirmationAction) {
-                    if canSimulate {
-                        Button(action: confirm) { Text("templateAuthor.confirmSimulation") }
-                            .disabled(busy)
-                            .accessibilityIdentifier("templateAuthor.confirmSimulation")
-                    } else if canSubmit {
-                        Button(action: confirm) { Text("templateAuthor.confirmRequest") }
-                            .disabled(busy)
-                            .accessibilityIdentifier("templateAuthor.confirmRequest")
-                    }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .navigationTitle(Text("templateAuthor.reviewTitle"))
+        .navigationBarTitleDisplayMode(.inline)
+        .cyDomainScreen(.topicEditor)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("templateAuthor.cancel", action: cancel).accessibilityIdentifier("templateAuthor.cancelReview") }
+            ToolbarItem(placement: .confirmationAction) {
+                if canSimulate {
+                    Button(action: confirm) { Text("templateAuthor.confirmSimulation") }
+                        .disabled(busy)
+                        .accessibilityIdentifier("templateAuthor.confirmSimulation")
+                } else if canSubmit {
+                    Button(action: confirm) { Text("templateAuthor.confirmRequest") }
+                        .disabled(busy)
+                        .accessibilityIdentifier("templateAuthor.confirmRequest")
                 }
             }
+        }
     }
 }
 
@@ -1227,6 +1264,7 @@ struct TemplateAuthoringReviewView: View {
         List {
             // Screens r4 · Figma 238:25435 (CF-63): the five-step 玩家视角预览 leads; the per-gameplay rehearsals stay below.
             Section { TemplatePlayerPreviewPager(draft: draft) }
+                .listRowBackground(CYDS.Tone.card)
             Section("templateAuthor.finish") {
                 Text(LocalizedStringKey(draft.validationMethod.labelKey))
                 if draft.validationMethod.rawValue == 7 {
@@ -1248,11 +1286,13 @@ struct TemplateAuthoringReviewView: View {
                     }
                     else if game.isMiniProgramAddition { NavigationLink("playkitAuthor.preview") { TemplateMiniGamePreviewView(draft: draft.advanced, game: game) } }
                     else if game == .dice && draft.advanced.diceMode == "d20" { NavigationLink("creatorRoot.d20Preview") { TemplateD20RehearsalView(draft: draft.advanced) } }
-                    else { Text("templateAuthor.noGameplay").foregroundStyle(.secondary) }
+                    else { Text("templateAuthor.noGameplay").foregroundStyle(CYDS.Tone.text2) }
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
             if draft.advanced.hasRootAuthoringConfiguration {
                 Section("creatorRoot.rules") { NavigationLink("creatorRoot.rehearse") { TemplateRootRehearsalView(draft: draft.advanced) } }
+                    .listRowBackground(CYDS.Tone.card)
             }
             if !draft.advanced.enabledCreatorFamilies.isEmpty {
                 Section("creator.modules") {
@@ -1260,6 +1300,7 @@ struct TemplateAuthoringReviewView: View {
                         NavigationLink(LocalizedStringKey(family.labelKey)) { TemplateCreatorRehearsalView(draft: draft.advanced, family: family) }
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
             if draft.storyEnabled {
                 Section("templateAuthor.story") {
@@ -1268,21 +1309,32 @@ struct TemplateAuthoringReviewView: View {
                         VStack(alignment: .leading) { if !beat.tag.isEmpty { Text(verbatim: beat.tag).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }; Text(verbatim: beat.text); if !beat.imgs.isEmpty { Label("templateAuthor.linkedMedia", systemImage: "photo") } }
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
-            if let raw = draft.preferenceJson { Section("templateAuthor.preference.title") { TemplatePreferencePreviewView(raw: raw) } }
-            if draft.rewardEnabled { Section("templateAuthor.reward") {
-                if let medal = draft.medalName, !medal.isEmpty { LabeledContent("templateAuthor.field.medalName", value: medal) }
-                if let feedback = draft.feedbackText, !feedback.isEmpty { Text(verbatim: feedback) }
-                if let style = draft.medalStyle, !(draft.medalName ?? "").isEmpty || !(draft.medalImg ?? "").isEmpty {
-                    LabeledContent("templateAuthor.field.medalStyle", value: style)
+            if let raw = draft.preferenceJson {
+                Section("templateAuthor.preference.title") { TemplatePreferencePreviewView(raw: raw) }
+                    .listRowBackground(CYDS.Tone.card)
+            }
+            if draft.rewardEnabled {
+                Section("templateAuthor.reward") {
+                    if let medal = draft.medalName, !medal.isEmpty { LabeledContent("templateAuthor.field.medalName", value: medal) }
+                    if let feedback = draft.feedbackText, !feedback.isEmpty { Text(verbatim: feedback) }
+                    if let style = draft.medalStyle, !(draft.medalName ?? "").isEmpty || !(draft.medalImg ?? "").isEmpty {
+                        LabeledContent("templateAuthor.field.medalStyle", value: style)
+                    }
                 }
-            } }
-        }.listStyle(.insetGrouped)
-            .navigationTitle(ConfigR4Text.text("config.preview.title")).navigationBarTitleDisplayMode(.inline)
-            .cyDomainScreen(.topicEditor)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { if let configuredRehearsals {
-                TemplateConfiguredRehearsalCloseButton(controller: configuredRehearsals)
-            } else { Button("templateAuthor.close") { dismiss() } } } }
+                .listRowBackground(CYDS.Tone.card)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .navigationTitle(ConfigR4Text.text("config.preview.title")).navigationBarTitleDisplayMode(.inline)
+        .cyDomainScreen(.topicEditor)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { if let configuredRehearsals {
+            TemplateConfiguredRehearsalCloseButton(controller: configuredRehearsals)
+        } else { Button("templateAuthor.close") { dismiss() } } } }
     }
 }
 

@@ -6,7 +6,9 @@ import SwiftUI
         Group {
             if model.draft.validationMethod == .preference {
                 // MP publish/temp/index.wxml:1044-1055 (owner decision F): authors see the result branches read-only.
-                Text("templateAuthor.preference.title").font(.headline)
+                Text("templateAuthor.preference.title")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                 TemplatePreferencePreviewView(raw: model.draft.preferenceJson ?? "")
             }
             if model.draft.validationMethod.rawValue == 7 {
@@ -39,10 +41,19 @@ import SwiftUI
     static let anchor = "editor-advanced-hints"
     var body: some View {
         if model.draft.finishEnabled {
-            Section("templateAuthor.hintsGroup") {
+            let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("templateAuthor.hintsGroup")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
                 TemplateLegacyHintFields(model: model)
                 TemplateHintLadderFields(model: model)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: cardShape)
+            .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
             .id(Self.anchor)
         }
     }
@@ -54,16 +65,25 @@ import SwiftUI
     var body: some View {
         if model.draft.finishEnabled {
             let families = TemplateCreatorAnswerRules.families(model.draft.advanced)
+            let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
             ForEach(families) { family in
-                Section {
-                    TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
-                } header: {
-                    if families.count > 1 {
-                        Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
-                    } else {
-                        Text("templateAuthor.answerRules")
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Group {
+                        if families.count > 1 {
+                            Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
+                        } else {
+                            Text("templateAuthor.answerRules")
+                        }
                     }
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: cardShape)
+                .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
                 .disabled(!model.canEdit)
             }
         }
@@ -78,20 +98,31 @@ import SwiftUI
     var issueKey: String?
     var body: some View {
         Group {
-            Text("templateAuthor.optionMedia.title").cyText(.cardTitle)
+            Text("templateAuthor.optionMedia.title")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
             if !configuration.isSupported {
                 Text("templateAuthor.optionMedia.unsupported").accessibilityIdentifier("templateAuthor.optionMedia.unsupported")
             }
-            if let issueKey { Text(LocalizedStringKey(issueKey)).cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("templateAuthor.optionMedia.limit") }
+            if let issueKey {
+                Text(LocalizedStringKey(issueKey))
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("templateAuthor.optionMedia.limit")
+            }
             ForEach(TemplateChoiceOptionMedia.Letter.allCases) { letter in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(LocalizedStringKey(letter.labelKey)).font(.subheadline)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(LocalizedStringKey(letter.labelKey))
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
                     ForEach(TemplateChoiceOptionMedia.Kind.allCases) { kind in
                         TextField(LocalizedStringKey(kind.labelKey), text: field(letter, kind))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityIdentifier("templateAuthor.optionMedia." + letter.rawValue + "." + kind.rawValue)
                         if readOnly && configuration.isSupported && configuration.text(letter, kind) == nil {
-                            Text("templateOwnerConfig.missing").cyText(.meta).foregroundStyle(.secondary)
+                            Text("templateOwnerConfig.missing")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                 }
@@ -140,7 +171,11 @@ import SwiftUI
     private func entry(_ key: TemplateQAField, multiline: Bool = false) -> some View {
         VStack(alignment: .leading) {
             TemplateAuthoringField(key.rawValue, text: field(key), multiline: multiline, prompt: prompt(key))
-            if let label = annotation(key) { Text(LocalizedStringKey(label)).cyText(.meta).foregroundStyle(.secondary) }
+            if let label = annotation(key) {
+                Text(LocalizedStringKey(label))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
         }
     }
 }
@@ -174,20 +209,33 @@ import SwiftUI
         }
     }
     var body: some View {
-        Section("templateAuthor.reward") {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text("templateAuthor.reward")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
             Toggle("templateAuthor.moduleEnabled", isOn: rewards.moduleEnabled())
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
             if model.draft.rewardEnabled {
                 Toggle("templateRewardKinds.coupon", isOn: rewards.toggle(.coupon))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("templateRewardKinds.coupon")
                 if rewards.isEnabled(.coupon) {
                     couponField
                 }
                 if rewards.isEnabled(.feedback) {
                     Toggle("templateRewardKinds.feedback", isOn: rewards.toggle(.feedback))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
                         .accessibilityIdentifier("templateRewardKinds.feedback")
                     TemplateAuthoringField("feedbackText", text: rewards.text(.feedback), multiline: true)
                 }
                 Toggle("templateRewardKinds.medal", isOn: rewards.toggle(.medal))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("templateRewardKinds.medal")
                 if rewards.isEnabled(.medal) {
                     TemplateAuthoringField("medalName", text: rewards.text(.medalName))
@@ -205,31 +253,82 @@ import SwiftUI
                         .accessibilityIdentifier("templateReward.clearMedal")
                 }
                 if !rewards.hasSelection {
-                    Text("templateRewardKinds.empty").cyText(.meta).foregroundStyle(.secondary)
+                    Text("templateRewardKinds.empty")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("templateRewardKinds.empty")
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
         .disabled(!model.canEdit)
         .onAppear { rewards.resume() }
         .onDisappear { rewards.retire() }
         .onChange(of: model.mediaReviewGeneration) { _, _ in rewards.reload() }
         .onChange(of: model.draft.rewardEnabled) { _, _ in rewards.reload() }
         .id(EditorOutlineSection.reward.anchor)
-        Section("templateAuthor.story") {
+
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text("templateAuthor.story")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
             Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.storyEnabled)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
             if model.draft.storyEnabled {
                 if model.draft.storyTimelineEdited == true {
-                    if let summary = try? model.draft.preparedStoryText() { Text(verbatim: summary).accessibilityIdentifier("templateStory.summary") }
-                    if let issue = model.draft.storyProjectionIssue { Text(LocalizedStringKey(issue)).foregroundStyle(CYColor.dangerText) }
-                } else { TemplateAuthoringField("storyText", text: model.optional(\.storyText), multiline: true) }
+                    if let summary = try? model.draft.preparedStoryText() {
+                        Text(verbatim: summary)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("templateStory.summary")
+                    }
+                    if let issue = model.draft.storyProjectionIssue {
+                        Text(LocalizedStringKey(issue))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.danger)
+                    }
+                } else {
+                    TemplateAuthoringField("storyText", text: model.optional(\.storyText), multiline: true)
+                }
                 TemplateAuthoringField("storyImg", text: model.optional(\.storyImg))
-                NavigationLink("templateAuthor.storyTimeline") { TemplateAuthoringStoryView(model: model) }.accessibilityIdentifier("templateStory.open")
+                NavigationLink {
+                    TemplateAuthoringStoryView(model: model)
+                } label: {
+                    HStack {
+                        Text("templateAuthor.storyTimeline")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, CYDS.Space.x1)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("templateStory.open")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
         .id(EditorOutlineSection.feedback.anchor)
-        Section("templateAuthor.voice") {
+
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text("templateAuthor.voice")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
             Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.voiceEnabled)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
             if model.draft.voiceEnabled {
                 TemplateAuthoringField("audioUrl", text: model.optional(\.audioUrl))
                 TemplateAuthoringField("audioDuration", text: model.number(\.audioDuration))
@@ -240,6 +339,10 @@ import SwiftUI
                 TemplateNarrationAudioPreviewEntry(model: model)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
     }
 }
 @MainActor struct TemplateAuthoringStoryView: View {
@@ -256,26 +359,36 @@ import SwiftUI
     var body: some View {
         Form {
             Section {
-                if let issue = editor.visibleIssueKey { Text(LocalizedStringKey(issue)).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("templateStory.issue") }
+                if let issue = editor.visibleIssueKey {
+                    Text(LocalizedStringKey(issue))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("templateStory.issue")
+                }
             }
+            .listRowBackground(CYDS.Tone.card)
             ForEach(Array(editor.visibleBeats.enumerated()), id: \.element.id) { index, beat in
                 Section(header: Text("templateStory.beatNumber \(index + 1)")) {
                     TemplateStoryBeatFields(tag: editor.text(beat.id, \.tag), text: editor.text(beat.id, \.text), images: editor.images(beat.id), accessibilityPrefix: "templateStory.beat.\(index)")
                     LabeledContent("templateStory.imageCount", value: "\(beat.imgs.count) / \(TemplateAuthoringStory.maximumImagesPerBeat)")
                         .accessibilityIdentifier("templateStory.beat.\(index).imageCount")
-                    if beat.imgs.count > TemplateAuthoringStory.maximumImagesPerBeat { Text("templateStory.historicalImages").cyText(.meta).foregroundStyle(.secondary) }
+                    if beat.imgs.count > TemplateAuthoringStory.maximumImagesPerBeat {
+                        Text("templateStory.historicalImages")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
                     if !beat.imgs.isEmpty {
                         // MP temp/index.wxml:1185-1192 pgrid: three square thumbnails per row, each with its own delete.
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3), spacing: CYSpacing.sm) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x2), count: 3), spacing: CYDS.Space.x2) {
                             ForEach(Array(beat.imgs.enumerated()), id: \.offset) { imageIndex, reference in
                                 DiscoveryArtwork(source: reference, height: 96)
-                                    .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
+                                    .clipShape(.rect(cornerRadius: CYDS.Radius.inner, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
                                         Button(role: .destructive, action: editor.removeImageAction(beat.id, at: imageIndex)) {
                                             Image(systemName: "xmark.circle.fill")
                                                 .symbolRenderingMode(.palette)
                                                 .foregroundStyle(.white, .black.opacity(0.6))
-                                                .font(.title3)
+                                                .cyText(.cardTitle)
                                                 .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                                         }
                                         .buttonStyle(.plain)
@@ -284,22 +397,28 @@ import SwiftUI
                                     }
                             }
                         }
-                        .padding(.vertical, CYSpacing.xs)
+                        .padding(.vertical, CYDS.Space.x1)
                     }
                     #if DEBUG
                     TemplateMediaReviewFields(controller: media, beatID: beat.id, accessibilityPrefix: "templateMedia.open.beat.\(index)")
                     #endif
                 }
+                .listRowBackground(CYDS.Tone.card)
             }.onDelete { editor.remove($0) }.onMove { editor.move($0, to: $1) }
                 .deleteDisabled(editor.beats.count <= 1)
             Section { Button("templateAuthor.addBeat", systemImage: "plus") { editor.add() }.accessibilityIdentifier("templateAuthor.addBeat") }
-        }.disabled(!editor.canEdit)
-            .navigationTitle("templateAuthor.storyTimeline").navigationBarTitleDisplayMode(.inline)
-            .toolbar { EditButton().disabled(!editor.canEdit) }
-            .onAppear { editor.load(); media.reload() }
-            .onDisappear { editor.retire() }
-            .onDisappear { media.retire() }
-            .modifier(TemplateMediaReviewPresentation(controller: media))
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .disabled(!editor.canEdit)
+        .navigationTitle("templateAuthor.storyTimeline").navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditButton().disabled(!editor.canEdit) }
+        .onAppear { editor.load(); media.reload() }
+        .onDisappear { editor.retire() }
+        .onDisappear { media.retire() }
+        .modifier(TemplateMediaReviewPresentation(controller: media))
     }
 }
 
@@ -311,6 +430,7 @@ import SwiftUI
                 NavigationLink("templateSamples.open") { TemplateSampleBrowserView(model: model) }
                     .accessibilityIdentifier("templateSamples.open")
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("templateAuthor.advanced") {
                 ForEach(TemplateAdvancedGame.allCases) { game in
                     NavigationLink {
@@ -323,17 +443,24 @@ import SwiftUI
                     }.accessibilityIdentifier("templateAuthor.game." + game.rawValue)
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("playkitAuthor.presentation") {
                 Picker("playkitAuthor.presentation", selection: Binding(get: { model.draft.advanced.explicitPresentation }, set: { model.draft.advanced.setPresentation($0) })) {
                     Text("playkitAuthor.presentation.default").tag("")
                     Text("playkitAuthor.presentation.inline").tag("inline")
                     Text("playkitAuthor.presentation.focused").tag("fullscreen")
                 }.accessibilityIdentifier("creatorComposition.presentation")
-                if model.draft.advanced.presentationRequiresFullscreen { Text("playkitAuthor.presentation.focusedRequired").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText) }
+                if model.draft.advanced.presentationRequiresFullscreen {
+                    Text("playkitAuthor.presentation.focusedRequired")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.danger)
+                }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("creatorRoot.rules") {
                 NavigationLink("creatorRoot.rules") { TemplateRootAuthoringView(model: model) }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("creator.modules") {
                 ForEach(TemplateCreatorFamily.allCases) { family in
                     NavigationLink { TemplateCreatorConfigurationView(model: model, family: family) } label: {
@@ -341,6 +468,7 @@ import SwiftUI
                     }
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("templateAuthor.timer") {
                 Toggle("templateAuthor.moduleEnabled", isOn: .init(get: { model.draft.advanced.enabled("timer") }, set: { model.draft.advanced.set("timer", "enabled", .bool($0)) }))
                     .accessibilityIdentifier("creatorComposition.timerEnabled")
@@ -349,8 +477,24 @@ import SwiftUI
                     TemplateTimerOutcomeEntryLabel()
                 }.accessibilityIdentifier("templateTimerOutcome.open")
             }
-            if !model.draft.advanced.issues.isEmpty { Section("templateAuthor.validationTitle") { ForEach(Array(Set(model.draft.advanced.issues)).sorted(), id: \.self) { Text(LocalizedStringKey($0)).cyText(.meta).foregroundStyle(CYColor.dangerText) } } }
-        }.disabled(!model.canEdit).navigationTitle("templateAuthor.advanced").navigationBarTitleDisplayMode(.inline)
+            .listRowBackground(CYDS.Tone.card)
+            if !model.draft.advanced.issues.isEmpty {
+                Section("templateAuthor.validationTitle") {
+                    ForEach(Array(Set(model.draft.advanced.issues)).sorted(), id: \.self) {
+                        Text(LocalizedStringKey($0))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.danger)
+                    }
+                }
+                .listRowBackground(CYDS.Tone.card)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .disabled(!model.canEdit)
+        .navigationTitle("templateAuthor.advanced")
+        .navigationBarTitleDisplayMode(.inline)
     }
     private func field(_ section: String, _ key: String) -> some View {
         TemplateAuthoringField(key, text: .init(get: { model.draft.advanced.text(section, key) }, set: { model.draft.advanced.set(section, key, .string($0)) }))

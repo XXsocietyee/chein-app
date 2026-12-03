@@ -142,6 +142,7 @@ struct TemplateGameplayPickerSheet: View {
                 }
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
             .navigationTitle(ConfigR4Text.text("config.gameplay.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -285,14 +286,18 @@ struct TemplateGameplayPickerSheet: View {
         case .method(let method):
             commit(method)
         case .advancedGame(let game):
-            if current != .manual { commit(.manual) }
-            commitGame?(game)
+            if let commitGame {
+                commitGame(game)
+            } else {
+                commit(.manual)
+            }
         case .d20:
-            if current != .manual { commit(.manual) }
             if let commitD20 {
                 commitD20()
+            } else if let commitGame {
+                commitGame(.dice)
             } else {
-                commitGame?(.dice)
+                commit(.manual)
             }
         case .creatorFamily(let family, let mode, let method):
             if let commitCreatorFamily {
@@ -323,7 +328,7 @@ struct TemplateGameplayPickerSheet: View {
                 CatalogItem(id: "pricePair", title: "猜图", summary: "几张图里挑出正确的那张", systemImage: "photo.on.rectangle.angled", category: .quiz, badge: nil, payload: .creatorFamily(.pricePair, mode: nil, method: .manual)),
                 CatalogItem(id: "blindTaste", title: "闭眼盲品", summary: "蒙眼品尝，凭感官选出答案", systemImage: "eye.slash", category: .quiz, badge: nil, payload: .creatorFamily(.blindTaste, mode: nil, method: .manual)),
                 CatalogItem(id: "predict", title: "竞猜揭晓", summary: "今天押一个，到期商家给答案", systemImage: "flag", category: .quiz, badge: nil, payload: .creatorFamily(.predict, mode: nil, method: .manual)),
-                CatalogItem(id: "photoCheck", title: "拍照审核", summary: "写清要拍到什么，提交后 AI 判定", systemImage: "camera.viewfinder", category: .quiz, badge: "AI", payload: .creatorFamily(.photoCheck, mode: "", method: .manual)),
+                CatalogItem(id: "photoCheck", title: "拍照审核", summary: "写清要拍到什么，提交后 AI 判定", systemImage: "camera.viewfinder", category: .quiz, badge: "AI", payload: .creatorFamily(.photoCheck, mode: nil, method: .manual)),
                 CatalogItem(id: "objectCard", title: "拍物成卡", summary: "拍下一件东西，生成立体藏品卡", systemImage: "rectangle.stack.badge.plus", category: .quiz, badge: nil, payload: .creatorFamily(.photoCheck, mode: "CARD", method: .manual)),
                 CatalogItem(id: "branch", title: "分支剧情", summary: "选项决定下一段故事走向", systemImage: "arrow.triangle.branch", category: .quiz, badge: nil, payload: .creatorFamily(.branch, mode: nil, method: .manual)),
             ]
