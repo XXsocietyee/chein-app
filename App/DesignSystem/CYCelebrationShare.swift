@@ -83,8 +83,6 @@ struct CYCelebrationShareSheet: View {
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
             if routeContent != nil {
                 Toggle(CYKitCopy(locale: locale)("Include the route", "卡片带上路线"), isOn: $includeRoute)
-                    // SR2-08 / verify-r1 Q3: the kit switch in its neutral tint (ink track at 32 %, white knob).
-                    .tint(palette.textPrimary.opacity(0.32))
                     .cyText(.bodyCompact)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("cy.celebration.share.route")

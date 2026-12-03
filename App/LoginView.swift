@@ -74,7 +74,7 @@ struct LoginView: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text("auth.login.subtitle").cyText(.callout).foregroundStyle(CYDS.Tone.text2)
+                Text("auth.login.subtitle").cyText(.body).foregroundStyle(CYDS.Tone.text2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
