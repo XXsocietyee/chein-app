@@ -824,3 +824,288 @@ extension View {
         cyHeroDestination(id, in: namespace)
     }
 }
+
+// MARK: - V17 Apple-Native 3-Tier Glass Popup & Sheet System
+
+/// Translucent frosted Liquid Glass floating modal card (tier 1):
+/// `.ultraThinMaterial` + dark translucent tint + crisp white hairline specular rim + `CYDS.Radius.card`.
+/// Follows Apple native dismissal conventions with no `✕` close button.
+struct CYGlassSheetCard<Content: View, Footer: View>: View {
+    private let title: String?
+    private let subtitle: String?
+    private let content: Content
+    private let footer: Footer
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    init(
+        title: String? = nil,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            headerView
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+            footerView
+        }
+        .padding(CYDS.Space.x5)
+        .foregroundStyle(CYDS.Tone.text)
+        .tint(CYDS.Tone.accent)
+        .background { glassBackground(in: shape) }
+        .overlay { specularRim(in: shape) }
+        .clipShape(shape)
+        .shadow(color: CYDS.Tone.scrim.opacity(0.55), radius: 24, x: 0, y: 12)
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private var headerView: some View {
+        if title != nil || subtitle != nil {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if let title {
+                    Text(verbatim: title)
+                        .cyText(CYDS.TypeRole.sheetTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let subtitle {
+                    Text(verbatim: subtitle)
+                        .cyText(CYDS.TypeRole.callout)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var footerView: some View {
+        if Footer.self != EmptyView.self {
+            footer
+        }
+    }
+
+    @ViewBuilder
+    private func glassBackground(in shape: RoundedRectangle) -> some View {
+        if reduceTransparency {
+            shape.fill(CYDS.Tone.card)
+        } else {
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(CYDS.Tone.bg.opacity(0.42))
+            }
+        }
+    }
+
+    private func specularRim(in shape: RoundedRectangle) -> some View {
+        let rimGradient = LinearGradient(
+            stops: [
+                .init(color: CYDS.Tone.text.opacity(0.32), location: 0.0),
+                .init(color: CYDS.Tone.text.opacity(0.08), location: 0.45),
+                .init(color: CYDS.Tone.text.opacity(0.18), location: 1.0)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        return shape
+            .strokeBorder(rimGradient, lineWidth: CYDS.Size.hairline * 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension CYGlassSheetCard where Footer == EmptyView {
+    init(
+        title: String? = nil,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title: title, subtitle: subtitle, content: content, footer: { EmptyView() })
+    }
+}
+
+// MARK: - Layered native glass sheet (tier 2)
+
+extension View {
+    /// Apple-native stacked layered `.sheet` (tier 2): translucent `.ultraThinMaterial` background,
+    /// `CYDS.Radius.sheet` corners, visible drag indicator, and native iOS card-behind-card depth stacking
+    /// when another `.cyLayeredSheet` is presented from within.
+    func cyLayeredSheet<SheetContent: View>(
+        isPresented: Binding<Bool>,
+        detents: Set<PresentationDetent> = [.medium, .large],
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> SheetContent
+    ) -> some View {
+        modifier(
+            CYLayeredSheetModifier(
+                isPresented: isPresented,
+                detents: detents,
+                onDismiss: onDismiss,
+                sheetContent: content
+            )
+        )
+    }
+}
+
+private struct CYLayeredSheetModifier<SheetContent: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let detents: Set<PresentationDetent>
+    let onDismiss: (() -> Void)?
+    let sheetContent: () -> SheetContent
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.impactLight, trigger: isPresented, where: CYHapticTransition.turnedOn)
+            .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
+                sheetBody
+            }
+    }
+
+    @ViewBuilder
+    private var sheetBody: some View {
+        let base = sheetContent()
+            .foregroundStyle(CYDS.Tone.text)
+            .tint(CYDS.Tone.accent)
+            .presentationDetents(detents)
+            .presentationCornerRadius(CYDS.Radius.sheet)
+            .presentationDragIndicator(.visible)
+            .roleThemedPresentation()
+        if reduceTransparency {
+            base.presentationBackground(CYDS.Tone.card)
+        } else {
+            base.presentationBackground(.ultraThinMaterial)
+        }
+    }
+}
+
+// MARK: - Full-screen glass cover (tier 3)
+
+extension View {
+    /// Apple-native `.fullScreenCover` (tier 3) with frosted translucent dark glass backdrop
+    /// and smooth drag-down / native dismissal (no `✕` close button).
+    func cyFullScreenGlassCover<CoverContent: View>(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> CoverContent
+    ) -> some View {
+        modifier(
+            CYFullScreenGlassCoverModifier(
+                isPresented: isPresented,
+                onDismiss: onDismiss,
+                coverContent: content
+            )
+        )
+    }
+}
+
+private struct CYFullScreenGlassCoverModifier<CoverContent: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let onDismiss: (() -> Void)?
+    let coverContent: () -> CoverContent
+
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.impactLight, trigger: isPresented, where: CYHapticTransition.turnedOn)
+            .fullScreenCover(isPresented: $isPresented, onDismiss: onDismiss) {
+                CYFullScreenGlassCoverContainer(isPresented: $isPresented) {
+                    coverContent()
+                }
+                .presentationBackground(.clear)
+                .roleThemedPresentation()
+            }
+    }
+}
+
+private struct CYFullScreenGlassCoverContainer<CoverContent: View>: View {
+    @Binding var isPresented: Bool
+    let coverContent: () -> CoverContent
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var dragOffset: CGFloat = 0
+
+    private var dragProgress: CGFloat {
+        min(max(dragOffset / 320, 0), 1)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            glassBackdrop
+                .opacity(Double(1 - dragProgress * 0.45))
+                .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                grabIndicator
+                coverContent()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .offset(y: reduceMotion ? 0 : dragOffset)
+            .scaleEffect(reduceMotion ? 1 : (1 - dragProgress * 0.05), anchor: .top)
+        }
+        .foregroundStyle(CYDS.Tone.text)
+        .tint(CYDS.Tone.accent)
+        .environment(\.colorScheme, .dark)
+        .simultaneousGesture(dismissDragGesture)
+        .accessibilityAction(.escape) {
+            isPresented = false
+        }
+    }
+
+    @ViewBuilder
+    private var glassBackdrop: some View {
+        if reduceTransparency {
+            CYDS.Tone.bg
+        } else {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                CYDS.Tone.bg.opacity(0.55)
+            }
+        }
+    }
+
+    private var grabIndicator: some View {
+        Capsule(style: .continuous)
+            .fill(CYDS.Tone.text.opacity(0.32))
+            .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x2)
+            .accessibilityHidden(true)
+    }
+
+    private var dismissDragGesture: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.translation.height > 0,
+                      abs(value.translation.height) > abs(value.translation.width) else {
+                    return
+                }
+                dragOffset = value.translation.height
+            }
+            .onEnded { value in
+                let shouldDismiss = value.translation.height > 120 || value.predictedEndTranslation.height > 260
+                if shouldDismiss {
+                    CYHaptics.impactLight.play()
+                    isPresented = false
+                    dragOffset = 0
+                } else {
+                    withAnimation(CYMotion.Token.smooth.resolved(reduceMotion: reduceMotion)) {
+                        dragOffset = 0
+                    }
+                }
+            }
+    }
+}
