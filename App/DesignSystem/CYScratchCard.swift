@@ -57,14 +57,16 @@ import SwiftUI
     }
 
     /// Brushed iridescent pearl-silver / champagne-gold / soft-lilac foil palette.
-    private static let foilStops: [Gradient.Stop] = [
-        .init(color: CYRGB(hex: 0xD8DCE4).swiftUIColor, location: 0.00),
-        .init(color: CYRGB(hex: 0xEAE0CE).swiftUIColor, location: 0.22),
-        .init(color: CYRGB(hex: 0xCECBE0).swiftUIColor, location: 0.44),
-        .init(color: CYRGB(hex: 0xB6BBC6).swiftUIColor, location: 0.64),
-        .init(color: CYRGB(hex: 0xF0E8D6).swiftUIColor, location: 0.82),
-        .init(color: CYRGB(hex: 0xA8ADB8).swiftUIColor, location: 1.00),
-    ]
+    private static var foilStops: [Gradient.Stop] {
+        [
+            .init(color: CYRGB(hex: 0xD8DCE4).swiftUIColor, location: 0.00),
+            .init(color: CYRGB(hex: 0xEAE0CE).swiftUIColor, location: 0.22),
+            .init(color: CYRGB(hex: 0xCECBE0).swiftUIColor, location: 0.44),
+            .init(color: CYRGB(hex: 0xB6BBC6).swiftUIColor, location: 0.64),
+            .init(color: CYRGB(hex: 0xF0E8D6).swiftUIColor, location: 0.82),
+            .init(color: CYRGB(hex: 0xA8ADB8).swiftUIColor, location: 1.00),
+        ]
+    }
 
     var body: some View {
         let ticketShape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
