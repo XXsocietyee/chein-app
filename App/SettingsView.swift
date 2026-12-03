@@ -283,7 +283,7 @@ struct SettingsView: View {
 
     private var settingsScrollBody: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
                 accountHeader
                 if let profile = readyAccountProfile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
@@ -651,7 +651,7 @@ private struct SettingsSearchResults: View {
     }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 if matches.isEmpty {
                     CYGroupedSectionCard {
                         ContentUnavailableView.search(text: query)
@@ -808,7 +808,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 if let reference = submittedReference {
                     confirmationSection(reference: reference)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -849,7 +849,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
     }
 
     private var formSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+        VStack(alignment: .leading, spacing: CYDS.Space.section) {
             Text(verbatim: "平台会认真核查每一条反馈，并在 1–3 个工作日内介入处理。")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
@@ -924,10 +924,10 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
     }
 
     private func confirmationSection(reference: String) -> some View {
-        VStack(spacing: CYDS.Space.x4) {
+        VStack(spacing: CYDS.Space.section) {
             CYGroupedSectionCard {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    HStack(spacing: CYDS.Space.x2) {
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
                         Image(systemName: "checkmark.circle.fill")
                             .cyText(.sectionTitle)
                             .foregroundStyle(CYDS.Tone.success)
@@ -935,6 +935,8 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                         Text(verbatim: "已收到你的反馈")
                             .cyText(.cardTitle, weight: .bold)
                             .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        CYSemanticStatusBadge(.completed, title: "已受理")
                     }
                     Text(verbatim: "平台已登记你的反馈，将在 1–3 个工作日内通过预留联系方式或站内消息与你沟通。")
                         .cyText(.body)

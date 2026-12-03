@@ -1287,13 +1287,7 @@ private enum CYParticipantAddressStore {
                             .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: 0)
                         if record.isDefault {
-                            HStack(spacing: CYDS.Space.x1) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .cyText(.caption)
-                                Text(verbatim: "默认")
-                                    .cyText(.caption, weight: .semibold)
-                            }
-                            .foregroundStyle(CYDS.Tone.link)
+                            CYSemanticStatusBadge(.approved, title: "默认")
                         }
                     }
 
@@ -1469,12 +1463,10 @@ private enum CYParticipantEditTarget: Identifiable {
                     .padding(.horizontal, CYDS.Space.pageX)
 
                     CYGroupedSectionCard {
-                        Toggle(isOn: $isDefault) {
-                            Text(verbatim: "设为默认参与人")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                        }
-                        .tint(CYDS.Tone.link)
+                        CYNativeToggleRow(
+                            title: "设为默认参与人",
+                            isOn: $isDefault
+                        )
                         .accessibilityIdentifier("participant.edit.default")
                     }
 
