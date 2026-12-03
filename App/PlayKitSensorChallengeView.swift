@@ -387,3 +387,603 @@ import UIKit
         watchdog?.cancel(); watchdog = nil; continuity = nil; provider.cancel()
     }
 }
+
+// MARK: - V11 Fullscreen Interactive Sensor & Reflex Mini-Games
+
+/// OLED-dark Liquid Glass fortune shaker / 8-ball mini-game.
+@MainActor struct CYPlayKitBallShakeView: View {
+    let title: String
+    let subtitle: String
+    let fortunes: [String]
+    let targetShakes: Int
+    var onComplete: ((String) -> Void)?
+
+    @State private var shakeCount = 0
+    @State private var shakeOffset: CGSize = .zero
+    @State private var glowScale: CGFloat = 1
+    @State private var revealedFortune: String?
+    @State private var shakeTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        title: String = "摇一摇 · 灵感签球",
+        subtitle: String = "轻点或摇动签球，揭晓这一站的线索",
+        fortunes: [String] = [
+            "向东走 50 步，留意拐角的招牌",
+            "在最近的咖啡香气里找到隐藏数字",
+            "拍一张抬头可见的天空与屋檐",
+            "向同行伙伴交换一个今日关键词",
+            "听十秒环境声，记下最清晰的一种",
+            "寻找身边带有圆弧线条的物件"
+        ],
+        targetShakes: Int = 3,
+        onComplete: ((String) -> Void)? = nil
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.fortunes = fortunes.isEmpty ? ["继续前行，线索就在前方"] : fortunes
+        self.targetShakes = max(1, targetShakes)
+        self.onComplete = onComplete
+    }
+
+    private var progressRatio: Double {
+        min(1, Double(shakeCount) / Double(targetShakes))
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x6) {
+            VStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: title)
+                    .cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: subtitle)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, CYDS.Space.x4)
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            ballOrb
+
+            progressPills
+
+            if let fortune = revealedFortune {
+                fortuneCard(fortune)
+                    .transition(.opacity)
+            }
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            actionRow
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .onDisappear { shakeTask?.cancel() }
+        .accessibilityIdentifier("playkit.v11.ballShake")
+    }
+
+    private var ballOrb: some View {
+        let auraColor = revealedFortune != nil ? CYDS.Tone.success : CYDS.Tone.link
+        return Button(action: triggerShake) {
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [auraColor.opacity(0.32), auraColor.opacity(0.06), Color.clear],
+                            center: .center,
+                            startRadius: 24,
+                            endRadius: 128
+                        )
+                    )
+                    .frame(width: 240, height: 240)
+                    .scaleEffect(reduceMotion ? 1 : glowScale)
+
+                Circle()
+                    .fill(CYDS.Tone.card)
+                    .frame(width: 172, height: 172)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: 1)
+                    )
+                    .cyGlass(in: Circle())
+
+                VStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: revealedFortune == nil ? "sparkles" : "checkmark.seal.fill")
+                        .cyText(.pageTitle)
+                        .foregroundStyle(revealedFortune == nil ? CYDS.Tone.text : CYDS.Tone.success)
+                    Text(verbatim: revealedFortune == nil ? "\(shakeCount) / \(targetShakes)" : "已出签")
+                        .cyText(.numericTitle, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+            .offset(reduceMotion ? .zero : shakeOffset)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: revealedFortune == nil ? "摇动签球" : "已揭晓线索"))
+        .accessibilityIdentifier("playkit.v11.ballShake.orb")
+    }
+
+    private var progressPills: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            ForEach(0..<targetShakes, id: \.self) { index in
+                Capsule()
+                    .fill(index < shakeCount ? CYDS.Tone.text : CYDS.Tone.raised)
+                    .frame(width: 28, height: 6)
+            }
+        }
+        .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: shakeCount)
+        .accessibilityHidden(true)
+    }
+
+    private func fortuneCard(_ fortune: String) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Label {
+                Text(verbatim: "本轮灵感签")
+                    .cyText(.caption, weight: .semibold)
+            } icon: {
+                Image(systemName: "wand.and.stars")
+            }
+            .foregroundStyle(CYDS.Tone.text2)
+
+            Text(verbatim: fortune)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityIdentifier("playkit.v11.ballShake.result")
+    }
+
+    @ViewBuilder private var actionRow: some View {
+        if let fortune = revealedFortune {
+            HStack(spacing: CYDS.Space.x3) {
+                Button("再摇一次") { reset() }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("playkit.v11.ballShake.retry")
+                Button("确认线索") { onComplete?(fortune) }
+                    .buttonStyle(.cy(.primary))
+                    .accessibilityIdentifier("playkit.v11.ballShake.confirm")
+            }
+        } else {
+            Button(shakeCount == 0 ? "轻摇签球" : "继续摇动 (\(shakeCount)/\(targetShakes))") {
+                triggerShake()
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("playkit.v11.ballShake.trigger")
+        }
+    }
+
+    private func triggerShake() {
+        guard revealedFortune == nil else { return }
+        CYHaptics.impactMedium.play()
+        let next = min(targetShakes, shakeCount + 1)
+        shakeTask?.cancel()
+        if !reduceMotion {
+            CYMotion.animate(.snappy, reduceMotion: false) {
+                shakeOffset = CGSize(width: next.isMultiple(of: 2) ? -14 : 14, height: -6)
+                glowScale = 1.08 + progressRatio * 0.06
+            }
+            shakeTask = Task {
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled else { return }
+                CYMotion.animate(.smooth, reduceMotion: false) {
+                    shakeOffset = .zero
+                    glowScale = 1
+                }
+            }
+        }
+        CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+            shakeCount = next
+            if next >= targetShakes {
+                let picked = fortunes.randomElement() ?? fortunes[0]
+                revealedFortune = picked
+                CYHaptics.success.play()
+            }
+        }
+    }
+
+    private func reset() {
+        CYHaptics.selection.play()
+        CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+            shakeCount = 0
+            revealedFortune = nil
+            shakeOffset = .zero
+            glowScale = 1
+        }
+    }
+}
+
+/// OLED-dark zen press-and-hold quiet progress ring mini-game.
+@MainActor struct CYPlayKitQuietHoldView: View {
+    let title: String
+    let subtitle: String
+    let durationSeconds: Double
+    var onComplete: ((String) -> Void)?
+
+    @State private var isHolding = false
+    @State private var elapsed: Double = 0
+    @State private var completed = false
+    @State private var notice: String?
+    @State private var holdTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        title: String = "别出声 · 静默蓄力",
+        subtitle: String = "按住中央圆环并保持安静，直到倒计时归零",
+        durationSeconds: Double = 8,
+        onComplete: ((String) -> Void)? = nil
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.durationSeconds = max(3, durationSeconds)
+        self.onComplete = onComplete
+    }
+
+    private var progress: Double {
+        min(1, elapsed / durationSeconds)
+    }
+
+    private var remaining: Double {
+        max(0, durationSeconds - elapsed)
+    }
+
+    private var ringTone: Color {
+        if completed { return CYDS.Tone.success }
+        if isHolding { return CYDS.Tone.success }
+        return notice == nil ? CYDS.Tone.text2 : CYDS.Tone.danger
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x6) {
+            VStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: title)
+                    .cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: notice ?? subtitle)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(notice == nil ? CYDS.Tone.text2 : CYDS.Tone.danger)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, CYDS.Space.x4)
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            zenRing
+
+            if completed {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(CYDS.Tone.success)
+                    Text(verbatim: "整整 \(Int(durationSeconds)) 秒，一声没出")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .cyGlass(in: Capsule())
+                .accessibilityIdentifier("playkit.v11.quietHold.done")
+            }
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            bottomControl
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .onDisappear { cancelHold(interrupted: false) }
+        .accessibilityIdentifier("playkit.v11.quietHold")
+    }
+
+    private var zenRing: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [ringTone.opacity(isHolding || completed ? 0.28 : 0.10), Color.clear],
+                        center: .center,
+                        startRadius: 30,
+                        endRadius: 140
+                    )
+                )
+                .frame(width: 260, height: 260)
+
+            Circle()
+                .stroke(CYDS.Tone.raised, lineWidth: 10)
+                .frame(width: 204, height: 204)
+
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(ringTone, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: 204, height: 204)
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: progress)
+
+            VStack(spacing: CYDS.Space.x1) {
+                Text(verbatim: String(format: "%.1f", remaining))
+                    .cyText(.data2XL, monospacedDigit: true)
+                    .foregroundStyle(completed ? CYDS.Tone.success : CYDS.Tone.text)
+                Text(verbatim: completed ? "完成" : isHolding ? "安静中…" : "长按开始")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .scaleEffect(isHolding && !reduceMotion ? 0.97 : 1)
+        .animation(CYMotion.token(.press, reduceMotion: reduceMotion), value: isHolding)
+        .contentShape(Circle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isHolding && !completed { startHold() }
+                }
+                .onEnded { _ in
+                    if isHolding && !completed { cancelHold(interrupted: true) }
+                }
+        )
+        .accessibilityLabel(Text(verbatim: completed ? "静默挑战已完成" : "长按圆环保持安静"))
+        .accessibilityIdentifier("playkit.v11.quietHold.ring")
+    }
+
+    @ViewBuilder private var bottomControl: some View {
+        if completed {
+            HStack(spacing: CYDS.Space.x3) {
+                Button("再试一次") { reset() }
+                    .buttonStyle(.cy(.secondary))
+                Button("完成打卡") { onComplete?("\(Int(durationSeconds))s") }
+                    .buttonStyle(.cy(.primary))
+            }
+        } else {
+            Text(verbatim: isHolding ? "保持按住，不要松手" : "按住上方圆环开始计时")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .frame(minHeight: CYDS.Size.button)
+        }
+    }
+
+    private func startHold() {
+        isHolding = true
+        notice = nil
+        CYHaptics.impactLight.play()
+        holdTask?.cancel()
+        holdTask = Task {
+            let started = Date()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled else { return }
+                let nowElapsed = Date().timeIntervalSince(started)
+                elapsed = min(durationSeconds, nowElapsed)
+                if nowElapsed >= durationSeconds {
+                    completed = true
+                    isHolding = false
+                    CYHaptics.success.play()
+                    onComplete?("\(Int(durationSeconds))s")
+                    return
+                }
+            }
+        }
+    }
+
+    private func cancelHold(interrupted: Bool) {
+        holdTask?.cancel()
+        holdTask = nil
+        isHolding = false
+        if interrupted && !completed {
+            CYHaptics.warning.play()
+            CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
+                elapsed = 0
+                notice = "中途松手了，请重新长按保持安静"
+            }
+        }
+    }
+
+    private func reset() {
+        CYHaptics.selection.play()
+        holdTask?.cancel()
+        holdTask = nil
+        CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+            elapsed = 0
+            completed = false
+            isHolding = false
+            notice = nil
+        }
+    }
+}
+
+/// OLED-dark 3-state reflex test (waiting -> ready-green flash -> tap latency ms + best-of-3 pills).
+@MainActor struct CYPlayKitReactionView: View {
+    private enum Phase: Equatable {
+        case idle, waiting, ready, early, roundResult, done
+    }
+
+    let title: String
+    let totalRounds: Int
+    var onComplete: ((String) -> Void)?
+
+    @State private var phase: Phase = .idle
+    @State private var results: [Int] = []
+    @State private var readyAt: Date?
+    @State private var lastMs: Int = 0
+    @State private var waitTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        title: String = "变绿就点",
+        totalRounds: Int = 3,
+        onComplete: ((String) -> Void)? = nil
+    ) {
+        self.title = title
+        self.totalRounds = max(1, totalRounds)
+        self.onComplete = onComplete
+    }
+
+    private var bestMs: Int? { results.min() }
+
+    private var stageTint: Color {
+        switch phase {
+        case .waiting: return CYDS.Tone.danger.opacity(0.28)
+        case .ready: return CYDS.Tone.success.opacity(0.36)
+        case .early: return CYDS.Tone.raised
+        case .idle, .roundResult, .done: return CYDS.Tone.card
+        }
+    }
+
+    private var headlineText: String {
+        switch phase {
+        case .idle: return "—"
+        case .waiting: return "等"
+        case .ready: return "点!"
+        case .early: return "抢跑"
+        case .roundResult: return "\(lastMs) ms"
+        case .done: return "\(bestMs ?? lastMs) ms"
+        }
+    }
+
+    private var subText: String {
+        switch phase {
+        case .idle: return "轻点屏幕开始第 \(results.count + 1) 轮"
+        case .waiting: return "变绿再点，早点了算抢跑"
+        case .ready: return "立刻点击屏幕！"
+        case .early: return "绿了才能点，点一下重来"
+        case .roundResult: return "不错 · 点一下进入下一轮"
+        case .done: return "三轮里最快的一次"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x5) {
+            VStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: title)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                roundPills
+            }
+            .padding(.top, CYDS.Space.x4)
+
+            Spacer()
+
+            VStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: headlineText)
+                    .cyText(.data2XL, monospacedDigit: true)
+                    .foregroundStyle(phase == .ready ? CYDS.Tone.success : CYDS.Tone.text)
+                Text(verbatim: subText)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, CYDS.Space.x5)
+
+            Spacer()
+
+            if phase == .done {
+                HStack(spacing: CYDS.Space.x3) {
+                    Button("再来一局") { reset() }
+                        .buttonStyle(.cy(.secondary))
+                    Button("提交成绩") { onComplete?("\(bestMs ?? lastMs)ms") }
+                        .buttonStyle(.cy(.primary))
+                }
+            } else {
+                Text(verbatim: "整屏均为判定区")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .frame(minHeight: CYDS.Size.button)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            ZStack {
+                CYDS.Tone.bg
+                stageTint
+            }
+            .ignoresSafeArea()
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: phase)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: handleTap)
+        .onDisappear { waitTask?.cancel() }
+        .accessibilityIdentifier("playkit.v11.reaction")
+    }
+
+    private var roundPills: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            ForEach(0..<totalRounds, id: \.self) { index in
+                let value = results.indices.contains(index) ? results[index] : nil
+                let isBest = value != nil && value == bestMs && results.count == totalRounds
+                Text(verbatim: value.map { "\($0) ms" } ?? "第 \(index + 1) 轮")
+                    .cyText(.caption, weight: .semibold, monospacedDigit: true)
+                    .foregroundStyle(isBest ? CYDS.Tone.success : CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+            }
+        }
+    }
+
+    private func handleTap() {
+        switch phase {
+        case .idle, .early, .roundResult:
+            armRound()
+        case .waiting:
+            waitTask?.cancel()
+            waitTask = nil
+            CYHaptics.warning.play()
+            phase = .early
+        case .ready:
+            measureTap()
+        case .done:
+            break
+        }
+    }
+
+    private func armRound() {
+        waitTask?.cancel()
+        phase = .waiting
+        readyAt = nil
+        let delayMs = Int.random(in: 1400...3600)
+        waitTask = Task {
+            try? await Task.sleep(for: .milliseconds(delayMs))
+            guard !Task.isCancelled else { return }
+            readyAt = Date()
+            CYHaptics.impactLight.play()
+            phase = .ready
+        }
+    }
+
+    private func measureTap() {
+        guard let started = readyAt else { return }
+        let ms = Int((Date().timeIntervalSince(started) * 1000).rounded())
+        if ms < 120 {
+            CYHaptics.warning.play()
+            phase = .early
+            return
+        }
+        lastMs = ms
+        results.append(ms)
+        if results.count >= totalRounds {
+            CYHaptics.success.play()
+            phase = .done
+            onComplete?("\(bestMs ?? ms)ms")
+        } else {
+            CYHaptics.impactMedium.play()
+            phase = .roundResult
+        }
+    }
+
+    private func reset() {
+        waitTask?.cancel()
+        waitTask = nil
+        CYHaptics.selection.play()
+        results = []
+        readyAt = nil
+        lastMs = 0
+        phase = .idle
+    }
+}
