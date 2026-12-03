@@ -230,7 +230,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if let modelIssue = model.issue { PlayExperienceIssueView(issue: modelIssue) }
             if !model.isCurrent { Text("playkit.sessionChanged") }
             else if segment.object == nil { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
-            else { content; ambientWoodfishSection; cooldownNotice; authoritativeResult }
+            else { content; ambientWoodfishSection; ambientStickerBookSection; cooldownNotice; authoritativeResult }
             recovery
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue, subtle: true)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -275,7 +275,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .note: noteForm
         case .photoCheck: photoCheckForm
         case .scan: scanForm
-        case .bingo: bingoBoard
+        case .bingo: interactiveBingoForm
         case .walk: walkProgress
         case .steps:
             NativeStepsHostView(advanced: model, segment: raw)
@@ -283,7 +283,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .diceRoll: tactileDiceRollForm
         case .dailySign: dailySignForm
         case .random: randomDeck
-        case .reaction, .countdown, .stopwatch, .typeIn:
+        case .reaction: interactiveReactionForm
+        case .countdown, .stopwatch, .typeIn:
             PlayKitTimedChallengeView(kind: kind, segment: segment, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: prepare,
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" })
@@ -293,10 +294,15 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             PlayCompareView(segment: segment, revision: runtimeIdentity, enabled: enabled,
                 currentRevision: { runtimeIdentity }, onDirty: { dirty = true }, requestReview: prepare)
                 .id(childReset)
-        case .blindTaste, .diyName, .silentOrder, .slowTask, .musicCorner, .timeWindow: legacyBody
+        case .blindTaste: interactiveBlindTasteForm
+        case .silentOrder: interactiveSilentOrderForm
+        case .musicCorner: interactiveMusicCornerForm
+        case .diyName, .slowTask, .timeWindow: legacyBody
         // MP 以物换物 / 调音台 exist only in the native shell; without it the kit says it is unavailable.
         case .barter, .mixer: CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
-        case .ballShake, .quietHold, .compass, .shout:
+        case .ballShake: interactiveBallShakeForm
+        case .quietHold: interactiveQuietHoldForm
+        case .compass, .shout:
             PlayKitSensorChallengeView(kind: kind, segment: segment, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: prepare,
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
