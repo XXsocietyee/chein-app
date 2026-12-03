@@ -3047,3 +3047,93 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
         }
     }
 }
+
+// MARK: - Master Design System v3.0: Unified Semantic Status Tag & Native Green Toggle Row
+
+/// Five-color business status semantics unified across Mini-Program `tokens.wxss`,
+/// Revolut Dark standards, and Chengyin iOS (`CYDS.Tone`).
+enum CYStatusKind: String, CaseIterable, Hashable, Sendable {
+    /// 已通过 / 已核销 / 在线 / 可用 — 翠绿 (`CYDS.Tone.success`)
+    case approved
+    /// 已完成 / 已购买 / 进行中 — 克莱因蓝 (`CYDS.Tone.info`)
+    case completed
+    /// 未通过 / 待审核 / 审核中 / 即将过期 — 琥珀橘黄 (`CYDS.Tone.warning`)
+    case pending
+    /// 已取消 / 已驳回 / 失败 / 危险 — 警示红 (`CYDS.Tone.danger`)
+    case canceled
+    /// 已结束 / 草稿 / 已过期 — 中性灰 (`CYDS.Tone.neutral`)
+    case neutral
+
+    var foregroundColor: Color {
+        switch self {
+        case .approved: return CYDS.Tone.success
+        case .completed: return CYDS.Tone.info
+        case .pending: return CYDS.Tone.warning
+        case .canceled: return CYDS.Tone.danger
+        case .neutral: return CYDS.Tone.neutral
+        }
+    }
+
+    var defaultLabel: String {
+        switch self {
+        case .approved: return "已通过"
+        case .completed: return "已完成"
+        case .pending: return "未通过"
+        case .canceled: return "已取消"
+        case .neutral: return "已结束"
+        }
+    }
+}
+
+/// Unified semantic status badge (`CYStatusKind`) rendered on an inner rounded chip
+/// (`CYDS.Radius.inner`, 14% tinted fill + crisp semantic ink + leading status dot).
+struct CYSemanticStatusBadge: View {
+    let kind: CYStatusKind
+    let title: String
+
+    init(_ kind: CYStatusKind, title: String? = nil) {
+        self.kind = kind
+        self.title = title ?? kind.defaultLabel
+    }
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x1 + 2) {
+            Circle()
+                .fill(kind.foregroundColor)
+                .frame(width: 6, height: 6)
+            Text(verbatim: title)
+                .cyText(.label)
+                .foregroundStyle(kind.foregroundColor)
+        }
+        .padding(.horizontal, CYDS.Space.x2 + 2)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .fill(kind.foregroundColor.opacity(0.14))
+        )
+    }
+}
+
+/// Revolut-style dark grouped switch row that strictly preserves Apple's native green `Toggle`
+/// without overriding `.tint(...)`.
+struct CYNativeToggleRow: View {
+    let title: String
+    var subtitle: String? = nil
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: title)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+        }
+        .frame(minHeight: CYDS.Size.row)
+    }
+}

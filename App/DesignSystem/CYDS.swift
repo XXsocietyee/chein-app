@@ -38,12 +38,18 @@ enum CYDS {
         static let accent = pair(dark: 0xFFFFFF, light: 0x000000)
         /// Text on the accent fill.
         static let onAccent = pair(dark: 0x000000, light: 0xFFFFFF)
-        /// Destructive text and icons.
+        /// Destructive text and icons (`已取消` / `已驳回` / `失败`).
         static let danger = pair(dark: 0xFF453A, light: 0xD70015)
         /// Text link: system blue, no underline ("Learn more", "Download").
         static let link = pair(dark: 0x0A84FF, light: 0x007AFF)
-        /// Success (data only).
+        /// Info / completed / purchased status (`已完成` / `已购买` / `进行中`).
+        static let info = pair(dark: 0x0A84FF, light: 0x007AFF)
+        /// Success / approved status (`已通过` / `已核销` / `在线`).
         static let success = pair(dark: 0x30D158, light: 0x248A3D)
+        /// Warning / pending / review-needed status (`未通过` / `待审核` / `即将过期`).
+        static let warning = pair(dark: 0xFF9F0A, light: 0xB25000)
+        /// Neutral status (`已结束` / `草稿` / `已过期`).
+        static let neutral = pair(dark: 0x8E8E93, light: 0x6C6C70)
         /// Scrim under a modal.
         static let scrim = Color.black.opacity(0.5)
 
