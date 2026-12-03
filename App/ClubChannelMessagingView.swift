@@ -26,6 +26,7 @@ public struct ClubChannelMessagingView: View {
     @State private var showChannelList: Bool
     @State private var showRulesSheet: Bool = false
     @State private var showMemberRosterSheet: Bool = false
+    @State private var activeChannelTool: ChannelToolbarTool?
     @State private var showRoutePickerSheet: Bool = false
     @State private var showReportChannelDialog: Bool = false
     /// mp-club r3 pass 118: the channel-row 举报该频道 names its own channel (not always the open one).
@@ -47,10 +48,21 @@ public struct ClubChannelMessagingView: View {
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
+    private enum ChannelToolbarTool: String, Identifiable {
+        case search
+        case pins
+        case progress
+
+        var id: String { rawValue }
+    }
+
     private let rawListing: ChannelDirectoryListing
     private let roleBadgesByMemberID: [Int: String]
     private let safetyService: (any ClubChannelSafetyServing)?
     private let topicReader: (any TopicReading)?
+    private let messageSearchDestination: ((Int64) -> AnyView)?
+    private let pinnedMessagesDestination: ((Int64) -> AnyView)?
+    private let progressBoardDestination: ((Int64) -> AnyView)?
 
     public init(
         club: ClubRecord,
@@ -69,7 +81,10 @@ public struct ClubChannelMessagingView: View {
         rulesStore: any ChannelRulesAcceptanceStoring = UserDefaultsChannelRulesAcceptanceStore(),
         blockedUsersStore: any ChannelBlockedUsersStoring = UserDefaultsChannelBlockedUsersStore(),
         safetyService: (any ClubChannelSafetyServing)? = nil,
-        topicReader: (any TopicReading)? = nil
+        topicReader: (any TopicReading)? = nil,
+        messageSearchDestination: ((Int64) -> AnyView)? = nil,
+        pinnedMessagesDestination: ((Int64) -> AnyView)? = nil,
+        progressBoardDestination: ((Int64) -> AnyView)? = nil
     ) {
         self.club = club
         _showChannelList = State(initialValue: startsInChannelList)
@@ -80,6 +95,9 @@ public struct ClubChannelMessagingView: View {
         self.memberRoster = memberRoster
         self.safetyService = safetyService
         self.topicReader = topicReader
+        self.messageSearchDestination = messageSearchDestination
+        self.pinnedMessagesDestination = pinnedMessagesDestination
+        self.progressBoardDestination = progressBoardDestination
 
         for senderID in blockedSenderIDs where senderID > 0 {
             blockedUsersStore.addBlockedUser(
@@ -277,6 +295,12 @@ public struct ClubChannelMessagingView: View {
                 activeChannelID: Int(selectedChannelID),
                 coordinator: moderationCoordinator
             )
+        }
+        .cySheet(item: $activeChannelTool) { tool in
+            channelToolSheet(for: tool)
+                .presentationDetents(tool == .search ? [.large] : [.medium, .large])
+                .presentationDragIndicator(.visible)
+                .themeDomain(.player)
         }
         .cySheet(isPresented: $showRoutePickerSheet) {
             if let topicReader {
@@ -538,8 +562,75 @@ public struct ClubChannelMessagingView: View {
                 .accessibilityAddTraits(.isHeader)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if messageSearchDestination != nil {
+                Button {
+                    activeChannelTool = .search
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .imageScale(.medium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: copy("搜索消息", "Search messages")))
+                .accessibilityIdentifier("club.channel.toolbarSearchButton")
+            }
+
             Menu {
+                if messageSearchDestination != nil {
+                    Button {
+                        activeChannelTool = .search
+                    } label: {
+                        Label {
+                            Text(verbatim: copy("搜索消息", "Search messages"))
+                        } icon: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                    }
+                    .accessibilityIdentifier("club.channel.menuSearchButton")
+                }
+
+                if pinnedMessagesDestination != nil {
+                    Button {
+                        activeChannelTool = .pins
+                    } label: {
+                        Label {
+                            Text(verbatim: copy("置顶消息", "Pinned messages"))
+                        } icon: {
+                            Image(systemName: "pin")
+                        }
+                    }
+                    .accessibilityIdentifier("club.channel.menuPinsButton")
+                }
+
+                if progressBoardDestination != nil {
+                    Button {
+                        activeChannelTool = .progress
+                    } label: {
+                        Label {
+                            Text(verbatim: copy("进度榜", "Progress board"))
+                        } icon: {
+                            Image(systemName: "chart.bar")
+                        }
+                    }
+                    .accessibilityIdentifier("club.channel.menuProgressButton")
+                }
+
+                Button {
+                    showMemberRosterSheet = true
+                } label: {
+                    Label {
+                        Text(verbatim: copy("成员名册 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)"))
+                    } icon: {
+                        Image(systemName: "person.2")
+                    }
+                }
+                .accessibilityIdentifier("club.channel.memberRosterButton")
+
+                Divider()
+
                 Button {
                     guard let channel = selectedChannel else { return }
                     let nextMuted = !channel.isMuted
@@ -557,14 +648,6 @@ public struct ClubChannelMessagingView: View {
                 }
                 .accessibilityIdentifier("club.channel.muteButton")
 
-                Button {
-                    showMemberRosterSheet = true
-                } label: {
-                    Label(copy("频道成员与身份组 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)"),
-                          systemImage: "person.2")
-                }
-                .accessibilityIdentifier("club.channel.memberRosterButton")
-
                 Button(role: .destructive) {
                     showReportChannelDialog = true
                 } label: {
@@ -581,6 +664,108 @@ public struct ClubChannelMessagingView: View {
             .accessibilityLabel(copy("更多", "More"))
             .accessibilityIdentifier("club.channel.overflowMenu")
         }
+    }
+
+    private var hasChannelToolDestinations: Bool {
+        messageSearchDestination != nil || pinnedMessagesDestination != nil || progressBoardDestination != nil
+    }
+
+    @ViewBuilder
+    private func channelToolSheet(for tool: ChannelToolbarTool) -> some View {
+        NavigationStack {
+            Group {
+                switch tool {
+                case .search:
+                    if let destination = messageSearchDestination {
+                        destination(selectedChannelID)
+                    }
+                case .pins:
+                    if let destination = pinnedMessagesDestination {
+                        destination(selectedChannelID)
+                    }
+                case .progress:
+                    if let destination = progressBoardDestination {
+                        destination(selectedChannelID)
+                    }
+                }
+            }
+            .background(CYDS.Tone.bg)
+            .cyPlainPlayer()
+        }
+    }
+
+    @ViewBuilder
+    private var channelQuickToolStrip: some View {
+        if hasChannelToolDestinations {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x2) {
+                    if messageSearchDestination != nil {
+                        channelQuickToolChip(
+                            title: copy("搜索消息", "Search"),
+                            symbol: "magnifyingglass",
+                            id: "club.channel.quickTool.search"
+                        ) {
+                            activeChannelTool = .search
+                        }
+                    }
+                    if pinnedMessagesDestination != nil {
+                        channelQuickToolChip(
+                            title: copy("置顶消息", "Pinned"),
+                            symbol: "pin.fill",
+                            id: "club.channel.quickTool.pins"
+                        ) {
+                            activeChannelTool = .pins
+                        }
+                    }
+                    if progressBoardDestination != nil {
+                        channelQuickToolChip(
+                            title: copy("进度榜", "Progress"),
+                            symbol: "chart.bar.fill",
+                            id: "club.channel.quickTool.progress"
+                        ) {
+                            activeChannelTool = .progress
+                        }
+                    }
+                    channelQuickToolChip(
+                        title: copy("成员名册", "Members"),
+                        symbol: "person.2.fill",
+                        id: "club.channel.quickTool.members"
+                    ) {
+                        showMemberRosterSheet = true
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x2)
+            }
+            .background(CYDS.Tone.bg)
+            .sensoryFeedback(.selection, trigger: activeChannelTool)
+            .accessibilityIdentifier("club.channel.quickToolStrip")
+        }
+    }
+
+    private func channelQuickToolChip(
+        title: String,
+        symbol: String,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: symbol)
+                    .cyText(.caption)
+                    .accessibilityHidden(true)
+                Text(verbatim: title)
+                    .cyText(.label)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip)
+            .cyGlass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier(id)
     }
 
     // MARK: - Category-Grouped Sidebar
@@ -745,6 +930,7 @@ public struct ClubChannelMessagingView: View {
 
     private var channelTranscriptColumn: some View {
         VStack(spacing: 0) {
+            channelQuickToolStrip
             ZStack(alignment: .bottom) {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -1668,6 +1854,9 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
     public let rulesStore: any ChannelRulesAcceptanceStoring
     public let blockedUsersStore: any ChannelBlockedUsersStoring
     public var onSignIn: (() -> Void)?
+    public var messageSearchDestination: ((Int64) -> AnyView)?
+    public var pinnedMessagesDestination: ((Int64) -> AnyView)?
+    public var progressBoardDestination: ((Int64) -> AnyView)?
 
     private struct LoadedContext {
         let workspace: ClubChannelWorkspacePayload
@@ -1690,7 +1879,10 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         safetyService: (any ClubChannelSafetyServing)? = nil,
         rulesStore: any ChannelRulesAcceptanceStoring = UserDefaultsChannelRulesAcceptanceStore(),
         blockedUsersStore: any ChannelBlockedUsersStoring = UserDefaultsChannelBlockedUsersStore(),
-        onSignIn: (() -> Void)? = nil
+        onSignIn: (() -> Void)? = nil,
+        messageSearchDestination: ((Int64) -> AnyView)? = nil,
+        pinnedMessagesDestination: ((Int64) -> AnyView)? = nil,
+        progressBoardDestination: ((Int64) -> AnyView)? = nil
     ) {
         self.club = club
         self.reader = reader
@@ -1699,6 +1891,9 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         self.rulesStore = rulesStore
         self.blockedUsersStore = blockedUsersStore
         self.onSignIn = onSignIn
+        self.messageSearchDestination = messageSearchDestination
+        self.pinnedMessagesDestination = pinnedMessagesDestination
+        self.progressBoardDestination = progressBoardDestination
     }
 
     public var body: some View {
@@ -1740,7 +1935,10 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                     rulesVersion: workspace.rulesVersion,
                     rulesStore: rulesStore,
                     blockedUsersStore: blockedUsersStore,
-                    safetyService: safetyService
+                    safetyService: safetyService,
+                    messageSearchDestination: messageSearchDestination,
+                    pinnedMessagesDestination: pinnedMessagesDestination,
+                    progressBoardDestination: progressBoardDestination
                 )
                 .accessibilityIdentifier("club.channels.ready")
             }
