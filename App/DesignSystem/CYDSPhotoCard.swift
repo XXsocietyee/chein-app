@@ -1,66 +1,147 @@
 import SwiftUI
 
 // G11 design system v2 (DESIGN-SYSTEM.md §6.6 and §7; reference docs/design-ref/refs-1201/cardgrad.jpg).
-// EVERY photo card puts its text on a progressive blur: the photo gets blurrier and darker toward the bottom.
-// It is layered blurs with gradient masks (SwiftUI has no variable blur), implemented here once.
+// EVERY photo card puts its text on a true 6-layer exponential progressive blur: the photo transitions
+// optically from SHARP → CRISP → SOFT → SOFTER → BLURRY → BLURRED toward the bottom behind the caption.
 
-/// The progressive blur of a photo: three blurred copies of the photo, each masked to start lower and blur
-/// more, plus a soft darkening so white text keeps its contrast. Lay it over the photo at the same size.
-/// Reduce Transparency: a plain dark ramp, no blur.
-struct CYProgressiveBlur<Photo: View>: View {
-    private let photo: Photo
-    /// Where the blur starts, as a fraction of the height from the top.
+/// Stepped 6-layer exponential progressive blur overlay for card bottoms (`progressi.ve` reference).
+/// Renders 6 stacked blur layers (`0.6 → 1.6 → 3.2 → 6.0 → 10.5 → 17.0 pt`) across `start...1.0`
+/// (default `0.46...1.0`), each masked to its own overlapping vertical stop band via `LinearGradient`,
+/// plus a bottom-weighted dark legibility scrim (`CYDS.Tone.bg.opacity(0.0 → 0.58)`).
+///
+/// - Reduce Transparency: renders only the strengthened legibility scrim (no blur).
+/// - Reduce Motion: uses a lightweight 3-layer static subset for lower compositing cost.
+struct CYProgressiveCardBlur<Content: View>: View {
+    private struct BlurBand: Identifiable {
+        let id: Int
+        let radius: CGFloat
+        let beginFraction: CGFloat
+        let endFraction: CGFloat
+    }
+
+    /// 6 exponentially stepped blur radii (0.6 → 1.6 → 3.2 → 6.0 → 10.5 → 17.0 pt) with overlapping vertical bands
+    /// spanning 0.0...1.0 of the blur region (SHARP → CRISP → SOFT → SOFTER → BLURRY → BLURRED).
+    private static let progressiveBands: [BlurBand] = [
+        BlurBand(id: 0, radius: 0.6, beginFraction: 0.00, endFraction: 0.25),
+        BlurBand(id: 1, radius: 1.6, beginFraction: 0.16, endFraction: 0.42),
+        BlurBand(id: 2, radius: 3.2, beginFraction: 0.32, endFraction: 0.58),
+        BlurBand(id: 3, radius: 6.0, beginFraction: 0.48, endFraction: 0.74),
+        BlurBand(id: 4, radius: 10.5, beginFraction: 0.64, endFraction: 0.89),
+        BlurBand(id: 5, radius: 17.0, beginFraction: 0.78, endFraction: 1.00)
+    ]
+
+    /// Lightweight 3-layer static fallback when Reduce Motion is enabled.
+    private static let reducedMotionBands: [BlurBand] = [
+        BlurBand(id: 1, radius: 1.6, beginFraction: 0.00, endFraction: 0.45),
+        BlurBand(id: 3, radius: 6.0, beginFraction: 0.34, endFraction: 0.74),
+        BlurBand(id: 5, radius: 17.0, beginFraction: 0.65, endFraction: 1.00)
+    ]
+
+    private let content: Content
+    /// Where the progressive blur starts, as a fraction of the card height from the top (default `0.46`).
     private let start: CGFloat
+    /// Maximum opacity of the bottom-weighted legibility scrim (default `0.58`).
+    private let scrimOpacity: Double
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
-    init(start: CGFloat = 0.45, @ViewBuilder photo: () -> Photo) {
+    init(
+        start: CGFloat = 0.46,
+        scrimOpacity: Double = 0.58,
+        @ViewBuilder content: () -> Content
+    ) {
         self.start = start
-        self.photo = photo()
+        self.scrimOpacity = scrimOpacity
+        self.content = content()
+    }
+
+    private var clampedStart: CGFloat {
+        min(max(start, 0.0), 0.90)
+    }
+
+    private var activeBands: [BlurBand] {
+        reduceMotion ? Self.reducedMotionBands : Self.progressiveBands
     }
 
     var body: some View {
         ZStack {
             if !reduceTransparency {
-                layer(radius: 3, from: start)
-                layer(radius: 9, from: start + 0.15)
-                layer(radius: 22, from: start + 0.3)
+                blurStack
             }
-            darken
+            legibilityScrim
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func layer(radius: CGFloat, from begin: CGFloat) -> some View {
-        photo
-            .blur(radius: radius)
-            .mask(ramp(from: begin, to: min(begin + 0.25, 1)))
+    private var blurStack: some View {
+        ZStack {
+            ForEach(activeBands) { band in
+                blurLayer(band)
+            }
+        }
+        .compositingGroup()
     }
 
-    private var darken: some View {
-        let strong = reduceTransparency || contrast == .increased
-        let end = Color.black.opacity(strong ? 0.85 : 0.5)
+    private func blurLayer(_ band: BlurBand) -> some View {
+        let origin = clampedStart
+        let span = 1.0 - origin
+        let begin = origin + span * band.beginFraction
+        let end = min(origin + span * band.endFraction, 1.0)
+        return content
+            .blur(radius: band.radius)
+            .mask(bandMask(from: begin, to: end))
+    }
+
+    private func bandMask(from begin: CGFloat, to end: CGFloat) -> LinearGradient {
+        let mid = begin + (end - begin) * 0.52
         return LinearGradient(
             stops: [
-                .init(color: .clear, location: start),
-                .init(color: end, location: 1)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    private func ramp(from begin: CGFloat, to end: CGFloat) -> LinearGradient {
-        LinearGradient(
-            stops: [
                 .init(color: .clear, location: begin),
+                .init(color: Color.black.opacity(0.55), location: mid),
                 .init(color: .black, location: end)
             ],
             startPoint: .top,
             endPoint: .bottom
         )
+    }
+
+    private var legibilityScrim: some View {
+        let origin = clampedStart
+        let span = 1.0 - origin
+        let strong = reduceTransparency || contrast == .increased
+        let peak = strong ? max(scrimOpacity, 0.85) : scrimOpacity
+        return LinearGradient(
+            stops: [
+                .init(color: CYDS.Tone.bg.opacity(0.0), location: origin),
+                .init(color: CYDS.Tone.bg.opacity(peak * 0.28), location: origin + span * 0.42),
+                .init(color: CYDS.Tone.bg.opacity(peak * 0.68), location: origin + span * 0.76),
+                .init(color: CYDS.Tone.bg.opacity(peak), location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// Legacy compatibility wrapper around `CYProgressiveCardBlur` so existing `CYProgressiveBlur(start:) { ... }`
+/// call sites automatically inherit the 6-layer exponential progressive blur.
+struct CYProgressiveBlur<Photo: View>: View {
+    private let photo: Photo
+    /// Where the blur starts, as a fraction of the height from the top.
+    private let start: CGFloat
+
+    init(start: CGFloat = 0.46, @ViewBuilder photo: () -> Photo) {
+        self.start = start
+        self.photo = photo()
+    }
+
+    var body: some View {
+        CYProgressiveCardBlur(start: start) {
+            photo
+        }
     }
 }
 
@@ -94,7 +175,7 @@ struct CYPhotoCard<Photo: View, Caption: View>: View {
         return Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay { photo }
-            .overlay { CYProgressiveBlur { photo } }
+            .overlay { CYProgressiveCardBlur { photo } }
             .overlay(alignment: .bottomLeading) { captionStack }
             .clipShape(shape)
             .contentShape(shape)
@@ -158,7 +239,7 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
                 .frame(height: height)
                 .overlay { photo }
                 .clipped()
-                .overlay { CYProgressiveBlur(start: blurStart) { photo } }
+                .overlay { CYProgressiveCardBlur(start: blurStart) { photo } }
                 .overlay { bottomMelt }
                 .overlay(alignment: .top) { topScrim }
                 .overlay(alignment: .top) { topOverlay }
