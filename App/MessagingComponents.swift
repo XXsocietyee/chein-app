@@ -697,3 +697,657 @@ struct MessagingSenderName: View {
         }
     }
 }
+
+// MARK: - Telegram iOS Dark Chat Components
+
+/// Pure OLED black base (`CYDS.Tone.bg`) with an ultra-subtle procedural ambient dot-grid and diagonal topographic contour
+/// pattern (`0.035` white opacity) so the chat feels spatial and alive like Telegram iOS Dark.
+struct CYTelegramChatWallpaper: View {
+    var body: some View {
+        ZStack {
+            CYDS.Tone.bg
+            Canvas { context, size in
+                let ink = Color.white.opacity(0.035)
+                let step: CGFloat = 28
+                let cols = Int(ceil(size.width / step)) + 1
+                let rows = Int(ceil(size.height / step)) + 1
+
+                // Staggered ambient dot-grid
+                for row in 0..<rows {
+                    let xOffset: CGFloat = (row % 2 == 0) ? 0 : step * 0.5
+                    let y = CGFloat(row) * step
+                    for col in 0..<cols {
+                        let x = CGFloat(col) * step + xOffset
+                        let dotRect = CGRect(x: x - 1, y: y - 1, width: 2, height: 2)
+                        context.fill(Path(ellipseIn: dotRect), with: .color(ink))
+                    }
+                }
+
+                // Subtle diagonal topographic arcs
+                let diagonalSpacing: CGFloat = 88
+                var linePath = Path()
+                var offset: CGFloat = -size.height
+                while offset < size.width + size.height {
+                    linePath.move(to: CGPoint(x: offset, y: 0))
+                    linePath.addCurve(
+                        to: CGPoint(x: offset + size.height * 0.6, y: size.height),
+                        control1: CGPoint(x: offset + size.height * 0.25, y: size.height * 0.35),
+                        control2: CGPoint(x: offset + size.height * 0.35, y: size.height * 0.65)
+                    )
+                    offset += diagonalSpacing
+                }
+                context.stroke(linePath, with: .color(ink), lineWidth: 0.75)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Extracts compact `HH:mm` clock text via `IMInboxTime` (China timezone).
+enum CYTelegramClock {
+    static func hm(for raw: String?) -> String? {
+        guard let date = IMInboxTime.parse(raw) else { return nil }
+        switch IMInboxTime.dividerText(date, now: Date()) {
+        case .today(let clock), .yesterday(let clock), .date(_, _, let clock):
+            return clock
+        }
+    }
+}
+
+/// Session-local quote state set by right-swiping a message bubble or choosing Reply in its context menu.
+struct CYIMReplyQuote: Equatable {
+    let messageID: Int
+    let senderLabel: String
+    let preview: String
+}
+
+enum CYTelegramReactions {
+    static let quickSet: [String] = ["❤️", "👍", "🔥", "😂", "😮"]
+}
+
+/// Telegram iOS Dark adaptive tailed bubble with inline bottom-trailing timestamp and outgoing double-check receipt.
+struct CYTelegramMessageBubble<Sender: View, Content: View>: View {
+    let isOwn: Bool
+    let clock: String?
+    var position: ChatGroupPosition = .single
+    var inlineMeta: Bool = false
+    @ViewBuilder let sender: () -> Sender
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var bubbleShape: UnevenRoundedRectangle {
+        let standard: CGFloat = 18
+        let tail: CGFloat = 4
+        let grouped: CGFloat = 8
+        let bottomTrailing = isOwn ? (position.showsTail ? tail : grouped) : standard
+        let bottomLeading = isOwn ? standard : (position.showsTail ? tail : grouped)
+        return UnevenRoundedRectangle(
+            topLeadingRadius: standard,
+            bottomLeadingRadius: bottomLeading,
+            bottomTrailingRadius: bottomTrailing,
+            topTrailingRadius: standard,
+            style: .continuous
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: isOwn ? .trailing : .leading, spacing: CYDS.Space.x1) {
+            sender()
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            bubbleBody
+                .padding(.horizontal, CYDS.Space.x3 + 1)
+                .padding(.vertical, CYDS.Space.x2 + 1)
+                .background(isOwn ? CYDS.Tone.accent : CYDS.Tone.card, in: bubbleShape)
+                .overlay {
+                    if !isOwn {
+                        bubbleShape.stroke(Color.white.opacity(0.06), lineWidth: CYDS.Size.hairline)
+                    }
+                }
+        }
+        .padding(isOwn ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 48)
+        .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var bubbleBody: some View {
+        let ink = isOwn ? CYDS.Tone.onAccent : CYDS.Tone.text
+        let styledContent = content()
+            .cyText(.body)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(ink)
+            .environment(\.imPreviewInk, isOwn ? .sent : .page)
+
+        if inlineMeta && !typeSize.isAccessibilitySize {
+            HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
+                styledContent
+                metaStamp
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 3) {
+                styledContent
+                metaStamp
+            }
+        }
+    }
+
+    @ViewBuilder private var metaStamp: some View {
+        if clock != nil || isOwn {
+            HStack(spacing: 3) {
+                if let clock, !clock.isEmpty {
+                    Text(verbatim: clock)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                }
+                if isOwn {
+                    CYTelegramDoubleCheck()
+                }
+            }
+            .foregroundStyle(isOwn ? CYDS.Tone.onAccent.opacity(0.55) : CYDS.Tone.text2.opacity(0.85))
+        }
+    }
+}
+
+/// Signature Telegram overlapping double-check read receipt icon.
+private struct CYTelegramDoubleCheck: View {
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Image(systemName: "checkmark")
+                .cyText(.caption)
+            Image(systemName: "checkmark")
+                .cyText(.caption)
+                .offset(x: 4)
+        }
+        .padding(.trailing, 4)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Horizontal right-swipe-to-reply interaction (44pt threshold, light haptic, peeking reply icon).
+struct CYTelegramSwipeReplyModifier: ViewModifier {
+    let enabled: Bool
+    let onReply: () -> Void
+    @State private var dragOffset: CGFloat = 0
+    @State private var triggered = false
+    @QuestifyReduceMotion private var reduceMotion
+
+    private let threshold: CGFloat = 44
+
+    func body(content: Content) -> some View {
+        if enabled {
+            ZStack(alignment: .leading) {
+                replyIndicator
+                content
+                    .offset(x: reduceMotion ? 0 : dragOffset)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                    .onChanged { value in
+                        let dx = value.translation.width
+                        let dy = value.translation.height
+                        guard dx > 0, abs(dx) > abs(dy) * 1.4 else { return }
+                        let damped = min(dx * 0.65, 64)
+                        dragOffset = damped
+                        if damped >= threshold, !triggered {
+                            triggered = true
+                            CYHaptics.impactLight.play()
+                        }
+                    }
+                    .onEnded { _ in
+                        let shouldReply = triggered || dragOffset >= threshold
+                        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                            dragOffset = 0
+                        }
+                        triggered = false
+                        if shouldReply { onReply() }
+                    }
+            )
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var replyIndicator: some View {
+        let progress = min(max(dragOffset / threshold, 0), 1)
+        if progress > 0.08 {
+            Image(systemName: "arrowshape.turn.up.left.fill")
+                .cyText(.caption)
+                .foregroundStyle(triggered ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .frame(width: 28, height: 28)
+                .background(triggered ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
+                .scaleEffect(reduceMotion ? 1 : (0.5 + 0.5 * progress))
+                .opacity(Double(progress))
+                .padding(.leading, CYDS.Space.x1)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    func cyTelegramSwipeToReply(enabled: Bool, onReply: @escaping () -> Void) -> some View {
+        modifier(CYTelegramSwipeReplyModifier(enabled: enabled, onReply: onReply))
+    }
+}
+
+/// Compact reaction pills attached below a message bubble.
+struct CYTelegramReactionBar: View {
+    let reactions: [String]
+    let isOwn: Bool
+    let onToggle: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x1 + 2) {
+            ForEach(reactions, id: \.self) { emoji in
+                Button {
+                    onToggle(emoji)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(verbatim: emoji)
+                            .cyText(.caption)
+                        Text(verbatim: "1")
+                            .cyText(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, 3)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous)
+                            .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
+        .padding(.leading, isOwn ? 0 : 36)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Reply quote banner anchored right above the Telegram composer bar.
+struct CYTelegramReplyBanner: View {
+    let quote: CYIMReplyQuote
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Capsule()
+                .fill(CYDS.Tone.accent)
+                .frame(width: 2.5, height: 30)
+                .accessibilityHidden(true)
+            Image(systemName: "arrowshape.turn.up.left.fill")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: quote.senderLabel)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Text(verbatim: quote.preview)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: CYDS.Space.x1)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark.circle.fill")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "取消回复"))
+            .accessibilityIdentifier("im.chat.replyBanner.dismiss")
+        }
+        .padding(.leading, CYDS.Space.x3)
+        .padding(.trailing, CYDS.Space.x1)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityIdentifier("im.chat.replyBanner")
+    }
+}
+
+/// Telegram iOS Dark glass capsule composer reusing `MessageComposerModel` and preserving every existing
+/// send/retry/flight/receipt flow and accessibility identifier.
+@MainActor struct CYTelegramMessageComposer: View {
+    @StateObject private var model: MessageComposerModel
+    let identity: MessagingReadIdentity?
+    let conversationReady: Bool
+    var blockedReasonKey: LocalizedStringKey? = nil
+    let canReply: () -> Bool
+    let createPoll: (() -> Void)?
+    var attach: ((IMComposerPlusItem) -> Void)? = nil
+    var pickRoute: (() -> Void)? = nil
+    let flight: IMSendFlight?
+    let replyingTo: CYIMReplyQuote?
+    let onDismissReply: () -> Void
+    let onAcknowledged: (MessagingMessage) -> Void
+
+    @QuestifyReduceMotion private var reduceMotion
+    @StateObject private var idleFlight = IMSendFlight()
+    @Environment(\.locale) private var locale
+    @State private var confirmsRetry = false
+    @FocusState private var typing: Bool
+
+    init(
+        coordinator: MessageActionCoordinator,
+        identity: MessagingReadIdentity?,
+        conversationReady: Bool,
+        blockedReasonKey: LocalizedStringKey? = nil,
+        canReply: @escaping () -> Bool = { true },
+        createPoll: (() -> Void)? = nil,
+        flight: IMSendFlight? = nil,
+        attach: ((IMComposerPlusItem) -> Void)? = nil,
+        pickRoute: (() -> Void)? = nil,
+        replyingTo: CYIMReplyQuote? = nil,
+        onDismissReply: @escaping () -> Void = {},
+        onAcknowledged: @escaping (MessagingMessage) -> Void
+    ) {
+        self.createPoll = createPoll
+        self.flight = flight
+        self.attach = attach
+        self.pickRoute = pickRoute
+        self.blockedReasonKey = blockedReasonKey
+        self.replyingTo = replyingTo
+        self.onDismissReply = onDismissReply
+        _model = StateObject(wrappedValue: MessageComposerModel(coordinator))
+        self.identity = identity
+        self.conversationReady = conversationReady
+        self.canReply = canReply
+        self.onAcknowledged = onAcknowledged
+    }
+
+    private var ready: Bool {
+        conversationReady && canReply() && model.appearance != nil
+            && model.coordinator.isConfigured && model.coordinator.isCurrentAccount
+    }
+
+    private var placeholderKey: LocalizedStringKey {
+        if conversationReady && !canReply() { return "message.send.placeholder.noReply" }
+        return conversationReady ? "message.send.placeholder" : "message.send.placeholder.unavailable"
+    }
+
+    private var canCompose: Bool {
+        ready && model.state != .sending && model.state != .outcomeUnknown && model.state != .closed
+    }
+
+    private var draftIsEmpty: Bool {
+        model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            statusStrip
+            if let quote = replyingTo {
+                CYTelegramReplyBanner(quote: quote, onDismiss: onDismissReply)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+            composerRow
+            if !conversationReady {
+                Text(blockedReasonKey ?? "message.send.historyRequired")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x2)
+        .background(CYDS.Tone.bg.opacity(0.9))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(CYDS.Tone.hairline.opacity(0.6))
+                .frame(height: CYDS.Size.hairline)
+        }
+        .privacySensitive()
+        .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: replyingTo)
+        .onAppear { model.observe() }
+        .onChange(of: model.state) { _, state in
+            if ready, case .acknowledged(let receipt) = state { onAcknowledged(receipt) }
+            switch state {
+            case .sending: break
+            case .acknowledged: if !ready { flight?.cancel() }
+            default: flight?.cancel()
+            }
+        }
+        .onChange(of: identity) { _, _ in
+            let visible = model.appearance != nil
+            model.retire()
+            model.draft = ""
+            confirmsRetry = false
+            if visible { model.observe() }
+        }
+        .onChange(of: canReply()) { _, allowed in
+            if !allowed { model.invalidateQueued(); confirmsRetry = false }
+        }
+        .onDisappear {
+            model.retire()
+            confirmsRetry = false
+            typing = false
+            flight?.cancel()
+        }
+        .cySheet(isPresented: $confirmsRetry) {
+            CYConfirmSheet(
+                title: appLocalized("message.send.retryTitle", locale: locale),
+                message: appLocalized("message.send.retryHint", locale: locale),
+                confirmTitle: appLocalized("message.send.retry", locale: locale)
+            ) {
+                guard let clientID = model.coordinator.pendingClientMessageID,
+                      let token = model.prepare(.retry(clientID), identity: identity, canReply: ready) else { return }
+                Task { await model.perform(token, canReply: { ready }) }
+            }
+            .cyDomainSheet(detents: [.peek, .half])
+        }
+    }
+
+    @ViewBuilder private var statusStrip: some View {
+        switch model.state {
+        case .sending, .acknowledged, .idle:
+            EmptyView()
+        case .outcomeUnknown, .rejected:
+            Text(LocalizedStringKey(model.state == .outcomeUnknown ? "message.send.unknown" : "message.send.rejected"))
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.danger)
+                .accessibilityIdentifier("message.send.issue")
+            if let row = RequestReferenceRow(pathFragment: "/api/im/") { row }
+            if let text = model.coordinator.pendingText {
+                Text(verbatim: text)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(3)
+            }
+            Button("message.send.retry") { confirmsRetry = true }
+                .disabled(!ready)
+                .accessibilityIdentifier("message.send.retry")
+        case .closed:
+            Text("message.send.closed")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+
+    private var composerRow: some View {
+        HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
+            leadingControls
+            inputCapsule
+            sendButton
+        }
+    }
+
+    @ViewBuilder private var leadingControls: some View {
+        if let attach {
+            Menu {
+                ForEach(IMComposerPlusItem.allCases) { item in
+                    if item != .poll || createPoll != nil {
+                        Button {
+                            if item == .poll { createPoll?() } else { attach(item) }
+                        } label: {
+                            Label(LocalizedStringKey("im.composer.plus." + item.rawValue), systemImage: item.systemImage)
+                        }
+                        .accessibilityIdentifier("im.composer.plus." + item.rawValue)
+                    }
+                }
+            } label: {
+                circleAccessoryIcon("plus", active: canCompose)
+            }
+            .disabled(!canCompose)
+            .accessibilityLabel(Text("im.composer.plus"))
+            .accessibilityIdentifier("im.composer.plus")
+        } else if let createPoll {
+            Button(action: createPoll) {
+                circleAccessoryIcon("plus", active: canCompose)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("poll.create"))
+            .accessibilityIdentifier("poll.createEntry")
+        }
+
+        if let pickRoute {
+            Button(action: pickRoute) {
+                circleAccessoryIcon("map", active: canCompose)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canCompose)
+            .accessibilityLabel(Text("im.composer.plus.route"))
+            .accessibilityIdentifier("im.composer.routePicker")
+        }
+    }
+
+    private func circleAccessoryIcon(_ symbol: String, active: Bool) -> some View {
+        Image(systemName: symbol)
+            .cyText(.bodyMedium)
+            .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text3)
+            .frame(width: 36, height: 36)
+            .cyGlass(in: Circle())
+            .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline))
+            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+    }
+
+    private var inputCapsule: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        return ZStack(alignment: .topLeading) {
+            TextField(placeholderKey, text: $model.draft, axis: .vertical)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1...5)
+                .textFieldStyle(.plain)
+                .padding(.vertical, 10)
+                .padding(.horizontal, CYDS.Space.x4)
+                .focused($typing)
+                .disabled(!model.acceptsTyping)
+                .accessibilityIdentifier("message.send.input")
+            CYTelegramComposerFieldSlot(
+                flight: flight ?? idleFlight,
+                fieldIsEmpty: model.draft.isEmpty,
+                showsReceipt: isAcknowledged && !typing
+            )
+        }
+        .frame(minHeight: 40)
+        .background(CYDS.Tone.card, in: shape)
+        .overlay(shape.stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .cyAnimation(CYMotion.fade, value: model.state == .sending)
+    }
+
+    private var isAcknowledged: Bool {
+        if case .acknowledged = model.state { return true }
+        return false
+    }
+
+    private var sendButton: some View {
+        let live = !(draftIsEmpty || !canCompose)
+        let sending = model.state == .sending
+        let filled = live || sending
+        return Button {
+            typing = false
+            guard let token = model.prepare(.send(model.draft), identity: identity, canReply: ready) else { return }
+            flight?.launch(model.draft)
+            let activeFlight = flight
+            Task {
+                let accepted = await model.perform(token, canReply: { ready })
+                if !accepted { activeFlight?.cancel() }
+            }
+        } label: {
+            ZStack {
+                Image(systemName: "arrow.up")
+                    .cyText(.bodyMedium)
+                    .opacity(sending ? 0 : 1)
+                    .scaleEffect(sending && !reduceMotion ? 0.25 : 1)
+                    .blur(radius: sending && !reduceMotion ? 4 : 0)
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(CYDS.Tone.onAccent)
+                    .opacity(sending ? 1 : 0)
+                    .scaleEffect(sending || reduceMotion ? 1 : 0.25)
+                    .blur(radius: sending || reduceMotion ? 0 : 4)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(filled ? CYDS.Tone.onAccent : CYDS.Tone.text3)
+            .frame(width: 36, height: 36)
+            .background {
+                if filled {
+                    Circle().fill(CYDS.Tone.accent)
+                } else {
+                    Circle()
+                        .fill(Color.clear)
+                        .cyGlass(in: Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline))
+                }
+            }
+            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+            .animation(CYMotion.press, value: live)
+            .cyAnimation(CYMotion.smooth, value: sending)
+        }
+        .accessibilityLabel(Text("message.send.button"))
+        .accessibilityValue(sending ? Text("message.send.sending") : Text(verbatim: ""))
+        .sensoryFeedback(.impact(weight: .light), trigger: model.draft.isEmpty)
+        .buttonStyle(.plain)
+        .disabled(!canCompose || draftIsEmpty)
+        .accessibilityIdentifier("message.send.button")
+    }
+}
+
+private struct CYTelegramComposerFieldSlot: View {
+    @ObservedObject var flight: IMSendFlight
+    let fieldIsEmpty: Bool
+    let showsReceipt: Bool
+    var body: some View {
+        if let ghost = flight.ghost, fieldIsEmpty {
+            IMSendGhost(text: ghost, key: flight.ghostKey, namespace: flight.namespace, fill: CYDS.Tone.card)
+        } else if showsReceipt, fieldIsEmpty {
+            CYTelegramComposerReceipt()
+        }
+    }
+}
+
+private struct CYTelegramComposerReceipt: View {
+    @State private var wordsIn = false
+    var body: some View {
+        Text("message.send.accepted")
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text2)
+            .opacity(wordsIn ? 1 : 0)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 10)
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("message.send.receipt")
+            .transition(.asymmetric(insertion: .identity, removal: AnyTransition.opacity.animation(CYMotion.exit)))
+            .onAppear {
+                withAnimation(CYMotion.enter.delay(CYMotion.Duration.standard * 0.5)) { wordsIn = true }
+            }
+    }
+}
