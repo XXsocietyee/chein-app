@@ -1402,7 +1402,7 @@ import QuestifyCore
                     .disabled(owner.busy).accessibilityIdentifier("roam.live.finish")
                 }
             }
-            .padding(.horizontal).padding(.vertical, 8)
+            .padding(.horizontal).padding(.vertical, CYDS.Space.x2)
         }
     }
     /// 开始 tapped: start through the same path as before. A refused start re-enables the button.
@@ -1552,7 +1552,7 @@ import QuestifyCore
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
                             if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, CYDS.Space.x1)
                 }
             }
             ForEach(owner.places) { place in
@@ -1571,7 +1571,7 @@ import QuestifyCore
                         if selectedPlaceID == place.id {
                             placeCardActions(place)
                         }
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, CYDS.Space.x1)
                 }
             }
         }
@@ -2346,7 +2346,7 @@ struct RoamCheckinTarget: Identifiable {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Image(systemName: "storefront.fill").foregroundStyle(.white).padding(8)
+                Image(systemName: "storefront.fill").foregroundStyle(.white).padding(CYDS.Space.x2)
             }
         }
         .frame(width: 40, height: 40)

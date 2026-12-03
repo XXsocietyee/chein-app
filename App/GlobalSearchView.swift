@@ -622,7 +622,7 @@ import SwiftUI
                 .background(.fill.tertiary, in: Capsule())
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, CYDS.Space.x1)
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
