@@ -378,6 +378,7 @@ import SwiftUI
                             setKeyword(keyword); Task { await search() }
                         }
                         .disabled(!reader.isConfigured)
+                        .cyFluidSearchBead(index: index, isVisible: isVisible)
                         .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
                 }
@@ -398,7 +399,7 @@ import SwiftUI
                 if !categories.isEmpty {
                     // P18: category shortcuts as system capsules in one wrapping row (no cover art or scrim).
                     capsuleLayout {
-                        ForEach(categories) { category in
+                        ForEach(Array(categories.enumerated()), id: \.element.id) { index, category in
                             // MP 类别 tiles carry an icon beside the name (utils/category-icon.js): the DS chip, icon + name.
                             CYFilterChip(
                                 verbatim: category.name,
@@ -408,6 +409,7 @@ import SwiftUI
                                 guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }
                                 var next = filter; next.categoryID = category.id; applyFilter(next)
                             }
+                            .cyFluidSearchBead(index: index, isVisible: isVisible)
                             .accessibilityAddTraits(filter.categoryID == category.id ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
@@ -740,11 +742,12 @@ import SwiftUI
             }
             if !visible.isEmpty {
                 VStack(spacing: CYDS.Space.x3) {
-                    ForEach(visible) { row in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, row in
                         NavigationLink { destination(row.destination) } label: {
                             GlobalSearchResultCard(row: row, offline: reader.isOfflineExample)
                         }
                         .buttonStyle(.plain)
+                        .cyFluidSearchBead(index: index, isVisible: !loading)
                         .accessibilityIdentifier("searchMap.result.\(row.id)")
                     }
                 }
@@ -812,9 +815,11 @@ import SwiftUI
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
                 CYFilterChip("searchMap.all", systemImage: CYChipIcons.all, isSelected: searchModel.scope == nil) { searchModel.scope = nil }
-                ForEach(searchModel.kinds, id: \.self) { kind in
+                    .cyFluidSearchBead(index: 0, isVisible: !loading)
+                ForEach(Array(searchModel.kinds.enumerated()), id: \.element) { index, kind in
                     CYFilterChip(kind.titleKey, systemImage: Self.scopeIcon(for: kind), count: Int(searchModel.scopeCounts[kind] ?? ""),
                                  isSelected: searchModel.scope == kind) { searchModel.scope = kind }
+                        .cyFluidSearchBead(index: index + 1, isVisible: !loading)
                 }
             }
         }

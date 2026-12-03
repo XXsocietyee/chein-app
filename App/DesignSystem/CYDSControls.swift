@@ -1513,3 +1513,865 @@ struct CYGlassAuthoringDock<ID: Hashable>: View {
         }
     }
 }
+
+// MARK: - V15 Fluid Liquid Glass Physics (F = -kx - cv)
+
+/// Shared real-spring-physics (`F = -kx - cv`) curves for the 7 Liquid Glass micro-interaction primitives.
+/// All raw spring parameters live inside `App/DesignSystem` so screen files stay at 0 motion-lint violations.
+enum CYFluidSpring {
+    /// 00:00–00:02 Select · Stretch — "A neck thins, then snaps. Like a drop leaving a tap."
+    static func selectStretch(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(stiffness: 320, damping: 22)
+    }
+
+    /// 00:03–00:05 Dropdown Menu · Open — "Small, it pulls itself round. Like every drop of water."
+    static func menuMorph(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(stiffness: 340, damping: 22)
+    }
+
+    /// 00:06–00:08 Popover · Unfold — "It lands past its size, then settles. Like jelly set on a plate."
+    static func popoverUnfold(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(stiffness: 260, damping: 17)
+    }
+
+    /// 00:09–00:11 Accordion · Expand — "It grows, and the others make room. Like a bubble among bubbles."
+    static func bubbleExpand(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.82)
+    }
+
+    /// 00:12–00:14 Accordion · Part as tiles — "A little past, then home. Like a weight on a spring."
+    static func tilePart(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(stiffness: 300, damping: 20)
+    }
+
+    /// 00:15–00:17 Dialog · Rise — "It rises a touch past its place. Like a float coming up."
+    static func dialogRise(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(stiffness: 280, damping: 20)
+    }
+
+    /// 00:18–00:23 Search · Find — "A thread breaks into beads. Like dew on a spider's silk."
+    static func searchBead(index: Int, reduceMotion: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        let clamped = min(max(index, 0), 8)
+        return .interpolatingSpring(stiffness: 290, damping: 21)
+            .delay(Double(clamped) * 0.035)
+    }
+}
+
+// MARK: 1. CYFluidSelect (Select · Stretch)
+
+struct CYFluidSelectOption<ID: Hashable>: Identifiable {
+    let id: ID
+    let title: String
+    var subtitle: String? = nil
+    var systemImage: String? = nil
+}
+
+/// 00:00–00:02 Select · Stretch — OLED dark glass capsule trigger that stretches a brief translucent
+/// connecting neck before snapping open into a detached rounded glass dropdown card.
+struct CYFluidSelect<ID: Hashable>: View {
+    let label: String
+    @Binding var selection: ID
+    let options: [CYFluidSelectOption<ID>]
+    var accessibilityID: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isExpanded = false
+    @State private var neckStretching = false
+    @State private var tapTick = 0
+
+    private var selectedOption: CYFluidSelectOption<ID>? {
+        options.first(where: { $0.id == selection }) ?? options.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            triggerCapsule
+            if isExpanded {
+                connectingNeck
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                dropdownCard
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .top)))
+            }
+        }
+        .animation(CYFluidSpring.selectStretch(reduceMotion: reduceMotion), value: isExpanded)
+        .animation(CYFluidSpring.selectStretch(reduceMotion: reduceMotion), value: neckStretching)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+
+    private var triggerCapsule: some View {
+        Button {
+            toggleExpanded()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                if !label.isEmpty {
+                    Text(verbatim: label)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                if let icon = selectedOption?.systemImage {
+                    Image(systemName: icon)
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                Text(verbatim: selectedOption?.title ?? "")
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Spacer(minLength: CYDS.Space.x1)
+                Image(systemName: "chevron.down")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(minHeight: CYDS.Size.touch)
+            .background(CYDS.Tone.card, in: Capsule())
+            .cyGlass(in: Capsule())
+            .overlay(
+                Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(OptionalAccessibilityID(id: accessibilityID))
+    }
+
+    private var connectingNeck: some View {
+        HStack {
+            Spacer()
+            Capsule()
+                .fill(CYDS.Tone.raised.opacity(neckStretching ? 0.65 : 0.16))
+                .cyGlass(in: Capsule())
+                .frame(width: neckStretching ? 26 : 10, height: neckStretching ? 10 : 5)
+            Spacer()
+        }
+        .padding(.vertical, CYDS.Space.x1)
+        .accessibilityHidden(true)
+    }
+
+    private var dropdownCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(spacing: CYDS.Space.x1) {
+            ForEach(options) { option in
+                optionRow(option)
+            }
+        }
+        .padding(CYDS.Space.x2)
+        .background(CYDS.Tone.card, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+    }
+
+    private func optionRow(_ option: CYFluidSelectOption<ID>) -> some View {
+        let isSelected = option.id == selection
+        let rowShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return Button {
+            selection = option.id
+            tapTick += 1
+            withAnimation(CYFluidSpring.selectStretch(reduceMotion: reduceMotion)) {
+                neckStretching = false
+                isExpanded = false
+            }
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                if let icon = option.systemImage {
+                    Image(systemName: icon)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .frame(width: 20)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: option.title)
+                        .cyText(.bodyCompact, weight: isSelected ? .semibold : .regular)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if let subtitle = option.subtitle, !subtitle.isEmpty {
+                        Text(verbatim: subtitle)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.accent)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Size.touch)
+            .background(isSelected ? CYDS.Tone.raised : Color.clear, in: rowShape)
+            .contentShape(rowShape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func toggleExpanded() {
+        tapTick += 1
+        let opening = !isExpanded
+        if opening {
+            neckStretching = true
+            isExpanded = true
+            if !reduceMotion {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 140_000_000)
+                    neckStretching = false
+                }
+            } else {
+                neckStretching = false
+            }
+        } else {
+            neckStretching = false
+            isExpanded = false
+        }
+    }
+}
+
+// MARK: 2. CYFluidMenu (Dropdown Menu · Open)
+
+struct CYFluidMenuItem: Identifiable {
+    let id: String
+    let title: String
+    let systemImage: String
+    var role: ButtonRole? = nil
+    let action: () -> Void
+}
+
+/// 00:03–00:05 Dropdown Menu · Open — Compact glass capsule trigger that pulls round and morphs
+/// with spring overshoot (`matchedGeometryEffect`) into a floating glass action menu.
+struct CYFluidMenu: View {
+    var title: String? = nil
+    var systemImage: String = "ellipsis"
+    let items: [CYFluidMenuItem]
+    var accessibilityID: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var menuShell
+    @State private var isExpanded = false
+    @State private var tapTick = 0
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            if isExpanded {
+                expandedMenu
+                    .transition(.opacity.combined(with: .scale(scale: 0.90, anchor: .topTrailing)))
+            } else {
+                compactTrigger
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
+            }
+        }
+        .animation(CYFluidSpring.menuMorph(reduceMotion: reduceMotion), value: isExpanded)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+
+    private var compactTrigger: some View {
+        Button {
+            tapTick += 1
+            isExpanded = true
+        } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: systemImage)
+                    .cyText(.label, weight: .semibold)
+                if let title, !title.isEmpty {
+                    Text(verbatim: title)
+                        .cyText(.label, weight: .semibold)
+                }
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, title == nil ? CYDS.Space.x3 : CYDS.Space.x4)
+            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .background(CYDS.Tone.card, in: Capsule())
+            .cyGlass(in: Capsule())
+            .overlay(
+                Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+            .matchedGeometryEffect(id: "cyFluidMenuShell", in: menuShell)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(OptionalAccessibilityID(id: accessibilityID))
+    }
+
+    private var expandedMenu: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            ForEach(items) { item in
+                menuRow(item)
+            }
+        }
+        .padding(CYDS.Space.x2)
+        .frame(minWidth: 196)
+        .background(CYDS.Tone.card, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .matchedGeometryEffect(id: "cyFluidMenuShell", in: menuShell)
+    }
+
+    private func menuRow(_ item: CYFluidMenuItem) -> some View {
+        let isDestructive = item.role == .destructive
+        let tint = isDestructive ? CYDS.Tone.danger : CYDS.Tone.text
+        let rowShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return Button(role: item.role) {
+            tapTick += 1
+            isExpanded = false
+            item.action()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: item.systemImage)
+                    .cyText(.bodyCompact, weight: .medium)
+                    .foregroundStyle(tint)
+                    .frame(width: 20)
+                Text(verbatim: item.title)
+                    .cyText(.bodyCompact, weight: .medium)
+                    .foregroundStyle(tint)
+                Spacer(minLength: CYDS.Space.x2)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(rowShape)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: 3. CYFluidPopover (Popover · Unfold)
+
+struct CYFluidPopoverOption<ID: Hashable>: Identifiable {
+    let id: ID
+    let title: String
+    var detail: String? = nil
+    var systemImage: String? = nil
+}
+
+/// 00:06–00:08 Popover · Unfold — Dark glass pill trigger that unfolds with jelly-like overshoot
+/// (`stiffness: 260, damping: 17`) into a dark glass popover panel with header + selectable option rows.
+struct CYFluidPopover<ID: Hashable>: View {
+    let icon: String
+    let title: String
+    let headerTitle: String
+    let options: [CYFluidPopoverOption<ID>]
+    @Binding var selection: ID
+    var accessibilityID: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isOpen = false
+    @State private var tapTick = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            triggerPill
+            if isOpen {
+                popoverPanel
+                    .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .topLeading)))
+            }
+        }
+        .animation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion), value: isOpen)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+
+    private var triggerPill: some View {
+        Button {
+            tapTick += 1
+            isOpen.toggle()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: icon)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: title)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip + CYDS.Space.x2)
+            .background(CYDS.Tone.card, in: Capsule())
+            .cyGlass(in: Capsule())
+            .overlay(
+                Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(OptionalAccessibilityID(id: accessibilityID))
+    }
+
+    private var popoverPanel: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: icon)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: headerTitle)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.top, CYDS.Space.x1)
+
+            Divider().overlay(CYDS.Tone.hairline)
+
+            VStack(spacing: CYDS.Space.x1) {
+                ForEach(options) { option in
+                    popoverOptionRow(option)
+                }
+            }
+        }
+        .padding(CYDS.Space.x2)
+        .background(CYDS.Tone.card, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+    }
+
+    private func popoverOptionRow(_ option: CYFluidPopoverOption<ID>) -> some View {
+        let isSelected = option.id == selection
+        let rowShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return Button {
+            selection = option.id
+            tapTick += 1
+            isOpen = false
+        } label: {
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                if let icon = option.systemImage {
+                    Image(systemName: icon)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .frame(width: 20)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: option.title)
+                        .cyText(.bodyCompact, weight: isSelected ? .semibold : .regular)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if let detail = option.detail, !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.accent)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Size.touch)
+            .background(isSelected ? CYDS.Tone.raised : Color.clear, in: rowShape)
+            .contentShape(rowShape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: 4. CYFluidBubbleAccordion (Accordion · Expand)
+
+struct CYFluidBubbleItem: Identifiable {
+    let id: String
+    let title: String
+    var subtitle: String? = nil
+    let detail: String
+    var systemImage: String? = nil
+}
+
+/// 00:09–00:11 Accordion · Expand — Stacked glass capsule pills (`+ Title`) where tapping one organically
+/// expands it into a rounded glass card while adjacent pills smoothly push apart, with up/down stepper arrows.
+struct CYFluidBubbleAccordion: View {
+    let items: [CYFluidBubbleItem]
+    var showsStepper: Bool = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expandedID: String?
+    @State private var tapTick = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                bubbleRow(item, index: index)
+            }
+        }
+        .animation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion), value: expandedID)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+
+    private func bubbleRow(_ item: CYFluidBubbleItem, index: Int) -> some View {
+        let isExpanded = expandedID == item.id
+        let radius: CGFloat = isExpanded ? CYDS.Radius.card : CYDS.Radius.pill
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+
+        return VStack(alignment: .leading, spacing: isExpanded ? CYDS.Space.x3 : 0) {
+            HStack(spacing: CYDS.Space.x2) {
+                Button {
+                    tapTick += 1
+                    expandedID = isExpanded ? nil : item.id
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: isExpanded ? (item.systemImage ?? "minus") : "plus")
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(isExpanded ? CYDS.Tone.accent : CYDS.Tone.text2)
+                            .frame(width: 20)
+                        Text(verbatim: item.title)
+                            .cyText(isExpanded ? .cardTitle : .label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        if !isExpanded, let subtitle = item.subtitle, !subtitle.isEmpty {
+                            Text(verbatim: "· \(subtitle)")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if isExpanded && showsStepper && items.count > 1 {
+                    stepperControls(for: index)
+                }
+            }
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if let subtitle = item.subtitle, !subtitle.isEmpty {
+                        Text(verbatim: subtitle)
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    Text(verbatim: item.detail)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, isExpanded ? CYDS.Space.x4 : CYDS.Space.x1)
+        .frame(maxWidth: isExpanded ? .infinity : nil, alignment: .leading)
+        .background(isExpanded ? CYDS.Tone.card : CYDS.Tone.raised, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityIdentifier("fluidBubble.\(item.id)")
+    }
+
+    private func stepperControls(for index: Int) -> some View {
+        let canUp = index > 0
+        let canDown = index + 1 < items.count
+        return HStack(spacing: CYDS.Space.x1) {
+            Button {
+                guard canUp else { return }
+                tapTick += 1
+                expandedID = items[index - 1].id
+            } label: {
+                Image(systemName: "chevron.up")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(canUp ? CYDS.Tone.text : CYDS.Tone.text3)
+                    .frame(width: 32, height: 32)
+                    .background(CYDS.Tone.raised, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canUp)
+            .accessibilityLabel(Text(verbatim: "上一个"))
+
+            Button {
+                guard canDown else { return }
+                tapTick += 1
+                expandedID = items[index + 1].id
+            } label: {
+                Image(systemName: "chevron.down")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(canDown ? CYDS.Tone.text : CYDS.Tone.text3)
+                    .frame(width: 32, height: 32)
+                    .background(CYDS.Tone.raised, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canDown)
+            .accessibilityLabel(Text(verbatim: "下一个"))
+        }
+    }
+}
+
+// MARK: 5. CYFluidTileAccordion (Accordion · Part as tiles)
+
+struct CYFluidTileItem: Identifiable {
+    let id: String
+    let title: String
+    let answer: String
+    var systemImage: String? = nil
+}
+
+/// 00:12–00:14 Accordion · Part as tiles — Stacked rounded tiles that physically split apart with an
+/// animated gap around the expanded tile using `interpolatingSpring(stiffness: 300, damping: 20)`.
+struct CYFluidTileAccordion: View {
+    let items: [CYFluidTileItem]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expandedID: String?
+    @State private var tapTick = 0
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            ForEach(items) { item in
+                tileRow(item)
+            }
+        }
+        .animation(CYFluidSpring.tilePart(reduceMotion: reduceMotion), value: expandedID)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+
+    private func tileRow(_ item: CYFluidTileItem) -> some View {
+        let isExpanded = expandedID == item.id
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+
+        return VStack(alignment: .leading, spacing: isExpanded ? CYDS.Space.x3 : 0) {
+            Button {
+                tapTick += 1
+                expandedID = isExpanded ? nil : item.id
+            } label: {
+                HStack(spacing: CYDS.Space.x3) {
+                    if let icon = item.systemImage {
+                        Image(systemName: icon)
+                            .cyText(.bodyCompact, weight: .semibold)
+                            .foregroundStyle(isExpanded ? CYDS.Tone.accent : CYDS.Tone.text2)
+                            .frame(width: 24)
+                    }
+                    Text(verbatim: item.title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: CYDS.Space.x2)
+                    Image(systemName: "chevron.down")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                Divider().overlay(CYDS.Tone.hairline)
+                Text(verbatim: item.answer)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .padding(.vertical, isExpanded ? CYDS.Space.x2 : 0)
+        .accessibilityIdentifier("fluidTile.\(item.id)")
+    }
+}
+
+// MARK: 6. CYFluidDialog (Dialog · Rise)
+
+/// 00:15–00:17 Dialog · Rise — Dark glass modal dialog rising from `scaleEffect(0.92)` + `offset(y: 18)`
+/// with spring overshoot (`stiffness: 280, damping: 20`) into a crisp dark glass card. No ✕ close button.
+struct CYFluidDialog<Content: View>: View {
+    @Binding var isPresented: Bool
+    let title: String
+    var subtitle: String? = nil
+    var cancelTitle: String = "取消"
+    var confirmTitle: String = "确认"
+    var confirmRole: ButtonRole? = nil
+    let onConfirm: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+    @State private var hapticTick = 0
+
+    var body: some View {
+        ZStack {
+            if isPresented {
+                CYDS.Tone.scrim
+                    .ignoresSafeArea()
+                    .onTapGesture { dismiss() }
+                    .transition(.opacity)
+
+                dialogCard
+                    .scaleEffect(appeared ? 1 : 0.92)
+                    .offset(y: appeared ? 0 : 18)
+                    .opacity(appeared ? 1 : 0)
+                    .padding(.horizontal, CYDS.Space.x6)
+                    .onAppear {
+                        withAnimation(CYFluidSpring.dialogRise(reduceMotion: reduceMotion)) {
+                            appeared = true
+                        }
+                    }
+                    .onDisappear {
+                        appeared = false
+                    }
+            }
+        }
+        .animation(CYFluidSpring.dialogRise(reduceMotion: reduceMotion), value: isPresented)
+        .sensoryFeedback(.impact(weight: .light), trigger: hapticTick)
+    }
+
+    private var dialogCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: title)
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+
+            content()
+
+            HStack(spacing: CYDS.Space.x3) {
+                Button {
+                    dismiss()
+                } label: {
+                    Text(verbatim: cancelTitle)
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CYDS.Size.button)
+                        .background(CYDS.Tone.raised, in: Capsule())
+                        .cyGlass(in: Capsule())
+                        .overlay(
+                            Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                        )
+                }
+                .buttonStyle(.plain)
+
+                Button(role: confirmRole) {
+                    hapticTick += 1
+                    isPresented = false
+                    onConfirm()
+                } label: {
+                    Text(verbatim: confirmTitle)
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(confirmRole == .destructive ? CYDS.Tone.text : CYDS.Tone.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CYDS.Size.button)
+                        .background(confirmRole == .destructive ? CYDS.Tone.danger : CYDS.Tone.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(CYDS.Space.x5)
+        .frame(maxWidth: CYDS.Size.modalMaxWidth + CYDS.Space.x6)
+        .background(CYDS.Tone.card, in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+    }
+
+    private func dismiss() {
+        hapticTick += 1
+        isPresented = false
+    }
+}
+
+extension View {
+    func cyFluidDialog<Content: View>(
+        isPresented: Binding<Bool>,
+        title: String,
+        subtitle: String? = nil,
+        cancelTitle: String = "取消",
+        confirmTitle: String = "确认",
+        confirmRole: ButtonRole? = nil,
+        onConfirm: @escaping () -> Void,
+        @ViewBuilder content: @escaping () -> Content = { EmptyView() }
+    ) -> some View {
+        overlay {
+            CYFluidDialog(
+                isPresented: isPresented,
+                title: title,
+                subtitle: subtitle,
+                cancelTitle: cancelTitle,
+                confirmTitle: confirmTitle,
+                confirmRole: confirmRole,
+                onConfirm: onConfirm,
+                content: content
+            )
+        }
+    }
+}
+
+// MARK: 7. CYFluidSearchBeadModifier (Search · Find)
+
+/// 00:18–00:23 Search · Find — "A thread breaks into beads. Like dew on a spider's silk."
+/// Staggered spring-cascade modifier (`stiffness: 290, damping: 21`, per-index delay `min(index, 8) * 0.035s`).
+struct CYFluidSearchBeadModifier: ViewModifier {
+    let index: Int
+    let isVisible: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settled = false
+
+    private var active: Bool { isVisible && settled }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(active ? 1 : 0.88)
+            .offset(y: active ? 0 : 10)
+            .opacity(active ? 1 : 0)
+            .animation(CYFluidSpring.searchBead(index: index, reduceMotion: reduceMotion), value: active)
+            .onAppear {
+                guard isVisible else { return }
+                if reduceMotion {
+                    settled = true
+                } else {
+                    settled = false
+                    Task { @MainActor in
+                        settled = true
+                    }
+                }
+            }
+            .onChange(of: isVisible) { _, visible in
+                if visible {
+                    settled = true
+                } else {
+                    settled = false
+                }
+            }
+    }
+}
+
+extension View {
+    /// Cascades search filter chips and result cards into view like dew beads forming along a silk thread.
+    func cyFluidSearchBead(index: Int, isVisible: Bool = true) -> some View {
+        modifier(CYFluidSearchBeadModifier(index: index, isVisible: isVisible))
+    }
+}

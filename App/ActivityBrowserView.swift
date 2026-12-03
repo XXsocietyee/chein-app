@@ -601,11 +601,69 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
 }
 
 @MainActor struct CYPlayGuideListView: View {
+    private enum PlayPaceOption: String, Hashable, CaseIterable {
+        case casual, story, team
+    }
+
+    @State private var selectedPace: PlayPaceOption = .casual
+
+    private var paceOptions: [CYFluidSelectOption<PlayPaceOption>] {
+        [
+            CYFluidSelectOption(id: .casual, title: "轻松慢走 · 1–2 小时", subtitle: "适合初次体验，随走随停", systemImage: "figure.walk"),
+            CYFluidSelectOption(id: .story, title: "沉浸剧情 · 2–3 小时", subtitle: "含音频线索与章节推理", systemImage: "book.pages"),
+            CYFluidSelectOption(id: .team, title: "多人组队 · 约 3 小时", subtitle: "双人或好友协作解锁", systemImage: "person.2")
+        ]
+    }
+
+    private var modeBubbles: [CYFluidBubbleItem] {
+        CYPlayGuideArticle.coreModes.map { mode in
+            CYFluidBubbleItem(
+                id: mode.id,
+                title: mode.title,
+                subtitle: mode.tag,
+                detail: "\(mode.subtitle)\n\(mode.tip)",
+                systemImage: mode.systemImage
+            )
+        }
+    }
+
+    private var faqItems: [CYFluidTileItem] {
+        [
+            CYFluidTileItem(
+                id: "faq-solo",
+                title: "一个人可以玩吗？需要提前组队吗？",
+                answer: "随时可以独自出发。自游主题与探索打卡模式均支持 1 人即开即玩，不需要凑齐人数，也不受固定开场时间限制。",
+                systemImage: "person.fill"
+            ),
+            CYFluidTileItem(
+                id: "faq-pause",
+                title: "中途有事可以暂停，改天继续吗？",
+                answer: "支持。你的章节进度、已解锁线索与打卡记录会自动保存在当前账号下，下次回到对应点位即可无缝接着玩。",
+                systemImage: "pause.circle"
+            ),
+            CYFluidTileItem(
+                id: "faq-location",
+                title: "必须到达现场才能解锁下一站吗？",
+                answer: "大部分站点需在真实街区附近触发定位或扫码核销，确保沉浸感；部分主题的第一章支持在家预览或远程开篇。",
+                systemImage: "location.circle"
+            ),
+            CYFluidTileItem(
+                id: "faq-refund",
+                title: "买错场次或临时去不了怎么办？",
+                answer: "未核销的自游通行证与活动票据可在票夹中查看退改规则；若遇天气等特殊情况，也可联系主办俱乐部协调改期。",
+                systemImage: "ticket"
+            )
+        ]
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x5) {
                 heroManifesto
+                quickPaceSelector
+                quickModeBubblesSection
                 coreModesSection
+                faqSection
                 officialDocsSection
             }
             .padding(.top, CYDS.Space.x2)
@@ -621,6 +679,49 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             CYPlayGuideDetailView(article: article)
         }
         .accessibilityIdentifier("playGuide.list.view")
+    }
+
+    private var quickPaceSelector: some View {
+        CYFluidSelect(
+            label: "出发节奏",
+            selection: $selectedPace,
+            options: paceOptions,
+            accessibilityID: "playGuide.paceSelect"
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var quickModeBubblesSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: "一分钟看懂四种玩法")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer()
+                Text(verbatim: "轻点展开")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            CYFluidBubbleAccordion(items: modeBubbles, showsStepper: true)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var faqSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: "常见问题")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer()
+                Text(verbatim: "行前必看")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            CYFluidTileAccordion(items: faqItems)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .accessibilityIdentifier("playGuide.faq.section")
     }
 
     private var heroManifesto: some View {
@@ -740,6 +841,7 @@ private struct CYPlayGuideDocRow: View {
 @MainActor struct CYPlayGuideDetailView: View {
     let article: CYPlayGuideArticle
     @State private var isBookmarked = false
+    @State private var showsResetDialog = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -804,6 +906,33 @@ private struct CYPlayGuideDocRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(CYDS.Space.x4)
                     .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+
+                    HStack {
+                        Spacer()
+                        CYFluidMenu(
+                            title: "更多操作",
+                            systemImage: "ellipsis",
+                            items: [
+                                CYFluidMenuItem(
+                                    id: "bookmark",
+                                    title: isBookmarked ? "取消收藏指南" : "收藏这份指南",
+                                    systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+                                ) {
+                                    isBookmarked.toggle()
+                                    if isBookmarked { CYHaptics.success.play() } else { CYHaptics.selection.play() }
+                                },
+                                CYFluidMenuItem(
+                                    id: "reset",
+                                    title: "重置阅读记录",
+                                    systemImage: "arrow.counterclockwise",
+                                    role: .destructive
+                                ) {
+                                    showsResetDialog = true
+                                }
+                            ],
+                            accessibilityID: "playGuide.detail.fluidMenu"
+                        )
+                    }
                 }
                 .padding(.horizontal, CYDS.Space.pageX)
             }
@@ -815,6 +944,18 @@ private struct CYPlayGuideDocRow: View {
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyDomainScreen(.player)
+        .cyFluidDialog(
+            isPresented: $showsResetDialog,
+            title: "重置阅读记录？",
+            subtitle: "将清除这篇玩法指南的本地收藏标记，不影响已购买的主题进度。",
+            cancelTitle: "再看看",
+            confirmTitle: "确认重置",
+            confirmRole: .destructive,
+            onConfirm: {
+                isBookmarked = false
+                CYHaptics.selection.play()
+            }
+        )
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

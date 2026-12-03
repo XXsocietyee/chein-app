@@ -81,6 +81,8 @@ struct TopicDetailView: View {
     @State private var topicToastMessage: String?
     @State private var heroScrolledAway = false
     @State private var tab: TopicXcxTab = .details
+    private enum TopicQuickPlayOption: String, Hashable { case solo, duo, squad }
+    @State private var quickPlayOption: TopicQuickPlayOption = .solo
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
     /// R7-PC-B1-5: the prep 开始游玩 opens the play runtime (MP); the ticket wallet stays the fallback when no runtime is mounted.
@@ -553,6 +555,7 @@ struct TopicDetailView: View {
             }
         }
         TopicDepartSection(items: TopicDepartNotes.items(for: value))
+        quickPlayPopoverSection
         if value.productType == 2 {
             sessionsSectionCard(value)
         }
@@ -575,6 +578,27 @@ struct TopicDetailView: View {
         TopicTeamsCard(topic: value)
             .padding(.horizontal, CYDS.Space.pageX)
         reviewsSectionCard(value)
+    }
+
+    private var quickPlayPopoverSection: some View {
+        let options: [CYFluidPopoverOption<TopicQuickPlayOption>] = [
+            CYFluidPopoverOption(id: .solo, title: "独自出发", detail: "随时开启，按自己节奏探索", systemImage: "person"),
+            CYFluidPopoverOption(id: .duo, title: "双人同行", detail: "两人结伴，互相讨论线索", systemImage: "person.2"),
+            CYFluidPopoverOption(id: .squad, title: "好友小队", detail: "3–5 人同行，热闹更出片", systemImage: "person.3")
+        ]
+        let currentTitle = options.first(where: { $0.id == quickPlayOption })?.title ?? "出发方式"
+        return HStack(spacing: CYDS.Space.x2) {
+            CYFluidPopover(
+                icon: "figure.walk.motion",
+                title: currentTitle,
+                headerTitle: "选择出发方式",
+                options: options,
+                selection: $quickPlayOption
+            )
+            .accessibilityIdentifier("topic.quickPlay.popover")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
     }
 
     @ViewBuilder
