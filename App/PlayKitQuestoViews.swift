@@ -43,84 +43,80 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(spacing: CYSpacing.xxl) {
-            if let stage { PlayGameStageHeader(stage: stage) }
-            Spacer(minLength: CYSpacing.xxl)
-            if !shownTitle.isEmpty {
-                Text(verbatim: shownTitle).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("playkit.hangman.title")
-            }
-            // MP order: 怎么填 (server howto, else the MP default line) and 看不清？查看资料图 sit under the title,
-            // above the board, in every input mode while unsolved.
-            if !projection.solved {
-                VStack(spacing: CYSpacing.sm) {
-                    PlayKitHowToButton(text: projection.howTo ?? appLocalized("playkit.hangman.howToDefault", locale: locale))
-                    if let source = PlayKitReferenceImage.source(in: segment) {
-                        PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman",
-                                               title: "playkit.reference.openUnclear")
+        ZStack(alignment: .top) {
+            CYDS.Tone.bg
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            stageAmbientSpotlight
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            VStack(spacing: CYSpacing.xl) {
+                if let stage { PlayGameStageHeader(stage: stage) }
+                promptHeroHeader
+                if projection.inputMode != .pool { board }
+                if projection.inputMode == .pool, projection.poolMalformed {
+                    ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("playkit.hangman.invalid")
+                } else if projection.inputMode == .pool, !projection.solved {
+                    poolSection
+                } else if !projection.solved && wholeWord {
+                    TextField("playkit.hangman.wholePlaceholder", text: Binding(get: { word }, set: {
+                        word = String(PlayKitHangmanProjection.codePoints($0).prefix(PlayKitHangmanProjection.wholeWordLimit).joined())
+                        wrong = false; unavailable = false
+                    }))
+                        .focused($focused)
+                        .multilineTextAlignment(.center)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.done).onSubmit(send)
+                        .cyText(.body)
+                        .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
+                        .background(Capsule().fill(CYDS.Tone.card))
+                        .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : Color.white.opacity(0.18)))
+                        .frame(maxWidth: 320)
+                        .disabled(!enabled)
+                        .accessibilityLabel(Text("playkit.hangman.wholeField"))
+                        .accessibilityIdentifier("playkit.hangman.wholeField")
+                    wrongLine
+                } else if !projection.solved {
+                    TextField("playkit.hangman.placeholder", text: Binding(get: { text }, set: { input($0) }))
+                        .focused($focused)
+                        .multilineTextAlignment(.center)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.done).onSubmit(send)
+                        .cyText(.body)
+                        .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
+                        .background(Capsule().fill(CYDS.Tone.card))
+                        .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : Color.white.opacity(0.18)))
+                        .frame(maxWidth: 280)
+                        .disabled(!enabled)
+                        .accessibilityLabel(Text("playkit.hangman.field"))
+                        .accessibilityIdentifier("playkit.hangman.field")
+                    wrongLine
+                } else {
+                    Text(verbatim: projection.display.isEmpty ? "—" : projection.display)
+                        .cyText(.cardTitle).foregroundStyle(CYNight.verify)
+                        .accessibilityIdentifier("playkit.hangman.display")
+                    if !shownFeedback.isEmpty {
+                        Text(verbatim: shownFeedback).cyText(.body).foregroundStyle(CYColor.textSecondary)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("playkit.hangman.feedback")
                     }
                 }
-            }
-            if projection.inputMode != .pool { board }
-            if projection.inputMode == .pool, projection.poolMalformed {
-                ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
-                    .accessibilityIdentifier("playkit.hangman.invalid")
-            } else if projection.inputMode == .pool, !projection.solved {
-                poolSection
-            } else if !projection.solved && wholeWord {
-                TextField("playkit.hangman.wholePlaceholder", text: Binding(get: { word }, set: {
-                    word = String(PlayKitHangmanProjection.codePoints($0).prefix(PlayKitHangmanProjection.wholeWordLimit).joined())
-                    wrong = false; unavailable = false
-                }))
-                    .focused($focused)
-                    .multilineTextAlignment(.center)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .submitLabel(.done).onSubmit(send)
-                    .cyText(.body)
-                    .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
-                    .background(Capsule().fill(CYColor.bgElevated))
-                    .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : CYColor.borderSubtle))
-                    .frame(maxWidth: 320)
-                    .disabled(!enabled)
-                    .accessibilityLabel(Text("playkit.hangman.wholeField"))
-                    .accessibilityIdentifier("playkit.hangman.wholeField")
-                wrongLine
-            } else if !projection.solved {
-                TextField("playkit.hangman.placeholder", text: Binding(get: { text }, set: { input($0) }))
-                    .focused($focused)
-                    .multilineTextAlignment(.center)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .submitLabel(.done).onSubmit(send)
-                    .cyText(.body)
-                    .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
-                    .background(Capsule().fill(CYColor.bgElevated))
-                    .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : CYColor.borderSubtle))
-                    .frame(maxWidth: 280)
-                    .disabled(!enabled)
-                    .accessibilityLabel(Text("playkit.hangman.field"))
-                    .accessibilityIdentifier("playkit.hangman.field")
-                wrongLine
-            } else {
-                Text(verbatim: projection.display.isEmpty ? "—" : projection.display)
-                    .cyText(.cardTitle).foregroundStyle(CYNight.verify)
-                    .accessibilityIdentifier("playkit.hangman.display")
-                if !shownFeedback.isEmpty {
-                    Text(verbatim: shownFeedback).cyText(.body).foregroundStyle(CYColor.textSecondary)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("playkit.hangman.feedback")
+                Spacer(minLength: CYSpacing.lg)
+                if unavailable {
+                    Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        .multilineTextAlignment(.center).accessibilityIdentifier("playkit.hangman.unavailable")
                 }
+                if !projection.solved, cooldown.active {
+                    // MP `pk-cd`: 线索核对冷却中，{N} 秒后可再次提交 + the emptying bar.
+                    PlayKitCooldownNotice(clock: cooldown.clock).frame(maxWidth: 320)
+                }
+                if projection.inputMode != .pool || projection.solved { cta }
             }
-            Spacer(minLength: CYSpacing.xxl)
-            if unavailable {
-                Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    .multilineTextAlignment(.center).accessibilityIdentifier("playkit.hangman.unavailable")
-            }
-            if !projection.solved, cooldown.active {
-                // MP `pk-cd`: 线索核对冷却中，{N} 秒后可再次提交 + the emptying bar.
-                PlayKitCooldownNotice(clock: cooldown.clock).frame(maxWidth: 320)
-            }
-            if projection.inputMode != .pool || projection.solved { cta }
+            .padding(.top, CYSpacing.md)
+            .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
         .onAppear {
@@ -163,6 +159,89 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         .onDisappear { cooldown.clear() }
         .cyDomainScreen(.game)
+    }
+
+    /// Subtle top-center ambient indigo-gold radial spotlight over OLED black.
+    private var stageAmbientSpotlight: some View {
+        ZStack(alignment: .top) {
+            RadialGradient(
+                stops: [
+                    .init(color: CYNight.indigo.opacity(0.55), location: 0),
+                    .init(color: CYNight.lantern.opacity(0.14), location: 0.42),
+                    .init(color: .clear, location: 1),
+                ],
+                center: UnitPoint(x: 0.5, y: 0.08),
+                startRadius: 8,
+                endRadius: 260
+            )
+            .frame(height: 320)
+            RadialGradient(
+                stops: [
+                    .init(color: CYNight.lanternHot.opacity(0.14), location: 0),
+                    .init(color: .clear, location: 1),
+                ],
+                center: UnitPoint(x: 0.5, y: 0.04),
+                startRadius: 0,
+                endRadius: 150
+            )
+            .frame(height: 220)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Crisp centered `.title2` prompt hero inside a sleek dark glass header with subtle `怎么填` glass pill.
+    @ViewBuilder private var promptHeroHeader: some View {
+        let hasReference = !projection.solved && PlayKitReferenceImage.source(in: segment) != nil
+        if !shownTitle.isEmpty || !projection.solved {
+            VStack(spacing: CYSpacing.md) {
+                if !shownTitle.isEmpty {
+                    Text(verbatim: shownTitle)
+                        .cyText(.sheetTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("playkit.hangman.title")
+                }
+                // MP order: 怎么填 (server howto, else the MP default line) and 看不清？查看资料图 sit under the title,
+                // above the board, in every input mode while unsolved.
+                if !projection.solved {
+                    HStack(spacing: CYSpacing.sm) {
+                        PlayKitHowToButton(text: projection.howTo ?? appLocalized("playkit.hangman.howToDefault", locale: locale))
+                            .padding(.horizontal, CYSpacing.md)
+                            .padding(.vertical, CYSpacing.xs)
+                            .cyGlass(in: Capsule())
+                            .overlay(Capsule().strokeBorder(CYNight.glassEdgeTop, lineWidth: 0.5))
+                        if hasReference, let source = PlayKitReferenceImage.source(in: segment) {
+                            PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman",
+                                                   title: "playkit.reference.openUnclear")
+                                .padding(.horizontal, CYSpacing.md)
+                                .padding(.vertical, CYSpacing.xs)
+                                .cyGlass(in: Capsule())
+                                .overlay(Capsule().strokeBorder(CYNight.glassEdgeTop, lineWidth: 0.5))
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CYSpacing.lg)
+            .padding(.vertical, CYSpacing.lg)
+            .background(
+                RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous)
+                    .fill(CYDS.Tone.card.opacity(0.78))
+            )
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [CYNight.glassEdgeTop, CYNight.glassEdgeBottom],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            )
+        }
     }
 
     /// MP: a judged wrong answer starts the cooldown (seg → playKit seconds); a solve clears it.
@@ -229,20 +308,37 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private func cell(_ cell: PlayKitHangmanCell) -> some View {
         let given = cell.slot.kind == .prefilled
         let active = focused && !projection.solved && cell.order == min(typed.count, projection.blankCount - 1)
-        return Button { if !given && !projection.solved && enabled { focused = true } } label: {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return Button {
+            if !given && !projection.solved && enabled {
+                CYHaptics.impactLight.play()
+                focused = true
+            }
+        } label: {
             Text(verbatim: cell.character)
                 .font(.system(.title, design: .serif).weight(.bold))
-                .foregroundStyle(CYColor.textPrimary)
-                // a11y-dt r3: the letter box is a fixed 34 x 44 tile (a word must stay on one line), so the letter stops
-                // growing at Large instead of truncating to an ellipsis; VoiceOver and the Large Content Viewer keep the letter.
+                .foregroundStyle(given ? CYNight.lanternHot : CYDS.Tone.text)
+                // a11y-dt r3: keep word cells on one line while VoiceOver and Large Content Viewer preserve the letter.
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                .frame(width: 34, height: 44)
-                .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
-                    .fill(given ? CYColor.bgRaised : CYColor.bgElevated))
-                .overlay(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
-                    .strokeBorder(projection.solved ? CYNight.verify : (active ? CYColor.textPrimary : CYColor.borderStrong), lineWidth: active ? 2 : 1))
+                .frame(width: 48, height: 54)
+                .background(shape.fill(given ? CYDS.Tone.raised : CYDS.Tone.card))
+                .overlay(
+                    shape.strokeBorder(
+                        projection.solved
+                            ? CYNight.verify
+                            : (given ? CYNight.lanternHot.opacity(0.55) : (active ? Color.white : Color.white.opacity(0.18))),
+                        lineWidth: active ? 1.5 : 1
+                    )
+                )
+                .shadow(
+                    color: projection.solved
+                        ? CYNight.verify.opacity(0.35)
+                        : (given ? CYNight.lantern.opacity(0.28) : (active ? Color.white.opacity(0.32) : .clear)),
+                    radius: 10,
+                    y: 0
+                )
                 .offset(y: active && !reduceMotion ? -2 : 0)
-                .scaleEffect(popped == cell.slot.index && !reduceMotion ? 1.12 : 1)
+                .scaleEffect(popped == cell.slot.index && !reduceMotion ? 1.08 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityShowsLargeContentViewer {
@@ -340,21 +436,41 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let enabled: Bool
     let identifierPrefix: String
     let onEdit: () -> Void
-    @Environment(\.cyThemeLook) private var look
-    @ScaledMetric(relativeTo: .title2) private var cell: CGFloat = 44
+    @ScaledMetric(relativeTo: .title2) private var slotWidth: CGFloat = 48
+    @ScaledMetric(relativeTo: .title2) private var slotHeight: CGFloat = 54
+    @ScaledMetric(relativeTo: .title3) private var keySize: CGFloat = 52
+
+    private var activeSlotID: Int? {
+        guard enabled else { return nil }
+        return state.slots.first(where: { $0.isFillable && $0.poolIndex == nil && $0.carried == nil })?.id
+    }
+
     var body: some View {
-        let surface = CYDSSurface(look: look)
-        let tileHeight = max(cell, 52)
-        VStack(alignment: .center, spacing: 16) {
+        let tileWidth = max(slotWidth, 48)
+        let tileHeight = max(slotHeight, 54)
+        let keyTile = max(keySize, 52)
+        VStack(alignment: .center, spacing: CYSpacing.xl) {
             // G8: MP letter pool (style/letter-pool.wxss) is slots then candidates, no instruction line; the
             // how-to stays spoken as the slots' hint.
-            PlayKitCenteredFlow(spacing: 8) {
+            PlayKitCenteredFlow(spacing: 10) {
                 ForEach(state.slots) { slot in
                     let value = state.text(of: slot)
                     if slot.isFillable {
                         Button {
-                            if state.clear(slotID: slot.id) { onEdit() }
-                        } label: { PlayKitLetterSlotFace(text: value, fixed: false, cell: cell) }
+                            if state.clear(slotID: slot.id) {
+                                CYHaptics.impactLight.play()
+                                onEdit()
+                            }
+                        } label: {
+                            PlayKitLetterSlotFace(
+                                text: value,
+                                fixed: false,
+                                isSeparator: false,
+                                isActive: activeSlotID == slot.id,
+                                width: tileWidth,
+                                height: tileHeight
+                            )
+                        }
                         .buttonStyle(.plain)
                         .disabled(!enabled || slot.poolIndex == nil)
                         // MP aria 第 N 格：X / 第 N 格：空 (+ 点一下退回 as the hint).
@@ -362,40 +478,110 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         .accessibilityHint(slot.poolIndex == nil ? Text("playkit.letterPool.instructions") : Text("playkit.letterPool.returnHint"))
                         .accessibilityIdentifier(identifierPrefix + ".slot." + String(slot.id))
                     } else {
-                        PlayKitLetterSlotFace(text: value, fixed: true, cell: cell)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text(verbatim: value ?? ""))
-                            .accessibilityIdentifier(identifierPrefix + ".fixed." + String(slot.id))
+                        PlayKitLetterSlotFace(
+                            text: value,
+                            fixed: true,
+                            isSeparator: slot.kind == .separator,
+                            isActive: false,
+                            width: tileWidth,
+                            height: tileHeight
+                        )
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: value ?? ""))
+                        .accessibilityIdentifier(identifierPrefix + ".fixed." + String(slot.id))
                     }
                 }
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("playkit.letterPool.answerRowReturn"))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 52, maximum: 64), spacing: 8)], alignment: .center, spacing: 8) {
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: keyTile, maximum: 64), spacing: 10)], alignment: .center, spacing: 10) {
                 ForEach(Array(state.pool.enumerated()), id: \.offset) { index, character in
                     let used = state.isUsed(index)
-                    Button {
-                        if state.pick(index) { onEdit() }
-                    } label: {
-                        Text(verbatim: character)
-                            .cyText(.sectionTitle, weight: .semibold)
-                            .foregroundStyle(surface.text)
-                            .frame(maxWidth: .infinity, minHeight: tileHeight)
-                            .background(surface.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    PlayKitPoolKeyTile(
+                        character: character,
+                        size: keyTile,
+                        used: used,
+                        disabled: !enabled || used || state.isComplete
+                    ) {
+                        if state.pick(index) {
+                            CYHaptics.impactLight.play()
+                            onEdit()
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .opacity(used ? 0.35 : 1)
-                    .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
                     .accessibilityValue(used ? Text("playkit.letterPool.used") : Text(verbatim: ""))
                     .accessibilityIdentifier(identifierPrefix + ".candidate." + String(index))
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CYSpacing.sm)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("playkit.letterPool.candidates"))
         }
+    }
+}
+
+/// Elevated 52x52 tactile character key tile with top specular sheen, bottom depth rim, and spring press feedback.
+@MainActor private struct PlayKitPoolKeyTile: View {
+    let character: String
+    let size: CGFloat
+    let used: Bool
+    let disabled: Bool
+    let action: () -> Void
+    @State private var tapped = false
+    @QuestifyReduceMotion private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        Button {
+            if !reduceMotion {
+                withAnimation(CYMotion.press) { tapped = true }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(110))
+                    withAnimation(CYMotion.snappy) { tapped = false }
+                }
+            }
+            action()
+        } label: {
+            Text(verbatim: character)
+                .cyText(.sectionTitle, weight: .semibold)
+                .foregroundStyle(used ? CYDS.Tone.text3 : CYDS.Tone.text)
+                .frame(maxWidth: .infinity, minHeight: size)
+                .background {
+                    shape.fill(CYDS.Tone.card)
+                    shape.fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(used ? 0.02 : 0.14),
+                                Color.white.opacity(used ? 0.0 : 0.03),
+                                Color.black.opacity(used ? 0.0 : 0.20),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(used ? 0.06 : 0.24),
+                                Color.white.opacity(used ? 0.03 : 0.06),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+                )
+                .shadow(color: Color.black.opacity(used ? 0 : 0.55), radius: 3, y: 2)
+                .scaleEffect(tapped ? 0.92 : (used ? 0.95 : 1.0))
+                .opacity(used ? 0.34 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: used)
     }
 }
 
@@ -407,42 +593,136 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let submitIdentifier: String
     let clear: () -> Void
     let submit: () -> Void
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { clearButton; submitButton }
-            VStack(alignment: .leading, spacing: 12) { clearButton; submitButton }
+            HStack(spacing: CYSpacing.md) { clearButton; submitButton }
+            VStack(alignment: .leading, spacing: CYSpacing.md) { clearButton; submitButton }
         }
     }
+
     private var clearButton: some View {
-        Button("playkit.letterPool.clear", systemImage: "delete.left", action: clear)
-            .buttonStyle(.cy(.secondary)).disabled(!enabled || !canClear)
-            .accessibilityIdentifier(identifierPrefix + ".clear")
+        let active = enabled && canClear
+        return Button {
+            CYHaptics.impactLight.play()
+            clear()
+        } label: {
+            Label("playkit.letterPool.clear", systemImage: "delete.left")
+                .cyText(.button)
+                .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text3)
+                .frame(maxWidth: .infinity)
+                .frame(height: CYDS.Size.button)
+                .background(CYDS.Tone.card.opacity(active ? 0.72 : 0.42), in: Capsule())
+                .cyGlass(in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(active ? 0.18 : 0.08), lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .disabled(!active)
+        .accessibilityIdentifier(identifierPrefix + ".clear")
     }
+
     private var submitButton: some View {
-        Button("playkit.letterPool.submit", action: submit)
-            .buttonStyle(.cy())
-            .disabled(!enabled || !canSubmit)
-            .accessibilityIdentifier(submitIdentifier)
+        let active = enabled && canSubmit
+        return Button {
+            CYHaptics.impactMedium.play()
+            submit()
+        } label: {
+            Text("playkit.letterPool.submit")
+                .cyText(.button)
+                .foregroundStyle(active ? CYDS.Tone.onAccent : CYDS.Tone.disabledText)
+                .frame(maxWidth: .infinity)
+                .frame(height: CYDS.Size.button)
+                .background(active ? CYDS.Tone.accent : CYDS.Tone.disabledFill, in: Capsule())
+                .shadow(color: active ? Color.white.opacity(0.22) : .clear, radius: 10, y: 2)
+        }
+        .buttonStyle(.plain)
+        .disabled(!active)
+        .accessibilityIdentifier(submitIdentifier)
     }
 }
 
 @MainActor struct PlayKitLetterSlotFace: View {
     let text: String?
     let fixed: Bool
-    let cell: CGFloat
-    @Environment(\.nativeGameSkin) private var skin
+    var isSeparator = false
+    var isActive = false
+    var width: CGFloat = 48
+    var height: CGFloat = 54
+    @QuestifyReduceMotion private var reduceMotion
+
     var body: some View {
-        Text(verbatim: text ?? " ")
-            .font(.title2.weight(fixed ? .regular : .semibold))
-            .foregroundStyle(fixed ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
-            .frame(minWidth: cell, minHeight: cell)
-            .background {
-                if !fixed {
-                    // G8: MP `lp__slot` — a soft fill with a hairline; the stage accent marks a placed character (was brand).
-                    RoundedRectangle(cornerRadius: CYRadius.card).fill(skin?.soft.swiftUIColor ?? Color.clear)
-                    RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(text == nil ? Color.secondary : (skin?.accent.swiftUIColor ?? CYColor.brand), lineWidth: text == nil ? 1 : 2)
+        if isSeparator {
+            Text(verbatim: text ?? "·")
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYSpacing.xs)
+        } else {
+            let filled = !fixed && text != nil
+            let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            ZStack(alignment: .bottom) {
+                Text(verbatim: text ?? " ")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(fixed ? CYNight.lanternHot : CYDS.Tone.text)
+                    .frame(minWidth: width, minHeight: height)
+                if isActive && !fixed && text == nil {
+                    Capsule()
+                        .fill(Color.white.opacity(0.8))
+                        .frame(width: 16, height: 2)
+                        .padding(.bottom, 8)
+                        .accessibilityHidden(true)
                 }
             }
+            .background {
+                if fixed {
+                    shape.fill(CYDS.Tone.raised)
+                    shape.fill(
+                        LinearGradient(
+                            colors: [CYNight.lanternHot.opacity(0.16), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else if filled {
+                    shape.fill(CYDS.Tone.raised)
+                    shape.fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.10), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else {
+                    shape.fill(CYDS.Tone.card)
+                }
+            }
+            .overlay {
+                if fixed {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [CYNight.lanternHot.opacity(0.62), CYNight.lantern.opacity(0.24)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+                } else if isActive {
+                    shape.strokeBorder(Color.white, lineWidth: 1.5)
+                } else if filled {
+                    shape.strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+                } else {
+                    shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                }
+            }
+            .shadow(
+                color: fixed
+                    ? CYNight.lantern.opacity(0.32)
+                    : (isActive ? Color.white.opacity(0.34) : (filled ? Color.white.opacity(0.16) : .clear)),
+                radius: 10,
+                y: 0
+            )
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: isActive)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: text)
+        }
     }
 }
 

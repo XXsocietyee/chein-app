@@ -128,22 +128,26 @@ extension PlayKitScreen {
         ) { progress in
             prepare("SUBMIT_SCRATCH_CARD", ["progress": .number(progress)], {})
         } content: {
-            VStack(spacing: CYSpacing.sm) {
+            VStack(spacing: CYSpacing.md) {
                 if let prize = raw["prizeText"].text, !prize.isEmpty {
                     Text(verbatim: prize)
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYColor.textPrimary)
+                        .cyText(.sheetTitle)
+                        .foregroundStyle(CYNight.lanternHot)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("playkit.scratchCard.prize")
                 } else {
                     Text("playkit.scratch.revealedPlaceholder")
                         .cyText(.bodyCompact)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
                         .accessibilityIdentifier("playkit.scratchCard.placeholder")
                 }
                 if let url = raw["revealImageUrl"].text, !url.isEmpty {
                     artwork(url)
                 }
             }
+            .frame(maxWidth: .infinity)
         }
     }
 

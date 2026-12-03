@@ -56,50 +56,125 @@ import SwiftUI
         externallyRevealed || tracker.revealed || reduceMotion
     }
 
+    /// Brushed iridescent pearl-silver / champagne-gold / soft-lilac foil palette.
+    private static let foilStops: [Gradient.Stop] = [
+        .init(color: CYRGB(hex: 0xD8DCE4).swiftUIColor, location: 0.00),
+        .init(color: CYRGB(hex: 0xEAE0CE).swiftUIColor, location: 0.22),
+        .init(color: CYRGB(hex: 0xCECBE0).swiftUIColor, location: 0.44),
+        .init(color: CYRGB(hex: 0xB6BBC6).swiftUIColor, location: 0.64),
+        .init(color: CYRGB(hex: 0xF0E8D6).swiftUIColor, location: 0.82),
+        .init(color: CYRGB(hex: 0xA8ADB8).swiftUIColor, location: 1.00),
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+        let ticketShape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        let foilShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let promptOpacity = max(0.0, 1.0 - tracker.progress * 7.0)
+
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
             ZStack {
-                content()
-                    .frame(maxWidth: .infinity, minHeight: 140)
-                    .padding(CYSpacing.md)
-                    .background(
-                        RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
-                            .fill(CYNight.glassFill)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
-                            .strokeBorder(CYNight.glassEdgeTop)
-                    )
+                // Revealed clue chamber inside the collector ticket frame.
+                ZStack {
+                    foilShape
+                        .fill(
+                            LinearGradient(
+                                colors: [CYDS.Tone.card, CYNight.ink1],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    foilShape
+                        .strokeBorder(CYNight.glassEdgeTop, lineWidth: 0.5)
+                    content()
+                        .frame(maxWidth: .infinity, minHeight: 172)
+                        .padding(CYSpacing.lg)
+                }
 
                 if !isRevealed {
                     GeometryReader { proxy in
-                        Canvas { context, size in
-                            context.fill(
-                                Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: CYRadius.md),
-                                with: .color(coverColor ?? Self.defaultCover)
-                            )
-                            context.blendMode = .destinationOut
-                            let scaleX = size.width / max(1, tracker.width)
-                            let scaleY = size.height / max(1, tracker.height)
-                            for segment in tracker.segments {
-                                var path = Path()
-                                path.move(to: CGPoint(x: segment.from.x * scaleX, y: segment.from.y * scaleY))
-                                path.addLine(to: CGPoint(x: segment.to.x * scaleX, y: segment.to.y * scaleY))
-                                context.stroke(
-                                    path,
-                                    with: .color(.black),
-                                    style: StrokeStyle(
-                                        lineWidth: segment.radius * 2 * max(scaleX, scaleY),
-                                        lineCap: .round,
-                                        lineJoin: .round
+                        ZStack {
+                            Canvas { context, size in
+                                let rect = CGRect(origin: .zero, size: size)
+                                let foilPath = Path(roundedRect: rect, cornerRadius: CYDS.Radius.card)
+                                context.fill(
+                                    foilPath,
+                                    with: .linearGradient(
+                                        Gradient(stops: Self.foilStops),
+                                        startPoint: .zero,
+                                        endPoint: CGPoint(x: size.width, y: size.height)
                                     )
                                 )
+                                if let coverColor {
+                                    context.fill(foilPath, with: .color(coverColor.opacity(0.32)))
+                                }
+                                // Broad diagonal iridescent reflection bands.
+                                context.drawLayer { layer in
+                                    layer.clip(to: foilPath)
+                                    var bandA = Path()
+                                    bandA.move(to: CGPoint(x: size.width * 0.14, y: 0))
+                                    bandA.addLine(to: CGPoint(x: size.width * 0.34, y: 0))
+                                    bandA.addLine(to: CGPoint(x: size.width * 0.10, y: size.height))
+                                    bandA.addLine(to: CGPoint(x: -size.width * 0.08, y: size.height))
+                                    bandA.closeSubpath()
+                                    layer.fill(bandA, with: .color(Color.white.opacity(0.24)))
+
+                                    var bandB = Path()
+                                    bandB.move(to: CGPoint(x: size.width * 0.66, y: 0))
+                                    bandB.addLine(to: CGPoint(x: size.width * 0.80, y: 0))
+                                    bandB.addLine(to: CGPoint(x: size.width * 0.54, y: size.height))
+                                    bandB.addLine(to: CGPoint(x: size.width * 0.40, y: size.height))
+                                    bandB.closeSubpath()
+                                    layer.fill(bandB, with: .color(CYNight.lanternHot.opacity(0.20)))
+
+                                    // Fine procedural diagonal brushed metallic grain.
+                                    var x: CGFloat = -size.height
+                                    var step = 0
+                                    while x < size.width + size.height {
+                                        var grain = Path()
+                                        grain.move(to: CGPoint(x: x, y: 0))
+                                        grain.addLine(to: CGPoint(x: x - size.height * 0.72, y: size.height))
+                                        layer.stroke(
+                                            grain,
+                                            with: .color(step.isMultiple(of: 2) ? Color.white.opacity(0.10) : Color.black.opacity(0.05)),
+                                            lineWidth: 0.75
+                                        )
+                                        x += 5.5
+                                        step += 1
+                                    }
+                                }
+                                // Finger-scratch reveal mask.
+                                context.blendMode = .destinationOut
+                                let scaleX = size.width / max(1, tracker.width)
+                                let scaleY = size.height / max(1, tracker.height)
+                                for segment in tracker.segments {
+                                    var path = Path()
+                                    path.move(to: CGPoint(x: segment.from.x * scaleX, y: segment.from.y * scaleY))
+                                    path.addLine(to: CGPoint(x: segment.to.x * scaleX, y: segment.to.y * scaleY))
+                                    context.stroke(
+                                        path,
+                                        with: .color(.black),
+                                        style: StrokeStyle(
+                                            lineWidth: segment.radius * 2 * max(scaleX, scaleY),
+                                            lineCap: .round,
+                                            lineJoin: .round
+                                        )
+                                    )
+                                }
+                            }
+                            .compositingGroup()
+                            .clipShape(foilShape)
+                            .overlay(
+                                foilShape.strokeBorder(Color.white.opacity(0.35), lineWidth: 0.5)
+                            )
+
+                            if promptOpacity > 0.02 {
+                                foilPromptBadge
+                                    .opacity(promptOpacity)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                             }
                         }
-                        .compositingGroup()
-                        // MP `cy-scratch`: the cover is a plain layer; its label is spoken only (擦开看看：<label>).
-                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-                        .contentShape(Rectangle())
+                        .contentShape(foilShape)
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { value in
@@ -116,7 +191,7 @@ import SwiftUI
                                         HapticsService.shared.play(.scratchReveal)
                                         onReveal(max(threshold, tracker.progress))
                                     } else {
-                                        HapticsService.shared.play(.scratchRub)
+                                        CYHaptics.selection.play()
                                     }
                                 }
                                 .onEnded { _ in
@@ -124,16 +199,52 @@ import SwiftUI
                                 }
                         )
                     }
-                    .frame(minHeight: 140)
+                    .frame(minHeight: 172)
                     .accessibilityHidden(true)
                 }
+            }
+            .padding(8)
+            .background {
+                ticketShape.fill(CYDS.Tone.card)
+                ticketShape.fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.06), Color.clear, Color.black.opacity(0.28)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            }
+            .overlay(
+                ticketShape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.38), Color.white.opacity(0.08), Color.white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.5
+                )
+            )
+            .background {
+                RadialGradient(
+                    stops: [
+                        .init(color: CYNight.lanternHot.opacity(0.14), location: 0.0),
+                        .init(color: Color.white.opacity(0.07), location: 0.45),
+                        .init(color: .clear, location: 1.0),
+                    ],
+                    center: .center,
+                    startRadius: 24,
+                    endRadius: 210
+                )
+                .padding(-24)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(isRevealed ? Text(verbatim: "") : coverAccessibilityLabel)
             .accessibilityIdentifier("playkit.scratchCard.surface")
 
             if !isRevealed {
-                CYPillButton("playkit.scratch.revealDirect", style: .secondary) {
+                CYPillButton("playkit.scratch.revealDirect", style: .primary) {
                     UIKitHapticsDriver.ensureInstalled()
                     if tracker.revealAll() {
                         HapticsService.shared.play(.scratchReveal)
@@ -153,5 +264,24 @@ import SwiftUI
                 }
             }
         }
+    }
+
+    private var foilPromptBadge: some View {
+        HStack(spacing: CYSpacing.xs) {
+            Image(systemName: "hand.draw.fill")
+                .cyText(.label, weight: .semibold)
+            if let label = trimmedLabel {
+                Text(verbatim: label)
+                    .cyText(.label, weight: .semibold)
+            } else {
+                Text("playkit.scratch.peek")
+                    .cyText(.label, weight: .semibold)
+            }
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, CYSpacing.md)
+        .padding(.vertical, CYSpacing.sm)
+        .background(Color.black.opacity(0.52), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.5))
     }
 }
