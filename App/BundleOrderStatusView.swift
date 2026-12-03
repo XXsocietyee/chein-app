@@ -99,6 +99,7 @@ enum BundleOrderStatusPresentation {
                         .accessibilityLabel(Text(verbatim: catalog("order.receipt.recheck")))
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
             if let order {
                 orderBody(order)
@@ -137,13 +138,14 @@ enum BundleOrderStatusPresentation {
             } else {
                 let key = BundleOrderStatusPresentation.activationKey(order.activation)
                 LabeledContent {
-                    Text(verbatim: catalog(key))
+                    CYSemanticStatusBadge(activationStatusKind(order.activation), title: catalog(key))
                 } label: {
                     Label(catalog("order.status"), systemImage: activationSymbol(order.activation))
                 }
                 .accessibilityIdentifier("bundle.order.activation")
             }
         }
+        .listRowBackground(CYDS.Tone.card)
     }
 
     private func catalog(_ key: String) -> String {
@@ -174,6 +176,15 @@ enum BundleOrderStatusPresentation {
         case .expired: return "calendar.badge.exclamationmark"
         case .refunded: return "arrow.uturn.backward"
         case .unknown: return "questionmark.circle"
+        }
+    }
+
+    private func activationStatusKind(_ activation: BundleActivation) -> CYStatusKind {
+        switch activation {
+        case .active: return .approved
+        case .pending: return .pending
+        case .expired, .refunded: return .canceled
+        case .unknown: return .neutral
         }
     }
 }
@@ -264,13 +275,17 @@ struct Cloud03Screen<Content: View>: View {
             if let subtitle {
                 Section {
                     Text(verbatim: subtitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
             content()
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)

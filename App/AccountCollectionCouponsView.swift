@@ -48,6 +48,7 @@ import SwiftUI
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("accountCollection.coupons.filter")
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if model.isLoading || model.loadedRequest != offeredRequest {
                     CYSkeleton(variant: .card, label: "accountCollection.loading")
                         .accessibilityIdentifier("accountCollection.coupons.loading").listRowBackground(Color.clear)
@@ -85,12 +86,16 @@ import SwiftUI
                             }
                         }
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .couponShopLine)) { AccountCollectionCouponNavigateButton(coupon: coupon) }
+                        .listRowBackground(CYDS.Tone.card)
                         .accessibilityIdentifier("accountCollection.coupon.\(coupon.id)")
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
         .cyDomainScreen(.player)
         .cyPageTitle("accountCollection.coupons.title")
         .cyHideTabBar()
@@ -163,14 +168,24 @@ struct AccountCollectionCouponRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
     }
+    private var statusKind: CYStatusKind {
+        switch coupon.status {
+        case .unused, .used: return .approved
+        case .expired, .invalid: return .canceled
+        case .unknown: return .neutral
+        }
+    }
+    private var statusTitle: String {
+        appLocalized(String.LocalizationValue(stringLiteral: "accountCollection.coupon.status." + coupon.status.rawValue), locale: locale)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // mp-mine r3: MP coupon card head — name, then the status badge at the end of the same line.
             head {
                 AccountCollectionTitle(value: coupon.name, fallback: "accountCollection.coupon.untitled")
-                    .font(.headline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                    .font(.headline).foregroundStyle(CYDS.Tone.text).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                AccountCollectionCouponBadge(status: coupon.status)
+                CYSemanticStatusBadge(statusKind, title: statusTitle)
             }
             if let description = coupon.displayDescription, !description.isEmpty {
                 Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)

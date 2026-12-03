@@ -34,7 +34,7 @@ struct E1TicketCard: View {
         .onPreferenceChange(E1TicketTopHeightKey.self) { topHeight = $0 }
         // native-a r3: the pass sits on the system secondary background (Light/Dark by the system); no drawn gloss
         // line and no custom double drop shadow. The notch cut-outs and foil edge stay (P20: a pass, not a receipt).
-        .background(.background.secondary)
+        .background(CYDS.Tone.card)
         .clipShape(shape, style: FillStyle(eoFill: true))
         .cyPassFoilEdge(shape, active: ticket.status == .ready)
         .opacity(state.isRetired ? 0.74 : 1)
@@ -96,8 +96,25 @@ struct E1TicketCard: View {
         }
     }
 
+    private var statusKind: CYStatusKind {
+        switch ticket.status {
+        case .ready, .verified: return .approved
+        case .pending: return .pending
+        case .cancelled, .expired: return .canceled
+        case .unknown: return .neutral
+        }
+    }
+
+    private var statusTitle: String {
+        appLocalized(String.LocalizationValue(stringLiteral: "ticketWallet.status." + ticket.status.rawValue), locale: locale)
+    }
+
     private var statusChip: some View {
-        CYPassStatusChip(state: state, text: LocalizedStringKey("ticketWallet.status." + ticket.status.rawValue), identifier: "ticketWallet.detail.status")
+        CYSemanticStatusBadge(statusKind, title: statusTitle)
+            .background(CYDS.Tone.card.opacity(0.9), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: statusTitle))
+            .accessibilityIdentifier("ticketWallet.detail.status")
     }
 
     @ViewBuilder private var stub: some View {

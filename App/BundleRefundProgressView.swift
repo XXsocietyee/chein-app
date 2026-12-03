@@ -19,7 +19,7 @@ struct BundleRefundProgressView: View {
         ) {
             Section {
                 LabeledContent {
-                    Text(verbatim: phrase(presentation.titleZh, presentation.titleEn))
+                    CYSemanticStatusBadge(refundStatusKind, title: phrase(presentation.titleZh, presentation.titleEn))
                 } label: {
                     Label(appLocalized("bundleRefund.progress.status", locale: locale), systemImage: "info.circle")
                 }
@@ -42,6 +42,16 @@ struct BundleRefundProgressView: View {
                     .accessibilityIdentifier("bundleRefund.progress.notRefunded")
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
+        }
+    }
+
+    private var refundStatusKind: CYStatusKind {
+        if presentation.showsRefunded { return .canceled }
+        switch presentation.serverState {
+        case "REJECTED": return .canceled
+        case "UNKNOWN": return .neutral
+        default: return .completed
         }
     }
 }

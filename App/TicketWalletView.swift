@@ -80,18 +80,21 @@ import SwiftUI
                                 TicketWalletCompanionCard(seat: seat)
                             }
                         }
+                        .listRowBackground(CYDS.Tone.card)
                         .accessibilityIdentifier("ticketWallet.companions")
                     }
                     // MP F-R2U-01: one lane failing leaves the other lane's tickets on screen with a quiet note, no red block.
                     if let partial = model.value(owner: key)?.partialFailure {
                         Text(LocalizedStringKey(partial.lane == .route ? "ticketWallet.partial.route" : "ticketWallet.partial.activity"))
                             .font(.footnote).foregroundStyle(.secondary)
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("ticketWallet.partialFailure")
                     }
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(CYDS.Tone.bg)
+                .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
                 .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: selectedTab)
                 .refreshable {
@@ -264,22 +267,34 @@ import SwiftUI
                     BundleWalletView(order: bundleOrder)
                         .cyPushedChrome(domain: .player)
                 } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: "套餐余额与权益")
-                                .cyText(.cardTitle)
+                    HStack(spacing: CYDS.Space.x3) {
+                        Label {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                Text(verbatim: "套餐余额与权益")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(verbatim: "查看剩余次卡、有效期与核销明细")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                        } icon: {
+                            Image(systemName: "wallet.bifold")
                                 .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: "查看剩余次卡、有效期与核销明细")
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
                         }
-                    } icon: {
-                        Image(systemName: "wallet.bifold")
-                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        CYSemanticStatusBadge(
+                            bundleActivationKind(bundleOrder.activation),
+                            title: Cloud03Copy.catalog(
+                                BundleOrderStatusPresentation.activationKey(bundleOrder.activation),
+                                table: BundleOrderStatusPresentation.table,
+                                locale: locale
+                            )
+                        )
                     }
                 }
                 .accessibilityIdentifier("ticketWallet.bundle.orderLink")
             }
+            .listRowBackground(CYDS.Tone.card)
         }
         if let bundleReceipt {
             Section {
@@ -287,22 +302,36 @@ import SwiftUI
                     FreeExploreBundleReceiptView(summary: bundleReceipt)
                         .cyPushedChrome(domain: .player)
                 } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: "自由探索核销凭证")
-                                .cyText(.cardTitle)
+                    HStack(spacing: CYDS.Space.x3) {
+                        Label {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                Text(verbatim: "自由探索核销凭证")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(verbatim: "订单 \(bundleReceipt.registrationNo)")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                        } icon: {
+                            Image(systemName: "doc.text")
                                 .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: "订单 \(bundleReceipt.registrationNo)")
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
                         }
-                    } icon: {
-                        Image(systemName: "doc.text")
-                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        CYSemanticStatusBadge(.approved, title: "有效")
                     }
                 }
                 .accessibilityIdentifier("ticketWallet.bundle.receiptLink")
             }
+            .listRowBackground(CYDS.Tone.card)
+        }
+    }
+
+    private func bundleActivationKind(_ activation: BundleActivation) -> CYStatusKind {
+        switch activation {
+        case .active: return .approved
+        case .pending: return .pending
+        case .expired, .refunded: return .canceled
+        case .unknown: return .neutral
         }
     }
 
@@ -330,6 +359,7 @@ import SwiftUI
                         .accessibilityIdentifier(identifier)
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
         }
     }
 
@@ -631,9 +661,7 @@ private struct TicketWalletRow: View {
             Spacer(minLength: 0)
             if ticket.isUpcoming || ticket.isRefunding || ticket.clearedFlag != nil {
                 TicketWalletCardTag(ticket: ticket)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
+                    .background(CYDS.Tone.card.opacity(0.88), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             }
         }
         .padding(CYDS.Space.x3)
@@ -703,12 +731,12 @@ private struct TicketWalletRow: View {
     /// Completed shows 已通关. Absent hides that line. A non-boolean shows an em dash.
     @ViewBuilder private var completionCaption: some View {
         if let completionReader, completionReader.topicCompleted(ticket) == true {
-            Text("mpfresh.ticketWallet.filter.completed", tableName: "MpFresh")
-                .font(.subheadline).foregroundStyle(.secondary)
+            let label = String(localized: LocalizedStringResource("mpfresh.ticketWallet.filter.completed", table: "MpFresh", locale: locale))
+            CYSemanticStatusBadge(.approved, title: label)
                 .accessibilityIdentifier("ticketWallet.topicCompleted.\(ticket.id)")
         } else if let completionReader, completionReader.topicCompleted(ticket) == nil, ticket.topicCompletion == .unknown {
-            Text("mpfresh.ticketWallet.completion.unknown", tableName: "MpFresh")
-                .font(.subheadline).foregroundStyle(.secondary)
+            let label = String(localized: LocalizedStringResource("mpfresh.ticketWallet.completion.unknown", table: "MpFresh", locale: locale))
+            CYSemanticStatusBadge(.neutral, title: label)
                 .accessibilityLabel(Text("mpfresh.ticketWallet.completion.unknownLabel", tableName: "MpFresh"))
                 .accessibilityIdentifier("ticketWallet.topicCompleted.unknown.\(ticket.id)")
         }
@@ -757,39 +785,48 @@ private struct TicketWalletBucketHeader: View {
 /// MP F13 tag. Upcoming「M月D日开始」(or 即将开始), 退款中, 已通关 / 未通关; nothing otherwise.
 struct TicketWalletCardTag: View {
     let ticket: TicketWalletTicket
+    @Environment(\.locale) private var locale
+
     var body: some View {
         if ticket.isUpcoming {
             if let soon = Self.startsSoon(ticket) {
                 // Design pass me (P2, P5): within a day of the start the tag ticks down like the event's Live Activity.
-                Label {
+                let color = CYStatusKind.pending.foregroundColor
+                HStack(spacing: CYDS.Space.x1 + 2) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 6, height: 6)
                     HStack(spacing: 4) {
                         Text("passme.ticket.startsIn")
-                        CYCountdown(until: soon, style: nil, tint: nil)
+                        CYCountdown(until: soon, style: nil, tint: color)
                     }
-                } icon: { Image(systemName: "timer").foregroundStyle(CYColor.infoText) }
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("ticketWallet.startsIn.\(ticket.id)")
+                    .cyText(.label)
+                    .foregroundStyle(color)
+                }
+                .padding(.horizontal, CYDS.Space.x2 + 2)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        .fill(color.opacity(0.14))
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("ticketWallet.startsIn.\(ticket.id)")
             } else if let start = ticket.upcomingStartMonthDay {
-                Label {
-                    Text("ticketWallet.tag.startsOn \(start.month) \(start.day)")
-                        .accessibilityLabel(Text("ticketWallet.tag.startsOn.a11y \(PageTemplateVoiceOver.monthDay(month: start.month, day: start.day))"))
-                } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
-                    .font(.footnote).foregroundStyle(.secondary)
+                CYSemanticStatusBadge(
+                    .pending,
+                    title: appLocalized("ticketWallet.tag.startsOn \(start.month) \(start.day)", locale: locale)
+                )
+                .accessibilityLabel(Text("ticketWallet.tag.startsOn.a11y \(PageTemplateVoiceOver.monthDay(month: start.month, day: start.day))"))
             } else {
-                Label { Text("ticketWallet.tag.upcoming") } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
-                    .font(.footnote).foregroundStyle(.secondary)
+                CYSemanticStatusBadge(.pending, title: appLocalized("ticketWallet.tag.upcoming", locale: locale))
             }
         } else if ticket.isRefunding {
-            Label { Text("ticketWallet.tag.refunding") } icon: { Image(systemName: "arrow.uturn.backward.circle").foregroundStyle(CYColor.warningText) }
-                .font(.footnote).foregroundStyle(.secondary)
+            CYSemanticStatusBadge(.completed, title: appLocalized("ticketWallet.tag.refunding", locale: locale))
         } else if let cleared = ticket.clearedFlag {
-            Label {
-                Text(LocalizedStringKey(cleared ? "ticketWallet.tag.cleared" : "ticketWallet.tag.notCleared"))
-            } icon: {
-                Image(systemName: cleared ? "checkmark.seal.fill" : "circle.dashed").foregroundStyle(cleared ? CYColor.successText : Color.secondary)
-            }
-            .font(.footnote).foregroundStyle(.secondary)
+            CYSemanticStatusBadge(
+                cleared ? .approved : .neutral,
+                title: appLocalized(String.LocalizationValue(stringLiteral: cleared ? "ticketWallet.tag.cleared" : "ticketWallet.tag.notCleared"), locale: locale)
+            )
             .accessibilityIdentifier("ticketWallet.topicCompleted.\(ticket.id)")
         }
     }
