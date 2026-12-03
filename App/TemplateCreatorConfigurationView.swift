@@ -377,6 +377,7 @@ import Combine
                         .padding(CYDS.Space.pageX)
                     }
                     .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .cyTransparentEdgeNav()
                     .navigationTitle(LocalizedStringKey(field.labelKey))
                     .navigationBarTitleDisplayMode(.inline)
                 } label: {
@@ -412,26 +413,36 @@ import Combine
                                         .padding(CYDS.Space.pageX)
                                     }
                                     .background(CYDS.Tone.bg.ignoresSafeArea())
+                                    .cyTransparentEdgeNav()
                                     .navigationTitle(LocalizedStringKey(field.labelKey))
                                     .navigationBarTitleDisplayMode(.inline)
                                 } label: {
                                     VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                        Text(verbatim: rowLabel(index)).cyText(.body)
+                                        Text(verbatim: rowLabel(index)).cyText(.body).foregroundStyle(CYDS.Tone.text)
                                         Text(verbatim: "\(index + 1)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                                     }
                                 }
+                                .listRowBackground(CYDS.Tone.card)
                             }
                             .onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
                             .onMove { source, destination in var copy = rows; copy.move(fromOffsets: source, toOffset: destination); write(.array(copy)) }
-                            if family == .branch, path == [.field("steps")], branchComposition.isSupported {
-                                TemplateBranchAddRowButton(model: model)
-                            } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
-                                TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
-                            } else {
-                                Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }.disabled(rows.count >= maximum)
+                            Group {
+                                if family == .branch, path == [.field("steps")], branchComposition.isSupported {
+                                    TemplateBranchAddRowButton(model: model)
+                                } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
+                                    TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
+                                } else {
+                                    Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }
+                                        .foregroundStyle(rows.count >= maximum ? CYDS.Tone.text3 : CYDS.Tone.link)
+                                        .disabled(rows.count >= maximum)
+                                }
+                                Text(verbatim: "\(rows.count) / \(minimum)…\(maximum)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                             }
-                            Text(verbatim: "\(rows.count) / \(minimum)…\(maximum)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .listRowBackground(CYDS.Tone.card)
                         }
+                        .scrollContentBackground(.hidden)
+                        .background(CYDS.Tone.bg.ignoresSafeArea())
+                        .cyTransparentEdgeNav()
                         .toolbar { EditButton() }
                         .navigationTitle(LocalizedStringKey(field.labelKey))
                         .navigationBarTitleDisplayMode(.inline)
@@ -457,15 +468,27 @@ import Combine
                                     .padding(CYDS.Space.pageX)
                                 }
                                 .background(CYDS.Tone.bg.ignoresSafeArea())
+                                .cyTransparentEdgeNav()
                                 .navigationTitle("creator.field.poemLines")
                                 .navigationBarTitleDisplayMode(.inline)
-                            } label: { Text(verbatim: (rows[index].array ?? []).compactMap(\.string).joined(separator: " / ")) }
+                            } label: {
+                                Text(verbatim: (rows[index].array ?? []).compactMap(\.string).joined(separator: " / "))
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                            }
+                            .listRowBackground(CYDS.Tone.card)
                         }
                         .onDelete { indexes in var copy = rows; for index in indexes.sorted(by: >) { copy.remove(at: index) }; write(.array(copy)) }
                         // Design hand-off r1 CF-60: every list editor reorders by drag.
                         .onMove { source, destination in var copy = rows; copy.move(fromOffsets: source, toOffset: destination); write(.array(copy)) }
-                        Button("creator.add") { var copy = rows; copy.append(.array([.string("")])); write(.array(copy)) }.disabled(rows.count >= 60)
+                        Button("creator.add") { var copy = rows; copy.append(.array([.string("")])); write(.array(copy)) }
+                            .foregroundStyle(rows.count >= 60 ? CYDS.Tone.text3 : CYDS.Tone.link)
+                            .disabled(rows.count >= 60)
+                            .listRowBackground(CYDS.Tone.card)
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .cyTransparentEdgeNav()
                     .navigationTitle(LocalizedStringKey(field.labelKey))
                     .navigationBarTitleDisplayMode(.inline)
                 }
@@ -532,6 +555,7 @@ import Combine
                         .padding(CYDS.Space.pageX)
                     }
                     .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .cyTransparentEdgeNav()
                     .navigationTitle(LocalizedStringKey(field.labelKey))
                     .navigationBarTitleDisplayMode(.inline)
                 }
@@ -812,46 +836,97 @@ enum TemplateCheckPresetText {
     }
     var body: some View {
         Form {
-            Section { Text(verbatim: text(.retained)).cyText(.caption).foregroundStyle(CYDS.Tone.text2) } header: { Text(verbatim: text(.scope)) }
+            Section {
+                Text(verbatim: text(.retained)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+            } header: {
+                Text(verbatim: text(.scope)).cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+            }
+            .listRowBackground(CYDS.Tone.card)
             if controller.visibleConfiguration?.isSupported == true {
                 Section {
                     Picker(text(.luck), selection: controller.luckBinding) {
                         ForEach(TemplateCheckLuckChoice.allCases) { choice in Text(verbatim: luckText(choice)).tag(choice) }
-                    }.accessibilityIdentifier("templateCheckPresets.luck")
-                    Toggle(text(.ladder), isOn: controller.hpBinding).accessibilityIdentifier("templateCheckPresets.hp")
-                    Label(text(.warning), systemImage: "info.circle").foregroundStyle(.secondary)
+                    }
+                    .tint(CYDS.Tone.link)
+                    .accessibilityIdentifier("templateCheckPresets.luck")
+                    Toggle(text(.ladder), isOn: controller.hpBinding)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityIdentifier("templateCheckPresets.hp")
+                    Label(text(.warning), systemImage: "info.circle")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if let draft = controller.preview {
-                    Section(text(.preview)) {
+                    Section {
                         ForEach([7, 6, 3], id: \.self) { hp in
                             ForEach([0, 3], id: \.self) { luck in
                                 if let amount = TemplateCheckPresetConfiguration.modifier(in: draft, hp: hp, luck: luck) {
                                     LabeledContent("HP \(hp), \(text(.luck)) \(luck)", value: String(amount))
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
                                 }
                             }
                         }
-                    }.accessibilityIdentifier("templateCheckPresets.preview")
-                } else { Text(verbatim: text(.unsupported)) }
-                Section {
-                    Button(action: controller.applyAction()) { Text(verbatim: text(.apply)) }.disabled(!controller.canApply)
-                        .accessibilityIdentifier("templateCheckPresets.apply")
-                } footer: {
-                    if controller.didApply { Text(verbatim: text(.applied)).accessibilityIdentifier("templateCheckPresets.applied") }
+                    } header: {
+                        Text(verbatim: text(.preview)).cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .listRowBackground(CYDS.Tone.card)
+                    .accessibilityIdentifier("templateCheckPresets.preview")
+                } else {
+                    Section {
+                        Text(verbatim: text(.unsupported))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .listRowBackground(CYDS.Tone.card)
                 }
+                Section {
+                    Button(action: controller.applyAction()) {
+                        Text(verbatim: text(.apply))
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(controller.canApply ? CYDS.Tone.link : CYDS.Tone.text3)
+                    }
+                    .disabled(!controller.canApply)
+                    .accessibilityIdentifier("templateCheckPresets.apply")
+                } footer: {
+                    if controller.didApply {
+                        Text(verbatim: text(.applied))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.success)
+                            .accessibilityIdentifier("templateCheckPresets.applied")
+                    }
+                }
+                .listRowBackground(CYDS.Tone.card)
             } else {
                 Section {
                     Text(verbatim: text(.unsupported))
-                    Button(action: controller.reloadAction()) { Text(verbatim: text(.reload)) }.accessibilityIdentifier("templateCheckPresets.reload")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Button(action: controller.reloadAction()) {
+                        Text(verbatim: text(.reload))
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
+                    }
+                    .accessibilityIdentifier("templateCheckPresets.reload")
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
-        }.formStyle(.grouped).navigationTitle(Text(verbatim: text(.title))).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: controller.cancelAction { dismiss() }) { Text(verbatim: text(.cancel)) }.accessibilityIdentifier("templateCheckPresets.cancel")
-                }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyTransparentEdgeNav()
+        .navigationTitle(Text(verbatim: text(.title)))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(action: controller.cancelAction { dismiss() }) { Text(verbatim: text(.cancel)) }.accessibilityIdentifier("templateCheckPresets.cancel")
             }
-            .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
-            .onDisappear { controller.viewDisappeared() }
-            .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
+        }
+        .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
+        .onDisappear { controller.viewDisappeared() }
+        .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
     }
 }

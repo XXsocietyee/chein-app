@@ -513,7 +513,9 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
             }
             .padding(CYDS.Space.pageX)
         }
+        .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyTransparentEdgeNav()
         .navigationTitle(Text("playkitAuthor.preview"))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()

@@ -81,7 +81,7 @@ struct TemplatePlayerPreviewPager: View {
 private struct PlayerPreviewCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
     }
@@ -90,8 +90,8 @@ private struct PlayerPreviewCard<Content: View>: View {
 private struct PlayerPreviewTapHint: View {
     var body: some View {
         ConfigR4Text.text("config.preview.tapHint")
-            .font(.footnote)
-            .foregroundStyle(.tertiary)
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text3)
             .frame(maxWidth: .infinity)
     }
 }
@@ -104,16 +104,17 @@ private struct PlayerPreviewArrivalPage: View {
     let next: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: CYDS.Space.x3) {
             Button(action: next) {
                 PlayerPreviewCard {
                     Label { ConfigR4Text.text("config.preview.arrived") } icon: { Image(systemName: "mappin.and.ellipse") }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
                     title
                     if !draft.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text(verbatim: draft.description)
-                            .foregroundStyle(.secondary)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                 }
             }
@@ -126,9 +127,13 @@ private struct PlayerPreviewArrivalPage: View {
     @ViewBuilder private var title: some View {
         let trimmed = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            ConfigR4Text.text("config.preview.untitled").font(.title3.bold()).foregroundStyle(.tertiary)
+            ConfigR4Text.text("config.preview.untitled")
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text3)
         } else {
-            Text(verbatim: trimmed).font(.title3.bold()).foregroundStyle(.primary)
+            Text(verbatim: trimmed)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
         }
     }
 }
@@ -151,7 +156,7 @@ private struct PlayerPreviewStoryPage: View {
 
     var body: some View {
         let lines = beats
-        VStack(spacing: 12) {
+        VStack(spacing: CYDS.Space.x3) {
             Button {
                 // Tap skips: reveal everything, then the next tap moves on.
                 if revealed < lines.count { revealed = lines.count } else { next() }
@@ -159,11 +164,13 @@ private struct PlayerPreviewStoryPage: View {
                 PlayerPreviewCard {
                     if lines.isEmpty {
                         ConfigR4Text.text("config.preview.story.none")
-                            .foregroundStyle(.secondary)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
                     } else {
                         ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                             Text(verbatim: line)
-                                .foregroundStyle(.primary)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .opacity(index < revealed ? 1 : 0)
                         }
@@ -205,25 +212,44 @@ private struct PlayerPreviewTaskPage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             PlayerPreviewCard {
                 Label { Text(LocalizedStringKey(draft.validationMethod.labelKey)) } icon: {
                     Image(systemName: TemplateGameplayPickerSheet.symbol(draft.validationMethod))
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .cyText(.caption, weight: .medium)
+                .foregroundStyle(CYDS.Tone.text2)
                 if let question = draft.questionName?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty {
-                    Text(verbatim: question).font(.headline)
+                    Text(verbatim: question)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
                 }
                 if draft.validationMethod == .choice, !options.isEmpty {
-                    ConfigR4Text.text("config.preview.task.pick").font(.footnote).foregroundStyle(.tertiary)
+                    ConfigR4Text.text("config.preview.task.pick")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                     ForEach(options) { option in tile(option) }
                 } else {
-                    HStack(spacing: 8) {
-                        Button { resolved(true) } label: { ConfigR4Text.text("config.preview.task.showSuccess") }
-                        Button { resolved(false) } label: { ConfigR4Text.text("config.preview.task.showFailure") }
+                    HStack(spacing: CYDS.Space.x2) {
+                        Button { resolved(true) } label: {
+                            ConfigR4Text.text("config.preview.task.showSuccess")
+                                .cyText(.bodyCompact, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: CYDS.Size.touch)
+                                .background(CYDS.Tone.raised, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Button { resolved(false) } label: {
+                            ConfigR4Text.text("config.preview.task.showFailure")
+                                .cyText(.bodyCompact, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: CYDS.Size.touch)
+                                .background(CYDS.Tone.raised, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.bordered)
                 }
             }
             Spacer(minLength: 0)
@@ -236,19 +262,32 @@ private struct PlayerPreviewTaskPage: View {
     private func tile(_ option: Option) -> some View {
         let isPicked = picked == option.letter
         let isCorrect = answer == option.letter
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         return Button { pick(option.letter) } label: {
-            HStack(spacing: 12) {
-                Text(verbatim: option.letter).foregroundStyle(.secondary)
-                Text(verbatim: option.text).foregroundStyle(.primary)
+            HStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: option.letter)
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: option.text)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if isPicked {
                     Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(isCorrect ? CYColor.successText : CYColor.dangerText)
+                        .foregroundStyle(isCorrect ? CYDS.Tone.success : CYDS.Tone.danger)
                 }
             }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .background(CYDS.Tone.raised, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    isPicked ? (isCorrect ? CYDS.Tone.success : CYDS.Tone.danger) : CYDS.Tone.hairline.opacity(0.35),
+                    lineWidth: CYDS.Size.hairline
+                )
+            )
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.plain)
         .disabled(picked != nil)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
@@ -280,20 +319,23 @@ private struct PlayerPreviewSuccessPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: CYDS.Space.x3) {
             Button(action: next) {
                 PlayerPreviewCard {
                     Label { ConfigR4Text.text("config.preview.success.title") } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(CYDS.Tone.success)
                     }
-                    .font(.title3.bold())
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                     if let feedback = draft.feedbackText?.trimmingCharacters(in: .whitespacesAndNewlines), !feedback.isEmpty {
-                        Text(verbatim: feedback).foregroundStyle(.secondary)
+                        Text(verbatim: feedback)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                     if let medal {
                         Label { Text(verbatim: medal) } icon: { Image(systemName: "rosette") }
-                            .font(.subheadline)
-                            .foregroundStyle(.tint)
+                            .cyText(.bodyCompact, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.link)
                     }
                 }
             }
@@ -315,16 +357,25 @@ private struct PlayerPreviewFailurePage: View {
     @State private var shakes = 0
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: CYDS.Space.x3) {
             PlayerPreviewCard {
                 Label { ConfigR4Text.text("config.preview.failure.title") } icon: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(CYColor.dangerText)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(CYDS.Tone.danger)
                 }
-                .font(.title3.bold())
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
                 ConfigR4Text.text("config.preview.failure.detail")
-                    .foregroundStyle(.secondary)
-                Button(action: retry) { ConfigR4Text.text("config.preview.retry") }
-                    .buttonStyle(.bordered)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Button(action: retry) {
+                    ConfigR4Text.text("config.preview.retry")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x5)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .background(CYDS.Tone.raised, in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
         }

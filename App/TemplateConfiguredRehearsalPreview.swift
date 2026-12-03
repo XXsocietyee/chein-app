@@ -163,18 +163,34 @@ extension EnvironmentValues {
         NavigationStack(path: controller.navigationPath) {
             Group {
                 if controller.isCurrent {
-                    content.environment(\.templateConfiguredRehearsals, controller)
+                    content
+                        .environment(\.templateConfiguredRehearsals, controller)
                 } else {
-                    VStack(spacing: 16) {
+                    VStack(spacing: CYDS.Space.x4) {
                         Text("templateConfiguredRehearsal.changed", tableName: "TemplateConfiguredRehearsal")
-                        Button(action: controller.closeAction { dismiss() }) { Text("templateAuthor.close") }
-                    }.accessibilityIdentifier("templateConfiguredRehearsal.changed")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .multilineTextAlignment(.center)
+                        Button(action: controller.closeAction { dismiss() }) {
+                            Text("templateAuthor.close")
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.link)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(CYDS.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .accessibilityIdentifier("templateConfiguredRehearsal.changed")
                 }
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
             .navigationDestination(for: TemplateConfiguredRehearsalPreviewController.Destination.self) { destination in
                 TemplateConfiguredRehearsalDestination(controller: controller, destination: destination)
             }
         }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
         .onDisappear { controller.viewDisappeared() }
         .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
@@ -186,23 +202,30 @@ extension EnvironmentValues {
     @ObservedObject var controller: TemplateConfiguredRehearsalPreviewController
     let destination: TemplateConfiguredRehearsalPreviewController.Destination
     var body: some View {
-        if let model = controller.currentModel(for: destination) {
-            switch destination.route {
-            case .legacyQuestion: TemplateLegacyQuestionRehearsalView(model: model)
-            case .sort: TemplateReasoningRehearsalView(model: model, game: .sort)
-            case .match: TemplateReasoningRehearsalView(model: model, game: .match)
-            case .classify: TemplateReasoningRehearsalView(model: model, game: .classify)
-            case .compass: TemplateSensorRehearsalView(model: model, game: .compass)
-            case .shout: TemplateSensorRehearsalView(model: model, game: .shout)
-            case .coin: TemplateCoinFlipRehearsalView(model: model, mode: .currentConfiguration)
-            case .d6: TemplateD6RehearsalView(model: model)
-            case .reaction: TemplateReactionRehearsalView(model: model, mode: .currentConfiguration)
-            case .countdown: TemplateTimerRehearsalView(model: model, kind: .countdown, mode: .currentConfiguration)
-            case .stopwatch: TemplateTimerRehearsalView(model: model, kind: .stopwatch, mode: .currentConfiguration)
+        Group {
+            if let model = controller.currentModel(for: destination) {
+                switch destination.route {
+                case .legacyQuestion: TemplateLegacyQuestionRehearsalView(model: model)
+                case .sort: TemplateReasoningRehearsalView(model: model, game: .sort)
+                case .match: TemplateReasoningRehearsalView(model: model, game: .match)
+                case .classify: TemplateReasoningRehearsalView(model: model, game: .classify)
+                case .compass: TemplateSensorRehearsalView(model: model, game: .compass)
+                case .shout: TemplateSensorRehearsalView(model: model, game: .shout)
+                case .coin: TemplateCoinFlipRehearsalView(model: model, mode: .currentConfiguration)
+                case .d6: TemplateD6RehearsalView(model: model)
+                case .reaction: TemplateReactionRehearsalView(model: model, mode: .currentConfiguration)
+                case .countdown: TemplateTimerRehearsalView(model: model, kind: .countdown, mode: .currentConfiguration)
+                case .stopwatch: TemplateTimerRehearsalView(model: model, kind: .stopwatch, mode: .currentConfiguration)
+                }
+            } else {
+                Text("templateConfiguredRehearsal.changed", tableName: "TemplateConfiguredRehearsal")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CYDS.Tone.bg.ignoresSafeArea())
             }
-        } else {
-            Text("templateConfiguredRehearsal.changed", tableName: "TemplateConfiguredRehearsal")
         }
+        .cyTransparentEdgeNav()
     }
 }
 
@@ -212,9 +235,22 @@ extension EnvironmentValues {
     let game: TemplateAdvancedGame
     var body: some View {
         Button(action: controller.openAction(game)) {
-            Text("templateConfiguredRehearsal.open", tableName: "TemplateConfiguredRehearsal")
-        }.disabled(!controller.canOpen(game))
-            .accessibilityIdentifier("templateConfiguredRehearsal.open." + game.rawValue)
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "play.circle.fill")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(controller.canOpen(game) ? CYDS.Tone.link : CYDS.Tone.text3)
+                Text("templateConfiguredRehearsal.open", tableName: "TemplateConfiguredRehearsal")
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(controller.canOpen(game) ? CYDS.Tone.link : CYDS.Tone.text3)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!controller.canOpen(game))
+        .accessibilityIdentifier("templateConfiguredRehearsal.open." + game.rawValue)
     }
 }
 
@@ -222,7 +258,11 @@ extension EnvironmentValues {
     @ObservedObject var controller: TemplateConfiguredRehearsalPreviewController
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        Button("templateAuthor.close", action: controller.closeAction { dismiss() })
+        Button(action: controller.closeAction { dismiss() }) {
+            Text("templateAuthor.close")
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
     }
 }
 
@@ -230,8 +270,22 @@ extension EnvironmentValues {
 @MainActor struct TemplateConfiguredLegacyRehearsalPreviewButton: View {
     @ObservedObject var controller: TemplateConfiguredRehearsalPreviewController
     var body: some View {
-        Button("templateLegacyQuiz.title", action: controller.openLegacyQuestionAction())
-            .disabled(!controller.canOpenLegacyQuestion)
-            .accessibilityIdentifier("templateConfiguredRehearsal.open.legacyQuestion")
+        Button(action: controller.openLegacyQuestionAction()) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "play.circle.fill")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(controller.canOpenLegacyQuestion ? CYDS.Tone.link : CYDS.Tone.text3)
+                Text("templateLegacyQuiz.title")
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(controller.canOpenLegacyQuestion ? CYDS.Tone.link : CYDS.Tone.text3)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!controller.canOpenLegacyQuestion)
+        .accessibilityIdentifier("templateConfiguredRehearsal.open.legacyQuestion")
     }
 }
