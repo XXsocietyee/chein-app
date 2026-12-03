@@ -57,7 +57,7 @@ import Observation
                         }
                     }
                     .frame(maxHeight: geometry.size.height * (typeSize.isAccessibilitySize ? 0.72 : 0.54))
-                    .background(.regularMaterial)
+                    .background(CYDS.Tone.card.ignoresSafeArea(edges: .bottom))
                     .accessibilityIdentifier("walking.summary")
                 }
         }
@@ -144,7 +144,6 @@ import Observation
                     Marker(target.title, coordinate: .init(latitude: target.coordinate.point.latitude, longitude: target.coordinate.point.longitude))
                 }
             }.mapStyle(QuestifyMapAppearance.baseStyle)
-                .environment(\.colorScheme, .light)
                 .background { CYMapPlaceholder(fog: false) }
                 .mapControls {
                     MapCompass().mapControlVisibility(.visible)
