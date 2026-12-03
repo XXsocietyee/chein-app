@@ -491,6 +491,153 @@ struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
 
 // MARK: - Interactive 3D Badge / Stamp Detail Modal (@CollectUI Photo Stamp)
 
+/// Physical postage-stamp silhouette with evenly spaced semi-circular perforation notches along all 4 sides.
+struct CYPostageStampShape: Shape {
+    var notchRadius: CGFloat = 5.5
+    var notchSpacing: CGFloat = 17
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let r = min(notchRadius, min(rect.width, rect.height) * 0.1)
+        let cornerMargin = r * 1.4
+
+        func centers(from start: CGFloat, to end: CGFloat) -> [CGFloat] {
+            let span = (end - start) - 2 * cornerMargin
+            guard span > r * 2 else { return [] }
+            let count = max(1, Int(floor(span / max(notchSpacing, r * 2.4))))
+            let step = span / CGFloat(count)
+            return (0..<count).map { start + cornerMargin + step * (CGFloat($0) + 0.5) }
+        }
+
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+
+        // Top edge (left -> right): notches dip inward
+        for cx in centers(from: rect.minX, to: rect.maxX) {
+            path.addLine(to: CGPoint(x: cx - r, y: rect.minY))
+            path.addArc(
+                center: CGPoint(x: cx, y: rect.minY),
+                radius: r,
+                startAngle: .degrees(180),
+                endAngle: .degrees(0),
+                clockwise: true
+            )
+        }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+
+        // Right edge (top -> bottom): notches dip inward
+        for cy in centers(from: rect.minY, to: rect.maxY) {
+            path.addLine(to: CGPoint(x: rect.maxX, y: cy - r))
+            path.addArc(
+                center: CGPoint(x: rect.maxX, y: cy),
+                radius: r,
+                startAngle: .degrees(270),
+                endAngle: .degrees(90),
+                clockwise: true
+            )
+        }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+
+        // Bottom edge (right -> left): notches dip inward
+        for cx in centers(from: rect.minX, to: rect.maxX).reversed() {
+            path.addLine(to: CGPoint(x: cx + r, y: rect.maxY))
+            path.addArc(
+                center: CGPoint(x: cx, y: rect.maxY),
+                radius: r,
+                startAngle: .degrees(0),
+                endAngle: .degrees(180),
+                clockwise: true
+            )
+        }
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+
+        // Left edge (bottom -> top): notches dip inward
+        for cy in centers(from: rect.minY, to: rect.maxY).reversed() {
+            path.addLine(to: CGPoint(x: rect.minX, y: cy + r))
+            path.addArc(
+                center: CGPoint(x: rect.minX, y: cy),
+                radius: r,
+                startAngle: .degrees(90),
+                endAngle: .degrees(270),
+                clockwise: true
+            )
+        }
+
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Wavy parallel postal cancellation lines rendered at the top-right corner of the stamped postmark.
+private struct CYPostmarkWavesShape: Shape {
+    var lineCount: Int = 4
+    var amplitude: CGFloat = 2.6
+    var cycles: CGFloat = 3.0
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard lineCount > 0, rect.width > 0, rect.height > 0 else { return path }
+        let usableHeight = max(rect.height - amplitude * 2, 1)
+        let rowStep = lineCount > 1 ? usableHeight / CGFloat(lineCount - 1) : 0
+        let sampleCount = 36
+
+        for row in 0..<lineCount {
+            let baseY = rect.minY + amplitude + CGFloat(row) * rowStep
+            for step in 0...sampleCount {
+                let progress = CGFloat(step) / CGFloat(sampleCount)
+                let x = rect.minX + progress * rect.width
+                let angle = progress * cycles * .pi * 2
+                let y = baseY + sin(angle) * amplitude
+                let point = CGPoint(x: x, y: y)
+                if step == 0 {
+                    path.move(to: point)
+                } else {
+                    path.addLine(to: point)
+                }
+            }
+        }
+        return path
+    }
+}
+
+/// Parsed postmark date components (`MAY` / `18` / `2026`) extracted from `CYBadgeStampItem.unlockedDate`.
+private struct CYPostmarkDateParts: Equatable {
+    let month: String
+    let day: String
+    let year: String
+
+    private static let monthLabels = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+    ]
+
+    static func parse(_ raw: String?) -> CYPostmarkDateParts {
+        if let raw, !raw.isEmpty {
+            let numbers = raw.split { !$0.isNumber }.compactMap { Int($0) }
+            if numbers.count >= 3 {
+                let first = numbers[0]
+                let second = numbers[1]
+                let third = numbers[2]
+                if first >= 1900 && (1...12).contains(second) && (1...31).contains(third) {
+                    return CYPostmarkDateParts(
+                        month: monthLabels[second - 1],
+                        day: String(format: "%02d", third),
+                        year: "\(first)"
+                    )
+                }
+            }
+        }
+        let now = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let monthIndex = max(1, min(12, now.month ?? 5)) - 1
+        let dayValue = max(1, min(31, now.day ?? 18))
+        let yearValue = now.year ?? 2026
+        return CYPostmarkDateParts(
+            month: monthLabels[monthIndex],
+            day: String(format: "%02d", dayValue),
+            year: "\(yearValue)"
+        )
+    }
+}
+
 /// Model for `CYBadgeStampModal` representing an unlocked or locked collectible stamp / badge.
 struct CYBadgeStampItem: Identifiable, Equatable {
     let id: String
@@ -533,11 +680,12 @@ struct CYBadgeStampItem: Identifiable, Equatable {
     }
 }
 
-/// Tactile dark 3D badge / stamp detail sheet (`@CollectUI` Photo Stamp):
-/// - NO `✕` close button: native drag-to-dismiss + bottom 52 pt solid white `完成` pill
-/// - 160×160 sculpted metallic medallion with radial ambient glow (`CYCollectiblePalette`)
-/// - Dual-axis finger-drag 3D tilt (`rotation3DEffect`) + live moving specular highlight sheen + spring snap-back (`CYMotion.snappy`)
-/// - Soft tactile haptic pulse via `.sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: tiltPulse)`
+/// Tactile dark 3D perforated photo-stamp detail sheet (`@CollectUI` Photo Stamp):
+/// - Real scalloped postage-stamp edge (`CYPostageStampShape`)
+/// - Tap-to-stamp spring recoil + heavy impact haptic toggling the postal cancellation overlay
+///   (wavy top-right lines, centered day flanked by month/year, rotating bottom-left postmark seal)
+/// - Dual-axis finger-drag 3D tilt (`rotation3DEffect`) + live moving specular highlight sheen + spring snap-back
+/// - Floating OLED dark glass `添加笔记...` input pill at the bottom; NO `✕` close button
 struct CYBadgeStampModal: View {
     let item: CYBadgeStampItem
     var doneTitle: String = "完成"
@@ -549,26 +697,50 @@ struct CYBadgeStampModal: View {
     @State private var dragOffset: CGSize = .zero
     @State private var isDragging = false
     @State private var tiltPulse = 0
+    @State private var isStamped: Bool
+    @State private var stampPressScale: CGFloat = 1.0
+    @State private var stampPressTick = 0
+    @State private var sealRotation: Double = 0
+    @State private var noteText = ""
+    @State private var noteSavedTick = 0
+    @FocusState private var isNoteFocused: Bool
+
+    init(
+        item: CYBadgeStampItem,
+        doneTitle: String = "完成",
+        detailTitle: String? = nil,
+        onOpenDetail: (() -> Void)? = nil
+    ) {
+        self.item = item
+        self.doneTitle = doneTitle
+        self.detailTitle = detailTitle
+        self.onOpenDetail = onOpenDetail
+        self._isStamped = State(initialValue: item.isUnlocked)
+    }
 
     private var accent: Color {
         CYCollectiblePalette.accent(at: item.accentIndex)
     }
 
+    private var dateParts: CYPostmarkDateParts {
+        CYPostmarkDateParts.parse(item.unlockedDate)
+    }
+
     private var tiltX: Double {
         guard !reduceMotion else { return 0 }
-        return min(max(Double(-dragOffset.height / 7), -24), 24)
+        return min(max(Double(-dragOffset.height / 7), -22), 22)
     }
 
     private var tiltY: Double {
         guard !reduceMotion else { return 0 }
-        return min(max(Double(dragOffset.width / 7), -24), 24)
+        return min(max(Double(dragOffset.width / 7), -22), 22)
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: CYDS.Space.x5) {
-                medallionStage
-                    .padding(.top, CYDS.Space.x4)
+                stampStage
+                    .padding(.top, CYDS.Space.x3)
 
                 VStack(spacing: CYDS.Space.x2) {
                     Text(verbatim: item.title)
@@ -623,94 +795,108 @@ struct CYBadgeStampModal: View {
             .padding(.horizontal, CYDS.Space.x5)
             .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.card.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                Divider()
-                    .overlay(CYDS.Tone.hairline)
-                Button {
-                    dismiss()
-                } label: {
-                    Text(verbatim: doneTitle)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x4)
-            }
-            .background(CYDS.Tone.bg)
+            noteInputBar
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CYDS.Tone.card)
         .cyPlainPlayer()
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: tiltPulse)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: stampPressTick)
+        .sensoryFeedback(.success, trigger: noteSavedTick)
     }
 
-    private var medallionStage: some View {
+    // MARK: - Perforated Postage-Stamp Stage
+
+    private var stampStage: some View {
         ZStack {
             if item.isUnlocked {
-                CYAmbientGlow(color: accent, radius: 118, opacity: 0.34)
-                    .frame(width: 224, height: 224)
+                CYAmbientGlow(color: accent, radius: 150, opacity: 0.30)
+                    .frame(width: 280, height: 320)
             }
-            medallionDisc
-                .frame(width: 160, height: 160)
+
+            postageStampCard
+                .frame(width: 236, height: 286)
                 .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
                 .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                .scaleEffect((isDragging && !reduceMotion) ? 1.03 : 1.0)
+                .scaleEffect((isDragging && !reduceMotion) ? 1.02 : stampPressScale)
+                .contentShape(CYPostageStampShape())
+                .onTapGesture {
+                    triggerStampPress()
+                }
                 .gesture(tiltDragGesture, including: reduceMotion ? .none : .all)
+                .accessibilityAddTraits(.isButton)
         }
-        .frame(height: 196)
+        .frame(height: 304)
     }
 
-    private var medallionDisc: some View {
-        ZStack {
-            Circle()
-                .fill(discFill)
+    private var postageStampCard: some View {
+        let stampShape = CYPostageStampShape(notchRadius: 5.5, notchSpacing: 17)
+        let innerShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
 
-            medallionArtwork
+        return ZStack {
+            stampShape
+                .fill(stampPaperFill)
 
-            if item.isUnlocked && !reduceMotion {
-                specularSheen
+            ZStack {
+                stampInnerFill
+                stampArtwork
+                if item.isUnlocked && !reduceMotion {
+                    specularSheen
+                }
+                if isStamped {
+                    postmarkOverlay
+                        .transition(
+                            .asymmetric(
+                                insertion: .scale(scale: reduceMotion ? 1.0 : 1.22).combined(with: .opacity),
+                                removal: .scale(scale: reduceMotion ? 1.0 : 0.92).combined(with: .opacity)
+                            )
+                        )
+                }
             }
-
-            Circle()
-                .strokeBorder(outerRim, lineWidth: item.isUnlocked ? 3 : 1.5)
-
-            Circle()
-                .inset(by: 8)
-                .strokeBorder(
-                    item.isUnlocked ? accent.opacity(0.36) : CYDS.Tone.hairline.opacity(0.6),
-                    style: item.isUnlocked
-                        ? StrokeStyle(lineWidth: 1)
-                        : StrokeStyle(lineWidth: 1, dash: [4, 4])
-                )
+            .clipShape(innerShape)
+            .overlay(innerShape.strokeBorder(CYDS.Tone.hairline.opacity(0.55), lineWidth: CYDS.Size.hairline))
+            .padding(CYDS.Space.x3)
         }
-        .clipShape(Circle())
+        .clipShape(stampShape)
+        .overlay(stampShape.stroke(stampRimStroke, lineWidth: item.isUnlocked ? 1.2 : 0.8))
     }
 
-    private var discFill: LinearGradient {
+    private var stampPaperFill: LinearGradient {
         LinearGradient(
             colors: item.isUnlocked
-                ? [accent.opacity(0.34), CYCollectiblePalette.obsidianSurface, accent.opacity(0.16)]
+                ? [CYDS.Tone.raised, CYDS.Tone.bg]
+                : [CYDS.Tone.raised.opacity(0.8), CYDS.Tone.bg],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var stampInnerFill: LinearGradient {
+        LinearGradient(
+            colors: item.isUnlocked
+                ? [accent.opacity(0.32), CYCollectiblePalette.obsidianSurface, accent.opacity(0.18)]
                 : [CYDS.Tone.raised, CYDS.Tone.bg],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 
-    private var outerRim: AngularGradient {
-        AngularGradient(
+    private var stampRimStroke: LinearGradient {
+        LinearGradient(
             colors: item.isUnlocked
-                ? [accent, Color.white.opacity(0.85), accent.opacity(0.55), CYCollectiblePalette.champagneDeep, accent]
-                : [CYDS.Tone.hairline, CYDS.Tone.raised, CYDS.Tone.hairline],
-            center: .center
+                ? [Color.white.opacity(0.34), accent.opacity(0.42), Color.white.opacity(0.14)]
+                : [CYDS.Tone.hairline, CYDS.Tone.hairline.opacity(0.5)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 
     @ViewBuilder
-    private var medallionArtwork: some View {
+    private var stampArtwork: some View {
         if let url = item.imageURL {
             CYAsyncImage(url: url) { phase in
                 if let image = phase.image {
@@ -719,21 +905,32 @@ struct CYBadgeStampModal: View {
                         .scaledToFill()
                         .cyLockedArt(!item.isUnlocked)
                 } else {
-                    medallionSymbol
+                    stampSymbol
                 }
             }
-            .frame(width: 124, height: 124)
-            .clipShape(Circle())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(0.18), location: 0),
+                        .init(color: .clear, location: 0.4),
+                        .init(color: Color.black.opacity(0.36), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
         } else {
-            medallionSymbol
+            stampSymbol
         }
     }
 
-    private var medallionSymbol: some View {
+    private var stampSymbol: some View {
         Image(systemName: item.isUnlocked ? item.symbolName : "lock.fill")
             .resizable()
             .scaledToFit()
-            .frame(width: 66, height: 66)
+            .frame(width: 74, height: 74)
             .foregroundStyle(
                 LinearGradient(
                     colors: item.isUnlocked
@@ -746,24 +943,167 @@ struct CYBadgeStampModal: View {
             .accessibilityHidden(true)
     }
 
-    /// Live moving specular highlight sheen tracking finger tilt across the metallic surface.
+    // MARK: - Postal Cancellation Overlay
+
+    private var postmarkOverlay: some View {
+        ZStack {
+            // Top-right wavy cancellation lines
+            CYPostmarkWavesShape(lineCount: 4, amplitude: 2.5, cycles: 3.0)
+                .stroke(
+                    CYDS.Tone.text.opacity(0.76),
+                    style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
+                )
+                .frame(width: 96, height: 30)
+                .rotationEffect(.degrees(-8))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, CYDS.Space.x4)
+                .padding(.trailing, CYDS.Space.x2)
+
+            // Centered date stamp: month | large day | year
+            postmarkDateBadge
+                .rotationEffect(.degrees(-6))
+
+            // Bottom-left rotating circular postmark seal
+            postmarkSealRing
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .padding(.leading, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x3)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var postmarkDateBadge: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            postmarkSideTag(dateParts.month)
+
+            Text(verbatim: dateParts.day)
+                .cyText(.data2XL, weight: .bold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text.opacity(0.94))
+
+            postmarkSideTag(dateParts.year)
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x1)
+    }
+
+    private func postmarkSideTag(_ value: String) -> some View {
+        VStack(spacing: 3) {
+            Rectangle()
+                .fill(CYDS.Tone.text.opacity(0.62))
+                .frame(width: 34, height: 1)
+            Text(verbatim: value)
+                .cyText(.caption, weight: .bold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+            Rectangle()
+                .fill(CYDS.Tone.text.opacity(0.62))
+                .frame(width: 34, height: 1)
+        }
+    }
+
+    private var postmarkSealRing: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(CYDS.Tone.text.opacity(0.74), lineWidth: 1.4)
+            Circle()
+                .inset(by: 5)
+                .strokeBorder(
+                    CYDS.Tone.text.opacity(0.58),
+                    style: StrokeStyle(lineWidth: 1, dash: [3, 3])
+                )
+            VStack(spacing: 1) {
+                Text(verbatim: "CHENGYIN")
+                    .cyText(.micro, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.82))
+                Image(systemName: "star.fill")
+                    .cyText(.micro)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.72))
+                Text(verbatim: "POST")
+                    .cyText(.micro, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.76))
+            }
+            .scaleEffect(0.76)
+        }
+        .frame(width: 68, height: 68)
+        .rotationEffect(.degrees(reduceMotion ? -14 : (sealRotation - 14)))
+    }
+
+    /// Live moving specular highlight sheen tracking finger tilt across the stamp surface.
     private var specularSheen: some View {
         LinearGradient(
             stops: [
                 .init(color: .clear, location: 0.22),
-                .init(color: Color.white.opacity(0.38), location: 0.48),
-                .init(color: CYCollectiblePalette.champagneLight.opacity(0.24), location: 0.56),
+                .init(color: Color.white.opacity(0.32), location: 0.48),
+                .init(color: CYCollectiblePalette.champagneLight.opacity(0.20), location: 0.56),
                 .init(color: .clear, location: 0.78)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        .frame(width: 240, height: 240)
+        .frame(width: 320, height: 340)
         .offset(x: reduceMotion ? 0 : dragOffset.width * 0.75, y: reduceMotion ? 0 : dragOffset.height * 0.75)
         .blendMode(.plusLighter)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    // MARK: - Floating OLED Dark Glass Note Input Bar
+
+    private var noteInputBar: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "pencil.line")
+                .cyText(.label, weight: .medium)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+
+            TextField(
+                "",
+                text: $noteText,
+                prompt: Text(verbatim: "添加笔记...").foregroundStyle(CYDS.Tone.text3)
+            )
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text)
+            .focused($isNoteFocused)
+            .submitLabel(.done)
+            .onSubmit {
+                commitNote()
+            }
+
+            if !noteText.isEmpty || isNoteFocused {
+                Button {
+                    commitNote()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .cyText(.caption, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: 30, height: 30)
+                        .background(CYDS.Tone.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: doneTitle))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .frame(height: CYDS.Size.button)
+        .cyGlass(in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(CYDS.Tone.hairline.opacity(0.55), lineWidth: CYDS.Size.hairline)
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x3)
+    }
+
+    private func commitNote() {
+        isNoteFocused = false
+        if !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            noteSavedTick += 1
+        }
+    }
+
+    // MARK: - Metadata & Progress
 
     private var statusPillRow: some View {
         HStack(spacing: CYDS.Space.x2) {
@@ -816,6 +1156,31 @@ struct CYBadgeStampModal: View {
         }
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    // MARK: - Gestures & Stamp Press Choreography
+
+    private func triggerStampPress() {
+        stampPressTick += 1
+        if reduceMotion {
+            withAnimation(CYMotion.fade) {
+                isStamped.toggle()
+            }
+            return
+        }
+        withAnimation(CYMotion.press) {
+            stampPressScale = 0.94
+        }
+        withAnimation(isStamped ? CYMotion.snappy : CYMotion.celebrate) {
+            isStamped.toggle()
+            sealRotation += 180
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(110))
+            withAnimation(CYMotion.celebrate) {
+                stampPressScale = 1.0
+            }
+        }
     }
 
     private var tiltDragGesture: some Gesture {
