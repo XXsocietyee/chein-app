@@ -127,12 +127,6 @@ struct PrefabStoryStatHUD: View {
             .cyText(.caption)
             .monospacedDigit()
             .foregroundStyle(positive ? CYDS.Tone.success : CYDS.Tone.danger)
-            .padding(.horizontal, CYDS.Space.x1 + 2)
-            .padding(.vertical, 2)
-            .background(
-                (positive ? CYDS.Tone.success : CYDS.Tone.danger).opacity(0.16),
-                in: Capsule()
-            )
             .transition(.opacity.combined(with: reduceMotion ? .identity : .scale(scale: 0.85)))
     }
 }
