@@ -19,7 +19,11 @@ import SwiftUI
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else if selection.ownerScope != reader.scope { Text("couponCode.stale") }
-            else if model.isLoading || model.loadedRequest != offeredRequest { CYSkeleton(variant: .detail, label: "accountCollection.loading").accessibilityIdentifier("accountCollection.coupon.detail.loading") }
+            else if model.isLoading || model.loadedRequest != offeredRequest {
+                CYSkeleton(variant: .detail, label: "accountCollection.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("accountCollection.coupon.detail.loading")
+            }
             else if let issue = model.issue(for: offeredRequest) {
                 AccountCollectionIssueView(issue: issue, retry: { model.schedule(request: offeredRequest, reader: reader, presentation: presentation) })
             } else if let coupon = model.detail(for: offeredRequest), coupon.id == id {
@@ -28,6 +32,7 @@ import SwiftUI
                         .questifyCardListRow()
                         .accessibilityIdentifier("accountCollection.coupon.detail.header")
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if coupon.status == .unused, let makeCode {
                     Section {
                         let destination = OwnedCouponCodeDestination(selection: selection)
@@ -41,6 +46,7 @@ import SwiftUI
                             }
                         }.accessibilityIdentifier("couponCode.open")
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 Section("accountCollection.coupon.validity") {
                     AccountCollectionCouponDate(label: "accountCollection.coupon.validFrom", value: coupon.startTime)
@@ -50,6 +56,7 @@ import SwiftUI
                         Text("accountCollection.coupon.validityUnknown")
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
                 // Mini-program 导航: hand the shop coordinate to Maps. Hidden when either axis is missing or 0.
                 if let destination = shopDestination(coupon) {
                     Section {
@@ -61,12 +68,14 @@ import SwiftUI
                         .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                         .accessibilityIdentifier("accountCollection.coupon.navigate")
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 if AccountCollectionCoupon.calendarDay(coupon.receivedTime) != nil || AccountCollectionCoupon.calendarDay(coupon.usedTime) != nil {
                     Section("accountCollection.coupon.history") {
                         AccountCollectionCouponDate(label: "accountCollection.coupon.received", value: coupon.receivedTime)
                         AccountCollectionCouponDate(label: "accountCollection.coupon.used", value: coupon.usedTime)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 Section {
                     Label {
@@ -78,11 +87,15 @@ import SwiftUI
                                 .accessibilityIdentifier("accountCollection.coupon.readOnly")
                         }
                     } icon: { Image(systemName:"info.circle").accessibilityHidden(true) }
-                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
         .appNavigationTitle("accountCollection.coupon.detail")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
