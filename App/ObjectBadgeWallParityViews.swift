@@ -29,6 +29,20 @@ struct ObjectBadgeWallParityHeader: View {
                 summaryLayout {
                     ring(summary)
                         .accessibilityIdentifier("objects.badge.summary")
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: 0)
+                    }
+                    NavigationLink {
+                        CYBadge3DShowroomView(items: showroomItems)
+                    } label: {
+                        Label {
+                            Text(verbatim: "3D 展台")
+                        } icon: {
+                            Image(systemName: "cube.transparent")
+                        }
+                    }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("objects.badge.showroom3d")
                 }
                 .listRowBackground(Color.clear)
             }
@@ -38,6 +52,66 @@ struct ObjectBadgeWallParityHeader: View {
             // The empty wall's one 去探索 is the CYEmptyState action under this header (the MP has a single CTA).
         }
     }
+    private var showroomItems: [CYBadge3DShowroomItem] {
+        var result: [CYBadge3DShowroomItem] = []
+        for identity in ObjectBadgeWallOrdering.litFirst(wall.identities) {
+            let track = ObjectBadgePresentation.track(category: identity.category)
+            let desc = identity.statement.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hint = identity.unlockHint.trimmingCharacters(in: .whitespacesAndNewlines)
+            let story = identity.unlocked ? (desc.isEmpty ? hint : desc) : (hint.isEmpty ? desc : hint)
+            result.append(
+                CYBadge3DShowroomItem(
+                    id: "id-\(identity.badgeCode)-\(result.count)",
+                    title: identity.badgeName.isEmpty ? "身份徽章" : identity.badgeName,
+                    subtitle: identity.unlocked ? "已点亮身份章" : "待点亮身份章",
+                    rarityLevel: min(max(track, 0), 4),
+                    unlockStory: story.isEmpty ? "在城市探索与连接中点亮这枚身份徽章。" : story,
+                    unlockedDate: identity.unlocked ? ObjectBadgePresentation.date(identity.unlockTime) : nil,
+                    symbolName: "rosette",
+                    isUnlocked: identity.unlocked
+                )
+            )
+        }
+        if let medals = wall.medals {
+            for medal in medals {
+                let cond = medal.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
+                result.append(
+                    CYBadge3DShowroomItem(
+                        id: "medal-\(medal.medalName)-\(result.count)",
+                        title: medal.medalName.isEmpty ? "城市纪念章" : medal.medalName,
+                        subtitle: medal.isAchievement ? "成就徽章" : "城市纪念章",
+                        rarityLevel: medal.isAchievement ? 4 : 2,
+                        unlockStory: cond.isEmpty ? "完成城市据点探索后获得的专属纪念章。" : cond,
+                        unlockedDate: ObjectBadgePresentation.date(medal.getTime),
+                        symbolName: medal.isAchievement ? "crown.fill" : "medal.fill",
+                        isUnlocked: true
+                    )
+                )
+            }
+        }
+        if let focusBadgeCode,
+           let idx = wall.identities.firstIndex(where: { $0.badgeCode == focusBadgeCode }),
+           idx < result.count {
+            let focused = result.remove(at: idx)
+            result.insert(focused, at: 0)
+        }
+        if result.isEmpty {
+            return [
+                CYBadge3DShowroomItem(
+                    id: "default-showroom",
+                    title: "城瘾探索者",
+                    subtitle: "城市纪念章",
+                    rarityLevel: 4,
+                    unlockStory: "出发探索城市据点与主题路线，点亮你的第一枚立体金属勋章。",
+                    unlockedDate: nil,
+                    symbolName: "rosette",
+                    isUnlocked: true
+                )
+            ]
+        }
+        return result
+    }
+
     private func ring(_ summary: ObjectBadgeWallSummary) -> some View {
         ZStack {
             CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 76, opacity: 0.28)
@@ -465,6 +539,373 @@ enum ObjectBadgeShowroomMode: Equatable {
             self.mode = .threeD
         } else {
             self.mode = .twoDFallback
+        }
+    }
+}
+
+// MARK: - 独立全屏 3D 勋章展台 (CYBadge3DShowroomView)
+
+struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let rarityLevel: Int
+    let unlockStory: String
+    let unlockedDate: String?
+    let symbolName: String
+    let isUnlocked: Bool
+}
+
+/// Full-screen OLED black museum showroom stage with drag-to-orbit 3D metallic medallion,
+/// holographic specular light sweep, ambient radial halo, and rarity / unlock story footer.
+@MainActor struct CYBadge3DShowroomView: View {
+    let items: [CYBadge3DShowroomItem]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var selectedIndex = 0
+    @State private var yaw: Double = 0
+    @State private var pitch: Double = 0
+    @State private var dragStartYaw: Double = 0
+    @State private var dragStartPitch: Double = 0
+    @State private var isDragging = false
+    @State private var sweepOffset: CGFloat = -0.8
+
+    init(items: [CYBadge3DShowroomItem]) {
+        self.items = items
+    }
+
+    init(
+        title: String,
+        subtitle: String = "城市纪念章",
+        rarityLevel: Int = 4,
+        unlockStory: String = "完成城市探索后解锁的专属 3D 金属纪念章。",
+        unlockedDate: String? = nil,
+        symbolName: String = "rosette",
+        isUnlocked: Bool = true
+    ) {
+        self.items = [
+            CYBadge3DShowroomItem(
+                id: "single-\(title)",
+                title: title,
+                subtitle: subtitle,
+                rarityLevel: rarityLevel,
+                unlockStory: unlockStory,
+                unlockedDate: unlockedDate,
+                symbolName: symbolName,
+                isUnlocked: isUnlocked
+            )
+        ]
+    }
+
+    private var activeItem: CYBadge3DShowroomItem {
+        if items.indices.contains(selectedIndex) {
+            return items[selectedIndex]
+        }
+        return CYBadge3DShowroomItem(
+            id: "fallback",
+            title: "城瘾探索者",
+            subtitle: "城市纪念章",
+            rarityLevel: 4,
+            unlockStory: "探索城市据点与主题路线，点亮属于你的金属勋章。",
+            unlockedDate: nil,
+            symbolName: "rosette",
+            isUnlocked: true
+        )
+    }
+
+    private var rarityAccent: Color {
+        guard activeItem.isUnlocked else { return CYDS.Tone.text2 }
+        switch activeItem.rarityLevel {
+        case 0: return CYDS.Tone.text2
+        case 1: return CYCollectiblePalette.sky
+        case 2: return CYCollectiblePalette.amber
+        case 3: return CYCollectiblePalette.indigo
+        default: return CYCollectiblePalette.gold
+        }
+    }
+
+    private var rarityTitle: String {
+        switch activeItem.rarityLevel {
+        case 0: return "COMMON · 普通"
+        case 1: return "RARE · 稀有"
+        case 2: return "EPIC · 史诗"
+        case 3: return "LEGENDARY · 传说"
+        default: return "MYTHIC · 神话"
+        }
+    }
+
+    private var showingBackFace: Bool {
+        let normalized = ((yaw.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360)
+        return normalized > 90 && normalized < 270
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if items.count > 1 {
+                badgeSelectorRail
+            }
+            medallionStage
+            storyFooter
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyPlainPlayer()
+        .cyPageTitle(verbatim: "3D 勋章展台")
+        .cyTransparentEdgeNav()
+        .cyHideTabBar()
+        .task(id: reduceMotion) {
+            guard !reduceMotion else {
+                sweepOffset = 0
+                return
+            }
+            while !Task.isCancelled {
+                withAnimation(CYMotion.smooth) {
+                    sweepOffset = sweepOffset < 0 ? 0.85 : -0.85
+                }
+                try? await Task.sleep(for: .seconds(CYMotion.Duration.breathe))
+            }
+        }
+        .accessibilityIdentifier("objects.badge.showroom3d.screen")
+    }
+
+    private var badgeSelectorRail: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    CYChip(
+                        verbatim: item.title,
+                        systemImage: item.symbolName,
+                        isSelected: index == selectedIndex
+                    ) {
+                        CYHaptics.selection.play()
+                        withAnimation(reduceMotion ? nil : CYMotion.morph) {
+                            selectedIndex = index
+                            yaw = 0
+                            pitch = 0
+                            dragStartYaw = 0
+                            dragStartPitch = 0
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x2)
+        }
+    }
+
+    private var medallionStage: some View {
+        ZStack {
+            CYAmbientGlow(
+                color: rarityAccent,
+                radius: 176,
+                opacity: activeItem.isUnlocked ? 0.34 : 0.14
+            )
+            .frame(width: 340, height: 340)
+
+            Circle()
+                .strokeBorder(CYDS.Tone.hairline.opacity(0.45), lineWidth: CYDS.Size.hairline)
+                .frame(width: 280, height: 280)
+                .accessibilityHidden(true)
+
+            Circle()
+                .strokeBorder(CYDS.Tone.hairline.opacity(0.25), lineWidth: CYDS.Size.hairline)
+                .frame(width: 320, height: 320)
+                .accessibilityHidden(true)
+
+            medallionDisc
+                .rotation3DEffect(.degrees(yaw), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                .rotation3DEffect(.degrees(pitch), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
+                .gesture(orbitDragGesture)
+                .onTapGesture(count: 2) {
+                    resetOrbit()
+                }
+                .accessibilityLabel(Text(verbatim: activeItem.title))
+                .accessibilityHint(Text(verbatim: "拖动旋转 3D 勋章，双击重置视角"))
+                .accessibilityIdentifier("objects.badge.showroom3d.medallion")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private var medallionDisc: some View {
+        let size: CGFloat = 212
+        let sheenShift = CGFloat(yaw.truncatingRemainder(dividingBy: 90) / 90.0) * 0.7 + (reduceMotion ? 0 : sweepOffset * 0.35)
+        return ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            activeItem.isUnlocked ? rarityAccent.opacity(0.32) : CYDS.Tone.raised,
+                            CYCollectiblePalette.obsidianSurface,
+                            CYDS.Tone.bg
+                        ],
+                        center: .topLeading,
+                        startRadius: size * 0.08,
+                        endRadius: size * 0.72
+                    )
+                )
+            Circle()
+                .strokeBorder(
+                    activeItem.isUnlocked ? AnyShapeStyle(CYCollectiblePalette.champagneRim) : AnyShapeStyle(CYDS.Tone.hairline),
+                    lineWidth: 3
+                )
+            Circle()
+                .inset(by: 10)
+                .strokeBorder(activeItem.isUnlocked ? rarityAccent.opacity(0.42) : CYDS.Tone.hairline, lineWidth: 1)
+
+            if showingBackFace {
+                medallionBackContent
+                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+            } else {
+                medallionFrontContent
+            }
+
+            if activeItem.isUnlocked {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: CYCollectiblePalette.champagneLight.opacity(0.08), location: 0.35),
+                        .init(color: CYCollectiblePalette.champagneLight.opacity(0.32), location: 0.50),
+                        .init(color: rarityAccent.opacity(0.16), location: 0.62),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .offset(x: sheenShift * size * 0.75, y: -sheenShift * size * 0.35)
+                .mask(Circle())
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var medallionFrontContent: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Image(systemName: activeItem.symbolName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 76, height: 76)
+                .foregroundStyle(
+                    activeItem.isUnlocked
+                        ? AnyShapeStyle(CYCollectiblePalette.champagneMetallic)
+                        : AnyShapeStyle(CYDS.Tone.text3)
+                )
+            Text(verbatim: activeItem.title)
+                .cyText(.label, weight: .semibold)
+                .foregroundStyle(activeItem.isUnlocked ? CYDS.Tone.text : CYDS.Tone.text3)
+                .lineLimit(1)
+                .padding(.horizontal, CYDS.Space.x4)
+        }
+    }
+
+    private var medallionBackContent: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "seal.fill")
+                .cyText(.pageTitle)
+                .foregroundStyle(rarityAccent)
+            Text(verbatim: "城瘾 · 典藏印记")
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+            if let unlockedDate = activeItem.unlockedDate, !unlockedDate.isEmpty {
+                Text(verbatim: unlockedDate)
+                    .cyText(.meta, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text3)
+            } else {
+                Text(verbatim: activeItem.isUnlocked ? "已收录" : "尚未解锁")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+    }
+
+    private var storyFooter: some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x2) {
+                Circle()
+                    .fill(rarityAccent)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(verbatim: rarityTitle)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(rarityAccent)
+                Spacer(minLength: 0)
+                if yaw != 0 || pitch != 0 {
+                    Button {
+                        resetOrbit()
+                    } label: {
+                        Text(verbatim: "重置视角")
+                    }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityIdentifier("objects.badge.showroom3d.reset")
+                }
+            }
+
+            Text(verbatim: activeItem.title)
+                .cyText(.pageTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+
+            HStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: activeItem.subtitle)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if let unlockedDate = activeItem.unlockedDate, !unlockedDate.isEmpty {
+                    Text(verbatim: "· \(unlockedDate)")
+                        .cyText(.meta, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+
+            Text(verbatim: activeItem.unlockStory)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(verbatim: reduceMotion ? "已减少动态效果 · 拖动可手动旋转视角" : "拖动任意角度旋转 3D 勋章 · 双击重置视角")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+        }
+        .padding(CYDS.Space.x5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay {
+            cardShape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x5)
+        .accessibilityIdentifier("objects.badge.showroom3d.footer")
+    }
+
+    private var orbitDragGesture: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                if !isDragging {
+                    isDragging = true
+                    dragStartYaw = yaw
+                    dragStartPitch = pitch
+                }
+                yaw = dragStartYaw + Double(value.translation.width) * 0.65
+                let nextPitch = dragStartPitch - Double(value.translation.height) * 0.35
+                pitch = min(max(nextPitch, -35), 35)
+            }
+            .onEnded { _ in
+                isDragging = false
+                CYHaptics.impactLight.play()
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) {
+                    pitch = min(max(pitch * 0.5, -20), 20)
+                }
+            }
+    }
+
+    private func resetOrbit() {
+        CYHaptics.selection.play()
+        withAnimation(reduceMotion ? nil : CYMotion.morph) {
+            yaw = 0
+            pitch = 0
+            dragStartYaw = 0
+            dragStartPitch = 0
         }
     }
 }
