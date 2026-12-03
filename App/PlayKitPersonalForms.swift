@@ -307,17 +307,25 @@ extension PlayKitScreen {
                 }
             }
         }
-        .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
-            Button("playkit.photo.capture") {
+        .cyRevolutConfirmModal(
+            isPresented: $cameraPurpose,
+            title: appLocalized("playkit.camera.purpose", locale: locale),
+            message: appLocalized("playkit.camera.photoPurpose", locale: locale),
+            primaryTitle: appLocalized("playkit.photo.capture", locale: locale),
+            secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+            onPrimary: {
+                cameraPurpose = false
                 let expected = identity; capturedIdentity = expected
                 Task {
                     await model.capture(.photo, cameraFrame: frame)
                     if !mounted || identity != expected { model.cancel() }
                     else if let output = model.output, case .photo = output { onDirty() }
                 }
+            },
+            onSecondary: {
+                cameraPurpose = false
             }
-            Button("playkit.cancel", role: .cancel) {}
-        } message: { Text("playkit.camera.photoPurpose") }
+        )
         .modifier(PlayKitConfirmSheet(isPresented: $uploadReview, title: "playkit.photo.uploadReview",
                                       message: "playkit.photo.uploadBoundary", confirmTitle: "playkit.photo.upload",
                                       cancelTitle: "playkit.cancel", confirmIdentifier: "playkit.photo.uploadConfirm") {
@@ -345,6 +353,7 @@ extension PlayKitScreen {
 @MainActor struct PlayKitScanInput: View {
     @Bindable var model: PlayDeviceCaptureCoordinator
     let identity: String; let enabled: Bool; let onDirty: () -> Void; let onCode: (String) -> Void
+    @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @State private var purpose = false
     @State private var capturedIdentity: String?
@@ -372,17 +381,25 @@ extension PlayKitScreen {
                 }
             }
         }
-        .confirmationDialog("playkit.camera.purpose", isPresented: $purpose, titleVisibility: .visible) {
-            Button("playkit.scan.capture") {
+        .cyRevolutConfirmModal(
+            isPresented: $purpose,
+            title: appLocalized("playkit.camera.purpose", locale: locale),
+            message: appLocalized("playkit.camera.scanPurpose", locale: locale),
+            primaryTitle: appLocalized("playkit.scan.capture", locale: locale),
+            secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+            onPrimary: {
+                purpose = false
                 let expected = identity; capturedIdentity = expected
                 Task {
                     await model.capture(.scan)
                     if !mounted || identity != expected { model.cancel() }
                     else if let output = model.output, case .scan = output { onDirty() }
                 }
+            },
+            onSecondary: {
+                purpose = false
             }
-            Button("playkit.cancel", role: .cancel) {}
-        } message: { Text("playkit.camera.scanPurpose") }
+        )
         .onAppear { mounted = true; model.cancel() }
         .onChange(of: identity) { _, _ in capturedIdentity = nil; purpose = false; model.cancel() }
         .onDisappear { mounted = false; model.cancel() }

@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor struct PlatformAudioConsumerView: View {
     @Bindable var model: PlatformAudioPlayback
     let source: PlatformMediaSource?
+    @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @State private var review = false
     var body: some View {
@@ -17,10 +18,21 @@ import SwiftUI
                 .accessibilityIdentifier("platform.audio.toggle")
             Text("platform.audio.boundary").cyText(.bodyCompact)
         }
-        .confirmationDialog("platform.audio.review", isPresented: $review, titleVisibility: .visible) {
-            Button("platform.audio.allow") { model.approveSelectedMedia(); model.toggle() }
-            Button("platform.cancel", role: .cancel) {}
-        } message: { Text(verbatim: source?.url.host ?? "") }
+        .cyRevolutConfirmModal(
+            isPresented: $review,
+            title: appLocalized("platform.audio.review", locale: locale),
+            message: source?.url.host,
+            primaryTitle: appLocalized("platform.audio.allow", locale: locale),
+            secondaryTitle: appLocalized("platform.cancel", locale: locale),
+            onPrimary: {
+                review = false
+                model.approveSelectedMedia()
+                model.toggle()
+            },
+            onSecondary: {
+                review = false
+            }
+        )
         .onAppear { model.select(source) }
         .onChange(of: source) { _, next in review = false; model.select(next) }
         .onChange(of: scenePhase) { _, next in if next != .active { review = false; model.suspend() } }
