@@ -43,7 +43,11 @@ import SwiftUI
     var body:some View {
         navigationRoot
         .id(session.homeFeedReader.scope)
-        // Plan audit H-02a: no 继续探索 read on 首页 — the MP wxml renders no continuation card (#29) and HomeFeedView draws none.
+        // MP pages/index/index.js:1122: live load 继续探索 active game sessions & joined registrations for signed-in users.
+        .task(id: session.currentHomeContinuationOwnerScope) {
+            guard session.isSignedIn && session.isConfigured else { return }
+            await reloadContinuationCards()
+        }
         .task(id:session.ticketWalletReader.scope) { await reloadTodayTicket() }
         .task(id:session.homeFeedReader.scope) { await cityConsent.refresh(session) }
         .task(id:session.sessionRevision) { await cityConsent.refresh(session) }

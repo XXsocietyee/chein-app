@@ -15,7 +15,7 @@ import SwiftUI
     @State private var sortType = 1
     @State private var showsArea = false
     @State private var showsFilters = false
-    @State private var mapEnabled = false
+    @State private var mapEnabled = true
     @State private var mapLayers = SearchMapLayerVisibility()
     @State private var layerNavigation: SearchMapLayerNavigation?
     @State private var publicLayerNavigation: MapPublicLayerDetailRoute?
@@ -234,7 +234,7 @@ import SwiftUI
         }
         .cySheet(isPresented: $showsArea) { Group {
             RoamAreaPicker { selected in
-                reader.selectManualArea(selected); area = selected; mapEnabled = false; mapCameraIdentityArea = nil; invalidate(); reader.publicLayerCoordinator?.purgeAllState()
+                reader.selectManualArea(selected); area = selected; mapCameraIdentityArea = selected; invalidate(); reader.publicLayerCoordinator?.purgeAllState()
             }
         }.cySheet() }
         .cySheet(isPresented: $showsFilters) {
@@ -249,7 +249,7 @@ import SwiftUI
             if preparedScope != reader.scope {
                 if let area { reader.selectManualArea(area) }
                 preparedScope = reader.scope; invalidate(); categories = []; categoryFailed = false
-                mapEnabled = false; showsArea = false; showsFilters = false; mapLayers.showAll()
+                mapCameraIdentityArea = area; showsArea = false; showsFilters = false; mapLayers.showAll()
             }
             guard reader.isConfigured, mode == .city, categories.isEmpty else { return }
             let ticket = categoryGate.begin(scope: reader.scope)
@@ -333,7 +333,8 @@ import SwiftUI
             Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }
                 .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
             Picker("searchMap.sort", selection: $sortType) {
-                Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
+                Text("searchMap.nearest").tag(1)
+                Text("searchMap.popular").tag(2)
             }.pickerStyle(.menu).accessibilityIdentifier("searchMap.sortPicker")
         }
     }

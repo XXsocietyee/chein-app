@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 private struct RoamPassportHistoryReaderKey: EnvironmentKey {
@@ -240,7 +241,17 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             }
         }.cyGroupedSurface()
         .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } } }
+        .toolbar {
+            if let fact = model.fact {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: shareSummary(for: fact)) {
+                        Label("roam.share.title", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("roam.serverHistory.detail.share")
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } }
+        }
         .task {
             guard scenePhase == .active, owner == RoamPassportHistoryOwner(reader), !Task.isCancelled else { return }
             model.activate(); await model.read(model.intent())
@@ -251,6 +262,20 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.detail")
         .cyDomainScreen(.player)
     }
+    private func shareSummary(for fact: RoamPassportHistoryFact) -> String {
+        let title = model.supplement?.meaningfulZone ?? appLocalized("roam.experience.cityWalk", locale: locale)
+        var parts: [String] = [title]
+        if let km = fact.distanceKM {
+            parts.append(LocaleDisplay.walkedKilometers(km, locale: locale))
+        }
+        if let seconds = fact.durationSeconds {
+            parts.append(passportDuration(Int(seconds), locale: locale))
+        }
+        if let stops = fact.shops {
+            parts.append(LocaleDisplay.isChinese(locale) ? "\(stops) 站" : "\(stops) stops")
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 private func passportDate(_ timestamp: Int64) -> Date? {
     guard timestamp > 0 && timestamp <= 253_402_300_799_999 else { return nil }
@@ -259,26 +284,72 @@ private func passportDate(_ timestamp: Int64) -> Date? {
 private struct RoamPassportTrackView: View {
     let track: [RoamHistoryPoint]
     let places: [RoamHistoryPoint]
+    private var validTrackCoordinates: [CLLocationCoordinate2D] {
+        track.compactMap { point in
+            guard (-90...90).contains(point.lat), (-180...180).contains(point.lng),
+                  !(point.lat == 0 && point.lng == 0) else { return nil }
+            return CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng)
+        }
+    }
+    private var validPlaceCoordinates: [CLLocationCoordinate2D] {
+        places.compactMap { point in
+            guard (-90...90).contains(point.lat), (-180...180).contains(point.lng),
+                  !(point.lat == 0 && point.lng == 0) else { return nil }
+            return CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng)
+        }
+    }
     var body: some View {
-        let sketch = RoamRouteSketch(track: track, places: places)
-        ZStack {
-            RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.08))
-            if sketch.track.isEmpty { Text("roam.experience.noTrack").cyText(.meta) }
-            else {
-                Canvas { context, size in
-                    var path = Path()
-                    for (index, point) in sketch.track.enumerated() {
-                        let p = CGPoint(x: point.x * size.width, y: point.y * size.height)
-                        if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        let line = validTrackCoordinates
+        let stops = validPlaceCoordinates
+        if line.count >= 2, let region = RoamRouteThumbView.region(fitting: line + stops) {
+            Map(initialPosition: .region(region)) {
+                MapPolyline(coordinates: line)
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                ForEach(Array(stops.enumerated()), id: \.offset) { _, place in
+                    Annotation("", coordinate: place) {
+                        Circle().fill(.orange).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                            .frame(width: 8, height: 8).accessibilityHidden(true)
                     }
-                    context.stroke(path, with: .color(CYColor.brand), lineWidth: 3)
-                    for point in sketch.places {
-                        context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - 3, y: point.y * size.height - 3, width: 6, height: 6)), with: .color(.primary))
+                }
+                if let start = line.first {
+                    Annotation("", coordinate: start) {
+                        Circle().fill(.background).overlay(Circle().strokeBorder(CYColor.brand, lineWidth: 2.5))
+                            .frame(width: 12, height: 12).accessibilityHidden(true)
                     }
-                }.padding(8).accessibilityHidden(true)
+                }
+                if let end = line.last {
+                    Annotation("", coordinate: end) {
+                        Circle().fill(CYColor.brand).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            .frame(width: 12, height: 12).accessibilityHidden(true)
+                    }
+                }
             }
-        }.frame(height: 180).accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .frame(height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("roam.experience.routeSketch"))
+        } else {
+            let sketch = RoamRouteSketch(track: track, places: places)
+            ZStack {
+                RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.08))
+                if sketch.track.isEmpty { Text("roam.experience.noTrack").cyText(.meta) }
+                else {
+                    Canvas { context, size in
+                        var path = Path()
+                        for (index, point) in sketch.track.enumerated() {
+                            let p = CGPoint(x: point.x * size.width, y: point.y * size.height)
+                            if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                        }
+                        context.stroke(path, with: .color(CYColor.brand), lineWidth: 3)
+                        for point in sketch.places {
+                            context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - 3, y: point.y * size.height - 3, width: 6, height: 6)), with: .color(.primary))
+                        }
+                    }.padding(8).accessibilityHidden(true)
+                }
+            }.frame(height: 180).accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+        }
     }
 }
 

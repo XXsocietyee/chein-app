@@ -33,6 +33,7 @@ import SwiftUI
     @State private var applyShop: MerchantApplyShop?
     @State private var showsApplyProgress = false
     @Environment(\.merchantApplyShopService) private var makeApplyShopService
+    @Environment(\.playerContentImageUploader) private var imageUploader
     private struct AddressConfirmation: Equatable {
         let scope: UUID
         let observedAt: Date
@@ -74,50 +75,56 @@ import SwiftUI
         let currentAvailabilitySource = c.snapshot.map { MerchantRegistrationAvailabilitySource($0.value) }
         let renderedScope = service.scope
         Form {
-            Section { MerchantContentStatus(model: model, allowsReload: !dirty, reload: {
-                guard service.scope == renderedScope, !dirty, !c.busy, !c.locked else { return }
-                addressGeneration = UUID()
-                await model.load()
-            }) }
-            // Registration create/edit has no live write grant yet: say so up front instead of after the review sheet.
-            if registrationWritesGated, !service.permitsWrites { Section { MerchantContentBoundary() } }
-            // Keep this entry mounted while the parent's existing read clears its snapshot.
-            if case .placement = kind { Section { MerchantCityTemplateHandoffField(binding: placementTemplateBinding, model: cityTemplateHandoff) } }
-            if availabilityReplacement != nil, c.receipt != nil, c.snapshot == nil, !c.busy {
-                Button("merchant.registrationAvailability.retryReadback") {
-                    Task {
-                        availabilityReplacement = nil; text = [:]; dirty = false
-                        addressGeneration = UUID(); await model.load(); if c.isCurrent, let source = c.snapshot { seed(source) }
-                    }
-                }.accessibilityIdentifier("merchant.registrationAvailability.retryReadback")
-            }
-            if let progressTopicID = applySuccessTopicID {
-                applySuccessSection(topicID: progressTopicID)
-            } else if c.isCurrent, let source = c.snapshot {
-                fields(source)
-                Section {
-                    if case .placement = kind, !MerchantCityQuota(catalog: source.value["catalog"]).canPlace {
-                        Text("merchant.cityQuota.reviewBlocked").foregroundStyle(.secondary)
-                    } else if let command = try? command(source) {
-                        let renderedAddress = addressContext(source)
-                        let renderedDraft = placementTemplateLocalDraft
-                        Button(LocalizedStringKey(primaryActionKey)) {
-                            if case .placement = kind {
-                                guard c.isCurrent, !c.busy, !c.locked, c.review == nil, c.receipt == nil,
-                                      MerchantCityTemplateHandoff.sameSnapshot(c.snapshot, source),
-                                      addressConfirmation == renderedAddress,
-                                      addressContext(source) == renderedAddress,
-                                      placementTemplateLocalDraft == renderedDraft,
-                                      let currentCommand = try? self.command(source) else { return }
-                                model.prepare(currentCommand)
-                            } else { model.prepare(command) }
+            Group {
+                Section { MerchantContentStatus(model: model, allowsReload: !dirty, reload: {
+                    guard service.scope == renderedScope, !dirty, !c.busy, !c.locked else { return }
+                    addressGeneration = UUID()
+                    await model.load()
+                }) }
+                // Registration create/edit has no live write grant yet: say so up front instead of after the review sheet.
+                if registrationWritesGated, !service.permitsWrites { Section { MerchantContentBoundary() } }
+                // Keep this entry mounted while the parent's existing read clears its snapshot.
+                if case .placement = kind { Section { MerchantCityTemplateHandoffField(binding: placementTemplateBinding, model: cityTemplateHandoff) } }
+                if availabilityReplacement != nil, c.receipt != nil, c.snapshot == nil, !c.busy {
+                    Button("merchant.registrationAvailability.retryReadback") {
+                        Task {
+                            availabilityReplacement = nil; text = [:]; dirty = false
+                            addressGeneration = UUID(); await model.load(); if c.isCurrent, let source = c.snapshot { seed(source) }
                         }
-                            .disabled(c.busy || c.locked || c.receipt != nil)
-                            .accessibilityIdentifier("merchant.content.review")
-                    } else { Text("merchant.content.completeFields").foregroundStyle(.secondary) }
+                    }.accessibilityIdentifier("merchant.registrationAvailability.retryReadback")
                 }
-            } else if c.busy { ProgressView("merchant.loading") }
+                if let progressTopicID = applySuccessTopicID {
+                    applySuccessSection(topicID: progressTopicID)
+                } else if c.isCurrent, let source = c.snapshot {
+                    fields(source)
+                    Section {
+                        if case .placement = kind, !MerchantCityQuota(catalog: source.value["catalog"]).canPlace {
+                            Text("merchant.cityQuota.reviewBlocked").foregroundStyle(.secondary)
+                        } else if let command = try? command(source) {
+                            let renderedAddress = addressContext(source)
+                            let renderedDraft = placementTemplateLocalDraft
+                            Button(LocalizedStringKey(primaryActionKey)) {
+                                if case .placement = kind {
+                                    guard c.isCurrent, !c.busy, !c.locked, c.review == nil, c.receipt == nil,
+                                          MerchantCityTemplateHandoff.sameSnapshot(c.snapshot, source),
+                                          addressConfirmation == renderedAddress,
+                                          addressContext(source) == renderedAddress,
+                                          placementTemplateLocalDraft == renderedDraft,
+                                          let currentCommand = try? self.command(source) else { return }
+                                    model.prepare(currentCommand)
+                                } else { model.prepare(command) }
+                            }
+                                .disabled(c.busy || c.locked || c.receipt != nil)
+                                .accessibilityIdentifier("merchant.content.review")
+                        } else { Text("merchant.content.completeFields").foregroundStyle(.secondary) }
+                    }
+                } else if c.busy { ProgressView("merchant.loading") }
+            }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .accessibilityIdentifier("merchant.content.editor")
         .task(id: service.scope) { await loadApplyShop() }
         .navigationDestination(isPresented: $showsApplyProgress) {
@@ -128,7 +135,8 @@ import SwiftUI
         .cySheet(isPresented: $showApplyPicker) {
             NavigationStack {
                 MerchantApplyPickerGapView(location: applyLocationBinding, ruleInstructions: binding("activityDesc"),
-                                           uploadedPicURLs: applyPicBinding, writesEnabled: false, showsSubmit: false)
+                                           uploadedPicURLs: applyPicBinding, writesEnabled: service.permitsWrites, showsSubmit: false)
+                    .environment(\.playerContentImageUploader, imageUploader)
                     .navigationTitle(Text("merchantApply.location.title"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

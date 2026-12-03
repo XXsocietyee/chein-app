@@ -68,6 +68,7 @@ import SwiftUI
                         TextField("searchMap.cityRole", text: $cityRole).accessibilityIdentifier("searchMap.cityRole")
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
                 Section("searchMap.dates") {
                     Button("mapDatePreset.today") { selectDatePreset(.today) }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -101,6 +102,7 @@ import SwiftUI
                             .accessibilityIdentifier("searchMap.filter.end")
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
                 Section("searchMap.price") {
                     TextField("searchMap.minimum", text: $minimum).keyboardType(.decimalPad)
                         .accessibilityIdentifier("searchMap.filter.min")
@@ -113,12 +115,15 @@ import SwiftUI
                         .accessibilityValue(Text(verbatim: maximum))
                         .accessibilityHint(Text("searchMap.price"))
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if applyCityOptions != nil {
                     Section("searchMap.sort") {
                         Picker("searchMap.sort", selection: $sortType) {
-                            Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
+                            Text("searchMap.nearest").tag(1)
+                            Text("searchMap.popular").tag(2)
                         }
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 } else {
                     Section("searchMap.sort") {
                         Picker("searchMap.sort", selection: .constant(SearchListSort.recent)) {
@@ -129,15 +134,24 @@ import SwiftUI
                         .accessibilityValue(Text("search.sort.recent"))
                         .accessibilityHint(Text("search.sort.recent"))
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
-                if invalid { Label("searchMap.invalidInput", systemImage: "exclamationmark.circle").accessibilityIdentifier("searchMap.filter.invalid") }
+                if invalid {
+                    Label("searchMap.invalidInput", systemImage: "exclamationmark.circle")
+                        .accessibilityIdentifier("searchMap.filter.invalid")
+                        .listRowBackground(CYDS.Tone.card)
+                }
                 Button("searchMap.resetFilters") {
                     draft = GlobalSearchQuery(keyword: draft.keyword); minimum = ""; maximum = ""; dateDraft = SearchMapDateFilterDraft(filter: draft); invalid = false
                     tag = ""; cityRole = ""; sortType = 1
                 }.frame(minHeight: 44).accessibilityIdentifier("searchMap.filter.reset")
+                    .listRowBackground(CYDS.Tone.card)
             }.textInputAutocapitalization(.never).autocorrectionDisabled()
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
                 .appNavigationTitle("searchMap.filters")
                 .navigationBarTitleDisplayMode(.inline)
+                .cyTransparentEdgeNav()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("searchMap.cancel") { dismiss() }.accessibilityIdentifier("searchMap.filter.cancel") }
                     ToolbarItem(placement: .confirmationAction) { Button("searchMap.apply") { commit() }.accessibilityIdentifier("searchMap.filter.apply") }
