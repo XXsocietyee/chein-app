@@ -38,6 +38,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     @StateObject private var r8Mounts = ClubDetailR8MountModel()
     @StateObject private var r8Leaderboard = ClubInlineLeaderboardModel()
     @State private var r8Route: ClubDetailR8Route?
+    /// V14 hub quick-action destination (活动日历 / 公开活动 / 频道数据).
+    @State private var hubDestination: ClubDetailHubDestination?
     /// CLB-r7-A-06 (MP js:2488): access/me delegatedRoleCount, shown as 「N 已委派」 beside 角色与权限.
     @State private var delegatedRoleCount = 0
     @State private var showsSettings = false
@@ -191,6 +193,23 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 ClubDetailR8Destination(route: route, club: club, identity: reader.clubIdentity,
                                         session: reader as? AppSession, management: management)
             }
+            .navigationDestination(item: $hubDestination) { destination in
+                switch destination {
+                case .eventCalendar:
+                    if let governance = management?.governance {
+                        ClubEventCalendarView(clubID: club.id, identity: reader.clubIdentity, governance: governance,
+                                              reportClub: club, reportReader: reader)
+                    }
+                case .publicActivities:
+                    if let session = reader as? AppSession {
+                        SessionClubPublicActivityListView(clubID: club.id, session: session, onSignIn: onSignIn)
+                    }
+                case .statsOverview:
+                    if let governance = management?.governance {
+                        ClubStatsOverviewView(clubID: club.id, identity: reader.clubIdentity, governance: governance)
+                    }
+                }
+            }
             .task(id: r8Key(club, tab: tab)) { await loadR8Mounts(club: club, tab: tab) }
             .navigationDestination(item: $openedTopicID) { topicID in
                 // CLB-r7-A-01 (MP goTopic js:2957-2966): governors and activity managers open the club topic-detail;
@@ -246,7 +265,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 actionDetail = nil; actionIdentity = nil
                 managementRevision &+= 1
             }
-            .onChange(of: reader.clubIdentity) { _, _ in actionDetail = nil; actionIdentity = nil; manageGrant = nil; selectedTab = nil }
+            .onChange(of: reader.clubIdentity) { _, _ in actionDetail = nil; actionIdentity = nil; manageGrant = nil; selectedTab = nil; hubDestination = nil }
     }
 
     /// Projects the decoded club through `ClubDetailPageModel`. `ClubRecord` stores a missing
@@ -328,7 +347,10 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                    submitScan: (reader as? AppSession)?.clubScanSubmit,
                                    onConsumeAutoStart: { consumedAutoScan = true },
                                    onSettings: openSettingsAction,
-                                   onGroupCode: groupCodeQuickAction(club))
+                                   onGroupCode: groupCodeQuickAction(club),
+                                   onEventCalendar: openEventCalendarAction,
+                                   onPublicActivities: openPublicActivitiesAction,
+                                   onStatsOverview: openStatsOverviewAction(club))
         }
         if let governance = management?.governance, club.isOwner {
             CYGroupedSectionCard {
@@ -495,6 +517,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         .buttonStyle(.plain)
     }
     @ViewBuilder private func eventsTabContent(club: ClubRecord) -> some View {
+        ClubDetailQuickHubRow(
+            onEventCalendar: openEventCalendarAction,
+            onPublicActivities: openPublicActivitiesAction,
+            onStatsOverview: openStatsOverviewAction(club)
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
         if let session = reader as? AppSession {
             if canManageActivities(club) {
                 CYGroupedSectionCard {
@@ -536,6 +564,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         CYGroupedSectionCard {
             ClubOverviewFacts(club: club, content: facts.content)
         }
+        ClubDetailQuickHubRow(
+            onEventCalendar: openEventCalendarAction,
+            onPublicActivities: openPublicActivitiesAction,
+            onStatsOverview: openStatsOverviewAction(club)
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
         if club.isOwner || club.isJoined, let host = badgeHost(id) {
             CYGroupedSectionCard {
                 ClubBadgeManagementNavigationEntry(host: host).id(host.id)
@@ -849,6 +883,19 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         guard management?.operations != nil else { return nil }
         return { showsSettings = true }
     }
+    /// V14 hub quick actions: 活动日历 / 公开活动 / 频道数据.
+    private var openEventCalendarAction: (() -> Void)? {
+        guard management?.governance != nil else { return nil }
+        return { hubDestination = .eventCalendar }
+    }
+    private var openPublicActivitiesAction: (() -> Void)? {
+        guard reader is AppSession else { return nil }
+        return { hubDestination = .publicActivities }
+    }
+    private func openStatsOverviewAction(_ club: ClubRecord) -> (() -> Void)? {
+        guard club.isOwner, management?.governance != nil else { return nil }
+        return { hubDestination = .statsOverview }
+    }
     /// CLB-detail-35: MP `canManage` for 出示团码 = owner, admin or `club:event:checkin` (wxml:212).
     private func canShowGroupCode(_ club: ClubRecord) -> Bool {
         (club.isOwner || club.viewerIsAdmin || manageGrant?.permissions.contains("club:event:checkin") == true)
@@ -950,6 +997,13 @@ private struct ClubDetailManageGrantKey: Hashable {
     let clubID: Int
     let identity: ClubReadIdentity
     let hasGovernance: Bool
+}
+
+private enum ClubDetailHubDestination: String, Identifiable, Hashable {
+    case eventCalendar
+    case publicActivities
+    case statsOverview
+    var id: String { rawValue }
 }
 
 /// Club cover hero: the real cover when there is one, the MP default artwork otherwise (round 2/3, MP assets:

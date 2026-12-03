@@ -15,6 +15,10 @@ import SwiftUI
     var onSettings: (() -> Void)? = nil
     /// CLB-detail-35: 出示二维码. Nil hides it.
     var onGroupCode: (() -> Void)? = nil
+    /// V14 hub quick actions: 活动日历, 公开活动, 频道数据. Nil hides each pill.
+    var onEventCalendar: (() -> Void)? = nil
+    var onPublicActivities: (() -> Void)? = nil
+    var onStatsOverview: (() -> Void)? = nil
 
     @State private var scanning = false
     @State private var busy = false
@@ -24,10 +28,20 @@ import SwiftUI
     @State private var showsResult = false
 
     private var scanOffered: Bool { canScan && submitScan != nil }
+    private var hasHubActions: Bool {
+        onEventCalendar != nil || onPublicActivities != nil || onStatsOverview != nil
+    }
 
     var body: some View {
-        if scanOffered || onSettings != nil || onGroupCode != nil {
+        if scanOffered || onSettings != nil || onGroupCode != nil || hasHubActions {
             Section {
+                if hasHubActions {
+                    ClubDetailQuickHubRow(
+                        onEventCalendar: onEventCalendar,
+                        onPublicActivities: onPublicActivities,
+                        onStatsOverview: onStatsOverview
+                    )
+                }
                 if scanOffered {
                     Button {
                         scanning = true
@@ -117,5 +131,81 @@ import SwiftUI
             }
             showsResult = true
         }
+    }
+}
+
+/// OLED dark Liquid Glass quick-action pills for the club detail hub:
+/// 活动日历 (`ClubEventCalendarView`), 公开活动 (`ClubPublicActivityListView`), and 频道数据 (`ClubStatsOverviewView`).
+@MainActor struct ClubDetailQuickHubRow: View {
+    var onEventCalendar: (() -> Void)? = nil
+    var onPublicActivities: (() -> Void)? = nil
+    var onStatsOverview: (() -> Void)? = nil
+
+    @Environment(\.locale) private var locale
+
+    private var hasAnyAction: Bool {
+        onEventCalendar != nil || onPublicActivities != nil || onStatsOverview != nil
+    }
+
+    var body: some View {
+        if hasAnyAction {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x2) {
+                    if let onEventCalendar {
+                        hubPill(
+                            title: locale.pick("活动日历", "Event Calendar"),
+                            systemImage: "calendar",
+                            identifier: "club.quick.calendar",
+                            action: onEventCalendar
+                        )
+                    }
+                    if let onPublicActivities {
+                        hubPill(
+                            title: locale.pick("公开活动", "Public Events"),
+                            systemImage: "sparkles.rectangle.stack",
+                            identifier: "club.quick.publicActivities",
+                            action: onPublicActivities
+                        )
+                    }
+                    if let onStatsOverview {
+                        hubPill(
+                            title: locale.pick("频道数据", "Channel Stats"),
+                            systemImage: "chart.bar.xaxis",
+                            identifier: "club.quick.statsOverview",
+                            action: onStatsOverview
+                        )
+                    }
+                }
+            }
+            .accessibilityIdentifier("club.quick.hubRow")
+        }
+    }
+
+    private func hubPill(title: String, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button {
+            CYHaptic.select()
+            action()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: systemImage)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                Text(verbatim: title)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Size.touch)
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
