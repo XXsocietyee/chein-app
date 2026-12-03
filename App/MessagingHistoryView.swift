@@ -89,6 +89,9 @@ struct MessagingHistoryView: View {
     /// Session-local quiet lines: the MP button the viewer picked, and the option they voted for (from the poll read).
     @State private var cardChoices: [Int: String] = [:]
     @State private var pollVotes: [Int: String] = [:]
+    /// Telegram-style local swipe-to-reply quote and quick-reaction chips.
+    @State private var replyingTo: CYIMReplyQuote?
+    @State private var reactions: [Int: [String]] = [:]
     @Environment(\.dismiss) private var dismissHistory
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.ugcSafetyContext) private var ugcSafety
@@ -227,7 +230,7 @@ struct MessagingHistoryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYDS.Tone.bg)
+        .background(CYTelegramChatWallpaper())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // System assistant (type 2): 「我的举报」 above the transcript, as in the mini-program chat page.
@@ -261,23 +264,29 @@ struct MessagingHistoryView: View {
                 }
                 .accessibilityIdentifier("im.chat.replyBlocked")
             } else if replyPolicy.permitsReply, let sender {
-                VStack(spacing: 0) {
-                    Divider()
-                    MessageActionComposer(coordinator: sender, identity: reader.identity,
-                        conversationReady: currentHistoryReady,
-                        blockedReasonKey: sendBlockedReasonKey,
-                        canReply: { authority.permitsReply(lease) },
-                        createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
-                        flight: sendFlight,
-                        attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil,
-                        pickRoute: currentHistoryReady && expanded?.coordinator(conversationID) != nil && expanded?.topicReader != nil ? { showingRoutePicker = true } : nil) { receipt in
-                        // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
-                        if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
-                        else { sendFlight.land(on: receipt.id) }
-                        Task { await refreshInPlace() }
+                CYTelegramMessageComposer(
+                    coordinator: sender,
+                    identity: reader.identity,
+                    conversationReady: currentHistoryReady,
+                    blockedReasonKey: sendBlockedReasonKey,
+                    canReply: { authority.permitsReply(lease) },
+                    createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
+                    flight: sendFlight,
+                    attach: currentHistoryReady && expanded?.coordinator(conversationID) != nil ? { item in openAttach(item) } : nil,
+                    pickRoute: currentHistoryReady && expanded?.coordinator(conversationID) != nil && expanded?.topicReader != nil ? { showingRoutePicker = true } : nil,
+                    replyingTo: replyingTo,
+                    onDismissReply: {
+                        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                            replyingTo = nil
+                        }
                     }
+                ) { receipt in
+                    replyingTo = nil
+                    // The ghost lands on the acknowledged message only if its bubble is not on screen yet.
+                    if history.messages.contains(where: { $0.id == receipt.id }) { sendFlight.cancel() }
+                    else { sendFlight.land(on: receipt.id) }
+                    Task { await refreshInPlace() }
                 }
-                .background(CYDS.Tone.bg)
             }
         }
         .cySheet(isPresented: $showingRoutePicker) {
@@ -302,7 +311,7 @@ struct MessagingHistoryView: View {
         .onChange(of: cardRoute) { old, new in
             if new == nil, case .poll(let messageID) = old { readPollVote(messageID) }
         }
-        .onChange(of: loadedIdentity) { _, _ in cardRoute = nil; cardChoices = [:]; pollVotes = [:] }
+        .onChange(of: loadedIdentity) { _, _ in cardRoute = nil; cardChoices = [:]; pollVotes = [:]; replyingTo = nil; reactions = [:] }
         .privacySensitive()
         .appNavigationTitle("messaging.history.title")
         .navigationBarTitleDisplayMode(.inline)
@@ -369,7 +378,7 @@ struct MessagingHistoryView: View {
             }
         }
         .themeDomain(.player)
-        .onChange(of: reader.identity) { _, _ in showingPollComposer = false; showingRoutePicker = false; safety = nil }
+        .onChange(of: reader.identity) { _, _ in showingPollComposer = false; showingRoutePicker = false; safety = nil; replyingTo = nil; reactions = [:] }
         .refreshable { if issue?.isTerminal != true { await refreshInPlace() } }
         .onAppear { sendFlight.namespace = reduceMotion ? nil : sendFlightSpace }
         .onChange(of: reduceMotion) { _, reduced in sendFlight.namespace = reduced ? nil : sendFlightSpace }
@@ -484,6 +493,30 @@ struct MessagingHistoryView: View {
                             let answersInline = expanded != nil && MessagingInlineCardAnswers.hasAnswers(message)
                             messageRowLink(message, accountID: accountID, position: positions[message.id] ?? .single,
                                            answersInline: answersInline, inlineTime: isCardRow ? nil : dividers[message.id])
+                                .cyTelegramSwipeToReply(enabled: showsComposer && !isNoticeRow) {
+                                    beginReply(to: message, accountID: accountID)
+                                }
+                                .contextMenu {
+                                    if !isNoticeRow {
+                                        ControlGroup {
+                                            ForEach(CYTelegramReactions.quickSet, id: \.self) { emoji in
+                                                Button(emoji) { toggleReaction(emoji, for: message.id) }
+                                            }
+                                        }
+                                        if showsComposer {
+                                            Button {
+                                                beginReply(to: message, accountID: accountID)
+                                            } label: {
+                                                Label(Text(verbatim: "回复"), systemImage: "arrowshape.turn.up.left")
+                                            }
+                                        }
+                                    }
+                                }
+                            if let rowReactions = reactions[message.id], !rowReactions.isEmpty {
+                                CYTelegramReactionBar(reactions: rowReactions, isOwn: isOwnRow) { emoji in
+                                    toggleReaction(emoji, for: message.id)
+                                }
+                            }
                             // design-r2-social P13: the card's answers sit in the transcript, outside the row link,
                             // as the MP chat draws `genericButtons` inside the card.
                             if answersInline {
@@ -512,7 +545,8 @@ struct MessagingHistoryView: View {
         .defaultScrollAnchor(.bottom)
         .scrollPosition(id: $visibleMessageID, anchor: .top)
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg)
+        .scrollContentBackground(.hidden)
+        .background(Color.clear)
     }
     private func reload() async {
         // Revoke old callbacks before state changes and before the next render.
@@ -770,6 +804,53 @@ struct MessagingHistoryView: View {
         if message.senderID == accountID && accountID > 0 { return "person.fill" }
         return "bubble.left"
     }
+    private func beginReply(to message: MessagingMessage, accountID: Int) {
+        let senderLabel: String
+        if message.senderID == accountID && accountID > 0 {
+            senderLabel = "我"
+        } else if let name = message.senderName, !name.isEmpty {
+            senderLabel = name
+        } else if let name = conversation?.counterparty?.nickname, !name.isEmpty {
+            senderLabel = name
+        } else {
+            senderLabel = "对方"
+        }
+        let preview: String
+        if !message.isPayloadVisible {
+            preview = message.status == .recalled ? "已撤回的消息" : "消息不可见"
+        } else if message.type == 1, let text = message.content?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            preview = text
+        } else if message.type == 2 {
+            preview = "[图片]"
+        } else if let title = message.card?.title, !title.isEmpty {
+            preview = title
+        } else if message.type == 4 {
+            preview = "[投票]"
+        } else if message.type == 13 {
+            preview = "[位置]"
+        } else {
+            preview = "[消息]"
+        }
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            replyingTo = CYIMReplyQuote(messageID: message.id, senderLabel: senderLabel, preview: preview)
+        }
+    }
+    private func toggleReaction(_ emoji: String, for messageID: Int) {
+        CYHaptics.selection.play()
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            var list = reactions[messageID] ?? []
+            if let index = list.firstIndex(of: emoji) {
+                list.remove(at: index)
+            } else {
+                list.append(emoji)
+            }
+            if list.isEmpty {
+                reactions.removeValue(forKey: messageID)
+            } else {
+                reactions[messageID] = list
+            }
+        }
+    }
 }
 
 private struct MessagingBubble: View {
@@ -837,7 +918,12 @@ private struct MessagingBubble: View {
             }
             // G8 messages-square (MP im/chat/index.wxml:146,162): no raw wire time under the bubble. Mine: the burst time above,
             // right-aligned; theirs: 「对方名 · 时间」 above (the name once per run, the time once per 5-minute burst).
-            ChatMessageBubble(isOwn: isOwn, timestamp: nil, position: position) {
+            CYTelegramMessageBubble(
+                isOwn: isOwn,
+                clock: CYTelegramClock.hm(for: message.createdAt),
+                position: position,
+                inlineMeta: usesInlineMeta
+            ) {
                 if isOwn {
                     if let inlineTime { IMChatDividerLabel(divider: inlineTime) }
                 } else if position == .first || position == .single || inlineTime != nil {
@@ -859,6 +945,12 @@ private struct MessagingBubble: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
+    }
+    private var usesInlineMeta: Bool {
+        guard message.isPayloadVisible, message.type == 1,
+              let text = message.content?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty, !text.contains("\n"), text.count <= 18 else { return false }
+        return recipientPreview.leases.isEmpty
     }
 }
 
