@@ -13,6 +13,9 @@ struct TemplateAuthoringCoverHeader: View {
     /// Round 4 image parity (MP publish/temp wxml:1240 `formData.imgUrl || defaultCover`, utils/template-display.js
     /// `gameTemplateCover`): with no uploaded cover, a built-in interaction game shows its MP default art.
     var defaultCover: Image? = nil
+    /// When the parent header already renders the canonical `templateAuthor.field.title` input, set false
+    /// so the cover section renders cover artwork without duplicating the title TextField & identifier.
+    var showsTitleField: Bool = true
     @FocusState private var editingTitle: Bool
     /// MP `cg-title-input` `maxlength="20"`.
     static let titleLimit = 20
@@ -22,7 +25,7 @@ struct TemplateAuthoringCoverHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Color.clear
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .overlay {
@@ -40,30 +43,34 @@ struct TemplateAuthoringCoverHeader: View {
                                 .clipped()
                                 .accessibilityHidden(true)
                         } else {
-                            Color(.secondarySystemFill)
-                                .overlay(Image(systemName: "photo").accessibilityHidden(true).font(.title).foregroundStyle(.secondary))
+                            CYDS.Tone.raised
+                                .overlay(
+                                    Image(systemName: "photo")
+                                        .accessibilityHidden(true)
+                                        .cyText(.sectionTitle)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                )
                         }
                     }
                 }
-                // Image crop only: the cover artwork keeps the system grouped-row corner.
-                .clipShape(.rect(cornerRadius: EditorKitMetric.cardRadius, style: .continuous))
-            // verify-r1 2.9: the title is the name field itself (no separate 名称 row); a plain system text field
-            // below the cover instead of white text on a scrim.
-            // MP temp/index.wxml:1253-1254: placeholder 给这个玩法起个名字, maxlength 20.
-            TextField(text: limitedTitle, prompt: Text("templateAuthor.prompt.title"), axis: .vertical) {
-                Text("templateAuthor.field.title")
+                .clipShape(.rect(cornerRadius: CYDS.Radius.card, style: .continuous))
+            if showsTitleField {
+                // MP temp/index.wxml:1253-1254: placeholder 给这个玩法起个名字, maxlength 20.
+                TextField(text: limitedTitle, prompt: Text("templateAuthor.prompt.title"), axis: .vertical) {
+                    Text("templateAuthor.field.title")
+                }
+                .lineLimit(1...3)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .submitLabel(.done)
+                .focused($editingTitle)
+                .disabled(!editable)
+                .accessibilityIdentifier("templateAuthor.field.title")
+                .accessibilityHint(editable ? EditorKitText.text("editorKit.cover.editTitleHint") : Text(verbatim: ""))
             }
-            .lineLimit(1...3)
-            .font(.title2.bold())
-            .foregroundStyle(.primary)
-            .submitLabel(.done)
-            .focused($editingTitle)
-            .disabled(!editable)
-            .accessibilityIdentifier("templateAuthor.field.title")
-            .accessibilityHint(editable ? EditorKitText.text("editorKit.cover.editTitleHint") : Text(verbatim: ""))
         }
         .textCase(nil)
-        .padding(.bottom, CYSpacing.sm)
+        .padding(.bottom, CYDS.Space.x2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editorKit.templateCoverHeader")
     }
