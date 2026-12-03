@@ -26,6 +26,14 @@ enum CYDS {
         static let card = pair(dark: 0x1C1C1E, light: 0xFFFFFF)
         /// Raised fill (secondary button, chip, field, card in card): `#2C2C2E` / `#E5E5EA`.
         static let raised = pair(dark: 0x2C2C2E, light: 0xE5E5EA)
+        /// Focused active input highlight (`IMG_1694/1696/1710`): `#3A3A3C` / `#DCDCE0`.
+        static let fieldFocused = pair(dark: 0x3A3A3C, light: 0xDCDCE0)
+        /// Deep-red error input fill (`IMG_1701`): `#451412` / `#FDECEC`.
+        static let fieldError = pair(dark: 0x451412, light: 0xFDECEC)
+        /// Disabled 52pt primary button fill (`IMG_1693/1695`): `#48484A` / `#D1D1D6`.
+        static let disabledFill = pair(dark: 0x48484A, light: 0xD1D1D6)
+        /// Disabled primary button text: `#1C1C1E` / `#8E8E93`.
+        static let disabledText = pair(dark: 0x1C1C1E, light: 0x8E8E93)
         /// Hairline: `#38383A` / `#C6C6C8`.
         static let hairline = pair(dark: 0x38383A, light: 0xC6C6C8)
         /// Primary text: `#FFF` / `#000`.

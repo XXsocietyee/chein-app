@@ -415,11 +415,11 @@ private struct OptionalAccessibilityID: ViewModifier {
 
 // MARK: - Revolut iOS 26 Form Field & Compact Info Sheet
 
-/// Revolut-style dark rounded input capsule:
-/// - Floating label when focused or non-empty
-/// - Brightens from `CYDS.Tone.card` to `CYDS.Tone.raised` on focus
-/// - Crimson danger tint + inline `! error` caption on validation error
-/// - Trailing clear `×` button & optional character counter (`11/50`)
+/// Revolut-style 4-state dark rounded input capsule (`IMG_1694/1696/1701/1710`):
+/// 1. Unfocused empty: `CYDS.Tone.card` (`#1C1C1E`)
+/// 2. Focused active: `CYDS.Tone.fieldFocused` (`#3A3A3C`), floating top-left inline label, trailing circular `×` clear button
+/// 3. Filled unfocused: `CYDS.Tone.card` (`#1C1C1E`) + bottom-right `N/max` character counter
+/// 4. Error state: `CYDS.Tone.fieldError` (`#451412`) + trailing red-tinted `×` + bottom-left `ⓘ <errorMessage>`
 struct CYRevolutField: View {
     let label: String
     @Binding var text: String
@@ -427,35 +427,52 @@ struct CYRevolutField: View {
     var helper: String? = nil
     var errorMessage: String? = nil
     var maxLength: Int? = nil
+    var helperText: String? = nil
     var keyboard: UIKeyboardType = .default
 
     @FocusState private var isFocused: Bool
+    @State private var clearTick = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasError: Bool {
         if let errorMessage, !errorMessage.isEmpty { return true }
+        if let maxLength, text.count > maxLength { return true }
         return false
     }
 
+    private var resolvedHelper: String? {
+        if let helper, !helper.isEmpty { return helper }
+        if let helperText, !helperText.isEmpty { return helperText }
+        return nil
+    }
+
+    private var showsFloatingLabel: Bool {
+        isFocused || !text.isEmpty
+    }
+
+    private var showsClearButton: Bool {
+        (isFocused || hasError) && !text.isEmpty
+    }
+
     private var fieldFill: Color {
-        if hasError { return CYDS.Tone.danger.opacity(0.20) }
-        return isFocused ? CYDS.Tone.raised : CYDS.Tone.card
+        if hasError { return CYDS.Tone.fieldError }
+        return isFocused ? CYDS.Tone.fieldFocused : CYDS.Tone.card
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             HStack(spacing: CYDS.Space.x2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if isFocused || !text.isEmpty {
+                    if showsFloatingLabel {
                         Text(verbatim: label)
                             .cyText(.caption)
-                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text2)
                             .transition(.opacity)
                     }
                     TextField(
                         "",
                         text: $text,
-                        prompt: Text(verbatim: (isFocused || !text.isEmpty) ? placeholder : label)
+                        prompt: Text(verbatim: showsFloatingLabel ? placeholder : label)
                             .foregroundStyle(CYDS.Tone.text3)
                     )
                     .cyText(.body)
@@ -463,13 +480,14 @@ struct CYRevolutField: View {
                     .keyboardType(keyboard)
                     .focused($isFocused)
                 }
-                if isFocused && !text.isEmpty {
+                if showsClearButton {
                     Button {
+                        clearTick += 1
                         text = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text3)
+                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
                             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                     }
                     .buttonStyle(.plain)
@@ -482,32 +500,37 @@ struct CYRevolutField: View {
             .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
             .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+            .sensoryFeedback(.selection, trigger: clearTick)
 
-            HStack(spacing: CYDS.Space.x2) {
-                if let errorMessage, !errorMessage.isEmpty {
-                    Label {
-                        Text(verbatim: errorMessage)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .accessibilityHidden(true)
-                    }
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.danger)
-                } else if let helper, !helper.isEmpty {
-                    Text(verbatim: helper)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
-                }
-                Spacer(minLength: 0)
-                if let maxLength {
-                    Text(verbatim: "\(text.count)/\(maxLength)")
-                        .cyText(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
-                }
-            }
-            .padding(.horizontal, CYDS.Space.x1)
+            footerRow
         }
+    }
+
+    private var footerRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if let errorMessage, !errorMessage.isEmpty {
+                Label {
+                    Text(verbatim: errorMessage)
+                } icon: {
+                    Image(systemName: "info.circle")
+                        .accessibilityHidden(true)
+                }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.danger)
+            } else if let resolvedHelper {
+                Text(verbatim: resolvedHelper)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            Spacer(minLength: 0)
+            if let maxLength {
+                Text(verbatim: "\(text.count)/\(maxLength)")
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x1)
     }
 }
 
@@ -547,7 +570,8 @@ struct CYRevolutInfoSheet: View {
     }
 }
 
-/// Revolut-style multi-line 4-state text area (empty dark → focused bright + floating label → crimson error + char count).
+/// Revolut-style multi-line 4-state text area:
+/// empty dark (`#1C1C1E`) → focused bright (`#3A3A3C`) + floating label + clear `×` → deep-red error (`#451412`) + `ⓘ` + char count.
 struct CYRevolutTextArea: View {
     let label: String
     @Binding var text: String
@@ -555,9 +579,11 @@ struct CYRevolutTextArea: View {
     var helper: String? = nil
     var errorMessage: String? = nil
     var maxLength: Int? = nil
+    var helperText: String? = nil
     var minHeight: CGFloat = 112
 
     @FocusState private var isFocused: Bool
+    @State private var clearTick = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasError: Bool {
@@ -566,17 +592,42 @@ struct CYRevolutTextArea: View {
         return false
     }
 
+    private var resolvedHelper: String? {
+        if let helper, !helper.isEmpty { return helper }
+        if let helperText, !helperText.isEmpty { return helperText }
+        return nil
+    }
+
+    private var showsClearButton: Bool {
+        (isFocused || hasError) && !text.isEmpty
+    }
+
     private var fieldFill: Color {
-        if hasError { return CYDS.Tone.danger.opacity(0.20) }
-        return isFocused ? CYDS.Tone.raised : CYDS.Tone.card
+        if hasError { return CYDS.Tone.fieldError }
+        return isFocused ? CYDS.Tone.fieldFocused : CYDS.Tone.card
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: label)
-                    .cyText(.caption)
-                    .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: label)
+                        .cyText(.caption)
+                        .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text2)
+                    Spacer(minLength: 0)
+                    if showsClearButton {
+                        Button {
+                            clearTick += 1
+                            text = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("action.close"))
+                    }
+                }
                 ZStack(alignment: .topLeading) {
                     if text.isEmpty && !placeholder.isEmpty {
                         Text(verbatim: placeholder)
@@ -599,32 +650,180 @@ struct CYRevolutTextArea: View {
             .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
             .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+            .sensoryFeedback(.selection, trigger: clearTick)
 
-            HStack(spacing: CYDS.Space.x2) {
-                if let errorMessage, !errorMessage.isEmpty {
-                    Label {
-                        Text(verbatim: errorMessage)
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .accessibilityHidden(true)
-                    }
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.danger)
-                } else if let helper, !helper.isEmpty {
-                    Text(verbatim: helper)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
+            footerRow
+        }
+    }
+
+    private var footerRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if let errorMessage, !errorMessage.isEmpty {
+                Label {
+                    Text(verbatim: errorMessage)
+                } icon: {
+                    Image(systemName: "info.circle")
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-                if let maxLength {
-                    Text(verbatim: "\(text.count)/\(maxLength)")
-                        .cyText(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.danger)
+            } else if let resolvedHelper {
+                Text(verbatim: resolvedHelper)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            Spacer(minLength: 0)
+            if let maxLength {
+                Text(verbatim: "\(text.count)/\(maxLength)")
+                    .cyText(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x1)
+    }
+}
+
+/// Revolut iOS 26 6-digit OTP input (`IMG_1687`):
+/// 3+3 split rounded boxes with centered `–` separator and `#3A3A3C` active highlight (`CYDS.Tone.fieldFocused`).
+struct CYRevolutOTPField: View {
+    @Binding var code: String
+    var length: Int = 6
+    var errorMessage: String? = nil
+    var helperText: String? = nil
+    var onComplete: ((String) -> Void)? = nil
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var digits: [Character] { Array(code.prefix(length)) }
+
+    private var hasError: Bool {
+        if let errorMessage, !errorMessage.isEmpty { return true }
+        return false
+    }
+
+    private var activeIndex: Int {
+        min(digits.count, max(length - 1, 0))
+    }
+
+    private var splitPoint: Int {
+        length / 2
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            ZStack {
+                hiddenInput
+                HStack(spacing: CYDS.Space.x2) {
+                    ForEach(0..<splitPoint, id: \.self) { index in
+                        otpBox(at: index)
+                    }
+                    Text(verbatim: "–")
+                        .cyText(.sectionTitle, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    ForEach(splitPoint..<length, id: \.self) { index in
+                        otpBox(at: index)
+                    }
                 }
             }
-            .padding(.horizontal, CYDS.Space.x1)
+            .contentShape(Rectangle())
+            .onTapGesture { isFocused = true }
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: code)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+            .sensoryFeedback(.selection, trigger: code.count)
+
+            if let errorMessage, !errorMessage.isEmpty {
+                Label {
+                    Text(verbatim: errorMessage)
+                } icon: {
+                    Image(systemName: "info.circle")
+                        .accessibilityHidden(true)
+                }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.danger)
+                .padding(.horizontal, CYDS.Space.x1)
+            } else if let helperText, !helperText.isEmpty {
+                Text(verbatim: helperText)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.horizontal, CYDS.Space.x1)
+            }
         }
+    }
+
+    private var hiddenInput: some View {
+        TextField("", text: $code)
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+            .focused($isFocused)
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .onChange(of: code) { _, newValue in
+                let cleaned = String(newValue.filter(\.isNumber).prefix(length))
+                if cleaned != newValue {
+                    code = cleaned
+                }
+                if cleaned.count == length {
+                    onComplete?(cleaned)
+                }
+            }
+    }
+
+    private func otpBox(at index: Int) -> some View {
+        let isActive = isFocused && index == activeIndex
+        let fill: Color = hasError
+            ? CYDS.Tone.fieldError
+            : (isActive ? CYDS.Tone.fieldFocused : CYDS.Tone.card)
+        let digitText = index < digits.count ? String(digits[index]) : ""
+        return ZStack {
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .fill(fill)
+            Text(verbatim: digitText)
+                .cyText(.sectionTitle, weight: .semibold, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 56)
+    }
+}
+
+/// Revolut iOS 26 floating 44pt pure-white circular scroll-down button (`IMG_1700–1703`)
+/// positioned above the keyboard on long forms.
+struct CYRevolutScrollDownPill: View {
+    var accessibilityLabel: String = "向下滚动"
+    let action: () -> Void
+
+    @State private var tapTick = 0
+
+    var body: some View {
+        Button {
+            tapTick += 1
+            action()
+        } label: {
+            Image(systemName: "arrow.down")
+                .cyText(.label, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                .background(CYDS.Tone.accent, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(CYRevolutPillPressStyle())
+        .accessibilityLabel(Text(verbatim: accessibilityLabel))
+        .sensoryFeedback(.impact(weight: .light), trigger: tapTick)
+    }
+}
+
+private struct CYRevolutPillPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.82 : 1.0)
+            .animation(reduceMotion ? nil : CYMotion.press, value: configuration.isPressed)
     }
 }
 

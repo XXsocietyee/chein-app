@@ -23,14 +23,19 @@ struct CYDSButtonColors {
     let fill: Color
     let border: Color
 
-    init(kind: CYButtonVariant, surface: CYDSSurface) {
+    init(kind: CYButtonVariant, surface: CYDSSurface, isDisabled: Bool = false) {
         let inLook = surface.look != nil
         // §6.7: theme play buttons carry no outline.
         border = .clear
         switch kind {
         case .primary:
-            label = surface.onAccent
-            fill = surface.accent
+            if isDisabled && !inLook {
+                label = CYDS.Tone.disabledText
+                fill = CYDS.Tone.disabledFill
+            } else {
+                label = surface.onAccent
+                fill = surface.accent
+            }
         case .secondary:
             label = surface.text
             fill = inLook ? surface.text.opacity(0.1) : surface.raised
@@ -53,6 +58,30 @@ struct CYDSButtonStyle: ButtonStyle {
     var fullWidth: Bool = true
     var isLoading: Bool = false
 
+    init(
+        kind: CYButtonVariant = .primary,
+        size: CYButtonSize = .l,
+        fullWidth: Bool = true,
+        isLoading: Bool = false
+    ) {
+        self.kind = kind
+        self.size = size
+        self.fullWidth = fullWidth
+        self.isLoading = isLoading
+    }
+
+    init(
+        kind: CYButtonVariant = .primary,
+        size: CYButtonSize = .l,
+        fullWidth: Bool = true,
+        busy: Bool
+    ) {
+        self.kind = kind
+        self.size = size
+        self.fullWidth = fullWidth
+        self.isLoading = busy
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         CYDSButtonBody(
             configuration: configuration,
@@ -74,6 +103,16 @@ extension ButtonStyle where Self == CYDSButtonStyle {
     ) -> CYDSButtonStyle {
         CYDSButtonStyle(kind: kind, size: size, fullWidth: fullWidth, isLoading: isLoading)
     }
+
+    /// `.buttonStyle(.cy(.primary, busy: isSubmitting))`. In-place centered spinner keeping exact 52pt height & fill.
+    static func cy(
+        _ kind: CYButtonVariant = .primary,
+        _ size: CYButtonSize = .l,
+        fullWidth: Bool = true,
+        busy: Bool
+    ) -> CYDSButtonStyle {
+        CYDSButtonStyle(kind: kind, size: size, fullWidth: fullWidth, isLoading: busy)
+    }
 }
 
 struct CYDSButtonBody: View {
@@ -89,10 +128,13 @@ struct CYDSButtonBody: View {
 
     var body: some View {
         let surface = CYDSSurface(look: look)
-        let colors = CYDSButtonColors(kind: kind, surface: surface)
+        let isVisuallyDisabled = !isEnabled && !isLoading
+        let colors = CYDSButtonColors(kind: kind, surface: surface, isDisabled: isVisuallyDisabled)
         let shape = surface.controlShape
-        let pressed = configuration.isPressed && !isLoading
+        let pressed = configuration.isPressed && !isLoading && isEnabled
         let isLink = kind == .text
+        let usesRevolutDisabled = kind == .primary && isVisuallyDisabled && surface.look == nil
+        let disabledOpacity: Double = (isVisuallyDisabled && !usesRevolutDisabled) ? 0.4 : 1
         return label(colors: colors)
             .padding(.horizontal, isLink && !fullWidth ? 0 : size.sidePadding)
             // Large Dynamic Type wraps the label and the pill grows; the height is a minimum.
@@ -102,10 +144,11 @@ struct CYDSButtonBody: View {
             .frame(minHeight: isLink ? CYDS.Size.touch : size.height)
             .background(colors.fill, in: shape)
             .contentShape(Rectangle())
-            .opacity(isEnabled ? 1 : 0.4)
-            .opacity(pressed ? 0.7 : 1)
-            .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
+            .opacity(disabledOpacity)
+            .opacity(pressed ? 0.82 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.97 : 1.0)
             .animation(reduceMotion ? nil : CYMotion.press, value: pressed)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: isVisuallyDisabled)
     }
 
     private func label(colors: CYDSButtonColors) -> some View {
