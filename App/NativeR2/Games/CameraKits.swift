@@ -676,20 +676,135 @@ private struct CameraVerdictTone: ViewModifier {
     }
 }
 
-/// MP `pc__frame` empty: dashed frame on var(--soft) with the camera glyph in var(--sub).
+/// Four luminous L-shaped corner focus brackets for the Pro Camera Viewfinder stage.
+private struct CameraViewfinderBrackets: Shape {
+    var inset: CGFloat = 18
+    var armLength: CGFloat = 22
+    var cornerRadius: CGFloat = 6
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: inset, dy: inset)
+        let r = min(cornerRadius, armLength / 2)
+        var path = Path()
+
+        // Top-left
+        path.move(to: CGPoint(x: box.minX, y: box.minY + armLength))
+        path.addLine(to: CGPoint(x: box.minX, y: box.minY + r))
+        path.addQuadCurve(to: CGPoint(x: box.minX + r, y: box.minY), control: CGPoint(x: box.minX, y: box.minY))
+        path.addLine(to: CGPoint(x: box.minX + armLength, y: box.minY))
+
+        // Top-right
+        path.move(to: CGPoint(x: box.maxX - armLength, y: box.minY))
+        path.addLine(to: CGPoint(x: box.maxX - r, y: box.minY))
+        path.addQuadCurve(to: CGPoint(x: box.maxX, y: box.minY + r), control: CGPoint(x: box.maxX, y: box.minY))
+        path.addLine(to: CGPoint(x: box.maxX, y: box.minY + armLength))
+
+        // Bottom-right
+        path.move(to: CGPoint(x: box.maxX, y: box.maxY - armLength))
+        path.addLine(to: CGPoint(x: box.maxX, y: box.maxY - r))
+        path.addQuadCurve(to: CGPoint(x: box.maxX - r, y: box.maxY), control: CGPoint(x: box.maxX, y: box.maxY))
+        path.addLine(to: CGPoint(x: box.maxX - armLength, y: box.maxY))
+
+        // Bottom-left
+        path.move(to: CGPoint(x: box.minX + armLength, y: box.maxY))
+        path.addLine(to: CGPoint(x: box.minX + r, y: box.maxY))
+        path.addQuadCurve(to: CGPoint(x: box.minX, y: box.maxY - r), control: CGPoint(x: box.minX, y: box.maxY))
+        path.addLine(to: CGPoint(x: box.minX, y: box.maxY - armLength))
+
+        return path
+    }
+}
+
+/// MP `pc__frame` empty: iOS Pro Camera Viewfinder stage with 4 L-shaped focus brackets,
+/// center crosshair reticle, glass camera shutter emblem, and optional remaining-tries pill.
 private struct CameraPhotoPlaceholder: View {
-    @Environment(\.nativeGameSkin) private var skin
+    var triesLeft: Int? = nil
+
+    private static let cornerRadius: CGFloat = 22
+
     var body: some View {
-        RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
-            .fill(skin.map { AnyShapeStyle($0.soft.swiftUIColor) } ?? AnyShapeStyle(.quaternary))
-            .overlay {
-                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
-                    .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+        let frameShape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        ZStack {
+            frameShape
+                .fill(CYDS.Tone.card)
+                .overlay {
+                    frameShape
+                        .fill(
+                            RadialGradient(
+                                colors: [Color.white.opacity(0.06), Color.clear],
+                                center: .center,
+                                startRadius: 12,
+                                endRadius: 148
+                            )
+                        )
+                }
+                .overlay {
+                    frameShape
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
+                }
+
+            CameraViewfinderBrackets()
+                .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .accessibilityHidden(true)
+
+            centerReticle
+                .accessibilityHidden(true)
+
+            if let triesLeft {
+                VStack {
+                    Spacer()
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "arrow.trianglehead.2.counterclockwise")
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(Color.white.opacity(0.75))
+                            .accessibilityHidden(true)
+                        Text("playkit.photo.triesLeft \(triesLeft)")
+                            .cyText(.caption, weight: .semibold, monospacedDigit: true)
+                            .foregroundStyle(Color.white.opacity(0.92))
+                    }
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1 + 2)
+                    .cyGlass(in: Capsule(style: .continuous))
+                    .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                    .padding(.bottom, CYDS.Space.x4)
+                }
             }
-            .overlay { Image(systemName: "camera").font(.largeTitle).modifier(CameraSkinSub()) }
-            .frame(height: 240)
-            .accessibilityHidden(true)
-            .accessibilityIdentifier("playkit.photo.placeholder")
+        }
+        .frame(height: 256)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(triesLeft == nil)
+        .accessibilityIdentifier("playkit.photo.placeholder")
+    }
+
+    private var centerReticle: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                .frame(width: 92, height: 92)
+            Rectangle()
+                .fill(Color.white.opacity(0.16))
+                .frame(width: 112, height: 1)
+            Rectangle()
+                .fill(Color.white.opacity(0.16))
+                .frame(width: 1, height: 112)
+            Circle()
+                .fill(Color.white.opacity(0.08))
+                .frame(width: 64, height: 64)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+                .cyGlass(in: Circle())
+                .overlay {
+                    Image(systemName: "camera.fill")
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                }
+        }
     }
 }
 
@@ -713,15 +828,48 @@ extension PlayKitScreen {
         let verdict = cameraPhotoVerdict
         let reason = cameraPhotoReason
         let recordOnly = cameraPhotoRecordOnly
+        let showsTries = verdict == nil && reason == nil && cap > 0 && !recordOnly && raw["mode"].text != "CARD" && !cameraPhotoUploadFailed
+        let triesLeft = max(0, cap - used)
+        let hasPrior = !(raw["lastUrl"].text ?? "").isEmpty
+        let showsPlaceholder = !hasPrior && !cameraPhotoPending
         Section {
-            // MP `pc__note`: body size in the sub colour.
-            if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).modifier(CameraSkinSub()) }
+            // MP `pc__note`: elevated prompt card with subtle top specular border.
+            if let note = raw["shotNote"].text, !note.isEmpty {
+                HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                    Image(systemName: "viewfinder")
+                        .cyText(.label)
+                        .foregroundStyle(Color.white.opacity(0.72))
+                        .accessibilityHidden(true)
+                    Text(verbatim: note)
+                        .cyText(.body)
+                        .foregroundStyle(Color.white.opacity(0.90))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .background(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.20), Color.white.opacity(0.04)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
+                )
+            }
             // MP `pc__frame`: the fresh shot (drawn by the capture section below) replaces the last one; with neither,
-            // the dashed frame with a camera glyph.
+            // the Pro Camera Viewfinder stage with 4 focus brackets and inline remaining-tries pill.
             if let prior = raw["lastUrl"].text, !prior.isEmpty {
                 if !cameraPhotoPending { artwork(prior).accessibilityLabel(Text("playkit.photo.lastShot")) }
             } else if !cameraPhotoPending {
-                CameraPhotoPlaceholder()
+                CameraPhotoPlaceholder(triesLeft: showsTries ? triesLeft : nil)
             }
             if let verdict {
                 Label { Text(verdict.text) } icon: {
@@ -739,9 +887,9 @@ extension PlayKitScreen {
             if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
                 Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).modifier(CameraSkinSub())
             }
-            // MP `triesLabel && !verdict && !reason && !uploadFail`.
-            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD", !cameraPhotoUploadFailed {
-                Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
+            // MP `triesLabel && !verdict && !reason && !uploadFail` (shown here when not already inside the viewfinder).
+            if showsTries, !showsPlaceholder {
+                Text("playkit.photo.triesLeft \(triesLeft)").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
             }
         }
         cameraPhotoInput(frame: cameraPhotoFrame,
