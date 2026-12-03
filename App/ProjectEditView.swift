@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @MainActor final class ProjectEditModel: ObservableObject {
     let coordinator: ProjectEditCoordinator
@@ -327,6 +328,10 @@ import SwiftUI
     @State private var showsThemeLookSheet = false
     /// MP `_locateStructureIssue('endings')`: the 运行结局 sheet, opened from its 发布前需要修改 row.
     @State private var runtimeEndingsOpen = false
+    /// V14 creator tool: 封面裁剪 sheet backed by `TemplateImageCropView`.
+    @State private var coverCropDraft: TemplateImageCropDraft?
+    @State private var preparingCoverCrop = false
+    @Environment(\.playerContentImageUploader) private var coverImageUploader
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     /// fix/1128c-ai-showcase (H-08b): the AI safety precheck runs before the publish step, as MP fabu does.
     @StateObject private var aiPrecheck = AISafetyPrecheckGate()
@@ -404,6 +409,25 @@ import SwiftUI
                 themeLookSheet
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            }
+            .cySheet(item: $coverCropDraft) { draft in
+                ScrollView {
+                    TemplateImageCropView(
+                        draft: draft,
+                        confirm: { id, rect in
+                            handleCoverCropConfirm(id: id, draft: draft, rect: rect)
+                        },
+                        cancel: { id in
+                            if coverCropDraft?.id == id { coverCropDraft = nil }
+                        }
+                    )
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+                .background(CYDS.Tone.bg.ignoresSafeArea())
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
             }
     }
     @ViewBuilder private var pageBody: some View {
@@ -530,7 +554,7 @@ import SwiftUI
                 modeReview.presentation != nil || ownedCover.presentation != nil || approvedRelease.presentation != nil ||
                 reviewRequest.presentation != nil || starter.destination != nil || pending.destination != nil ||
                 issueNavigation.destination != nil || model.confirmation != nil || topicDetailRequest != nil ||
-                ticketSettingsRequest != nil || runtimeEndingsOpen
+                ticketSettingsRequest != nil || runtimeEndingsOpen || coverCropDraft != nil
         }))
         .modifier(ProjectEditIssueNavigationPresentation(controller: issueNavigation))
         .modifier(ProjectEditTopicDetailHost(request: $topicDetailRequest, rootRequestID: issueNavigation.rootRequest?.id,
@@ -578,7 +602,7 @@ import SwiftUI
             }
             lastToastAcknowledged = acknowledged
         }
-        .onChange(of: sessionRevision) { _, _ in issueNavigation.retire(); chapterRemoval.retire(); if let modePresentation { modeReview.dismiss(modePresentation) }; showingCopy = false; copiedCoordinator = nil; submission = nil; submittedResource = nil; handledSubmission = nil }
+        .onChange(of: sessionRevision) { _, _ in issueNavigation.retire(); chapterRemoval.retire(); if let modePresentation { modeReview.dismiss(modePresentation) }; showingCopy = false; copiedCoordinator = nil; submission = nil; submittedResource = nil; handledSubmission = nil; coverCropDraft = nil }
         .navigationDestination(isPresented: Binding(get: { showingCopy && copiedCoordinator === copiedTarget }, set: { showing in
             guard let copiedTarget, copiedCoordinator === copiedTarget else { return }; showingCopy = showing
         })) {
@@ -859,6 +883,120 @@ import SwiftUI
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("projectEdit.module.rules")
+
+            Button {
+                CYHaptic.select()
+                openCoverCropTool()
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "crop")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "封面裁剪" : "Cover Crop")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: hasCoverImage
+                             ? (isChinese ? "裁切当前封面比例" : "Crop current cover")
+                             : (isChinese ? "选择并裁切封面" : "Pick & crop cover"))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canEdit || preparingCoverCrop)
+            .accessibilityIdentifier("projectEdit.module.coverCrop")
+
+            Button {
+                CYHaptic.select()
+                runtimeEndingsOpen = true
+            } label: {
+                CYGlassModuleCard(tint: authoringPalette.glassTint, minHeight: 112) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(authoringPalette.accent)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: isChinese ? "多结局预览" : "Multi-Ending Preview")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: isChinese ? "\(runtimeEndingCount) 个运行结局" : "\(runtimeEndingCount) runtime endings")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("projectEdit.module.runtimeEndings")
+        }
+    }
+
+    private var hasCoverImage: Bool {
+        !model.draft.imgUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var runtimeEndingCount: Int {
+        ProjectEditRuntimeEndings.rows(in: model.draft).count
+    }
+
+    private func openCoverCropTool() {
+        guard model.canEdit, !preparingCoverCrop else { return }
+        if let url = QuestifyCardArtwork.safeURL(model.draft.imgUrl) {
+            preparingCoverCrop = true
+            Task {
+                defer { preparingCoverCrop = false }
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    guard let image = UIImage(data: data),
+                          let jpeg = image.jpegData(compressionQuality: 0.9),
+                          let cg = image.cgImage else {
+                        topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cover")
+                        return
+                    }
+                    let selected = try RetainedSelectedImage(jpeg: jpeg, width: cg.width, height: cg.height)
+                    coverCropDraft = TemplateImageCropDraft(source: selected)
+                } catch {
+                    topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cover")
+                }
+            }
+        } else if let picker = ownedCoverPicker?() {
+            preparingCoverCrop = true
+            Task {
+                defer { preparingCoverCrop = false }
+                if let picked = try? await picker.select() {
+                    coverCropDraft = TemplateImageCropDraft(source: picked)
+                } else {
+                    topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cover")
+                }
+            }
+        } else {
+            topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cover")
+        }
+    }
+
+    private func handleCoverCropConfirm(id: UUID, draft: TemplateImageCropDraft, rect: TemplateImageCropRect) {
+        guard coverCropDraft?.id == id else { return }
+        coverCropDraft = nil
+        guard let cropped = try? TemplateImageCropRenderer.render(draft.source, rect: rect) else { return }
+        guard let uploader = coverImageUploader else {
+            toastMessage = isChinese ? "已完成封面裁剪" : "Cover crop applied"
+            return
+        }
+        Task {
+            if let uploadedURL = try? await uploader.upload(jpeg: cropped.jpeg, bizType: "image_3_4") {
+                model.draft.imgUrl = uploadedURL
+                toastMessage = isChinese ? "封面裁剪已更新" : "Cover crop updated"
+            } else {
+                toastMessage = isChinese ? "封面上传失败，请重试" : "Cover upload failed, please retry"
+            }
         }
     }
 
@@ -1481,6 +1619,24 @@ import SwiftUI
                 ProjectEditCategoryField(selection: $model.draft.categoryIDs).categoryEditing(model).id("project-issue-anchor-categories")
                 // r10 C-F8b / N-18: MP topic-detail-sheet chooseMedia (photo library + uploadOSS), not typed URLs.
                 ProjectEditTopicImageField(kind: .cover, title: "mpPublish.topicDetail.cover", value: $model.draft.imgUrl, identifier: "projectEdit.cover").id("project-issue-anchor-cover")
+                if hasCoverImage {
+                    Button {
+                        CYHaptic.select()
+                        topicDetailRequest = nil
+                        openCoverCropTool()
+                    } label: {
+                        Label {
+                            Text(verbatim: isChinese ? "封面裁剪" : "Crop Cover")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                        } icon: {
+                            Image(systemName: "crop")
+                                .foregroundStyle(authoringPalette.accent)
+                        }
+                    }
+                    .disabled(preparingCoverCrop)
+                    .accessibilityIdentifier("projectEdit.cover.crop")
+                }
                 ProjectEditTopicImageField(kind: .gallery, title: "mpPublish.topicDetail.gallery", value: $model.draft.imgArr, identifier: "projectEdit.gallery")
             }
         }

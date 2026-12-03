@@ -5,15 +5,96 @@ import SwiftUI
 @MainActor struct PlayFinishRouteCardView: View {
     let card: PlayFinishRouteCard
     var destination: ((Int) -> AnyView)?
+    /// Node photos captured during the finished run; when non-empty, exposes the 节点照片画廊 sheet trigger.
+    var nodePhotos: [JourneyReportNodePhotoItem] = []
+    @State private var showsPhotoGallery = false
+    @State private var selectedPhotoIndex = 0
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if let destination {
-            NavigationLink { destination(card.activityID) } label: { content }
-                .accessibilityIdentifier("playx.finishRoute.card")
-        } else {
-            content.accessibilityIdentifier("playx.finishRoute.card")
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if let destination {
+                NavigationLink { destination(card.activityID) } label: { content }
+                    .accessibilityIdentifier("playx.finishRoute.card")
+            } else {
+                content.accessibilityIdentifier("playx.finishRoute.card")
+            }
+            if !nodePhotos.isEmpty {
+                nodePhotoGalleryTrigger
+            }
         }
+        .sheet(isPresented: $showsPhotoGallery) {
+            JourneyReportNodePhotoViewerSheet(photos: nodePhotos, initialIndex: selectedPhotoIndex) {
+                showsPhotoGallery = false
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
+        }
+    }
+
+    private var nodePhotoGalleryTrigger: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Button {
+                CYHaptic.select()
+                selectedPhotoIndex = 0
+                showsPhotoGallery = true
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityHidden(true)
+                    Text(verbatim: locale.pick("节点照片画廊", "Node Photo Gallery"))
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    Spacer(minLength: CYDS.Space.x2)
+                    Text(verbatim: "\(nodePhotos.count)")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("playx.finishRoute.photoGallery")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x2) {
+                    ForEach(Array(nodePhotos.prefix(6).enumerated()), id: \.element.id) { index, item in
+                        Button {
+                            CYHaptic.select()
+                            selectedPhotoIndex = index
+                            showsPhotoGallery = true
+                        } label: {
+                            CYCachedAsyncImage(item.photoURL, role: .shelf)
+                                .frame(width: CYDS.Size.touch + CYDS.Space.x3, height: CYDS.Size.touch + CYDS.Space.x3)
+                                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                        .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: item.nodeName))
+                        .accessibilityIdentifier("playx.finishRoute.photoGallery.item.\(index)")
+                    }
+                }
+            }
+        }
+        .padding(CYDS.Space.x3)
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                .allowsHitTesting(false)
+        )
     }
 
     private var content: some View {
