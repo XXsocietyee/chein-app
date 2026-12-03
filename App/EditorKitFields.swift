@@ -300,7 +300,6 @@ struct EditorSwitchRow: View {
                 }
             }
         }
-        .tint(palette.success)
         .frame(minHeight: EditorKitMetric.switchRowMinHeight)
         .modifier(EditorOptionalIdentifier(identifier: accessibilityID))
     }

@@ -109,11 +109,11 @@ import SwiftUI
                     } header: { sectionTitle("friendMeta.group") }.disabled(!flow.canAssignGroup)
                 }
                 Section {
-                    Toggle(isOn: $starred) { text("friendMeta.starred") }.tint(CYDS.Tone.success).accessibilityIdentifier("friendMeta.starred")
+                    Toggle(isOn: $starred) { text("friendMeta.starred") }.accessibilityIdentifier("friendMeta.starred")
                     metaAction("friendMeta.review", prominent: false, enabled: flow.canEditStar, identifier: "friendMeta.reviewStar") { flow.reviewStar(starred) }
                 }.disabled(!flow.canEditStar)
                 Section {
-                    Toggle(isOn: $sharesProgress) { text("d7.friendMeta.shareProgress") }.tint(CYDS.Tone.success)
+                    Toggle(isOn: $sharesProgress) { text("d7.friendMeta.shareProgress") }
                     metaAction("friendMeta.review", prominent: false, enabled: flow.canEditProgress) { flow.reviewProgress(sharesProgress) }
                 }.disabled(!flow.canEditProgress)
             }

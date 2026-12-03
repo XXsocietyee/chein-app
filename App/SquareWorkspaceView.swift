@@ -283,7 +283,7 @@ import UniformTypeIdentifiers
                         if let guideline = review.guideline {
                             Text("#\(guideline.id)")
                             Text(String(data: guideline.raw, encoding: .utf8) ?? "")
-                            Toggle("squareWorkspace.acceptGuideline", isOn: $acceptsGuideline).tint(CYDS.Tone.success).accessibilityIdentifier("squareWorkspace.acceptGuideline")
+                            Toggle("squareWorkspace.acceptGuideline", isOn: $acceptsGuideline).accessibilityIdentifier("squareWorkspace.acceptGuideline")
                         }
                         Button("squareWorkspace.confirm") {
                             run { try await coordinator.confirm(review, unchangedDraft: draft, acceptCurrentGuideline: acceptsGuideline); showsReview = false }
@@ -312,8 +312,8 @@ import UniformTypeIdentifiers
             Picker("squareWorkspace.comments", selection: $draft.commentPolicy) {
                 ForEach(["EVERYONE", "FOLLOWERS", "MENTIONED", "OFF"] + (draft.communityID == nil ? [] : ["MEMBERS"]), id: \.self) { Text(LocalizedStringKey("squareWorkspace.policy." + $0)).tag($0) }
             }
-            Toggle("squareWorkspace.replyApproval", isOn: $draft.replyApprovalEnabled).tint(CYDS.Tone.success)
-            Toggle("squareWorkspace.slowMode", isOn: Binding(get: { draft.slowModeSeconds > 0 }, set: { draft.slowModeSeconds = $0 ? 30 : 0 })).tint(CYDS.Tone.success)
+            Toggle("squareWorkspace.replyApproval", isOn: $draft.replyApprovalEnabled)
+            Toggle("squareWorkspace.slowMode", isOn: Binding(get: { draft.slowModeSeconds > 0 }, set: { draft.slowModeSeconds = $0 ? 30 : 0 }))
             Picker("squareWorkspace.disclosure", selection: $draft.disclosureType) {
                 ForEach(["NONE", "SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"], id: \.self) { Text(LocalizedStringKey("squareWorkspace.policy." + $0)).tag($0) }
             }
@@ -321,7 +321,7 @@ import UniformTypeIdentifiers
                 Toggle(LocalizedStringKey("squareWorkspace.safety." + label), isOn: Binding(get: { draft.safetyLabels.contains(label) }, set: { enabled in
                     if enabled && draft.safetyLabels.count < 5 { draft.safetyLabels.append(label) }
                     else if !enabled { draft.safetyLabels.removeAll { $0 == label } }
-                })).tint(CYDS.Tone.success)
+                }))
             }
             Button("squareWorkspace.chooseMentions") { referenceType = "MEMBER"; run { options = try await coordinator.referenceOptions(type: "MEMBER") } }
             ForEach(draft.mentionedMemberIDs, id: \.self) { id in

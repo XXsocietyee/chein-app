@@ -467,7 +467,6 @@ struct UGCReportSheet: View {
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textPrimary)
                 }
-                .tint(CYColor.brand)
                 .accessibilityIdentifier("ugc.safety.alsoBlock")
             }
 

@@ -310,11 +310,9 @@ import SwiftUI
             Text("mapLayers.title").font(.headline).accessibilityAddTraits(.isHeader)
             Toggle("searchMap.kind.activity", isOn: Binding(get: { mapLayers.shows(.activities) },
                 set: { mapLayers.set(.activities, visible: $0) }))
-                .tint(CYDS.Tone.success)
                 .accessibilityIdentifier("mapLayers.activities")
             Toggle("searchMap.cityNodes", isOn: Binding(get: { mapLayers.shows(.cityPlaces) },
                 set: { mapLayers.set(.cityPlaces, visible: $0) }))
-                .tint(CYDS.Tone.success)
                 .accessibilityIdentifier("mapLayers.cityPlaces")
             if mapLayers.isEmpty {
                 Text("mapLayers.none").font(.subheadline).fixedSize(horizontal: false, vertical: true)

@@ -469,7 +469,7 @@ import UIKit
                         ForEach(Array(plans.enumerated()), id: \.offset) { _, plan in if let code = plan["planCode"].text { Text(verbatim: code).tag(code) } }
                     }
                 }
-                if action == .visibility { Toggle("playx.director.showLeaderboard", isOn: $visible).tint(.green) }
+                if action == .visibility { Toggle("playx.director.showLeaderboard", isOn: $visible) }
             }
             Section {
                 if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }

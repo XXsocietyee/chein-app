@@ -758,7 +758,6 @@ struct RegistrationSheetView: View {
                 if flow.creationPolicy.permitsCreation {
                     Toggle(LocalizedStringKey("registration.r3.hostShareConsent"), isOn: Binding(get: { flow.consented }, set: flow.setConsent))
                         .font(.footnote)
-                        .tint(CYDS.Tone.success)
                         .disabled(!flow.canEdit).accessibilityIdentifier("registration.form.consent")
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in

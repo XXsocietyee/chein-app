@@ -346,7 +346,7 @@ private struct TeamHomeRow: View {
                     Text("team.mode.public")
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
-                }.tint(CYDS.Tone.success)
+                }
                 .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
                 .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
                 .accessibilityIdentifier("team.mode.change.\(target.rawValue)")

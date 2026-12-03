@@ -1052,7 +1052,7 @@ import QuestifyCore
                             }.accessibilityIdentifier("roam.live.locationDenied")
                         }
                         if owner.presenceAvailable {
-                            Toggle("roam.live.presenceConsent", isOn: $presenceAccepted).tint(.green)
+                            Toggle("roam.live.presenceConsent", isOn: $presenceAccepted)
                         }
                     } footer: {
                         // Disclosure of what nearby players see; kept because it is a consent.

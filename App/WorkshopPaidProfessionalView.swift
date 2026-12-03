@@ -197,7 +197,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
             } header: { professionalText("original") }
             Section {
                 professionalText("creationLimits")
-                Toggle(isOn: $modeConfirmed) { professionalText("confirmMode") }.tint(CYDS.Tone.success)
+                Toggle(isOn: $modeConfirmed) { professionalText("confirmMode") }
                 Button { schedule(controller.offerSubmit(displayed, confirmedMode: target.mode)) } label: { professionalText("confirmCreate") }
                     .buttonStyle(.cy(.primary))
                     .disabled(!modeConfirmed)
@@ -236,7 +236,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                         .buttonStyle(.cy(.secondary))
                 } else {
                     professionalText("cancelMeaning")
-                    Toggle(isOn: $cancelConfirmed) { professionalText("confirmCancel") }.tint(CYDS.Tone.success)
+                    Toggle(isOn: $cancelConfirmed) { professionalText("confirmCancel") }
                     Button(role: .destructive) { schedule(controller.offerCancelPending(displayed)) } label: { professionalText("cancelPending") }
                         .buttonStyle(.cy(.destructive))
                         .disabled(!cancelConfirmed)

@@ -1054,7 +1054,6 @@ import SwiftUI
     }
     private func flagRow(_ key: String) -> some View {
         Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key))
-            .tint(CYDS.Tone.success)
             .foregroundStyle(CYDS.Tone.text)
             .padding(.horizontal, CYDS.Space.x4)
             .padding(.vertical, CYDS.Space.x3)

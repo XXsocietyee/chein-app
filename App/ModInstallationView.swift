@@ -566,7 +566,7 @@ import SwiftUI
                         CYStatusChip(verbatim: installationString("facts.confirmed", locale: locale), tone: .success, systemImage: "checkmark")
                             .accessibilityLabel(installationText("facts.confirmed"))
                     } else {
-                        Toggle(isOn: $readFacts) { installationText("facts.readConfirmation") }.tint(CYDS.Tone.success)
+                        Toggle(isOn: $readFacts) { installationText("facts.readConfirmation") }
                             .frame(minHeight: CYSpacing.minTouchTarget)
                         Cloud25Pill(title: installationString("facts.confirm", locale: locale), key: "facts.confirm", primary: true, enabled: readFacts && canConfirm, action: confirm)
                     }

@@ -147,7 +147,7 @@ import UIKit
     @ViewBuilder private var privacyControls: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             if record.meaningfulZone != nil {
-                Toggle("roam.share.includePlace", isOn: $includePlace).tint(.green)
+                Toggle("roam.share.includePlace", isOn: $includePlace)
                     .accessibilityIdentifier("roam.share.includePlace")
                     .accessibilityHint(Text("roam.share.includePlaceHint"))
                 Text("roam.share.includePlaceHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
@@ -155,7 +155,7 @@ import UIKit
                     .accessibilityHidden(true)
             }
             if !record.track.isEmpty {
-                Toggle("roam.share.includeRoute", isOn: $includeRoute).tint(.green)
+                Toggle("roam.share.includeRoute", isOn: $includeRoute)
                     .accessibilityIdentifier("roam.share.includeRoute")
             }
             // ROAM-r11-9: 谁能看到 is a gate, not a label (MP pages/roam/index.wxml:1031-1040, index.js:5045-5050).

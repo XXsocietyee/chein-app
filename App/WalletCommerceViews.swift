@@ -1106,7 +1106,7 @@ enum WalletIncomeSegment: Hashable {
                             LabeledContent("wallet.quantity", value: format.count(item.quantity))
                             LabeledContent("wallet.subtotal", value: format.points(item.subtotalPoints.map(WalletAmount.init)))
                         }
-                    }.tint(CYDS.Tone.success).accessibilityIdentifier("wallet.cart.\(item.id)")
+                    }.accessibilityIdentifier("wallet.cart.\(item.id)")
                 }
                 if !selected.isEmpty {
                     NavigationLink("wallet.preview") { WalletCheckoutView(reader: reader, cartIDs: selected.sorted()) }

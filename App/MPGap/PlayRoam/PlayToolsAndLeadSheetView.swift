@@ -301,13 +301,11 @@ public struct PlayToolsAndLeadSheetView: View {
                 Section("playTools.preferences.section") {
                     if showsMusic {
                         Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
-                            .tint(CYDS.Tone.success)
                             .cyHaptic(.selection, trigger: bgmEnabled)
                             .accessibilityIdentifier("playTools.pref.bgm")
                     }
                     if showsNarration {
                         Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
-                            .tint(CYDS.Tone.success)
                             .cyHaptic(.selection, trigger: narrationAutoplay)
                             .accessibilityIdentifier("playTools.pref.narration")
                     }
@@ -316,7 +314,6 @@ public struct PlayToolsAndLeadSheetView: View {
                         Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
                             .cyTextSwap(value: reduceMotionOverride)
                     }
-                    .tint(CYDS.Tone.success)
                     .cyHaptic(.selection, trigger: reduceMotionOverride)
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }

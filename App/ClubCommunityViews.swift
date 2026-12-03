@@ -1218,7 +1218,7 @@ struct ClubCommunityComposer: View {
                             }
                             if canAnnounce {
                                 // MP post-compose 作为公告发布 (owner / content managers only).
-                                Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }.tint(CYDS.Tone.success)
+                                Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }
                                     .accessibilityIdentifier("club.community.asNotice")
                             }
                         }

@@ -98,7 +98,7 @@ import SwiftUI
                     .accessibilityIdentifier("roam.preflightRules.open")
             }
             Section("roam.motion.title") {
-                Toggle("roam.motion.reduce", isOn: $reduceMotionLocally).tint(.green)
+                Toggle("roam.motion.reduce", isOn: $reduceMotionLocally)
                     .accessibilityIdentifier("roam.motion.reduce")
                 if systemReduceMotion {
                     Text("roam.motion.system").font(.footnote).foregroundStyle(.secondary)

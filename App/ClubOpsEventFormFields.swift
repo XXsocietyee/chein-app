@@ -73,7 +73,6 @@ import SwiftUI
                     .padding(.horizontal, CYDS.Space.x1)
             }
             Toggle("club.gov.field.waitlistEnabled", isOn: $waitlist)
-                .tint(CYDS.Tone.success)
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.horizontal, CYDS.Space.x4)
                 .padding(.vertical, CYDS.Space.x3)

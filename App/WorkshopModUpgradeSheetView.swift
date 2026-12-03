@@ -118,7 +118,7 @@ public struct WorkshopModUpgradeSheetView: View {
                 Toggle(isOn: $confirmedByBuyer) {
                     Text(verbatim: presentation.confirmationPromptText)
                         .font(.subheadline)
-                }.tint(CYDS.Tone.success)
+                }
                 .accessibilityIdentifier("workshop.upgrade.confirmToggle")
 
                 Button(action: submitUpgradeDraft) { Text("workshopUpgrade.confirmButton").frame(maxWidth: .infinity) }

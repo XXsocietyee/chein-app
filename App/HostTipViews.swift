@@ -62,7 +62,7 @@ struct HostTipConfigScreen: View {
             if rows.isEmpty {
                 CYEmptyState(systemImage: "heart", "hostTip.config.empty", messageIdentifier: "hostTip.config.empty")
             }
-            Toggle("hostTip.config.enabled", isOn: $enabled).tint(CYDS.Tone.success)
+            Toggle("hostTip.config.enabled", isOn: $enabled)
                 .disabled(channelClosed)
                 .accessibilityIdentifier("hostTip.config.enabled")
             TextField("hostTip.config.club", text: $clubID)

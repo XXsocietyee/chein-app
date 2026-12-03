@@ -134,7 +134,6 @@ extension EnvironmentValues {
             }
             .toggleStyle(.switch)
         }
-        .tint(CYDS.Tone.success)
         .fixedSize()
         .disabled(busy)
         .accessibilityIdentifier("im.coopStrip.inviteReminder")
