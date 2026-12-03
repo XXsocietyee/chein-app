@@ -117,6 +117,7 @@ import simd
         case .searching: return "viewfinder"
         case .surfaceFound: return "hand.tap"
         case .placed: return "sparkles"
+        case .fallback: return "cube.transparent"
         }
     }
     var body: some View {
