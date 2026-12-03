@@ -264,15 +264,16 @@ private struct PlayHUDCompactGlass: ViewModifier {
     }
 }
 
-/// 提示 (compact glass capsule) + 队伍 + 背包. A circle whose destination does not exist in this run is left out;
+/// 提示 (compact glass capsule) + 队伍 + 背包 + 新生活 OS. A circle whose destination does not exist in this run is left out;
 /// 提示 is always there while a stop is current.
 struct PlayHUDBar<Team: View>: View {
     let onHint: () -> Void
     let onBackpack: (() -> Void)?
+    var onOperatingSystem: (() -> Void)? = nil
     @ViewBuilder var team: () -> Team
     @State private var barTapTick = 0
 
-    /// G11: sleek compact floating control cluster. 提示 is a compact glass capsule; 队伍 and 背包 are round glass icon buttons.
+    /// G11: sleek compact floating control cluster. 提示 is a compact glass capsule; 队伍, 背包 and OS are round glass icon buttons.
     var body: some View {
         HStack(spacing: CYDS.Space.x2) {
             PlayHUDCompactAction("playHUD.hint", systemImage: "lightbulb") {
@@ -288,6 +289,13 @@ struct PlayHUDBar<Team: View>: View {
                     onBackpack()
                 }
                 .accessibilityIdentifier("playHUD.backpack")
+            }
+            if let onOperatingSystem {
+                CYGlassIconButton(systemImage: "square.grid.2x2", label: "playx.title") {
+                    barTapTick += 1
+                    onOperatingSystem()
+                }
+                .accessibilityIdentifier("playHUD.os")
             }
         }
         .cyHaptic(.selection, trigger: barTapTick)
@@ -343,19 +351,27 @@ struct PlayHUDBar<Team: View>: View {
     let onOpenStop: () -> Void
     let onHint: () -> Void
     let onBackpack: (() -> Void)?
+    var onTeam: (() -> Void)? = nil
+    var onTools: (() -> Void)? = nil
+    var onSafetyHelp: (() -> Void)? = nil
     @ViewBuilder var primary: () -> Primary
     @ViewBuilder var team: () -> Team
     @State private var heading = PlayHUDHeadingSource()
+    @State private var showOperatingSystem = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
 
+    private var currentStop: PlayHUDNextStop {
+        PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: elapsedSeconds,
+                                heading: heading.heading,
+                                fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
+                                chinese: locale.language.languageCode?.identifier == "zh",
+                                unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
+    }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 2)) { _ in
-            let stop = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: elapsedSeconds,
-                                               heading: heading.heading,
-                                               fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
-                                               chinese: locale.language.languageCode?.identifier == "zh",
-                                               unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
+            let stop = currentStop
             VStack(spacing: CYDS.Space.x2) {
                 Button(action: onOpenStop) { PlayHUDNextStopCard(stop: stop) }
                     .buttonStyle(.cyPressable)
@@ -364,11 +380,29 @@ struct PlayHUDBar<Team: View>: View {
                 HStack(spacing: CYDS.Space.x2) {
                     primary()
                     Spacer(minLength: 0)
-                    PlayHUDBar(onHint: onHint, onBackpack: onBackpack, team: team)
+                    PlayHUDBar(onHint: onHint, onBackpack: onBackpack, onOperatingSystem: {
+                        showOperatingSystem = true
+                    }, team: team)
                 }
             }
         }
         .padding(.horizontal, CYSpacing.lg)
+        .sheet(isPresented: $showOperatingSystem) {
+            CYPlayOperatingSystemSheet(
+                stop: currentStop,
+                elapsedSeconds: elapsedSeconds,
+                topicName: snapshot.result.topicName,
+                onHint: onHint,
+                onOpenClues: onOpenStop,
+                onBackpack: onBackpack,
+                onTeam: onTeam,
+                onTools: onTools,
+                onSafetyHelp: onSafetyHelp
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .cyNativeSheetSurface()
+        }
         .onAppear { if scenePhase == .active { heading.start() } }
         .onDisappear { heading.stop() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { heading.start() } else { heading.stop() } }
@@ -607,4 +641,461 @@ struct PlayCorridorCueOverlay: ViewModifier {
 private struct PlayCorridorCueFix: Equatable {
     let latitude: Double?
     let longitude: Double?
+}
+
+// MARK: - Play Operating System Sheet (CYPlayOperatingSystemSheet)
+
+/// A revocable player trait tag surfaced in the Play Operating System sheet.
+struct CYPlayOperatingSystemTag: Identifiable, Equatable {
+    let id: Int
+    let value: String
+    var canRevoke: Bool = true
+    var revoked: Bool = false
+}
+
+/// A node result card surfaced in the Play Operating System summary.
+struct CYPlayOperatingSystemResultCard: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let body: String
+}
+
+/// Optional rich summary payload matching Flutter `PlayOperatingSystemSheet`
+/// (tags, node result cards, 7-day / 30-day actions, and 3km life-circle anchors).
+struct CYPlayOperatingSystemSummary: Equatable {
+    var tags: [CYPlayOperatingSystemTag] = []
+    var resultCards: [CYPlayOperatingSystemResultCard] = []
+    var actions7Days: [String] = []
+    var actions30Days: [String] = []
+    var mapAnchors: [String] = []
+
+    var isEmpty: Bool {
+        tags.allSatisfy(\.revoked) && resultCards.isEmpty && actions7Days.isEmpty && actions30Days.isEmpty && mapAnchors.isEmpty
+    }
+}
+
+/// Unified OLED-dark Liquid Glass in-play utility sheet (ported from Flutter `PlayOperatingSystemSheet`).
+/// Presents mission progress summary, quick access to hints / clues / team / backpack / tools / safety help,
+/// and optional exploration OS traits & action plans. Dismisses natively via drag indicator (no ✕ button).
+@MainActor struct CYPlayOperatingSystemSheet: View {
+    let stop: PlayHUDNextStop
+    var elapsedSeconds: Int = 0
+    var topicName: String? = nil
+    var summary: CYPlayOperatingSystemSummary = .init()
+    var onHint: (() -> Void)? = nil
+    var onOpenClues: (() -> Void)? = nil
+    var onBackpack: (() -> Void)? = nil
+    var onTeam: (() -> Void)? = nil
+    var onTools: (() -> Void)? = nil
+    var onSafetyHelp: (() -> Void)? = nil
+    var onRevokeTag: ((CYPlayOperatingSystemTag) -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cyThemeLook) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var revokedIDs: Set<Int> = []
+    @State private var safetyExpanded = false
+    @State private var tapTick = 0
+    @State private var revokeTick = 0
+
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
+
+    private var activeTags: [CYPlayOperatingSystemTag] {
+        summary.tags.filter { !$0.revoked && !revokedIDs.contains($0.id) }
+    }
+
+    private var progressFraction: Double {
+        guard let clues = stop.clues, clues.total > 0 else { return 0 }
+        return min(1, max(0, Double(clues.done) / Double(clues.total)))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                headerBlock
+                missionSummaryCard
+                quickAccessSection
+                if safetyExpanded {
+                    inlineSafetyCard
+                }
+                if !activeTags.isEmpty {
+                    tagsSection
+                }
+                if !summary.resultCards.isEmpty {
+                    resultCardsSection
+                }
+                if !summary.actions7Days.isEmpty {
+                    actionListSection(title: "未来 7 天", actions: summary.actions7Days)
+                }
+                if !summary.actions30Days.isEmpty {
+                    actionListSection(title: "未来 30 天", actions: summary.actions30Days)
+                }
+                if !summary.mapAnchors.isEmpty {
+                    anchorsSection
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x5)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .cyHaptic(.selection, trigger: tapTick)
+        .cyHaptic(.warning, trigger: revokeTick)
+        .accessibilityIdentifier("play.os.root")
+    }
+
+    // MARK: - Header
+
+    private var headerBlock: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: "PRIVATE BUILD / 仅自己可见")
+                .cyText(.micro)
+                .foregroundStyle(CYDS.Tone.text3)
+            Text(verbatim: "我的新生活操作系统")
+                .cyText(.sheetTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+            if let topicName, !topicName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: topicName)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Mission progress summary
+
+    private var missionSummaryCard: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: "当前任务站")
+                        .cyText(.micro)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: stop.name)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if let distance = stop.distanceText {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "location.north.fill")
+                            .cyText(.caption)
+                            .foregroundStyle(surface.accent)
+                            .accessibilityHidden(true)
+                        Text(verbatim: distance)
+                            .cyText(.numericBody, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+                }
+            }
+
+            if let clues = stop.clues, clues.total > 0 {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack {
+                        Text(verbatim: "任务进度")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Spacer(minLength: 0)
+                        Text(verbatim: "\(clues.done) / \(clues.total)")
+                            .cyText(.numericBody, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .cyNumericRoll(Double(clues.done))
+                    }
+                    ProgressView(value: progressFraction, total: 1)
+                        .tint(surface.accent)
+                        .cyMotion(.smooth, value: clues.done)
+                }
+            }
+
+            HStack(spacing: CYDS.Space.x4) {
+                if elapsedSeconds > 0 {
+                    Label {
+                        Text(verbatim: PlayRunElapsedText.format(elapsedSeconds))
+                            .cyText(.meta, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } icon: {
+                        Image(systemName: "clock")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                }
+                Label {
+                    Text(verbatim: "探索进行中")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.success)
+                } icon: {
+                    Image(systemName: "circle.fill")
+                        .cyText(.micro)
+                        .foregroundStyle(CYDS.Tone.success)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("play.os.missionSummary")
+    }
+
+    // MARK: - Quick access grid
+
+    private var quickAccessSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            sectionHeading("快捷控制台")
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: CYDS.Space.x2),
+                    GridItem(.flexible(), spacing: CYDS.Space.x2)
+                ],
+                spacing: CYDS.Space.x2
+            ) {
+                if let onHint {
+                    quickTile(
+                        title: "获取提示",
+                        subtitle: "查看当前站线索阶梯",
+                        systemImage: "lightbulb.fill",
+                        tint: CYDS.Tone.accent,
+                        id: "play.os.action.hint"
+                    ) {
+                        runAndDismiss(onHint)
+                    }
+                }
+                if let onOpenClues {
+                    quickTile(
+                        title: "站点与线索",
+                        subtitle: stop.name,
+                        systemImage: "mappin.and.ellipse",
+                        tint: CYDS.Tone.link,
+                        id: "play.os.action.clues"
+                    ) {
+                        runAndDismiss(onOpenClues)
+                    }
+                }
+                if let onBackpack {
+                    quickTile(
+                        title: "探索背包",
+                        subtitle: "道具、线索与状态值",
+                        systemImage: "bag.fill",
+                        tint: CYDS.Tone.accent,
+                        id: "play.os.action.backpack"
+                    ) {
+                        runAndDismiss(onBackpack)
+                    }
+                }
+                if let onTeam {
+                    quickTile(
+                        title: "队伍频道",
+                        subtitle: "与队友实时同步",
+                        systemImage: "person.2.fill",
+                        tint: CYDS.Tone.success,
+                        id: "play.os.action.team"
+                    ) {
+                        runAndDismiss(onTeam)
+                    }
+                }
+                if let onTools {
+                    quickTile(
+                        title: "游玩工具",
+                        subtitle: "章节与界面偏好",
+                        systemImage: "wrench.and.screwdriver.fill",
+                        tint: CYDS.Tone.text2,
+                        id: "play.os.action.tools"
+                    ) {
+                        runAndDismiss(onTools)
+                    }
+                }
+                quickTile(
+                    title: "安全求助",
+                    subtitle: "紧急指引与随时暂停",
+                    systemImage: "exclamationmark.shield.fill",
+                    tint: CYDS.Tone.danger,
+                    id: "play.os.action.safety"
+                ) {
+                    tapTick += 1
+                    if let onSafetyHelp {
+                        dismiss()
+                        onSafetyHelp()
+                    } else if reduceMotion {
+                        safetyExpanded.toggle()
+                    } else {
+                        withAnimation(CYMotion.smooth) { safetyExpanded.toggle() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func quickTile(
+        title: String,
+        subtitle: String,
+        systemImage: String,
+        tint: Color,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Image(systemName: systemImage)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(tint)
+                    .frame(width: CYDS.Space.x8, height: CYDS.Space.x8)
+                    .background(CYDS.Tone.raised, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: title)
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    Text(verbatim: subtitle)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .padding(CYDS.Space.x3)
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityIdentifier(id)
+    }
+
+    private var inlineSafetyCard: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityHidden(true)
+                Text(verbatim: "安全探索指引")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            Text(verbatim: "城市探索优先注意交通与夜间照明。如遇不适或突发状况，请立即暂停路线并前往明亮公共场所；紧急情况请拨打 110 / 120。")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.danger.opacity(0.14), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .transition(.opacity)
+        .accessibilityIdentifier("play.os.safetyCard")
+    }
+
+    // MARK: - Optional OS Summary Sections (Flutter parity)
+
+    private var tagsSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            sectionHeading("探索画像标签")
+            ForEach(activeTags) { tag in
+                HStack(spacing: CYDS.Space.x3) {
+                    Text(verbatim: tag.value)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if tag.canRevoke {
+                        Button {
+                            revokeTick += 1
+                            if reduceMotion {
+                                revokedIDs.insert(tag.id)
+                            } else {
+                                withAnimation(CYMotion.snappy) { _ = revokedIDs.insert(tag.id) }
+                            }
+                            onRevokeTag?(tag)
+                        } label: {
+                            Text(verbatim: "撤回")
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("play.os.revoke.\(tag.id)")
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.touch)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                )
+            }
+        }
+    }
+
+    private var resultCardsSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            sectionHeading("节点结果")
+            ForEach(summary.resultCards) { card in
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    if !card.title.isEmpty {
+                        Text(verbatim: card.title)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    if !card.body.isEmpty {
+                        Text(verbatim: card.body)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x3)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            }
+        }
+    }
+
+    private func actionListSection(title: String, actions: [String]) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            sectionHeading(title)
+            ForEach(Array(actions.enumerated()), id: \.offset) { index, item in
+                Text(verbatim: "\(index + 1). \(item)")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var anchorsSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            sectionHeading("3km 生活圈 · \(summary.mapAnchors.count) 个锚点")
+            ForEach(Array(summary.mapAnchors.enumerated()), id: \.offset) { _, name in
+                Text(verbatim: name)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            }
+        }
+    }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(verbatim: title)
+            .cyText(.micro)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.top, CYDS.Space.x2)
+    }
+
+    private func runAndDismiss(_ action: @escaping () -> Void) {
+        tapTick += 1
+        dismiss()
+        action()
+    }
 }
