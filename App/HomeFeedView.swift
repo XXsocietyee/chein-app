@@ -128,6 +128,17 @@ import UIKit
                                 .padding(.horizontal, CYDS.Space.pageX)
                         }
                         feedSection(.recommended)
+                        // MP pages/index/index.wxml `v3-continue`: compact OLED dark glass resume banner right below
+                        // the featured rail ONLY when an active/resumable session exists (zero height when empty).
+                        if !continuationCards.isEmpty, !feedDown {
+                            HomeResumeContinuationBanner(
+                                cards: continuationCards,
+                                onSelectCard: onContinuation,
+                                onOpen: onDestination
+                            )
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        }
                         if let cityRail {
                             cityRail
                         }
@@ -1593,5 +1604,92 @@ struct HomeFeedStreamSkeleton: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("homeFeed.loading"))
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// Compact OLED dark glass continuation banner (`继续上次游玩`) wired from `HomeIndexParityPresentation.ContinuationCard`.
+/// Shown right below the featured rail ONLY when an active/resumable session exists, matching MP `pages/index` `v3-continue`.
+@MainActor
+private struct HomeResumeContinuationBanner: View {
+    @Environment(\.locale) private var locale
+    let cards: [HomeIndexParityPresentation.ContinuationCard]
+    var onSelectCard: ((HomeIndexParityPresentation.ContinuationCard) -> Void)? = nil
+    var onOpen: ((HomeFeedDestination) -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            ForEach(cards) { card in
+                Button {
+                    if let onSelectCard {
+                        onSelectCard(card)
+                    } else {
+                        onOpen?(card.destination)
+                    }
+                } label: {
+                    cardRow(card)
+                }
+                .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+                .accessibilityLabel(accessibilityText(for: card))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("homeIndex.continuation.\(card.id)")
+            }
+        }
+        .accessibilityIdentifier("homeIndex.continuation.banner")
+    }
+
+    private func cardRow(_ card: HomeIndexParityPresentation.ContinuationCard) -> some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let iconShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            ZStack {
+                iconShape.fill(CYDS.Tone.raised)
+                Image(systemName: card.kind == .continueGame ? "figure.walk.motion" : "safari")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: "继续上次游玩 · \(card.kind.badgeTitle(locale: locale))")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+                Text(verbatim: card.localizedTitle(locale: locale))
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                if let subtitle = card.localizedSubtitle(locale: locale) {
+                    Text(verbatim: subtitle)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: CYDS.Space.x1) {
+                Text(verbatim: "继续")
+                    .cyText(.label)
+                Image(systemName: "play.fill")
+                    .cyText(.caption)
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .accessibilityHidden(true)
+        }
+        .padding(CYDS.Space.x3)
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .cyGlass(in: cardShape)
+        .contentShape(cardShape)
+    }
+
+    private func accessibilityText(for card: HomeIndexParityPresentation.ContinuationCard) -> Text {
+        var label = Text(verbatim: "继续上次游玩，") + Text(verbatim: card.kind.badgeTitle(locale: locale))
+            + Text(verbatim: "，") + Text(verbatim: card.localizedTitle(locale: locale))
+        if let subtitle = card.localizedSubtitle(locale: locale) {
+            label = label + Text(verbatim: "，") + Text(verbatim: subtitle)
+        }
+        return label
     }
 }
