@@ -19,6 +19,7 @@ import simd
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     private var configuration: PlayKitSpatialRequest? { try? .init(segment: segment, approval: approval) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -37,10 +38,20 @@ import simd
             }
             if working { CYSkeleton(label: "playkitSpatial.loading") }
         }
-        .confirmationDialog("playkitSpatial.purpose", isPresented: $purpose, titleVisibility: .visible) {
-            Button("playkitSpatial.open") { prepare() }
-            Button("playkit.cancel", role: .cancel) {}
-        } message: { Text("playkitSpatial.purposeDetail") }
+        .cyRevolutConfirmModal(
+            isPresented: $purpose,
+            title: appLocalized("playkitSpatial.purpose", locale: locale),
+            message: appLocalized("playkitSpatial.purposeDetail", locale: locale),
+            primaryTitle: appLocalized("playkitSpatial.open", locale: locale),
+            secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+            onPrimary: {
+                purpose = false
+                prepare()
+            },
+            onSecondary: {
+                purpose = false
+            }
+        )
         .cySheet(item: $prepared) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .deviceUnavailable

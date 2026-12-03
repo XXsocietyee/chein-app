@@ -138,6 +138,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
 /// It renders only after `shared/control` answers, which the server serves to the session organiser alone.
 @MainActor struct SharedRunControlSection: View {
     @Environment(\.playerGapService) private var service
+    @Environment(\.locale) private var locale
     let activityID: Int
     /// The director projection revision; a different control revision is a changed run (`GAME_STATE_CONFLICT`).
     var expectedRevision: Int? = nil
@@ -198,10 +199,20 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             }
         }
         .task(id: "\(activityID):\(expectedRevision ?? -1)") { await readControl() }
-        .confirmationDialog("parityB.shared.offlineStart", isPresented: $confirming, titleVisibility: .visible) {
-            Button("parityB.shared.offlineConfirm") { Task { await anchor() } }
-            Button("parityB.shared.offlineLater", role: .cancel) {}
-        } message: { Text("parityB.shared.offlineBody") }
+        .cyRevolutConfirmModal(
+            isPresented: $confirming,
+            title: appLocalized("parityB.shared.offlineStart", locale: locale),
+            message: appLocalized("parityB.shared.offlineBody", locale: locale),
+            primaryTitle: appLocalized("parityB.shared.offlineConfirm", locale: locale),
+            secondaryTitle: appLocalized("parityB.shared.offlineLater", locale: locale),
+            onPrimary: {
+                confirming = false
+                Task { await anchor() }
+            },
+            onSecondary: {
+                confirming = false
+            }
+        )
     }
 
     /// `genericOpsStatusText`: Chinese labels only, never the backend code.
