@@ -132,14 +132,14 @@ struct MessagingHistoryView: View {
               owner.isCurrent, owner.writer.isConfigured else { return }
         if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
             await owner.reviewRoute(topicID: topic.id)
-            if case .reviewing = owner.state {
+            if case .reviewing = owner.visibleState {
                 await owner.confirm(stillAuthorized: { replyAuthority.permitsReply(lease) })
             }
         } else if let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .route(topicID: topic.id)),
                   owner.review(.send(intent)) {
             await owner.confirm(stillAuthorized: { replyAuthority.permitsReply(lease) })
         }
-        if case .acknowledged(.sent) = owner.state {
+        if case .acknowledged(.sent) = owner.visibleState {
             owner.finishRouteResult()
             await refreshInPlace()
         }

@@ -582,7 +582,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
                 sidePreviewCard(title: tailsLabel, detail: tailsAction, highlighted: settledSide == "tails")
             }
 
-            CYButton("playkit.coin.flip", systemImage: "circle.circle") {
+            CYButton("playkit.coin.flip", variant: .primary) {
                 triggerFlip()
             }
             .disabled(!enabled || isSpinning)
@@ -819,7 +819,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
                 historyPillsRow
             }
 
-            CYButton("playkit.dice.roll", systemImage: "dice") {
+            CYButton("playkit.dice.roll", variant: .primary) {
                 triggerRoll()
             }
             .disabled(!enabled || isRolling)
