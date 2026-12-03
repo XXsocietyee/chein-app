@@ -263,6 +263,7 @@ import SwiftUI
 struct PublishingTopicRewardsForm: View {
     @Binding var rewards: PublishingTopicRewards
     var fullEdit: Bool
+    var isMerchant: Bool = false
     @Environment(\.rewardCouponSource) private var couponSource
     @State private var couponName = ""
     private var couponText: Binding<String> {
@@ -271,22 +272,26 @@ struct PublishingTopicRewardsForm: View {
     }
     var body: some View {
         Section("publishModes.rewards") {
-            Toggle("publishModes.selfPlay", isOn: $rewards.selfPlay)
-            if rewards.selfPlay {
-                TextField("publishModes.price", text: $rewards.selfPlayPrice).keyboardType(.decimalPad)
-                TextField("publishModes.quota", text: $rewards.selfPlayQuota).keyboardType(.numberPad)
+            if !isMerchant {
+                Toggle("publishModes.selfPlay", isOn: $rewards.selfPlay)
+                if rewards.selfPlay {
+                    TextField("publishModes.price", text: $rewards.selfPlayPrice).keyboardType(.decimalPad)
+                    TextField("publishModes.quota", text: $rewards.selfPlayQuota).keyboardType(.numberPad)
+                }
             }
             TextField("publishModes.medalName", text: $rewards.medalName)
             TextField("publishModes.medalImage", text: $rewards.medalImage).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Text("publishModes.uploadDisabled").font(.footnote).foregroundStyle(.secondary)
+            Text("publishModes.uploadDisabled").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             if let couponSource {
                 // MP runtime-editor.wxml:28 主题通关奖励: cy-reward-selector, occasion topic, placeholder 选择优惠券.
                 RewardCouponSelectorRow(source: couponSource, couponID: couponText, couponName: $couponName,
                                         label: "rewardCoupon.label.default", occasion: "rewardCoupon.occasion.topic")
             } else {
                 TextField("publishModes.coupon", value: $rewards.couponID, format: .number).keyboardType(.numberPad)
-                Text("publishModes.couponNotice").font(.footnote).foregroundStyle(.secondary)
+                Text("publishModes.couponNotice").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             }
-        }.disabled(!fullEdit)
+        }
+        .listRowBackground(CYDS.Tone.card)
+        .disabled(!fullEdit)
     }
 }
