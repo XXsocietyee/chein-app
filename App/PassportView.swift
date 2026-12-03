@@ -229,6 +229,9 @@ private struct PassportRollingCount: View {
             stamps
             if badges?.isEmpty != true { badgeRail }
         }
+        .background(alignment: .top) {
+            if showsActions { atmosphericHeaderBackdrop }
+        }
         .sheet(item: $activeStampModal) { item in
             CYBadgeStampModal(item: item)
                 .accessibilityIdentifier("passport.stamp.modal")
@@ -236,16 +239,61 @@ private struct PassportRollingCount: View {
         .sensoryFeedback(.impact(weight: .light), trigger: modalTapTick)
     }
 
-    /// Revolut Business Zero-Gravity Top: 3 circular quick-action buttons floating directly on CYDS.Tone.bg canvas.
+    /// Full-bleed blurred gradient atmospheric backdrop bleeding behind the status bar and `我的` nav bar into `CYDS.Tone.bg`.
+    private var atmosphericHeaderBackdrop: some View {
+        Color.clear
+            .frame(height: 400)
+            .overlay {
+                MPAsset.BannerCover.feNight
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 28)
+            }
+            .clipped()
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: CYDS.Tone.bg.opacity(0.18), location: 0.0),
+                        .init(color: CYDS.Tone.bg.opacity(0.30), location: 0.40),
+                        .init(color: CYDS.Tone.bg.opacity(0.66), location: 0.70),
+                        .init(color: CYDS.Tone.bg.opacity(0.90), location: 0.88),
+                        .init(color: CYDS.Tone.bg, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .padding(.horizontal, -CYDS.Space.pageX)
+            .padding(.top, -220)
+            .ignoresSafeArea(edges: .top)
+            .accessibilityHidden(true)
+    }
+
+    /// Quick action bar (`账户收益 / 消息`) over the atmospheric blur gradient + full-width solid white `票夹` capsule.
     private var actions: some View {
-        var items: [CYQuickActionItem] = []
-        if showsTicketsAction {
-            items.append(CYQuickActionItem(id: "tickets", title: "ticketWallet.title", systemImage: "ticket", accessibilityID: "passport.action.tickets", action: onOpenTickets))
+        let secondaryItems = [
+            CYQuickActionItem(id: "wallet", title: "wallet.title", systemImage: "creditcard", accessibilityID: "passport.action.wallet", action: onOpenWallet),
+            CYQuickActionItem(id: "messages", title: "messaging.title", systemImage: "bubble.left.and.bubble.right", accessibilityID: "passport.action.messages", action: onOpenMessages)
+        ]
+        return VStack(spacing: CYDS.Space.x4) {
+            CYQuickActionRail(items: secondaryItems)
+                .padding(.top, CYDS.Space.x1)
+            if showsTicketsAction {
+                Button {
+                    modalTapTick += 1
+                    onOpenTickets()
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "ticket.fill")
+                            .accessibilityHidden(true)
+                        Text("ticketWallet.title")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("passport.action.tickets")
+            }
         }
-        items.append(CYQuickActionItem(id: "wallet", title: "wallet.title", systemImage: "creditcard", accessibilityID: "passport.action.wallet", action: onOpenWallet))
-        items.append(CYQuickActionItem(id: "messages", title: "messaging.title", systemImage: "bubble.left.and.bubble.right", accessibilityID: "passport.action.messages", action: onOpenMessages))
-        return CYQuickActionRail(items: items)
-            .padding(.top, CYDS.Space.x1)
     }
 
     private var stamps: some View {
