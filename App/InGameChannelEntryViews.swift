@@ -106,6 +106,14 @@ import SwiftUI
     let scope: InGameChannelScope
     let host: InGameChannelHost
     let reloadTrigger: AnyHashable
+    @Environment(\.locale) private var locale
+
+    private var resolvedErrorMessage: String {
+        if let msg = model.errorMessage, !msg.isEmpty {
+            return msg
+        }
+        return appLocalized("ingame.channel.errorBody", locale: locale)
+    }
 
     func body(content: Content) -> some View {
         content
@@ -121,18 +129,16 @@ import SwiftUI
                     model.dismiss()
                 }
             }
-            .alert("ingame.channel.errorTitle", isPresented: Binding(
-                get: { model.errorMessage != nil },
-                set: { if !$0 { model.errorMessage = nil } }
-            )) {
-                Button("ingame.channel.close", role: .cancel) { model.errorMessage = nil }
-            } message: {
-                if let msg = model.errorMessage, !msg.isEmpty {
-                    Text(verbatim: msg)
-                } else {
-                    Text("ingame.channel.errorBody")
-                }
-            }
+            .cyRevolutBottomInfoCard(
+                isPresented: Binding(
+                    get: { model.errorMessage != nil },
+                    set: { if !$0 { model.errorMessage = nil } }
+                ),
+                title: appLocalized("ingame.channel.errorTitle", locale: locale),
+                message: resolvedErrorMessage,
+                confirmTitle: appLocalized("ingame.channel.close", locale: locale),
+                onConfirm: { model.errorMessage = nil }
+            )
     }
 }
 

@@ -13,6 +13,7 @@ struct PlayEntryCodeContext {
 @MainActor struct PlayEntryCodeSection: View {
     let context: PlayEntryCodeContext
     @State private var explainMissing = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Section {
@@ -28,14 +29,19 @@ struct PlayEntryCodeContext {
                     .accessibilityIdentifier("playx.entryCode.open")
             }
         }
-        .alert("playx.entryCode.missing.title", isPresented: $explainMissing) {
-            if let open = context.openTicketWallet {
-                Button("playx.entryCode.missing.wallet") { open() }
-            }
-            Button("playx.entryCode.missing.later", role: .cancel) {}
-        } message: {
-            Text("playx.entryCode.missing.body")
-        }
+        .cyRevolutBottomInfoCard(
+            isPresented: $explainMissing,
+            title: appLocalized("playx.entryCode.missing.title", locale: locale),
+            message: appLocalized("playx.entryCode.missing.body", locale: locale),
+            linkTitle: context.openTicketWallet == nil ? nil : appLocalized("playx.entryCode.missing.wallet", locale: locale),
+            onLink: context.openTicketWallet.map { open in
+                {
+                    explainMissing = false
+                    open()
+                }
+            },
+            confirmTitle: appLocalized("playx.entryCode.missing.later", locale: locale)
+        )
     }
 }
 

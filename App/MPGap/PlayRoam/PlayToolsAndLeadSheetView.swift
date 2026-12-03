@@ -329,6 +329,37 @@ public struct PlayToolsAndLeadSheetView: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("playTools.sheet")
+        .cyModal(isPresented: broadcastAsk, onDismiss: { broadcastAsk = false }) {
+            CYModalPanel("playTools.team.broadcastTitle") {
+                TextField("playTools.team.broadcastPlaceholder", text: $broadcastText)
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x3)
+                    .background(
+                        CYDS.Tone.raised,
+                        in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                    )
+            } footer: {
+                VStack(spacing: 10) {
+                    Button {
+                        broadcastAsk = false
+                        sendTeamBroadcast()
+                    } label: {
+                        Text("playTools.team.broadcastSend")
+                    }
+                    .buttonStyle(.cy(.primary, busy: broadcastBusy))
+                    .disabled(broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || broadcastBusy)
+
+                    Button {
+                        broadcastAsk = false
+                    } label: {
+                        Text("playx.cancel")
+                    }
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(broadcastBusy)
+                }
+            }
+        }
     }
 
     private func locationRow(_ title: LocalizedStringKey, on: Bool, detail: LocalizedStringKey, symbol: String,
@@ -440,11 +471,6 @@ public struct PlayToolsAndLeadSheetView: View {
                 }
             }
             .cyShimmer(active: broadcastBusy)
-            .alert("playTools.team.broadcastTitle", isPresented: $broadcastAsk) {
-                TextField("playTools.team.broadcastPlaceholder", text: $broadcastText)
-                Button("playTools.team.broadcastSend") { sendTeamBroadcast() }
-                Button("playx.cancel", role: .cancel) {}
-            }
         }
     }
 

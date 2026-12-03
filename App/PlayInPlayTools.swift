@@ -476,13 +476,15 @@ enum PlayToolsLeadIntent: Identifiable, Equatable {
                     Task { await model.unlockChapter(context: context) }
                 }
             }
-            .alert(Text(verbatim: title), isPresented: Binding(get: { intent != nil }, set: { if !$0 { intent = nil } })) {
-                Button(role: .cancel) { pending = nil; intent = nil } label: { Text("playx.cancel") }
-                Button(role: intent == .settle ? .destructive : nil) { perform() } label: { Text(verbatim: confirmTitle) }
-                    .accessibilityIdentifier("playTools.lead.confirm")
-            } message: {
-                Text(verbatim: message)
-            }
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { intent != nil }, set: { if !$0 { pending = nil; intent = nil } }),
+                title: title,
+                message: message.isEmpty ? nil : message,
+                primaryTitle: confirmTitle,
+                secondaryTitle: appLocalized("playx.cancel", locale: locale),
+                onPrimary: { perform() },
+                onSecondary: { pending = nil; intent = nil }
+            )
     }
 
     private func perform() {

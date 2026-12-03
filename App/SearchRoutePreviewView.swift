@@ -3,6 +3,7 @@ import Observation
 
 @MainActor struct SearchRoutePreviewView: View {
     @Environment(\.walkingNavigationFactory) private var walkingFactory
+    @Environment(\.locale) private var locale
     let origin: RoamCoordinate
     let destination: RoamCoordinate
     let name: String
@@ -15,6 +16,7 @@ import Observation
     // search centers retain the unavailable preview; never infer datum from a target.
     var previewOriginContext: WalkingCoordinate? = nil
     @State private var loader = SearchRoutePreviewLoader()
+    @State private var pendingSavedRemoval: (() -> Void)? = nil
     var request: SearchRouteRequest? {
         SearchRouteRequest.walkingPreview(origin: origin, originContext: previewOriginContext,
                                           destination: destination)
@@ -38,8 +40,10 @@ import Observation
                         .accessibilityIdentifier("walking.open")
                 }
                 if let walkingFactory, walkingFactory.available, !offline {
-                    WalkingSavedDestinationSection(factory: walkingFactory)
-                        .id(walkingFactory.checkpointPresentationID)
+                    WalkingSavedDestinationSection(factory: walkingFactory) { action in
+                        pendingSavedRemoval = action
+                    }
+                    .id(walkingFactory.checkpointPresentationID)
                 }
                 if owner != nil, let route = loader.route {
                     SearchMapCanvas(area: RoamSearchArea(coordinate: origin, label: ""),
@@ -84,6 +88,21 @@ import Observation
                 await load(owner)
             }
             .onDisappear { loader.disappear() }
+            .cyRevolutConfirmModal(
+                isPresented: Binding(
+                    get: { pendingSavedRemoval != nil },
+                    set: { if !$0 { pendingSavedRemoval = nil } }
+                ),
+                title: appLocalized("walking.saved.remove", locale: locale),
+                primaryTitle: appLocalized("walking.saved.remove", locale: locale),
+                secondaryTitle: appLocalized("action.cancel", locale: locale),
+                onPrimary: {
+                    let action = pendingSavedRemoval
+                    pendingSavedRemoval = nil
+                    action?()
+                },
+                onSecondary: { pendingSavedRemoval = nil }
+            )
     }
     nonisolated static func offersNavigation(walkingAvailable: Bool, externalMaps: Bool) -> Bool {
         walkingAvailable || externalMaps
@@ -99,10 +118,10 @@ import Observation
 /// Reading this local reference never requests a route, a device fix, or new authorization.
 @MainActor private struct WalkingSavedDestinationSection: View {
     let factory: NativeWalkingNavigationFactory
+    let onRequestRemove: (@escaping () -> Void) -> Void
     @State private var saved: WalkingSavedDestination?
     @State private var failed = false
     @State private var attempted = false
-    @State private var confirmsRemoval = false
     @State private var readGate = WalkingCheckpointReadGate()
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
@@ -116,16 +135,14 @@ import Observation
                     .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.open")
                 Text("walking.saved.notice").font(.footnote).foregroundStyle(.secondary)
-                Button(role: .destructive) { confirmsRemoval = true } label: { Text("walking.saved.remove") }
+                Button(role: .destructive) {
+                    onRequestRemove {
+                        do { try factory.removeSavedDestination(saved); self.saved = nil; failed = false }
+                        catch { failed = true }
+                    }
+                } label: { Text("walking.saved.remove") }
                     .buttonStyle(.cy(.destructive, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.remove")
-                    .confirmationDialog(Text("walking.saved.remove"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
-                        Button(role: .destructive) {
-                            do { try factory.removeSavedDestination(saved); self.saved = nil; failed = false }
-                            catch { failed = true }
-                        } label: { Text("walking.saved.remove") }
-                        .accessibilityIdentifier("walking.saved.remove.confirm")
-                    }
             }
             if failed {
                 CYSectionFailure {

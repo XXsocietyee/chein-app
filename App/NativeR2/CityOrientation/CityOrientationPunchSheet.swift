@@ -764,6 +764,7 @@ struct CityOrientationPunchTarget: Identifiable, Hashable {
     let nodeID: Int
     @Binding var startModesShown: Bool
     @Binding var deskConfirmShown: Bool
+    @Environment(\.locale) private var locale
 
     private var stations: [PlayAltStation] { arrival?.startChoices(for: nodeID) ?? [] }
 
@@ -772,13 +773,20 @@ struct CityOrientationPunchTarget: Identifiable, Hashable {
             .confirmationDialog(Text("playStart.modes.action"), isPresented: $startModesShown, titleVisibility: .visible) {
                 startButtons
             }
-            .alert(Text("playStart.modes.desk"), isPresented: $deskConfirmShown) {
-                Button("playStart.modes.deskStart") { start(try? PlayRunStartRequest(mode: .desk)) }
-                    .accessibilityIdentifier("nativeR2.city.punch.deskStart")
-                Button("playStart.modes.deskCancel", role: .cancel) {}
-            } message: {
-                Text("playStart.modes.deskNote")
-            }
+            .cyRevolutConfirmModal(
+                isPresented: $deskConfirmShown,
+                title: appLocalized("playStart.modes.desk", locale: locale),
+                message: appLocalized("playStart.modes.deskNote", locale: locale),
+                primaryTitle: appLocalized("playStart.modes.deskStart", locale: locale),
+                secondaryTitle: appLocalized("playStart.modes.deskCancel", locale: locale),
+                onPrimary: {
+                    deskConfirmShown = false
+                    start(try? PlayRunStartRequest(mode: .desk))
+                },
+                onSecondary: {
+                    deskConfirmShown = false
+                }
+            )
     }
 
     @ViewBuilder private var startButtons: some View {

@@ -2821,8 +2821,8 @@ extension PlayExperienceView {
     }
 }
 
-/// N-r11-1: the system `.alert` in place of the custom overlay confirm (MP pages/play uses wx.showModal).
-/// The alert closes only through its two buttons, and each callback clears the presenting flag itself.
+/// Unified Revolut centered confirm modal for play confirmations (MP pages/play uses wx.showModal).
+/// Each callback clears the presenting flag itself; scrim tap / escape invokes `onCancel`.
 private struct PlaySystemConfirm: ViewModifier {
     let isPresented: Bool
     let title: String
@@ -2835,13 +2835,15 @@ private struct PlaySystemConfirm: ViewModifier {
     let onConfirm: () -> Void
 
     func body(content: Content) -> some View {
-        content.alert(Text(verbatim: title), isPresented: Binding(get: { isPresented }, set: { _ in })) {
-            Button(role: .cancel, action: onCancel) { Text(verbatim: cancelTitle) }
-            Button(role: isDestructive ? .destructive : nil, action: onConfirm) { Text(verbatim: confirmTitle) }
-                .accessibilityIdentifier(confirmIdentifier ?? "playx.alert.confirm")
-        } message: {
-            Text(verbatim: message)
-        }
+        content.cyRevolutConfirmModal(
+            isPresented: Binding(get: { isPresented }, set: { if !$0 { onCancel() } }),
+            title: title,
+            message: message.isEmpty ? nil : message,
+            primaryTitle: confirmTitle,
+            secondaryTitle: cancelTitle,
+            onPrimary: onConfirm,
+            onSecondary: onCancel
+        )
     }
 }
 
