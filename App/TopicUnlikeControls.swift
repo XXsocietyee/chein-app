@@ -35,6 +35,7 @@ struct TopicUnlikeButton: View {
 
 /// Confirmation (提示 / 确定要取消点赞吗？) and the outcome line.
 struct TopicUnlikeFlow: ViewModifier {
+    @Environment(\.locale) private var locale
     let controller: TopicUnlikeController?
     let onRemoved: (Int) -> Void
     @State private var toastMessage: LocalizedStringKey?
@@ -43,26 +44,27 @@ struct TopicUnlikeFlow: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if let controller {
             content
-                .confirmationDialog(
-                    Text("member.unlike.confirmTitle", tableName: "MemberProfile"),
+                .cyRevolutConfirmModal(
                     isPresented: Binding(
                         get: { if case .confirming = controller.phase { return true }; return false },
                         set: { presented in
                             guard !presented else { return }
                             if confirmTapped { confirmTapped = false } else { controller.cancel() }
                         }),
-                    titleVisibility: .visible
-                ) {
-                    Button(role: .destructive) {
+                    title: String(localized: LocalizedStringResource("member.unlike.confirmTitle", table: "MemberProfile", locale: locale)),
+                    message: String(localized: LocalizedStringResource("member.unlike.confirmMessage", table: "MemberProfile", locale: locale)),
+                    primaryTitle: String(localized: LocalizedStringResource("member.unlike.confirm", table: "MemberProfile", locale: locale)),
+                    secondaryTitle: String(localized: LocalizedStringResource("member.unlike.cancel", table: "MemberProfile", locale: locale)),
+                    onPrimary: {
                         if case .confirming(_, let id) = controller.phase {
                             confirmTapped = true
                             Task { await controller.confirm(id) }
                         }
-                    } label: { Text("member.unlike.confirm", tableName: "MemberProfile") }
-                    Button(role: .cancel) {} label: { Text("member.unlike.cancel", tableName: "MemberProfile") }
-                } message: {
-                    Text("member.unlike.confirmMessage", tableName: "MemberProfile")
-                }
+                    },
+                    onSecondary: {
+                        controller.cancel()
+                    }
+                )
                 .safeAreaInset(edge: .bottom) { TopicUnlikeStatus(controller: controller) }
                 .cyToast(message: $toastMessage, tone: .info)
                 .onChange(of: controller.phase) { _, phase in

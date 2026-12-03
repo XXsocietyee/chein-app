@@ -1521,6 +1521,7 @@ struct TopicXcxStoryEmpty: View {
 @MainActor
 struct TopicXcxMoreMenu: View {
     @Environment(\.ugcSafetyContext) private var safety
+    @Environment(\.locale) private var locale
     let topic: TopicDetail
     var shareURL: URL?
     var isFavorited: Bool? = nil
@@ -1530,7 +1531,7 @@ struct TopicXcxMoreMenu: View {
     @State private var reportPresented: UGCReportPresentationTarget?
     @State private var confirmBlock = false
     @State private var showSupport = false
-    @State private var feedbackMessage: LocalizedStringKey?
+    @State private var feedbackMessage: String?
     @State private var showFeedback = false
 
     private var reportTarget: UGCReportPresentationTarget {
@@ -1672,31 +1673,22 @@ struct TopicXcxMoreMenu: View {
                 SettingsSupportSafetyView()
             }
         }
-        .alert(Text("ugc.safety.block.confirmTitle", tableName: "UGCSafety"), isPresented: $confirmBlock) {
-            Button(role: .cancel) { } label: {
-                Text("ugc.safety.block.cancel", tableName: "UGCSafety")
-            }
-            .accessibilityLabel(Text("ugc.safety.block.cancel", tableName: "UGCSafety"))
-            .accessibilityIdentifier("ugc.safety.block.cancel")
-            Button(role: .destructive) {
+        .cyRevolutConfirmModal(
+            isPresented: $confirmBlock,
+            title: String(localized: LocalizedStringResource("ugc.safety.block.confirmTitle", table: "UGCSafety", locale: locale)),
+            message: String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)),
+            primaryTitle: String(localized: LocalizedStringResource("ugc.safety.block.confirmButton", table: "UGCSafety", locale: locale)),
+            secondaryTitle: String(localized: LocalizedStringResource("ugc.safety.block.cancel", table: "UGCSafety", locale: locale)),
+            onPrimary: {
+                confirmBlock = false
                 Task { await toggleBlock(unblock: false) }
-            } label: {
-                Text("ugc.safety.block.confirmButton", tableName: "UGCSafety")
             }
-            .accessibilityLabel(Text("ugc.safety.block.confirmButton", tableName: "UGCSafety"))
-            .accessibilityIdentifier("ugc.safety.block.confirm")
-        } message: {
-            Text("ugc.safety.block.confirmMessage", tableName: "UGCSafety")
-        }
-        .alert(Text("ugc.safety.sheet.title", tableName: "UGCSafety"), isPresented: $showFeedback) {
-            Button(role: .cancel) { } label: {
-                Text("ugc.safety.close", tableName: "UGCSafety")
-            }
-        } message: {
-            if let feedbackMessage {
-                Text(feedbackMessage, tableName: "UGCSafety")
-            }
-        }
+        )
+        .cyRevolutFloatingConfirmCard(
+            isPresented: $showFeedback,
+            headline: String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
+            subtitle: feedbackMessage.map { String(localized: LocalizedStringResource(String.LocalizationValue($0), table: "UGCSafety", locale: locale)) }
+        )
     }
 
     private func toggleBlock(unblock: Bool) async {
