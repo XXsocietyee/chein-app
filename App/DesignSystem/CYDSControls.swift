@@ -2467,3 +2467,583 @@ extension View {
         modifier(CYFluidSearchBeadModifier(index: index, isVisible: isVisible))
     }
 }
+
+// MARK: - V17 Expandable Profile Tab Bar (01_appllamaio_tabbar.mp4)
+
+/// Live presence status selectable from the expanded profile pill's frosted glass popover menu.
+enum CYProfilePresenceStatus: String, CaseIterable, Identifiable, Equatable, Sendable {
+    case online
+    case exploring
+    case busy
+    case invisible
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .online: return "在线"
+        case .exploring: return "探索中"
+        case .busy: return "勿扰"
+        case .invisible: return "隐身"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .online: return "circle.fill"
+        case .exploring: return "location.fill"
+        case .busy: return "moon.fill"
+        case .invisible: return "eye.slash.fill"
+        }
+    }
+
+    var dotColor: Color {
+        switch self {
+        case .online: return CYDS.Tone.success
+        case .exploring: return CYDS.Tone.link
+        case .busy: return CYDS.Tone.danger
+        case .invisible: return CYDS.Tone.text3
+        }
+    }
+}
+
+/// V17 Expandable Profile Tab Bar (`01_appllamaio_tabbar.mp4`, owner spec):
+/// - Default state: floating OLED dark Liquid Glass main tab bar on the left (`CYGlassMorphContainer` +
+///   `.cyGlass(in: Capsule())` with fluid active thumb) + trailing circular profile avatar button with live status dot.
+/// - Expanded state (on avatar tap): morphs (`CYFluidSpring.bubble` + `matchedGeometryEffect`) into 3 controls:
+///   1. Leftmost circular glass button: 「频道」 (`bubble.left.and.bubble.right.fill`) → `onOpenChannels()`
+///   2. Second circular glass button: 「发布」 (`plus.circle.fill`) → `onOpenPublish()`
+///   3. Right expanded profile pill: Avatar + 「我的」 + status subtitle + trailing status indicator dot.
+///      Tapping the pill invokes `onOpenProfile()`; tapping the status dot unfolds a frosted dark glass status menu
+///      (`在线 / 探索中 / 勿扰 / 隐身`) directly above the pill (`CYFluidSpring.popover`).
+/// - Tapping outside or swiping down smoothly collapses back to the default main tab bar.
+struct CYExpandableProfileTabBar<ID: Hashable>: View {
+    private let items: [CYTabBarItem<ID>]
+    @Binding private var selection: ID
+    private let profileTitle: String
+    private let avatarURL: URL?
+    private let avatarInitial: String
+    private let externalStatus: Binding<CYProfilePresenceStatus>?
+    private let externalExpanded: Binding<Bool>?
+    private let isMinimized: Bool
+    private let onOpenChannels: () -> Void
+    private let onOpenPublish: () -> Void
+    private let onOpenProfile: () -> Void
+    private let onStatusChange: ((CYProfilePresenceStatus) -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var tabThumb
+    @Namespace private var morphNamespace
+    @State private var internalStatus: CYProfilePresenceStatus
+    @State private var internalExpanded = false
+    @State private var isStatusMenuOpen = false
+    @State private var morphTick = 0
+    @State private var statusTick = 0
+
+    init(
+        _ items: [CYTabBarItem<ID>],
+        selection: Binding<ID>,
+        profileTitle: String = "我的",
+        avatarURL: URL? = nil,
+        avatarInitial: String = "我",
+        status: Binding<CYProfilePresenceStatus>,
+        isExpanded: Binding<Bool>? = nil,
+        isMinimized: Bool = false,
+        onOpenChannels: @escaping () -> Void,
+        onOpenPublish: @escaping () -> Void,
+        onOpenProfile: @escaping () -> Void,
+        onStatusChange: ((CYProfilePresenceStatus) -> Void)? = nil
+    ) {
+        self.items = items
+        self._selection = selection
+        self.profileTitle = profileTitle
+        self.avatarURL = avatarURL
+        self.avatarInitial = avatarInitial
+        self.externalStatus = status
+        self.externalExpanded = isExpanded
+        self.isMinimized = isMinimized
+        self.onOpenChannels = onOpenChannels
+        self.onOpenPublish = onOpenPublish
+        self.onOpenProfile = onOpenProfile
+        self.onStatusChange = onStatusChange
+        self._internalStatus = State(initialValue: status.wrappedValue)
+    }
+
+    init(
+        _ items: [CYTabBarItem<ID>],
+        selection: Binding<ID>,
+        profileTitle: String = "我的",
+        avatarURL: URL? = nil,
+        avatarInitial: String = "我",
+        initialStatus: CYProfilePresenceStatus = .online,
+        isExpanded: Binding<Bool>? = nil,
+        isMinimized: Bool = false,
+        onOpenChannels: @escaping () -> Void,
+        onOpenPublish: @escaping () -> Void,
+        onOpenProfile: @escaping () -> Void,
+        onStatusChange: ((CYProfilePresenceStatus) -> Void)? = nil
+    ) {
+        self.items = items
+        self._selection = selection
+        self.profileTitle = profileTitle
+        self.avatarURL = avatarURL
+        self.avatarInitial = avatarInitial
+        self.externalStatus = nil
+        self.externalExpanded = isExpanded
+        self.isMinimized = isMinimized
+        self.onOpenChannels = onOpenChannels
+        self.onOpenPublish = onOpenPublish
+        self.onOpenProfile = onOpenProfile
+        self.onStatusChange = onStatusChange
+        self._internalStatus = State(initialValue: initialStatus)
+    }
+
+    private var currentStatus: CYProfilePresenceStatus {
+        externalStatus?.wrappedValue ?? internalStatus
+    }
+
+    private var isProfileExpanded: Bool {
+        externalExpanded?.wrappedValue ?? internalExpanded
+    }
+
+    private var barHeight: CGFloat { isMinimized ? 48 : 60 }
+    private var itemHeight: CGFloat { isMinimized ? 40 : 52 }
+    private var avatarSize: CGFloat { isMinimized ? 34 : 40 }
+    private var outerHorizontalPadding: CGFloat { isMinimized ? CYDS.Space.x6 : CYDS.Space.pageX }
+    private var outerBottomPadding: CGFloat { isMinimized ? CYDS.Space.x1 : CYDS.Space.x2 }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if isProfileExpanded || isStatusMenuOpen {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .onTapGesture { handleOutsideTap() }
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+                if isProfileExpanded && isStatusMenuOpen {
+                    statusMenuPopover
+                        .transition(
+                            .opacity
+                                .combined(with: .scale(scale: 0.90, anchor: .bottomTrailing))
+                                .combined(with: .offset(y: 8))
+                        )
+                }
+
+                CYGlassMorphContainer {
+                    barRow
+                }
+                .gesture(collapseDragGesture)
+            }
+            .padding(.horizontal, outerHorizontalPadding)
+            .padding(.bottom, outerBottomPadding)
+        }
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
+        .animation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion), value: isProfileExpanded)
+        .animation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion), value: isMinimized)
+        .animation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion), value: isStatusMenuOpen)
+        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.impact(weight: .light), trigger: morphTick)
+        .sensoryFeedback(.selection, trigger: statusTick)
+    }
+
+    @ViewBuilder
+    private var barRow: some View {
+        if isProfileExpanded {
+            expandedBarRow
+        } else {
+            defaultBarRow
+        }
+    }
+
+    // MARK: Default State
+
+    private var defaultBarRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            mainTabCapsule
+            collapsedProfileButton
+        }
+    }
+
+    private var mainTabCapsule: some View {
+        HStack(spacing: isMinimized ? 2 : CYDS.Space.x1) {
+            ForEach(items) { item in
+                mainTabCell(item)
+            }
+        }
+        .padding(CYDS.Space.x1)
+        .frame(maxWidth: .infinity)
+        .frame(height: barHeight)
+        .background(CYDS.Tone.card.opacity(0.72), in: Capsule())
+        .cyGlass(in: Capsule(), id: "expandableBar.main", namespace: morphNamespace)
+        .overlay(
+            Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.5), lineWidth: CYDS.Size.hairline)
+        )
+        .matchedGeometryEffect(id: "expandableBar.leftGroup", in: morphNamespace)
+    }
+
+    private func mainTabCell(_ item: CYTabBarItem<ID>) -> some View {
+        let isSelected = item.id == selection
+        let showsLabel = !isMinimized || item.systemImage == nil
+        return Button {
+            selection = item.id
+        } label: {
+            VStack(spacing: isMinimized ? 0 : 2) {
+                if let systemImage = item.systemImage {
+                    Image(systemName: systemImage)
+                        .cyText(.cardTitle, weight: isSelected ? .semibold : .regular)
+                        .accessibilityHidden(true)
+                }
+                if showsLabel {
+                    tabLabelText(item)
+                        .cyText(.caption, weight: isSelected ? .semibold : .medium)
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+            .padding(.horizontal, isMinimized ? CYDS.Space.x1 : CYDS.Space.x2)
+            .frame(maxWidth: .infinity)
+            .frame(height: itemHeight)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(CYDS.Tone.text.opacity(0.18))
+                        .matchedGeometryEffect(id: "expandableTabThumb", in: tabThumb)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var collapsedProfileButton: some View {
+        Button {
+            expandProfile()
+        } label: {
+            ZStack(alignment: .bottomTrailing) {
+                profileAvatar(size: avatarSize)
+                    .matchedGeometryEffect(id: "expandableBar.avatar", in: morphNamespace)
+                statusIndicatorDot(size: 11)
+                    .offset(x: 1, y: 1)
+                    .matchedGeometryEffect(id: "expandableBar.statusDot", in: morphNamespace)
+            }
+            .frame(width: barHeight, height: barHeight)
+            .background(CYDS.Tone.card.opacity(0.72), in: Circle())
+            .cyGlass(in: Circle(), id: "expandableBar.profile", namespace: morphNamespace)
+            .overlay(
+                Circle().strokeBorder(CYDS.Tone.hairline.opacity(0.5), lineWidth: CYDS.Size.hairline)
+            )
+            .matchedGeometryEffect(id: "expandableBar.profileSurface", in: morphNamespace)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: profileTitle))
+        .accessibilityValue(Text(verbatim: currentStatus.title))
+        .accessibilityIdentifier("expandableTabBar.avatarTrigger")
+    }
+
+    // MARK: Expanded State (3 Controls: 频道 · 发布 · 我的 Pill)
+
+    private var expandedBarRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            expandedActionCircle(
+                title: "频道",
+                systemImage: "bubble.left.and.bubble.right.fill",
+                glassID: "expandableBar.channels",
+                accessibilityID: "expandableTabBar.channels"
+            ) {
+                collapseAll()
+                onOpenChannels()
+            }
+
+            expandedActionCircle(
+                title: "发布",
+                systemImage: "plus.circle.fill",
+                glassID: "expandableBar.publish",
+                accessibilityID: "expandableTabBar.publish"
+            ) {
+                collapseAll()
+                onOpenPublish()
+            }
+
+            expandedProfilePill
+        }
+    }
+
+    private func expandedActionCircle(
+        title: String,
+        systemImage: String,
+        glassID: String,
+        accessibilityID: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            morphTick += 1
+            action()
+        } label: {
+            VStack(spacing: isMinimized ? 0 : 2) {
+                Image(systemName: systemImage)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                if !isMinimized {
+                    Text(verbatim: title)
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: barHeight, height: barHeight)
+            .background(CYDS.Tone.card.opacity(0.72), in: Circle())
+            .cyGlass(in: Circle(), id: glassID, namespace: morphNamespace)
+            .overlay(
+                Circle().strokeBorder(CYDS.Tone.hairline.opacity(0.5), lineWidth: CYDS.Size.hairline)
+            )
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .transition(.scale(scale: 0.68).combined(with: .opacity))
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier(accessibilityID)
+    }
+
+    private var expandedProfilePill: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Button {
+                morphTick += 1
+                collapseAll()
+                onOpenProfile()
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    profileAvatar(size: avatarSize)
+                        .matchedGeometryEffect(id: "expandableBar.avatar", in: morphNamespace)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: profileTitle)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: currentStatus.title)
+                            .cyText(.caption, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                            .contentTransition(.opacity)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: profileTitle))
+            .accessibilityValue(Text(verbatim: currentStatus.title))
+            .accessibilityIdentifier("expandableTabBar.profilePill")
+
+            Button {
+                toggleStatusMenu()
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(isStatusMenuOpen ? CYDS.Tone.raised : CYDS.Tone.raised.opacity(0.55))
+                        .frame(width: 32, height: 32)
+                    statusIndicatorDot(size: 11)
+                        .matchedGeometryEffect(id: "expandableBar.statusDot", in: morphNamespace)
+                }
+                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "切换状态"))
+            .accessibilityValue(Text(verbatim: currentStatus.title))
+            .accessibilityIdentifier("expandableTabBar.statusTrigger")
+        }
+        .padding(.leading, CYDS.Space.x2 + 2)
+        .padding(.trailing, CYDS.Space.x1)
+        .frame(maxWidth: .infinity)
+        .frame(height: barHeight)
+        .background(CYDS.Tone.card.opacity(0.72), in: Capsule())
+        .cyGlass(in: Capsule(), id: "expandableBar.profile", namespace: morphNamespace)
+        .overlay(
+            Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.5), lineWidth: CYDS.Size.hairline)
+        )
+        .matchedGeometryEffect(id: "expandableBar.profileSurface", in: morphNamespace)
+    }
+
+    // MARK: Status Popover Menu
+
+    private var statusMenuPopover: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        return VStack(spacing: CYDS.Space.x1) {
+            ForEach(CYProfilePresenceStatus.allCases) { option in
+                statusOptionRow(option)
+            }
+        }
+        .padding(CYDS.Space.x2)
+        .frame(width: 176)
+        .background(CYDS.Tone.card.opacity(0.88), in: shape)
+        .cyGlass(in: shape)
+        .overlay(
+            shape.strokeBorder(CYDS.Tone.hairline.opacity(0.55), lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityIdentifier("expandableTabBar.statusMenu")
+    }
+
+    private func statusOptionRow(_ option: CYProfilePresenceStatus) -> some View {
+        let isSelected = option == currentStatus
+        return Button {
+            selectStatus(option)
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Circle()
+                    .fill(option.dotColor)
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
+                Text(verbatim: option.title)
+                    .cyText(.label, weight: isSelected ? .semibold : .regular)
+                    .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.control)
+            .background(
+                isSelected ? CYDS.Tone.raised.opacity(0.85) : Color.clear,
+                in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("expandableTabBar.status.\(option.rawValue)")
+    }
+
+    // MARK: Avatar & Status Dot Helpers
+
+    private func profileAvatar(size: CGFloat) -> some View {
+        Group {
+            if let avatarURL {
+                CYAsyncImage(url: avatarURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        avatarFallback
+                    }
+                }
+            } else {
+                avatarFallback
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(CYDS.Tone.hairline.opacity(0.6), lineWidth: CYDS.Size.hairline))
+        .accessibilityHidden(true)
+    }
+
+    private var avatarFallback: some View {
+        let initial = String(avatarInitial.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1))
+        return ZStack {
+            Circle().fill(CYDS.Tone.raised)
+            if initial.isEmpty {
+                Image(systemName: "person.fill")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            } else {
+                Text(verbatim: initial)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+        }
+    }
+
+    private func statusIndicatorDot(size: CGFloat) -> some View {
+        Circle()
+            .fill(currentStatus.dotColor)
+            .frame(width: size, height: size)
+            .overlay(
+                Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 2)
+            )
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func tabLabelText(_ item: CYTabBarItem<ID>) -> some View {
+        if let verbatim = item.verbatim {
+            Text(verbatim: verbatim)
+        } else if let key = item.title {
+            Text(key)
+        }
+    }
+
+    // MARK: State Transitions
+
+    private var collapseDragGesture: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .onEnded { value in
+                guard isProfileExpanded else { return }
+                if value.translation.height > 20 {
+                    collapseAll()
+                }
+            }
+    }
+
+    private func setExpanded(_ expanded: Bool) {
+        if let externalExpanded {
+            externalExpanded.wrappedValue = expanded
+        } else {
+            internalExpanded = expanded
+        }
+    }
+
+    private func expandProfile() {
+        morphTick += 1
+        withAnimation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion)) {
+            setExpanded(true)
+        }
+    }
+
+    private func toggleStatusMenu() {
+        morphTick += 1
+        withAnimation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion)) {
+            isStatusMenuOpen.toggle()
+        }
+    }
+
+    private func selectStatus(_ newStatus: CYProfilePresenceStatus) {
+        statusTick += 1
+        if let externalStatus {
+            externalStatus.wrappedValue = newStatus
+        } else {
+            internalStatus = newStatus
+        }
+        onStatusChange?(newStatus)
+        withAnimation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion)) {
+            isStatusMenuOpen = false
+        }
+    }
+
+    private func handleOutsideTap() {
+        if isStatusMenuOpen {
+            withAnimation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion)) {
+                isStatusMenuOpen = false
+            }
+        } else if isProfileExpanded {
+            collapseAll()
+        }
+    }
+
+    private func collapseAll() {
+        morphTick += 1
+        withAnimation(CYFluidSpring.popoverUnfold(reduceMotion: reduceMotion)) {
+            isStatusMenuOpen = false
+        }
+        withAnimation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion)) {
+            setExpanded(false)
+        }
+    }
+}
