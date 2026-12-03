@@ -461,8 +461,17 @@ import SwiftUI
         Divider().overlay(CYDS.Tone.hairline)
 
         NavigationLink {
-            CYParticipantAddressListView()
+            if session.participantReader.isConfigured, session.participantReader.identity != nil {
+                ProfileParticipantsView(
+                    reader: session.participantReader,
+                    coordinator: session.participantCoordinator,
+                    boundPhoneLoader: { await session.participantBoundPhone() }
+                )
                 .cyPushedChrome()
+            } else {
+                CYParticipantAddressListView()
+                    .cyPushedChrome()
+            }
         } label: {
             memberQuickAccessRow(title: "常用参与人", systemImage: "person.text.rectangle")
         }
@@ -831,7 +840,20 @@ import SwiftUI
         CYGroupedSectionCard {
             // mp-mine r3: MP 邀请好友 (profile wxml:541) opens the personal code (/api/user/player-code), so the code row leads here.
             if session.playerGapService != nil {
-                NavigationLink { Form { Section { PlayerCodeAndJoinSection() } }.navigationTitle(Text("playerGap.playerCode.title")).navigationBarTitleDisplayMode(.inline).cyPushedChrome() } label: {
+                NavigationLink {
+                    Form {
+                        Section {
+                            PlayerCodeAndJoinSection()
+                        }
+                        .listRowBackground(CYDS.Tone.card)
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(CYDS.Tone.bg)
+                    .navigationTitle(Text("playerGap.playerCode.title"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .cyTransparentEdgeNav()
+                    .cyPushedChrome()
+                } label: {
                     Label("account.inviteFriends", systemImage: "gift")
                 }.accessibilityIdentifier("account.playerCode")
             }

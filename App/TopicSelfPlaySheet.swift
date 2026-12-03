@@ -25,81 +25,86 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
     var body: some View {
         NavigationStack {
             Form {
-                if model.flow.phase == .complete, model.flow.registrationID != nil {
-                    // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds.
-                    Section {
-                        TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
-                            onWallet: { if tickets != nil { revealDestination = .wallet } },
-                            onPlay: { if play != nil { revealDestination = .play } else if tickets != nil { revealDestination = .wallet } })
-                            .listRowInsets(EdgeInsets())
-                        // R7-PC-B1-12: after the reveal shows, offer the topic owner's merchant opt-in (owner = topic.memberId).
-                        if let consentService {
-                            MarketingConsentOfferRow(ownerMemberID: model.flow.topic.ownerMemberID, makeService: consentService)
-                        }
-                    }
-                }
-                // Mini-program self-play-checkout order: 1 theme head, pass coverage, 2 single purchase,
-                // 3 city passes covering this theme, participant, 7 breakdown.
-                Section {
-                    if let cover = model.flow.topic.imageURL, !cover.isEmpty {
-                        CYCachedAsyncImage(cover)
-                            .frame(maxWidth: .infinity).frame(height: 160).clipped()
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityHidden(true)
-                    }
-                    Text(verbatim: model.flow.topic.name).cyText(.sectionTitle)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let place = model.flow.topic.addressName, !place.isEmpty {
-                        Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse") }
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                Section {
-                    MPPassCheckoutRows(topicID: model.flow.topic.id) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Image(systemName: "largecircle.fill.circle").foregroundStyle(.primary).accessibilityHidden(true)
-                                Text("mp.pass.checkout.single").cyText(.cardTitle)
-                                Spacer()
-                                TopicPrice(value: model.flow.topic.selfPlayPrice, label: "topic.selfPlayPrice").labelsHidden()
+                Group {
+                    if model.flow.phase == .complete, model.flow.registrationID != nil {
+                        // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds.
+                        Section {
+                            TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
+                                onWallet: { if tickets != nil { revealDestination = .wallet } },
+                                onPlay: { if play != nil { revealDestination = .play } else if tickets != nil { revealDestination = .wallet } })
+                                .listRowInsets(EdgeInsets())
+                            // R7-PC-B1-12: after the reveal shows, offer the topic owner's merchant opt-in (owner = topic.memberId).
+                            if let consentService {
+                                MarketingConsentOfferRow(ownerMemberID: model.flow.topic.ownerMemberID, makeService: consentService)
                             }
-                            Text("contextSelfPlay.validity").cyText(.bodyCompact).foregroundStyle(.secondary)
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isSelected)
                     }
-                }
-                if model.flow.pending == nil {
-                    Section("contextSelfPlay.participant") {
-                        TextField("contextSelfPlay.name", text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }))
-                            .textContentType(.name).accessibilityIdentifier("contextSelfPlay.name")
-                        TextField("contextSelfPlay.phone", text: Binding(get: { model.flow.phone }, set: { model.flow.phone = $0; model.flow.changed() }))
-                            .keyboardType(.phonePad).textContentType(.telephoneNumber).autocorrectionDisabled().accessibilityIdentifier("contextSelfPlay.phone")
-                    }.disabled(!model.flow.canEdit)
-                    billSection
+                    // Mini-program self-play-checkout order: 1 theme head, pass coverage, 2 single purchase,
+                    // 3 city passes covering this theme, participant, 7 breakdown.
                     Section {
-                        if let document = model.flow.document { Link("contextSelfPlay.noticeLink", destination: document.officialURL) }
-                        else { Text("contextSelfPlay.documentUnavailable").cyText(.meta) }
+                        if let cover = model.flow.topic.imageURL, !cover.isEmpty {
+                            CYCachedAsyncImage(cover)
+                                .frame(maxWidth: .infinity).frame(height: 160).clipped()
+                                .listRowInsets(EdgeInsets())
+                                .accessibilityHidden(true)
+                        }
+                        Text(verbatim: model.flow.topic.name).cyText(.sectionTitle)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let place = model.flow.topic.addressName, !place.isEmpty {
+                            Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse") }
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
-                }
-                if model.flow.pending != nil { billSection }
-                if let key = model.flow.messageKey { Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("contextSelfPlay.status") } }
-                if let explanation = model.flow.paymentExplanation {
-                    Section { Text(verbatim: explanation).accessibilityIdentifier("contextSelfPlay.payment.unknown") }
-                }
-                if let id = model.flow.registrationID {
                     Section {
-                        LabeledContent("contextSelfPlay.order", value: String(id))
-                        Button("contextSelfPlay.continuePayment") { Task { await model.flow.prepareExistingPayment() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying || model.flow.phase == .complete || model.flow.pending?.paymentAttempted == true)
-                        Button("contextSelfPlay.checkOrder") { model.flow.showReadback() }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
-                        Button("contextSelfPlay.reviewNewOrder") { Task { await model.flow.prepareNewOrderAfterClosure() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
-                        if let orders { NavigationLink("contextSelfPlay.orders") { orders() } }
-                        if let tickets { NavigationLink("contextSelfPlay.tickets") { tickets() } }
+                        MPPassCheckoutRows(topicID: model.flow.topic.id) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Image(systemName: "largecircle.fill.circle").foregroundStyle(.primary).accessibilityHidden(true)
+                                    Text("mp.pass.checkout.single").cyText(.cardTitle)
+                                    Spacer()
+                                    TopicPrice(value: model.flow.topic.selfPlayPrice, label: "topic.selfPlayPrice").labelsHidden()
+                                }
+                                Text("contextSelfPlay.validity").cyText(.bodyCompact).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isSelected)
+                        }
                     }
-                } else if model.flow.pending != nil, let orders {
-                    NavigationLink("contextSelfPlay.orders") { orders() }
+                    if model.flow.pending == nil {
+                        Section("contextSelfPlay.participant") {
+                            TextField("contextSelfPlay.name", text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }))
+                                .textContentType(.name).accessibilityIdentifier("contextSelfPlay.name")
+                            TextField("contextSelfPlay.phone", text: Binding(get: { model.flow.phone }, set: { model.flow.phone = $0; model.flow.changed() }))
+                                .keyboardType(.phonePad).textContentType(.telephoneNumber).autocorrectionDisabled().accessibilityIdentifier("contextSelfPlay.phone")
+                        }.disabled(!model.flow.canEdit)
+                        billSection
+                        Section {
+                            if let document = model.flow.document { Link("contextSelfPlay.noticeLink", destination: document.officialURL) }
+                            else { Text("contextSelfPlay.documentUnavailable").cyText(.meta) }
+                        }
+                    }
+                    if model.flow.pending != nil { billSection }
+                    if let key = model.flow.messageKey { Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("contextSelfPlay.status") } }
+                    if let explanation = model.flow.paymentExplanation {
+                        Section { Text(verbatim: explanation).accessibilityIdentifier("contextSelfPlay.payment.unknown") }
+                    }
+                    if let id = model.flow.registrationID {
+                        Section {
+                            LabeledContent("contextSelfPlay.order", value: String(id))
+                            Button("contextSelfPlay.continuePayment") { Task { await model.flow.prepareExistingPayment() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying || model.flow.phase == .complete || model.flow.pending?.paymentAttempted == true)
+                            Button("contextSelfPlay.checkOrder") { model.flow.showReadback() }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
+                            Button("contextSelfPlay.reviewNewOrder") { Task { await model.flow.prepareNewOrderAfterClosure() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
+                            if let orders { NavigationLink("contextSelfPlay.orders") { orders() } }
+                            if let tickets { NavigationLink("contextSelfPlay.tickets") { tickets() } }
+                        }
+                    } else if model.flow.pending != nil, let orders {
+                        NavigationLink("contextSelfPlay.orders") { orders() }
+                    }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .safeAreaInset(edge: .bottom) {
                 if model.flow.pending == nil {
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -142,6 +147,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                 }
             }
             .navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
             .task { await model.flow.open() }
             .onDisappear { model.flow.leave() }
@@ -175,12 +181,19 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
     var body: some View {
         NavigationStack {
             Form {
-                Text(verbatim: topic.name).cyText(.sectionTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                TopicPrice(value: topic.selfPlayPrice, label: "topic.selfPlayPrice")
-                Text("contextSelfPlay.validity")
-                Text("contextSelfPlay.unavailable")
-            }.navigationTitle("contextSelfPlay.title").navigationBarTitleDisplayMode(.inline)
+                Group {
+                    Text(verbatim: topic.name).cyText(.sectionTitle)
+                        .fixedSize(horizontal: false, vertical: true)
+                    TopicPrice(value: topic.selfPlayPrice, label: "topic.selfPlayPrice")
+                    Text("contextSelfPlay.validity")
+                    Text("contextSelfPlay.unavailable")
+                }
+                .listRowBackground(CYDS.Tone.card)
+            }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .navigationTitle("contextSelfPlay.title").navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
         }
     }
@@ -199,6 +212,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     Text("contextSelfPlay.paymentNotice")
                     Link("contextSelfPlay.noticeLink", destination: review.document.officialURL)
                 }
+                .listRowBackground(CYDS.Tone.card)
                 Section {
                     Group {
                         Toggle("contextSelfPlay.consent", isOn: $consented)
@@ -211,8 +225,13 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                         .disabled(!consented)
                     Button("action.cancel", role: .cancel, action: cancel)
                 }
-            }.navigationTitle("contextSelfPlay.review")
-                .navigationBarTitleDisplayMode(.inline)
+                .listRowBackground(CYDS.Tone.card)
+            }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .navigationTitle("contextSelfPlay.review")
+            .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
         }
     }
 }

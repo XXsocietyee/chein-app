@@ -291,45 +291,51 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
 #endif
     var body: some View {
         Form {
-            // B-MK-02: MP marketing/index.wxml:6 is the title and the merchant list, with no intro block.
-            if destination != .marketing {
-                Section {
-                    ComplianceHeader(destination: destination, step: model.state.step)
+            Group {
+                // B-MK-02: MP marketing/index.wxml:6 is the title and the merchant list, with no intro block.
+                if destination != .marketing {
+                    Section {
+                        ComplianceHeader(destination: destination, step: model.state.step)
+                    }
+                }
+                if model.state.busy, model.state.status == nil {
+                    // k60 #97 (P42): the first status read is the form's own skeleton. The MP names what is loading
+                    // (cy-empty kind loading 正在核验注销条件) on the deregister page, 加载中… elsewhere.
+                    // G8 mine-settings: MP marketing-consent/index.wxml:2 says 正在加载… while the list loads.
+                    CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : destination == .marketing ? "g8.marketing.loading" : "compliance.loading")
+                        .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
+                } else if model.state.busy {
+                    // B-DR-09-r7: later reads over a known status keep one labelled inline loader.
+                    ProgressView { Text("compliance.loading") }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
+                }
+                // B-DR-03: the missing-bound-phone message shows inline under 获取验证码, not twice.
+                if let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
+                    if destination == .cancellation {
+                        // mp-states r3 (MP scene-settings-deregister cy-error): one state with its title, the reason
+                        // as the description and 重试 inside it — 注销条件核验失败 / 验证码没有发送 / 注销申请没有提交 / 撤销没有完成.
+                        cancellationIssue(error)
+                    } else if destination == .marketing {
+                        // mp-states r3 (MP marketing-consent cy-inline-error): 营销同意状态加载失败 · sub · 重试 before the
+                        // list has loaded; 营销同意状态未更新 · sub (no action) once rows are on screen.
+                        marketingIssue(error)
+                    } else {
+                        Text(LocalizedStringKey(error), tableName: error == "compliance.impactChanged" ? "AccountDeregistrationPresentation" : nil)
+                            .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("compliance.error")
+                    }
+                }
+                switch destination {
+                case .cancellation: cancellation
+                case .roam: roam
+                case .marketing: marketing
                 }
             }
-            if model.state.busy, model.state.status == nil {
-                // k60 #97 (P42): the first status read is the form's own skeleton. The MP names what is loading
-                // (cy-empty kind loading 正在核验注销条件) on the deregister page, 加载中… elsewhere.
-                // G8 mine-settings: MP marketing-consent/index.wxml:2 says 正在加载… while the list loads.
-                CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : destination == .marketing ? "g8.marketing.loading" : "compliance.loading")
-                    .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
-            } else if model.state.busy {
-                // B-DR-09-r7: later reads over a known status keep one labelled inline loader.
-                ProgressView { Text("compliance.loading") }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
-            }
-            // B-DR-03: the missing-bound-phone message shows inline under 获取验证码, not twice.
-            if let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
-                if destination == .cancellation {
-                    // mp-states r3 (MP scene-settings-deregister cy-error): one state with its title, the reason
-                    // as the description and 重试 inside it — 注销条件核验失败 / 验证码没有发送 / 注销申请没有提交 / 撤销没有完成.
-                    cancellationIssue(error)
-                } else if destination == .marketing {
-                    // mp-states r3 (MP marketing-consent cy-inline-error): 营销同意状态加载失败 · sub · 重试 before the
-                    // list has loaded; 营销同意状态未更新 · sub (no action) once rows are on screen.
-                    marketingIssue(error)
-                } else {
-                    Text(LocalizedStringKey(error), tableName: error == "compliance.impactChanged" ? "AccountDeregistrationPresentation" : nil)
-                        .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("compliance.error")
-                }
-            }
-            switch destination {
-            case .cancellation: cancellation
-            case .roam: roam
-            case .marketing: marketing
-            }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .themeDomain(.player)
         // B-MK-03 / B-DR-05 (T&C §2): one inline system title, pushed or in its sheet's navigation stack;
         // the in-content 34 pt title is gone.
@@ -934,34 +940,40 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     var body: some View {
         Form {
-            CYScreenOfflineWriteSection(
-                routes: ["/api/compliance/consents"],
-                session: offlineWriteSession.session
-            )
-            if let sourceText, !sourceText.isEmpty {
-                Text(sourceText).accessibilityIdentifier("compliance.scope.document")
-                Toggle("compliance.scope.agree", isOn: $agreed)
-                Button("compliance.scope.confirm") {
-                    Task {
-                        guard !busy, agreed else { return }; busy = true; defer { busy = false }
-                        do {
-                            let record = try await SessionOfflineSyncModel.shared.performWriteOptIn(
-                                environmentSession: offlineWriteSession.session,
-                                routes: ["/api/compliance/consents"],
-                                explicitKey: requestID
-                            ) {
-                                try await service.consent(subject, event: .agree, requestID: requestID, session: session)
-                            }
-                            try service.check(session); onConfirmed(record); dismiss()
-                        } catch { errorKey = "compliance.unknown" }
-                    }
-                }.disabled(!agreed || busy).accessibilityIdentifier("compliance.scope.confirm")
-            } else { Text("compliance.legalMissing") }
-            if busy {
-                CYSkeleton(variant: .row, label: "compliance.loading").listRowBackground(Color.clear)
+            Group {
+                CYScreenOfflineWriteSection(
+                    routes: ["/api/compliance/consents"],
+                    session: offlineWriteSession.session
+                )
+                if let sourceText, !sourceText.isEmpty {
+                    Text(sourceText).accessibilityIdentifier("compliance.scope.document")
+                    Toggle("compliance.scope.agree", isOn: $agreed)
+                    Button("compliance.scope.confirm") {
+                        Task {
+                            guard !busy, agreed else { return }; busy = true; defer { busy = false }
+                            do {
+                                let record = try await SessionOfflineSyncModel.shared.performWriteOptIn(
+                                    environmentSession: offlineWriteSession.session,
+                                    routes: ["/api/compliance/consents"],
+                                    explicitKey: requestID
+                                ) {
+                                    try await service.consent(subject, event: .agree, requestID: requestID, session: session)
+                                }
+                                try service.check(session); onConfirmed(record); dismiss()
+                            } catch { errorKey = "compliance.unknown" }
+                        }
+                    }.disabled(!agreed || busy).accessibilityIdentifier("compliance.scope.confirm")
+                } else { Text("compliance.legalMissing") }
+                if busy {
+                    CYSkeleton(variant: .row, label: "compliance.loading").listRowBackground(Color.clear)
+                }
+                if let errorKey { Text(LocalizedStringKey(errorKey)) }
             }
-            if let errorKey { Text(LocalizedStringKey(errorKey)) }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .interactiveDismissDisabled(busy)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("compliance.close") { dismiss() }.disabled(busy) } }
     }

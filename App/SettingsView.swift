@@ -379,7 +379,20 @@ struct SettingsView: View {
                     ProfileComplaintPreparationLink(session: session)
                         .environment(\.settingsTileTint, SettingsTint.teal)
                     NavigationLink {
-                        CYComplaintSubmitView()
+                        if session.isSignedIn && session.isConfigured {
+                            let _ = WP06ComplaintWrite.install()
+                            let revision = session.sessionRevision
+                            let owner = session.cooperationFlowReader.session
+                            ProfileComplaintPreparationView(
+                                reader: session.cooperationFlowReader,
+                                isCurrent: { session.sessionRevision == revision && session.cooperationFlowReader.session == owner },
+                                submitter: WP06ComplaintWrite.make(session) ?? ProfileComplaintPreparationLink.submitterFactory?(session)
+                            )
+                            .id(revision)
+                            .cyPushedChrome(domain: .player)
+                        } else {
+                            CYComplaintSubmitView()
+                        }
                     } label: {
                         HStack(spacing: CYDS.Space.x2) {
                             Label { Text(verbatim: "投诉与建议") } icon: { Image(systemName: "exclamationmark.bubble") }
