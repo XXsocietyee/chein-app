@@ -171,6 +171,9 @@ extension EnvironmentValues {
     let original: ProjectNodePlacePickerController.Opening
     /// fix-1128b-social #26 (audit H-07): pick the search centre on an Apple map (search or tap a pin) instead of typing it.
     @State private var choosesCenterOnMap = false
+    @State private var showsManualCoordinates = false
+    @Environment(\.locale) private var locale
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     init(controller: ProjectNodePlacePickerController, original: ProjectNodePlacePickerController.Opening) {
         self.controller = controller; self.original = original; model = controller.model
     }
@@ -182,49 +185,130 @@ extension EnvironmentValues {
             Form {
                 if controller.isCurrent(original) {
                     Section {
-                        Text("projectPlace.centerHint", tableName: "ProjectNodePlacePicker")
-                        Button { choosesCenterOnMap = true } label: { Label("social1128.place.pickCenter", systemImage: "map") }
-                            .accessibilityIdentifier("projectPlace.mapCenter")
-                        TextField(text: input(\.latitude)) { Text("projectPlace.latitude", tableName: "ProjectNodePlacePicker") }.keyboardType(.numbersAndPunctuation)
-                        TextField(text: input(\.longitude)) { Text("projectPlace.longitude", tableName: "ProjectNodePlacePicker") }.keyboardType(.numbersAndPunctuation)
-                        TextField(text: input(\.keyword)) { Text("projectPlace.keyword", tableName: "ProjectNodePlacePicker") }
-                        Button { let action = controller.captureSearch(original); Task { await controller.search(original, action: action) } } label: { CYBusyLabel(busy: controller.state == .loading) { Text("projectPlace.search", tableName: "ProjectNodePlacePicker") } }
-                            .disabled(controller.state == .loading).accessibilityIdentifier("projectPlace.search")
+                        Button { choosesCenterOnMap = true } label: {
+                            HStack(spacing: CYDS.Space.x2) {
+                                Image(systemName: "map.fill")
+                                    .foregroundStyle(CYDS.Tone.link)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("social1128.place.pickCenter")
+                                        .cyText(.bodyMedium)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    if !controller.input.latitude.isEmpty && !controller.input.longitude.isEmpty {
+                                        Text(verbatim: "\(controller.input.latitude), \(controller.input.longitude)")
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                            .monospacedDigit()
+                                    } else {
+                                        Text("projectPlace.centerHint", tableName: "ProjectNodePlacePicker")
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("projectPlace.mapCenter")
+
+                        TextField(text: input(\.keyword)) {
+                            Text("projectPlace.keyword", tableName: "ProjectNodePlacePicker")
+                        }
+                        .foregroundStyle(CYDS.Tone.text)
+
+                        Button { let action = controller.captureSearch(original); Task { await controller.search(original, action: action) } } label: {
+                            CYBusyLabel(busy: controller.state == .loading) {
+                                Text("projectPlace.search", tableName: "ProjectNodePlacePicker")
+                            }
+                            .foregroundStyle(CYDS.Tone.link)
+                        }
+                        .disabled(controller.state == .loading)
+                        .accessibilityIdentifier("projectPlace.search")
+
+                        DisclosureGroup(isExpanded: $showsManualCoordinates) {
+                            TextField(text: input(\.latitude)) {
+                                Text("projectPlace.latitude", tableName: "ProjectNodePlacePicker")
+                            }
+                            .keyboardType(.numbersAndPunctuation)
+                            .foregroundStyle(CYDS.Tone.text)
+                            TextField(text: input(\.longitude)) {
+                                Text("projectPlace.longitude", tableName: "ProjectNodePlacePicker")
+                            }
+                            .keyboardType(.numbersAndPunctuation)
+                            .foregroundStyle(CYDS.Tone.text)
+                        } label: {
+                            Text(verbatim: isChinese ? "手动输入经纬度" : "Manual Coordinates")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
                     }
+                    .listRowBackground(CYDS.Tone.card)
+
                     switch controller.state {
                     case .idle: EmptyView()
                     case .loading: CYSkeleton(variant: .row, labelText: Text("projectPlace.search", tableName: "ProjectNodePlacePicker")).listRowBackground(Color.clear).accessibilityIdentifier("projectPlace.searching")
                     case .loaded: EmptyView()
-                    case .empty: Text("projectPlace.empty", tableName: "ProjectNodePlacePicker")
-                    case .failed: Text("projectPlace.failed", tableName: "ProjectNodePlacePicker")
-                    case .unavailable: Text("projectPlace.unavailable", tableName: "ProjectNodePlacePicker")
-                    case .invalid: Text("projectPlace.invalid", tableName: "ProjectNodePlacePicker")
+                    case .empty: Text("projectPlace.empty", tableName: "ProjectNodePlacePicker").foregroundStyle(CYDS.Tone.text2).listRowBackground(CYDS.Tone.card)
+                    case .failed: Text("projectPlace.failed", tableName: "ProjectNodePlacePicker").foregroundStyle(CYDS.Tone.danger).listRowBackground(CYDS.Tone.card)
+                    case .unavailable: Text("projectPlace.unavailable", tableName: "ProjectNodePlacePicker").foregroundStyle(CYDS.Tone.text2).listRowBackground(CYDS.Tone.card)
+                    case .invalid: Text("projectPlace.invalid", tableName: "ProjectNodePlacePicker").foregroundStyle(CYDS.Tone.danger).listRowBackground(CYDS.Tone.card)
                     }
                     ForEach(controller.rows) { row in
                         Button { controller.choose(row, in: original) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(verbatim: row.name).foregroundStyle(.primary)
-                                    if !ProjectNodePlaceSelection.permits(row) { Text("projectPlace.invalidResult", tableName: "ProjectNodePlacePicker").font(.footnote).foregroundStyle(.secondary) }
+                                    Text(verbatim: row.name).foregroundStyle(CYDS.Tone.text)
+                                    if !ProjectNodePlaceSelection.permits(row) {
+                                        Text("projectPlace.invalidResult", tableName: "ProjectNodePlacePicker")
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
                                 }
                                 Spacer()
-                                if controller.selected == row { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
+                                if controller.selected == row {
+                                    Image(systemName: "checkmark").foregroundStyle(CYDS.Tone.link)
+                                }
                             }
-                        }.frame(minHeight: 44).padding(.vertical, 4)
-                            .disabled(!ProjectNodePlaceSelection.permits(row))
-                            .accessibilityAddTraits(controller.selected == row ? [.isSelected] : [])
+                        }
+                        .frame(minHeight: 44).padding(.vertical, 4)
+                        .disabled(!ProjectNodePlaceSelection.permits(row))
+                        .accessibilityAddTraits(controller.selected == row ? [.isSelected] : [])
+                        .listRowBackground(CYDS.Tone.card)
                     }
                     if let selected = controller.selected {
                         Section {
                             Text("projectPlace.applyHint", tableName: "ProjectNodePlacePicker")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
                             Text(verbatim: selected.name)
-                            Button { controller.apply(original) } label: { Text("projectPlace.apply", tableName: "ProjectNodePlacePicker") }
-                                .disabled(!controller.canApply(original)).accessibilityIdentifier("projectPlace.apply")
+                                .cyText(.bodyMedium)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Button { controller.apply(original) } label: {
+                                Text("projectPlace.apply", tableName: "ProjectNodePlacePicker")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.cy(.primary, .l))
+                            .disabled(!controller.canApply(original))
+                            .accessibilityIdentifier("projectPlace.apply")
                         }
+                        .listRowBackground(CYDS.Tone.card)
                     }
-                } else { Text("projectStarter.stale") }
-            }.navigationBarTitleDisplayMode(.inline).navigationTitle(Text("projectPlace.title", tableName: "ProjectNodePlacePicker"))
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { controller.close(original) } } }
+                } else {
+                    Text("projectStarter.stale")
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .listRowBackground(CYDS.Tone.card)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .preferredColorScheme(.dark)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(Text("projectPlace.title", tableName: "ProjectNodePlacePicker"))
+            .cyTransparentEdgeNav()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { controller.close(original) } } }
         }
         .cySheet(isPresented: $choosesCenterOnMap) {
             PublishingPlacePicker(provider: PublishingMapKitAdapter.playerPublishing, onConfirm: useMapCenter)

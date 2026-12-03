@@ -18,11 +18,14 @@ import SwiftUI
     @StateObject private var audioPreview: ProjectEditorAudioPreviewController
     @Environment(\.locale) private var storyImageLocale
     @Environment(\.scenePhase) private var audioPreviewScenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsPlayChoice = false
     @State private var showsGalleryLayouts = false
     @State private var showsSpeakers = false
     @State private var storyGameCreateRequest = false
     @State private var pendingSingleImage = false
+    @State private var draggingBlockID: String?
+    @State private var draggingNodeID: String?
     init(model: ProjectEditModel, chapterID: String, starterLease: ProjectEditStarterController.Destination? = nil,
          chapterOverride: Binding<ProjectEditChapter>? = nil, chapterIsCurrent: (() -> Bool)? = nil,
          mediaScope: ProjectStoryMediaChapterScope? = nil,
@@ -288,6 +291,14 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         if let pendingGap { pendingGap(block.id) }
                         if usesRealMediaChapter { mediaGap(before: block.id) }
+                        if model.fullEdit && blocks.count > 1 {
+                            reorderControls(
+                                index: index,
+                                total: blocks.count,
+                                moveUp: { moveBlock(at: index, offset: -1) },
+                                moveDown: { moveBlock(at: index, offset: 1) }
+                            )
+                        }
                         chapterBlockRow(
                             block: block,
                             index: index,
@@ -297,6 +308,19 @@ import SwiftUI
                             cityRemoval: cityRemoval,
                             cityRemovalCapture: cityRemovalCapture
                         )
+                    }
+                    .padding(draggingBlockID == block.id ? CYDS.Space.x2 : 0)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(draggingBlockID == block.id ? CYDS.Tone.link : Color.clear, lineWidth: 1.5)
+                    )
+                    .draggable(block.id)
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let sourceID = items.first else { return false }
+                        draggingBlockID = nil
+                        return moveBlock(id: sourceID, to: block.id)
+                    } isTargeted: { targeted in
+                        draggingBlockID = targeted ? block.id : (draggingBlockID == block.id ? nil : draggingBlockID)
                     }
                     if index < blocks.count - 1 {
                         Divider()
@@ -345,31 +369,47 @@ import SwiftUI
                                     appendRawBlock(ProjectEditStoryAddBar.galleryBlock(layout: option.cells))
                                 }
                             } label: {
-                                Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)) } icon: {
+                                Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)).foregroundStyle(CYDS.Tone.text) } icon: {
                                     Image(systemName: option.cells == 1 ? "photo" : "rectangle.grid.2x2")
+                                        .foregroundStyle(CYDS.Tone.link)
                                 }
                             }
+                            .listRowBackground(CYDS.Tone.card)
                             .accessibilityIdentifier("projectEdit.add.galleryLayout.\(option.cells)")
                         }
+                        .scrollContentBackground(.hidden)
+                        .background(CYDS.Tone.bg)
+                        .preferredColorScheme(.dark)
                         .navigationTitle(Text("projectEdit.add.gallery")).navigationBarTitleDisplayMode(.inline)
+                        .cyTransparentEdgeNav()
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsGalleryLayouts = false } } }
                     }
                     .presentationDetents([.medium])
+                    .presentationDragIndicator(.visible)
                 }
                 .cySheet(isPresented: $showsSpeakers) {
                     NavigationStack {
                         List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
-                            Button(storyImageLocale.pick(speaker.zh, speaker.en)) {
+                            Button {
                                 showsSpeakers = false
                                 if speaker.isNarrator { appendBlock(.text) }
                                 else { appendRawBlock(ProjectEditStoryAddBar.lineBlock(speaker: speaker.value)) }
+                            } label: {
+                                Text(verbatim: storyImageLocale.pick(speaker.zh, speaker.en))
+                                    .foregroundStyle(CYDS.Tone.text)
                             }
+                            .listRowBackground(CYDS.Tone.card)
                             .accessibilityIdentifier("projectEdit.add.speaker.\(speaker.value)")
                         }
+                        .scrollContentBackground(.hidden)
+                        .background(CYDS.Tone.bg)
+                        .preferredColorScheme(.dark)
                         .navigationTitle(Text("projectEdit.add.speakerTitle")).navigationBarTitleDisplayMode(.inline)
+                        .cyTransparentEdgeNav()
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsSpeakers = false } } }
                     }
                     .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
                 }
 
                 if isOpening {
@@ -540,6 +580,15 @@ import SwiftUI
 
                             Spacer(minLength: 0)
 
+                            if model.fullEdit && nodes.count > 1 {
+                                reorderControls(
+                                    index: index,
+                                    total: nodes.count,
+                                    moveUp: { moveNode(at: index, offset: -1) },
+                                    moveDown: { moveNode(at: index, offset: 1) }
+                                )
+                            }
+
                             if model.fullEdit {
                                 let canDelete = !((handlesPendingRemoval && removalCapture == nil) || (handlesCityNodeRemoval && !cityRemoval.canRemove(node.id, captured: cityRemovalCapture)))
                                 if canDelete {
@@ -563,6 +612,19 @@ import SwiftUI
                                 }
                             }
                         }
+                    }
+                    .padding(draggingNodeID == node.id ? CYDS.Space.x1 : 0)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(draggingNodeID == node.id ? CYDS.Tone.link : Color.clear, lineWidth: 1.5)
+                    )
+                    .draggable(node.id)
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let sourceID = items.first else { return false }
+                        draggingNodeID = nil
+                        return moveNode(id: sourceID, to: node.id)
+                    } isTargeted: { targeted in
+                        draggingNodeID = targeted ? node.id : (draggingNodeID == node.id ? nil : draggingNodeID)
                     }
                 }
 
@@ -653,6 +715,88 @@ import SwiftUI
     private func appendBlock(_ kind: ProjectEditBlock.Kind) {
         var c = chapter.wrappedValue; guard let count = c.blocks?.count, count < 200 else { return }
         c.blocks?.append(ProjectEditRichStoryContract.defaultBlock(kind)); chapter.wrappedValue = c
+    }
+
+    @ViewBuilder
+    private func reorderControls(index: Int, total: Int, moveUp: @escaping () -> Void, moveDown: @escaping () -> Void) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "line.3.horizontal")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+            Button(action: moveUp) {
+                Image(systemName: "chevron.up")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(index > 0 ? CYDS.Tone.text2 : CYDS.Tone.text3.opacity(0.4))
+            }
+            .buttonStyle(.plain)
+            .disabled(index <= 0)
+            .accessibilityLabel(Text(verbatim: isChinese ? "上移" : "Move Up"))
+            Button(action: moveDown) {
+                Image(systemName: "chevron.down")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(index < total - 1 ? CYDS.Tone.text2 : CYDS.Tone.text3.opacity(0.4))
+            }
+            .buttonStyle(.plain)
+            .disabled(index >= total - 1)
+            .accessibilityLabel(Text(verbatim: isChinese ? "下移" : "Move Down"))
+        }
+    }
+
+    private func moveBlock(id draggedID: String, to destinationID: String) -> Bool {
+        guard model.fullEdit, draggedID != destinationID else { return false }
+        var c = chapter.wrappedValue
+        guard var blocks = c.blocks,
+              let fromIndex = blocks.firstIndex(where: { $0.id == draggedID }),
+              let toIndex = blocks.firstIndex(where: { $0.id == destinationID }) else { return false }
+        let targetIndex = toIndex > fromIndex ? toIndex + 1 : toIndex
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            blocks.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: targetIndex)
+            c.blocks = blocks
+            chapter.wrappedValue = c
+        }
+        CYHaptics.impactLight.play()
+        return true
+    }
+
+    private func moveBlock(at index: Int, offset: Int) {
+        guard model.fullEdit else { return }
+        var c = chapter.wrappedValue
+        guard var blocks = c.blocks else { return }
+        let next = index + offset
+        guard blocks.indices.contains(index), blocks.indices.contains(next) else { return }
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            blocks.swapAt(index, next)
+            c.blocks = blocks
+            chapter.wrappedValue = c
+        }
+        CYHaptics.impactLight.play()
+    }
+
+    private func moveNode(id draggedID: String, to destinationID: String) -> Bool {
+        guard model.fullEdit, draggedID != destinationID else { return false }
+        var c = chapter.wrappedValue
+        guard let fromIndex = c.nodes.firstIndex(where: { $0.id == draggedID }),
+              let toIndex = c.nodes.firstIndex(where: { $0.id == destinationID }) else { return false }
+        let targetIndex = toIndex > fromIndex ? toIndex + 1 : toIndex
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            c.nodes.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: targetIndex)
+            chapter.wrappedValue = c
+        }
+        CYHaptics.impactLight.play()
+        return true
+    }
+
+    private func moveNode(at index: Int, offset: Int) {
+        guard model.fullEdit else { return }
+        var c = chapter.wrappedValue
+        let next = index + offset
+        guard c.nodes.indices.contains(index), c.nodes.indices.contains(next) else { return }
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            c.nodes.swapAt(index, next)
+            chapter.wrappedValue = c
+        }
+        CYHaptics.impactLight.play()
     }
 }
 
@@ -819,53 +963,50 @@ import SwiftUI
                         .id("project-issue-anchor-nodeTime")
                     }
 
-                    // Rounded CYGlassModuleCard for description, address & narrative
-                    CYGlassModuleCard(tint: authoringPalette.glassTint) {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                            Text("projectEdit.nodeDetails")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
+                    // Rounded CYGlassModuleCard for description, fallback address & raw image reference
+                    let showsDescription = model.draft.product != .city
+                    let showsAddress = !allowExtensions
+                    let showsRawNodeImages = !(allowExtensions && chapterOverride == nil && starterLease == nil)
+                    if showsDescription || showsAddress || showsRawNodeImages {
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                Text("projectEdit.nodeDetails")
+                                    .cyText(.cardTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
 
-                            let descriptionSource = ProjectEditNodeDescriptionSource(
-                                node: node,
-                                context: .init(
-                                    model: model,
-                                    sourceID: "saved:\(chapterID):\(nodeID)",
-                                    isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }
-                                )
-                            )
-                            ProjectEditNodeDescriptionField(source: descriptionSource)
-                                .id(descriptionSource.target)
+                                if showsDescription {
+                                    let descriptionSource = ProjectEditNodeDescriptionSource(
+                                        node: node,
+                                        context: .init(
+                                            model: model,
+                                            sourceID: "saved:\(chapterID):\(nodeID)",
+                                            isCurrent: { model.fullEdit && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID } }
+                                        )
+                                    )
+                                    ProjectEditNodeDescriptionField(source: descriptionSource)
+                                        .id(descriptionSource.target)
+                                }
 
-                            Divider()
+                                if showsAddress {
+                                    if showsDescription { Divider() }
+                                    TextField("projectEdit.address", text: node.address)
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityIdentifier("projectEdit.address")
+                                }
 
-                            TextField("projectEdit.address", text: node.address)
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .accessibilityIdentifier("projectEdit.address")
-
-                            Divider()
-
-                            Stepper {
-                                LabeledContent("projectEdit.nodeMinutes", value: String(currentNode.nodeTime))
-                                    .cyText(.meta)
-                            } onIncrement: {
-                                if let next = ProjectNodeDuration.adjusted(node.wrappedValue.nodeTime, by: 1) { node.wrappedValue.nodeTime = next }
-                            } onDecrement: {
-                                if let next = ProjectNodeDuration.adjusted(node.wrappedValue.nodeTime, by: -1) { node.wrappedValue.nodeTime = next }
+                                if showsRawNodeImages {
+                                    if showsDescription || showsAddress { Divider() }
+                                    ProjectEditReferenceField(title: "projectEdit.nodeImages", value: node.imgUrl, identifier: "projectEdit.nodeImages")
+                                }
                             }
-                            .disabled(!(0...ProjectNodeDuration.maximumMinutes).contains(currentNode.nodeTime))
-
-                            Divider()
-
-                            ProjectEditReferenceField(title: "projectEdit.nodeImages", value: node.imgUrl, identifier: "projectEdit.nodeImages")
                         }
                     }
 
                     CYGlassModuleCard(tint: authoringPalette.glassTint) {
                         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                             ProjectNodeNarrativeEntry(model: model, chapterID: chapterID, nodeID: nodeID)
-                            if allowRouting && model.draft.preserved["routeMode"] == .string("BRANCH_GRAPH") {
+                            if allowRouting && model.draft.product == .city {
                                 Divider()
                                 ProjectNodeRouteMappingEntry(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
@@ -998,9 +1139,12 @@ import SwiftUI
                 TextField("projectEdit.ticketName", text: ticket.name).accessibilityIdentifier("projectEdit.ticketName").id("project-issue-anchor-ticketName")
                 TextField("projectEdit.ticketPrice", text: Binding(get: { ticket.wrappedValue.price }, set: { ticket.wrappedValue.price = ProjectEditValidation.typingPrice($0) })).keyboardType(.decimalPad).accessibilityIdentifier("projectEdit.ticketPrice").id("project-issue-anchor-price")
                 TextField("projectEdit.totalStock", text: ticket.totalStock).keyboardType(.numberPad).accessibilityIdentifier("projectEdit.totalStock").id("project-issue-anchor-stock")
-                TextField("projectEdit.teamSize", text: ticket.teamSize).keyboardType(.numberPad).id("project-issue-anchor-team")
+                if model.draft.product == .city {
+                    TextField("projectEdit.teamSize", text: ticket.teamSize).keyboardType(.numberPad).id("project-issue-anchor-team")
+                }
                 TextField("projectEdit.description", text: ticket.description, axis: .vertical).lineLimit(3...8)
             }
+            .listRowBackground(CYDS.Tone.card)
             // MP step3.wxml F12: only a 亲子票 asks for the child age band (no child name).
             if ticket.wrappedValue.isFamily {
                 Section {
@@ -1019,6 +1163,7 @@ import SwiftUI
                 } footer: {
                     Text("mpPublish.ticket.childAgeFooter")
                 }
+                .listRowBackground(CYDS.Tone.card)
                 .id("project-issue-anchor-ticketChildAge")
             }
             Section("projectEdit.saleSchedule") {
@@ -1027,15 +1172,17 @@ import SwiftUI
                 ProjectEditDateField(title: "projectEdit.saleEnd", value: ticket.saleEndTime, identifier: "projectEdit.saleEnd").dateEditing(.init(model: model, field: .saleEnd(ticketID)))
                     .disabled(!ticket.wrappedValue.canEditSaleTime(end: true))
                 if !ticket.wrappedValue.canEditSaleTime(end: false) || !ticket.wrappedValue.canEditSaleTime(end: true) {
-                    Text("projectEdit.saleLegacy").cyText(.meta).foregroundStyle(.secondary)
+                    Text("projectEdit.saleLegacy").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
-            }.id("project-issue-anchor-ticketSale")
+            }
+            .listRowBackground(CYDS.Tone.card)
+            .id("project-issue-anchor-ticketSale")
             Section("projectEdit.ticketSchedule") {
                 if model.draft.product == .freeExplore {
                     Toggle("projectEdit.syncThemeDates", isOn: model.ticketDateSync(ticketID))
                         .disabled(!ticket.wrappedValue.canEditThemeDateSync)
                         .accessibilityIdentifier("projectEdit.syncThemeDates")
-                    if !ticket.wrappedValue.canEditThemeDateSync { Text("projectEdit.syncThemeDatesLegacy").cyText(.caption).foregroundStyle(.secondary) }
+                    if !ticket.wrappedValue.canEditThemeDateSync { Text("projectEdit.syncThemeDatesLegacy").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
                 }
                 if model.draft.product == .freeExplore && ticket.wrappedValue.syncsWithThemeDates {
                     let schedule = ticket.wrappedValue.schedule(in: model.draft)
@@ -1048,9 +1195,17 @@ import SwiftUI
                 if model.draft.product == .city {
                     ProjectTicketMeetingPointFields(model: model, ticketID: ticketID)
                 }
-            }.id("project-issue-anchor-ticketSchedule")
-        }.modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.ticketDetails")
-            .navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+            }
+            .listRowBackground(CYDS.Tone.card)
+            .id("project-issue-anchor-ticketSchedule")
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .preferredColorScheme(.dark)
+        .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.ticketDetails")
+        .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
@@ -1072,22 +1227,27 @@ struct ProjectEditReviewView: View {
         NavigationStack {
             Form {
                 ProjectPublishPreviewSummary(draft: confirmation.draft)
+                    .listRowBackground(CYDS.Tone.card)
                 Section {
                     if confirmation.intent != .ordinary { ProjectCloudDraftIntentSummary(intent: confirmation.intent) }
                     Text(LocalizedStringKey(canSimulate ? "projectEdit.fixtureNotice" : (canSubmit ? "projectEdit.confirmLiveHint" : "projectEdit.unconfigured")))
-                        .cyText(.meta).foregroundStyle(.secondary)
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
-                if !localSaveConfirmed { Section { Text("projectPrepared.localSaveUnconfirmed").accessibilityIdentifier("projectPrepared.localSaveUnconfirmed") } }
+                .listRowBackground(CYDS.Tone.card)
+                if !localSaveConfirmed {
+                    Section { Text("projectPrepared.localSaveUnconfirmed").accessibilityIdentifier("projectPrepared.localSaveUnconfirmed") }
+                        .listRowBackground(CYDS.Tone.card)
+                }
                 Section {
                     Button {
-                        withAnimation(reduceMotion ? nil : .default) { showsAll.toggle() }
+                        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) { showsAll.toggle() }
                     } label: {
                         HStack {
                             OpsR3Text.text(showsAll ? "publish.preview.hideAll" : "publish.preview.showAll")
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.down")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .rotationEffect(.degrees(showsAll ? 180 : 0))
                                 .accessibilityHidden(true)
                         }
@@ -1097,12 +1257,18 @@ struct ProjectEditReviewView: View {
                     .accessibilityValue(OpsR3Text.text(showsAll ? "publish.preview.expanded" : "publish.preview.collapsed"))
                     .accessibilityIdentifier("projectEdit.review.showAll")
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if showsAll {
                 ProjectEditPreparedNodesView(value: .init(payload: confirmation.payload))
+                    .listRowBackground(CYDS.Tone.card)
                 ProjectStoryImagePreparedReferences(payload: confirmation.payload)
+                    .listRowBackground(CYDS.Tone.card)
                 ProjectStoryAudioPreparedReferences(payload: confirmation.payload)
+                    .listRowBackground(CYDS.Tone.card)
                 ProjectEditPreparedPayloadView(payload: confirmation.payload)
-                Section { Text("projectPrepared.draftContext").cyText(.meta).foregroundStyle(.secondary) }
+                    .listRowBackground(CYDS.Tone.card)
+                Section { Text("projectPrepared.draftContext").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                    .listRowBackground(CYDS.Tone.card)
                 Section("projectEdit.basics") {
                     row("projectEdit.name", confirmation.draft.name)
                     row("projectEdit.subtitle", confirmation.draft.subtitle)
@@ -1114,10 +1280,16 @@ struct ProjectEditReviewView: View {
                     row("projectEdit.endDate", confirmation.draft.endDate)
                     if confirmation.draft.product == .freeExplore { row("projectEdit.deadline", confirmation.draft.recruitDeadline) }
                 }
-                if !(confirmation.draft.pendingMaterials ?? []).isEmpty { Section { Text("projectPending.reviewOmission") } }
+                .listRowBackground(CYDS.Tone.card)
+                if !(confirmation.draft.pendingMaterials ?? []).isEmpty {
+                    Section { Text("projectPending.reviewOmission") }
+                        .listRowBackground(CYDS.Tone.card)
+                }
                 ProjectEditCompletionRulesSummary(draft: confirmation.draft)
+                    .listRowBackground(CYDS.Tone.card)
                 if confirmation.payload["openClubPool"] != nil {
                     Section("projectClubLead.title") { ProjectClubLeadSummary(draft: confirmation.draft) }
+                        .listRowBackground(CYDS.Tone.card)
                 }
                 ForEach(confirmation.draft.chapters) { chapter in
                     Section {
@@ -1136,6 +1308,7 @@ struct ProjectEditReviewView: View {
                         ForEach(chapter.blocks ?? []) { ProjectEditRichBlockSummary(block: $0, nodes: chapter.nodes) }
 
                     } header: { Text("projectEdit.chapterDetails") }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 ForEach(confirmation.draft.tickets) { ticket in
                     Section("projectEdit.ticketDetails") {
@@ -1154,6 +1327,7 @@ struct ProjectEditReviewView: View {
                         if !ticket.canEditSaleTime(end: false) || !ticket.canEditSaleTime(end: true) { Text("projectEdit.saleLegacy") }
 
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 Section("projectEdit.visibility") {
                     if confirmation.intent == .ordinary {
@@ -1162,8 +1336,14 @@ struct ProjectEditReviewView: View {
                         LabeledContent { Text(LocalizedStringKey(confirmation.payload["publishToCreative"] == .number(1) ? "projectEdit.yes" : "projectEdit.no")) } label: { Text("projectEdit.publishToCreative") }
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
                 }
-            }.appNavigationTitle("projectEdit.reviewTitle").navigationBarTitleDisplayMode(.inline)
+            }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .preferredColorScheme(.dark)
+            .appNavigationTitle("projectEdit.reviewTitle").navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("action.cancel", role: .cancel, action: cancel).accessibilityIdentifier("projectEdit.cancelReview")

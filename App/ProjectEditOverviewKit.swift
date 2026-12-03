@@ -167,8 +167,8 @@ struct ProjectEditTopicDetailHost<Sheet: View>: ViewModifier {
     }
 }
 
-/// 地图 view of the 创作页 (Figma 237:32444): every node with usable coordinates as a system `Marker`; selecting one
-/// opens the Apple Maps-style place sheet with 编辑节点. Nodes without coordinates are counted under the map.
+/// 地图 view of the 创作页 (Figma 237:32444): every node with usable coordinates as a numbered `Annotation` connected by
+/// a route `MapPolyline`; selecting one opens the Apple Maps-style place sheet with 编辑节点.
 struct ProjectEditNodeMap<Destination: View>: View {
     struct Pin: Identifiable, Hashable {
         let id: String
@@ -177,6 +177,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
         let name: String
         let address: String
         let coordinate: CLLocationCoordinate2D
+        let isConfigured: Bool
         static func == (lhs: Pin, rhs: Pin) -> Bool { lhs.id == rhs.id }
         func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
@@ -196,10 +197,17 @@ struct ProjectEditNodeMap<Destination: View>: View {
         var ordinal = 0
         return chapters.flatMap { chapter in
             chapter.nodes.compactMap { node -> Pin? in
-                ordinal += 1
                 guard node.hasUsableCoordinates, let lon = Double(node.longitude), let lat = Double(node.latitude) else { return nil }
-                return Pin(id: node.id, chapterID: chapter.id, ordinal: ordinal, name: node.name, address: node.address,
-                           coordinate: .init(latitude: lat, longitude: lon))
+                ordinal += 1
+                return Pin(
+                    id: node.id,
+                    chapterID: chapter.id,
+                    ordinal: ordinal,
+                    name: node.name,
+                    address: node.address,
+                    coordinate: .init(latitude: lat, longitude: lon),
+                    isConfigured: (node.templateID ?? 0) > 0
+                )
             }
         }
     }
@@ -207,58 +215,111 @@ struct ProjectEditNodeMap<Destination: View>: View {
 
     var body: some View {
         let pins = pins
+        let orderedCoordinates = pins.map(\.coordinate)
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Map(position: $position, interactionModes: fullBleed ? .all : [], selection: fullBleed ? $selection : .constant(nil)) {
-                ForEach(pins) { pin in
-                    Marker(pin.name.isEmpty ? "—" : pin.name, monogram: Text(verbatim: "\(pin.ordinal)"), coordinate: pin.coordinate)
-                        .tag(pin.id)
-                }
-            }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-            .onAppear { position = Self.camera(for: pins) }
-            .mapControls { if fullBleed { MapCompass(); MapScaleView() } }
-            .frame(maxWidth: .infinity)
-            .frame(height: fullBleed ? nil : 220)
-            .frame(maxHeight: fullBleed ? .infinity : nil)
-            .ignoresSafeArea(.container, edges: fullBleed ? [.top, .bottom] : [])
-            .overlay {
-                if pins.isEmpty {
-                    ContentUnavailableView {
-                        Label { OpsR3Text.text("editor.map.empty.title") } icon: { Image(systemName: "mappin.slash") }
-                    } description: {
-                        OpsR3Text.text("editor.map.empty.message")
-                    }
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if !fullBleed, !pins.isEmpty {
-                    // The preview's one action: opens the full-bleed page (the label names it).
-                    NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
-                        Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    }
-                    .buttonStyle(.cy(.secondary, .l))
-                    .padding(CYSpacing.sm)
-                    .accessibilityIdentifier("projectEdit.map.open")
-                }
-            }
-            .sensoryFeedback(.selection, trigger: selection)
-            .cySheet(isPresented: Binding(get: { fullBleed && pins.contains { $0.id == selection } },
-                                        set: { if !$0 { selection = nil } })) {
-                if let pin = pins.first(where: { $0.id == selection }) {
-                    nodeSheet(pin)
-                        .presentationDetents([.height(nodePeek), .medium, .large])
-                        .presentationBackgroundInteraction(.enabled(upThrough: .height(nodePeek)))
-                }
-            }
-            .navigationDestination(item: $editing) { pin in destination(pin.chapterID, pin.id) }
+            mapContent(pins: pins, orderedCoordinates: orderedCoordinates)
             if unplaced > 0 {
                 Text("editor.map.unplaced \(unplaced)", tableName: OpsR3Text.table)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .padding(.horizontal, fullBleed ? CYSpacing.lg : 0)
             }
         }
+        .background(fullBleed ? CYDS.Tone.bg : Color.clear)
         .accessibilityIdentifier(Self.identifier(fullBleed: fullBleed))
+    }
+
+    @ViewBuilder
+    private func mapContent(pins: [Pin], orderedCoordinates: [CLLocationCoordinate2D]) -> some View {
+        let mapView = Map(position: $position, interactionModes: fullBleed ? .all : [], selection: fullBleed ? $selection : .constant(nil)) {
+            if orderedCoordinates.count > 1 {
+                MapPolyline(coordinates: orderedCoordinates)
+                    .stroke(CYDS.Tone.text.opacity(0.35), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: orderedCoordinates)
+                    .stroke(CYDS.Tone.link, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            ForEach(pins) { pin in
+                Annotation(pin.name.isEmpty ? "—" : pin.name, coordinate: pin.coordinate) {
+                    mapPinBadge(pin: pin, total: pins.count, isSelected: selection == pin.id)
+                        .onTapGesture {
+                            if fullBleed { selection = pin.id }
+                        }
+                }
+                .tag(pin.id)
+            }
+        }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .onAppear { position = Self.camera(for: pins) }
+        .onChange(of: pins.map(\.id)) { _, _ in position = Self.camera(for: pins) }
+        .mapControls { if fullBleed { MapCompass(); MapScaleView() } }
+        .frame(maxWidth: .infinity)
+        .frame(height: fullBleed ? nil : 220)
+        .frame(maxHeight: fullBleed ? .infinity : nil)
+        .ignoresSafeArea(.container, edges: fullBleed ? [.top, .bottom] : [])
+        .overlay {
+            if pins.isEmpty {
+                ContentUnavailableView {
+                    Label { OpsR3Text.text("editor.map.empty.title") } icon: { Image(systemName: "mappin.slash") }
+                } description: {
+                    OpsR3Text.text("editor.map.empty.message")
+                }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !fullBleed, !pins.isEmpty {
+                // The preview's one action: opens the full-bleed page (the label names it).
+                NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
+                    Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                }
+                .buttonStyle(.cy(.secondary, .l))
+                .padding(CYSpacing.sm)
+                .accessibilityIdentifier("projectEdit.map.open")
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .cySheet(isPresented: Binding(get: { fullBleed && pins.contains { $0.id == selection } },
+                                    set: { if !$0 { selection = nil } })) {
+            if let pin = pins.first(where: { $0.id == selection }) {
+                nodeSheet(pin)
+                    .presentationDetents([.height(nodePeek), .medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .height(nodePeek)))
+            }
+        }
+        .navigationDestination(item: $editing) { pin in destination(pin.chapterID, pin.id) }
+
+        if fullBleed {
+            mapView
+        } else {
+            mapView
+                .background(CYDS.Tone.card)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+                )
+        }
+    }
+
+    private func pinColor(for pin: Pin, total: Int) -> Color {
+        if pin.ordinal == 1 { return CYDS.Tone.success }
+        if total > 1 && pin.ordinal == total { return CYDS.Tone.danger }
+        return pin.isConfigured ? CYDS.Tone.link : CYDS.Tone.neutral
+    }
+
+    private func mapPinBadge(pin: Pin, total: Int, isSelected: Bool) -> some View {
+        let size: CGFloat = isSelected ? 34 : 28
+        return ZStack {
+            Circle()
+                .fill(pinColor(for: pin, total: total))
+            Circle()
+                .strokeBorder(CYDS.Tone.text, lineWidth: isSelected ? 2.5 : 2)
+            Text(verbatim: "\(pin.ordinal)")
+                .cyText(.caption, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .monospacedDigit()
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
     }
 
     /// Not localization keys: the preview's and the page's accessibility identifiers.
@@ -284,9 +345,13 @@ struct ProjectEditNodeMap<Destination: View>: View {
     private func nodeSheet(_ pin: Pin) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             ProjectEditName(value: pin.name, fallback: "projectEdit.untitledNode")
-                .font(.title3.weight(.semibold))
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
             if !pin.address.isEmpty {
-                Text(verbatim: pin.address).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                Text(verbatim: pin.address)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(2)
             }
             Button { editing = pin; selection = nil } label: {
                 OpsR3Text.text("editor.map.editNode").frame(maxWidth: .infinity)
@@ -296,6 +361,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card)
     }
 }
 
@@ -307,9 +373,11 @@ struct ProjectEditNodeMapPage<Destination: View>: View {
 
     var body: some View {
         ProjectEditNodeMap(chapters: chapters, fullBleed: true, destination: destination)
+            .preferredColorScheme(.dark)
             .navigationTitle(OpsR3Text.text("editor.map.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
+            .cyTransparentEdgeNav()
     }
 }
 
