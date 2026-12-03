@@ -18,7 +18,7 @@ extension SessionExpiryNoticeContext {
         content
             .onAppear { observe(current) }
             .onChange(of: current) { _, value in observe(value) }
-            .background {
+            .overlay {
                 if let value = presentation.active {
                     SessionExpiryPresentationOwner(session: session, presentation: $presentation, value: value)
                         .id(value.id)
@@ -33,22 +33,28 @@ extension SessionExpiryNoticeContext {
 /// Keep this presenter stable when the same prompt advances to sign-in. Every binding
 /// callback retains its original UUID, so late dismissal cannot clear a later recovery.
 @MainActor private struct SessionExpiryPresentationOwner: View {
+    @Environment(\.locale) private var locale
     @ObservedObject var session: AppSession
     @Binding var presentation: SessionExpiryPresentationState
     let value: SessionExpiryPrompt
     var body: some View {
-        Color.clear.frame(width: 0, height: 0)
-            .alert(Text("authEntry.expiry.title", tableName: "AuthEntry"),
-                   isPresented: Binding(get: { presentation.prompt == value }, set: { visible in
-                       if !visible { presentation.dismissPrompt(value) }
-                   }), presenting: value) { original in
-                Button { _ = presentation.beginSignIn(original, current: .init(session: session)) } label: {
-                    Text("authEntry.expiry.signIn", tableName: "AuthEntry")
-                }.accessibilityIdentifier("authEntry.expiry.signIn")
-                Button(role: .cancel) { presentation.dismissPrompt(original) } label: {
-                    Text("authEntry.expiry.browse", tableName: "AuthEntry")
-                }.accessibilityIdentifier("authEntry.expiry.browse")
-            } message: { _ in Text("authEntry.expiry.message", tableName: "AuthEntry") }
+        Color.clear
+            .allowsHitTesting(false)
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { presentation.prompt == value }, set: { visible in
+                    if !visible { presentation.dismissPrompt(value) }
+                }),
+                title: String(localized: LocalizedStringResource("authEntry.expiry.title", table: "AuthEntry", locale: locale)),
+                message: String(localized: LocalizedStringResource("authEntry.expiry.message", table: "AuthEntry", locale: locale)),
+                primaryTitle: String(localized: LocalizedStringResource("authEntry.expiry.signIn", table: "AuthEntry", locale: locale)),
+                secondaryTitle: String(localized: LocalizedStringResource("authEntry.expiry.browse", table: "AuthEntry", locale: locale)),
+                onPrimary: {
+                    _ = presentation.beginSignIn(value, current: .init(session: session))
+                },
+                onSecondary: {
+                    presentation.dismissPrompt(value)
+                }
+            )
             .cySheet(isPresented: Binding(get: { presentation.signIn == value }, set: { visible in
                 if !visible { presentation.dismissSignIn(value) }
             })) { LoginView(intent: .player).environmentObject(session) }

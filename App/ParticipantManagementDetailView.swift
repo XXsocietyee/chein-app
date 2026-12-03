@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor
 struct ParticipantManagementDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @StateObject private var model: ParticipantFormModel
     @State private var showsEditor = false
 
@@ -76,14 +77,22 @@ struct ParticipantManagementDetailView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
-        .alert("participant.form.confirmDelete", isPresented: $model.showConfirmation) {
-            Button("participant.form.delete", role: .destructive) {
+        .cyRevolutConfirmModal(
+            isPresented: $model.showConfirmation,
+            title: appLocalized("participant.form.confirmDelete", locale: locale),
+            message: model.confirmationSummary + "\n" + appLocalized("participant.form.confirmDeleteHint", locale: locale),
+            primaryTitle: appLocalized("participant.form.delete", locale: locale),
+            secondaryTitle: appLocalized("action.cancel", locale: locale),
+            isBusy: model.busy,
+            onPrimary: {
+                model.showConfirmation = false
                 Task { if await model.confirmMutation() { dismiss() } }
+            },
+            onSecondary: {
+                model.showConfirmation = false
+                model.cancelConfirmation()
             }
-            Button("action.cancel", role: .cancel) { model.cancelConfirmation() }
-        } message: {
-            Text(verbatim: model.confirmationSummary + "\n") + Text("participant.form.confirmDeleteHint")
-        }
+        )
         .task(id: model.reader.identity) { await model.load() }
         .onDisappear { model.disappear() }
         .cyDomainScreen(.player)

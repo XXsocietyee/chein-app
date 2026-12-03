@@ -216,7 +216,7 @@ struct RegistrationSheetView: View {
         .sheet(isPresented: $showingParticipantSheet, onDismiss: {
             if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
         }) { participantSheetContent }
-        .background { systemDialogs }
+        .overlay { systemDialogs }
         .modifier(RegistrationOrderAndLifecycleModifier(
             flow: flow,
             preselectedTicketID: preselectedTicketID,
@@ -485,43 +485,60 @@ struct RegistrationSheetView: View {
         if amount == .zero { return appLocalized("registration.sheet.free", locale: locale) }
         return RegistrationUIMoney.display(amount, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
-    /// R10-PC-C-N8: confirm, 本单不可退 and 退出候补 are system dialogs (MP uses `wx.showModal`, a native alert).
+    /// Confirm, 本单不可退 and 退出候补 use the Revolut confirm modal system.
     private var systemDialogs: some View {
-        Color.clear
-            .alert(Text(verbatim: CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalTitle)),
-                   isPresented: Binding(get: { showingNonRefundable && paymentsOpen },
-                                        set: { if !$0 { showingNonRefundable = false } })) {
-                nonRefundableButtons
-            } message: { Text(verbatim: CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalContent)) }
-            .alert(Text(verbatim: confirmationTitle),
-                   isPresented: Binding(get: { showingConfirmation && !(showingNonRefundable && paymentsOpen) && flow.confirmation != nil },
-                                        set: { if !$0 { showingConfirmation = false } })) {
-                confirmationButtons
-            } message: { Text(verbatim: confirmationMessage) }
-            .confirmationDialog(Text(verbatim: PlayAreaPopupCopy.text("退出候补队列?", "Leave the waitlist?", locale: locale)),
-                                isPresented: Binding(get: { showingWaitlistCancellation },
-                                                     set: { if !$0 && showingWaitlistCancellation { showingWaitlistCancellation = false; flow.dismissWaitlistCancellation() } }),
-                                titleVisibility: .visible) {
-                waitlistQuitButtons
-            } message: {
-                Text(verbatim: PlayAreaPopupCopy.text(
+        let copy = CoreLoopCopy(locale: locale)
+        return Color.clear
+            .allowsHitTesting(false)
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { showingNonRefundable && paymentsOpen },
+                                     set: { if !$0 { showingNonRefundable = false } }),
+                title: copy.tr(NonRefundable24hNotice.modalTitle),
+                message: copy.tr(NonRefundable24hNotice.modalContent),
+                primaryTitle: copy.tr(NonRefundable24hNotice.confirmButtonTitle),
+                secondaryTitle: copy.tr(NonRefundable24hNotice.cancelButtonTitle),
+                onPrimary: {
+                    nonRefundableConfirmed = true
+                    showingNonRefundable = false
+                    showingConfirmation = true
+                },
+                onSecondary: {
+                    showingNonRefundable = false
+                    flow.cancelConfirmation()
+                }
+            )
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { showingConfirmation && !(showingNonRefundable && paymentsOpen) && flow.confirmation != nil },
+                                     set: { if !$0 { showingConfirmation = false } }),
+                title: confirmationTitle,
+                message: confirmationMessage,
+                primaryTitle: appLocalized(String.LocalizationValue(stringLiteral: "registration.waitlist.confirmCreate"), locale: locale),
+                secondaryTitle: appLocalized("action.cancel", locale: locale),
+                onPrimary: { confirmRegistration() },
+                onSecondary: {
+                    showingConfirmation = false
+                    flow.cancelConfirmation()
+                }
+            )
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { showingWaitlistCancellation },
+                                     set: { if !$0 && showingWaitlistCancellation { showingWaitlistCancellation = false; flow.dismissWaitlistCancellation() } }),
+                title: PlayAreaPopupCopy.text("退出候补队列?", "Leave the waitlist?", locale: locale),
+                message: PlayAreaPopupCopy.text(
                     "已保留的名额会立即让给下一位。之后还想来,可以重新排队,顺位从头算。",
                     "The place you were holding goes to the next person. You can join again later, and your place starts over.",
-                    locale: locale))
-            }
-    }
-    @ViewBuilder private var nonRefundableButtons: some View {
-        let copy = CoreLoopCopy(locale: locale)
-        Button(copy.tr(NonRefundable24hNotice.confirmButtonTitle)) {
-            nonRefundableConfirmed = true
-            showingNonRefundable = false
-            showingConfirmation = true
-        }
-        .accessibilityIdentifier("registration.nonRefundable.confirm")
-        Button(copy.tr(NonRefundable24hNotice.cancelButtonTitle), role: .cancel) {
-            showingNonRefundable = false
-            flow.cancelConfirmation()
-        }
+                    locale: locale),
+                primaryTitle: PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale),
+                secondaryTitle: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale),
+                onPrimary: {
+                    showingWaitlistCancellation = false
+                    Task { await flow.cancelWaitlist() }
+                },
+                onSecondary: {
+                    showingWaitlistCancellation = false
+                    flow.dismissWaitlistCancellation()
+                }
+            )
     }
     private var confirmationTitle: String {
         let titleKey = "registration.waitlist.confirmTitle"
@@ -534,14 +551,6 @@ struct RegistrationSheetView: View {
             ? "\n\(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalTitle)): \(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalContent))"
             : ""
         return base + gatedPayAmount(review.quote.payAmount) + nonRefundableSuffix
-    }
-    @ViewBuilder private var confirmationButtons: some View {
-        let confirmKey = "registration.waitlist.confirmCreate"
-        Button(appLocalized(String.LocalizationValue(stringLiteral: confirmKey), locale: locale)) { confirmRegistration() }
-            .accessibilityIdentifier("registration.form.confirm")
-        Button(appLocalized("action.cancel", locale: locale), role: .cancel) {
-            showingConfirmation = false; flow.cancelConfirmation()
-        }
     }
     private func confirmRegistration() {
         guard let review = flow.confirmation else { showingConfirmation = false; return }
@@ -558,17 +567,6 @@ struct RegistrationSheetView: View {
                     await flow.confirmAndReadBack()
                 }
             }
-        }
-    }
-    @ViewBuilder private var waitlistQuitButtons: some View {
-        Button(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale), role: .destructive) {
-            showingWaitlistCancellation = false
-            Task { await flow.cancelWaitlist() }
-        }
-        .accessibilityIdentifier("registration.waitlist.confirmCancel")
-        Button(PlayAreaPopupCopy.text("取消", "Cancel", locale: locale), role: .cancel) {
-            showingWaitlistCancellation = false
-            flow.dismissWaitlistCancellation()
         }
     }
     @ViewBuilder private var registrationPopups: some View {
