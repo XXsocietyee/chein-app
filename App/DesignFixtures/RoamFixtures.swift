@@ -365,14 +365,17 @@ private struct RoamFogEngineFixture: View {
     }
 
     private var fogBottomDock: some View {
-        HStack(spacing: CYDS.Space.x3) {
+        HStack(spacing: CYDS.Space.x2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "探索面积")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
                 Text(verbatim: exploredAreaText)
                     .cyText(.numericTitle, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .contentTransition(.numericText())
                     .cyMotion(.snappy, value: exploredAreaText)
             }
@@ -385,9 +388,12 @@ private struct RoamFogEngineFixture: View {
                 Text(verbatim: "今日点亮")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
                 Text(verbatim: litCellsText)
                     .cyText(.numericTitle, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .contentTransition(.numericText())
                     .cyMotion(.snappy, value: litCellsText)
             }
@@ -403,13 +409,17 @@ private struct RoamFogEngineFixture: View {
                         .accessibilityHidden(true)
                     Text(verbatim: "拍照打卡")
                         .cyText(.label)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 .foregroundStyle(CYDS.Tone.onAccent)
                 .padding(.horizontal, CYDS.Space.x3)
                 .frame(minHeight: CYDS.Size.touch)
                 .background(CYDS.Tone.accent, in: Capsule(style: .continuous))
+                .fixedSize(horizontal: true, vertical: false)
             }
             .buttonStyle(.plain)
+            .layoutPriority(1)
             .accessibilityIdentifier("roam.fog.dock.camera")
         }
         .padding(.horizontal, CYDS.Space.x4)
