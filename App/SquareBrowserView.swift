@@ -536,12 +536,12 @@ import SwiftUI
             guard !rows.isEmpty else { return .empty }
             return .rows(rows.map {
                 SquareCompletedActivity(
-                    activityID: $0.id,
+                    activityID: String($0.id),
                     name: $0.name,
                     cover: $0.cover,
                     doneCount: $0.doneCount,
                     total: $0.total,
-                    topicID: $0.topicID
+                    topicID: $0.topicID.map(String.init)
                 )
             })
         } catch let error as APIError where error == .unauthorized {
