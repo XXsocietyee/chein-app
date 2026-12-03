@@ -26,11 +26,11 @@ import SwiftUI
                         Label { Text("settings.becomeClubHost") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconFlagBlue) }
                         Spacer(minLength: 0)
                         if loadingClubs { ProgressView() }
-                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+                        else { Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true) }
                     }
                     .contentShape(Rectangle())
                 }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(CYDS.Tone.text)
                     .disabled(loadingClubs)
                     .accessibilityIdentifier("settings.becomeClubHost")
                 if PlayerLaunch.merchantCenterEnabled { // Lane G: 成为商家 (merchant onboarding) is hidden in Release
@@ -40,6 +40,7 @@ import SwiftUI
                     .accessibilityIdentifier("settings.becomeMerchant")
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
             .navigationDestination(isPresented: $pushesHostStatus) {
                 ClubGovernanceReadView(operation: .hostStatus, scope: .init(), identity: session.clubIdentity,
                                        access: session.clubGovernanceAccess, coordinator: session.clubGovernanceCoordinator)
@@ -94,6 +95,7 @@ import SwiftUI
 
 @MainActor struct SettingsSignOutEntry: View {
     @ObservedObject var session: AppSession
+    var onRequestSignOut: ((AuthChannelSessionSnapshot) -> Void)? = nil
     var onSignedOut: () -> Void
     @Environment(\.locale) private var locale
     @State private var confirms = false
@@ -105,33 +107,55 @@ import SwiftUI
         if let accountID = session.account?.id {
             Section {
                 Button {
-                    confirmation = session.signOutConfirmation(accountID: accountID)
-                    confirms = confirmation != nil
+                    guard let snapshot = session.signOutConfirmation(accountID: accountID) else { return }
+                    if let onRequestSignOut {
+                        onRequestSignOut(snapshot)
+                    } else {
+                        confirmation = snapshot
+                        confirms = true
+                    }
                 } label: {
                     // mp-settings r3: MP shezhi.wxml:39-47 — 退出账号 is reversible, so it is a neutral action (accent, not red);
                     // red stays for 账号注销 only.
                     Label { Text("settings.signOut") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLogout) }
+                        .foregroundStyle(CYDS.Tone.text)
                 }
                     .disabled(working)
                     .accessibilityIdentifier("settings.signOut")
                 // B-SZ-02: the server did not confirm; the account stays signed in and the row retries.
                 if failed {
-                    Text("settings.signOut.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
+                    Text("settings.signOut.failed").cyText(.meta).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("settings.signOut.failed")
                 }
             }
-            // G-047: the system sign-out action sheet (Settings › Sign Out), bound to the snapshot captured on tap.
-            .memberSignOutConfirmation(isPresented: $confirms, presenting: confirmation,
-                                       message: "settings.signOut.message",
-                                       confirmIdentifier: "settings.signOut.confirm") { expected in
-                confirmation = nil; confirms = false
-                working = true; failed = false
-                Task {
-                    let done = await session.logout(matching: expected)
-                    working = false
-                    if done { onSignedOut() } else if session.account != nil { failed = true }
+            .listRowBackground(CYDS.Tone.card)
+            .accessibilityIdentifier("settings.signOut.confirm")
+            // Revolut iOS 26 dark frosted confirm modal fallback when hosted outside SettingsView.
+            .cyRevolutConfirmModal(
+                isPresented: $confirms,
+                title: appLocalized("auth.signOutConfirm", locale: locale),
+                message: appLocalized("settings.signOut.message", locale: locale),
+                primaryTitle: appLocalized("auth.signOut", locale: locale),
+                secondaryTitle: appLocalized("action.cancel", locale: locale),
+                isBusy: working,
+                onPrimary: {
+                    guard let expected = confirmation else {
+                        confirms = false
+                        return
+                    }
+                    confirmation = nil; confirms = false
+                    working = true; failed = false
+                    Task {
+                        let done = await session.logout(matching: expected)
+                        working = false
+                        if done { onSignedOut() } else if session.account != nil { failed = true }
+                    }
+                },
+                onSecondary: {
+                    confirmation = nil
+                    confirms = false
                 }
-            }
+            )
             .onChange(of: confirms) { _, visible in if !visible { confirmation = nil } }
             .onChange(of: session.authChannelSnapshot) { _, _ in
                 confirmation = nil; confirms = false

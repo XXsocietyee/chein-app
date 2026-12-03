@@ -22,6 +22,7 @@ enum SettingsSupportSafetyCopy {
             }
             .accessibilityIdentifier("settings.supportSafety")
         }
+        .listRowBackground(CYDS.Tone.card)
     }
 }
 
@@ -32,19 +33,26 @@ enum SettingsSupportSafetyCopy {
         Form {
             Section("settings.supportSafety.rules") {
                 Text(verbatim: SettingsSupportSafetyCopy.clause(chinese: chinese))
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("settings.supportSafety.clause")
             }
+            .listRowBackground(CYDS.Tone.card)
             Section("settings.supportSafety.contactSection") {
                 NavigationLink {
                     WithdrawalSupportContactView()
                 } label: {
                     Label("settings.supportSafety.showContact", systemImage: "bubble.left.and.bubble.right")
+                        .foregroundStyle(CYDS.Tone.text)
                 }
                 .accessibilityIdentifier("settings.supportSafety.contact")
             }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .navigationTitle(Text("settings.supportSafety.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .cyDomainScreen(.player)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
     }
 }

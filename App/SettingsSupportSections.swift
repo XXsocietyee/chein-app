@@ -48,6 +48,7 @@ import UIKit
                 .accessibilityIdentifier("settingsNative.openLegal.\(type.rawValue)")
             }
         }
+        .listRowBackground(CYDS.Tone.card)
         if let complianceCoordinator {
             AccountComplianceSettingsSection(makeCoordinator: { complianceCoordinator }, market: market, legalReader: legalReader, showsNPCChatDataEntry: showsNPCChatDataEntry,
                 showsMarketingEntry: showsMarketingEntry, showsRoamEntry: !followsMPShezhiOrder)
@@ -60,6 +61,7 @@ import UIKit
                 .accessibilityIdentifier("settingsNative.openBlocked.\(feature.rawValue)")
             }
         }
+        .listRowBackground(CYDS.Tone.card)
         }
         // r11 B-SZ-10: MP shezhi.wxml:31-35 用户服务协议 → 账号注销 → 关于; app-only rows (sound) come after 关于.
         Section {
@@ -71,6 +73,7 @@ import UIKit
             }
             .accessibilityIdentifier("settingsNative.openAbout")
         }
+        .listRowBackground(CYDS.Tone.card)
         .environment(\.settingsTileTint, SettingsTint.blue)
         Section {
             NavigationLink {
@@ -78,6 +81,7 @@ import UIKit
             } label: { Label("settingsNative.sound.title", systemImage: "speaker.wave.2.fill") }
             .accessibilityIdentifier("settingsNative.openSound")
         }
+        .listRowBackground(CYDS.Tone.card)
         .environment(\.settingsTileTint, SettingsTint.pink)
     }
 }
@@ -102,16 +106,19 @@ import UIKit
                     soundToggle(.sound, preferences: preferences)
                     soundToggle(.haptics, preferences: preferences)
                 }
+                .listRowBackground(CYDS.Tone.card)
                 Section("settingsNative.sound.ambient") {
                     ForEach([SettingsSoundKey.airplane, .ocean, .raindrop, .forest]) { key in
                         soundToggle(key, preferences: preferences)
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             } else if model.state.isBusy {
                 Section {
                     CYSkeleton(variant: .row, label: "settingsNative.loading")
                         .accessibilityIdentifier("settingsNative.sound.loading")
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
             if let key = model.state.messageKey {
                 if model.state.preferences == nil {
@@ -129,13 +136,18 @@ import UIKit
                     .listRowBackground(Color.clear)
                 } else {
                     Section {
-                        Text(LocalizedStringKey(key)).foregroundStyle(.secondary)
+                        Text(LocalizedStringKey(key)).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("settingsNative.sound.error")
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .cyPageTitle("settingsNative.sound.title")
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .task { await model.load() }
     }
     private func soundToggle(_ key: SettingsSoundKey, preferences: SettingsSoundPreferences) -> some View {
@@ -168,19 +180,26 @@ import UIKit
         Form {
             Section {
                 Label("settingsNative.blocked.unavailable", systemImage: "info.circle")
-                Text(LocalizedStringKey(feature.messageKey)).foregroundStyle(.secondary)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(LocalizedStringKey(feature.messageKey)).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("settingsNative.blocked.message")
             }
+            .listRowBackground(CYDS.Tone.card)
             Section {
                 let type: SettingsLegalType = feature == .accountDeletion ? .cancellationNotice : .privacyPolicy
                 NavigationLink {
                     SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
-                } label: { Text(LocalizedStringKey(type.titleKey)) }
+                } label: { Text(LocalizedStringKey(type.titleKey)).foregroundStyle(CYDS.Tone.text) }
                 .accessibilityIdentifier("settingsNative.blocked.openDocument")
             }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .navigationTitle(Text(LocalizedStringKey(feature.titleKey)))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
     }
 }
 
@@ -203,6 +222,7 @@ import UIKit
                 }
             }
         }
+        .listRowBackground(CYDS.Tone.card)
     }
 }
 

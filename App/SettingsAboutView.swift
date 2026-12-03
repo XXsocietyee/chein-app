@@ -40,6 +40,7 @@ import UIKit
                 marketRow
             } header: { Text("settingsNative.about.appSection") } footer: { AIGCFilingNumberText() }
             .labelStyle(SettingsTileLabelStyle())
+            .listRowBackground(CYDS.Tone.card)
             Section {
                 ForEach([SettingsLegalType.userAgreement, .privacyPolicy]) { type in
                     NavigationLink {
@@ -53,20 +54,22 @@ import UIKit
                 }
             } header: { Text("settingsNative.about.linksSection") }
             .labelStyle(SettingsTileLabelStyle())
+            .listRowBackground(CYDS.Tone.card)
             if let phone = model.contactPhone {
                 // B-AB-05: the MP about page has no footer bar; copying the number is the contact row's own action.
                 Section {
                     HStack {
                         AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeadset) // MP about 联系我们 = icon_headset
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(CYDS.Tone.text2)
                         Text(verbatim: phone)
                             .monospacedDigit()
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(CYDS.Tone.text)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("settingsNative.about.contactPhone")
                         Button { copy(phone) } label: {
                             Image(systemName: "doc.on.doc")
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                                 .contentShape(Rectangle())
                         }
@@ -76,11 +79,12 @@ import UIKit
                     }
                     if let copyStatus {
                         Text(LocalizedStringKey(copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("settingsNative.about.copyPhone." + (copyStatus == .copied ? "copied" : "failed"))
                     }
                 } header: { Text("settingsNative.about.contact") } footer: { Text("settingsNative.about.contactSource") }
+                .listRowBackground(CYDS.Tone.card)
             } else {
                 // B-AB-03: the MP always offers 联系我们; without a phone the support contact page is the way in.
                 Section {
@@ -90,6 +94,7 @@ import UIKit
                     .accessibilityIdentifier("settingsNative.about.contactFallback")
                 }
                 .labelStyle(SettingsTileLabelStyle())
+                .listRowBackground(CYDS.Tone.card)
             }
             SettingsAttributionsSection(copyText: copyText)
             // B-AB-01 (hand-off MC-43): 我的二维码 shows only once a real player code exists; no permanent error voucher.
@@ -98,10 +103,14 @@ import UIKit
                 Section {
                     playerCodeVoucher
                 } header: { Text("settingsNative.about.playerCode") }
+                .listRowBackground(CYDS.Tone.card)
             }
         }
-        .cyDomainPageBackground()
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .cyPageTitle("settingsNative.about.title")
+        .cyTransparentEdgeNav()
+        .themeDomain(.player)
         .onDisappear { copyStatus = nil; showsPlayerCodePending = false; toastMessage = nil }
         .cyToast(message: $toastMessage, tone: copyStatus == .failed ? .warning : .info)
     }

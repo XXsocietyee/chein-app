@@ -10,9 +10,14 @@ struct SettingsView: View {
     @State private var favoritesOwner = ProfileSettingsFavoritesOwner()
     @AppStorage(AppLanguage.storageKey) private var storedLanguage = RegionalLaunchConfiguration.language(nil).rawValue
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var showsSignIn = false
+    @State private var signOutConfirmation: AuthChannelSessionSnapshot?
+    @State private var confirmsSignOut = false
+    @State private var signOutWorking = false
+    @State private var signOutFailed = false
     /// Fresh `POST /api/user/info`. Nil until that read returns. The page does not paint a role from the cached session.
     @State private var accountAccess: SettingsAccountProfileAccess?
     @State private var accountProfileLoading = true
@@ -254,6 +259,7 @@ struct SettingsView: View {
             .modifier(ProfileSettingsFavoritesNavigation(session: session, owner: favoritesOwner))
             .appNavigationTitle("settings.title")
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .cyHideTabBar()
             .toolbar {
                 if !isPushed {
@@ -262,6 +268,40 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+        .cyRevolutConfirmModal(
+            isPresented: $confirmsSignOut,
+            title: appLocalized("auth.signOutConfirm", locale: locale),
+            message: appLocalized("settings.signOut.message", locale: locale),
+            primaryTitle: appLocalized("auth.signOut", locale: locale),
+            secondaryTitle: appLocalized("action.cancel", locale: locale),
+            isBusy: signOutWorking,
+            onPrimary: {
+                guard let expected = signOutConfirmation else {
+                    confirmsSignOut = false
+                    return
+                }
+                signOutConfirmation = nil
+                confirmsSignOut = false
+                signOutWorking = true
+                signOutFailed = false
+                Task {
+                    let done = await session.logout(matching: expected)
+                    signOutWorking = false
+                    if done { dismiss() } else if session.account != nil { signOutFailed = true }
+                }
+            },
+            onSecondary: {
+                signOutConfirmation = nil
+                confirmsSignOut = false
+            }
+        )
+        .onChange(of: confirmsSignOut) { _, visible in
+            if !visible { signOutConfirmation = nil }
+        }
+        .onChange(of: session.authChannelSnapshot) { _, _ in
+            signOutConfirmation = nil
+            confirmsSignOut = false
         }
         .onAppear {
             profileOwner.appear()
@@ -380,7 +420,17 @@ struct SettingsView: View {
                 appOnlySettingsSections
                 if session.account != nil {
                     CYGroupedSectionCard {
-                        SettingsSignOutEntry(session: session) { dismiss() }
+                        SettingsSignOutEntry(session: session, onRequestSignOut: { snapshot in
+                            signOutFailed = false
+                            signOutConfirmation = snapshot
+                            confirmsSignOut = true
+                        }) { dismiss() }
+                        if signOutFailed {
+                            Text("settings.signOut.failed")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .accessibilityIdentifier("settings.signOut.failed")
+                        }
                     }
                     .buttonStyle(.plain)
                     .tint(CYDS.Tone.text)
@@ -388,6 +438,7 @@ struct SettingsView: View {
             }
             .padding(.vertical, CYDS.Space.x3)
         }
+        .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .labelStyle(SettingsTileLabelStyle())
     }
@@ -559,6 +610,7 @@ struct SettingsEntrySection<Content: View>: View {
             content
         } else {
             Section { content }
+                .listRowBackground(CYDS.Tone.card)
         }
     }
 }
@@ -585,15 +637,15 @@ struct SettingsAccountCard: View {
                     SettingsAccountAvatar(url: MemberIdentityCardSection.remoteAvatarURL(avatar))
                 }
             }
-                .font(.title.weight(.semibold)).foregroundStyle(.secondary)
+                .font(.title.weight(.semibold)).foregroundStyle(CYDS.Tone.text2)
                 .frame(width: avatarSide, height: avatarSide)
                 .background(.quaternary, in: Circle())
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                PageTemplateVoiceOver.spoken(nickname.isEmpty ? "\u{2014}" : nickname, locale: locale).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                PageTemplateVoiceOver.spoken(nickname.isEmpty ? "\u{2014}" : nickname, locale: locale).font(.title3.weight(.semibold)).foregroundStyle(CYDS.Tone.text)
                     .cyWrapText()
-                Text("settings.account.subtitle \(level)").font(.subheadline).foregroundStyle(.secondary)
+                Text("settings.account.subtitle \(level)").font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                     .cyWrapText()
             }
             Spacer(minLength: 0)
@@ -671,6 +723,7 @@ private struct SettingsSearchResults: View {
             }
             .padding(.vertical, CYDS.Space.x3)
         }
+        .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .labelStyle(SettingsTileLabelStyle())
         .cySheet(item: $sheetDestination) { destination in Group {

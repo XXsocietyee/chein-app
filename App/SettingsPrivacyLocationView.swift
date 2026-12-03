@@ -56,6 +56,8 @@ import SwiftUI
     @State private var toastTone: CYToastTone = .info
     @State private var lastRoamCleanup: ComplianceRoamCleanup = .idle
     @State private var presenceSharing: Bool?
+    @State private var confirmEnableHomeCity = false
+    @State private var homeCityAgreeTrigger = 0
 
     var body: some View {
         Form {
@@ -63,24 +65,32 @@ import SwiftUI
             Section {
                 Text("member.privacy.sheetBody", tableName: "MemberProfile")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("member.privacy.sheetBody")
             }
+            .listRowBackground(CYDS.Tone.card)
             Section {
                 NavigationLink {
                     SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                 } label: { Text(LocalizedStringKey(SettingsLegalType.privacyPolicy.titleKey)) }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section {
-                SettingsHomeCityLocationControls(compliance: compliance)
+                SettingsHomeCityLocationControls(
+                    compliance: compliance,
+                    confirmEnable: $confirmEnableHomeCity,
+                    agreeTrigger: homeCityAgreeTrigger
+                )
             } header: { Text("member.privacy.homeCity.title", tableName: "MemberProfile") }
+            .listRowBackground(CYDS.Tone.card)
             Section {
                 NavigationLink { OwnMediaReviewView(reader: mediaReader, imagePreview: imagePreview, approvedLink: approvedLink, audioPreview: audioPreview, modelPreview: modelPreview) } label: {
                     Text("member.privacy.media.open", tableName: "MemberProfile")
                 }.accessibilityIdentifier("member.privacy.media")
             } header: { Text("member.privacy.media.title", tableName: "MemberProfile") }
+            .listRowBackground(CYDS.Tone.card)
             Section {
-                Text("member.privacy.presence.detail", tableName: "MemberProfile").font(.subheadline).foregroundStyle(.secondary)
+                Text("member.privacy.presence.detail", tableName: "MemberProfile").font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                 if presenceSharing != false {
                 Button {
                     guard let disablePresence, !disablingPresence else { return }
@@ -109,7 +119,7 @@ import SwiftUI
                     Label { Text(verbatim: MemberPopupCopy.text("附近的人位置分享未能关闭，请重试", "Couldn't turn off nearby presence sharing. Try again.", locale: locale)) }
                         icon: { Image(systemName: "exclamationmark.circle") }
                         .font(.footnote)
-                        .foregroundStyle(CYColor.dangerText)
+                        .foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("member.privacy.presence.offFailed")
                 }
                 }
@@ -118,8 +128,9 @@ import SwiftUI
                     Text("member.privacy.presence.unavailable", tableName: "MemberProfile")
                 }
             }
+            .listRowBackground(CYDS.Tone.card)
             Section {
-                Text("member.privacy.roam.detail", tableName: "MemberProfile").font(.subheadline).foregroundStyle(.secondary)
+                Text("member.privacy.roam.detail", tableName: "MemberProfile").font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                 if compliance != nil {
                     // B-PV-02 (native iOS): a plain system button row opens the withdrawal sheet; no pill inside a Form.
                     Button { showsRoam = true } label: {
@@ -128,12 +139,31 @@ import SwiftUI
                     .accessibilityIdentifier("member.privacy.roam.withdraw")
                 }
             } header: { Text("member.privacy.roam.title", tableName: "MemberProfile") }
+            .listRowBackground(CYDS.Tone.card)
             SessionLocationHoldsSection()
+                .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         // B-PV-03 (T&C §2): pushed page → one inline system title, no in-content hero title.
         .navigationTitle(Text("member.privacy.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyHideTabBar()
         .cyToast(message: $toastMessage, tone: toastTone)
+        .cyRevolutConfirmModal(
+            isPresented: $confirmEnableHomeCity,
+            title: appLocalized("homeCityConsent.title", locale: locale),
+            message: appLocalized("homeCityConsent.body", locale: locale),
+            primaryTitle: appLocalized("homeCityConsent.agree", locale: locale),
+            secondaryTitle: appLocalized("homeCityConsent.decline", locale: locale),
+            onPrimary: {
+                confirmEnableHomeCity = false
+                homeCityAgreeTrigger += 1
+            },
+            onSecondary: {
+                confirmEnableHomeCity = false
+            }
+        )
         .onAppear {
             if let compliance { lastRoamCleanup = compliance.state.roamCleanup }
         }
@@ -161,7 +191,7 @@ import SwiftUI
                 .presentationDragIndicator(.visible)
             }
         }
-        .cyDomainScreen(.player)
+        .themeDomain(.player)
     }
 }
 
@@ -229,38 +259,47 @@ import SwiftUI
                     mediaState("member.media.empty", systemImage: "photo.on.rectangle")
                 }
                 ForEach(controller.rows) { row in
-                    OwnMediaRow(asset: row).accessibilityIdentifier("member.media.row.\(row.id)")
-                    OwnMediaImagePreviewButton(asset: row, access: imagePreview,
-                        currentAsset: { controller.rows.first { $0.id == row.id } })
-                    OwnMediaApprovedLinkCopyButton(asset: row, access: approvedLink,
-                        currentAsset: { controller.rows.first { $0.id == row.id } })
-                    OwnMediaAudioPreviewButton(asset: row, access: audioPreview,
-                        currentAsset: { controller.rows.first { $0.id == row.id } })
-                    OwnMediaModelPreviewButton(asset: row, access: modelPreview,
-                        currentAsset: { controller.rows.first { $0.id == row.id } })
-                    if let statusReader, statusReader.isStatusAvailable {
-                        OwnMediaStatusButton(reader: statusReader, assetID: row.id) { _ = controller.refresh() }
+                    Group {
+                        OwnMediaRow(asset: row).accessibilityIdentifier("member.media.row.\(row.id)")
+                        OwnMediaImagePreviewButton(asset: row, access: imagePreview,
+                            currentAsset: { controller.rows.first { $0.id == row.id } })
+                        OwnMediaApprovedLinkCopyButton(asset: row, access: approvedLink,
+                            currentAsset: { controller.rows.first { $0.id == row.id } })
+                        OwnMediaAudioPreviewButton(asset: row, access: audioPreview,
+                            currentAsset: { controller.rows.first { $0.id == row.id } })
+                        OwnMediaModelPreviewButton(asset: row, access: modelPreview,
+                            currentAsset: { controller.rows.first { $0.id == row.id } })
+                        if let statusReader, statusReader.isStatusAvailable {
+                            OwnMediaStatusButton(reader: statusReader, assetID: row.id) { _ = controller.refresh() }
+                        }
+                        if let retryReader = statusReader as? any OwnMediaRetryWriting {
+                            OwnMediaRetryButton(reader: retryReader, asset: row) { _ = controller.refresh() }
+                        }
                     }
-                    if let retryReader = statusReader as? any OwnMediaRetryWriting {
-                        OwnMediaRetryButton(reader: retryReader, asset: row) { _ = controller.refresh() }
-                    }
+                    .listRowBackground(CYDS.Tone.card)
                 }
                 if controller.moreFailed {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("member.media.failed", tableName: "MemberProfile").foregroundStyle(.secondary)
+                        Text("member.media.failed", tableName: "MemberProfile").foregroundStyle(CYDS.Tone.text2)
                         Button { controller.retry() } label: { Text("member.media.older", tableName: "MemberProfile") }
                             .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retryOlder")
                     }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("member.media.moreFailed")
+                        .listRowBackground(CYDS.Tone.card)
                 } else if controller.nextCursor != nil {
                     Button { controller.more() } label: {
                         CYBusyLabel(busy: controller.loadingMore) { Text("member.media.older", tableName: "MemberProfile") }
                     }.disabled(!controller.canLoadMore).accessibilityLabel(Text("member.media.older", tableName: "MemberProfile")).accessibilityIdentifier("member.media.older")
+                        .listRowBackground(CYDS.Tone.card)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .navigationTitle(Text("member.privacy.media.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
         .cyHideTabBar()
+        .themeDomain(.player)
         .privacySensitive()
         .toolbar {
             if controller.phase == .ready || controller.phase == .failed || controller.phase == .denied {
@@ -283,6 +322,7 @@ import SwiftUI
                 Image(systemName: systemImage)
             }
         }
+        .listRowBackground(Color.clear)
         .accessibilityIdentifier(key)
     }
 }
@@ -324,8 +364,9 @@ struct OwnMediaRow: View {
 /// A missing coordinator keeps the toggle visible and reports that the setting was not saved.
 @MainActor private struct SettingsHomeCityLocationControls: View {
     let compliance: AccountComplianceCoordinator?
+    @Binding var confirmEnable: Bool
+    let agreeTrigger: Int
     @State private var busy = false
-    @State private var confirmEnable = false
     @State private var isOn = false
     @State private var loaded = false
     @State private var messageKey: String?
@@ -336,21 +377,13 @@ struct OwnMediaRow: View {
             if requested { confirmEnable = true } else { Task { await write(enabled: false) } }
         })) {
             Text("member.privacy.homeCity.title", tableName: "MemberProfile")
+                .foregroundStyle(CYDS.Tone.text)
         }
         .disabled(busy)
         .accessibilityIdentifier("member.privacy.homeCity.toggle")
         .accessibilityHint(Text("member.privacy.sheetBody", tableName: "MemberProfile"))
-        .cyDialogSheet(Text("homeCityConsent.title"), isPresented: $confirmEnable, titleVisibility: .visible) {
-            Button("homeCityConsent.agree") { Task { await write(enabled: true) } }
-                .accessibilityLabel(Text("homeCityConsent.agree"))
-                .accessibilityValue(Text("member.privacy.homeCity.on", tableName: "MemberProfile"))
-                .accessibilityHint(Text("homeCityConsent.body"))
-            Button("homeCityConsent.decline", role: .cancel) {}
-                .accessibilityLabel(Text("homeCityConsent.decline"))
-                .accessibilityValue(Text("member.privacy.homeCity.off", tableName: "MemberProfile"))
-                .accessibilityHint(Text("homeCityConsent.body"))
-        } message: {
-            Text("homeCityConsent.body")
+        .onChange(of: agreeTrigger) { _, _ in
+            Task { await write(enabled: true) }
         }
         .task {
             guard !loaded, let compliance else { return }
@@ -362,7 +395,7 @@ struct OwnMediaRow: View {
         if let shown = messageKey {
             Text(LocalizedStringKey(shown), tableName: "MemberProfile")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("member.privacy.homeCity.status")
         }
     }

@@ -129,20 +129,26 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 } header: {
                     Text("mpd.postGov.intro").textCase(nil)
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if let notice {
                     Section {
                         Label { Text(notice) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(CYColor.warningText)
+                            .foregroundStyle(CYDS.Tone.warning)
                             .accessibilityIdentifier("settings.postGov.notice")
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .navigationTitle(Text("mpd.postGov.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
             .refreshable { await reload() }
         }
+        .themeDomain(.player)
         .task { await reload() }
         .onChange(of: notice) { _, next in
             if let next { toastMessage = next }
@@ -193,10 +199,10 @@ struct PostGovernanceRow: Identifiable, Equatable {
 
     private func tone(_ state: PostGovernanceRow.State) -> Color {
         switch state {
-        case .reversed: return .green
-        case .upheld, .active: return .red
-        case .appealing: return .orange
-        case .expired, .unknown: return .secondary
+        case .reversed: return CYDS.Tone.success
+        case .upheld, .active: return CYDS.Tone.danger
+        case .appealing: return CYDS.Tone.warning
+        case .expired, .unknown: return CYDS.Tone.text2
         }
     }
 
