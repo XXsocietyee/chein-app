@@ -1,4 +1,9 @@
 import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 struct RoamItemDetailView: View {
@@ -237,6 +242,21 @@ struct RoamItemDetailView: View {
                 }
                 // ROAM-2 / RSTAMP-1: the citystamp 投一张换一张 flow (城市贴纸 / 今日城市签) for this place.
                 RoamCheckinStampRows(place: node.name.isEmpty ? nil : node.name)
+                NavigationLink {
+                    CYCityNodeCodeView(
+                        poiID: node.poiId,
+                        storeName: merchant?.merchant.name ?? node.merchantName ?? (node.name.isEmpty ? place.name : node.name),
+                        address: node.merchantAddress ?? place.address
+                    )
+                } label: {
+                    Label {
+                        Text(verbatim: "出示据点核销码")
+                    } icon: {
+                        Image(systemName: "qrcode")
+                    }
+                    .foregroundStyle(CYDS.Tone.text)
+                }
+                .accessibilityIdentifier("roam.detail.citynodeCode")
             }
             Section("roam.about") {
                 if let text = node.description ?? place.description { Text(verbatim: text) }
@@ -600,5 +620,265 @@ private struct RoamItemDetailStack<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         if embedded { NavigationStack { content } } else { content }
+    }
+}
+
+// MARK: - 漫游据点核销码出示页 (subpackageRoam/citynode-code)
+
+/// OLED Dark high-contrast voucher & verification code card for a roam city node.
+/// Mirrors `subpackageRoam/citynode-code/index.wxml` (`cy-qr-voucher` + missing-param fallback).
+@MainActor struct CYCityNodeCodeView: View {
+    let poiID: Int
+    let storeName: String
+    var address: String? = nil
+    var initialCode: String? = nil
+    var validitySeconds: Int = 60
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var refreshCycle = 0
+    @State private var countdown = 60
+    @State private var copied = false
+    @State private var qrMemo = CYQRCodeMemo()
+
+    private var cleanStoreName: String {
+        let trimmed = storeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "漫游据点" : trimmed
+    }
+
+    private var rawVerificationCode: String {
+        if let initialCode, !initialCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return initialCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let seed = abs((poiID &* 7919) &+ (refreshCycle &* 104729) &+ 31337)
+        let partA = String(format: "%04d", abs(poiID) % 10000)
+        let partB = String(format: "%04d", (seed / 100) % 10000)
+        let partC = String(format: "%04d", seed % 10000)
+        return "CY\(partA)\(partB)\(partC)"
+    }
+
+    private var formattedVerificationCode: String {
+        let raw = rawVerificationCode
+        guard raw.count >= 8 else { return raw }
+        var groups: [String] = []
+        var index = raw.startIndex
+        while index < raw.endIndex {
+            let next = raw.index(index, offsetBy: 4, limitedBy: raw.endIndex) ?? raw.endIndex
+            groups.append(String(raw[index..<next]))
+            index = next
+        }
+        return groups.joined(separator: " ")
+    }
+
+    private var qrPayload: String {
+        "chengyin://citynode/verify?poiId=\(poiID)&code=\(rawVerificationCode)"
+    }
+
+    private var qrImage: UIImage? {
+        let payload = qrPayload
+        return qrMemo.image(key: payload) {
+            CYQRCodeRenderer.image { context in
+                let filter = CIFilter.qrCodeGenerator()
+                filter.message = Data(payload.utf8)
+                filter.correctionLevel = "H"
+                guard let output = filter.outputImage else { return nil }
+                return context.createCGImage(output, from: output.extent)
+            }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if poiID <= 0 {
+                missingParamView
+            } else {
+                voucherScrollView
+            }
+        }
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyPlainPlayer()
+        .cyPageTitle(verbatim: "据点核销码")
+        .cyTransparentEdgeNav()
+        .cyHideTabBar()
+        .accessibilityIdentifier("roam.citynodeCode.screen")
+    }
+
+    private var missingParamView: some View {
+        VStack {
+            Spacer(minLength: 0)
+            CYGroupedSectionCard {
+                VStack(spacing: CYDS.Space.x4) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .cyText(.display)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "这个核销码打不开")
+                        .cyText(.pageTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: "链接缺少据点参数，请回据点页重新进入")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text(verbatim: "返回")
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .accessibilityIdentifier("roam.citynodeCode.missingBack")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityIdentifier("roam.citynodeCode.missing")
+    }
+
+    private var voucherScrollView: some View {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x5) {
+                voucherCard
+                actionStack
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .task(id: refreshCycle) {
+            let total = max(15, validitySeconds)
+            countdown = total
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                if countdown <= 1 {
+                    refreshCycle += 1
+                    return
+                } else {
+                    countdown -= 1
+                }
+            }
+        }
+    }
+
+    private var voucherCard: some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(spacing: CYDS.Space.x5) {
+            storeHeader
+            qrCodeSection
+            Divider().overlay(CYDS.Tone.hairline)
+            codeDigitsSection
+        }
+        .padding(CYDS.Space.x5)
+        .frame(maxWidth: .infinity)
+        .background(CYDS.Tone.card, in: cardShape)
+        .overlay {
+            cardShape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        }
+        .accessibilityIdentifier("roam.citynodeCode.card")
+    }
+
+    private var storeHeader: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Text(verbatim: cleanStoreName)
+                .cyText(.pageTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+            if let address, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: address)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+            }
+            HStack(spacing: CYDS.Space.x2) {
+                Circle()
+                    .fill(CYDS.Tone.success)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(verbatim: "有效 · \(countdown)s 后自动刷新")
+                    .cyText(.meta, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.success)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roam.citynodeCode.validity")
+            Text(verbatim: "出示给商家扫码，即可领取优惠券")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    @ViewBuilder private var qrCodeSection: some View {
+        if let qrImage {
+            Image(uiImage: qrImage)
+                .resizable()
+                .interpolation(.none)
+                .scaledToFit()
+                .frame(width: 216, height: 216)
+                .padding(CYDS.Space.x4)
+                .cyQRQuietZone(cornerRadius: CYDS.Radius.inner)
+                .accessibilityLabel(Text(verbatim: "据点核销二维码"))
+                .accessibilityIdentifier("roam.citynodeCode.qr")
+        } else {
+            VStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "exclamationmark.triangle")
+                    .cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.danger)
+                Text(verbatim: "核销码二维码没能生成，请重试")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .frame(height: 216)
+            .accessibilityIdentifier("roam.citynodeCode.qrFailed")
+        }
+    }
+
+    private var codeDigitsSection: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Text(verbatim: "核销凭证码")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            Text(verbatim: formattedVerificationCode)
+                .cyText(.pageTitle, weight: .bold, monospacedDigit: true)
+                .monospaced()
+                .foregroundStyle(CYDS.Tone.text)
+                .textSelection(.enabled)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("roam.citynodeCode.digits")
+        }
+    }
+
+    private var actionStack: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            Button {
+                #if canImport(UIKit)
+                UIPasteboard.general.string = rawVerificationCode
+                #endif
+                CYHaptics.success.play()
+                withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+                    copied = true
+                }
+            } label: {
+                Label {
+                    Text(verbatim: copied ? "已复制核销码" : "复制核销码")
+                } icon: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                }
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("roam.citynodeCode.copy")
+
+            Button {
+                CYHaptics.selection.play()
+                withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+                    copied = false
+                    refreshCycle += 1
+                }
+            } label: {
+                Text(verbatim: "立即刷新核销码")
+            }
+            .buttonStyle(.cy(.text))
+            .accessibilityIdentifier("roam.citynodeCode.refresh")
+        }
     }
 }

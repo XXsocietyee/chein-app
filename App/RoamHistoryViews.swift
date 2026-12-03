@@ -18,6 +18,10 @@ import SwiftUI
     @State private var localWalk = RoamHistoryLocalWalkState()
     @State private var historyTool: RoamHistoryToolDestination?
     @State private var historyToolTicket = UUID()
+    @State private var showMergedHistory = false
+    @State private var showNearbyTeamsMap = false
+    @State private var nearbyRadiusKM = 3
+    @State private var mergedSelectedTimestamp: Int64?
     @Namespace private var hero
     @ViewBuilder private var unreadableNotice: some View {
         CYSectionFailure {
@@ -34,6 +38,9 @@ import SwiftUI
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
                     .padding(.horizontal, CYDS.Space.pageX)
+                if error == nil, loaded {
+                    roamHistoryQuickBar(records: records)
+                }
                 if let error {
                     CYGroupedSectionCard {
                         if RoamHistoryErrorPresentation.resolve(error: error) == .denied {
@@ -175,6 +182,31 @@ import SwiftUI
             // appear/disappear presentationID change), which pops pushes made from sibling rows such as the 那年今日 tool.
             .navigationDestination(isPresented: $startFirstWalk) { liveDestination?() }
             .navigationDestination(item: $historyTool) { tool in historyToolPage(tool) }
+            .navigationDestination(isPresented: $showMergedHistory) {
+                RoamMergedHistoryListView(
+                    rows: mergedHistoryRows(from: records),
+                    hasPartialServerError: localWalk.failed(reader: reader),
+                    hasMore: false,
+                    isLoadingMore: false,
+                    onRetryServer: load,
+                    onSelectRow: { row in
+                        mergedSelectedTimestamp = Int64(row.timestamp * 1000)
+                    }
+                )
+                .cyPlainPlayer()
+                .navigationDestination(item: $mergedSelectedTimestamp) { ts in
+                    RoamHistoryDetailView(reader: reader, timestamp: ts)
+                }
+            }
+            .navigationDestination(isPresented: $showNearbyTeamsMap) {
+                NearbyTeamsMapSheetView(
+                    teams: nearbyTeamPins(from: records),
+                    selectedRadiusKM: $nearbyRadiusKM,
+                    onOpenMyTeams: { showNearbyTeamsMap = false },
+                    onSelectTeam: { _ in CYHaptics.selection.play() }
+                )
+                .cyPlainPlayer()
+            }
             .modifier(RoamPassportHistoryNavigation(localReader: reader))
             .background {
                 if error == nil, loaded, !records.isEmpty {
@@ -188,6 +220,83 @@ import SwiftUI
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roam.experience.history")
     }
+    private func roamHistoryQuickBar(records: [RoamHistoryRecord]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                CYChip(
+                    verbatim: "合并历史",
+                    systemImage: "list.bullet.rectangle",
+                    count: records.isEmpty ? nil : records.count,
+                    isSelected: showMergedHistory
+                ) {
+                    CYHaptics.selection.play()
+                    showMergedHistory = true
+                }
+                .accessibilityIdentifier("roam.history.merged.open")
+
+                CYChip(
+                    verbatim: "附近队伍地图",
+                    systemImage: "map",
+                    isSelected: showNearbyTeamsMap
+                ) {
+                    CYHaptics.selection.play()
+                    showNearbyTeamsMap = true
+                }
+                .accessibilityIdentifier("roam.history.nearbyTeamsMap.open")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+    }
+
+    private func mergedHistoryRows(from records: [RoamHistoryRecord]) -> [MergedRoamHistoryRow] {
+        var localRows: [MergedRoamHistoryRow] = []
+        var remoteRows: [MergedRoamHistoryRow] = []
+        for record in records {
+            let title = record.meaningfulZone ?? record.dateLine ?? record.date ?? "城市漫游"
+            let row = MergedRoamHistoryRow(
+                id: "roam-\(record.ts)",
+                sessionID: record.serverSessionID.map(String.init),
+                timestamp: Double(record.ts) / 1000.0,
+                title: title,
+                distanceKM: record.distance ?? 0,
+                durationText: record.durationText ?? "00:00",
+                isLocalOnly: record.serverSessionID == nil
+            )
+            if row.isLocalOnly {
+                localRows.append(row)
+            } else {
+                remoteRows.append(row)
+            }
+        }
+        return MergedRoamHistoryRow.merge(local: localRows, remote: remoteRows)
+    }
+
+    private func nearbyTeamPins(from records: [RoamHistoryRecord]) -> [NearbyTeamMapPin] {
+        var seen = Set<String>()
+        var pins: [NearbyTeamMapPin] = []
+        for record in records {
+            for place in record.pois where !place.isDemoEntry {
+                let key = "\(place.name)-\(Int(place.lat * 1000))-\(Int(place.lng * 1000))"
+                guard seen.insert(key).inserted else { continue }
+                let label = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                pins.append(
+                    NearbyTeamMapPin(
+                        id: pins.count + 1,
+                        teamName: label.isEmpty ? "漫游小队" : "\(label) · 漫游小队",
+                        leaderName: "城瘾领队",
+                        leaderAvatarURL: nil,
+                        memberCount: 2,
+                        capacity: 4,
+                        latitude: place.lat,
+                        longitude: place.lng
+                    )
+                )
+                if pins.count >= 6 { return pins }
+            }
+        }
+        return pins
+    }
+
     private func showHistoryTool(_ tool: RoamHistoryToolDestination) {
         historyToolTicket = UUID()
         historyTool = tool
