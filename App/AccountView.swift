@@ -439,10 +439,55 @@ import SwiftUI
         assetsPreviewSection
         // App-only rows after the MP sections (MP 我的发票 is a 设置 row: SettingsInvoiceEntry, MP shezhi.js goInvoice).
         CYGroupedSectionCard {
+            memberQuickAccessLinks
             PlayerJourneyAccountLinks()
             if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
             MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
         }
+    }
+
+    @ViewBuilder private var memberQuickAccessLinks: some View {
+        NavigationLink {
+            AccountCollectionCouponsView(reader: session.accountCollectionReader)
+                .id(session.accountCollectionReader.scope)
+                .environment(\.couponCodeFactory, { session.makeCouponCodeCoordinator(historyID: $0) })
+                .cyPushedChrome()
+        } label: {
+            memberQuickAccessRow(title: "我的优惠券", systemImage: "ticket")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("account.memberCoupons")
+
+        Divider().overlay(CYDS.Tone.hairline)
+
+        NavigationLink {
+            CYParticipantAddressListView()
+                .cyPushedChrome()
+        } label: {
+            memberQuickAccessRow(title: "常用参与人", systemImage: "person.text.rectangle")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("account.participantAddresses")
+    }
+
+    private func memberQuickAccessRow(title: String, systemImage: String) -> some View {
+        HStack(spacing: CYDS.Space.x3) {
+            Image(systemName: systemImage)
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            Text(verbatim: title)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private var ordersPreviewSection: some View {
@@ -1036,5 +1081,452 @@ enum AccountMineTab: String, CaseIterable, Hashable {
         } catch {
             count = nil
         }
+    }
+}
+
+// MARK: - 常用参与人信息管理 (MP pages/address & pages/addressinfo)
+
+struct CYParticipantRecord: Identifiable, Codable, Equatable {
+    var id: String
+    var fullName: String
+    var mobilePhone: String
+    var idLast4: String
+    var emergencyContact: String
+    var isDefault: Bool
+
+    init(
+        id: String = UUID().uuidString,
+        fullName: String,
+        mobilePhone: String,
+        idLast4: String = "",
+        emergencyContact: String = "",
+        isDefault: Bool = false
+    ) {
+        self.id = id
+        self.fullName = fullName
+        self.mobilePhone = mobilePhone
+        self.idLast4 = idLast4
+        self.emergencyContact = emergencyContact
+        self.isDefault = isDefault
+    }
+}
+
+private enum CYParticipantAddressStore {
+    static let storageKey = "cy.member.participants.v1"
+
+    static func decode(_ raw: String) -> [CYParticipantRecord] {
+        guard !raw.isEmpty, let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([CYParticipantRecord].self, from: data)) ?? []
+    }
+
+    static func encode(_ items: [CYParticipantRecord]) -> String {
+        guard let data = try? JSONEncoder().encode(items),
+              let raw = String(data: data, encoding: .utf8) else { return "" }
+        return raw
+    }
+
+    static func upsert(_ record: CYParticipantRecord, into current: [CYParticipantRecord]) -> [CYParticipantRecord] {
+        var next = current
+        if record.isDefault {
+            for index in next.indices {
+                next[index].isDefault = false
+            }
+        }
+        if let existingIndex = next.firstIndex(where: { $0.id == record.id }) {
+            next[existingIndex] = record
+        } else {
+            var inserted = record
+            if next.isEmpty { inserted.isDefault = true }
+            next.insert(inserted, at: 0)
+        }
+        if !next.isEmpty, !next.contains(where: \.isDefault) {
+            next[0].isDefault = true
+        }
+        return next
+    }
+
+    static func setDefault(id: String, in current: [CYParticipantRecord]) -> [CYParticipantRecord] {
+        current.map { item in
+            var copy = item
+            copy.isDefault = (item.id == id)
+            return copy
+        }
+    }
+
+    static func remove(id: String, from current: [CYParticipantRecord]) -> [CYParticipantRecord] {
+        var next = current.filter { $0.id != id }
+        if !next.isEmpty, !next.contains(where: \.isDefault) {
+            next[0].isDefault = true
+        }
+        return next
+    }
+}
+
+@MainActor struct CYParticipantAddressListView: View {
+    @AppStorage(CYParticipantAddressStore.storageKey) private var storedJSON = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var editingTarget: CYParticipantEditTarget?
+    @State private var pendingDelete: CYParticipantRecord?
+
+    private var records: [CYParticipantRecord] {
+        CYParticipantAddressStore.decode(storedJSON)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                if records.isEmpty {
+                    emptyCard
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    VStack(spacing: CYDS.Space.x3) {
+                        ForEach(records) { record in
+                            participantCard(record)
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: records)
+        }
+        .background(CYDS.Tone.bg)
+        .cyLargePageTitle(verbatim: "常用参与人")
+        .cyTransparentEdgeNav()
+        .cyFloatingPrimary {
+            Button {
+                CYHaptics.selection.play()
+                editingTarget = .create
+            } label: {
+                Text(verbatim: "新增参与人信息")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("participant.add")
+        }
+        .cySheet(item: $editingTarget) { target in
+            CYParticipantAddressEditSheet(
+                initial: target.record,
+                onSave: { saved in
+                    let updated = CYParticipantAddressStore.upsert(saved, into: records)
+                    storedJSON = CYParticipantAddressStore.encode(updated)
+                    CYHaptics.success.play()
+                    editingTarget = nil
+                }
+            )
+            .themeDomain(.player)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .confirmationDialog(
+            Text(verbatim: "删除参与人信息"),
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let target = pendingDelete {
+                Button(role: .destructive) {
+                    let updated = CYParticipantAddressStore.remove(id: target.id, from: records)
+                    storedJSON = CYParticipantAddressStore.encode(updated)
+                    CYHaptics.warning.play()
+                    pendingDelete = nil
+                } label: {
+                    Text(verbatim: "确认删除")
+                }
+            }
+            Button(role: .cancel) {
+                pendingDelete = nil
+            } label: {
+                Text(verbatim: "取消")
+            }
+        } message: {
+            Text(verbatim: "删除后将无法恢复，请确认是否继续。")
+        }
+    }
+
+    private var emptyCard: some View {
+        CYGroupedSectionCard {
+            VStack(spacing: CYDS.Space.x3) {
+                Image(systemName: "person.text.rectangle")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+                Text(verbatim: "还没有参与人信息")
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: "报名活动需要填写联系人；新增后可在报名时直接选用")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYDS.Space.x6)
+        }
+        .accessibilityIdentifier("participant.empty")
+    }
+
+    private func participantCard(_ record: CYParticipantRecord) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Button {
+                CYHaptics.selection.play()
+                editingTarget = .edit(record)
+            } label: {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                        Text(verbatim: record.fullName)
+                            .cyText(.cardTitle, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Text(verbatim: record.mobilePhone)
+                            .cyText(.bodyCompact)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Spacer(minLength: 0)
+                        if record.isDefault {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .cyText(.caption)
+                                Text(verbatim: "默认")
+                                    .cyText(.caption, weight: .semibold)
+                            }
+                            .foregroundStyle(CYDS.Tone.link)
+                        }
+                    }
+
+                    Text(verbatim: participantSubtitle(record))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider().overlay(CYDS.Tone.hairline)
+
+            HStack(spacing: CYDS.Space.x4) {
+                if !record.isDefault {
+                    Button {
+                        let updated = CYParticipantAddressStore.setDefault(id: record.id, in: records)
+                        storedJSON = CYParticipantAddressStore.encode(updated)
+                        CYHaptics.selection.play()
+                    } label: {
+                        Text(verbatim: "设为默认")
+                            .cyText(.label, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.link)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    CYHaptics.selection.play()
+                    editingTarget = .edit(record)
+                } label: {
+                    Text(verbatim: "编辑")
+                        .cyText(.label, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    CYHaptics.warning.play()
+                    pendingDelete = record
+                } label: {
+                    Text(verbatim: "删除")
+                        .cyText(.label, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.danger)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityIdentifier("participant.row.\(record.id)")
+    }
+
+    private func participantSubtitle(_ record: CYParticipantRecord) -> String {
+        var parts: [String] = []
+        let idLast4 = record.idLast4.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !idLast4.isEmpty {
+            parts.append("证件后四位 ****\(idLast4)")
+        }
+        let emergency = record.emergencyContact.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !emergency.isEmpty {
+            parts.append("紧急联系人：\(emergency)")
+        }
+        return parts.isEmpty ? "用于报名联系和到场核验" : parts.joined(separator: " · ")
+    }
+}
+
+private enum CYParticipantEditTarget: Identifiable {
+    case create
+    case edit(CYParticipantRecord)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .edit(let record): return record.id
+        }
+    }
+
+    var record: CYParticipantRecord? {
+        switch self {
+        case .create: return nil
+        case .edit(let record): return record
+        }
+    }
+}
+
+@MainActor struct CYParticipantAddressEditSheet: View {
+    let initial: CYParticipantRecord?
+    let onSave: (CYParticipantRecord) -> Void
+
+    @State private var fullName: String
+    @State private var mobilePhone: String
+    @State private var idLast4: String
+    @State private var emergencyContact: String
+    @State private var isDefault: Bool
+    @State private var validationError: String?
+
+    init(initial: CYParticipantRecord?, onSave: @escaping (CYParticipantRecord) -> Void) {
+        self.initial = initial
+        self.onSave = onSave
+        _fullName = State(initialValue: initial?.fullName ?? "")
+        _mobilePhone = State(initialValue: initial?.mobilePhone ?? "")
+        _idLast4 = State(initialValue: initial?.idLast4 ?? "")
+        _emergencyContact = State(initialValue: initial?.emergencyContact ?? "")
+        _isDefault = State(initialValue: initial?.isDefault ?? false)
+    }
+
+    private var trimmedName: String {
+        fullName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedPhone: String {
+        mobilePhone.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedIDLast4: String {
+        String(idLast4.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4))
+    }
+
+    private var trimmedEmergency: String {
+        emergencyContact.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isValidPhone: Bool {
+        let digits = trimmedPhone.filter(\.isNumber)
+        return digits.count >= 7 && digits.count <= 15
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    Text(verbatim: "用于报名联系和到场核验，不会公开展示，也不用于配送。")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
+
+                    VStack(spacing: CYDS.Space.x3) {
+                        CYRevolutField(
+                            label: "姓名 *",
+                            text: $fullName,
+                            placeholder: "输入参与人姓名",
+                            maxLength: 30
+                        )
+                        .accessibilityIdentifier("participant.edit.name")
+
+                        CYRevolutField(
+                            label: "手机号 *",
+                            text: $mobilePhone,
+                            placeholder: "输入联系手机号",
+                            maxLength: 20,
+                            keyboard: .phonePad
+                        )
+                        .accessibilityIdentifier("participant.edit.phone")
+
+                        CYRevolutField(
+                            label: "证件后四位（选填）",
+                            text: $idLast4,
+                            placeholder: "用于实名活动核验，如 1234",
+                            maxLength: 4
+                        )
+                        .accessibilityIdentifier("participant.edit.idLast4")
+
+                        CYRevolutField(
+                            label: "紧急联系人（选填）",
+                            text: $emergencyContact,
+                            placeholder: "姓名及电话，便于突发联系",
+                            maxLength: 40
+                        )
+                        .accessibilityIdentifier("participant.edit.emergency")
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+
+                    CYGroupedSectionCard {
+                        Toggle(isOn: $isDefault) {
+                            Text(verbatim: "设为默认参与人")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .tint(CYDS.Tone.link)
+                        .accessibilityIdentifier("participant.edit.default")
+                    }
+
+                    if let validationError {
+                        Text(verbatim: validationError)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityIdentifier("participant.edit.error")
+                    }
+                }
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
+            }
+            .background(CYDS.Tone.bg)
+            .navigationTitle(Text(verbatim: initial == nil ? "新增参与人" : "编辑参与人"))
+            .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
+            .cyFloatingPrimary {
+                Button {
+                    handleSave()
+                } label: {
+                    Text(verbatim: "保存参与人信息")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("participant.edit.save")
+            }
+        }
+        .onChange(of: fullName) { _, _ in validationError = nil }
+        .onChange(of: mobilePhone) { _, _ in validationError = nil }
+    }
+
+    private func handleSave() {
+        if trimmedName.isEmpty {
+            validationError = "请填写参与人姓名"
+            CYHaptics.warning.play()
+            return
+        }
+        if !isValidPhone {
+            validationError = "请填写正确的手机号"
+            CYHaptics.warning.play()
+            return
+        }
+        let saved = CYParticipantRecord(
+            id: initial?.id ?? UUID().uuidString,
+            fullName: trimmedName,
+            mobilePhone: trimmedPhone,
+            idLast4: trimmedIDLast4,
+            emergencyContact: trimmedEmergency,
+            isDefault: isDefault
+        )
+        onSave(saved)
     }
 }
