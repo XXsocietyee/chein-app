@@ -424,8 +424,8 @@ import SwiftUI
         }
         if session.creatorContentReader.isConfigured, session.creatorContentReader.isAuthenticated {
             if let page = try? await session.creatorContentReader.projects(query: CreatorContentQuery()), !Task.isCancelled {
-                previewProjects = Array(page.items.prefix(6))
-                pendingProjectCount = page.items.filter { $0.state == "pending" || $0.state == "rejected" }.count
+                previewProjects = Array(page.rows.prefix(6))
+                pendingProjectCount = page.rows.filter { $0.state == "pending" || $0.state == "rejected" }.count
             }
         }
     }
