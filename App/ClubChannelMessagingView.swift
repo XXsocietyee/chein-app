@@ -39,6 +39,9 @@ public struct ClubChannelMessagingView: View {
     @State private var pendingBlockAuthorID: Int?
     @State private var unreadByChannelID: [Int64: Int] = [:]
     @State private var mentionByChannelID: [Int64: Int] = [:]
+    @State private var reactionCountsByMessageID: [String: [String: Int]] = [:]
+    @State private var viewerReactedKeys: Set<String> = []
+    @State private var activeReactionPickerMessageID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -360,8 +363,8 @@ public struct ClubChannelMessagingView: View {
     }
 
     private var composerPlaceholder: String {
-        guard let name = selectedChannel?.name else { return copy("发送消息…", "Message…") }
-        return copy("在 #\(name) 发送消息…", "Message #\(name)…")
+        guard let name = selectedChannel?.name else { return copy("发消息…", "Message…") }
+        return copy("发消息至 #\(name)…", "Message #\(name)…")
     }
 
     private func replyLine(_ target: MessagingMessage) -> String {
@@ -487,10 +490,9 @@ public struct ClubChannelMessagingView: View {
                 ZStack(alignment: .leading) {
                     Capsule()
                         .fill(CYDS.Tone.accent)
-                        .frame(width: 4, height: 32)
-                        .offset(x: -2)
+                        .frame(width: 4, height: 34)
 
-                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner + 2, style: .continuous)
                         .fill(CYDS.Tone.accent)
                         .frame(width: 44, height: 44)
                         .overlay {
@@ -532,25 +534,43 @@ public struct ClubChannelMessagingView: View {
         }
         ToolbarItem(placement: .principal) {
             if let channel = selectedChannel {
-                VStack(alignment: .center, spacing: 0) {
-                    HStack(spacing: 6) {
-                        Image(systemName: channel.symbolName)
+                let onlineCount = max(1, effectiveMemberRoster.count)
+                VStack(alignment: .center, spacing: 2) {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: channel.isReadOnlyAnnouncement ? "megaphone.fill" : "number")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityHidden(true)
-                            .foregroundStyle(.secondary)
                         Text(channel.name)
-                            .font(.headline)
-                            .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
                     }
-                    if channel.isReadOnlyAnnouncement {
-                        Text(copy("公告 · 只读", "Announcement · read only"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    } else if channel.isMuted {
-                        Text(copy("已开启免打扰", "Muted"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                    HStack(spacing: CYDS.Space.x1) {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Circle()
+                                .fill(CYDS.Tone.success)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+                            Text(verbatim: copy("\(onlineCount) 在线", "\(onlineCount) online"))
+                                .cyText(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 2)
+                        .background(CYDS.Tone.raised, in: Capsule())
+
+                        if channel.isReadOnlyAnnouncement {
+                            Text(verbatim: copy("公告", "Read only"))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                        } else if channel.isMuted {
+                            Image(systemName: "bell.slash.fill")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityLabel(Text(verbatim: copy("已开启免打扰", "Muted")))
+                        }
                     }
                 }
                 .multilineTextAlignment(.center)
@@ -577,6 +597,49 @@ public struct ClubChannelMessagingView: View {
                 .accessibilityLabel(Text(verbatim: copy("搜索消息", "Search messages")))
                 .accessibilityIdentifier("club.channel.toolbarSearchButton")
             }
+
+            if pinnedMessagesDestination != nil {
+                Button {
+                    activeChannelTool = .pins
+                } label: {
+                    Image(systemName: "pin")
+                        .imageScale(.medium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: copy("置顶消息", "Pinned messages")))
+                .accessibilityIdentifier("club.channel.toolbarPinsButton")
+            }
+
+            if progressBoardDestination != nil {
+                Button {
+                    activeChannelTool = .progress
+                } label: {
+                    Image(systemName: "chart.bar")
+                        .imageScale(.medium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: copy("进度榜", "Progress board")))
+                .accessibilityIdentifier("club.channel.toolbarProgressButton")
+            }
+
+            Button {
+                showMemberRosterSheet = true
+            } label: {
+                Image(systemName: "person.2")
+                    .imageScale(.medium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: copy("成员名册 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)")))
+            .accessibilityIdentifier("club.channel.toolbarRosterButton")
 
             Menu {
                 if messageSearchDestination != nil {
@@ -963,6 +1026,17 @@ public struct ClubChannelMessagingView: View {
                                     group: group,
                                     viewerMemberID: viewerMemberID,
                                     policy: safetyPolicy,
+                                    reactionCountsByMessageID: reactionCountsByMessageID,
+                                    viewerReactedKeys: viewerReactedKeys,
+                                    activeReactionPickerMessageID: activeReactionPickerMessageID,
+                                    onToggleReactionPicker: { messageID in
+                                        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                                            activeReactionPickerMessageID = activeReactionPickerMessageID == messageID ? nil : messageID
+                                        }
+                                    },
+                                    onToggleReaction: { emoji, messageID in
+                                        toggleReaction(emoji, for: messageID)
+                                    },
                                     onReply: { target in
                                         activeReplyTarget = target
                                     },
@@ -1134,38 +1208,82 @@ public struct ClubChannelMessagingView: View {
                         Button {
                             showRoutePickerSheet = true
                         } label: {
-                            Image(systemName: "map")
+                            Image(systemName: "plus")
                                 .cyText(.cardTitle)
                                 .foregroundStyle(CYDS.Tone.text2)
+                                .frame(width: 38, height: 38)
+                                .background(CYDS.Tone.raised, in: Circle())
                                 .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(copy("分享路线", "Share route"))
                         .accessibilityIdentifier("club.channel.composer.routePicker")
+                    } else {
+                        Menu {
+                            if pinnedMessagesDestination != nil {
+                                Button {
+                                    activeChannelTool = .pins
+                                } label: {
+                                    Label(copy("置顶消息", "Pinned messages"), systemImage: "pin")
+                                }
+                            }
+                            if progressBoardDestination != nil {
+                                Button {
+                                    activeChannelTool = .progress
+                                } label: {
+                                    Label(copy("进度榜", "Progress board"), systemImage: "chart.bar")
+                                }
+                            }
+                            Button {
+                                showMemberRosterSheet = true
+                            } label: {
+                                Label(copy("成员名册", "Members"), systemImage: "person.2")
+                            }
+                        } label: {
+                            Image(systemName: "plus")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(width: 38, height: 38)
+                                .background(CYDS.Tone.raised, in: Circle())
+                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(copy("更多操作", "More actions"))
                     }
+
                     TextField(composerPlaceholder, text: $composerText, axis: .vertical)
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
                         .textFieldStyle(.plain)
+                        .padding(.horizontal, CYDS.Space.x4)
                         .padding(.vertical, 10)
-                        .padding(.leading, topicReader == nil ? CYDS.Space.x4 : CYDS.Space.x1)
+                        .background(
+                            CYDS.Tone.raised,
+                            in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                                .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                        )
 
                     Button {
                         sendOptimisticChannelMessage()
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .cyText(.sectionTitle)
-                            .foregroundStyle(isEmptyDraft ? CYDS.Tone.text3 : CYDS.Tone.accent)
+                        Image(systemName: "arrow.up")
+                            .cyText(.label)
+                            .foregroundStyle(isEmptyDraft ? CYDS.Tone.text3 : CYDS.Tone.onAccent)
+                            .frame(width: 38, height: 38)
+                            .background(isEmptyDraft ? CYDS.Tone.raised : CYDS.Tone.accent, in: Circle())
                             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                    .sensoryFeedback(.impact(weight: .light), trigger: sendStateMachine.recordsByClientID.count)
                     .accessibilityLabel(copy("发送", "Send"))
                     .disabled(isEmptyDraft)
                 }
-                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .padding(.horizontal, CYDS.Space.x3)
                 .padding(.vertical, CYDS.Space.x2)
             }
@@ -1197,9 +1315,35 @@ public struct ClubChannelMessagingView: View {
         }
     }
 
+    private func toggleReaction(_ emoji: String, for messageID: String) {
+        let key = "\(messageID)|\(emoji)"
+        var counts = reactionCountsByMessageID[messageID] ?? [:]
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            if viewerReactedKeys.contains(key) {
+                viewerReactedKeys.remove(key)
+                let next = max(0, (counts[emoji] ?? 1) - 1)
+                if next == 0 {
+                    counts.removeValue(forKey: emoji)
+                } else {
+                    counts[emoji] = next
+                }
+            } else {
+                viewerReactedKeys.insert(key)
+                counts[emoji] = (counts[emoji] ?? 0) + 1
+            }
+            if counts.isEmpty {
+                reactionCountsByMessageID.removeValue(forKey: messageID)
+            } else {
+                reactionCountsByMessageID[messageID] = counts
+            }
+            activeReactionPickerMessageID = nil
+        }
+    }
+
     private func selectChannel(_ channelID: Int64) {
         showChannelList = false
         activeReplyTarget = nil
+        activeReactionPickerMessageID = nil
         composerText = ""
         messagesByChannelID[selectedChannelID] = viewportState.messages
         selectedChannelID = channelID
@@ -1344,16 +1488,22 @@ public struct ClubChannelMessagingView: View {
 // MARK: - Author/Time Burst Card
 
 private struct ChannelBurstGroupCard: View {
+    private static let quickReactionEmojis = ["🔥", "👍", "❤️", "🎉"]
+
     let group: ChannelMessageBurstGroup
     let viewerMemberID: Int
     let policy: ChannelSafetyModerationPolicy
+    let reactionCountsByMessageID: [String: [String: Int]]
+    let viewerReactedKeys: Set<String>
+    let activeReactionPickerMessageID: String?
+    let onToggleReactionPicker: (String) -> Void
+    let onToggleReaction: (String, String) -> Void
     let onReply: (MessagingMessage) -> Void
     let onRetrySend: (String) -> Void
     let onReportMessage: (MessagingMessage) -> Void
     let onBlockAuthor: (Int) -> Void
     let onDeleteMessage: (MessagingMessage) -> Void
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .subheadline) private var initialSide: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
@@ -1363,178 +1513,308 @@ private struct ChannelBurstGroupCard: View {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
     }
 
+    private var effectiveRoleBadge: String? {
+        if let badge = group.senderRoleBadge, !badge.isEmpty {
+            return badge
+        }
+        return group.isSystemGroup ? copy("官方", "Official") : nil
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             if let dividerText = group.precedingDividerText {
-                HStack {
+                HStack(spacing: CYDS.Space.x2) {
                     VStack { Divider() }
                     Text(dividerText)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                     VStack { Divider() }
                 }
                 // a11y-dt r3 run 77: the date divider is a heading, so the VoiceOver headings rotor jumps by day.
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.vertical, 4)
+                .padding(.vertical, CYDS.Space.x1)
             }
 
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CYSpacing.sm) {
-                    if group.isSystemGroup {
-                        Circle()
-                            .fill(Color.orange.opacity(0.2))
-                            .frame(width: min(initialSide, 48), height: min(initialSide, 48))
-                            .overlay(
-                                Text(String(group.senderName.prefix(1)))
-                                    .font(.subheadline.weight(.medium))
-                                    .minimumScaleFactor(0.5)
-                                    .foregroundStyle(CYColor.warningText)
-                            )
-                            .accessibilityHidden(true)
-                    } else {
-                        // MP im/chat `cy-avatar src="{{item.senderAvatar || '/images/d_profile.png'}}"`: the sender's
-                        // photo or the one default face, never a letter monogram.
-                        ClubMPAvatar(url: QuestifyCardArtwork.safeURL(group.senderAvatar), name: group.senderName, size: .sm)
-                            .accessibilityHidden(true)
-                    }
-                    lineLayout {
-                        Text(group.senderName)
-                            .font(.subheadline.weight(.semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let badge = group.senderRoleBadge, !badge.isEmpty {
-                            Text(badge)
-                                .font(.caption)
-                                .foregroundStyle(.tint)
-                        }
-                        // Discord: every author header shows its time; the day lives in the divider.
-                        Text(group.headerTimestampText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .cyWrapText()
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                avatarView
+                    .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    authorHeader
+
+                    ForEach(group.items) { item in
+                        messageItemView(item)
                     }
                 }
-                // a11y-dt r3: author, role and time read as one header element before the messages.
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
 
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    ForEach(group.items) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let reply = item.replyReference {
-                                lineLayout {
-                                    Image(systemName: "arrowshape.turn.up.left")
-                                        .accessibilityHidden(true).font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(verbatim: "\(reply.replyAuthorName): \(reply.replyPreviewText)")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    if reply.threadReplyCount > 1 {
-                                        Text(copy("\(reply.threadReplyCount) 条串内回复", "\(reply.threadReplyCount) thread replies"))
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(.tint)
-                                    }
-                                }
-                            }
+    @ViewBuilder
+    private var avatarView: some View {
+        if group.isSystemGroup {
+            Circle()
+                .fill(CYDS.Tone.warning.opacity(0.18))
+                .frame(width: 38, height: 38)
+                .overlay(
+                    Text(String(group.senderName.prefix(1)))
+                        .cyText(.label)
+                        .minimumScaleFactor(0.5)
+                        .foregroundStyle(CYDS.Tone.warning)
+                )
+                .accessibilityHidden(true)
+        } else {
+            // MP im/chat `cy-avatar src="{{item.senderAvatar || '/images/d_profile.png'}}"`: the sender's
+            // photo or the one default face, never a letter monogram.
+            ClubMPAvatar(url: QuestifyCardArtwork.safeURL(group.senderAvatar), name: group.senderName, size: .md)
+                .frame(width: 38, height: 38)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        }
+    }
 
-                            Text(item.displayBody)
-                                .font(.body)
-                                .foregroundStyle(item.message.isPayloadVisible ? Color.primary : Color.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+    private var authorHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            lineLayout {
+                Text(group.senderName)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let badge = effectiveRoleBadge {
+                    let isOfficial = group.isSystemGroup || badge.contains("官方") || badge.contains("主理人")
+                    Text(verbatim: badge)
+                        .cyText(.caption)
+                        .foregroundStyle(isOfficial ? CYDS.Tone.info : CYDS.Tone.text2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            isOfficial ? CYDS.Tone.info.opacity(0.16) : CYDS.Tone.raised,
+                            in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                        )
+                }
+            }
+            Spacer(minLength: CYDS.Space.x1)
+            // Discord: every author header shows its compact timestamp on the right; the day lives in the divider.
+            Text(group.headerTimestampText)
+                .cyText(.caption)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text3)
+                .fixedSize()
+        }
+        // a11y-dt r3: author, role and time read as one header element before the messages.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
 
-                            ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, attachment in
-                                lineLayout {
-                                    Image(systemName: attachment.kind == .image ? "photo" : "link")
-                                        .accessibilityHidden(true).font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(attachment.title)
-                                        .font(.subheadline)
-                                        .cyWrapText()
-                                    if let sub = attachment.subtitle, !sub.isEmpty {
-                                        Text(sub)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(2)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                }
-                            }
+    @ViewBuilder
+    private func messageItemView(_ item: ChannelBurstMessageItem) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            if let reply = item.replyReference {
+                lineLayout {
+                    Image(systemName: "arrowshape.turn.up.left")
+                        .accessibilityHidden(true)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                    Text(verbatim: "\(reply.replyAuthorName): \(reply.replyPreviewText)")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if reply.threadReplyCount > 1 {
+                        Text(copy("\(reply.threadReplyCount) 条串内回复", "\(reply.threadReplyCount) thread replies"))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.info)
+                    }
+                }
+            }
 
-                            if let sendState = item.transcriptMessage.sendState {
-                                lineLayout {
-                                    switch sendState {
-                                    case ChannelOutboundSendPhase.pending.rawValue,
-                                         ChannelOutboundSendPhase.sending.rawValue,
-                                         ChannelOutboundSendPhase.verifyingReceipt.rawValue:
-                                        ProgressView()
-                                            .controlSize(.mini)
-                                        Text(sendState == ChannelOutboundSendPhase.verifyingReceipt.rawValue ? copy("正在校验发送回执…", "Verifying send receipt…") : copy("发送中…", "Sending…"))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    case ChannelOutboundSendPhase.failed.rawValue:
-                                        Image(systemName: "exclamationmark.circle.fill")
-                                            .accessibilityHidden(true).foregroundStyle(CYColor.dangerText)
-                                            .font(.caption)
-                                        Text(copy("发送失败", "Failed to send"))
-                                            .font(.caption)
-                                            .foregroundStyle(CYColor.dangerText)
-                                        if let cid = item.transcriptMessage.clientMessageID {
-                                            Button(copy("重试（先核对回执）", "Retry (check receipt first)")) {
-                                                onRetrySend(cid)
-                                            }
-                                            .font(.caption.weight(.semibold))
-                                            .buttonStyle(.plain)
-                                            .frame(minHeight: CYSpacing.minTouchTarget)
-                                            .contentShape(Rectangle())
-                                        }
-                                    default:
-                                        EmptyView()
-                                    }
-                                }
-                            }
-                        }
-                        .id(item.id)
-                        // a11y-dt r3: Reply is reachable from the VoiceOver actions rotor, not only the long-press menu.
-                        .accessibilityAction(named: Text(verbatim: copy("回复", "Reply"))) {
-                            onReply(item.message)
-                        }
-                        .contextMenu {
+            Text(item.displayBody)
+                .cyText(.body)
+                .foregroundStyle(item.message.isPayloadVisible ? CYDS.Tone.text : CYDS.Tone.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, attachment in
+                lineLayout {
+                    Image(systemName: attachment.kind == .image ? "photo" : "link")
+                        .accessibilityHidden(true)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(attachment.title)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .cyWrapText()
+                    if let sub = attachment.subtitle, !sub.isEmpty {
+                        Text(sub)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            if let sendState = item.transcriptMessage.sendState {
+                sendStateView(sendState, clientMessageID: item.transcriptMessage.clientMessageID)
+            }
+
+            reactionBar(for: item.id)
+        }
+        .id(item.id)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onToggleReactionPicker(item.id)
+        }
+        // a11y-dt r3: Reply is reachable from the VoiceOver actions rotor, not only the long-press menu.
+        .accessibilityAction(named: Text(verbatim: copy("回复", "Reply"))) {
+            onReply(item.message)
+        }
+        .contextMenu {
+            ForEach(Self.quickReactionEmojis, id: \.self) { emoji in
+                Button {
+                    onToggleReaction(emoji, item.id)
+                } label: {
+                    Text(verbatim: "\(emoji) \(copy("回应", "React"))")
+                }
+            }
+
+            Divider()
+
+            Button {
+                onReply(item.message)
+            } label: {
+                Label(copy("回复 / 串联讨论", "Reply / Start thread"), systemImage: "arrowshape.turn.up.left")
+            }
+
+            let senderID = item.message.senderID ?? 0
+            if senderID != viewerMemberID && senderID > 0 {
+                Button(role: .destructive) {
+                    onReportMessage(item.message)
+                } label: {
+                    Label(copy("举报该消息", "Report message"), systemImage: "exclamationmark.bubble")
+                }
+                .accessibilityLabel(Text(verbatim: copy("举报该消息", "Report message")))
+                .accessibilityIdentifier("club.channel.message.report")
+
+                Button(role: .destructive) {
+                    onBlockAuthor(senderID)
+                } label: {
+                    Label(copy("拉黑该用户", "Block user"), systemImage: "hand.raised.fill")
+                }
+                .accessibilityLabel(Text(verbatim: copy("拉黑该用户", "Block user")))
+                .accessibilityIdentifier("club.channel.message.block")
+            }
+
+            if senderID == viewerMemberID || policy.canModerateMessages {
+                Button(role: .destructive) {
+                    onDeleteMessage(item.message)
+                } label: {
+                    Label(senderID == viewerMemberID ? copy("撤回消息", "Recall message") : copy("管理员删除消息", "Delete message (admin)"), systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sendStateView(_ sendState: String, clientMessageID: String?) -> some View {
+        lineLayout {
+            switch sendState {
+            case ChannelOutboundSendPhase.pending.rawValue,
+                 ChannelOutboundSendPhase.sending.rawValue,
+                 ChannelOutboundSendPhase.verifyingReceipt.rawValue:
+                ProgressView()
+                    .controlSize(.mini)
+                Text(sendState == ChannelOutboundSendPhase.verifyingReceipt.rawValue ? copy("正在校验发送回执…", "Verifying send receipt…") : copy("发送中…", "Sending…"))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            case ChannelOutboundSendPhase.failed.rawValue:
+                Image(systemName: "exclamationmark.circle.fill")
+                    .accessibilityHidden(true)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .cyText(.caption)
+                Text(copy("发送失败", "Failed to send"))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                if let cid = clientMessageID {
+                    Button(copy("重试（先核对回执）", "Retry (check receipt first)")) {
+                        onRetrySend(cid)
+                    }
+                    .cyText(.caption)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
+                }
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reactionBar(for messageID: String) -> some View {
+        let counts = reactionCountsByMessageID[messageID] ?? [:]
+        let activeEmojis = Self.quickReactionEmojis.filter { (counts[$0] ?? 0) > 0 }
+        let showPicker = activeReactionPickerMessageID == messageID
+
+        if !activeEmojis.isEmpty || showPicker {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if !activeEmojis.isEmpty {
+                    HStack(spacing: CYDS.Space.x1) {
+                        ForEach(activeEmojis, id: \.self) { emoji in
+                            let count = counts[emoji] ?? 0
+                            let reacted = viewerReactedKeys.contains("\(messageID)|\(emoji)")
                             Button {
-                                onReply(item.message)
+                                onToggleReaction(emoji, messageID)
                             } label: {
-                                Label(copy("回复 / 串联讨论", "Reply / Start thread"), systemImage: "arrowshape.turn.up.left")
-                            }
-
-                            let senderID = item.message.senderID ?? 0
-                            if senderID != viewerMemberID && senderID > 0 {
-                                Button(role: .destructive) {
-                                    onReportMessage(item.message)
-                                } label: {
-                                    Label(copy("举报该消息", "Report message"), systemImage: "exclamationmark.bubble")
+                                HStack(spacing: CYDS.Space.x1) {
+                                    Text(verbatim: emoji)
+                                        .cyText(.caption)
+                                    Text(verbatim: "\(count)")
+                                        .cyText(.caption)
+                                        .monospacedDigit()
+                                        .foregroundStyle(reacted ? CYDS.Tone.text : CYDS.Tone.text2)
                                 }
-                                .accessibilityLabel(Text(verbatim: copy("举报该消息", "Report message")))
-                                .accessibilityIdentifier("club.channel.message.report")
-
-                                Button(role: .destructive) {
-                                    onBlockAuthor(senderID)
-                                } label: {
-                                    Label(copy("拉黑该用户", "Block user"), systemImage: "hand.raised.fill")
-                                }
-                                .accessibilityLabel(Text(verbatim: copy("拉黑该用户", "Block user")))
-                                .accessibilityIdentifier("club.channel.message.block")
+                                .padding(.horizontal, CYDS.Space.x2)
+                                .padding(.vertical, CYDS.Space.x1)
+                                .background(
+                                    reacted ? CYDS.Tone.fieldFocused : CYDS.Tone.raised,
+                                    in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                                        .stroke(reacted ? CYDS.Tone.accent.opacity(0.45) : CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                                )
                             }
-
-                            if senderID == viewerMemberID || policy.canModerateMessages {
-                                Button(role: .destructive) {
-                                    onDeleteMessage(item.message)
-                                } label: {
-                                    Label(senderID == viewerMemberID ? copy("撤回消息", "Recall message") : copy("管理员删除消息", "Delete message (admin)"), systemImage: "trash")
-                                }
-                            }
+                            .buttonStyle(.plain)
+                            .sensoryFeedback(.selection, trigger: reacted)
                         }
                     }
+                    .padding(.top, 2)
+                }
+
+                if showPicker {
+                    HStack(spacing: CYDS.Space.x1) {
+                        ForEach(Self.quickReactionEmojis, id: \.self) { emoji in
+                            let reacted = viewerReactedKeys.contains("\(messageID)|\(emoji)")
+                            Button {
+                                onToggleReaction(emoji, messageID)
+                            } label: {
+                                Text(verbatim: emoji)
+                                    .cyText(.bodyCompact)
+                                    .padding(.horizontal, CYDS.Space.x2)
+                                    .padding(.vertical, CYDS.Space.x1)
+                                    .background(
+                                        reacted ? CYDS.Tone.fieldFocused : CYDS.Tone.raised,
+                                        in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .sensoryFeedback(.selection, trigger: reacted)
+                        }
+                    }
+                    .padding(.top, 2)
                 }
             }
         }
