@@ -6,6 +6,7 @@ struct LoginView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var username = ""
     @State private var password = ""
     @State private var consentGranted = UsageConsentEnvironment.policy.granted
@@ -67,17 +68,20 @@ struct LoginView: View {
     private var loginHeaderSection: some View {
         Section {
             // P27: one mark, then a left-aligned title that says what happens.
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 brandMark
                 Text("auth.login.headline").cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text("auth.login.subtitle").font(.subheadline).foregroundStyle(.secondary)
+                Text("auth.login.subtitle").cyText(.callout).foregroundStyle(CYDS.Tone.text2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 8)
+            .padding(.vertical, CYDS.Space.x2)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -172,31 +176,42 @@ struct LoginView: View {
             signInChannelSections(model)
             if showsPasswordForm {
                 Section {
-                    TextField("auth.username",text:$username)
-                        .textContentType(.username).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled().submitLabel(.next)
-                        .focused($focusedField,equals:.username)
+                    VStack(spacing: CYDS.Space.x3) {
+                        CYRevolutField(
+                            label: appLocalized("auth.username", locale: locale),
+                            text: $username
+                        )
+                        .textContentType(.username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
                         .onSubmit { focusedField = .password }
-                    SecureField("auth.password",text:$password)
-                        .textContentType(.password).submitLabel(.go)
-                        .focused($focusedField,equals:.password)
-                        .onSubmit { submit() }
+
+                        LoginRevolutSecureField(
+                            label: appLocalized("auth.password", locale: locale),
+                            text: $password,
+                            hasError: shownErrorKey != nil,
+                            onSubmit: submit
+                        )
+                        .focused($focusedField, equals: .password)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 } footer: {
                     // Validation sits in the section footer (native r2 inputs rule).
                     if let key = shownErrorKey {
-                        Label { Text(LocalizedStringKey(key)) } icon: { Image(systemName: "exclamationmark.circle.fill") }
-                            .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("auth.error")
+                        Label { Text(LocalizedStringKey(key)) } icon: { Image(systemName: "info.circle") }
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .accessibilityIdentifier("auth.error")
                     }
                 }
                 Section {
                     Button { submit() } label: {
-                        HStack(spacing: 8) {
-                            if working { ProgressView() }
-                            Text(working ? "auth.phone.verifying" : "auth.signIn")
-                        }
-                        .frame(maxWidth: .infinity)
+                        Text(working ? "auth.phone.verifying" : "auth.signIn")
+                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.primary, busy: working))
                     .disabled(!showsPasswordForm || working || username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
                     .accessibilityIdentifier("auth.signIn")
                     .listRowInsets(EdgeInsets())
@@ -214,6 +229,8 @@ struct LoginView: View {
             // P-008: the "by signing in you agree" sentence only while the agreement is not yet on record.
             Section {} footer: { legalFooter }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .scrollDismissesKeyboard(.interactively)
         .modifier(LoginConsentPrompt(isPresented: $asksConsent, granted: $consentGranted, market: session.operationalMarket))
     }
@@ -281,16 +298,20 @@ struct LoginView: View {
     private func askConsent() { asksConsent = true }
 
     @ViewBuilder private var legalFooter: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: CYDS.Space.x1) {
             if !consentGranted {
-                Text("auth.channels.legalConsent").multilineTextAlignment(.center)
+                Text("auth.channels.legalConsent")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { agreementLink; privacyLink }
-                VStack(spacing: 4) { agreementLink; privacyLink }
+                HStack(spacing: CYDS.Space.x4) { agreementLink; privacyLink }
+                VStack(spacing: CYDS.Space.x1) { agreementLink; privacyLink }
             }
             .buttonStyle(.plain)
-            .font(.footnote.weight(.semibold))
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.link)
         }
         .frame(maxWidth: .infinity)
     }
@@ -405,4 +426,68 @@ private struct LoginAuthChannelHost<Content: View>: View {
     }
 
     var body: some View { content(model) }
+}
+
+/// Revolut iOS 26 4-state dark secure input capsule matching `CYRevolutField` for masked password entry.
+private struct LoginRevolutSecureField: View {
+    let label: String
+    @Binding var text: String
+    var hasError: Bool = false
+    var onSubmit: () -> Void
+
+    @FocusState private var isFocused: Bool
+    @State private var clearTick = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var showsFloatingLabel: Bool { isFocused || !text.isEmpty }
+    private var showsClearButton: Bool { (isFocused || hasError) && !text.isEmpty }
+    private var fieldFill: Color {
+        if hasError { return CYDS.Tone.fieldError }
+        return isFocused ? CYDS.Tone.fieldFocused : CYDS.Tone.card
+    }
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: 2) {
+                if showsFloatingLabel {
+                    Text(verbatim: label)
+                        .cyText(.caption)
+                        .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text2)
+                        .transition(.opacity)
+                }
+                SecureField(
+                    "",
+                    text: $text,
+                    prompt: Text(verbatim: showsFloatingLabel ? "" : label)
+                        .foregroundStyle(CYDS.Tone.text3)
+                )
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .textContentType(.password)
+                .submitLabel(.go)
+                .focused($isFocused)
+                .onSubmit(onSubmit)
+            }
+            if showsClearButton {
+                Button {
+                    clearTick += 1
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .cyText(.body)
+                        .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("action.close"))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .frame(minHeight: 58)
+        .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
+        .sensoryFeedback(.selection, trigger: clearTick)
+    }
 }

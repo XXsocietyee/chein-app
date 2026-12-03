@@ -1167,6 +1167,7 @@ private enum CYParticipantAddressStore {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editingTarget: CYParticipantEditTarget?
     @State private var pendingDelete: CYParticipantRecord?
+    @State private var showsSavedCard = false
 
     private var records: [CYParticipantRecord] {
         CYParticipantAddressStore.decode(storedJSON)
@@ -1212,40 +1213,40 @@ private enum CYParticipantAddressStore {
                 onSave: { saved in
                     let updated = CYParticipantAddressStore.upsert(saved, into: records)
                     storedJSON = CYParticipantAddressStore.encode(updated)
-                    CYHaptics.success.play()
                     editingTarget = nil
+                    showsSavedCard = true
                 }
             )
             .themeDomain(.player)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .confirmationDialog(
-            Text(verbatim: "删除参与人信息"),
+        .cyRevolutConfirmModal(
             isPresented: Binding(
                 get: { pendingDelete != nil },
                 set: { if !$0 { pendingDelete = nil } }
             ),
-            titleVisibility: .visible
-        ) {
-            if let target = pendingDelete {
-                Button(role: .destructive) {
+            title: "删除参与人信息？",
+            message: "删除后将无法恢复，请确认是否继续。",
+            primaryTitle: "确认删除",
+            secondaryTitle: "取消",
+            onPrimary: {
+                if let target = pendingDelete {
                     let updated = CYParticipantAddressStore.remove(id: target.id, from: records)
                     storedJSON = CYParticipantAddressStore.encode(updated)
                     CYHaptics.warning.play()
-                    pendingDelete = nil
-                } label: {
-                    Text(verbatim: "确认删除")
                 }
-            }
-            Button(role: .cancel) {
                 pendingDelete = nil
-            } label: {
-                Text(verbatim: "取消")
+            },
+            onSecondary: {
+                pendingDelete = nil
             }
-        } message: {
-            Text(verbatim: "删除后将无法恢复，请确认是否继续。")
-        }
+        )
+        .cyRevolutFloatingConfirmCard(
+            isPresented: $showsSavedCard,
+            headline: "参与人信息已保存",
+            subtitle: "报名活动时可直接选用"
+        )
     }
 
     private var emptyCard: some View {
@@ -1384,6 +1385,8 @@ private enum CYParticipantEditTarget: Identifiable {
     @State private var idLast4: String
     @State private var emergencyContact: String
     @State private var isDefault: Bool
+    @State private var nameError: String?
+    @State private var phoneError: String?
     @State private var validationError: String?
 
     init(initial: CYParticipantRecord?, onSave: @escaping (CYParticipantRecord) -> Void) {
@@ -1417,6 +1420,15 @@ private enum CYParticipantEditTarget: Identifiable {
         return digits.count >= 7 && digits.count <= 15
     }
 
+    private var canSave: Bool {
+        !trimmedName.isEmpty
+            && !trimmedPhone.isEmpty
+            && fullName.count <= 30
+            && mobilePhone.count <= 20
+            && idLast4.count <= 4
+            && emergencyContact.count <= 40
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -1431,6 +1443,7 @@ private enum CYParticipantEditTarget: Identifiable {
                             label: "姓名 *",
                             text: $fullName,
                             placeholder: "输入参与人姓名",
+                            errorMessage: nameError,
                             maxLength: 30
                         )
                         .accessibilityIdentifier("participant.edit.name")
@@ -1439,6 +1452,8 @@ private enum CYParticipantEditTarget: Identifiable {
                             label: "手机号 *",
                             text: $mobilePhone,
                             placeholder: "输入联系手机号",
+                            helper: "仅用于报名通知与到场核验",
+                            errorMessage: phoneError,
                             maxLength: 20,
                             keyboard: .phonePad
                         )
@@ -1481,6 +1496,7 @@ private enum CYParticipantEditTarget: Identifiable {
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(CYDS.Tone.bg)
             .navigationTitle(Text(verbatim: initial == nil ? "新增参与人" : "编辑参与人"))
             .navigationBarTitleDisplayMode(.inline)
@@ -1493,24 +1509,36 @@ private enum CYParticipantEditTarget: Identifiable {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.primary))
+                .disabled(!canSave)
                 .accessibilityIdentifier("participant.edit.save")
             }
         }
-        .onChange(of: fullName) { _, _ in validationError = nil }
-        .onChange(of: mobilePhone) { _, _ in validationError = nil }
+        .onChange(of: fullName) { _, _ in
+            nameError = nil
+            validationError = nil
+        }
+        .onChange(of: mobilePhone) { _, _ in
+            phoneError = nil
+            validationError = nil
+        }
     }
 
     private func handleSave() {
         if trimmedName.isEmpty {
+            nameError = "请填写参与人姓名"
             validationError = "请填写参与人姓名"
             CYHaptics.warning.play()
             return
         }
         if !isValidPhone {
+            phoneError = "请填写正确的手机号"
             validationError = "请填写正确的手机号"
             CYHaptics.warning.play()
             return
         }
+        nameError = nil
+        phoneError = nil
+        validationError = nil
         let saved = CYParticipantRecord(
             id: initial?.id ?? UUID().uuidString,
             fullName: trimmedName,
