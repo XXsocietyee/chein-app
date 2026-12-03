@@ -94,6 +94,8 @@ struct MessageComposerSubmission: Equatable {
     /// R7-PC-D9-3 (MP im/chat composer `+`): 图片 / 位置 / 路线 open the host's existing send flows; 投票 stays `createPoll`.
     /// nil keeps the poll-only `+`.
     var attach:((IMComposerPlusItem) -> Void)? = nil
+    /// Quick route-share trigger opening `CYIMRoutePickerSheet` directly from the composer.
+    var pickRoute:(() -> Void)? = nil
     /// Continuity (r1 item 9): the history's flight that carries the sent text into its bubble. nil keeps the composer as before.
     let flight:IMSendFlight?
     @Environment(\.themeDomain) private var domain
@@ -109,8 +111,9 @@ struct MessageComposerSubmission: Equatable {
          createPoll: (() -> Void)? = nil,
          flight: IMSendFlight? = nil,
          attach: ((IMComposerPlusItem) -> Void)? = nil,
+         pickRoute: (() -> Void)? = nil,
          onAcknowledged:@escaping (MessagingMessage)->Void) {
-        self.createPoll=createPoll;self.flight=flight;self.attach=attach;self.blockedReasonKey=blockedReasonKey
+        self.createPoll=createPoll;self.flight=flight;self.attach=attach;self.pickRoute=pickRoute;self.blockedReasonKey=blockedReasonKey
         _model=StateObject(wrappedValue:MessageComposerModel(coordinator))
         self.identity=identity;self.conversationReady=conversationReady;self.canReply=canReply;self.onAcknowledged=onAcknowledged
     }
@@ -167,6 +170,18 @@ struct MessageComposerSubmission: Equatable {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("poll.createEntry")
+                }
+                if let pickRoute {
+                    Button(action: pickRoute) {
+                        Label("im.composer.plus.route", systemImage: "map").labelStyle(.iconOnly)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(canCompose ? CYDS.Tone.text2 : CYDS.Tone.text3)
+                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canCompose)
+                    .accessibilityIdentifier("im.composer.routePicker")
                 }
                 HStack(alignment:.bottom,spacing:4) {
                     ZStack(alignment:.topLeading) {
