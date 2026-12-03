@@ -90,6 +90,7 @@ private struct MessagingConversationListView: View {
     /// nil until the reader picks a segment; the list opens on All.
     @State private var selectedTab: MessagingSegment?
     @State private var selectedHub: MessagingRailHub = .messages
+    @State private var collapsedCategories: Set<String> = []
     @State private var safety: IMSafetyPresentation?
     @State private var displayLimit = 30
 
@@ -155,7 +156,7 @@ private struct MessagingConversationListView: View {
             }
         }
         .onChange(of: reader.identity) { _, _ in rowAction = nil }
-        .onChange(of: reader.identity) { _, _ in showsSquare = false; safety = nil; selectedTab = nil; selectedHub = .messages }
+        .onChange(of: reader.identity) { _, _ in showsSquare = false; safety = nil; selectedTab = nil; selectedHub = .messages; collapsedCategories = [] }
         .onChange(of: MessagingReadScreenInput(reader: reader, refreshRevision: 0)) { _, _ in retireReviews() }
         .onDisappear { readAll?.batch.stop() }
         .onChange(of: query) { _, _ in displayLimit = 30 }
@@ -239,42 +240,28 @@ private struct MessagingConversationListView: View {
                 if isActive {
                     Capsule()
                         .fill(CYDS.Tone.accent)
-                        .frame(width: 4, height: 32)
-                        .offset(x: -2)
+                        .frame(width: 4, height: 34)
                 } else if hasUnread {
                     Capsule()
-                        .fill(CYDS.Tone.text2)
+                        .fill(CYDS.Tone.accent)
                         .frame(width: 4, height: 8)
-                        .offset(x: -2)
                 }
 
-                ZStack(alignment: .bottomTrailing) {
-                    RoundedRectangle(cornerRadius: isActive ? CYDS.Radius.card : 22, style: .continuous)
-                        .fill(isActive ? CYDS.Tone.accent : CYDS.Tone.card)
-                        .frame(width: 44, height: 44)
-                        .overlay {
-                            if let monogram, !monogram.isEmpty {
-                                Text(verbatim: monogram)
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                            } else {
-                                Image(systemName: systemImage)
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text2)
-                            }
+                RoundedRectangle(cornerRadius: isActive ? CYDS.Radius.inner + 2 : CYDS.Radius.pill, style: .continuous)
+                    .fill(isActive ? CYDS.Tone.accent : CYDS.Tone.card)
+                    .frame(width: 44, height: 44)
+                    .overlay {
+                        if let monogram, !monogram.isEmpty {
+                            Text(verbatim: monogram)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        } else {
+                            Image(systemName: systemImage)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(isActive ? CYDS.Tone.onAccent : CYDS.Tone.text2)
                         }
-
-                    if hasUnread && !isActive {
-                        Circle()
-                            .fill(CYDS.Tone.danger)
-                            .frame(width: 10, height: 10)
-                            .overlay(
-                                Circle()
-                                    .stroke(CYDS.Tone.bg, lineWidth: 2)
-                            )
                     }
-                }
-                .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity)
             }
             .frame(width: 60, height: 46)
             .contentShape(Rectangle())
@@ -412,24 +399,20 @@ private struct MessagingConversationListView: View {
                 } else {
                     let visible = Array(rows.prefix(displayLimit))
                     let isChannelHub = isChannelStyleHub(selectedHub)
-                    if tab == .channels {
-                        ForEach(channelSections(visible), id: \.id) { section in
+                    if tab == .channels || isChannelHub {
+                        ForEach(discordCategorySections(visible), id: \.id) { section in
                             if let title = section.title {
-                                Text(title)
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .padding(.horizontal, CYDS.Space.x4)
-                                    .padding(.top, CYDS.Space.x4)
-                                    .padding(.bottom, CYDS.Space.x1)
-                                    .accessibilityAddTraits(.isHeader)
+                                discordCategoryHeader(id: section.id, title: title)
                             }
-                            ForEach(section.rows) { conversation in
-                                flatConversationRow(conversation, channelStyle: true)
+                            if !collapsedCategories.contains(section.id) {
+                                ForEach(section.rows) { conversation in
+                                    flatConversationRow(conversation, channelStyle: true)
+                                }
                             }
                         }
                     } else {
                         ForEach(visible) { conversation in
-                            flatConversationRow(conversation, channelStyle: isChannelHub && conversation.kind == .group)
+                            flatConversationRow(conversation, channelStyle: false)
                         }
                     }
                     if displayLimit < rows.count {
@@ -504,11 +487,44 @@ private struct MessagingConversationListView: View {
         }
     }
 
+    private func discordCategoryHeader(id: String, title: String) -> some View {
+        let isCollapsed = collapsedCategories.contains(id)
+        return Button {
+            withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                if isCollapsed {
+                    collapsedCategories.remove(id)
+                } else {
+                    collapsedCategories.insert(id)
+                }
+            }
+        } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .frame(width: 12, alignment: .center)
+                    .accessibilityHidden(true)
+                Text(verbatim: title)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isCollapsed)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private func discordChannelRow(_ conversation: MessagingConversation) -> some View {
         let hasUnread = (conversation.unread ?? 0) > 0 && conversation.muted != true
         return HStack(spacing: CYDS.Space.x3) {
-            Text(verbatim: "#")
-                .cyText(.sectionTitle)
+            Image(systemName: "number")
+                .cyText(.cardTitle)
                 .foregroundStyle(hasUnread ? CYDS.Tone.text : CYDS.Tone.text3)
                 .frame(width: 20, alignment: .center)
                 .accessibilityHidden(true)
@@ -516,7 +532,7 @@ private struct MessagingConversationListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
                     MessagingConversationName(conversation: conversation)
-                        .cyText(hasUnread ? .cardTitle : .bodyMedium)
+                        .cyText(hasUnread ? .cardTitle : .bodyCompact)
                         .foregroundStyle(hasUnread ? CYDS.Tone.text : CYDS.Tone.text2)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -529,7 +545,7 @@ private struct MessagingConversationListView: View {
                 HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
                     MessagingPreview(conversation: conversation)
                         .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(hasUnread ? CYDS.Tone.text2 : CYDS.Tone.text3)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     CYUnreadBadge(count: conversation.unread, style: conversation.muted == true ? .muted : .danger)
@@ -590,22 +606,25 @@ private struct MessagingConversationListView: View {
             return []
         }
     }
-    private struct ChannelSection { let id: String; let title: LocalizedStringKey?; let rows: [MessagingConversation] }
-    /// Presentation grouping only: theme, club, then team spaces in server order;
-    /// rows without a recognised space key stay in a final untitled section.
-    private func channelSections(_ rows: [MessagingConversation]) -> [ChannelSection] {
+    private struct DiscordCategorySection { let id: String; let title: String?; let rows: [MessagingConversation] }
+    /// Discord category grouping: `俱乐部频道` and `活动与组队` with server ordering preserved.
+    private func discordCategorySections(_ rows: [MessagingConversation]) -> [DiscordCategorySection] {
         let spaces = NativeChannelSpace.project(rows)
-        var placed = Set<Int>()
-        var sections: [ChannelSection] = []
-        let kinds: [(NativeChannelSpace.Kind, LocalizedStringKey)] = [(.hangout, "messaging.channels.theme"), (.club, "messaging.channels.club"), (.team, "messaging.channels.team")]
-        for (kind, title) in kinds {
-            let members = spaces.filter { $0.kind == kind }.flatMap(\.channels)
-            guard !members.isEmpty else { continue }
-            members.forEach { placed.insert($0.id) }
-            sections.append(ChannelSection(id: kind.rawValue, title: title, rows: rows.filter { row in members.contains { $0.id == row.id } }))
+        let clubIDs = Set(spaces.filter { $0.kind == .club }.flatMap(\.channels).map(\.id))
+        let activityIDs = Set(spaces.filter { $0.kind == .team || $0.kind == .hangout }.flatMap(\.channels).map(\.id))
+
+        let clubRows = rows.filter { clubIDs.contains($0.id) }
+        let activityRows = rows.filter { activityIDs.contains($0.id) && !clubIDs.contains($0.id) }
+        let ungrouped = rows.filter { !clubIDs.contains($0.id) && !activityIDs.contains($0.id) }
+
+        var sections: [DiscordCategorySection] = []
+        let primaryClubRows = clubRows + ungrouped
+        if !primaryClubRows.isEmpty {
+            sections.append(DiscordCategorySection(id: "club", title: "俱乐部频道", rows: primaryClubRows))
         }
-        let rest = rows.filter { !placed.contains($0.id) }
-        if !rest.isEmpty { sections.append(ChannelSection(id: "other", title: nil, rows: rest)) }
+        if !activityRows.isEmpty {
+            sections.append(DiscordCategorySection(id: "activity", title: "活动与组队", rows: activityRows))
+        }
         return sections
     }
     private var currentTab: MessagingSegment { selectedTab ?? .all }
